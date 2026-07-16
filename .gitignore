@@ -1,0 +1,15 @@
+.env
+node_modules/
+videos/*/renders/
+videos/*/build/
+assets/history/_review/previews/
+assets/history/_review/strips/
+assets/audio/narration/*.mp3
+assets/audio/music/*.mp3
+assets/audio/music/_review/candidates/
+assets/audio/sfx/*.mp3
+assets/generated/images/*.{png,jpg,jpeg,webp}
+build/task_cache/
+build/*.log
+build/production_mode.json
+build/gate_manifest.json

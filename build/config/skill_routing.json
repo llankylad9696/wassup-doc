@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "policy": {
+    "mandatory": true,
+    "stageArtifactMustRecordInvocation": true,
+    "missingSkillBlocksStage": true,
+    "agentNeutral": true
+  },
+  "ownership": {
+    "script": "claude",
+    "youtube-metadata": "claude",
+    "generated-image": "agent-owning-storyboard-or-media-fulfillment",
+    "all-other-stages": "claude-or-codex"
+  },
+  "stages": {
+    "architecture": ["premium-video-production", "hyperframes", "general-video"],
+    "research": ["premium-video-production", "hyperframes-creative"],
+    "script": ["premium-video-production", "hyperframes-creative:story-spine", "hyperframes-creative:narration"],
+    "media-plan": ["media-use", "general-video"],
+    "storyboard": ["hyperframes-creative:house-style", "hyperframes-creative:video-composition", "hyperframes-creative:beat-direction", "hyperframes-creative:story-spine", "media-use"],
+    "composition": ["hyperframes-core", "hyperframes-animation", "hyperframes-keyframes"],
+    "motion-graphics": ["motion-graphics", "animate-text", "hyperframes-animation"],
+    "render-review": ["hyperframes-cli", "premium-video-production"],
+    "generated-image": ["media-use"],
+    "audio": ["media-use", "premium-video-production"]
+  },
+  "conditional": {
+    "imagegen": "required only for the codex-in-house GPT Image 2 route; the AI33 API route is available to Claude or Codex",
+    "gsap": "required when GSAP is selected",
+    "three": "required only for justified 3D/WebGL scenes",
+    "lottie": "required only when a Lottie asset is selected",
+    "remotion-video-production": "required only if a reusable React orchestration or variant system is deliberately added"
+  }
+}

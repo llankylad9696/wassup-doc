@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "semantic_beat",
+  "description": "Structured semantic beat fields (2026-07-13 architecture upgrade, review doc §4) — required on every storyboard beat whose media.source is a fetched tier (pexels/pixabay/stock/openmedia/archive/nasa). Enforced by storyboard.mjs at draft AND final. This is the record of MEANING that precedes any search: 'foods you will struggle to eat' must never again become a literal search for 'difficult food'.",
+  "type": "object",
+  "required": ["viewer_takeaway", "narrative_function", "must_show", "query_families"],
+  "properties": {
+    "viewer_takeaway": { "type": "string", "minLength": 15, "description": "what the viewer must understand or FEEL at this beat" },
+    "narrative_function": { "type": "string", "description": "e.g. human_consequence, evidence, mechanism, hook" },
+    "emotional_tone": { "type": "array", "items": { "type": "string" } },
+    "must_show": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "avoid": { "type": "array", "items": { "type": "string" } },
+    "query_families": {
+      "type": "object",
+      "description": ">=2 families each with >=1 substantive query; diverse INTERPRETATIONS, not synonyms",
+      "properties": {
+        "literal": { "type": "array", "items": { "type": "string" } },
+        "situational": { "type": "array", "items": { "type": "string" } },
+        "reaction": { "type": "array", "items": { "type": "string" } },
+        "detail": { "type": "array", "items": { "type": "string" } },
+        "metaphorical": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "required_action": { "type": "string", "description": "video beats: what must visibly HAPPEN; strip review verifies against actual footage" },
+    "literalness_limit": { "type": "string", "description": "e.g. exact_only | adjacent_allowed | metaphor_allowed" }
+  }
+}

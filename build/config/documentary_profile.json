@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "premium-history-documentary",
+  "runtimeMinutes": [20, 50],
+  "audience": {"primaryRegions":["US","UK","AU"],"ageRange":[25,65],"futureLanguages":["de","fr"]},
+  "structure": {"coldOpenMaxSec":20,"firstPayoffMaxSec":90,"turningPointRange":[0.4,0.6],"outro":"consequence and legacy resolving the opening image or question"},
+  "perFiveMinutes": {
+    "brandedFullScreenTakeovers": {"min":2,"max":5},
+    "mapsOrTimelines": {"min":1,"max":4},
+    "evidenceDocuments": {"min":1,"max":5},
+    "motionGraphicExplainers": {"min":2,"max":6},
+    "patternInterrupts": {"min":3,"max":8},
+    "collageBuilds": {"min":0,"max":2}
+  },
+  "shotRules": {"archivalHoldSec":[5,12],"designedSceneHoldSec":[3,9],"stillStaticMaxSec":3,"sameAssetReuseMax":1,"loopingBrollAllowed":false,"transitionDefault":"hard-cut"},
+  "audio": {"sfxPerMinute":[1,3],"music":"instrumental, restrained, chapter-aware, ducked under narration","dialogue":"optional and explicitly disclosed when synthetic"},
+  "fallbackLadders": {
+    "identifiableHistoricalEvent":["authentic-event-video","authentic-event-still","primary-document-or-newspaper","period-map-or-timeline","disclosed-generated-reconstruction"],
+    "genericHistoricalAction":["authentic-archive-video","open-license-video","stock-video","designed-object-or-diagram-scene","generated-illustration"],
+    "placeMovement":["period-map","modern-cited-map-route","authentic-location-media","designed-geography-takeover"],
+    "quotationOrClaim":["source-document-evidence","contextual-evidence-card","speaker-photo-plus-citation","restrained-quote-takeover"]
+  }
+}

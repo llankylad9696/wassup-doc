@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "decisionInputs": [
+    "narrative function: hero, evidence, explanation, atmosphere, recap, or pattern interrupt",
+    "source structure: flattened still, verified subject cutout, document, or 3-5 distinct related images",
+    "style profile and niche tone",
+    "audience reading speed, sensory load, and trust expectations",
+    "beat duration, adjacent shot energy, and retention role",
+    "whether the source is moving video, which must not receive redundant camera motion"
+  ],
+  "primaryTreatments": {
+    "parallax-2.5d": {
+      "requires": ["foregroundFile"],
+      "bestFor": ["isolated person or product", "clear foreground/background separation", "hero reveal"],
+      "avoid": ["flat documents", "images without a clean subject mask", "busy group scenes"],
+      "motion": "foreground pushes 4-8% toward camera while background pulls 2-5% away with small opposing drift"
+    },
+    "contextual-evidence": {
+      "bestFor": ["documents", "archival photographs", "source screenshots", "historical evidence"],
+      "avoid": ["ordinary food beauty shots", "fast list items with no evidence function"],
+      "motion": "framed evidence enters as a physical object, camera pans across it, then a restrained highlight directs attention"
+    },
+    "layered-blur": {
+      "bestFor": ["single flattened image", "food or product photography", "portrait or mixed aspect-ratio source"],
+      "avoid": ["text-heavy documents where blur can imply altered evidence"],
+      "motion": "sharp foreground pushes 3-5% while a 20-30% darker blurred background pulls back or drifts in the opposing direction"
+    },
+    "collage-build": {
+      "requires": ["collageFiles"],
+      "bestFor": ["three to five distinct related images", "recaps", "high-energy pattern interrupts"],
+      "avoid": ["calm single-claim explanations", "repeated variants of the same image"],
+      "motion": "collageFiles is the complete 3-5 media-descriptor set ({source,file,rationale}) and must include media.file; distinct images stamp or slide in sequentially with bounded overlap and one synchronized SFX per arrival"
+    }
+  },
+  "modifiers": {
+    "texture-overlay": {
+      "rule": "optional modifier only; never satisfies the image-motion requirement by itself",
+      "choices": ["film-grain", "dust", "light-leak"],
+      "avoidFor": ["clean medical diagrams", "UI screenshots", "evidence where texture could obscure details"]
+    }
+  },
+  "selectionOrder": [
+    "Use parallax-2.5d only when a verified foregroundFile or depth-separated source exists.",
+    "Use contextual-evidence when the image's narrative function is proof, archival context, or source inspection.",
+    "Use collage-build only when collageFiles contains 3-5 distinct relevant assets and the beat needs a retention reset.",
+    "Use layered-blur for a single flattened image that still needs premium full-frame motion.",
+    "Use the profile's legacy treatment only when it communicates the beat better than the four showcase treatments."
+  ],
+  "globalRules": [
+    "No still may remain visually static for more than 3 seconds.",
+    "Every still must declare motionTreatment and a substantive motionRationale.",
+    "Motion must be finite, seek-safe, deterministic, and registered on the paused HyperFrames timeline.",
+    "Do not stack zoom or push motion on source video already verified as containing camera motion.",
+    "Texture is optional and subordinate to readability, evidence integrity, brand, audience, and pacing.",
+    "Generated stills use the same semantic QA, provenance, production-visibility floor, artifact/readability review, prompt-trail, scorecard, and storyboard-lock requirements as sourced stills; native 4K is not required.",
+    "The storyboard author must choose the treatment before lock and explain the choice in motionRationale; the generator must render the declared treatment and must not silently substitute another.",
+    "If the first-choice treatment cannot be built with verified inputs, return to the treatment decision using the remaining valid options; never fabricate a foreground layer or duplicate one image to satisfy collage-build."
+  ]
+}

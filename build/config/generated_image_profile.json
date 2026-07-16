@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "modelFamily": "gpt-image-2",
+  "routes": {
+    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen"},
+    "ai33-api": {"owner":"claude-or-codex","provider":"ai33","endpoint":"/v1i/task/generate-image","modelDiscoveryEndpoint":"/v1i/models","modelIdEnv":"AI33_GPT_IMAGE_MODEL_ID","quality":"high"}
+  },
+  "routeSelection": "The agent that owns storyboard fulfillment writes the prompt. Codex normally uses codex-in-house; Claude normally uses ai33-api. Either may use ai33-api when that is the declared run route.",
+  "quality": "high",
+  "target": {"aspectRatio":"16:9","width":3840,"height":2160,"minimumLongEdge":3840},
+  "style": "photoreal historical reconstruction",
+  "disclosure": {
+    "required": true,
+    "text": "Recreated with AI",
+    "placement": "bottom-right safe area",
+    "minimumRenderedFontPxAt1080p": 18,
+    "maximumRenderedFontPxAt1080p": 24,
+    "contrastRatioMin": 4.5,
+    "background": "subtle dark translucent pill or local shadow",
+    "duration": "entire generated reconstruction beat"
+  },
+  "promptRequirements": [
+    "Specify exact year or narrow date range, location, season, time of day, and weather when known.",
+    "Specify period-correct architecture, materials, uniforms, insignia, tools, vehicles, furniture, lighting technology, grooming, and social context.",
+    "Use candid documentary photography language: plausible lens, exposure, depth of field, framing, natural posture, asymmetry, and imperfect lived-in detail.",
+    "Request physically coherent hands, faces, object geometry, reflections, shadows, scale, wear, and material texture.",
+    "Exclude glossy concept art, cinematic fantasy grading, excessive haze, plastic skin, perfect symmetry, cluttered props, floating objects, garbled text, and anachronisms.",
+    "Do not reproduce a real copyrighted photograph or imply the reconstruction is authentic archival evidence.",
+    "Do not ask the image model to render disclosure text; the composition adds the exact readable overlay."
+  ],
+  "acceptance": [
+    "Human visual review confirms period plausibility and no obvious AI artifacts.",
+    "A source note identifies which facts constrained the reconstruction.",
+    "The file meets the resolution target and is full-frame without synthetic borders.",
+    "The storyboard marks sourceType as ai-reconstruction and disclosure as Recreated with AI.",
+    "The final semantic-frame audit confirms the disclosure is visible for the entire beat."
+  ]
+}

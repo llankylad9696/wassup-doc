@@ -1,0 +1,30 @@
+{
+  "id": "listicle_senior",
+  "detect": ["item number", "countdown list", "top 10|top 17|number one", "audience 50+|55+|seniors"],
+  "audience": "50+ / seniors",
+  "pacing": { "cutsPerMinute": [4, 8], "takeoverHoldMax": 8, "brollSegmentMax": 8, "thVisibleMin": 0.25 },
+  "hook": { "coldOpenMaxSec": 15, "firstPayoffMaxSec": 60, "promisesCard": true },
+  "retention": { "openLoops": "tease 2-3 upcoming items in intro", "patternInterruptEverySec": 45, "midRollReHook": "hero item mid-list", "outro": "rapid-fire recap closing the loop" },
+  "typography": { "bodyMinPx": 24, "highContrast": true },
+  "sfx": { "character": "soft credible (chime/ping/pop)", "densityPerMinute": [2, 5], "avoid": ["glitch", "error"] },
+  "bgm": "calm warm ambient, sidechain-ducked under VO",
+  "captions": "burned-in, bottom pill, >=30px",
+  "disclaimers": "topic-dependent (medical/financial channels: mandatory card)",
+  "structure": ["cold open hook", "subscribe ask <=10s", "promises/open loops", "items descending", "hero items get fullStat", "recap wall", "CTA outro"],
+  "motionGrammar": {
+    "_doc": "2026-07-14 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Every still-image beat must declare media.motionTreatment from this profile's treatments list (storyboard.mjs hard-fails on missing/unknown). animated-graphic is reserved for authored charts, diagrams, source plates, and evidence graphics; the generator must animate their scale/entry, so they cannot silently become static explanation walls. A push/zoom treatment on a clip whose strip review recorded hasCameraMotion:true also hard-fails — never stack camera movement.",
+    "treatments": ["hold", "slow-push", "pan-settle", "lateral-drift", "detail-push", "ken-burns", "crop-reveal", "animated-graphic", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "rules": {
+      "still portrait, subject centered": "slow-push (3-6%)",
+      "still with subject on edge": "pan-settle (pan toward subject, then settle)",
+      "product/food still": "layered-blur for a flattened image; parallax-2.5d when a verified foreground cutout exists; lateral-drift or detail-push for restrained alternates",
+      "document or source proof": "contextual-evidence with restrained physical framing and a readable source label",
+      "3-5 distinct related images": "collage-build only as a deliberate pattern interrupt; entrances remain readable for the 50+ audience",
+      "patient-story photo": "ken-burns (deliberate, signature card type only)",
+      "video already containing camera movement": "hold — no additional zoom, ever",
+      "near-static stock video": "hold or subtle slow-push",
+      "authored chart, diagram, source plate, evidence graphic": "animated-graphic (scale/entry motion is mandatory)",
+      "transitions": "gentle dissolves acceptable; hard cuts fine between items — no universal visible-transition rule"
+    }
+  }
+}

@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+// MANDATORY session preflight — PRODUCTION_MASTER.md §2 step 0. Run BEFORE any episode work.
+// Usage: npm run preflight
+// Mechanically proves the environment and skill set are the FIRST-CHOICE configuration —
+// no silent fallbacks, no stale skills, no missing configs. Exit non-zero on any FAIL.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {testProviderContracts} from "./test_provider_contracts.mjs";
+
+const ROOT = process.cwd();
+verifyGateIntegrity("preflight.mjs");
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); return ok; };
+const run = (cmd, args) => {
+  // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
+  // npm's JavaScript entrypoint directly so this probe remains shell-free.
+  if (cmd === "npx" && process.platform === "win32") {
+    const npxCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+    return spawnSync(process.execPath, [npxCli, ...args], { shell: false, encoding: "utf8", timeout: 120000 });
+  }
+  return spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
+};
+const runDirect = (cmd, args) => spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
+const bundledFfmpeg = path.join(ROOT, "node_modules", "ffmpeg-static", "ffmpeg.exe");
+const bundledFfprobe = path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", "x64", "ffprobe.exe");
+const ffmpegReady = run("ffmpeg", ["-version"]).status === 0 || (fs.existsSync(bundledFfmpeg) && runDirect(bundledFfmpeg, ["-version"]).status === 0);
+const ffprobeReady = run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0);
+
+// 1. Node >= 22 + ffmpeg present
+check("node >= 22", parseInt(process.versions.node) >= 22, `v${process.versions.node}`);
+check("ffmpeg available (PATH or bundled)", ffmpegReady, ffmpegReady && run("ffmpeg", ["-version"]).status !== 0 ? bundledFfmpeg : "");
+
+// 2. hyperframes local install matches package.json pin
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const pin = (pkg.devDependencies || {}).hyperframes;
+let localVer = "";
+try { localVer = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "hyperframes", "package.json"), "utf8")).version; } catch {}
+check("hyperframes pinned+installed", !!pin && localVer === pin, `pin=${pin} installed=${localVer || "MISSING"}`);
+
+// 3. doctor — gate on REQUIRED checks only. Optional local-fallback engines (Kokoro TTS,
+// MusicGen BGM, Docker) are deliberately NOT installed: this pipeline's first choice is
+// user-supplied TH.mp4 audio + retrieved/library BGM + local renders, and fallbacks must
+// never be silently used anyway (master §14).
+const OPTIONAL = /kokoro|musicgen|docker/i;
+// doctor's "Version" check compares against npm latest — the suite pins deliberately
+// (bump is a scheduled, verified event per master §12/Wave-4), so an intentional pin lag
+// is INFO, not a FAIL. Everything else in doctor stays gating.
+const PIN_LAG_OK = /^version$/i;
+const doc = run("npx", ["hyperframes", "doctor", "--json"]);
+let requiredFails = null;
+try {
+  const j = JSON.parse((doc.stdout || "").replace(/^﻿/, ""));
+  requiredFails = j.checks.filter(c => !c.ok && !OPTIONAL.test(c.name) && !PIN_LAG_OK.test(c.name) && !/optional/i.test(c.detail || ""))
+    .filter(c => !(/^ffmpeg$/i.test(c.name) && ffmpegReady) && !(/^ffprobe$/i.test(c.name) && ffprobeReady));
+  for (const c of j.checks.filter(c => !c.ok && PIN_LAG_OK.test(c.name)))
+    console.log(`i  doctor: ${c.name} — pin intentionally lags npm latest (bump is a scheduled event, master §12)`);
+  for (const c of j.checks.filter(c => !c.ok && !requiredFails.includes(c)))
+    console.log(`i  doctor optional: ${c.name} — ${c.detail || ""} (unused fallback, by design)`);
+} catch {}
+// HyperFrames 0.7.26 on native Windows can abort `doctor --json` before emitting JSON when
+// Docker is absent, even though Docker is optional for this pipeline. Prove the same required
+// capabilities directly instead of letting an optional Docker probe make preflight unusable.
+if (requiredFails === null && process.platform === "win32") {
+  const chromeRoot = path.join(os.homedir(), ".cache", "hyperframes", "chrome");
+  const hasChrome = fs.existsSync(chromeRoot) && fs.readdirSync(chromeRoot, { recursive: true })
+    .some(rel => /(?:chrome-headless-shell|chrome)\.exe$/i.test(String(rel)));
+  const direct = [
+    { name: "FFprobe", ok: run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0) },
+    { name: "Chrome", ok: hasChrome },
+    { name: "Memory", ok: os.freemem() >= 2 * 1024 ** 3 },
+  ];
+  try {
+    const disk = fs.statfsSync(ROOT);
+    direct.push({ name: "Disk", ok: Number(disk.bavail) * Number(disk.bsize) >= 1024 ** 3 });
+  } catch { direct.push({ name: "Disk", ok: false }); }
+  requiredFails = direct.filter(c => !c.ok);
+  console.log("i  doctor JSON unavailable because optional Docker is absent; required checks verified directly");
+}
+check("hyperframes doctor (required checks)", requiredFails !== null && requiredFails.length === 0,
+  requiredFails === null ? "doctor output unparseable" : requiredFails.map(c => c.name).join(", "));
+
+// 4. full skill set installed AND current (incl. hyperframes-keyframes)
+const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animation",
+  "hyperframes-keyframes", "hyperframes-creative", "media-use", "hyperframes-cli",
+  "hyperframes-registry"];
+const skillRoots = [path.join(os.homedir(), ".agents", "skills"), path.join(os.homedir(), ".codex", "skills"), path.join(os.homedir(), ".claude", "skills")];
+const missing = REQUIRED_SKILLS.flatMap(skill => skillRoots.filter(root => !fs.existsSync(path.join(root, skill, "SKILL.md"))).map(root => `${skill}@${path.basename(path.dirname(root))}`));
+check("all 8 HyperFrames skills installed for shared, Codex, and Claude runtimes", missing.length === 0, missing.length ? `missing: ${missing.join(",")}` : "");
+const driftedSkills = REQUIRED_SKILLS.filter(skill => {
+  const files = skillRoots.map(root => path.join(root, skill, "SKILL.md"));
+  if (files.some(file => !fs.existsSync(file))) return false;
+  const hashes = files.map(file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"));
+  return new Set(hashes).size !== 1;
+});
+check("Claude/Codex production skill instructions are byte-identical", driftedSkills.length === 0, driftedSkills.length ? `drifted: ${driftedSkills.join(",")}` : "");
+const sk = run("npx", ["hyperframes", "skills", "check", "--json"]);
+check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing — run: npx hyperframes skills update");
+// animate-text (Pixel Point) — named text-effect catalog, installed per project or globally
+const hasAnimateText = fs.existsSync(path.join(ROOT, ".agents", "skills", "animate-text")) ||
+  skillRoots.some(root => fs.existsSync(path.join(root, "animate-text")));
+check("animate-text skill installed", hasAnimateText, hasAnimateText ? "" : "run: npx skills add pixel-point/animate-text");
+
+// 5. mandatory project files
+for (const f of ["hyperframes.json", ".env", "CLAUDE.md", "AGENTS.md", "PIPELINE_STATE.md",
+  "build/spell_config.json", "build/tools/audit_all.mjs", "build/tools/audit_layout.mjs",
+  "build/tools/audit_text.mjs", "build/tools/cutout.mjs", "build/tools/fetch_stock.mjs",
+  "build/tools/fetch_logos.mjs", "build/tools/fetch_openmedia.mjs", "build/tools/youtube_meta.mjs",
+  "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/provider_docs_audit.json", "build/config/image_treatment_policy.json", "build/config/generated_image_policy.json", "build/config/documentary_sourcing_policy.json", "build/config/media_library_roots.json",
+  "build/style_profiles/listicle_senior.json", "build/style_profiles/documentary.json",
+  "build/style_profiles/true_crime.json", "build/style_profiles/explainer.json",
+  "build/tools/preflight_media_sources.mjs", "build/tools/test_provider_contracts.mjs", "build/tools/lib/sourcing_policy.mjs", "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs", "build/tools/verify_library_review.mjs", "build/tools/fetch_history_media.mjs", "build/tools/verify_media_review.mjs", "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs", "build/tools/media_census.mjs",
+  "build/tools/state.mjs", "build/tools/render_chapter.mjs", "build/tools/briefing.mjs",
+  "build/tools/sync_suite.mjs", "build/tools/slice_episode.mjs", "build/tools/reset_episode.mjs", "build/tools/lambda_render.mjs",
+  "build/tools/transcribe_aai.mjs", "build/tools/transcribe_fast.py", "SUITE_LESSONS.md"])
+  check(f, fs.existsSync(path.join(ROOT, f)));
+check("build/audit_geometry.json (true card rects)", fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")),
+  fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")) ? "" : "derive from frame.md before auditing");
+
+// 6. ALL sourcing keys resolvable (env or .env) — the full hierarchy is mandatory (§7)
+let envTxt = "";
+try { envTxt = fs.readFileSync(path.join(ROOT, ".env"), "utf8"); } catch {}
+const providerRegistry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
+try { const providerContracts=testProviderContracts(ROOT);check("provider registry/contracts/adapters coherent",true,`${providerContracts.contracts} contracts / ${providerContracts.adapters} adapters`); }
+catch(error){ check("provider registry/contracts/adapters coherent",false,error.message); }
+const providerKeys = [...new Set(providerRegistry.providers.filter(p => p.required).flatMap(p => p.keys))];
+for (const k of [...providerKeys, "ASSEMBLYAI_API_KEY"]) {
+  const v = process.env[k] || (envTxt.match(new RegExp(`^${k}=(.+)$`, "m")) || [])[1] || "";
+  // Europeana issued keys may be exactly 10 characters (the live probe confirms
+  // this value is accepted); require non-empty credentials rather than an
+  // arbitrary length that rejects a valid provider key.
+  check(`${k} resolvable`, v.trim().length >= 10);
+}
+const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools/preflight_media_sources.mjs")]);
+check("full media provider suite reachable", mediaPreflight.status === 0,
+  mediaPreflight.status === 0 ? `${providerRegistry.providers.filter(p => p.required).length} routes ready`
+    : ((mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).slice(-1)[0]));
+// 6b. lambda cloud rendering — OPTIONAL availability-gated first choice for >130s/4K (§2.9).
+// INFO only, never a FAIL: local render remains the accepted path when unconfigured.
+{
+  const awsProfile = process.env.AWS_PROFILE || (envTxt.match(/^AWS_PROFILE=(.+)$/m) || [])[1] || "";
+  const hfDir = path.join(ROOT, ".hyperframes");
+  const stack = fs.existsSync(hfDir) && fs.readdirSync(hfDir).some(f => /^lambda-stack-.+\.json$/.test(f));
+  console.log(awsProfile.trim() && stack
+    ? `i  lambda: READY (profile=${awsProfile.trim()}, stack deployed) — first choice for >130s/4K renders (§2.9)`
+    : "i  lambda: not configured (optional — local render remains first choice; see AWS_GUIDE.md)");
+}
+
+// 7. persistent libraries exist
+for (const d of ["assets/sfx", "assets/bgm", "assets/cutouts"])
+  check(`${d}/ library`, fs.existsSync(path.join(ROOT, d)));
+
+// 7b. FONT AVAILABILITY HARD GATE (master §14 no-fallback): every font file the generator's
+// @font-face declarations reference must EXIST locally, BEFORE any episode work — so a
+// system-font fallback is impossible by construction, not just caught later at audit time.
+const genPath = path.join(ROOT, "build", "gen.mjs");
+if (fs.existsSync(genPath)) {
+  const gen = fs.readFileSync(genPath, "utf8");
+  const missing = [...gen.matchAll(/src:url\('((?:assets\/)?fonts\/[^']+)'\)/g)]
+    .map(m => m[1]).filter(rel => !fs.existsSync(path.join(ROOT, rel)));
+  check("generator fonts all present", missing.length === 0,
+    missing.length ? `MISSING: ${[...new Set(missing)].join(", ")} — install the real files (fontsource/Google TTFs), never rely on fallback` : "");
+}
+
+// 8. suite parity — shared tools + pin must match the canonical project (upgrade propagation,
+// master §12). A drifted sibling fails until `npm run sync` has pushed the upgrade here.
+try {
+  const { CANONICAL, SHARED } = await import("./sync_suite.mjs");
+  if (path.resolve(ROOT).toLowerCase() !== path.resolve(CANONICAL).toLowerCase()) {
+    const drifted = SHARED.filter(rel => {
+      const a = path.join(CANONICAL, rel), b = path.join(ROOT, rel);
+      if (!fs.existsSync(a)) return false;
+      return !fs.existsSync(b) || !fs.readFileSync(a).equals(fs.readFileSync(b));
+    });
+    const canonPin = JSON.parse(fs.readFileSync(path.join(CANONICAL, "package.json"), "utf8")).devDependencies.hyperframes;
+    if (pin !== canonPin) drifted.push(`hyperframes pin (${pin} ≠ canonical ${canonPin})`);
+    check("suite parity with canonical (TQP)", drifted.length === 0,
+      drifted.length ? `drifted: ${drifted.join(", ")} — run npm run sync` : "");
+  }
+} catch (e) { check("suite parity with canonical (TQP)", false, e.message); }
+
+let fail = 0;
+for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘"}  ${r.name}${r.detail ? "  — " + r.detail : ""}`); }
+console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
+                 : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");
+process.exit(fail ? 1 : 0);

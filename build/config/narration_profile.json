@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-voice-selection",
+  "provider": "ai33-elevenlabs-v3",
+  "baseUrlEnv": "AI33_BASE_URL",
+  "voiceId": "",
+  "voiceName": "",
+  "language": "en",
+  "speed": 1.0,
+  "withTranscript": true,
+  "chunkMaxChars": 3500,
+  "chunkBoundary": "paragraph-or-sentence",
+  "normalization": {"targetLufs":-16,"truePeakDb":-1.5},
+  "dialogue": {"enabled":true,"defaultDelayMs":250,"requiresEditorialDisclosure":true},
+  "changePolicy": "user-approved channel-level change only"
+}

@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import {GATE_FILES} from "./lib/gate_integrity.mjs";
+import {testProviderContracts} from "./test_provider_contracts.mjs";
+
+const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
+assert.equal(GATE_FILES.length,new Set(GATE_FILES).size,"gate manifest list contains duplicates");
+for(const relative of GATE_FILES)assert(fs.existsSync(path.join(ROOT,relative)),`gate manifest target missing: ${relative}`);
+
+const contracts=testProviderContracts(ROOT);
+assert(contracts.contracts>=19&&contracts.adapters>=17,"complete provider contract/adapter suite regressed");
+const registry=JSON.parse(read("build/config/provider_registry.json")),byId=new Map((registry.providers||[]).map(provider=>[provider.id,provider]));
+const naraProvider=byId.get("nara");assert(naraProvider,"nara provider missing");assert.equal(naraProvider.enabled,true,"live-validated NARA must be active");assert.equal(naraProvider.required,true,"live-validated NARA must be in the required provider denominator");
+for(const id of ["trove"]){const provider=byId.get(id);assert(provider,`${id} dormant provider missing`);assert.equal(provider.enabled,false,`${id} must remain disabled until its issued key is installed`);assert.equal(provider.required,false,`${id} must not fail the active-provider denominator while pending`);assert(/^pending-/.test(provider.status||""),`${id} pending status is not explicit`);}
+
+const gate=read("build/tools/lib/gate_integrity.mjs");
+assert(/production mode must be declared before any gated production command/.test(gate),"mode-first refusal missing");
+assert(!/integrity check skipped/.test(gate),"pre-mode gate skip wording/path reappeared");
+for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);
+
+const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
+const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/\/\/[^\n]*/g,"");if(/shell\s*:\s*true|shell\s*:\s*process\.platform/.test(source))dangerous.push(path.relative(ROOT,file));}}};walk(toolsRoot);
+assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
+
+const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});
+assert.equal(retired.status,2,"retired local transcription entrypoint did not fail closed");
+assert(/there is no local production fallback/.test(retired.stderr||""),"retired transcription refusal is ambiguous");
+
+const history=read("build/tools/fetch_history_media.mjs"),providerClients=read("build/tools/lib/provider_clients.mjs"),ledger=read("build/tools/lib/invocation_log.mjs");
+assert(/SEARCH_CONCURRENCY\s*=\s*6/.test(history)&&/runBounded\(jobs/.test(history),"full-provider search lost bounded deterministic concurrency");
+assert(/candidate_progress\.json/.test(history)&&/running-not-usable/.test(history)&&/failed-not-usable/.test(history),"interrupted provider search diagnostics are no longer explicit and non-usable");
+assert(/if \(hardFailures\)/.test(history)&&/candidate_failure\.json/.test(history)&&/No usable candidate batch was committed/.test(history),"provider failure path no longer refuses partial candidate batches");
+assert(/uncaughtExceptionMonitor/.test(ledger)&&/outputSummary:summary/.test(ledger),"invocation ledger lost redacted uncaught-error diagnostics");
+
+const sourcingPolicy=read("build/tools/lib/sourcing_policy.mjs"),planGate=read("build/tools/validate_media_plan.mjs"),reviewGate=read("build/tools/verify_media_review.mjs"),censusGate=read("build/tools/media_census.mjs");
+for(const role of ["literal-subject","visible-action","contextual-substitute"])assert(sourcingPolicy.includes(role),`required contextual search role missing: ${role}`);
+for(const role of ["named-entity","date-era","location","primary-source-artifact","archival-audiovisual"])assert(sourcingPolicy.includes(role),`required documentary evidence search role missing: ${role}`);
+const documentaryPolicy=JSON.parse(read("build/config/documentary_sourcing_policy.json")),providerDocs=JSON.parse(read("build/config/provider_docs_audit.json")),providerRegistry=JSON.parse(read("build/config/provider_registry.json"));
+assert.equal(documentaryPolicy.profile,"documentary-evidence-first");assert.equal(documentaryPolicy.requiredSearchRoles.length,7);
+for(const provider of providerRegistry.providers)assert(providerDocs.providers?.[provider.id]?.docs?.length,`provider docs audit missing: ${provider.id}`);
+assert.equal(providerRegistry.providers.find(provider=>provider.id==="nara")?.enabled,true,"live-validated NARA provider was not activated");
+assert(/availableOnline/.test(providerClients)&&/typeOfMaterials/.test(providerClients),"NARA documentary search filters are missing");
+assert(/X-Api-Key/.test(providerClients)&&!/wskey:key/.test(providerClients),"Europeana must use the documented X-Api-Key header, not deprecated URL credentials");
+assert(/PLACEHOLDER/.test(sourcingPolicy)&&/validateSearchPasses/.test(planGate),"placeholder query families are not machine-refused at plan validation");
+assert(/for \(const pass of searchPasses\) for \(const query of pass\.queries\)/.test(history)&&!/queryFamilies\.slice\(0,4\)/.test(history),"provider engine does not execute every required contextual pass/query");
+assert(/validateExhaustionAttestation/.test(reviewGate)&&/validateExhaustionAttestation/.test(censusGate),"documented misses can descend without contextual provider exhaustion attestation");
+
+const generatedPolicy=JSON.parse(read("build/config/generated_image_policy.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
+assert(generatedPolicy.acceptedEngines.includes("codex-imagegen"),"Codex-connected image generation is not an approved engine");
+assert(!generatedPolicy.acceptedEngines.includes("gpt-image-2"),"ambiguous bare/direct OpenAI image API route reappeared");
+assert.equal(generatedPolicy.engineAccess["codex-imagegen"],"codex-connected");assert.equal(generatedPolicy.engineAccess["ai33-gpt-image-2"],"ai33-proxy");
+assert.equal(generatedPolicy.minimumLandscapeWidth,1600);assert.equal(generatedPolicy.minimumLandscapeHeight,900);
+for(const source of [registerGenerated,reviewGenerated,storyboard,censusGate])assert(!/below (?:the )?4K|<3840/.test(source),"retired native-4K generated-image requirement reappeared");
+for(const field of ["clearSubject","artifactFree","textReadable","usableAt1080p"])assert(reviewGenerated.includes(field)||JSON.stringify(generatedPolicy).includes(field),`generated visual review lost ${field}`);
+assert(/assets\\\/\(\?:illus\|generated\)/.test(layoutAudit)&&/generatedFiles/.test(layoutAudit)&&/minimumLandscapeWidth/.test(layoutAudit),"final layout audit does not enforce the protected generated-image floor for assets/generated");
+
+const stageRunner=read("build/tools/stage_runner.mjs"),stageJournal=read("build/tools/lib/stage_journal.mjs"),sync=read("build/tools/sync_suite.mjs");
+assert(/15000/.test(stageRunner)&&/heartbeat/.test(stageRunner),"15-second atomic stage heartbeat disappeared");
+for(const field of ["agent","command","evidence","next","updatedAt"])assert(stageJournal.includes(field),`cross-agent stage checkpoint lost ${field}`);
+assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
+assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
+
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
+
+console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, and retired local transcription verified.`);

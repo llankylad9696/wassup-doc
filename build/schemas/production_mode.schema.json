@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "production_mode",
+  "description": "Per-episode agent-mode declaration (2026-07-13 dual-agent workflow) — the FIRST user-facing stop. Written only by build/tools/production_mode.mjs; gated by pipeline.contract step 'mode', guard_snap.mjs and briefing.mjs. All quality gates run identically in every mode.",
+  "type": "object",
+  "required": ["mode", "episode", "declaredAt"],
+  "properties": {
+    "mode": { "enum": ["claude-only", "codex-only", "claude+codex"] },
+    "episode": { "type": "string", "pattern": "^EP\\d{3}$" },
+    "declaredAt": { "type": "string", "format": "date-time" },
+    "agent": { "type": "string" },
+    "switchedFrom": { "enum": ["claude-only", "codex-only", "claude+codex"] },
+    "switchReason": { "type": "string", "minLength": 20 },
+    "switchedAt": { "type": "string", "format": "date-time" },
+    "originalDeclaredAt": { "type": "string", "format": "date-time" }
+  }
+}

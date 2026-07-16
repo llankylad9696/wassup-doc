@@ -1,0 +1,42 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const LOG_PATH=()=>path.join(process.cwd(),"build","tool_invocation_log.json");
+const sleep=ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
+const redact=value=>String(value||"").replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]").replace(/\b(?:sk[_-][A-Za-z0-9_-]{12,}|eyJ[A-Za-z0-9._-]{24,})\b/g,"[REDACTED]");
+const digest=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
+const payload=entry=>{const copy={...entry};delete copy.entryHash;return copy;};
+const seal=entry=>({...entry,entryHash:digest(payload(entry))});
+
+function validateChain(log){
+  if(!Array.isArray(log))throw new Error("tool invocation ledger has an unsupported shape");
+  const start=log.findIndex(entry=>entry?.tool==="__ledger_chain_start__");if(start<0)return {legacy:true,start:-1,lastHash:null};
+  if(log[start].prefixSha256!==digest(JSON.stringify(log.slice(0,start))))throw new Error("tool invocation ledger legacy-prefix seal is invalid");
+  let previous=null;for(let i=start;i<log.length;i++){const entry=log[i];if(entry.prevHash!==previous||entry.entryHash!==digest(payload(entry)))throw new Error(`tool invocation ledger hash chain is invalid at entry ${i}`);previous=entry.entryHash;}
+  return {legacy:false,start,lastHash:previous};
+}
+
+function mutate(fn){
+  const file=LOG_PATH(),lock=`${file}.lock`;fs.mkdirSync(path.dirname(file),{recursive:true});let fd=null;
+  for(let attempt=0;attempt<400;attempt++){try{fd=fs.openSync(lock,"wx");break;}catch(error){if(error.code!=="EEXIST")throw error;try{if(Date.now()-fs.statSync(lock).mtimeMs>30000)fs.rmSync(lock,{force:true});}catch{}sleep(25);}}
+  if(fd==null)throw new Error("tool invocation ledger lock timeout");
+  try{
+    let log=[];if(fs.existsSync(file))log=JSON.parse(fs.readFileSync(file,"utf8"));let state=validateChain(log);
+    if(state.legacy){const start=seal({tool:"__ledger_chain_start__",prefixSha256:digest(JSON.stringify(log)),startedAt:new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:0,prevHash:null,outputSummary:"Legacy ledger prefix sealed; all subsequent entries are hash chained."});log.push(start);state={legacy:false,start:log.length-1,lastHash:start.entryHash};}
+    log=fn(log,state)||log;validateChain(log);const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
+  }finally{try{fs.closeSync(fd);}catch{}fs.rmSync(lock,{force:true});}
+}
+
+export function verifyInvocationLedger(file=LOG_PATH()){const log=JSON.parse(fs.readFileSync(file,"utf8")),state=validateChain(log);if(state.legacy)throw new Error("tool invocation ledger has not been sealed into the mandatory hash chain");return {entries:log.length,chainStart:state.start,lastHash:state.lastHash};}
+
+export function logInvocation({tool,args,exitCode,outputSummary}){
+  mutate((log,state)=>{const entry=seal({tool,args_summary:redact(Array.isArray(args)?args.join(" "):args).slice(0,300),startedAt:globalThis.__invocationStartedAt||new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:typeof exitCode==="number"?exitCode:(process.exitCode??0),outputSummary:redact(outputSummary).slice(0,500),prevHash:state.lastHash});log.push(entry);return log;});
+}
+
+export function autoLogInvocation(tool,args){
+  globalThis.__invocationStartedAt=new Date().toISOString();let logged=false,summary="";
+  process.on("uncaughtExceptionMonitor",error=>{summary=`uncaught: ${error?.message||error}`;});
+  process.on("unhandledRejection",reason=>{summary=`unhandled rejection: ${reason?.message||reason}`;});
+  process.on("exit",code=>{if(logged)return;logged=true;try{logInvocation({tool,args,exitCode:code,outputSummary:summary});}catch(error){console.error(`(invocation_log) HARD FAIL: ${error.message}`);process.exitCode=1;}});
+}

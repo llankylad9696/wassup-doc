@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "role": "first-class adaptive documentary score",
+  "policy": {
+    "sunoIsFallbackOnly": false,
+    "instrumentalOnly": true,
+    "vocalsRequireUserPolicyChange": true,
+    "minimumGeneratedCandidatesPerCue": 2,
+    "maximumGeneratedCandidatesPerCue": 4,
+    "minimumReviewScore": 8,
+    "intentionalSilenceMustBePlanned": true,
+    "unplannedTimelineGapsAllowed": false,
+    "automaticWinnerSelectionAllowed": false
+  },
+  "allowedCueModes": ["suno-generated", "owned-library", "silence"],
+  "requiredCueFields": [
+    "id",
+    "beatIds",
+    "startSec",
+    "endSec",
+    "narrativeFunction",
+    "emotionalArc",
+    "intensity",
+    "motifId",
+    "continuityGroup",
+    "transitionIn",
+    "transitionOut",
+    "narrationDensity",
+    "reason"
+  ],
+  "sunoRequiredFields": ["tempoBpm", "instrumentation", "avoid"],
+  "mixDefaults": {
+    "integratedLufs": -25,
+    "truePeakDbtpMax": -2,
+    "narrationDuckingDb": -8,
+    "fadeInSec": 1.5,
+    "fadeOutSec": 2
+  },
+  "promptRules": [
+    "Describe narrative function, emotional movement, era-aware instrumentation, tempo, intensity curve, motif continuity, transition behavior, and exclusions.",
+    "Generate instrumental underscore only; never request lyrics, vocals, imitation of a named living artist, or copyrighted melody reproduction.",
+    "Continuity groups share a motif or compatible palette while still changing tempo, density, and tone with the storyboard section.",
+    "Candidate generation never selects a winner. Independent comparative listening and mix review are mandatory before application."
+  ]
+}

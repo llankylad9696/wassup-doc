@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// Deterministic compiler: the locked storyboard owns every mechanical media fact.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {pathToFileURL} from "node:url";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+
+verifyGateIntegrity("compile_storyboard.mjs");
+const ROOT=process.cwd(),SB=path.join(ROOT,"build","storyboard"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_lock.json"),OUT=path.join(ROOT,"build","storyboard_compiled.json"),DATA=path.join(ROOT,"build","data.mjs");
+const die=m=>{console.error(`compile_storyboard: ${m}`);process.exit(1);};
+const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const read=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){die(`${path.relative(ROOT,file)} unreadable: ${error.message}`);}};
+const norm=value=>String(value||"").replaceAll("\\","/");
+const atomic=(file,value)=>{const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
+
+if(!fs.existsSync(FINAL)||!fs.existsSync(LOCK))die("final storyboard and schema-v2 lock are required");
+const final=read(FINAL),lock=read(LOCK),finalSha256=sha(FINAL),lockSha256=sha(LOCK);
+if(lock.schemaVersion!==2||lock.episode!==final.episode||lock.finalSha256!==finalSha256)die("storyboard lock is legacy, stale, or belongs to another episode");
+for(const [field,hashField] of [["cycleFile","cycleSha256"],["censusFile","censusSha256"],["policyFile","policySha256"]]){
+  const file=path.resolve(ROOT,lock[field]||"");
+  if(!lock[field]||!fs.existsSync(file)||sha(file)!==lock[hashField])die(`storyboard lock dependency ${field} is missing or stale`);
+}
+const mediaRows=[];
+for(const [beatOrder,beat] of (final.beats||[]).entries()){
+  const rows=[beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(Boolean);
+  for(const [mediaOrder,media] of rows.entries())if(media.file)mediaRows.push({beatOrder,mediaOrder,beatId:beat.id,allocationId:media.allocationId,file:norm(media.file),mediaType:media.mediaType,timelineStartSec:media.timelineStartSec,timelineEndSec:media.timelineEndSec,clipIn:media.clipIn??null,clipOut:media.clipOut??null,motionTreatment:media.motionTreatment||null});
+}
+const duplicateBasenames=new Map();for(const row of mediaRows){const base=path.basename(row.file).toLowerCase(),prior=duplicateBasenames.get(base);if(prior&&prior!==row.file)die(`ambiguous basename ${base} maps to both ${prior} and ${row.file}; data binding must be unambiguous`);duplicateBasenames.set(base,row.file);}
+const compiled={schemaVersion:2,episode:final.episode,styleProfile:final.styleProfile,durationSec:final.durationSec,finalFile:path.relative(ROOT,FINAL),finalSha256,storyboardLockFile:path.relative(ROOT,LOCK),storyboardLockSha256:lockSha256,mediaRows,mediaSequence:mediaRows.map(row=>row.file),compiledAt:new Date().toISOString()};
+
+if(!process.argv.includes("--verify")){atomic(OUT,compiled);console.log(`compiled ${mediaRows.length} media placements for ${final.episode}`);process.exit(0);}
+if(!fs.existsSync(OUT)||!fs.existsSync(DATA))die("compiled storyboard and build/data.mjs are required");
+const saved=read(OUT);
+if(saved.schemaVersion!==2||saved.episode!==final.episode||saved.finalSha256!==finalSha256||saved.storyboardLockSha256!==lockSha256||JSON.stringify(saved.mediaRows)!==JSON.stringify(mediaRows))die("storyboard_compiled.json is stale or does not exactly match the current lock");
+let data;try{data=await import(`${pathToFileURL(DATA).href}?sha=${sha(DATA)}`);}catch(error){die(`cannot import build/data.mjs: ${error.message}`);}
+if(Number(data.DURATION)!==Number(final.durationSec))die(`data.mjs DURATION ${data.DURATION} differs from storyboard duration ${final.durationSec}`);
+if(!Array.isArray(data.LOCKED_MEDIA_PATHS))die("data.mjs must export LOCKED_MEDIA_PATHS[] with exact project-relative paths in storyboard order");
+const actual=data.LOCKED_MEDIA_PATHS.map(norm),expected=mediaRows.map(row=>row.file);
+if(actual.length!==expected.length)die(`data.mjs binds ${actual.length} media placements; storyboard requires ${expected.length}`);
+for(let i=0;i<expected.length;i++)if(actual[i]!==expected[i])die(`media placement ${i+1} differs: data.mjs=${actual[i]} storyboard=${expected[i]}`);
+console.log(`compile_storyboard --verify: exact duration and ${expected.length} ordered media paths match the locked storyboard`);

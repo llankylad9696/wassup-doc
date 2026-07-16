@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "edit_dna_v2",
+  "description": "Multi-video competitor edit-DNA (2026-07-13 architecture upgrade, review doc §10). Emitted as a template by study_competitor.mjs (briefs/edit_dna_v2.json), completed by the agent, consumed by the storyboard stage as floors/ceilings. Per-section metrics (0-30s / 30-120s / body / final-60s) with p25/median/p75 DISTRIBUTIONS — never single rigid numbers. Replicate the system, not the identity.",
+  "type": "object",
+  "required": ["videosStudied", "perSection", "originality"],
+  "properties": {
+    "channel": { "type": ["string", "null"] },
+    "slug": { "type": "string" },
+    "videosStudied": { "type": "array", "minItems": 1 },
+    "measured": { "type": "object" },
+    "perSection": {
+      "type": "object",
+      "properties": {
+        "hook_0_30s": { "type": "object" }, "build_30_120s": { "type": "object" },
+        "body": { "type": "object" }, "final_60s": { "type": "object" }
+      }
+    },
+    "visualGrammar": { "type": "object" },
+    "audioGrammar": { "type": "object" },
+    "narrativeMapping": { "type": "object" },
+    "styleProfileBase": { "type": ["string", "null"] },
+    "originality": {
+      "type": "object",
+      "required": ["copyNever"],
+      "properties": {
+        "improvements": { "type": "string" },
+        "copyNever": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

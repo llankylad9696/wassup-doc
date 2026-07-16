@@ -1,0 +1,403 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import sharp from "sharp";
+import {spawnSync} from "node:child_process";
+import {loadEnv, credential} from "./lib/env.mjs";
+import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
+import {download, requestJson} from "./lib/http.mjs";
+import {searchProvider} from "./lib/provider_clients.mjs";
+import {validateSelection} from "./lib/review.mjs";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {autoLogInvocation} from "./lib/invocation_log.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses} from "./lib/sourcing_policy.mjs";
+
+const ROOT = process.cwd();
+verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
+// A detached Windows parent/terminal may close the child output pipe while
+// network work is still active. Output transport failure must never turn a
+// valid sourcing run into a production failure or bypass atomic evidence.
+let outputPipeClosed = false;
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on("error", error => {
+    if (error?.code === "EPIPE") outputPipeClosed = true;
+    else throw error;
+  });
+}
+const report = (method, ...values) => {
+  if (!outputPipeClosed) console[method](...values);
+};
+const log = (...values) => report("log", ...values);
+const error = (...values) => report("error", ...values);
+const REVIEW = path.join(ROOT, "assets", "history", "_review");
+const OUT = path.join(ROOT, "assets", "history");
+const args = process.argv.slice(2);
+const argValue = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
+const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
+const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
+const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
+const registry = readJson(path.join(ROOT, "build", "config", "provider_registry.json"));
+const env = loadEnv(ROOT);
+if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==2||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
+const hashJson = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const SEARCH_CONCURRENCY = 6;
+async function runBounded(jobs, worker) {
+  const results = new Array(jobs.length);
+  let cursor = 0;
+  await Promise.all(Array.from({length: Math.min(SEARCH_CONCURRENCY, jobs.length)}, async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= jobs.length) return;
+      try { results[index] = {ok:true, value:await worker(jobs[index])}; }
+      catch (error) { results[index] = {ok:false, error}; }
+    }
+  }));
+  return results;
+}
+
+function immutableBatchPayload(sheet) {
+  return {
+    schemaVersion: sheet.schemaVersion,
+    episode: sheet.episode,
+    producerAgent: sheet.producerAgent,
+    producerRunId: sheet.producerRunId,
+    plan: sheet.plan,
+    planSha256: sheet.planSha256,
+    items: Object.fromEntries(Object.entries(sheet.items || {}).map(([name, record]) => [name, {
+      beatId: record.beatId,
+      allocationId: record.allocationId,
+      rung: record.rung,
+      tier: record.tier,
+      lane: record.lane,
+      productionClass: record.productionClass,
+      sourcingProfile: record.sourcingProfile,
+      evidenceIntent: record.evidenceIntent,
+      timelineStartSec: record.timelineStartSec,
+      timelineEndSec: record.timelineEndSec,
+      fallbackLadder: record.fallbackLadder,
+      excludedTierRationales: record.excludedTierRationales,
+      outcome: record.outcome,
+      fallbackTerminal: record.fallbackTerminal,
+      intendedUse: record.intendedUse,
+      narrativeContext: record.narrativeContext,
+      visualIntent: record.visualIntent,
+      mustShow: record.mustShow,
+      mustAvoid: record.mustAvoid,
+      mediaType: record.mediaType,
+      searchPasses: record.searchPasses,
+      queries: record.queries,
+      expectedProviders: record.expectedProviders,
+      providersAttempted: record.providersAttempted,
+      unavailableProviders: record.unavailableProviders,
+      candidates: (record.candidates || []).map(candidate => ({
+        id:candidate.id, provider:candidate.provider, providerId:candidate.providerId, query:candidate.query, queryPass:candidate.queryPass, queryRole:candidate.queryRole,
+        title:candidate.title, mediaType:candidate.mediaType, previewUrl:candidate.previewUrl,
+        downloadUrl:candidate.downloadUrl, recordUrl:candidate.recordUrl, creator:candidate.creator,
+        date:candidate.date, width:candidate.width, height:candidate.height, duration:candidate.duration,
+        rawRights:candidate.rawRights, license:candidate.license, rightsStatus:candidate.rightsStatus
+        ,downloadLocation:candidate.downloadLocation
+      }))
+    }]))
+  };
+}
+
+const computeBatchHash = sheet => hashJson(immutableBatchPayload(sheet));
+function assertBatch(sheet) {
+  const actual = computeBatchHash(sheet);
+  if (!sheet.batchHash || sheet.batchHash !== actual) throw new Error(`Candidate batch changed or is old-format (${sheet.batchHash || "missing"} != ${actual}). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.`);
+  if (!sheet.planSha256 || sheet.planSha256 !== sha256File(planFile)) throw new Error("Media plan changed after candidate generation. Re-run --candidates before reviewing or applying selections.");
+  return actual;
+}
+
+if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. Start from build/media_plan.example.json.`);
+const plan = readJson(planFile);
+if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
+const API_TIERS=new Set(["historical-api","open-media-api","stock-api","logo-api"]),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
+if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
+fs.mkdirSync(REVIEW, {recursive:true});
+
+const providerMap = new Map(registry.providers.map(item => [item.id, item]));
+const configured = provider => provider.keys.every(key => credential(env, key));
+const intersects = (a, b) => a.some(value => b.includes(value));
+
+function balancedCandidates(entries, cap) {
+  const groups = new Map();
+  for (const entry of entries) {
+    // Preserve at least one reviewed option from every provider/search role
+    // before spending the cap on near-duplicates from one wording variant.
+    const key = `${entry.provider}\u0000${entry.queryRole || entry.query}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  const queues = [...groups.values()];
+  const output = [];
+  while (output.length < cap && queues.some(queue => queue.length)) {
+    for (const queue of queues) {
+      if (output.length >= cap) break;
+      if (queue.length) output.push(queue.shift());
+    }
+  }
+  return output;
+}
+
+function relevantProviders(item) {
+  const capabilities = [...new Set([item.mediaType, ...(item.capabilities || [])])];
+  const preferred = item.preferredProviders || [];
+  return registry.providers
+    .filter(provider => provider.enabled && provider.tier === item.tier && intersects(provider.capabilities || [], capabilities))
+    .sort((a,b) => {
+      const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
+      if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      return (a.priority || 50) - (b.priority || 50);
+    });
+}
+
+async function buildCandidates() {
+  const producerRunId=String(process.env.STAGE_RUN_ID||""),producerAgent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();if(!producerRunId)throw new Error("candidate generation requires a machine-issued STAGE_RUN_ID");
+  for(const stale of ["candidates.json","shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
+  for(const stale of ["media","strips","previews"])fs.rmSync(path.join(REVIEW,stale),{recursive:true,force:true});
+  const progressFile=path.join(REVIEW,"candidate_progress.json");
+  const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), planSha256:sha256File(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
+  writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
+  let hardFailures = 0;
+  for (const item of sourceItems) {
+    const searchPasses=normalizeSearchPasses(item),queries=flattenedQueries(item),searchErrors=validateSearchPasses(item,item.name||"media item");
+    if(!item.name||!item.beatId||!item.allocationId||!Number.isInteger(Number(item.rung))||Number(item.rung)<1||!API_TIERS.has(item.tier)||!Array.isArray(item.fallbackLadder)||item.fallbackLadder[Number(item.rung)-1]!==item.tier||!item.mediaType||!item.lane||!item.productionClass||!Number.isFinite(item.timelineStartSec)||!Number.isFinite(item.timelineEndSec)||item.timelineEndSec<=item.timelineStartSec||String(item.narrativeContext||"").trim().length<40||String(item.visualIntent||item.intendedUse||"").trim().length<30||!Array.isArray(item.mustShow)||!item.mustShow.length||item.mustShow.some(value=>String(value).trim().length<8)||!Array.isArray(item.mustAvoid)||!item.mustAvoid.length||item.mustAvoid.some(value=>String(value).trim().length<8)||searchErrors.length)throw new Error(`${item.name||"media item"}: schema-v3 API rung search contract failed: ${searchErrors.join("; ")}`);
+    item.queryFamilies=queries;
+    const providers = relevantProviders(item);
+    const outcome = item.outcome || "selected";
+    if (!["selected","documented-miss"].includes(outcome)) throw new Error(`${item.name}: outcome must be selected or documented-miss`);
+    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries, expectedProviders:providers.map(provider => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
+    const jobs=[];
+    for (const provider of providers) {
+      if (!configured(provider)) {
+        record.unavailableProviders.push({provider:provider.id, reason:`missing ${provider.keys.filter(key => !credential(env,key)).join(",")}`});
+        hardFailures++;
+        continue;
+      }
+      for (const pass of searchPasses) for (const query of pass.queries) jobs.push({provider,query,queryPass:pass.pass,queryRole:pass.role});
+    }
+    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit,mediaType:item.mediaType,env,item})}));
+    for(let index=0;index<jobs.length;index++){
+      const {provider,query,queryPass,queryRole}=jobs[index],attempt=results[index];
+      if(attempt.ok){
+        try {
+          const result = attempt.value.result;
+          if (!result || !Array.isArray(result.candidates) || !Number.isFinite(Number(result.totalAvailable))) throw new Error(`adapter returned an invalid normalized result envelope`);
+          record.providersAttempted.push({provider:provider.id, query,queryPass,queryRole, returnedCount:result.candidates.length, totalAvailable:result.totalAvailable, next:result.next || null, responseShape:result.responseShape, status:"ok"});
+          record.candidates.push(...result.candidates.map(candidate=>({...candidate,queryPass,queryRole})));
+        } catch (error) {
+          const failure = {item:item.name, provider:provider.id, query,queryPass,queryRole, required:provider.required, error:error.message};
+          record.providersAttempted.push({...failure, status:"error"});
+          sheet.providerFailures.push(failure);
+          hardFailures++;
+        }
+      }else{
+        const failure={item:item.name,provider:provider.id,query,queryPass,queryRole,required:provider.required,error:attempt.error?.message||String(attempt.error)};
+        record.providersAttempted.push({...failure,status:"error"});sheet.providerFailures.push(failure);hardFailures++;
+      }
+    }
+    const seen = new Set();
+    const uniqueCandidates = record.candidates.filter(entry => {
+      const key = entry.downloadUrl || entry.recordUrl || entry.id;
+      if (!key || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+    record.candidates = balancedCandidates(uniqueCandidates,80).map((entry,index) => ({...entry, reviewIndex:index}));
+    if (outcome === "selected" && record.candidates.length < 4) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least 4 are required for comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
+    sheet.items[item.name] = record;
+    writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
+    log(`${item.name}: ${record.candidates.length} candidate(s) from ${new Set(record.candidates.map(x=>x.provider)).size} provider(s)`);
+  }
+  if (hardFailures) {
+    writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,record])=>[name,{providersAttempted:record.providersAttempted,unavailableProviders:record.unavailableProviders,candidateCount:record.candidates.length}])),failedAt:timestamp()});
+    writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
+    throw new Error(`${hardFailures} provider/item failure(s). No usable candidate batch was committed; fix the failed provider or plan and rerun.`);
+  }
+  sheet.batchHash = computeBatchHash(sheet);
+  writeJson(path.join(REVIEW, "candidates.json"), sheet);
+  fs.rmSync(progressFile,{force:true});
+  log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash}`);
+  log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection.');
+}
+
+function probeDuration(file) {
+  const result = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",file], {encoding:"utf8"});
+  if (result.status !== 0) throw new Error(`ffprobe failed for ${file}: ${result.stderr}`);
+  return Math.max(1, Number(result.stdout.trim()) || 1);
+}
+
+function makeStrip(file, dest) {
+  const duration = probeDuration(file);
+  const fps = Math.min(1, 6 / duration);
+  const result = spawnSync("ffmpeg", ["-y","-i",file,"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,dest], {encoding:"utf8"});
+  if (result.status !== 0) throw new Error(`ffmpeg strip failed for ${file}: ${result.stderr.slice(-800)}`);
+}
+
+function makeWaveform(file, dest) {
+  const result = spawnSync("ffmpeg", ["-y","-i",file,"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",dest], {encoding:"utf8"});
+  if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${result.stderr.slice(-800)}`);
+}
+
+async function materializeStrips() {
+  const sheet = readJson(path.join(REVIEW, "candidates.json"));
+  const batchHash = assertBatch(sheet);
+  const shortlistFile = path.join(REVIEW, "shortlist.json");
+  if (!fs.existsSync(shortlistFile)) throw new Error(`Missing ${shortlistFile}. Format: {"item_name":["provider:id", ...]}`);
+  const shortlistDoc = readJson(shortlistFile);
+  if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
+  const shortlist = shortlistDoc.items;
+  const mediaDir = path.join(REVIEW, "media"), stripsDir = path.join(REVIEW, "strips"), previewsDir = path.join(REVIEW, "previews");
+  for (const dir of [mediaDir,stripsDir,previewsDir]) fs.mkdirSync(dir,{recursive:true});
+  for (const [name, ids] of Object.entries(shortlist)) {
+    const record = sheet.items[name];
+    if (!record || !Array.isArray(ids) || !ids.length) throw new Error(`Invalid shortlist entry ${name}`);
+    for (const id of ids) {
+      const selected = record.candidates.find(candidate => candidate.id === id);
+      if (!selected) throw new Error(`${name}: candidate ${id} not found`);
+      const stem = `${safeName(name)}_${safeName(id)}`;
+      if (selected.mediaType === "video") {
+        const ext = path.extname(new URL(selected.downloadUrl).pathname) || ".mp4";
+        const mediaFile = path.join(mediaDir, `${stem}${ext}`);
+        if (!fs.existsSync(mediaFile)) await download(selected.downloadUrl, mediaFile, {maxBytes:800_000_000, timeoutMs:180000, expectedKind:"video"});
+        const stripFile = path.join(stripsDir, `${stem}.jpg`);
+        makeStrip(mediaFile, stripFile);
+        selected.localReviewMedia = path.relative(ROOT, mediaFile);
+        selected.localStrip = path.relative(ROOT, stripFile);
+        selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
+      } else if (selected.mediaType === "audio") {
+        const ext = path.extname(new URL(selected.downloadUrl).pathname) || ".mp3";
+        const mediaFile = path.join(mediaDir, `${stem}${ext}`);
+        if (!fs.existsSync(mediaFile)) await download(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
+        const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
+        makeWaveform(mediaFile,waveformFile);
+        selected.localReviewMedia = path.relative(ROOT,mediaFile);
+        selected.localWaveform = path.relative(ROOT,waveformFile);
+        selected.actualReviewDuration = probeDuration(mediaFile);
+        selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
+      } else {
+        const previewFile = path.join(previewsDir, `${stem}.jpg`);
+        if (!fs.existsSync(previewFile)) await download(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
+        selected.localPreview = path.relative(ROOT, previewFile);
+        selected.reviewEvidence = {batchHash,candidateId:selected.id,artifactSha256:sha256File(previewFile)};
+      }
+      log(`REVIEW READY ${name} ${id}`);
+    }
+  }
+  writeJson(path.join(REVIEW,"candidates.json"), sheet);
+  log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
+}
+
+async function applySelections() {
+  const sheet = readJson(path.join(REVIEW, "candidates.json"));
+  const batchHash = assertBatch(sheet);
+  const selectionFile = path.join(REVIEW, "selections.json");
+  if (!fs.existsSync(selectionFile)) throw new Error(`Missing ${selectionFile}`);
+  const selectionDoc = readJson(selectionFile);
+  if (selectionDoc.batchHash !== batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items || typeof selectionDoc.items !== "object") throw new Error("selections.json must reference the exact batchHash, declare reviewerRole independent-media-critic, and contain items{}. Stale or self-authored selection evidence is refused.");
+  const selections = selectionDoc.items;
+  const attestationFile=path.join(REVIEW,"review_attestation.json");if(!fs.existsSync(attestationFile))throw new Error("independent review attestation missing; run npm run history:review in a separate stage before apply");const attestation=readJson(attestationFile),attestationSha256=sha256File(attestationFile);if(attestation.schemaVersion!==2||attestation.batchHash!==batchHash||attestation.selectionFileSha256!==sha256File(selectionFile)||attestation.candidateFileSha256!==sha256File(path.join(REVIEW,"candidates.json"))||attestation.candidateProducerRunId!==sheet.producerRunId||attestation.reviewerRunId===sheet.producerRunId||attestation.reviewerRunId===String(process.env.STAGE_RUN_ID||""))throw new Error("independent review attestation is stale, self-reviewed, or not separate from the apply stage");
+  const selectionFileSha256 = sha256File(selectionFile);
+  const manifestFile = path.join(OUT, "history_manifest.json");
+  const manifest = fs.existsSync(manifestFile) ? readJson(manifestFile) : {schemaVersion:2, assets:[]};
+  let failures = 0;
+  const prepared = [];
+  for (const item of sourceItems.filter(entry => (entry.outcome || "selected") === "selected")) {
+    const record = sheet.items[item.name];
+    const selection = selections[item.name];
+    const selected = record?.candidates.find(entry => entry.id === selection?.pick);
+    if (!selected) { error(`FAIL ${item.name}: selection pick missing/not found`); failures++; continue; }
+    const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
+    if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
+    const errors = validateSelection(selection, selected, record.candidates, record);
+    if (errors.length) { error(`FAIL ${item.name}: ${errors.join("; ")}`); failures++; continue; }
+    const urlPath = new URL(selected.downloadUrl).pathname;
+    const rawExt = path.extname(urlPath).toLowerCase().slice(0,8);
+    const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
+    const ext = allowedExt.test(rawExt) ? rawExt : selected.mediaType === "video" ? ".mp4" : selected.mediaType === "audio" ? ".mp3" : selected.mediaType === "document" ? ".jpg" : ".jpg";
+    const dest = path.join(OUT, `${safeName(item.name)}${ext}`);
+    prepared.push({item,record,selection,selected,artifact,dest,entryBase:{
+      name:item.name, beatId:item.beatId, file:path.relative(ROOT,dest), intendedUse:item.intendedUse,
+      source:selected.provider, sourceId:selected.providerId, sourceUrl:selected.recordUrl, directUrl:selected.downloadUrl,
+      title:selected.title, creator:selected.creator, date:selected.date, license:selection.rightsVerdict,
+      rightsEvidence:selection.rightsEvidence, attribution:selected.attribution, query:selected.query,
+      factSupported:selection.factSupported||null, storyFunction:selection.storyFunction||null, sourceClass:selection.sourceClass||null, citationEvidence:selection.citationEvidence||null,
+      relevance:{scorecard:selection.scorecard, reason:selection.reason, reviewedBy:process.env.PRODUCTION_AGENT || "unknown", candidatesConsidered:record.candidates.length},
+      verifiedContent:selection.verifiedContent,
+      mustShowEvidence:selection.mustShowEvidence,
+      mustAvoidEvidence:selection.mustAvoidEvidence,
+      candidateId:selected.id, candidateBatchHash:batchHash, candidatePlanSha256:sheet.planSha256,
+      selectionFile:path.relative(ROOT,selectionFile), selectionFileSha256,
+      reviewAttestationFile:path.relative(ROOT,attestationFile), reviewAttestationSha256:attestationSha256,
+      candidateProducerAgent:attestation.candidateProducerAgent, candidateProducerRunId:attestation.candidateProducerRunId,
+      reviewerAgent:attestation.reviewerAgent, reviewerRunId:attestation.reviewerRunId,
+      reviewArtifact:artifact, reviewArtifactSha256:selected.reviewEvidence.artifactSha256,
+      rejectedCandidates:selection.rejected,
+      ...(selected.mediaType === "video" ? {stripReviewed:true,actionVisibleFrom:selection.actionVisibleFrom,actionVisibleUntil:selection.actionVisibleUntil,hasCameraMotion:selection.hasCameraMotion} : {}),
+      ...(selected.mediaType === "audio" ? {waveformReviewed:true,auditioned:true,audibleFrom:selection.audibleFrom,audibleUntil:selection.audibleUntil} : {}),
+      selectedAt:timestamp()
+    }});
+  }
+  if (failures) throw new Error(`${failures} selection(s) failed validation; nothing was downloaded or changed.`);
+
+  const staging = path.join(REVIEW, `.apply-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(staging,{recursive:true});
+  const committed = [];
+  try {
+    for (const job of prepared) {
+      const staged = path.join(staging,path.basename(job.dest));
+      if(job.selected.provider==="unsplash"){
+        if(!job.selected.downloadLocation)throw new Error(`${job.item.name}: Unsplash selection lacks mandatory download_location`);
+        const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing during selection apply");
+        const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
+        if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
+      }
+      const transfer = await download(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
+      if (transfer.detectedKind === "document" && !/\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.[^.]+$/, ".pdf");
+      if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
+      let actualMedia = {};
+      if (transfer.detectedKind === "image") {
+        const meta = await sharp(staged).metadata();
+        if (!meta.width || !meta.height) throw new Error(`${job.item.name}: downloaded image has no decodable dimensions`);
+        const minimum=Number(job.item.minWidth||((job.item.mediaType==="brand-logo"||job.item.tier==="logo-api")?512:1200));if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
+        const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
+      } else if (["video","audio"].includes(transfer.detectedKind)) {
+        const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8"});
+        if (probe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected downloaded ${job.selected.mediaType}: ${probe.stderr.slice(-400)}`);
+        const info = JSON.parse(probe.stdout || "{}");
+        const duration = Number(info.format?.duration || 0);
+        if (!(duration > 0)) throw new Error(`${job.item.name}: downloaded ${job.selected.mediaType} has no positive duration`);
+        actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};
+        if (job.selected.mediaType === "video" && Number.isFinite(job.selection.actionVisibleUntil) && job.selection.actionVisibleUntil > duration + 0.25) throw new Error(`${job.item.name}: reviewed action window exceeds downloaded duration ${duration.toFixed(2)}s`);
+      }
+      if(!job.staged)job.staged = staged;
+      job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia};
+    }
+
+    for (const job of prepared) {
+      const backup = `${job.dest}.pre-apply-${process.pid}`;
+      if (fs.existsSync(job.dest)) fs.renameSync(job.dest,backup);
+      try { fs.renameSync(job.staged,job.dest); }
+      catch (error) { if (fs.existsSync(backup)) fs.renameSync(backup,job.dest); throw error; }
+      committed.push({dest:job.dest,backup});
+    }
+    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
+    writeJson(manifestFile,nextManifest);
+    for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
+    for (const job of prepared) log(`SELECTED ${job.item.name} <- ${job.selected.id}`);
+  } catch (error) {
+    for (const item of committed.reverse()) {
+      if (fs.existsSync(item.dest)) fs.rmSync(item.dest,{force:true});
+      if (fs.existsSync(item.backup)) fs.renameSync(item.backup,item.dest);
+    }
+    throw error;
+  } finally {
+    fs.rmSync(staging,{recursive:true,force:true});
+  }
+  log(`Manifest: ${path.relative(ROOT,manifestFile)}`);
+}
+
+if (mode === "candidates") await buildCandidates();
+else if (mode === "strips") await materializeStrips();
+else await applySelections();

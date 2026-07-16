@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "candidate_score",
+  "description": "Multidimensional media-candidate scorecard (2026-07-13 architecture upgrade, review doc §6). Replaces the retired single {score,reason} — NO grandfathering anywhere. Weights: semantic 25, action 20, tone 10, audienceFit 10, editability 10, quality 10 (continuity 10 + novelty 5 are sequence-level, enforced by audit_sequence.mjs). Weighted total >= 75/100 over the agent-scored dims. Enforced in fetch_stock/fetch_archive/fetch_openmedia --apply-selections, storyboard.mjs lock, audit_all.mjs B-ROLL RELEVANCE, pipeline.contract step 'stock'.",
+  "type": "object",
+  "required": ["scorecard", "total", "reason"],
+  "properties": {
+    "scorecard": {
+      "type": "object",
+      "required": ["semantic", "tone", "audienceFit", "editability", "quality"],
+      "properties": {
+        "semantic": { "type": "number", "minimum": 0, "maximum": 10, "description": "hard floor 8" },
+        "action": { "type": "number", "minimum": 0, "maximum": 10, "description": "video only; hard floor 8" },
+        "tone": { "type": "number", "minimum": 0, "maximum": 10 },
+        "audienceFit": { "type": "number", "minimum": 0, "maximum": 10, "description": "hard floor 7" },
+        "editability": { "type": "number", "minimum": 0, "maximum": 10, "description": "hard floor 7" },
+        "quality": { "type": "number", "minimum": 0, "maximum": 10, "description": "hard floor 7" }
+      }
+    },
+    "total": { "type": "number", "minimum": 0, "maximum": 100, "description": ">= 75 required" },
+    "reason": { "type": "string", "minLength": 15 },
+    "reviewedBy": { "type": "string" },
+    "candidatesConsidered": { "type": "number" }
+  }
+}

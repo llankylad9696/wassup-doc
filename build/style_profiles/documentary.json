@@ -1,0 +1,36 @@
+{
+  "id": "documentary",
+  "detect": ["archival", "history of", "in 19\\d\\d", "the story of", "chronological narrative"],
+  "audience": "general 25-65",
+  "pacing": { "cutsPerMinute": [3, 6], "takeoverHoldMax": 8, "brollSegmentMax": 12, "thVisibleMin": 0.1, "breathingRoom": "let archival shots run 8-12s; cuts land on narration paragraph boundaries, not mid-sentence" },
+  "hook": { "coldOpenMaxSec": 20, "firstPayoffMaxSec": 90, "device": "in-medias-res moment or striking archival still + one-line stake" },
+  "retention": { "openLoops": "chapter-level questions posed then answered", "patternInterruptEverySec": 60, "midRollReHook": "reveal/turning point at 40-60% mark", "outro": "consequence/legacy beat, loop to opening image" },
+  "sources": {
+    "profile": "documentary-evidence-first",
+    "primary": ["nara", "loc.gov", "wikimedia commons", "europeana", "dpla", "smithsonian", "internet-archive", "trove when activated"],
+    "searchDimensions": ["literal subject", "named people and organizations", "event", "date or era", "location", "primary-source artifact", "archival audiovisual", "truthful contextual substitute"],
+    "maps": "animated maps for movements/locations",
+    "documents": "slow-push document closeups with highlight wipes",
+    "hardRule": "Archive, government, museum, newspaper, map, and primary-source records are reviewed before open media or stock. Stock is connective evidence only. Generated reconstruction is last and visibly disclosed."
+  },
+  "sfx": { "character": "low, textural (room tone, film crackle, distant ambience)", "densityPerMinute": [1, 3], "avoid": ["cartoon pops", "UI pings"] },
+  "bgm": "period-appropriate or neutral orchestral/drone, ducked",
+  "typography": "restrained serif/mono citations; dates and places as lower-thirds",
+  "structure": ["cold open at the crisis point", "rewind to origins", "chronological chapters", "turning point", "aftermath", "legacy outro"],
+  "motionGrammar": {
+    "_doc": "2026-07-13 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Still-image beats must declare media.motionTreatment from treatments (storyboard.mjs hard-fails). push/zoom on hasCameraMotion:true clips hard-fails.",
+    "treatments": ["hold", "slow-push", "pan-settle", "document-push", "map-route", "crop-reveal", "detail-push", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "rules": {
+      "verified isolated subject": "parallax-2.5d with restrained depth; never invent missing anatomy or scenery",
+      "single flattened editorial still": "layered-blur with restrained opposing drift",
+      "document or source proof": "contextual-evidence with source label and unobscured details",
+      "3-5 independently sourced images": "collage-build only when their accumulation carries narrative meaning",
+      "historical document": "document-push (start wide, push toward the relevant line)",
+      "archival still": "slow-push or hold — restraint over motion",
+      "map": "map-route (route reveal, location pulse, controlled zoom)",
+      "archival film with camera movement": "hold — no additional zoom",
+      "screenshot/newspaper evidence": "crop-reveal with source label",
+      "transitions": "HARD CUTS are the documentary default — dissolves only for time passage; no universal visible-transition rule"
+    }
+  }
+}

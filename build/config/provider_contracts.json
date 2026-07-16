@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "normalizedEnvelope": ["candidates", "totalAvailable", "next", "responseShape"],
+  "policy": {
+    "enabledSearchProviderRequiresAdapter": true,
+    "emptyAdapterIsNotSuccess": true,
+    "directMediaMustBeResolvedBeforeReview": true,
+    "paginationMetadataMustBeRecorded": true,
+    "rightsUnknownFailsClosed": true
+  },
+  "providers": {
+    "wikimedia": {
+      "endpoint": "https://commons.wikimedia.org/w/api.php",
+      "officialDocs": ["https://www.mediawiki.org/wiki/API:Search", "https://www.mediawiki.org/wiki/API:Imageinfo"],
+      "auth": "OAuth bearer plus descriptive User-Agent",
+      "mediaTypes": ["image", "video", "map", "document", "diagram", "open-photo", "open-video", "research"],
+      "responseShape": "query.search[] then query.pages[].imageinfo[]",
+      "pagination": "continue.sroffset until absent",
+      "directMedia": "imageinfo.url; imageinfo.thumburl is review-only",
+      "rightsPolicy": "extmetadata license fields; only allow the registry license list after review"
+    },
+    "loc": {
+      "endpoint": "https://www.loc.gov/{format}/?fo=json",
+      "officialDocs": ["https://www.loc.gov/apis/json-and-yaml/"],
+      "auth": "none",
+      "mediaTypes": ["image", "video", "map", "document", "audio", "newspaper"],
+      "responseShape": "search results[] plus pagination, followed by each item resources[]",
+      "pagination": "pagination.next and pagination.total",
+      "directMedia": "resolve the item endpoint with fo=json&at=item,resources; never treat search metadata alone as a download",
+      "rightsPolicy": "item rights and rights_advisory require human evidence review"
+    },
+    "europeana": {
+      "endpoint": "https://api.europeana.eu/record/v2/search.json",
+      "officialDocs": ["https://europeana.atlassian.net/wiki/spaces/EF/pages/2386419747/Search"],
+      "auth": "X-Api-Key header for read-only access; wskey query parameter is deprecated and forbidden",
+      "mediaTypes": ["image", "video", "map", "document", "audio"],
+      "responseShape": "rich profile items[] + totalResults + nextCursor + success/error with media=true and reusability=open",
+      "pagination": "cursor via nextCursor; rows maximum 100",
+      "directMedia": "edmIsShownBy; edmPreview is review-only when a direct original exists",
+      "rightsPolicy": "request reusability=open and still verify each item rights URI"
+    },
+    "smithsonian": {
+      "endpoint": "https://api.si.edu/openaccess/api/v1.0/search",
+      "officialDocs": ["https://edan.si.edu/openaccess/apidocs/"],
+      "auth": "api.data.gov api_key query parameter",
+      "mediaTypes": ["image", "object", "document"],
+      "responseShape": "response.rows[] + response.rowCount; online_media.media[]",
+      "pagination": "rows/start with response.rowCount",
+      "directMedia": "descriptiveNonRepeating.online_media.media[].content",
+      "rightsPolicy": "only mark CC0 when the item media/metadata explicitly says CC0; otherwise review-required"
+    },
+    "internet-archive": {
+      "endpoint": "https://archive.org/advancedsearch.php",
+      "officialDocs": ["https://archive.org/advancedsearch.php", "https://archive.org/developers/metadata-schema/"],
+      "auth": "public search; configured S3 credentials are preflighted for authenticated routes",
+      "mediaTypes": ["video", "image", "audio", "document", "archive-video", "archive-photo", "archive-audio"],
+      "responseShape": "response.docs[] + response.numFound; per-item metadata.files[]",
+      "pagination": "rows/page over response.numFound",
+      "directMedia": "metadata.files[].name resolved beneath /download/{identifier}/",
+      "rightsPolicy": "licenseurl/collection evidence; collection names are hints, not sole rights proof"
+    },
+    "openverse": {
+      "endpoint": "https://api.openverse.org/v1/{images|audio}/",
+      "officialDocs": ["https://docs.openverse.org/api/reference/index.html"],
+      "auth": "anonymous read is allowed; respect rate-limit headers",
+      "mediaTypes": ["image", "audio", "open-photo", "open-audio"],
+      "responseShape": "results[] + result_count + next",
+      "pagination": "follow next or page/page_size",
+      "directMedia": "result.url/original_url; foreign_landing_url is provenance",
+      "rightsPolicy": "query only by/by-sa/cc0/pdm and verify returned license/version"
+    },
+    "nara": {
+      "endpoint": "https://catalog.archives.gov/api/v2/records/search",
+      "officialDocs": ["https://catalog.archives.gov/api/v2/api-docs/?urls.primaryName=Api%20Docs%20V2", "https://catalog.archives.gov/api/v2/api-docs/?urls.primaryName=Api%20Docs%20V3"],
+      "auth": "read-only NARA API key in x-api-key on every request; live validated 2026-07-16",
+      "mediaTypes": ["image", "video", "document", "map", "government-record", "primary-source-film", "primary-source-photograph"],
+      "responseShape": "body.hits.hits[] or hits.hits[] with total",
+      "pagination": "limit/offset; default key allowance is 10,000 calls/month, so query families are batched deliberately and never retried unchanged",
+      "directMedia": "digitalObjects/objects URLs after live schema validation",
+      "rightsPolicy": "U.S. federal provenance is not automatic public-domain proof; review item restrictions, preserve source record, do not imply NARA endorsement, and include the required Catalog API attribution notice"
+    },
+    "dpla": {
+      "endpoint": "https://api.dp.la/v2/items",
+      "officialDocs": ["https://pro.dp.la/developers/api-codex"],
+      "auth": "api_key query parameter",
+      "mediaTypes": ["image", "document", "map"],
+      "responseShape": "docs[] + count/start/limit",
+      "pagination": "page/page_size over count",
+      "directMedia": "hasView.isShownBy or object; isShownAt is provenance",
+      "rightsPolicy": "aggregated rights are review-required unless an allowed license is explicit"
+    },
+    "trove": {
+      "endpoint": "https://api.trove.nla.gov.au/v3/result",
+      "officialDocs": ["https://trove.nla.gov.au/about/create-something/using-api"],
+      "auth": "API key; disabled until the pending key and v3 fixtures are validated",
+      "mediaTypes": ["image", "document", "newspaper", "magazine", "diary"],
+      "responseShape": "v3 category/zone records; adapter pending fixture validation",
+      "pagination": "bulkHarvest/key or start/count according to the selected v3 route",
+      "directMedia": "resolve record delivery links; thumbnails are review-only",
+      "rightsPolicy": "rights vary by partner and item; fail closed"
+    },
+    "pexels": {
+      "endpoint": "https://api.pexels.com/v1/{videos/search|search}",
+      "officialDocs": ["https://www.pexels.com/api/documentation/"],
+      "auth": "Authorization header",
+      "mediaTypes": ["video", "image", "contemporary-broll", "stock-video", "stock-photo"],
+      "responseShape": "videos[] or photos[] + total_results + next_page",
+      "pagination": "page/per_page; per_page maximum 80",
+      "directMedia": "video_files[].link or src.original",
+      "rightsPolicy": "Pexels License plus source/creator attribution record"
+    },
+    "pixabay": {
+      "endpoint": "https://pixabay.com/api/{videos/|}",
+      "officialDocs": ["https://pixabay.com/api/docs/"],
+      "auth": "key query parameter",
+      "mediaTypes": ["video", "image", "contemporary-broll", "stock-video", "stock-photo"],
+      "responseShape": "hits[] + total + totalHits",
+      "pagination": "page/per_page; per_page 3-200 but project review cap applies",
+      "directMedia": "videos.large then medium, or largeImageURL; append download=1 only when required by the API",
+      "rightsPolicy": "Pixabay Content License plus source/user provenance"
+    },
+    "unsplash": {
+      "endpoint": "https://api.unsplash.com/search/photos",
+      "officialDocs": ["https://unsplash.com/documentation", "https://help.unsplash.com/en/collections/1451694-api-guidelines"],
+      "auth": "Authorization Client-ID access key for public search; the application secret is not used for public reads",
+      "mediaTypes": ["image", "stock-photo", "contemporary-broll"],
+      "responseShape": "results[] + total + total_pages; rate-limit headers accompany the response",
+      "pagination": "page/per_page, maximum per_page 30 in the public API",
+      "directMedia": "use photo.urls hotlinked image URL and trigger photo.links.download_location exactly when a reviewed selection is applied",
+      "rightsPolicy": "Unsplash License; retain photographer and Unsplash attribution plus photo/source URL"
+    },
+    "freesound": {
+      "endpoint": "https://freesound.org/apiv2/search/",
+      "officialDocs": ["https://freesound.org/docs/api/resources_apiv2.html#search-resources"],
+      "auth": "Authorization: Token API_KEY",
+      "mediaTypes": ["audio", "sfx", "ambience", "foley"],
+      "responseShape": "count + next/previous + results[]",
+      "pagination": "page/page_size; page_size maximum 150",
+      "directMedia": "previews are API-key accessible; original download requires OAuth2 and is not silently substituted",
+      "rightsPolicy": "verify each sound license and attribution; NC/ND fail closed"
+    },
+    "nasa": {
+      "endpoint": "https://images-api.nasa.gov/search and each item href",
+      "officialDocs": ["https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf"],
+      "auth": "none",
+      "mediaTypes": ["image", "video", "public-domain-photo", "public-domain-video"],
+      "responseShape": "search collection.items[] then per-item asset collection.items[].href",
+      "pagination": "page/page_size over collection.metadata.total_hits",
+      "directMedia": "resolve the item asset manifest and select a real media derivative; search thumbnails are review-only",
+      "rightsPolicy": "NASA provenance is not blanket proof for every item; item credits and third-party restrictions require human review"
+    },
+    "logo-dev": {
+      "endpoint": "https://api.logo.dev/search and https://img.logo.dev/{domain}",
+      "officialDocs": ["https://docs.logo.dev/brand-search/introduction", "https://docs.logo.dev/logo-api/introduction"],
+      "auth": "secret key as Bearer for search; publishable key only for image delivery",
+      "mediaTypes": ["brand-logo", "brand-assets"],
+      "responseShape": "search returns an array of brand/domain matches",
+      "pagination": "search result list; project review cap applies",
+      "directMedia": "construct image delivery URL only from the selected verified domain and request fallback=404",
+      "rightsPolicy": "logo identity and official-domain match require review; provider delivery is not permission to misuse a trademark"
+    },
+    "brandfetch": {
+      "endpoint": "https://api.brandfetch.io/v2/brands/{type}/{identifier}",
+      "officialDocs": ["https://docs.brandfetch.com/brand-api/overview", "https://docs.brandfetch.com/reference/brand-api"],
+      "auth": "Authorization Bearer API key",
+      "mediaTypes": ["brand-logo", "brand-assets"],
+      "responseShape": "brand object with domain and logos[].formats[]",
+      "pagination": "not applicable to exact-domain lookup",
+      "directMedia": "selected logos[].formats[].src after exact-domain and visual review",
+      "rightsPolicy": "exact brand identity and intended editorial use require review; record source domain and format"
+    },
+    "klipy": {
+      "endpoint": "https://api.klipy.com/v2/search",
+      "officialDocs": ["https://docs.klipy.com/gifs-api", "https://github.com/KLIPY-com/Migrate-From-Tenor-To-Klipy"],
+      "auth": "key query parameter; Tenor v2 compatible route",
+      "mediaTypes": ["gif", "sticker"],
+      "responseShape": "results[] plus next; media_formats on each result",
+      "pagination": "next position token",
+      "directMedia": "selected media_formats URL after contact-strip review; retain KLIPY attribution",
+      "rightsPolicy": "provider terms and content attribution apply; editorial suitability and recognizable third-party material require review"
+    },
+    "gpt-image-2-codex": {
+      "endpoint": "agent-integrated",
+      "officialDocs": ["project imagegen skill contract"],
+      "auth": "Codex in-house capability",
+      "mediaTypes": ["generated-image", "historical-reconstruction", "photoreal-scene", "texture"],
+      "responseShape": "generated local image artifact",
+      "pagination": "not applicable",
+      "directMedia": "local generated artifact verified by image gates",
+      "rightsPolicy": "generated-last; historical recreations require a visible Recreated with AI label"
+    },
+    "ai33": {
+      "endpoint": "https://api.ai33.pro",
+      "officialDocs": ["user-supplied OpenSpeaker API documentation"],
+      "auth": "xi-api-key; v3 also accepts raw Authorization without Bearer",
+      "mediaTypes": ["narration", "dialogue", "generated-image", "generated-music", "generated-sfx"],
+      "responseShape": "create returns success/task_id; poll /v1/task/{task_id} until done/error",
+      "pagination": "tasks use page/limit; generation uses async polling",
+      "directMedia": "completed task metadata audio/image URLs only; stream URLs are preview-only",
+      "rightsPolicy": "generated-last with provenance, model, prompt, task, and user disclosure records"
+    }
+  }
+}

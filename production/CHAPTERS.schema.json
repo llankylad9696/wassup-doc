@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wassup Doc chapter render manifest",
+  "type": "object",
+  "required": ["episode", "fps", "width", "height", "chapters"],
+  "properties": {
+    "episode": {"type": "string", "pattern": "^DOC[0-9]{3}$"},
+    "fps": {"type": "integer", "minimum": 24, "maximum": 60},
+    "width": {"const": 3840},
+    "height": {"const": 2160},
+    "chapters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "start", "end", "directory"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "exclusiveMinimum": 0},
+          "directory": {"type": "string", "pattern": "^videos/DOC[0-9]{3}/chapters/[A-Za-z0-9_-]+$"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

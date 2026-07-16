@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import sharp from "sharp";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+
+const ROOT = process.cwd();
+const args = process.argv.slice(2);
+const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
+const CONFIG = path.join(ROOT, "build", "config", "media_library_roots.json");
+const OUT = path.join(ROOT, "assets", "history", "_review", "library_inventory.json");
+const runId = String(process.env.STAGE_RUN_ID || "");
+const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const hash = input => crypto.createHash("sha256").update(JSON.stringify(input)).digest("hex");
+const mediaKind = file => {
+  const extension = path.extname(file).toLowerCase();
+  if (/\.(mp4|mov|webm|m4v|avi|mkv)$/.test(extension)) return "video";
+  if (/\.(png|jpe?g|webp|gif|svg|tiff?|avif)$/.test(extension)) return "image";
+  if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(extension)) return "audio";
+  if (/\.pdf$/.test(extension)) return "document";
+  return null;
+};
+const compatible = (wanted, actual) => wanted === "map" ? ["image", "document"].includes(actual) : wanted === "document" ? ["image", "document"].includes(actual) : ["sfx", "ambience", "foley"].includes(wanted) ? actual === "audio" : wanted === actual;
+const inside = relative => { const resolved = path.resolve(ROOT, relative); if (resolved === ROOT || !resolved.startsWith(`${ROOT}${path.sep}`)) throw new Error(`library root escapes project: ${relative}`); return resolved; };
+
+verifyGateIntegrity("media_library_census.mjs");
+if (!runId) throw new Error("owned-library inventory must run through stage_runner");
+for (const file of [PLAN, CONFIG]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
+const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+const config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
+if (plan.schemaVersion !== 3 || !Array.isArray(plan.items)) throw new Error("schema-v3 media plan required");
+if (config.schemaVersion !== 1 || !Array.isArray(config.roots) || !config.roots.length) throw new Error("media library roots config is invalid");
+const items = plan.items.filter(item => item.tier === "owned-library");
+if (!items.length) throw new Error("media plan has no owned-library rung to inventory");
+
+const excluded = new Set(config.excludeDirectoryNames || []);
+const files = [];
+const walk = directory => {
+  if (!fs.existsSync(directory)) return;
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }
+    else if (entry.isFile() && mediaKind(target)) files.push(target);
+  }
+};
+const searchedRoots = [];
+for (const relative of config.roots) { const root = inside(relative); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root)}); walk(root); }
+
+const inventory = [];
+for (const file of files.sort()) {
+  const kind = mediaKind(file);
+  const row = {file: path.relative(ROOT, file), fileSha256: sha(file), bytes: fs.statSync(file).size, kind};
+  row.id = hash({file: row.file, fileSha256: row.fileSha256});
+  if (kind === "image") {
+    try { const metadata = await sharp(file).metadata(); row.width = metadata.width || null; row.height = metadata.height || null; row.format = metadata.format || null; }
+    catch (error) { row.probeError = `image probe failed: ${error.message}`; }
+  } else if (["video", "audio"].includes(kind)) {
+    const result = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height", "-of", "json", file], {encoding: "utf8"});
+    if (result.status === 0) { const info = JSON.parse(result.stdout || "{}"); row.durationSec = Number(info.format?.duration || 0); row.streams = info.streams || []; }
+    else row.probeError = `ffprobe failed: ${String(result.stderr || "").slice(-300)}`;
+  }
+  inventory.push(row);
+}
+
+const document = {
+  schemaVersion: 1,
+  episode: plan.episode,
+  plan: path.relative(ROOT, PLAN),
+  planSha256: sha(PLAN),
+  config: path.relative(ROOT, CONFIG),
+  configSha256: sha(CONFIG),
+  producerAgent: String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase(),
+  producerRunId: runId,
+  searchedRoots,
+  files: inventory,
+  items: Object.fromEntries(items.map(item => [item.name, {
+    beatId: item.beatId,
+    allocationId: item.allocationId,
+    rung: Number(item.rung),
+    mediaType: item.mediaType,
+    narrativeContext: item.narrativeContext,
+    visualIntent: item.visualIntent,
+    mustShow: item.mustShow,
+    mustAvoid: item.mustAvoid,
+    candidateIds: inventory.filter(row => compatible(item.mediaType, row.kind) && !row.probeError).map(row => row.id),
+  }])),
+  generatedAt: new Date().toISOString(),
+};
+document.batchHash = hash({schemaVersion: document.schemaVersion, episode: document.episode, planSha256: document.planSha256, configSha256: document.configSha256, producerAgent: document.producerAgent, producerRunId: document.producerRunId, searchedRoots: document.searchedRoots, files: document.files, items: document.items});
+fs.mkdirSync(path.dirname(OUT), {recursive: true});
+const temporary = `${OUT}.${process.pid}.tmp`;
+fs.writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, {flag: "wx"});
+fs.renameSync(temporary, OUT);
+console.log(`OWNED LIBRARY INVENTORY: ${inventory.length} media files across ${searchedRoots.length} configured roots -> ${path.relative(ROOT, OUT)}`);

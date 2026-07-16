@@ -1,0 +1,15 @@
+{
+  "revisionHash": "COPY_FROM_CURRENT_RECORDED_REVISION",
+  "reviewerAgent": "claude-or-codex-critic",
+  "reviewerRunId": "different-critic-run-id-12-chars",
+  "reviewerRole": "independent-storyboard-critic",
+  "verdict": "fail",
+  "sequenceVerdict": "Assess story progression, retention resets, setup/payoff continuity, and whether adjacent visual functions form a coherent sequence.",
+  "coverageVerdict": "Assess every timeline interval, selected-media fit, fallback proof, treatment feasibility, pacing, rights, and production readiness.",
+  "sceneVerdicts": [
+    {"sceneId": "s001", "status": "fail", "notes": "Explain specifically what the viewer sees, why it fails the beat, and what must change."}
+  ],
+  "findings": [
+    {"id": "F001", "sceneId": "s001", "problem": "State the concrete production or editorial defect in this exact scene.", "requiredChange": "State the observable change the next revision must make to resolve the defect."}
+  ]
+}

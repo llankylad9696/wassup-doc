@@ -1,0 +1,205 @@
+#!/usr/bin/env node
+// LOCAL HANDOFF ORCHESTRATOR (2026-07-12) — run this directly in PowerShell/terminal and
+// watch it live. It sequences the mechanical assembly steps (slice → audit → render →
+// visual QA → concat → ytmeta), tees everything to a raw per-episode log, and writes a SHORT
+// build/RUN_SUMMARY.md
+// at the end. Claude reads ONLY the summary afterward — never the raw log — which is the whole
+// point: these steps are deterministic and gate-verified already, so there is nothing creative
+// for an agent to babysit turn-by-turn. Creative work (storyboarding, prompts, fixes) still
+// happens in conversation with Claude, never here.
+//
+// Usage (ALWAYS cd to the project root first — a bare `node build/tools/...` fails with
+// MODULE_NOT_FOUND if the shell opened somewhere else, e.g. the user's home directory):
+//   cd "C:\Users\munya\Desktop\TQP hyper"; node build/tools/run_episode.mjs EP021
+//   cd "C:\Users\munya\Desktop\TQP hyper"; node build/tools/run_episode.mjs EP021
+//
+// On failure: the step's exit code propagates, RUN_SUMMARY.md records exactly which step and
+// why (last 40 lines of that step's output), and the script stops — no step after a failure
+// runs. Tell Claude "EP021 run failed" (or paste the summary) and it will read RUN_SUMMARY.md,
+// diagnose, fix, and hand you the next paste-ready command.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { beginStage } from "./lib/stage_journal.mjs";
+verifyGateIntegrity("run_episode.mjs");
+
+const ROOT = process.cwd();
+const argv = process.argv.slice(2);
+const ep = (argv.find(a => /^EP\d{3}$/i.test(a)) || "").toUpperCase();
+const unknown = argv.filter(a => !/^EP\d{3}$/i.test(a) && a !== "--force-slice");
+if (!ep || unknown.length) { console.error("usage: node build/tools/run_episode.mjs EPXXX [--force-slice] (all stages are mandatory; no skip flags exist)"); process.exit(2); }
+const RUN_START = Date.now();
+const parentTracker = beginStage("episode-assembly",{episode:ep,next:"read build/RUN_SUMMARY.md and fix the first failed producer, or deliver the fresh final for acceptance",command:process.argv.slice(1)});
+const HANDOFF_TOKEN=crypto.randomBytes(32).toString("hex"),HANDOFF_GRANT=path.join(ROOT,"build","handoff_authorization.json");
+const grantTemp=`${HANDOFF_GRANT}.${process.pid}.tmp`;
+fs.rmSync(HANDOFF_GRANT,{force:true});
+fs.writeFileSync(grantTemp,`${JSON.stringify({schemaVersion:1,episode:ep,purpose:"complete-episode-assembly",token:HANDOFF_TOKEN,runId:parentTracker.runId,issuedAt:new Date().toISOString(),expiresAtMs:Date.now()+24*60*60*1000},null,2)}\n`,{flag:"wx"});
+fs.renameSync(grantTemp,HANDOFF_GRANT);
+process.once("exit",()=>fs.rmSync(HANDOFF_GRANT,{force:true}));
+
+const chaptersDir = path.join("videos", ep, "chapters");
+const buildDir = path.join(ROOT, "build");
+const logPath = path.join(buildDir, `RUN_LOG_${ep}.txt`);
+const summaryPath = path.join(buildDir, "RUN_SUMMARY.md");
+
+// CLEANUP (per-episode): archive/clear any stale run artifacts from a PREVIOUS episode so
+// Claude never audits a leftover summary from last time.
+for (const f of fs.readdirSync(buildDir)) {
+  if (/^RUN_LOG_(?!.*_current).*\.txt$/.test(f) && f !== `RUN_LOG_${ep}.txt`) {
+    try { fs.unlinkSync(path.join(buildDir, f)); } catch {}
+  }
+}
+if (fs.existsSync(summaryPath)) { try { fs.unlinkSync(summaryPath); } catch {} }
+for(const stale of ["final_media_pass.json",`concat_manifest_${ep}.json`])fs.rmSync(path.join(buildDir,stale),{force:true});
+
+const logStream = fs.createWriteStream(logPath, { flags: "w" });
+logStream.write(`RUN LOG — ${ep} — ${new Date().toISOString()}\n\n`);
+
+const results = [];
+
+function countChapters() {
+  try { return fs.readdirSync(chaptersDir).filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html"))).length; }
+  catch { return null; }
+}
+
+function runStep(label, cmd, args, opts = {}) {
+  return new Promise((resolve) => {
+    const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=crypto.createHash("sha256").update(internalToken).digest("hex");
+    const tracker = beginStage(`assembly-${label.toLowerCase()}`,{episode:ep,next:`continue mandatory assembly after ${label}`,command:[cmd,...args],details:{parentRunId:parentTracker.runId,internalTokenHash}});
+    const banner = `\n${"=".repeat(70)}\n[${label}]  ${cmd} ${args.join(" ")}\n${"=".repeat(70)}\n`;
+    process.stdout.write(banner);
+    logStream.write(banner);
+    const t0 = Date.now();
+    const chapterTotal = label === "RENDER" ? countChapters() : null;
+    let chapterSeen = 0;
+    let tailBuf = [];
+
+    // quote the executable itself too, not just its args — shell:true concatenates cmd+args
+    // into one command-line string for cmd.exe, so an unquoted "C:\Program Files\..." path
+    // gets split at the first space ("'C:\Program' is not recognized...").
+    // HANDOFF-INVOCATION GUARD marker: slice_episode.mjs/render_chapter.mjs/final_concat.sh
+    // all refuse to run unless this is set — it's how they know they were reached via the real
+    // local-handoff path (this script) and not run directly by an agent via Bash.
+    const childEnv = { ...process.env, ...(opts.env || {}), HYPERFRAMES_RUN_EPISODE: "1", HYPERFRAMES_HANDOFF_TOKEN:HANDOFF_TOKEN, PARENT_STAGE_RUN_ID:parentTracker.runId, STAGE_RUN_ID:tracker.runId, PIPELINE_INTERNAL_TOKEN:internalToken };
+    const executable = cmd === "node" ? process.execPath : cmd;
+    const child = spawn(executable, args, { shell: false, cwd: ROOT, windowsHide: true, ...opts, env: childEnv });
+    const heartbeat = setInterval(() => tracker.heartbeat(`${label} child still running`), 15000);
+    const onChunk = (buf) => {
+      const s = buf.toString();
+      process.stdout.write(s);
+      logStream.write(s);
+      // keep a rolling tail for the failure summary (avoids re-reading the whole log)
+      tailBuf.push(s);
+      if (tailBuf.length > 200) tailBuf.shift();
+      // live chapter progress marker for --all renders
+      if (chapterTotal) {
+        const m = s.match(/━━━ render (\S+)/);
+        if (m) {
+          chapterSeen++;
+          const marker = `\n>>> chapter ${chapterSeen}/${chapterTotal}: ${m[1]}\n`;
+          process.stdout.write(marker);
+          logStream.write(marker);
+        }
+      }
+    };
+    child.stdout?.on("data", onChunk);
+    child.stderr?.on("data", onChunk);
+    let settled=false;
+    child.on("close", (code) => {
+      if(settled)return;settled=true;
+      clearInterval(heartbeat);
+      const dur = ((Date.now() - t0) / 1000).toFixed(1);
+      const ok = code === 0;
+      results.push({ label, ok, dur, code, tail: tailBuf.join("").split("\n").slice(-40).join("\n") });
+      const verdict = `\n[${label}] ${ok ? "PASS" : "FAIL"} — ${dur}s (exit ${code})\n`;
+      process.stdout.write(verdict);
+      logStream.write(verdict);
+      if (ok) tracker.complete({summary:`${label} exited 0`,evidence:label === "CONCAT" ? [path.join("videos",ep,`${ep}_FINAL.mp4`)] : []});
+      else tracker.fail(`${label} exited ${code}`,{next:`read RUN_SUMMARY and fix the ${label} producer; never retry unchanged`});
+      resolve(ok);
+    });
+    child.on("error", error => { if(settled)return;settled=true;clearInterval(heartbeat);tracker.fail(error);results.push({label,ok:false,dur:((Date.now()-t0)/1000).toFixed(1),code:null,tail:error.message});resolve(false); });
+  });
+}
+
+function writeSummary(stoppedEarly) {
+  let md = `# Run Summary — ${ep}\n${new Date().toISOString()}\n\n`;
+  for (const r of results) {
+    md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
+    if (!r.ok) md += "```\n" + r.tail + "\n```\n";
+    md += "\n";
+  }
+  if (stoppedEarly) md += `**STOPPED EARLY** — a step failed; later steps did not run.\n\n`;
+  if (stoppedEarly) {
+    const failed = results.find(r => !r.ok);
+    md += `## Failure classification\nproducer=${failed?.label || "unknown"}\nnext=fix the named producer or its output, then rerun the complete wrapper; never retry unchanged and never edit a gate to pass.\n\n`;
+  }
+  const finalMp4 = path.join(ROOT, "videos", ep, `${ep}_FINAL.mp4`);
+  const concatPassed = results.some(r => r.label === "CONCAT" && r.ok);
+  const freshFinal = fs.existsSync(finalMp4) && fs.statSync(finalMp4).mtimeMs >= RUN_START && concatPassed;
+  if (freshFinal) {
+    const st = fs.statSync(finalMp4);
+    const passPath=path.join(buildDir,"final_media_pass.json");
+    let pass=null;try{pass=JSON.parse(fs.readFileSync(passPath,"utf8"));}catch{}
+    if(!pass||pass.episode!==ep||pass.finalSha256!==crypto.createHash("sha256").update(fs.readFileSync(finalMp4)).digest("hex")){md += `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
+    else md += `## Output\n${finalMp4}\n${(st.size / 1e6).toFixed(0)} MB\nsha256=${pass.finalSha256}\nduration=${pass.durationSeconds}s video=${pass.video.width}x${pass.video.height}/${pass.video.codec} audio=${pass.audio.codec}\n`;
+  } else {
+    md += `## Output\nNo fresh wrapper-produced ${ep}_FINAL.mp4 present. A pre-existing file is never completion evidence.\n`;
+    stoppedEarly = true;
+  }
+  fs.writeFileSync(summaryPath, md);
+  fs.rmSync(HANDOFF_GRANT,{force:true});
+  logStream.end();
+  console.log(`\nRUN_SUMMARY.md written → ${summaryPath}`);
+  console.log(`raw log kept at → ${logPath} (tell Claude if you want it inspected directly)`);
+  if (stoppedEarly) {
+    parentTracker.fail("episode assembly did not produce a fresh fully-gated final",{next:"read build/RUN_SUMMARY.md and fix the first failed producer"});
+    process.exitCode = 1;
+  } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"ask the user whether the final render passes"});
+}
+
+(async () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+
+  {
+    // no --force by default: slice_episode.mjs already resumes on content match (skips a
+    // chapter whose existing slice duration is within ±0.3s of its boundary) — forcing here
+    // re-cuts all 10 chapters (~8-10min) on every re-run even when nothing changed. Pass
+    // --force-slice through to this script if chapter boundaries actually changed (re-snap).
+    const sliceArgs = [path.join(here, "slice_episode.mjs"), ep];
+    if (argv.includes("--force-slice")) sliceArgs.push("--force");
+    if (!await runStep("SLICE", "node", sliceArgs)) return writeSummary(true);
+  }
+  // --strict RESTORED (2026-07-14 Codex-incident remediation): a mid-run agent removed this
+  // flag claiming clip_media_fit false positives — audit_all's exit code is driven by real gate
+  // failures either way, so removing --strict bought nothing except a weaker contract. Gates
+  // only get stricter mid-production, never looser (PRODUCTION_MASTER gate-integrity doctrine).
+  if (!await runStep("AUDIT", "node", [path.join(here, "audit_all.mjs"), chaptersDir, "--strict"])) return writeSummary(true);
+  if (!await runStep("RENDER", "node", [path.join(here, "render_chapter.mjs"), chaptersDir, "--all"])) return writeSummary(true);
+  // VISUAL QA (2026-07-13, real gap found in production — PRODUCTION_MASTER §2 step 10 is
+  // MANDATORY between render and concat, and final_concat.sh's own contract check hard-refuses
+  // to run without build/visual_qa_pass.json — but this script's sequence went straight from
+  // RENDER to CONCAT and just let the user hit that wall manually, breaking out of the
+  // hands-off local-handoff flow this script exists to provide. Samples an actual rendered
+  // frame per text-bearing card and measures real pixel luminance — catches composited-over-
+  // bright-b-roll and busted-render defects the pre-render gates can't see. Adding it here
+  // closes the gap at the tool, not by relying on the user (or a future agent) to remember the
+  // extra manual command.
+  if (!await runStep("VISUALQA", "node", [path.join(here, "audit_visual.mjs"), chaptersDir])) return writeSummary(true);
+  {
+    // Windows PATH often resolves bare "bash" to the WSL launcher (System32\bash.exe), which
+    // runs in a separate filesystem namespace and cannot see "C:\Users\..." paths at all
+    // ("No such file or directory" even though the file is right there) — confirmed on this
+    // machine 2026-07-12. final_concat.sh needs real MSYS/Git-Bash utilities (shopt, awk, shuf),
+    // so pin to Git Bash explicitly instead of trusting PATH resolution order.
+    const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe";
+    if (!fs.existsSync(gitBash)) { console.error(`HARD STOP: required Git Bash not found at ${gitBash}; install or restore it before assembly`); return writeSummary(true); }
+    const bashExe = gitBash;
+    if (!await runStep("CONCAT", bashExe, [path.join(ROOT, "build", "final_concat.sh")], { env: { ...process.env, EPISODE_ID: ep } })) return writeSummary(true);
+  }
+  if (!await runStep("YTMETA", "npm.cmd", ["run", "ytmeta", "--", ep])) return writeSummary(true);
+  writeSummary(false);
+})();

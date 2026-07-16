@@ -1,0 +1,29 @@
+{
+  "id": "true_crime",
+  "detect": ["murder|disappearance|case of", "detectives|investigators", "the night of", "evidence|forensic"],
+  "audience": "general 20-55, retention-critical",
+  "pacing": { "cutsPerMinute": [5, 10], "takeoverHoldMax": 6, "brollSegmentMax": 8, "thVisibleMin": 0.0, "tension": "cut cadence tightens toward reveals; hold longer on aftermath beats" },
+  "hook": { "coldOpenMaxSec": 12, "firstPayoffMaxSec": 45, "device": "the anomaly — the one detail that doesn't fit, stated in the first two sentences" },
+  "retention": { "openLoops": "withhold the identity/motive; tease evidence items", "patternInterruptEverySec": 35, "midRollReHook": "second twist or contradiction", "outro": "unresolved question or verdict, invite theories in comments" },
+  "sources": { "primary": ["internet-archive newsreels/broadcasts", "loc.gov", "wikimedia commons (locations, portraits)", "openverse", "maps for locations/timelines"], "reenactment": "abstract/atmospheric b-roll (empty streets, slow pans, weather) — never literal staged violence", "documents": "case files, newspaper clippings with redaction/highlight motifs" },
+  "sfx": { "character": "tense, sparse (low pulses, subtle risers, paper/foley)", "densityPerMinute": [2, 4], "avoid": ["comedic", "bright chimes"] },
+  "bgm": "dark ambient pulse, drops to silence before reveals",
+  "typography": "evidence-tag mono labels, timestamp lower-thirds",
+  "compliance": "victims treated with dignity; allegations labeled alleged; source every factual claim on-screen",
+  "structure": ["anomaly cold open", "the normal before", "the event", "investigation beats (evidence items as chapters)", "twist", "resolution/unresolved outro"],
+  "motionGrammar": {
+    "_doc": "2026-07-13 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Still-image beats must declare media.motionTreatment from treatments (storyboard.mjs hard-fails). push/zoom on hasCameraMotion:true clips hard-fails.",
+    "treatments": ["hold", "slow-push", "pan-settle", "document-push", "crop-reveal", "map-route", "detail-push", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "rules": {
+      "emotional/aftermath beat": "restrained hold or very slow push — never fast motion",
+      "case file / newspaper clipping": "contextual-evidence, document-push, or crop-reveal with redaction/highlight motif",
+      "mugshot / portrait still": "slow-push (3-6%), centered",
+      "portrait with a verified subject mask": "restrained parallax-2.5d; preserve identity and dignity",
+      "single flattened location or evidence photo": "layered-blur with restrained opposing motion",
+      "multiple distinct evidence images": "collage-build only when chronology and source labels remain readable",
+      "map (locations/timeline)": "map-route",
+      "atmospheric b-roll with camera movement": "hold — no additional zoom",
+      "transitions": "hard cuts tighten tension toward reveals; dissolves only on time skips"
+    }
+  }
+}

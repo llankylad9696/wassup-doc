@@ -1,0 +1,4 @@
+interface:
+  display_name: "Premium Video Production"
+  short_description: "Hyperframes and Remotion production workflow"
+  default_prompt: "Use $premium-video-production to create a premium, motion-rich video production workflow."

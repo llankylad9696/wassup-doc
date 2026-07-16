@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// AssemblyAI-backed transcription — cloud STT, MANDATORY first choice (§2.2, §14).
+// NO FALLBACK: if this fails, STOP and tell the user. Never silently drop to local whisper.
+// Drop-in replacement for transcribe_fast.py: same CLI contract, same output JSON shape
+// (segments[].start/end/text + words[].start/end/word, all in SECONDS).
+// Usage: npm run transcribe -- <audio.mp3> --language de --output_dir videos/EpXXX/build/transcript/
+import fs from "node:fs";
+import path from "node:path";
+import https from "node:https";
+import { spawnSync } from "node:child_process";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("transcribe_aai.mjs");
+
+const ROOT = process.cwd();
+import { autoLogInvocation } from "./lib/invocation_log.mjs";
+autoLogInvocation("transcribe_aai.mjs", process.argv.slice(2));
+function loadEnv(name, required = false) {
+  if (process.env[name]) return process.env[name];
+  const envFile = path.join(ROOT, ".env");
+  if (fs.existsSync(envFile)) {
+    const m = fs.readFileSync(envFile, "utf8").match(new RegExp(`^${name}=(.+)$`, "m"));
+    if (m) return m[1].trim();
+  }
+  if (required) {
+    console.error(`\n${"#".repeat(70)}\n# ✘ MISSING KEY: ${name} not found in environment or .env\n# Add it to .env and run npm run preflight to verify.\n${"#".repeat(70)}\n`);
+    process.exit(2);
+  }
+  return null;
+}
+const KEY = loadEnv("ASSEMBLYAI_API_KEY", true);
+
+const argv = process.argv.slice(2);
+const audioPath = argv.find(a => !a.startsWith("--"));
+const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
+if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir]"); process.exit(2); }
+if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audioPath}`); process.exit(2); }
+const language = flag("language");
+const outputDir = flag("output_dir", ".");
+fs.mkdirSync(outputDir, { recursive: true });
+
+// STOP-AND-TELL rule: 401/402/403/429 = key problem. No fallback, no silence.
+function quotaFail(status, body = "") {
+  const reason = status === 429 ? "RATE-LIMITED / QUOTA EXHAUSTED"
+    : status === 401 ? "INVALID OR EXPIRED KEY"
+    : status === 402 ? "OUT OF CREDIT"
+    : status === 403 ? "ACCESS DENIED"
+    : `HTTP ${status}`;
+  console.error(`\n${"#".repeat(70)}`);
+  console.error(`# ✘ ASSEMBLYAI API ERROR: ${reason}`);
+  console.error(`# HTTP status: ${status}`);
+  if (body) console.error(`# Response: ${body.slice(0, 200)}`);
+  console.error(`#`);
+  console.error(`# ACTION REQUIRED — do NOT fall back to local whisper:`);
+  console.error(`#   401/403: check ASSEMBLYAI_API_KEY in .env — it may be invalid or rotated`);
+  console.error(`#   402: top up AssemblyAI credit at assemblyai.com`);
+  console.error(`#   429: quota exhausted — wait or upgrade your AssemblyAI plan`);
+  console.error(`# After fixing, re-run: npm run transcribe -- ${audioPath} --language ${language || "de"} --output_dir ${outputDir}`);
+  console.error(`${"#".repeat(70)}\n`);
+  process.exit(1);
+}
+
+// All HTTP via node:https — Node 24 built-in fetch has a 10s headers timeout that fires
+// before large audio files finish uploading. node:https has no such limit.
+function httpsPost(hostname, urlPath, headers, body) {
+  return new Promise((resolve, reject) => {
+    const req = https.request({ hostname, path: urlPath, method: "POST", headers }, res => {
+      const chunks = [];
+      res.on("data", c => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+function httpsGet(hostname, urlPath, headers) {
+  return new Promise((resolve, reject) => {
+    const req = https.request({ hostname, path: urlPath, method: "GET", headers }, res => {
+      const chunks = [];
+      res.on("data", c => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+async function upload(filePath) {
+  const data = fs.readFileSync(filePath);
+  const sizeMb = (data.length / 1024 / 1024).toFixed(1);
+  console.log(`→ uploading ${path.basename(filePath)} (${sizeMb} MiB) to AssemblyAI…`);
+  const t = Date.now();
+  const { status, body } = await httpsPost("api.assemblyai.com", "/v2/upload",
+    { authorization: KEY, "content-type": "application/octet-stream", "content-length": data.length },
+    data);
+  if (status !== 200) quotaFail(status, body);
+  console.log(`  upload done in ${((Date.now() - t) / 1000).toFixed(1)}s`);
+  return JSON.parse(body).upload_url;
+}
+
+async function submit(audio_url) {
+  const payload = { audio_url, speech_models: ["universal-3-5-pro", "universal-2"], punctuate: true, format_text: true };
+  if (language) payload.language_code = language;
+  const { status, body } = await httpsPost("api.assemblyai.com", "/v2/transcript",
+    { authorization: KEY, "content-type": "application/json" },
+    JSON.stringify(payload));
+  if (status !== 200) quotaFail(status, body);
+  const { id } = JSON.parse(body);
+  console.log(`  job submitted: ${id}`);
+  return id;
+}
+
+async function poll(id) {
+  let dots = 0;
+  while (true) {
+    const { status, body } = await httpsGet("api.assemblyai.com", `/v2/transcript/${id}`, { authorization: KEY });
+    if (status !== 200) quotaFail(status, body);
+    const json = JSON.parse(body);
+    if (json.status === "completed") { process.stdout.write("\n"); return json; }
+    if (json.status === "error") { console.error(`\n✘ AssemblyAI job error: ${json.error}`); process.exit(1); }
+    process.stdout.write(dots++ % 30 === 0 ? `\r  transcribing… ${json.status}` : ".");
+    await new Promise(r => setTimeout(r, 3000));
+  }
+}
+
+function toSegments(words, gapMs = 700) {
+  const segments = [];
+  let cur = null;
+  for (const w of words) {
+    const start = w.start / 1000, end = w.end / 1000;
+    if (!cur || (w.start - cur._lastEndMs) > gapMs) {
+      if (cur) segments.push(cur);
+      cur = { id: segments.length, start, end, text: "", words: [], _lastEndMs: w.end };
+    }
+    cur.words.push({ start, end, word: ` ${w.text}` });
+    cur.text += (cur.text ? " " : "") + w.text;
+    cur.end = end;
+    cur._lastEndMs = w.end;
+  }
+  if (cur) segments.push(cur);
+  for (const s of segments) delete s._lastEndMs;
+  return segments;
+}
+
+const t0 = Date.now();
+const upload_url = await upload(audioPath);
+const id = await submit(upload_url);
+const result = await poll(id);
+const segments = toSegments(result.words || []);
+
+// PROVENANCE ATTESTATION (2026-07-12): the output shape is identical to transcribe_fast.py's
+// by design (drop-in contract, see header) — a file's shape can never prove which engine ran.
+// `engine` is the only reliable signal audit_all.mjs's PROVENANCE gate can check; never remove.
+const out = { text: result.text || "", segments, language: result.language_code || language || null, engine: "assemblyai-v2", transcribed_at: new Date().toISOString() };
+// Naming-contract fix (2026-07-11): gen.mjs/audit_all.mjs/audit_gloss.mjs all hardcode
+// videos/EpXXX/build/transcript/audio.json as the read path, regardless of the source audio
+// file's own name (TH_Converted.mp3 per master §2 step 2). Writing only "<inputbasename>.json"
+// silently disabled burned-in captions (gen.mjs WARN, easy to miss) and failed the audit
+// provenance gate's transcript check. Always emit audio.json (the contract every downstream
+// consumer expects) — also keep the input-named copy for traceability/debugging.
+const name = path.basename(audioPath, path.extname(audioPath));
+const namedPath = path.join(outputDir, `${name}.json`);
+const canonicalPath = path.join(outputDir, "audio.json");
+fs.writeFileSync(namedPath, JSON.stringify(out, null, 2), "utf8");
+if (path.resolve(namedPath) !== path.resolve(canonicalPath))
+  fs.writeFileSync(canonicalPath, JSON.stringify(out, null, 2), "utf8");
+console.log(`✔ transcribe_aai: ${segments.length} segments, ${((Date.now() - t0) / 1000).toFixed(1)}s → ${canonicalPath}`);
+
+// AUTO-LOG (2026-07-12): state updates are tooling, not agent discipline (§0) — this step now
+// logs itself instead of relying on an agent to remember to write PIPELINE_STATE.md by hand.
+const epMatch = outputDir.match(/videos[\\/](Ep\w+)[\\/]/);
+const stateSubject = epMatch ? `transcribe ${path.basename(audioPath)} ${epMatch[1]} (assemblyai-v2)` : `transcribe ${path.basename(audioPath)} (assemblyai-v2)`;
+spawnSync("node", [path.join(ROOT, "build", "tools", "state.mjs"), "step", stateSubject, "--status", "done", "--note", `${segments.length} segments`, "--auto"], { stdio: "inherit", env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });

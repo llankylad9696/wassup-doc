@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "channel_profile",
+  "description": "Weighted channel/audience profile (2026-07-13 architecture upgrade). SCHEMA is suite-shared; the DATA file build/intelligence/channel_profile.json is per-project and NOT synced. storyboard.mjs requires it at draft; briefing.mjs writes a template when missing.",
+  "type": "object",
+  "required": ["profile_mix", "audience", "editorial", "confidence", "evidence"],
+  "properties": {
+    "primary_niche": { "type": "string" },
+    "format": { "type": "string" },
+    "profile_mix": {
+      "type": "object",
+      "description": "Weights over build/style_profiles/ ids; must sum to 1.0 (±0.05). Hybrid formats are the point — a medical documentary is not forced to be either a generic documentary or a generic listicle.",
+      "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+    },
+    "audience": {
+      "type": "object",
+      "required": ["age_range", "language"],
+      "properties": {
+        "age_range": { "type": "string" }, "knowledge_level": { "type": "string" },
+        "region": { "type": "string" }, "language": { "type": "string" },
+        "reading_speed": { "type": "string" }, "visual_sensitivity": { "type": "string" }
+      }
+    },
+    "editorial": {
+      "type": "object",
+      "properties": {
+        "authority_level": { "type": "string" }, "evidence_burden": { "type": "string" },
+        "sensationalism": { "type": "string" }, "visual_density": { "type": "string" }
+      }
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "storyboard.mjs refuses drafts when < 0.6" },
+    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "REAL signals: script terminology, host framing, competitor set, audience metadata" }
+  }
+}

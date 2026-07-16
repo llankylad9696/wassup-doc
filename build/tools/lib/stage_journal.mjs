@@ -1,0 +1,141 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
+const now = () => new Date().toISOString();
+
+function actor() {
+  if (process.env.PRODUCTION_AGENT) return process.env.PRODUCTION_AGENT.toLowerCase();
+  if (process.env.CODEX_THREAD_ID || process.env.CODEX_SHELL) return "codex";
+  if (process.env.CLAUDE_CODE || process.env.CLAUDECODE || process.env.ANTHROPIC_API_KEY) return "claude";
+  return "user-shell";
+}
+
+function redact(value) {
+  const text = String(value || "");
+  if (/^(?:sk[_-]|eyJ[A-Za-z0-9_-]*\.)/i.test(text) || text.length > 120 && /^[A-Za-z0-9._~-]+$/.test(text)) return "[REDACTED]";
+  return text.replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]");
+}
+
+function hashPath(target) {
+  if (!fs.existsSync(target)) return null;
+  const stat = fs.statSync(target);
+  const hash = crypto.createHash("sha256");
+  if (stat.isFile()) hash.update(fs.readFileSync(target));
+  else {
+    const walk = dir => {
+      for (const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
+        const file = path.join(dir,entry.name);
+        if (entry.isDirectory()) walk(file);
+        else if (entry.isFile()) { hash.update(path.relative(target,file).replaceAll("\\","/")); hash.update(fs.readFileSync(file)); }
+      }
+    };
+    walk(target);
+  }
+  return hash.digest("hex");
+}
+
+function episodeFrom(root,explicit="") {
+  if (/^(?:EP|DOC)\d{3,4}$/i.test(explicit)) return explicit.toUpperCase();
+  for (const relative of ["build/production_mode.json","build/storyboard/final.json"]) {
+    const file=path.join(root,relative);
+    try { const value=JSON.parse(fs.readFileSync(file,"utf8")); if (/^(?:EP|DOC)\d{3,4}$/i.test(value.episode || "")) return value.episode.toUpperCase(); } catch {}
+  }
+  return null;
+}
+
+function initial(root) {
+  return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},history:[]};
+}
+
+function renderStatus(root,journal) {
+  const active=Object.values(journal.active || {}).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const lines=[`# STAGE STATUS — ${journal.project}`,`Updated: ${journal.updatedAt}`,"","This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.","",`## Last completed`,`- ${journal.lastCompleted ? `${journal.lastCompleted.stage} by ${journal.lastCompleted.agent} at ${journal.lastCompleted.completedAt}` : "none"}`];
+  if (journal.lastCompleted?.next) lines.push(`- Next: ${journal.lastCompleted.next}`);
+  lines.push("","## Active or interrupted work");
+  if (!active.length) lines.push("- none");
+  for (const item of active) {
+    const age=Date.now()-Date.parse(item.updatedAt || item.startedAt || 0);
+    const stale=age > 120000 ? "STALE/INTERRUPTED" : item.status.toUpperCase();
+    lines.push(`- ${item.stage} — ${stale} — ${item.agent} — run ${item.runId} — heartbeat ${item.updatedAt}`);
+    if (item.next) lines.push(`  - Intended next: ${item.next}`);
+    if (item.command?.length) lines.push(`  - Command: ${item.command.join(" ")}`);
+  }
+  lines.push("","## Recovery rule","1. If an active record is fresh, do not duplicate it.","2. If it is stale, inspect its command/evidence, then resume from the last completed stage or rerun only the interrupted idempotent stage.","3. Read PIPELINE_STATE.md for committed production truth and this file for the most recent tool boundary.","");
+  const file=path.join(root,"build","STAGE_STATUS.md"),tmp=`${file}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(tmp,lines.join("\n")); fs.renameSync(tmp,file);
+}
+
+function mutate(root,fn) {
+  const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
+  fs.mkdirSync(build,{recursive:true});
+  let fd=null;
+  for (let attempt=0;attempt<120;attempt++) {
+    try { fd=fs.openSync(lock,"wx"); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      try { if (Date.now()-fs.statSync(lock).mtimeMs > 120000) fs.rmSync(lock,{force:true}); } catch {}
+      sleep(25);
+    }
+  }
+  if (fd == null) throw new Error("stage journal lock timeout");
+  try {
+    let journal=initial(root);
+    if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
+    if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
+    journal=fn(journal) || journal;
+    journal.updatedAt=now(); journal.episode=episodeFrom(root,journal.episode || "");
+    journal.history=(journal.history || []).slice(-499);
+    const tmp=`${file}.${process.pid}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); fs.renameSync(tmp,file);
+    renderStatus(root,journal);
+    return journal;
+  } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(lock,{force:true}); }
+}
+
+export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
+  if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
+  const runId=crypto.randomUUID();
+  const base={runId,stage:String(stage),status:"started",agent:actor(),episode:episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:String(next || ""),command:(command || []).map(redact),details};
+  mutate(root,journal=>{
+    journal.active ||= {};
+    for (const [activeRunId, active] of Object.entries(journal.active)) {
+      if (active.stage !== base.stage) continue;
+      const age = Date.now() - Date.parse(active.updatedAt || active.startedAt || 0);
+      if (age <= 120000) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
+      const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:"stale heartbeat recovered by an idempotent rerun"};
+      journal.history.push({...interrupted,event:"interrupted"});
+      journal.lastFailure = interrupted;
+      delete journal.active[activeRunId];
+    }
+    journal.active[runId]=base;
+    journal.history.push({...base,event:"started"});
+    return journal;
+  });
+  let finished=false;
+  const update=(status,payload={})=>mutate(root,journal=>{
+    const current=journal.active?.[runId] || base;
+    const event={...current,...payload,status,updatedAt:now()};
+    journal.history.push({...event,event:status});
+    if (status === "completed") { event.completedAt=event.updatedAt; journal.lastCompleted=event; delete journal.active[runId]; }
+    else if (status === "failed" || status === "interrupted") { event.failedAt=event.updatedAt; journal.lastFailure=event; delete journal.active[runId]; }
+    else journal.active[runId]=event;
+    return journal;
+  });
+  return {
+    runId,
+    heartbeat(note="") { if (!finished) update("running",note ? {note:String(note)} : {}); },
+    complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
+      if (finished) return; finished=true;
+      const proof=(evidence || []).map(value=>{const absolute=path.resolve(root,value);return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
+      update("completed",{summary:String(summary || ""),next:String(nextOverride || next || ""),evidence:proof,details:{...details,...more}});
+    },
+    fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:String(nextOverride || next || ""),details:{...details,...more}}); },
+    interrupt(reason="process interrupted") { if (finished) return; finished=true; update("interrupted",{error:redact(reason)}); }
+  };
+}
+
+export function readStageJournal(root=process.cwd()) {
+  const file=path.join(root,"build","stage_journal.json");
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,"utf8")) : initial(root);
+}

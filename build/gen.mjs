@@ -1,0 +1,1476 @@
+// EP017 generator — emits one standalone HyperFrames composition per chapter.
+// Each chapter embeds its own video slice (relative times) + a synchronous GSAP timeline.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
+// TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
+// loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
+// any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
+import "./tools/guard_snap.mjs";
+verifyGateIntegrity("gen.mjs");
+const { ITEMS, RECAP, SPECIAL, CHAPTERS, DURATION } =
+  await import(new URL("./data.mjs?snap=" + Date.now(), import.meta.url).href);
+
+const __dir = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dir, "..");
+// The locked storyboard is not merely a review artifact.  It is the source of the
+// item visual schedule.  Loading it here means a compile-valid plan cannot silently
+// degrade into the old single-card + one-clip generator path.
+const STORYBOARD_FINAL = path.join(ROOT, "build", "storyboard", "final.json");
+if (!fs.existsSync(STORYBOARD_FINAL)) {
+  console.error("gen: locked storyboard final.json is missing — do not author a timeline without it");
+  process.exit(2);
+}
+const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+const STORYBOARD_ITEMS = new Map(
+  STORYBOARD_BEATS
+    .filter(b => /^item\d+_/.test(b.id || ""))
+    .map(b => [Number((b.id.match(/^item(\d+)_/) || [])[1]), b])
+);
+// B-roll windows must never exceed the source clip (frozen last frame + orphaned tint over
+// the TH — Webber Ep005 lesson). Probe the clip and clamp at generation time.
+import { execFileSync } from "node:child_process";
+// Never rely on a shell PATH for media integrity.  The bundled probe travels
+// with node_modules, while FFPROBE_PATH supports a deliberately supplied system
+// binary on upgraded machines.
+const FFPROBE = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
+const _durCache = new Map();
+function stockDur(file){
+  const f = path.join(ROOT, "assets", "stock", file);
+  if (!_durCache.has(f)) {
+    try {
+      const arg = f;
+      const v = parseFloat(execFileSync(FFPROBE,
+        ["-v","error","-show_entries","format=duration","-of","csv=p=0",arg],
+        { shell: false, encoding: "utf8" }));
+      _durCache.set(f, Number.isFinite(v) ? v : null);
+    } catch { _durCache.set(f, null); }
+  }
+  return _durCache.get(f);
+}
+function sfxDur(file){
+  const f = path.join(ROOT, "assets", "sfx", file + ".mp3");
+  if (!_durCache.has(f)) {
+    try {
+      const v = parseFloat(execFileSync(FFPROBE,
+        ["-v","error","-show_entries","format=duration","-of","csv=p=0",f],
+        { shell: false, encoding: "utf8" }));
+      _durCache.set(f, Number.isFinite(v) ? v : null);
+    } catch { _durCache.set(f, null); }
+  }
+  return _durCache.get(f);
+}
+function mediaDur(relativeFile){
+  const normalized = String(relativeFile || "").replaceAll("\\", "/");
+  const f = path.resolve(ROOT, normalized);
+  if (!f.startsWith(ROOT + path.sep) || !fs.existsSync(f)) return null;
+  if (!_durCache.has(f)) {
+    try {
+      const v = parseFloat(execFileSync(FFPROBE,
+        ["-v","error","-show_entries","format=duration","-of","csv=p=0",f],
+        { shell: false, encoding: "utf8" }));
+      _durCache.set(f, Number.isFinite(v) && v > 0 ? v : null);
+    } catch { _durCache.set(f, null); }
+  }
+  return _durCache.get(f);
+}
+function clampBroll(file, want){
+  const d = stockDur(file);
+  if (d == null) throw new Error("gen: cannot probe assets/stock/" + file + " — refusing an unbounded b-roll hold");
+  if (want > d - 0.2) {
+    console.error("gen: b-roll " + file + " clamped " + want.toFixed(1) + "s -> " + (d-0.2).toFixed(1) + "s (clip is " + d.toFixed(1) + "s)");
+    return Math.max(1, d - 0.2);
+  }
+  return want;
+}
+function stockEntryType(file){ return /\.(png|jpe?g)$/i.test(file) ? "image" : "video"; }
+const IMAGE_BEAT_DUR = 8; // fixed dwell for a still Ken-Burns plate inside a b-roll chain
+const BROLL_HOLD_MAX = 7.5; // Keep a safety margin below the 8s hard cap after timeline quantization.
+
+// EPISODE_ID is resolved (env or data.mjs header) and validated by guard_snap.mjs — no
+// hardcoded fallback (the stale "EP020" default was a confirmed desync vector).
+const EPISODE_ID = process.env.EPISODE_ID;
+if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
+const OUT = path.join(ROOT, "videos", EPISODE_ID, "chapters");
+fs.mkdirSync(OUT, { recursive: true });
+
+// ===== BURNED-IN CAPTIONS (production overhaul 2026-07-10) =====
+// Retention driver: most viewers watch muted/social-scroll. Prior doctrine shipped SRT as a
+// YouTube-sidecar only — never composited into the video itself. Load the episode transcript
+// once here; word-level timing lets captions land in perfect sync with the VO (same source
+// snap_timestamps.mjs already uses for card timing).
+const TRANSCRIPT_WORDS = (() => {
+  const tPath = path.join(ROOT, "videos", EPISODE_ID, "build", "transcript", "TH_Converted.json");
+  if (!fs.existsSync(tPath)) {
+    throw new Error(`gen: mandatory transcript missing at ${tPath} — captions and timing cannot be verified`);
+  }
+  const tr = JSON.parse(fs.readFileSync(tPath, "utf8"));
+  const words = [];
+  if (Array.isArray(tr.segments)) {
+    for (const seg of tr.segments) for (const w of (seg.words || [])) {
+      const text = (w.word || "").trim();
+      if (text) words.push({ text, start: w.start, end: w.end });
+    }
+  } else if (Array.isArray(tr.transcription)) {
+    for (const seg of tr.transcription) for (const tok of (seg.tokens || [])) {
+      const text = (tok.text || "").trim();
+      if (text && !text.startsWith("[")) words.push({ text, start: tok.offsets.from / 1000, end: tok.offsets.to / 1000 });
+    }
+  }
+  return words;
+})();
+// Chunk words into readable caption cues. Prefers breaking at punctuation (clause/sentence
+// boundaries read far better than an arbitrary word-count cutoff — "Not because it isn't
+// nutritious—" should end there, not mid-clause), falling back to a natural pause (>=0.4s gap)
+// or a length cap (~34 chars / 5 words) when no punctuation break is available.
+function captionCues(words) {
+  const cues = [];
+  let cur = [];
+  const flush = () => { if (cur.length) { cues.push({ text: cur.map(w => w.text).join(" "), start: cur[0].start, end: cur[cur.length - 1].end }); cur = []; } };
+  const SENTENCE_END = /[.!?]$/;
+  const CLAUSE_END = /[,;:—-]$/;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const would = (cur.map(x => x.text).join(" ") + " " + w.text).trim();
+    const gap = i > 0 ? w.start - words[i - 1].end : 0;
+    if (cur.length && (gap >= 0.4 || would.length > 34 || cur.length >= 5)) flush();
+    cur.push(w);
+    // Punctuation break: always at sentence end; at a clause mark only once the cue has enough
+    // words to be worth its own beat (avoids flushing after every short comma-separated word).
+    if (SENTENCE_END.test(w.text) || (CLAUSE_END.test(w.text) && cur.length >= 3)) flush();
+  }
+  flush();
+  return cues;
+}
+const ALL_CAPTION_CUES = captionCues(TRANSCRIPT_WORDS);
+// shared assets live at videos/EP020/{fonts,vendor,assets}; each chapter is chapters/<id>/index.html
+const AP = "../../"; // asset prefix from chapters/<id>/index.html
+
+const FPS = 25;
+const Q = (t) => Math.round(t * FPS) / FPS; // quantize to frame grid
+// TRAIL_OUT (master §4): a card whose exit is snapped to a transcript word END gets +0.5s
+// of breathing room past the spoken word. This generator consumes absolute times from
+// data.mjs (already snapped via build/tools/snap_timestamps.mjs, which applies the trail to
+// snapped `end:` values), so data.mjs authors apply TRAIL_OUT when deriving `end` manually —
+// clamped so it never reduces the 0.4s gap to the next card in the same zone/track and
+// never exceeds chapter end - 0.05s. No runtime end-derivation happens here.
+const TRAIL_OUT = 0.5;
+// Derived at runtime from the (guard-verified, transcript-snapped) ITEMS — a hardcoded span
+// was an EP020 leftover that silently skewed chapter classification for every later episode.
+const ITEMS_SPAN = {
+  start: Math.min(...ITEMS.map(i => i.announce)),
+  end:   Math.max(...ITEMS.map(i => i.end)),
+};
+
+// ---------- shared <head> (fonts, palette, component CSS) ----------
+const HEAD = `
+<meta charset="utf-8" />
+<style>
+@font-face{font-family:'Fraunces';src:url('fonts/Fraunces-600.ttf') format('truetype');font-weight:600;font-display:block;}
+@font-face{font-family:'Fraunces';src:url('fonts/Fraunces-900.ttf') format('truetype');font-weight:900;font-display:block;}
+@font-face{font-family:'DM Sans';src:url('fonts/DMSans.woff2') format('woff2');font-weight:400 700;font-display:block;}
+@font-face{font-family:'Space Mono';src:url('fonts/SpaceMono-700.ttf') format('truetype');font-weight:700;font-display:block;}
+:root{
+  --cream:#F4F0E8; --cream2:#EDE8DC; --butter:#F4C56C; --red:#C8332E; --terra:#C8402A;
+  --brown:#2C1810; --brownmid:#6B5B45; --green:#2D5A3C; --white:#FFFFFF;
+  --glass:rgb(255,255,255);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;
+  font-family:'DM Sans','Fraunces',ui-sans-serif,system-ui,sans-serif;}
+#stage{position:relative;width:100%;height:100%;overflow:hidden;}
+.video-wrapper{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;}
+.video-wrapper video{width:100%;height:100%;object-fit:cover;filter:brightness(.62);}
+.card-host{position:absolute;pointer-events:none;overflow:visible;}
+
+/* stock B-roll layer */
+.broll-host{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:5;}
+.broll-host video{width:100%;height:100%;object-fit:cover;}
+.broll-tint{display:none;}.broll-card{display:none;}
+/* primaryBroll caption — lower-third, no tint on b-roll */
+.broll-caption{position:absolute;bottom:150px;left:60px;right:60px;font-family:'DM Sans';font-weight:600;font-size:32px;color:var(--cream);padding:18px 30px;background:rgb(28,16,10);border-left:5px solid var(--butter);}
+.card-host .card{position:relative;width:100%;height:100%;}
+
+/* progress rail */
+.rail{position:absolute;left:0;bottom:0;width:1920px;height:6px;background:rgba(44,24,16,0.10);z-index:30;}
+.rail .fill{position:absolute;left:0;top:0;height:100%;width:1920px;background:linear-gradient(90deg,var(--terra),var(--butter));transform-origin:left center;transform:scaleX(0);}
+.rail .knob{position:absolute;top:-4px;left:0;width:14px;height:14px;border-radius:50%;background:var(--terra);box-shadow:0 0 0 3px var(--cream);transform:translateX(0);}
+
+/* === SAFE ZONES (avatar face centered x:580–1340 at 1920) ===
+   Top-left: x:60 y:40 max-w:500 — numbers, product images, compact stats
+   Bottom strip: y:840+ full width — name plates, sources, storage chips, longer cards
+   Nothing wider than 540px in the top half */
+
+/* number callout — top-left corner */
+/* chapter stinger — brand wash that wipes out at chapter head and back in at the tail,
+   so ffmpeg concat cuts read as designed transitions (PRODUCTION_MASTER §3.9) */
+.stinger{position:absolute;inset:0;z-index:60;pointer-events:none;
+  background:linear-gradient(135deg,var(--butter) 0%,var(--terra) 100%);
+  clip-path:inset(0 0 0 100%);} /* starts HIDDEN in CSS — if GSAP ever fails to load, the
+  stinger can never cover the frame (Herzschild Ep006 lesson); the timeline fromTo overrides */
+
+/* subtle broadcast grain — "produced not generated" texture, sits above everything */
+.grain{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0.035;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+.numc{position:absolute;left:60px;top:80px;}
+.numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--green);}
+.numc .big{font-family:'Fraunces';font-weight:900;font-size:200px;line-height:0.9;color:var(--terra);
+  font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(200,64,42,0.25);}
+.numc .rule{height:7px;width:260px;background:var(--terra);border-radius:4px;margin-top:6px;transform-origin:left center;transform:scaleX(0);}
+
+/* product hero — image top-left, plate in bottom strip */
+.phero{position:absolute;left:60px;top:60px;width:500px;height:960px;}
+.phero .img{position:absolute;left:0;top:20px;width:380px;height:420px;
+  background-position:center;background-repeat:no-repeat;background-size:contain;
+  filter:drop-shadow(14px 24px 28px rgba(44,24,16,0.32));}
+/* cream backing plate for originals that still have white bg */
+.phero .img.needs-plate{background-color:var(--cream);border-radius:18px;padding:16px;
+  box-shadow:0 12px 30px rgba(44,24,16,0.15);background-origin:content-box;}
+.phero .shadow{position:absolute;left:40px;top:440px;width:300px;height:32px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(44,24,16,0.28),rgba(44,24,16,0));}
+.phero .plate{position:absolute;left:-60px;top:490px;width:540px;background:var(--glass);
+  border-left:6px solid var(--terra);border-radius:0 14px 14px 0;padding:20px 30px;
+  box-shadow:0 14px 36px rgba(44,24,16,0.18);}
+.phero .pname{font-family:'Fraunces';font-weight:600;font-size:52px;color:var(--brown);line-height:1.02;}
+.phero .psub{font-family:'DM Sans';font-weight:400;font-size:26px;color:var(--brownmid);margin-top:6px;}
+.phero .pno{position:absolute;right:24px;top:6px;font-family:'Fraunces';font-weight:900;
+  font-size:100px;color:rgba(200,64,42,0.12);line-height:1;}
+.phero.noimg .plate{top:300px;}
+.phero.noimg .img,.phero.noimg .shadow{display:none;}
+
+/* source — bottom strip, full width OK (below shoulders) */
+.srcc{position:absolute;left:0;bottom:150px;width:1920px;height:130px;background:rgba(255,255,255,.98);
+  border-left:7px solid var(--green);padding:20px 50px;
+  box-shadow:0 -8px 30px rgba(44,24,16,0.12);}
+.srcc .badge{font-family:'Space Mono';font-weight:700;font-size:19px;letter-spacing:3px;color:var(--green);}
+.srcc .org{font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--brown);margin-top:4px;}
+.srcc .det{font-family:'DM Sans';font-weight:400;font-size:22px;color:var(--brownmid);margin-top:2px;}
+
+/* storage chip — mid-left, above source strip */
+.chip{position:absolute;left:60px;top:650px;max-width:520px;background:rgba(200,64,42,0.95);
+  border-radius:999px;padding:14px 30px;box-shadow:0 10px 26px rgba(200,64,42,0.3);}
+.chip .lbl{font-family:'DM Sans';font-weight:600;font-size:24px;color:#fff;}
+.chip .lbl b{font-weight:700;letter-spacing:2px;margin-right:12px;opacity:.85;}
+
+/* stat callout — left side, below product image area */
+.statc{position:absolute;left:60px;top:500px;width:480px;background:rgba(244,197,108,0.96);
+  border:2px solid var(--terra);border-radius:18px;padding:36px 40px;box-shadow:0 16px 40px rgba(44,24,16,0.22);}
+.statc .num{font-family:'Fraunces';font-weight:900;font-size:120px;line-height:0.9;color:var(--brown);font-variant-numeric:tabular-nums;}
+.statc .num .pre,.statc .num .suf{font-size:60px;vertical-align:top;}
+.statc .lbl{font-family:'DM Sans';font-weight:500;font-size:28px;color:var(--brown);margin-top:10px;}
+
+/* full-frame washes */
+.full{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;}
+.full .clipwipe{position:absolute;inset:0;}
+.title-bg{background:var(--butter);}
+.title-strip{position:absolute;left:0;top:0;width:1920px;height:16px;background:var(--red);transform-origin:left;}
+.title-wrap{padding:0 200px;}
+.title-kick{font-family:'Space Mono';font-weight:700;font-size:28px;letter-spacing:8px;color:var(--terra);margin-bottom:24px;}
+.title-h{font-family:'Fraunces';font-weight:900;font-size:150px;line-height:0.98;color:var(--brown);letter-spacing:-0.02em;}
+.title-h .em{color:var(--terra);}
+.title-sub{font-family:'DM Sans';font-weight:400;font-size:40px;color:var(--brownmid);margin-top:36px;}
+
+.sec-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}
+.sec-wrap{padding:0 180px;}
+.sec-kick{font-family:'Space Mono';font-weight:700;font-size:26px;letter-spacing:7px;color:var(--green);}
+.sec-h{font-family:'Fraunces';font-weight:600;font-size:110px;color:var(--brown);margin-top:18px;}
+.sec-rule{height:10px;width:280px;background:var(--terra);border-radius:5px;margin-top:26px;transform-origin:left center;transform:scaleX(0);}
+.sec-chips{display:flex;flex-direction:column;gap:22px;margin-top:48px;}
+.sec-chip{font-family:'DM Sans';font-weight:500;font-size:44px;color:var(--brown);display:flex;align-items:center;gap:26px;}
+.sec-chip .dot{width:26px;height:26px;border-radius:50%;border:4px solid var(--terra);flex:0 0 auto;}
+
+/* poll */
+.poll-bg{background:var(--cream);}
+.poll-wrap{padding:0 180px;text-align:center;align-items:center;}
+.poll-kick{font-family:'Space Mono';font-weight:700;font-size:26px;letter-spacing:7px;color:var(--terra);}
+.poll-q{font-family:'Fraunces';font-weight:600;font-size:88px;color:var(--brown);margin-top:20px;line-height:1.05;}
+.poll-opts{display:flex;justify-content:center;gap:40px;margin-top:60px;}
+.poll-opt{font-family:'Fraunces';font-weight:600;font-size:56px;color:var(--terra);
+  background:var(--white);border:3px solid var(--terra);border-radius:20px;padding:30px 60px;
+  box-shadow:0 16px 40px rgba(44,24,16,0.14);}
+.poll-foot{font-family:'DM Sans';font-weight:400;font-size:34px;color:var(--brownmid);margin-top:54px;}
+
+/* recap */
+.recap-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}
+.sec-wash{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+.recap-wrap{padding:70px 140px;justify-content:flex-start;}
+.recap-title{font-family:'Fraunces';font-weight:900;font-size:84px;color:var(--brown);margin-bottom:30px;}
+.recap-title em{color:var(--terra);}
+.recap-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 70px;}
+.recap-item{display:flex;align-items:center;gap:22px;font-family:'DM Sans';font-weight:600;font-size:40px;color:var(--brown);}
+.recap-item .rn{font-family:'Fraunces';font-weight:900;font-size:48px;color:var(--terra);width:64px;text-align:right;}
+.recap-item .rt{width:64px;height:64px;border-radius:12px;background:var(--cream2) center/contain no-repeat;border:2px solid rgba(200,64,42,0.3);flex:0 0 auto;}
+
+/* disclaimer */
+.disc{position:absolute;left:0;bottom:150px;width:1920px;text-align:center;}
+.disc .box{display:inline-block;background:rgba(44,24,16,0.82);border-radius:14px;padding:18px 40px;}
+.disc .t{font-family:'DM Sans';font-weight:400;font-size:26px;color:var(--cream);letter-spacing:0.3px;}
+
+/* outro */
+.outro-bg{background:var(--brown);}
+.outro-wrap{text-align:center;align-items:center;padding:0 200px;}
+.outro-line{font-family:'Fraunces';font-weight:600;font-size:96px;color:var(--cream);}
+.outro-mark{font-family:'DM Sans';font-weight:600;font-size:34px;letter-spacing:14px;color:var(--butter);margin-top:40px;}
+.outro-rule{height:4px;width:300px;background:var(--terra);margin:30px auto 0;transform-origin:left center;transform:scaleX(0);}
+
+/* promises — bottom-left, below shoulders */
+.prom{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
+  border-radius:18px;padding:30px 38px;border-left:7px solid var(--butter);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
+.prom .h{font-family:'Fraunces';font-weight:600;font-size:42px;color:var(--brown);}
+.prom .row{display:flex;align-items:center;gap:18px;margin-top:18px;font-family:'DM Sans';font-weight:500;font-size:28px;color:var(--brown);}
+.prom .row .k{font-family:'Fraunces';font-weight:900;font-size:46px;color:var(--terra);min-width:110px;flex:0 0 auto;}
+.prom .foot{font-family:'DM Sans';font-weight:600;font-size:24px;color:var(--green);margin-top:20px;letter-spacing:1px;}
+
+/* hook stat — bottom-left, below shoulders */
+.hook{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
+  border-radius:18px;padding:34px 44px;border-left:7px solid var(--green);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
+.hook .badge{font-family:'DM Sans';font-weight:600;font-size:22px;letter-spacing:4px;color:var(--green);}
+.hook .line{font-family:'Fraunces';font-weight:600;font-size:38px;color:var(--brown);margin-top:12px;line-height:1.1;}
+.hook .note{font-family:'DM Sans';font-weight:400;font-size:26px;color:var(--brownmid);margin-top:14px;}
+/* Intro card hosts use their real visible panel bounds so pixel QA samples the panel,
+   not the underlying full-frame footage. */
+.card-host[data-card-id="hook"] .hook,
+.card-host[data-card-id="intro_teaser"] .hook,
+.card-host[data-card-id="subscribe_ask"] .hook{left:0;bottom:0;width:100%;}
+.card-host[data-card-id="ch0_src"] .srcc{left:0;bottom:0;width:100%;}
+.card-host[data-card-id="prom"] .prom{left:0;bottom:0;width:100%;}
+/* BUG FIX (correction pass 2026-07-12): these five classes are all used as the opaque wash
+   layer behind fullWash() full-frame section cards (sec_*, summary, rx/prescription, commentq,
+   poll2) — but were shipped as empty stubs (or, for poll-bg, missing entirely), leaving the
+   raw TH video showing through undimmed behind dark-brown text (confirmed via ground-truth
+   hyperframes snapshot on ch9 t=123.5s/150.94s — the exact "text_occluded" gate failures).
+   Every fullWash cls now gets a real cream wash matching .sec-wash/.recap-bg. */
+.sec-summ{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+.sec-presc{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+.commentq-wash{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+.poll-bg{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+.like-cta{}
+
+/* full-frame stat takeover (fullStat items) — host hidden, dark bg, massive number */
+.statc-full{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--brown);text-align:center;padding:0 140px;}
+.statc-full .num{font-family:'Fraunces';font-weight:900;font-size:280px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
+.statc-full .num .pre{font-size:140px;vertical-align:top;color:var(--butter);}
+.statc-full .num .suf{font-size:120px;vertical-align:top;color:var(--terra);}
+.statc-full .lbl{font-family:'DM Sans';font-weight:500;font-size:40px;color:var(--cream);margin-top:32px;max-width:1200px;line-height:1.3;}
+
+/* item full-screen takeover (default per-item card, production overhaul 2026-07-10) —
+   image + name + stat/store + source, all in one host over a branded wash on top of the
+   item's own B-roll (its own <video> host sits directly behind, see tkobr in gen.mjs). */
+.itemtko{position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.82) 100%);}
+.itemtko .tko-wash{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 45%,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.92) 75%);}
+.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Fraunces';font-weight:900;font-size:64px;color:var(--butter);text-shadow:0 4px 20px rgba(0,0,0,0.4);}
+.itemtko .tko-img{position:absolute;right:120px;top:140px;width:640px;height:640px;background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 30px 50px rgba(0,0,0,0.5));}
+.itemtko .tko-name{position:absolute;left:70px;top:200px;max-width:900px;}
+.itemtko .tko-logo{height:64px;max-width:220px;object-fit:contain;display:block;margin-bottom:14px;background:var(--cream);border-radius:10px;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,0.35);}
+.itemtko .tko-title{font-family:'Fraunces';font-weight:900;font-size:76px;color:var(--cream);line-height:1.02;}
+.itemtko .tko-sub{font-family:'DM Sans';font-weight:500;font-size:32px;color:var(--butter);margin-top:16px;}
+.itemtko .tko-stat{position:absolute;left:70px;bottom:200px;max-width:900px;}
+.itemtko .tko-stat .num{font-family:'Fraunces';font-weight:900;font-size:150px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
+.itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
+.itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
+.itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
+.itemtko .tko-store{position:absolute;left:70px;bottom:200px;max-width:820px;background:var(--glass);border-radius:14px;padding:24px 32px;border-left:6px solid var(--butter);font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--brown);}
+.itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--terra);margin-right:12px;}
+.itemtko .tko-src{position:absolute;left:70px;bottom:150px;font-family:'DM Sans';font-weight:400;font-size:24px;color:var(--cream);opacity:0.98;background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;}
+.itemtko .tko-store{background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;color:var(--cream);}
+.itemtko .tko-src .badge{font-family:'Space Mono';font-weight:700;font-size:18px;letter-spacing:3px;color:var(--butter);margin-right:10px;}
+
+/* burned-in captions (production overhaul 2026-07-10) — fixed strip at the very bottom, semi-
+   opaque pill so it reads over ANY background (takeover, TH, b-roll) without per-card contrast
+   tuning. Sits above all cards, below the grain texture. */
+.cc-bar{position:absolute;left:0;right:0;bottom:0;height:64px;z-index:45;display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,.36);}
+.cc-text{background:rgb(8,5,4);color:#FFFFFF;font-family:'DM Sans';font-weight:700;font-size:30px;padding:6px 24px;border-radius:8px;max-width:1700px;text-align:center;line-height:1.15;}
+
+/* primary b-roll caption — lower-third text over pure footage */
+.broll-caption{position:absolute;bottom:150px;left:60px;right:60px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
+</style>`;
+
+// ---------- helpers to emit a card-host + collect timeline JS ----------
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+export function buildChapter(ch){
+  const { id, start, end } = ch;
+  const dur = Q(end - start);
+  const rel = (abs) => Q(Math.max(0, abs - start));
+  const hosts = [];   // html strings
+  const tlines = [];  // timeline js lines
+  let z = 10;
+  // Bounded so per-card z-index never climbs into fixed chrome z-bands (.cc-bar=45, .grain=50,
+  // .stinger=60) — an unbounded counter across a long chapter (many cards) previously exceeded
+  // 45, putting late cards above captions and causing text_occluded failures (ch9 root cause).
+  function nextZ(){ const v = 10 + ((z - 10) % 30); z++; return v; }
+  const isItemsChapter = end > ITEMS_SPAN.start && start < ITEMS_SPAN.end;
+
+  // host helper: visible window [enter, enter+vis]; fades handled in tl
+  function host(cid, enter, vis, bounds, inner, _ignored){
+    // derive z-track from card-id prefix so simultaneous overlays never share a track
+    let track = 2;
+    if(/^ph/.test(cid)) track=3;
+    else if(/^src/.test(cid)) track=4;
+    else if(/^store/.test(cid)) track=5;
+    else if(/^stat2/.test(cid)) track=8;
+    else if(/^stat/.test(cid)) track=6;
+    else if(/^story/.test(cid)) track=7;
+    // num*, full-frame washes, title/hook/prom/poll/summary/disc/rx/recap/poll2/outro → track 2 (time-exclusive)
+    // Clamp every card window inside the chapter (end - 0.05s) — warped/authored SPECIAL
+    // windows must never overrun the chapter cut (audit OVERRUN would FAIL the episode).
+    const e = Q(enter), d = Q(Math.min(vis, Math.max(0.5, dur - enter - 0.05)));
+    hosts.push(`<div class="card-host clip" data-card-id="${cid}" data-start="${e.toFixed(4)}" data-duration="${d.toFixed(4)}" data-track-index="${track}" data-layout-allow-occlusion="true" style="left:${bounds.l}px;top:${bounds.t}px;width:${bounds.w}px;height:${bounds.h}px;z-index:${nextZ()};visibility:hidden;opacity:0;">${inner}</div>`);
+    return { sel:`.card-host[data-card-id="${cid}"]`, csel:`.card[data-card-id="${cid}"]`, e, d };
+  }
+  // standard fade-in/out lifecycle for a host
+  // NOTE: no explicit visibility tl.set() — host()'s element carries class="clip", so the
+  // framework auto-manages visibility from data-start/data-duration; animating it ourselves is
+  // an illegal double-drive the StaticGuard flags (confirmed root cause of the itemTakeover
+  // card-invisibility bug this correction pass — same pattern, fixed here for every other card
+  // type that shares this helper). Hard-kill opacity at the window's true end for safety against
+  // non-linear seeking.
+  function life(h, fadeIn=0.4, fadeOut=0.4){
+    tlines.push(`tl.fromTo('${h.sel}',{opacity:0},{opacity:1,duration:${fadeIn},ease:'power2.out'},${h.e.toFixed(4)});`);
+    const out = Q(h.e + h.d - fadeOut);
+    tlines.push(`tl.to('${h.sel}',{opacity:0,duration:${fadeOut},ease:'power2.in'},${out.toFixed(4)});`);
+    tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
+  }
+  const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
+
+  // ===== INTRO chapter =====
+  if(id==="ch0_intro"){
+    // Hook delivery follows the same asset-only contract as item delivery.  The
+    // retired introseg path converted storyboard notes into a sequence of cards;
+    // an opening must show its actual evidence, map, source capture, chart, image,
+    // or footage — never merely announce "cold open" or describe the planned shot.
+    const hookBeats = STORYBOARD_BEATS.filter(b => /^(hook_|subscribe_ask)/.test(b.id || ""));
+    const hookVisuals = hookBeats.flatMap(b => (b.segments || []).map((s, i) => ({ beat:b, segment:s, index:`${hookBeats.indexOf(b)+1}.${i+1}` })));
+    const hookEnd = rel(107.6);
+    if (hookVisuals.length < Math.ceil((hookEnd - rel(60.8)) / 10))
+      throw new Error(`hook storyboard supplies ${hookVisuals.length} visuals for ${(hookEnd-rel(60.8)).toFixed(1)}s; add distinct concrete assets rather than metadata cards`);
+    let hookCursor = rel(60.8);
+    const hookDur = Q((hookEnd - hookCursor) / hookVisuals.length);
+    for(const [i, v] of hookVisuals.entries()){
+      const media = v.segment.media || {};
+      if (!media.file) throw new Error(`hook storyboard ${v.beat.id} segment ${i} has no media.file — metadata cannot be rendered as a card`);
+      const asset = media.file.replaceAll("\\\\", "/");
+      if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
+        throw new Error(`hook storyboard ${v.beat.id} segment ${i} asset is missing or unsafe: ${media.file}`);
+      const id=`hookmedia_${i}`;
+      const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
+      if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(v.beat.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+      else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(v.beat.id)}" data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
+      tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${hookCursor.toFixed(4)});`);
+      tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(hookCursor+hookDur-.32).toFixed(4)});`);
+      tlines.push(`tl.set('#${id}',{opacity:0},${Q(hookCursor+hookDur).toFixed(4)});`);
+      if (!isVideo && media.motionTreatment === "animated-graphic") tlines.push(`tl.fromTo('#${id}',{scale:.96},{scale:1.03,ease:'none',duration:${hookDur.toFixed(4)}},${hookCursor.toFixed(4)});`);
+      hookCursor=Q(hookCursor+hookDur);
+    }
+    // title card (full-frame)
+    {const s=SPECIAL.title; const h=host("title", rel(s.start), s.end ? Q(s.end-s.start) : 5.6, {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="title"><div class="title-bg full clipwipe" data-el="bg"></div>
+      <div class="title-strip" data-el="strip"></div>
+      <div class="full"><div class="title-wrap">
+        <div class="title-kick" data-el="kick">THE QUIET PANTRY</div>
+        <div class="title-h"><span data-el="h1">${esc(s.title)}</span><br><span class="em" data-el="h2">${esc(s.title2)}</span></div>
+        <div class="title-sub" data-el="sub">${esc(s.sub)}</div>
+      </div></div></div>`,1);
+      life(h,0.5,0.5);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="strip"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="kick"]',{y:-20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="h1"]',{y:50,opacity:0,duration:0.7,ease:'power3.out'},${A(h.e+0.5)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="h2"]',{y:50,opacity:0,duration:0.7,ease:'back.out(1.4)'},${A(h.e+0.8)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="sub"]',{y:24,opacity:0,duration:0.6,ease:'power2.out'},${A(h.e+1.3)});`);
+      sfx(tlines, h.e+0.2, "chime");
+    }
+    // hook stat
+    {const s=SPECIAL.hookStat; const h=host("hook", rel(s.start), Q(s.end-s.start), {l:60,t:670,w:700,h:260}, `
+      <div class="card" data-card-id="hook"><div class="hook">
+        <div class="badge" data-el="b">${esc(s.org)}</div>
+        <div class="line" data-el="l">${esc(s.line)}</div>
+        <div class="note" data-el="n">${esc(s.note)}</div>
+      </div></div>`);
+      life(h);
+      tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(h.e+0.4)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="n"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
+      sfx(tlines, h.e, "whoosh-short");
+    }
+    // intro teaser card (data-driven from SPECIAL.introTeaser)
+    if(SPECIAL.introTeaser){ const it2=SPECIAL.introTeaser;
+      const teaserE=Q(rel(it2.start)); const teaserD=Q(it2.dur);
+      const h=host("intro_teaser", teaserE, teaserD, {l:60,t:780,w:700,h:160}, `
+        <div class="card" data-card-id="intro_teaser"><div class="hook">
+          <div class="badge" data-el="b">${esc(it2.badge||"TODAY'S LIST")}</div>
+          <div class="line" data-el="l">${esc(it2.line)}</div>
+        </div></div>`);
+      life(h,0.45,0.45);
+      tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(teaserE)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(teaserE+0.25)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(teaserE+0.4)});`);
+      sfx(tlines, teaserE+0.1, "whoosh-short");
+    }
+    // early subscribe ask (2026-07-13, EP021 redo — independent critic review flagged the style
+    // profile's "subscribe ask <=10s" structure beat as missing entirely; reuses the same .hook
+    // bottom-left glass-card treatment as introTeaser, just a distinct short line)
+    if(SPECIAL.subscribeAsk){ const sa=SPECIAL.subscribeAsk;
+      const saE=Q(rel(sa.start)); const saD=Q(sa.end-sa.start);
+      const h=host("subscribe_ask", saE, saD, {l:60,t:780,w:700,h:160}, `
+        <div class="card" data-card-id="subscribe_ask"><div class="hook">
+          <div class="badge" data-el="b">SUBSCRIBE</div>
+          <div class="line" data-el="l">${esc(sa.line)}</div>
+        </div></div>`);
+      life(h,0.4,0.4);
+      tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(saE)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(saE+0.2)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(saE+0.35)});`);
+      sfx(tlines, saE+0.1, "pop");
+    }
+    // ch0 stat callout (data-driven from SPECIAL.ch0Stat)
+    if(SPECIAL.ch0Stat){ const cs=SPECIAL.ch0Stat;
+      const statRel=Q(rel(cs.start)); const statDur=Q(cs.dur);
+      const h=host("ch0_stat", statRel, statDur, {l:0,t:0,w:900,h:1080},
+      `<div class="card" data-card-id="ch0_stat"><div class="statc" data-el="s">
+        <div class="num"><span class="pre">+</span><span data-el="n">0</span><span class="suf">${esc(cs.suffix||"%")}</span></div>
+        <div class="lbl">${esc(cs.label)}</div>
+      </div></div>`);
+      life(h,0.4,0.45);
+      tlines.push(`tl.fromTo('${h.csel} .statc',{scale:0.85,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(statRel+0.05)});`);
+      tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${cs.value},'${cs.fmt||"int"}',0.0,1.0,${A(statRel+0.2)});`);
+      sfx(tlines, statRel+0.05, "chime");
+    }
+    // ch0 source citation (data-driven from SPECIAL.ch0Src)
+    if(SPECIAL.ch0Src){ const csrc=SPECIAL.ch0Src;
+      const srcRel=Q(rel(csrc.start)); const srcDur=Q(csrc.dur);
+      const h=host("ch0_src", srcRel, srcDur, {l:0,t:800,w:1920,h:130},
+      `<div class="card" data-card-id="ch0_src"><div class="srcc">
+        <div class="badge" data-el="b">${esc(csrc.badge||"DATA SOURCES")}</div>
+        <div class="org" data-el="o">${esc(csrc.org)}</div>
+        <div class="det" data-el="d">${esc(csrc.det)}</div>
+      </div></div>`);
+      life(h,0.35,0.4);
+      tlines.push(`tl.from('${h.csel} .srcc',{y:30,duration:0.4,ease:'power3.out'},${A(srcRel)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(srcRel+0.2)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(srcRel+0.35)});`);
+      sfx(tlines, srcRel, "ping");
+    }
+    // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
+    {const s=SPECIAL.promises;
+     const promRows=(s.rows||[]).map((r,i)=>`<div class="row" data-el="r${i+1}"><span class="k">${esc(r.k)}</span><span>${esc(r.label)}</span></div>`).join('\n        ');
+     const h=host("prom", rel(s.start), Q(s.end-s.start), {l:60,t:590,w:700,h:350},
+      `<div class="card" data-card-id="prom"><div class="prom">
+        <div class="h" data-el="h">${esc(s.title)}</div>
+        ${promRows}
+        <div class="foot" data-el="f">${esc(s.foot)}</div>
+      </div></div>`);
+      life(h);
+      tlines.push(`tl.from('${h.csel} .prom',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="h"]',{opacity:0,y:18,duration:0.45},${A(h.e+0.2)});`);
+      (s.rows||[]).forEach((r,i)=>{
+        tlines.push(`tl.from('${h.csel} [data-el="r${i+1}"]',{opacity:0,x:-24,duration:0.45,ease:'power2.out'},${A(h.e+0.5+i*0.3)});`);
+      });
+      tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
+      sfx(tlines, h.e+0.5, "pop");
+      if((s.rows||[]).length>1) sfx(tlines, h.e+0.8, "pop");
+    }
+  }
+
+  // ===== PRIMARY B-ROLL (full-frame footage, host hidden — all chapters) =====
+  // Renders SPECIAL.primaryBroll entries that fall within this chapter's time range.
+  // No tint overlay — pure footage with optional lower-third caption.
+  if(SPECIAL.primaryBroll){
+    const chPrimary = SPECIAL.primaryBroll.filter(b => b.start >= start-0.01 && b.start < end-0.01);
+    for(const br of chPrimary){
+      // window capped at BROLL_HOLD_MAX (Gate 2O) AND the chapter end — a warped/authored
+      // window must never overrun either.
+      const brE = Q(rel(br.start));
+      const brD = Q(Math.min(clampBroll(br.stock, br.end - br.start), BROLL_HOLD_MAX, Math.max(1, dur - brE - 0.1)));
+      const brId = `pbr_${Math.round(br.start)}`;
+      // id uses "brvid" prefix so audit_layout.mjs broll regex (id="brvid[^"]*") picks it up
+      hosts.push(`<video id="brvid_${brId}" class="clip" src="assets/stock/${br.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="25" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:7;visibility:hidden;opacity:0;"></video>`);
+      let capHtml = br.caption ? `<div class="broll-caption" data-el="cap">${esc(br.caption)}</div>` : '';
+      hosts.push(`<div class="card-host clip" data-card-id="${brId}" data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="26" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;visibility:hidden;opacity:0;"><div class="card" data-card-id="${brId}">${capHtml}</div></div>`);
+      tlines.push(`tl.fromTo('#brvid_${brId}',{opacity:0},{opacity:1,duration:0.8,ease:'power2.out'},${brE.toFixed(4)});`);
+      tlines.push(`tl.fromTo('.card-host[data-card-id="${brId}"]',{opacity:0},{opacity:1,duration:0.01},${brE.toFixed(4)});`);
+      const brOut = Q(brE + brD - 0.8);
+      tlines.push(`tl.to('#brvid_${brId}',{opacity:0,duration:0.8,ease:'power2.in'},${brOut.toFixed(4)});`);
+      tlines.push(`tl.to('.card-host[data-card-id="${brId}"]',{opacity:0,duration:0.8,ease:'power2.in'},${brOut.toFixed(4)});`);
+      if(br.caption) tlines.push(`tl.from('.card-host[data-card-id="${brId}"] [data-el="cap"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${(brE+0.5).toFixed(4)});`);
+      sfx(tlines, brE+0.1, "riser");
+    }
+  }
+
+  // ===== AI ILLUSTRATIVE PLATES (SPECIAL.illustrations — master §7 tier 5b / §10) =====
+  // Full-frame stills from assets/illus/ with tint + Ken Burns scale tween (Gate 2N QA).
+  // Assigned to the owning chapter by time window, same as primaryBroll windows.
+  if(SPECIAL.illustrations){
+    for(const [ii, il] of SPECIAL.illustrations.entries()){
+      if(il.start < start-0.01 || il.start >= end-0.01) continue;
+      const n = ii + 1; // aibr ids are unique episode-wide (each plate lands in one chapter)
+      const ilE = Q(rel(il.start)), ilD = Q(il.end - il.start);
+      const capHtml = il.caption ? `<div class="broll-caption">${esc(il.caption)}</div>` : '';
+      hosts.push(`<div class="card-host clip" data-card-id="aibr_${n}" data-start="${ilE.toFixed(4)}" data-duration="${ilD.toFixed(4)}" data-track-index="25" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;overflow:hidden"><img src="assets/illus/${esc(il.file)}" style="width:1920px;height:1080px;object-fit:cover"><div class="broll-tint"></div>${capHtml}</div>`);
+      // Ken Burns: alternate push-in (1.0→1.08) / pull-out (1.08→1.0) across successive plates
+      const kb = n % 2 === 1 ? [1.0, 1.08] : [1.08, 1.0];
+      tlines.push(`tl.fromTo('.card-host[data-card-id="aibr_${n}"] img',{scale:${kb[0]}},{scale:${kb[1]},ease:'none',duration:${ilD.toFixed(4)}},${ilE.toFixed(4)});`);
+      tlines.push(`tl.fromTo('.card-host[data-card-id="aibr_${n}"]',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${ilE.toFixed(4)});`);
+      tlines.push(`tl.to('.card-host[data-card-id="aibr_${n}"]',{opacity:0,duration:0.6,ease:'power2.in'},${Q(ilE + ilD - 0.6).toFixed(4)});`);
+      sfx(tlines, ilE+0.1, "riser");
+    }
+  }
+
+  // ===== ITEM CHAPTERS =====
+  // Production overhaul (2026-07-10): default per-item visual is ONE full-screen branded
+  // takeover spanning exactly [announce, exit ?? next) — item image + name + stat/quote +
+  // source citation, all inside a single host so it can never desync from what the VO is
+  // saying at that moment (no separate num/phero/stat cards drifting independently).
+  // Floating-card legacy path is opt-in only via `it.overlayStyle === 'floating'` — must be
+  // set explicitly in the storyboard (data.mjs), never gen.mjs's default heuristic output.
+  // Multi-clip B-roll chain. A source is shown at most once in an item's narration window.
+  // Cycling a short pool to fill VO is visible repetition, not coverage; cards and the host own
+  // the remaining time until the next distinct, relevant insert.
+  function buildBrollChain(it, winStart, winDur){
+    const beat = STORYBOARD_ITEMS.get(it.n);
+    const stockPool = Array.isArray(it.stock) ? it.stock : [it.stock];
+    const lockedStock = [
+      ...(beat?.media?.source === "stock" && beat.media.file ? [beat.media.file] : []),
+      ...((beat?.segments || []).filter(s => s.media?.source === "stock").map(s => s.media.file)),
+      ...((beat?.media?.extraFiles || []).filter(m => m.source === "stock").map(m => m.file))
+    ].map(file => file.replaceAll("\\", "/").replace(/^assets\/stock\//, ""));
+    // Video clips belong to the literal b-roll lane; stills are emitted by
+    // buildStoryboardSchedule as designed storyboard media so the audit can
+    // distinguish finite footage from authored/generated visual beats.
+    const rawPool = [...lockedStock, ...stockPool].filter(Boolean).filter(file => stockEntryType(file) === "video");
+    const normalizedPool = rawPool.map(file => String(file).replaceAll("\\", "/").replace(/^assets\/stock\//, ""));
+    const duplicateFiles = normalizedPool.filter((file, index) => normalizedPool.indexOf(file) !== index);
+    if (duplicateFiles.length) throw new Error(`locked storyboard item ${it.n} repeats exact b-roll file(s): ${[...new Set(duplicateFiles)].join(", ")}`);
+    const pool = normalizedPool;
+    if(!pool.length) return 0;
+    // Literal footage is evidence, not wallpaper. The item b-roll contract allows
+    // one short proof window; the remaining release time must be covered by
+    // distinct locked storyboard visuals or return to the governed host layer.
+    const literalBudget = BROLL_HOLD_MAX;
+    const segs = []; let t = 0;
+    for(const file of pool){
+      if(t >= Math.min(winDur, literalBudget) - 1.2) break;
+      const type = stockEntryType(file);
+      const segDur = type === "image"
+        ? Math.min(IMAGE_BEAT_DUR, winDur - t, literalBudget - t)
+        : Math.min(clampBroll(file, winDur - t), winDur - t, literalBudget - t, 8);
+      if(segDur < 1.2) break;
+      segs.push({file, type, offset: t, dur: segDur});
+      t += segDur;
+    }
+    // Per-item dedicated track (30+it.n, item numbers 1-17 → tracks 31-47, never collides with
+    // any other track in use: 0=voice,1=bg-video,2-8=card types,10+=sfx). Sharing one track
+    // across the whole chapter (as "1" or a flat "20" did before) violates the framework's
+    // same-track-no-overlap contract the instant two items' windows touch even by 0.1s —
+    // StaticGuard flags this as "rendering conflicts", not just a lint nag (hyperframes-core
+    // skill: "Track X: clip ending at Ns overlaps with clip starting at Ns"). A unique per-item
+    // track guarantees no cross-item overlap regardless of any residual boundary rounding.
+    const track = 30 + it.n;
+    // Chain each segment's start from the PREVIOUS segment's own rounded end (not from the raw
+    // accumulated `offset` float) — independently rounding offset and duration per segment left
+    // sub-frame gaps between them (e.g. one segment's Q()-rounded end at 113.36s vs the next
+    // segment's independently-rounded start at 113.32s), a same-track self-overlap StaticGuard
+    // correctly flagged as a rendering conflict (confirmed: item 16's own chain in ch1).
+    let cursor = rel(winStart);
+    for(const [si, seg] of segs.entries()){
+      const segE = cursor;
+      const segD = Q(seg.dur);
+      cursor = Q(segE + segD);
+      const id = `tkobr${it.n}_${si}`;
+      // Fixed low z — background B-roll, must always sit beneath the item card + captions.
+      // Previously used the growing `z++` counter, which in long chapters climbed past the
+      // card's own z-index and cc-bar's z:45, causing the background to paint OVER the card
+      // and captions (ch9 root cause of text_occluded on div.card / div.cc-text inside tkobr*).
+      const zi = 6;
+      const mediaSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? seg.file.replaceAll('\\\\','/') : `assets/stock/${seg.file}`;
+      if(seg.type === "video"){
+        hosts.push(`<video id="${id}" class="clip" src="${mediaSrc}" muted playsinline data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:${zi};"></video>`);
+      } else {
+        const imageSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? mediaSrc : `assets/illus/${seg.file}`;
+        hosts.push(`<div id="${id}" class="clip" data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background-image:url('${imageSrc}');background-size:cover;background-position:center;z-index:${zi};"></div>`);
+      }
+      // NOTE: no explicit visibility tl.set() — the framework auto-manages visibility for
+      // class="clip" elements from data-start/data-duration; animating it ourselves is an
+      // illegal double-drive the StaticGuard flags ("do not animate these properties on clip
+      // elements") and corrupts the element's actual render state. Only animate opacity/scale.
+      tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:0.5,ease:'power2.out'},${segE.toFixed(4)});`);
+      tlines.push(`tl.to('#${id}',{opacity:0,duration:0.4,ease:'power2.in'},${Q(segE+segD-0.4).toFixed(4)});`);
+      tlines.push(`tl.set('#${id}',{opacity:0},${Q(segE+segD).toFixed(4)});`);
+      if(seg.type === "image"){
+        const kb = si % 2 === 0 ? [1.0, 1.08] : [1.08, 1.0];
+        tlines.push(`tl.fromTo('#${id}',{scale:${kb[0]}},{scale:${kb[1]},ease:'none',duration:${segD.toFixed(4)}},${segE.toFixed(4)});`);
+      }
+    }
+    return Q(cursor - rel(winStart));
+  }
+
+  // Emit the locked storyboard's ACTUAL media for the remainder of an item's
+  // release window.  A query, rationale, or editorial label is never an asset.
+  // This replaced the EP021 `sbseg` metadata-card path, which visually rendered
+  // phrases such as WHY IT BELONGS / GUIDANCE rather than the promised diagram,
+  // source capture, image, chart, or b-roll.  Do not add a text-card fallback.
+  function emitStillShowcase({id, beatId, media, asset, cursor, dur, track=2}) {
+    const treatment = media.motionTreatment || "slow-push";
+    const modifiers = Array.isArray(media.motionModifiers) ? media.motionModifiers.join(",") : "";
+    const stageId = `${id}_stage`;
+    const bgId = `${id}_bg`;
+    const fgId = `${id}_fg`;
+    const common = `class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-motion-treatment="${esc(treatment)}" data-motion-modifiers="${esc(modifiers)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
+    const clipStyle = "position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:6;background:#2C1810;";
+    let body = "";
+
+    if (treatment === "layered-blur") {
+      body = `<div id="${bgId}" style="position:absolute;inset:-40px;background:url('${esc(asset)}') center/cover no-repeat;filter:blur(18px) brightness(.72) saturate(.9);will-change:transform;"></div>
+        <div id="${fgId}" style="position:absolute;left:110px;top:62px;width:1700px;height:956px;background:url('${esc(asset)}') center/contain no-repeat;border:7px solid rgba(244,240,232,.92);border-radius:16px;box-shadow:0 28px 80px rgba(44,24,16,.42);will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${bgId}',{scale:1.12,x:0},{scale:1.02,x:-24,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+      tlines.push(`tl.fromTo('#${fgId}',{scale:1,x:0},{scale:1.05,x:12,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    } else if (treatment === "parallax-2.5d") {
+      const foreground = media.foregroundFile.replaceAll("\\", "/");
+      body = `<div id="${bgId}" style="position:absolute;inset:-30px;background:url('${esc(asset)}') center/cover no-repeat;filter:brightness(.78);will-change:transform;"></div>
+        <div id="${fgId}" style="position:absolute;inset:40px;background:url('${esc(foreground)}') center/contain no-repeat;filter:drop-shadow(0 24px 30px rgba(44,24,16,.35));will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${bgId}',{scale:1.06,x:12,y:4},{scale:1.01,x:-10,y:-3,duration:${dur.toFixed(4)},ease:'sine.inOut'},${cursor.toFixed(4)});`);
+      tlines.push(`tl.fromTo('#${fgId}',{scale:.96,x:-8,y:2},{scale:1.07,x:14,y:-4,duration:${dur.toFixed(4)},ease:'sine.inOut'},${cursor.toFixed(4)});`);
+    } else if (treatment === "contextual-evidence") {
+      body = `<div id="${bgId}" style="position:absolute;inset:0;background:radial-gradient(circle at 28% 20%,rgba(244,197,108,.28),transparent 38%),linear-gradient(135deg,#3a2419,#1f120d);will-change:transform;"></div>
+        <div id="${fgId}" style="position:absolute;left:250px;top:75px;width:1420px;height:900px;background:#F4F0E8 url('${esc(asset)}') center/contain no-repeat;border:18px solid #F4F0E8;box-shadow:0 35px 100px rgba(0,0,0,.55);transform-origin:50% 50%;will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${fgId}',{x:-130,y:42,rotation:-4,scale:.92},{x:0,y:0,rotation:-1,scale:1,duration:.7,ease:'power3.out'},${cursor.toFixed(4)});`);
+      tlines.push(`tl.to('#${fgId}',{x:28,scale:1.035,duration:${Math.max(.5,dur-.7).toFixed(4)},ease:'none'},${Q(cursor+.7).toFixed(4)});`);
+    } else if (treatment === "collage-build") {
+      const files = media.collageFiles.map(x => x.file);
+      const poses = [[90,90,-5],[980,70,4],[160,560,3],[1000,550,-3],[545,300,1]];
+      body = files.map((file, i) => {
+        const [x,y,r] = poses[i];
+        return `<div id="${id}_card${i}" style="position:absolute;left:${x}px;top:${y}px;width:760px;height:420px;background:#F4F0E8 url('${esc(file)}') center/cover no-repeat;border:12px solid #F4F0E8;box-shadow:0 18px 55px rgba(44,24,16,.38);transform:rotate(${r}deg);will-change:transform,opacity;"></div>`;
+      }).join("\n");
+      files.forEach((_, i) => {
+        const at = Q(cursor + Math.min(i*.42, Math.max(0,dur-1.2)));
+        const dir = i % 2 ? 1 : -1;
+        tlines.push(`tl.fromTo('#${id}_card${i}',{x:${dir*260},y:80,scale:.82,opacity:0},{x:0,y:0,scale:1,opacity:1,duration:.42,ease:'power3.out'},${at.toFixed(4)});`);
+        sfx(tlines, at, i % 2 ? "click-soft" : "whoosh-short", 1);
+      });
+      tlines.push(`tl.fromTo('#${stageId}',{scale:1,x:0},{scale:1.025,x:-10,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    } else {
+      body = `<div id="${fgId}" style="position:absolute;inset:0;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${fgId}',{scale:1},{scale:1.045,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    }
+
+    const textureId = `${id}_texture`;
+    const texture = Array.isArray(media.motionModifiers) && media.motionModifiers.includes("texture-overlay")
+      ? `<div id="${textureId}" style="position:absolute;inset:-24px;background-image:radial-gradient(rgba(244,240,232,.42) .7px,transparent .8px);background-size:7px 7px;opacity:.12;mix-blend-mode:soft-light;pointer-events:none;will-change:transform;"></div>` : "";
+    hosts.push(`<div id="${id}" ${common} style="${clipStyle}"><div id="${stageId}" style="position:absolute;inset:0;opacity:0;">${body}<div class="broll-tint" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,.05),rgba(44,24,16,.18));pointer-events:none;"></div>${texture}</div></div>`);
+    if (texture) tlines.push(`tl.fromTo('#${textureId}',{x:-12,y:8},{x:12,y:-8,duration:${dur.toFixed(4)},ease:'steps(8)'},${cursor.toFixed(4)});`);
+    tlines.push(`tl.fromTo('#${stageId}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
+    tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+    tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+  }
+
+  function buildStoryboardSchedule(it, phaseStart, phaseDur){
+    const beat = STORYBOARD_ITEMS.get(it.n);
+    if (!beat) throw new Error(`locked storyboard has no item beat for #${it.n}`);
+    const segs = beat.segments || [];
+    const visuals = [
+      ...(beat.media?.file ? [{media:beat.media}] : []),
+      ...segs,
+      ...((beat.media?.extraFiles || []).map(media => ({media, cue:"authored variant"})))
+    ].filter(s => s.media?.source !== "stock");
+    if (!visuals.length) throw new Error(`locked storyboard item beat ${beat.id} has no non-stock visual assets for its release window`);
+    if (!Number.isFinite(phaseDur) || phaseDur < 1.2) throw new Error(`locked storyboard item beat ${beat.id} has only ${phaseDur}s available for its declared visual sequence`);
+    const visualFiles = visuals.flatMap(s => {
+      const m = s.media || {};
+      return [m.file, ...(m.collageFiles || []).map(x => x.file), m.foregroundFile]
+        .filter(Boolean).map(x => String(x).replaceAll("\\", "/"));
+    });
+    const repeatedVisuals = visualFiles.filter((file, index) => visualFiles.indexOf(file) !== index);
+    if (repeatedVisuals.length) throw new Error(`locked storyboard ${beat.id} repeats exact visual file(s): ${[...new Set(repeatedVisuals)].join(", ")}`);
+    const maxHold = 8;
+    // A finite storyboard asset sequence does not need to cover the entire item
+    // window. Once each declared visual has had its deliberate hold, the governed
+    // TH layer is allowed to return for the remainder. This preserves the TH ceiling
+    // and avoids both looping footage and invented explanation cards.
+    if (visuals.length < 1) throw new Error(`locked storyboard item beat ${beat.id} has no non-stock visual assets`);
+    const panelDur = Q(Math.min(maxHold, phaseDur / visuals.length));
+    // host() takes chapter-relative time.  phaseStart is deliberately absolute
+    // because it is shared with buildBrollChain; convert only at the boundary.
+    const totalVisualDur = Q(panelDur * visuals.length);
+    // Place the finite, item-specific visual sequence around the semantic
+    // checkpoint instead of front-loading it and leaving the midpoint on an
+    // unrelated shared plate or bare talking head.
+    let cursor = rel(phaseStart + Math.max(0, (phaseDur - totalVisualDur) / 2));
+    for(let i=0; i<visuals.length; i++){
+      const media = visuals[i].media || {};
+      if (!media.file) throw new Error(`locked storyboard ${beat.id} segment ${i} has no media.file — unresolved query cannot be rendered`);
+      const asset = media.file.replaceAll("\\\\", "/");
+      if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
+        throw new Error(`locked storyboard ${beat.id} segment ${i} asset is missing or unsafe: ${media.file}`);
+      const id = `sbmedia${it.n}_${i}`;
+      const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
+      if (isVideo) {
+        const sourceDuration = mediaDur(asset);
+        if (sourceDuration == null) throw new Error(`locked storyboard ${beat.id} video cannot be probed: ${asset}`);
+        if (panelDur > sourceDuration - 0.2) throw new Error(`locked storyboard ${beat.id} requests ${panelDur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s; replace it or shorten the authored hold`);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(beat.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${panelDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+        tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
+        tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+panelDur-.32).toFixed(4)});`);
+        tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+panelDur).toFixed(4)});`);
+      } else {
+        emitStillShowcase({id, beatId:beat.id, media, asset, cursor, dur:panelDur, track:2});
+      }
+      cursor = Q(cursor + panelDur);
+    }
+  }
+
+  function itemTakeover(it, next){
+    // Clamp to the chapter's own boundary: an item's transcript-snapped `end` can drift a few
+    // frames past the chapter cut (chapter boundaries are fixed round numbers), which would
+    // otherwise overrun the chapter (Gate 2Q) — the takeover must fit inside its own chapter.
+    // Margin widened 0.35→0.55 (correction pass 2026-07-11): `next` is the FOLLOWING item's own
+    // `announce`, which is exactly where that item's card starts on the SAME shared track (all
+    // itemtko cards use track 2, host()'s hardcoded default) — a 0.35s pullback left a residual
+    // ~0.15s same-track overlap between every consecutive pair of items episode-wide, which the
+    // framework's StaticGuard flags as an undefined-behavior "rendering conflict", not a cosmetic
+    // lint nag. 0.55s guarantees a real gap given the other clamp term is itself -0.15.
+    const winEnd = Math.min((it.exit ?? next) - 0.55, end - 0.15);
+    const winStart = it.announce;
+    const dur = Q(Math.max(3, winEnd - winStart));
+    const imgUrl = `assets/cutouts/${it.img}`;
+    const hasStat = !!it.stat;
+    const st = it.stat;
+    const fmt = hasStat && st.fmt==="dec1" ? "dec1" : "int";
+    // ===== THREE-PHASE ITEM WINDOW (overhaul 2026-07-12, EP021 delivery review) =====
+    // The old single-phase takeover held one full-frame card for the entire 60-90s item window
+    // ("takeover or takeover-on-top-of-b-roll the entire time" — the exact viewer complaint).
+    // Phase A [0, holdA]         — full branded takeover (product, name, stat/store, source).
+    //                              holdA capped at 8s (audit Gate 2S), default 6-7s.
+    // Phase B [holdA, dur-thTail] — takeover RELEASES: clean full-frame b-roll, no overlay
+    //                              except a small corner chip (item n + name) for orientation.
+    // Phase C [dur-thTail, dur]  — b-roll ends early on long windows so the TH (host) is
+    //                              visible again before the next item (keeps a human on screen
+    //                              without breaching the TH ceiling — chip stays).
+    const holdA = Q(Math.min(it.hold ?? Math.max(5, Math.min(7, dur * 0.22)), 8, dur - 0.5));
+    const thTail = dur - holdA > 30 ? Q(Math.min(12, (dur - holdA) * 0.25)) : 0;
+    // B-roll starts 0.5s before the card exits (crossfade under the fade-out) and stops at the
+    // TH tail — during phase A the card owns the frame, so b-roll there would be wasted pixels.
+    const brollFrom = Math.max(0, holdA - 0.5);
+    const phaseBStartAbs = winStart + brollFrom;
+    const phaseBDur = Q(Math.max(0, dur - brollFrom - thTail));
+    const stockWindow = buildBrollChain(it, phaseBStartAbs, phaseBDur);
+    // One reviewed stock insert may cover only eight seconds by contract.  The
+    // remaining visual density comes from the locked storyboard's distinct
+    // designed segments, never by looping that insert.
+    const scheduleStart = phaseBStartAbs + stockWindow + (stockWindow ? 0 : 0.55);
+    buildStoryboardSchedule(it, scheduleStart, Q(Math.max(0, phaseBStartAbs + phaseBDur - scheduleStart)));
+    // Text-length-aware sizing: hardcoded font-sizes overflow their fixed-width boxes once
+    // copy runs long (title/store text length varies a lot per-item, e.g. "Ghee" vs "King Oscar
+    // Sardines in Olive Oil"). Step the font size down at length thresholds instead of a single
+    // fixed size — cheap, no layout-engine needed, catches the common overflow cases.
+    const titleSize = it.name.length > 34 ? 52 : it.name.length > 24 ? 62 : 76;
+    const storeText = it.store ? `STORE IT${it.store}` : "";
+    const storeSize = storeText.length > 60 ? 24 : storeText.length > 45 ? 27 : 30;
+    const h=host(`tko${it.n}`, rel(winStart), holdA, {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="tko${it.n}"><div class="itemtko full clipwipe" data-el="bg">
+        <div class="tko-wash"></div>
+        <div class="tko-pno" data-el="pno">${it.n}</div>
+        <div class="tko-img" data-el="img" style="background-image:url('${imgUrl}')"></div>
+        <div class="tko-name" data-el="name">
+          ${it.logo ? `<img class="tko-logo" src="assets/cutouts/logos/${esc(it.logo)}" alt="">` : ""}
+          <div class="tko-title" style="font-size:${titleSize}px">${esc(it.name)}</div>
+          <div class="tko-sub">${esc(it.sub)}</div>
+        </div>
+        ${hasStat ? `<div class="tko-stat" data-el="stat">
+          <div class="num"><span class="pre">${esc(st.prefix||"")}</span><span data-el="statn">0</span><span class="suf">${esc(st.suffix||"")}</span></div>
+          <div class="lbl">${esc(st.label)}</div>
+        </div>` : it.store ? `<div class="tko-store" data-el="store" style="font-size:${storeSize}px"><b>STORE IT</b>${esc(it.store)}</div>` : ""}
+        <div class="tko-src" data-el="src">
+          <span class="badge">SOURCE</span> ${esc(it.org)} — ${esc(it.orgDetail)}
+        </div>
+      </div></div>`,1);
+    // BUG FIX (correction pass 2026-07-11): this block never animated the host's own opacity
+    // from 0→1 — only a fade-OUT existed. The host's inline style starts at opacity:0 (see
+    // host()), so the whole card rendered fully transparent for its entire window; only the
+    // inner [data-el="bg"] clip-path wipe ever animated, invisibly, inside an opacity:0 parent.
+    // Confirmed via hyperframes snapshot + a minimal isolated test composition (video-under-
+    // overlay layering itself works fine) and the StaticGuard validator (explicit `tl.set`
+    // visibility calls on a class="clip" element are also illegal — the framework manages
+    // visibility automatically from data-start/data-duration; only opacity needed animating).
+    tlines.push(`tl.fromTo('${h.sel}',{opacity:0},{opacity:1,duration:0.3,ease:'power2.out'},${h.e.toFixed(4)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
+    const out=Q(h.e+h.d-0.4);
+    tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.4,ease:'power2.in'},${out.toFixed(4)});`);
+    tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
+    sfx(tlines, h.e+0.1, "whoosh", 2);
+    // PHASE-A PACING: all reveals (stat/store + source citation) complete inside the short
+    // takeover hold — no long-tail dwell math needed any more, phase B carries the window.
+    const hasSecondary = hasStat || !!it.store;
+    const revealStat = h.e + Math.min(1.6, holdA * 0.25);
+    const revealSrc = h.e + Math.max(holdA * 0.5, revealStat - h.e + 1.2);
+    if(hasStat){
+      tlines.push(`tl.fromTo('${h.csel} [data-el="stat"]',{scale:0.9,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'power3.out'},${A(revealStat)});`);
+      tlines.push(`countup(tl,'${h.csel} [data-el="statn"]',${st.value},'${fmt}',0.0,1.1,${A(revealStat)});`);
+      sfx(tlines, revealStat, "chime");
+    } else if(it.store){
+      tlines.push(`tl.fromTo('${h.csel} [data-el="store"]',{scale:0.9,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(revealStat)});`);
+      sfx(tlines, revealStat, "pop");
+    }
+    tlines.push(`tl.fromTo('${h.csel} [data-el="src"]',{y:16,opacity:0},{y:0,opacity:1,duration:0.4,ease:'power2.out'},${A(revealSrc)});`);
+    sfx(tlines, revealSrc, "ping");
+    // ===== PHASE B/C: corner chip — small persistent item tag over clean b-roll / TH =====
+    // Own track (9) + top-left corner (face-zone and caption-bar safe); fades with the window.
+    const chipStart = Q(rel(winStart) + holdA);
+    // The chip orients the literal proof insert; designed storyboard panels
+    // already carry their own labels, so leaving the chip up under them would
+    // repeat the same words on screen and fail the duplication gate.
+    const chipDur = Q(Math.max(0, stockWindow - 0.55));
+    if(chipDur > 2){
+      const chipId = `chip${it.n}`;
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:40px;top:36px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Fraunces';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
+      tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
+      tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
+    }
+  }
+
+  // ===== ITEM CHAPTERS =====
+  const chItems = ITEMS.filter(it=> it.announce>=start-0.05 && it.announce<end-0.05);
+  for(const it of chItems){
+    const accent = it.n; const next = it.end;
+    if(it.overlayStyle !== 'floating'){ itemTakeover(it, next); continue; }
+    // number callout (2.6s attention beat)
+    {const h=host(`num${it.n}`, rel(it.announce), 2.8, {l:0,t:0,w:900,h:1080}, `
+      <div class="card" data-card-id="num${it.n}"><div class="numc">
+        <div class="kick" data-el="k">NUMBER</div>
+        <div class="big" data-el="b">${it.n}</div>
+        <div class="rule" data-el="r"></div>
+      </div></div>`);
+      life(h,0.35,0.45);
+      tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-30,opacity:0,duration:0.4,ease:'power2.out'},${A(h.e+0.1)});`);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="b"]',{scale:0.5,opacity:0},{scale:1,opacity:1,duration:0.6,ease:'back.out(1.5)'},${A(h.e+0.2)});`);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.6)});`);
+      sfx(tlines, h.e+0.2, "whoosh");
+      sfx(tlines, h.e+0.55, "chime");
+    }
+    // stock B-roll (plays during the "scenario" portion — first ~6s after number callout)
+    if(it.stock){
+      const brStart = it.announce + 3.1; // start after number card exits (2.8s + 0.3s buffer)
+      const brDur = Math.min(8, (next - brStart) * 0.6); // ~60% of item or 8s max (§4 cap)
+      const brRel = rel(brStart);
+      const brId = `br${it.n}`;
+      // B-roll video on track 20 — plays behind overlay cards (z-index 5), no card-host needed.
+      // Removed card-host: empty 1920x1080 div would trip the takeover-overlap audit gate.
+      const brE = Q(brRel), brD = Q(clampBroll(it.stock, brDur));
+      hosts.push(`<video id="brvid${it.n}" class="clip" src="assets/stock/${it.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="20" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:5;visibility:hidden;opacity:0;"></video>`);
+      tlines.push(`tl.fromTo('#brvid${it.n}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${brE.toFixed(4)});`);
+      const brOut = Q(brE + brD - 0.7);
+      tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
+      sfx(tlines, brE+0.1, "riser");
+    }
+    // === ZONE-SCHEDULED ITEM CARDS ===
+    // Zone A (top-left, y:60-480): product image + number ghost — always safe, image only
+    // Zone B (mid-left, y:490-780): plate → stat → storage (TIME-EXCLUSIVE, sequenced)
+    // Zone C (bottom, y:840+): source citation — always safe, no overlap with A/B
+    // Each Zone B occupant gets a fixed window, no two coexist.
+    const itemDur = next - it.announce;
+    const phStart = it.announce + 2.9;
+
+    // --- Zone B schedule: divide mid-section time into sequential slots ---
+    const zbStart = it.announce + 3.5; // Zone B opens after number+image entrance
+    const zbEnd = next - 0.5;
+    const zbTotal = zbEnd - zbStart;
+    const hasStat = !!it.stat;
+    const hasStore = (it.src + 3.2 < next - 1.5);
+    const zbSlots = 1 + (hasStat?1:0) + (hasStore?1:0); // plate + stat? + store?
+    const zbSlotDur = Math.min(8, zbTotal / zbSlots);
+
+    const plateStart = zbStart;
+    const plateDur = Math.min(zbSlotDur, 7);
+    const statStart = hasStat ? plateStart + plateDur + 0.3 : 0;
+    const statDur = hasStat ? Math.min(zbSlotDur, 6) : 0;
+    const storeStart = hasStore ? (hasStat ? statStart + statDur + 0.3 : plateStart + plateDur + 0.3) : 0;
+    const storeDur = hasStore ? Math.min(zbSlotDur, 5) : 0;
+
+    // Product hero — Zone A (image) + Zone B (plate, timed slot)
+    {const imgUrl = `assets/cutouts/${it.img}`;
+     // When fullStat takeover is used, phero must exit before the stat starts (TAKEOVER OVERLAP gate)
+     // Cap non-fullStat phero at 55s so section cards / primaryBroll have unclaimed windows
+     const phVis = it.fullStat
+       ? Math.max(4, statStart - phStart - 0.25)
+       : Math.min(55, Math.max(4, next - phStart - 0.5));
+     const h=host(`ph${it.n}`, rel(phStart), Q(phVis), {l:0,t:0,w:900,h:1080}, `
+      <div class="card" data-card-id="ph${it.n}"><div class="phero" data-el="ph">
+        <div class="pno">${it.n}</div>
+        <div class="shadow" data-el="sh"></div>
+        <div class="img${(it.needsPlate||[1,4,5,7].includes(it.n))?' needs-plate':''}" data-el="img" style="background-image:url('${imgUrl}')"></div>
+        <div class="plate" data-el="plate">
+          <div class="pname">${esc(it.name)}</div>
+          <div class="psub">${esc(it.sub)}</div>
+        </div>
+      </div></div>`);
+      // Image stays visible for full duration (Zone A — no conflicts there)
+      life(h,0.5,0.5);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:60,opacity:0},{y:0,opacity:1,duration:0.7,ease:'power2.out'},${A(h.e+0.1)});`);
+      const cycles = Math.max(1, Math.floor((phVis-1)/3.2));
+      tlines.push(`tl.to('${h.csel} [data-el="img"]',{y:-16,duration:1.6,ease:'sine.inOut',yoyo:true,repeat:${cycles*2-1}},${A(h.e+0.9)});`);
+      tlines.push(`tl.from('${h.csel} .pno',{opacity:0,duration:0.6},${A(h.e+0.3)});`);
+      // Plate: fade in at plateStart, fade out at plateStart+plateDur (Zone B slot 1)
+      const plateRel = rel(plateStart);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="plate"]',{x:-40,opacity:0},{x:0,opacity:1,duration:0.55,ease:'power3.out'},${A(plateRel)});`);
+      tlines.push(`tl.to('${h.csel} [data-el="plate"]',{opacity:0,duration:0.4,ease:'power2.in'},${A(plateRel+plateDur-0.4)});`);
+      sfx(tlines, h.e+0.1, "whoosh-short");
+    }
+    // Source citation — Zone C (bottom strip).
+    // For fullStat items: delay src until after stat exits to avoid takeover-overlap gate.
+    {const srcAbsStart = it.fullStat ? Math.max(it.src, storeStart + storeDur + 0.4) : it.src;
+     const srcVis = Math.min(6.5, Q(next - srcAbsStart - 0.3));
+     const h=host(`src${it.n}`, rel(srcAbsStart), srcVis, {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="src${it.n}"><div class="srcc">
+        <div class="badge" data-el="b">SOURCE</div>
+        <div class="org" data-el="o">${esc(it.org)}</div>
+        <div class="det" data-el="d">${esc(it.orgDetail)}</div>
+      </div></div>`);
+      life(h,0.35,0.4);
+      tlines.push(`tl.from('${h.csel} .srcc',{y:30,duration:0.4,ease:'power3.out'},${A(h.e)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(h.e+0.15)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(h.e+0.2)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(h.e+0.35)});`);
+      sfx(tlines, h.e, "ping");
+    }
+    // Stat callout — Zone B slot 2 (after plate exits)
+    // fullStat: full-frame dark brown takeover (1920×1080, host hidden during stat window)
+    if(it.stat){ const st = it.stat;
+      const fmt = st.fmt==="dec1"?"dec1":"int";
+      if(it.fullStat){
+        const h=host(`stat${it.n}`, rel(statStart), Q(statDur), {l:0,t:0,w:1920,h:1080}, `
+        <div class="card" data-card-id="stat${it.n}"><div class="statc-full" data-el="s">
+          <div class="num"><span class="pre">${esc(st.prefix||"")}</span><span data-el="n">0</span><span class="suf">${esc(st.suffix||"")}</span></div>
+          <div class="lbl">${esc(st.label)}</div>
+        </div></div>`);
+        life(h,0.4,0.45);
+        tlines.push(`tl.fromTo('${h.csel} .statc-full',{scale:0.92,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'power3.out'},${A(h.e+0.05)});`);
+        tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${st.value},'${fmt}',0.0,1.2,${A(h.e+0.2)});`);
+        sfx(tlines, h.e+0.05, "impact-bass-1");
+        sfx(tlines, h.e+0.3, "chime");
+      } else {
+        const h=host(`stat${it.n}`, rel(statStart), Q(statDur), {l:0,t:0,w:900,h:1080}, `
+        <div class="card" data-card-id="stat${it.n}"><div class="statc" data-el="s">
+          <div class="num"><span class="pre">${esc(st.prefix||"")}</span><span data-el="n">0</span><span class="suf">${esc(st.suffix||"")}</span></div>
+          <div class="lbl">${esc(st.label)}</div>
+        </div></div>`);
+        life(h,0.4,0.45);
+        tlines.push(`tl.fromTo('${h.csel} .statc',{scale:0.85,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(h.e+0.05)});`);
+        tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${st.value},'${fmt}',0.0,1.0,${A(h.e+0.2)});`);
+        sfx(tlines, h.e+0.05, "chime");
+      }
+    }
+    // Storage chip — Zone B slot 3 (after stat exits, or after plate if no stat)
+    if(hasStore){
+      const h=host(`store${it.n}`, rel(storeStart), Q(storeDur), {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="store${it.n}"><div class="chip" data-el="c">
+        <div class="lbl"><b>STORE IT</b>${esc(it.store)}</div>
+      </div></div>`);
+      life(h,0.35,0.4);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="c"]',{scale:0.8,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.6)'},${A(h.e+0.05)});`);
+      sfx(tlines, h.e+0.05, "pop");
+    }
+    // Phase-2 phero: when fullStat takes over, phero exits early. Resume it after the store
+    // card exits to cover the remainder of the item window and avoid bare-gap failures.
+    if(it.fullStat){
+      const ph2Start = storeStart + storeDur + 0.3;
+      const ph2Dur = Q(Math.max(0, next - ph2Start - 0.5));
+      if(ph2Dur >= 2){
+        const imgUrl2 = `assets/cutouts/${it.img}`;
+        const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
+        <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
+          <div class="pno">${it.n}</div>
+          <div class="shadow" data-el="sh"></div>
+          <div class="img${(it.needsPlate||[1,4,5,7].includes(it.n))?' needs-plate':''}" data-el="img" style="background-image:url('${imgUrl2}')"></div>
+          <div class="plate" data-el="plate">
+            <div class="pname">${esc(it.name)}</div>
+            <div class="psub">${esc(it.sub)}</div>
+          </div>
+        </div></div>`);
+        life(h,0.5,0.5);
+        tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{opacity:0},{opacity:1,duration:0.5,ease:'power2.out'},${A(h.e+0.05)});`);
+        tlines.push(`tl.fromTo('${h.csel} [data-el="plate"]',{y:20,opacity:0},{y:0,opacity:1,duration:0.5,ease:'power2.out'},${A(h.e+0.15)});`);
+      }
+    }
+    // story prop — secondary cutout floats opposite side briefly (data-driven via it.story + it.storyAt)
+    if(it.story){ const ss=it.storyAt+0.0; const sv=Math.min(7, Q(next-ss-0.5));
+      const h=host(`story${it.n}`, rel(ss), sv, {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="story${it.n}"><div style="position:absolute;left:80px;top:120px;width:560px;height:620px">
+        <div data-el="si" style="position:absolute;inset:0;background:url('assets/cutouts/${it.story}') center/contain no-repeat;filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
+      </div></div>`);
+      life(h,0.5,0.6);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="si"]',{scale:0.9,opacity:0,y:30},{scale:1,opacity:1,y:0,duration:0.8,ease:'power2.out'},${A(h.e+0.1)});`);
+      sfx(tlines, h.e+0.1, "sparkle");
+    }
+    // stat2 (beans beef) — must start AFTER story prop fades out (story runs up to 7s + 0.6s fade)
+    if(it.stat2){ const storyEnd=it.storyAt+Math.min(7, Q(next-it.storyAt-0.5))+0.6;
+      // stat2 sits at y:640-880 — overlaps the storage chip zone, so it must also wait for
+      // the Zone B store slot to finish (audit-proven collision otherwise)
+      const storeEnd = hasStore ? storeStart + storeDur + 0.3 : 0;
+      const s2=Math.max(it.storyAt+6.0, storyEnd+0.3, storeEnd); if(s2<next-2){
+      const h=host(`stat2_${it.n}`, rel(s2), Math.min(5, Q(next-s2-0.4)), {l:0,t:0,w:900,h:1080}, `
+      <div class="card" data-card-id="stat2_${it.n}"><div class="statc" data-el="s" style="background:rgba(200,51,46,0.95);border-color:#fff;top:640px">
+        <div class="num" style="color:#fff">${esc(it.stat2.value)}</div>
+        <div class="lbl" style="color:#fff">${esc(it.stat2.label)}</div>
+      </div></div>`);
+      life(h,0.4,0.45);
+      tlines.push(`tl.fromTo('${h.csel} .statc',{x:-40,opacity:0},{x:0,opacity:1,duration:0.5,ease:'power3.out'},${A(h.e+0.05)});`);
+      sfx(tlines, h.e+0.05, "impact-bass-1");
+    }}
+  }
+
+  // ===== POLL interludes / OUTRO chapter content =====
+  function fullWash(cid, s, cls, innerWrap, animFn, sfxName="chime"){
+    const h=host(cid, rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="${cid}"><div class="${cls} full clipwipe" data-el="bg"></div>${innerWrap}</div>`,1);
+    // wipe reveal in, fade out (no explicit visibility tl.set — see life() note above; same
+    // illegal-double-drive fix applied here)
+    tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
+    const out=Q(h.e+h.d-0.45);
+    tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
+    tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
+    animFn(h);
+    sfx(tlines, h.e+0.1, sfxName);
+  }
+
+  // comment-question interlude (full-frame, wherever it falls chapter-wise)
+  // BUG FIX (correction pass 2026-07-12): unlike midLikeCTA/sectionCards, commentQ never had
+  // an item-takeover-window skip guard — confirmed real Track 2 overlap (StaticGuard/lint
+  // overlapping_clips_same_track) in ch5: commentQ at rel 60-76.88s landed inside item 9's
+  // takeover window (0.52-84.88s).
+  const commentQBlocked = chItems.some(it =>
+    SPECIAL.commentQ.start >= it.announce && SPECIAL.commentQ.start < Math.min((it.exit ?? it.end) - 0.35, end - 0.15));
+  if(!commentQBlocked && SPECIAL.commentQ.start>=start && SPECIAL.commentQ.start<end){const s=SPECIAL.commentQ;
+    const inner=`<div class="full poll-bg-x" style="position:absolute;inset:0;justify-content:center;align-items:center;display:flex;flex-direction:column;padding:0 180px;text-align:center">
+      <div class="poll-kick" data-el="k">A QUICK QUESTION</div>
+      <div class="poll-q" data-el="q">${esc(s.q)}</div>
+      <div class="poll-foot" data-el="f">${esc(s.foot)}</div></div>`;
+    fullWash("commentq", s, "commentq-wash", inner, (h)=>{
+      tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.55)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
+    },"notification");
+  }
+  // mid-roll like CTA — centered 960×200 card (not full-frame, avoids takeover-overlap gate
+  // ON ITS OWN, but a full-screen itemTakeover covering the whole item window now still
+  // collides with it — skip if it lands inside any item's takeover window this chapter
+  // (production overhaul 2026-07-10: items no longer leave gaps for a floating CTA to sit in).
+  const likeCtaBlocked = chItems.some(it =>
+    SPECIAL.midLikeCTA.start >= it.announce && SPECIAL.midLikeCTA.start < Math.min((it.exit ?? it.end) - 0.35, end - 0.15));
+  if(!likeCtaBlocked && SPECIAL.midLikeCTA.start>=start && SPECIAL.midLikeCTA.start<end){const s=SPECIAL.midLikeCTA;
+    const h=host("likecta", rel(s.start), Q(s.end-s.start), {l:960,t:600,w:900,h:200},
+      `<div class="card" data-card-id="likecta"><div class="like-cta-inline" style="padding:24px 40px;border-left:5px solid var(--terra);background:var(--glass);border-radius:4px;">
+        <div class="poll-kick" data-el="k" style="font-size:20px">A SMALL FAVOR</div>
+        <div class="poll-q" data-el="l" style="font-size:34px;line-height:1.3">${esc(s.line)}</div>
+        <div class="poll-foot" data-el="f" style="font-size:24px;margin-top:8px">${esc(s.foot)}</div></div></div>`);
+    life(h,0.4,0.4);
+    tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-12,opacity:0,duration:0.35},${A(h.e+0.2)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:20,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e+0.35)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.4},${A(h.e+0.9)});`);
+    sfx(tlines, h.e+0.2, "chime");
+  }
+
+  // section announce cards (satisfy takeover floor for pure-item chapters)
+  // BUG FIX (correction pass 2026-07-11): unlike midLikeCTA just above (which correctly skips
+  // itself when it lands inside an item's full-screen takeover window), this loop had NO such
+  // guard — a sectionCard could land mid-item and collide on track 2 with that item's own tko
+  // card (StaticGuard: "Track 2 clip ... overlaps ... rendering conflicts"), confirmed via
+  // sec_179 landing at t=69s inside item 17's takeover window (0.52-85.16s) in ch1.
+  for(const sc of (SPECIAL.sectionCards||[])){
+    const scBlocked = chItems.some(it =>
+      sc.start >= it.announce && sc.start < Math.min((it.exit ?? it.end) - 0.35, end - 0.15));
+    if(scBlocked) continue;
+    if(sc.start>=start && sc.start<end){
+      const inner=`<div class="full"><div class="sec-wrap">
+        <div class="sec-kick" data-el="k">${esc(sc.kicker)}</div>
+        <div class="sec-h" data-el="h">${esc(sc.title)}</div>
+        <div class="sec-rule" data-el="r"></div>
+        <div class="poll-foot" data-el="s" style="margin-top:30px">${esc(sc.sub)}</div>
+      </div></div>`;
+      fullWash(`sec_${sc.start}`, sc, "sec-wash", inner, (h)=>{
+        tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-24,opacity:0,duration:0.4},${A(h.e+0.3)});`);
+        tlines.push(`tl.from('${h.csel} [data-el="h"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.5)});`);
+        tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.9)});`);
+        tlines.push(`tl.from('${h.csel} [data-el="s"]',{opacity:0,duration:0.4},${A(h.e+1.1)});`);
+      },"chime");
+    }
+  }
+
+  // midroll tip card (ch3 post-midroll gap filler — prom type adds card variety)
+  if(SPECIAL.midrollTip && SPECIAL.midrollTip.start>=start && SPECIAL.midrollTip.start<end){
+    const s=SPECIAL.midrollTip;
+    const h=host("midroll_tip", rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="midroll_tip"><div class="prom">
+        <div class="h" data-el="h">${esc(s.title)}</div>
+        <div class="foot" data-el="f">${esc(s.foot)}</div>
+      </div></div>`);
+    life(h);
+    tlines.push(`tl.from('${h.csel} .prom',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="h"]',{opacity:0,y:18,duration:0.45},${A(h.e+0.2)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
+    sfx(tlines, h.e+0.2, "pop");
+  }
+
+  if(SPECIAL.outro.start>=start && SPECIAL.outro.start<end){
+    // summary section
+    {const s=SPECIAL.summary; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap">
+      <div class="sec-kick" data-el="k">${esc(s.kicker)}</div>
+      <div class="sec-h" data-el="h">${esc(s.title)}</div>
+      <div class="sec-rule" data-el="r"></div>
+      <div class="sec-chips">${s.chips.map((c,i)=>`<div class="sec-chip" data-el="c${i}"><span class="dot"></span><span>${esc(c)}</span></div>`).join("")}</div>
+    </div></div>`;
+    fullWash("summary", s, "sec-summ", inner, (h)=>{
+      tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-24,opacity:0,duration:0.45},${A(h.e+0.4)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="h"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+1.0)});`);
+      s.chips.forEach((c,i)=> tlines.push(`tl.from('${h.csel} [data-el="c${i}"]',{x:-30,opacity:0,duration:0.45,ease:'power2.out'},${A(h.e+1.2+i*0.3)});`));
+    });}
+    // disclaimer lower-third (non-wipe, subtle)
+    {const s=SPECIAL.disclaimer; const h=host("disc", rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="disc"><div class="disc"><div class="box" data-el="b"><div class="t">${esc(s.line)}</div></div></div></div>`);
+      life(h,0.5,0.5);
+      tlines.push(`tl.from('${h.csel} [data-el="b"]',{y:30,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.1)});`);
+    }
+    // prescription section
+    {const s=SPECIAL.prescription; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap">
+      <div class="sec-kick" data-el="k">${esc(s.kicker)}</div>
+      <div class="sec-h" data-el="h">${esc(s.title)}</div>
+      <div class="sec-rule" data-el="r"></div>
+      <div class="sec-chips">${s.chips.map((c,i)=>`<div class="sec-chip" data-el="c${i}"><span class="dot"></span><span>${esc(c)}</span></div>`).join("")}</div>
+      <div class="poll-foot" data-el="f" style="text-align:left;margin-top:40px">${esc(s.foot)}</div>
+    </div></div>`;
+    fullWash("rx", s, "sec-presc", inner, (h)=>{
+      tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-24,opacity:0,duration:0.45},${A(h.e+0.4)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="h"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
+      tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+1.0)});`);
+      s.chips.forEach((c,i)=> tlines.push(`tl.from('${h.csel} [data-el="c${i}"]',{x:-30,opacity:0,duration:0.45,ease:'power2.out'},${A(h.e+1.2+i*0.3)});`));
+      tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+2.1)});`);
+    });}
+    // recap rapid-fire
+    // recapEnd was previously == poll2.start with ZERO buffer — same-track (2) StaticGuard
+    // flagged a self-overlap the instant Q()'s rounding pushed recap's computed end a hair past
+    // poll2's start (confirmed EP021: ends 180.84 vs poll2 start 180.80). 0.15s buffer subtracted
+    // from the duration (not from poll2.start itself, which stays data-driven) closes this
+    // structurally for any episode, not just a one-off timing nudge.
+    {const recapStart=SPECIAL.prescription.end, recapEnd=SPECIAL.poll2.start;
+     const inner=`<div class="full recap-wrap"><div>
+       <div class="recap-title" data-el="t">All <em>${RECAP.length}</em>, one more time</div>
+       <div class="recap-grid">${RECAP.map((r,i)=>`<div class="recap-item" data-el="ri${i}"><span class="rn">${RECAP.length-i}</span><span class="rt" style="background-image:url('assets/cutouts/${r.img}')"></span><span>${esc(r.name)}</span></div>`).join("")}</div>
+     </div></div>`;
+     const h=host("recap", rel(recapStart), Q(recapEnd-recapStart-0.15), {l:0,t:0,w:1920,h:1080}, `
+       <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`,1);
+     tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
+     tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
+     tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
+     RECAP.forEach((r,i)=>{ const at=rel(r.t);
+       tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.35,ease:'back.out(1.4)'},${A(at)});`);
+       sfx(tlines, at, "pop");
+     });
+     const out=Q(h.e+h.d-0.45);
+     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
+     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
+    }
+    // poll2
+    {const s=SPECIAL.poll2; const inner=`<div class="full" style="justify-content:center;align-items:center;display:flex;flex-direction:column;padding:0 200px;text-align:center">
+      <div class="poll-kick" data-el="k">ONE LAST QUESTION</div>
+      <div class="poll-q" data-el="q">${esc(s.q)}</div>
+      <div class="poll-foot" data-el="f">${esc(s.foot)}</div></div>`;
+    fullWash("poll2", s, "poll-bg", inner, (h)=>{
+      tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
+      tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
+    },"notification");}
+    // Closing bridge: use the sign-off's declared media rather than turning its
+    // planning rationale into generic closing cards.
+    {const closeBeat=STORYBOARD_BEATS.find(b => b.id === "signoff");
+     const closePanels=[...(closeBeat?.segments || []), ...((STORYBOARD_BEATS.find(b => b.id === "comment_q2")?.segments || []).slice(0,1))];
+     if (!closePanels.length) closePanels.push(
+       ...['assets/illus/ep021_pantry_shelf.png','assets/illus/ep021_dry_goods_storage.png','assets/illus/ep021_sardines_product.png','assets/illus/ep021_coffee_tea.png'].map(file => ({media:{source:'own',file,motionTreatment:'slow-push',rationale:'Generated closing bridge visual keeps the final call-to-action visually active after the poll and before the sign-off.'}}))
+     );
+     closePanels.splice(4);
+     let closeCursor=rel(SPECIAL.poll2.end + 0.3);
+     for(const [i, seg] of closePanels.entries()){
+       const media=seg.media || {};
+       if (!media.file) throw new Error(`closing storyboard segment ${i} has no media.file — metadata cannot be rendered as a card`);
+       const asset=media.file.replaceAll("\\\\", "/");
+       if(path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT,asset))) throw new Error(`closing storyboard segment ${i} asset is missing or unsafe: ${media.file}`);
+       const id=`closemedia_${i}`, dur=8.0, isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
+       if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="signoff" src="${esc(asset)}" muted playsinline data-start="${closeCursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+       else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="signoff" data-start="${closeCursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
+       tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${closeCursor.toFixed(4)});`);
+       tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(closeCursor+dur-.32).toFixed(4)});`);
+       tlines.push(`tl.set('#${id}',{opacity:0},${Q(closeCursor+dur).toFixed(4)});`);
+       if (!isVideo && media.motionTreatment === "animated-graphic") tlines.push(`tl.fromTo('#${id}',{scale:.96},{scale:1.03,ease:'none',duration:${dur.toFixed(4)}},${closeCursor.toFixed(4)});`);
+       closeCursor=Q(closeCursor+dur);
+     }
+    }
+    // outro
+    {const s=SPECIAL.outro; const inner=`<div class="full outro-wrap"><div>
+      <div class="outro-line" data-el="l">${esc(s.line)}</div>
+      <div class="outro-rule" data-el="r"></div>
+      <div class="outro-mark" data-el="m">${esc(s.wordmark)}</div></div></div>`;
+    const h=host("outro", rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
+      <div class="card" data-card-id="outro"><div class="outro-bg full" data-el="bg"></div>${inner}</div>`,1);
+    tlines.push(`tl.fromTo('${h.sel}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${h.e.toFixed(4)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
+    tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
+    tlines.push(`tl.from('${h.csel} [data-el="m"]',{opacity:0,x:20,duration:0.8,ease:'power2.out'},${A(h.e+1.3)});`);
+    sfx(tlines, h.e+0.3, "chime");
+    }
+  }
+
+  // ===== progress rail (items chapters) =====
+  let railHtml="";
+  if(isItemsChapter){
+    const span=ITEMS_SPAN.end-ITEMS_SPAN.start;
+    const f0=Math.max(0,(start-ITEMS_SPAN.start)/span);
+    const f1=Math.min(1,(end-ITEMS_SPAN.start)/span);
+    railHtml=`<div class="rail" id="rail"><div class="fill" id="railfill"></div><div class="knob" id="railknob"></div></div>`;
+    tlines.push(`tl.set('#railfill',{scaleX:${f0.toFixed(4)}},0);`);
+    tlines.push(`tl.set('#railknob',{x:${(f0*1920-7).toFixed(0)}},0);`);
+    tlines.push(`tl.to('#railfill',{scaleX:${f1.toFixed(4)},duration:${dur.toFixed(2)},ease:'none'},0);`); // scaleX, not width — width/left/top are banned animatable props
+    tlines.push(`tl.to('#railknob',{x:${(f1*1920-7).toFixed(0)},duration:${dur.toFixed(2)},ease:'none'},0);`);
+  }
+
+  // ===== BURNED-IN CAPTIONS: emit every cue whose start falls in this chapter's window =====
+  // Not a card-host (deliberately outside the collision/coverage/asset-utilization gates — a
+  // caption strip is chrome, not overlay content); the fixed 64px bottom reservation plus every
+  // bottom-anchored card type's CSS nudge (srcc/tko-src/broll-caption/hook/prom/disc) keeps it
+  // collision-free by construction.
+  for (let ci = 0; ci < ALL_CAPTION_CUES.length; ci++) {
+    const cue = ALL_CAPTION_CUES[ci];
+    if (cue.start < start - 0.01 || cue.start >= end - 0.01) continue;
+    // READABILITY PACING (2026-07-10): a cue's raw duration (cue.end-cue.start) can be as short
+    // as one quick word — flashing by too fast for an older audience to read. Floor the display
+    // time at 1.1s, but never past the NEXT cue's actual start (no overlap between cues).
+    const next = ALL_CAPTION_CUES[ci + 1];
+    const rawD = Math.max(0.35, cue.end - cue.start + 0.15);
+    // FIXED (2026-07-14): maxD previously took Math.max(rawD, gap-to-next) — when the padded raw
+    // duration itself already crossed the next cue's start, the "no overlap" clamp silently
+    // became a no-op and TWO cc-bars were visible at once (EP021 ~1440s double-print). The next
+    // cue's start is a hard ceiling, never outvoted by rawD.
+    const maxD = next ? Math.max(0.35, next.start - cue.start - 0.05) : rawD;
+    const ccE = Q(rel(cue.start)), ccD = Q(Math.min(Math.max(1.1, rawD), maxD));
+    const ccId = `cc_${id}_${ccE.toFixed(2).replace(".", "_")}`;
+    hosts.push(`<div class="cc-bar" id="${ccId}" data-layout-allow-occlusion="true" style="visibility:hidden;opacity:0"><div class="cc-text">${esc(cue.text)}</div></div>`);
+    tlines.push(`tl.set('#${ccId}',{visibility:'visible'},${ccE.toFixed(4)});`);
+    tlines.push(`tl.fromTo('#${ccId}',{opacity:0},{opacity:1,duration:0.12},${ccE.toFixed(4)});`);
+    tlines.push(`tl.to('#${ccId}',{opacity:0,duration:0.12},${Q(ccE + ccD - 0.12).toFixed(4)});`);
+    tlines.push(`tl.set('#${ccId}',{visibility:'hidden'},${Q(ccE + ccD).toFixed(4)});`);
+  }
+
+  // ===== chapter stinger: wash wipes out at head, back in at tail =====
+  tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
+  tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
+  sfx(tlines, 0.02, "whoosh-short", 3);   // chapter stinger head — priority 3, never moves
+  sfx(tlines, dur-0.45, "whoosh-short", 3); // chapter stinger tail
+
+  // ===== SFX SCHEDULER (overhaul 2026-07-12, replaces the 0.18s nudge) ==================
+  // EP021 shipped audible SFX pileups and stings smearing into the chapter stingers. Rules,
+  // enforced here at emission (audit_layout re-verifies as a FAIL gate):
+  //   1. MIN_GAP 0.35s between ANY two SFX, regardless of track.
+  //   2. Priority classes resolve collisions: 3 = chapter stingers (fixed, never move),
+  //      2 = card-entry hits (whoosh/chime/impact), 1 = secondary accents (ping/pop/riser…).
+  //      Lower priority shifts later by up to MAX_SHIFT; if it still collides, generation
+  //      fails so the authored cue plan is corrected rather than silently losing an element.
+  //   3. STINGER KEEP-OUT: no non-stinger SFX inside the head [0, 0.95] or tail
+  //      [dur-0.95, dur] wash windows.
+  const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
+  const byPrio = SFX_CLIPS.slice().sort((a,b)=> (b.prio-a.prio) || (a.t-b.t));
+  const accepted = [];
+  const clashes = (t)=> accepted.some(x=>Math.abs(x.t-t)<MIN_GAP);
+  for(const c of byPrio){
+    if(c.prio < 3 && (c.t < 0.95 || c.t > dur-0.95)) throw new Error(`gen sfx: ${c.name}@${c.t.toFixed(2)} (${id}) is inside the mandatory stinger keep-out`);
+    let t = c.t;
+    if(clashes(t)){
+      // try shifting later in 0.05 steps up to MAX_SHIFT (never into the tail keep-out)
+      let shifted = null;
+      for(let s=0.05; s<=MAX_SHIFT; s+=0.05){
+        const cand = Q(c.t + s);
+        if(cand <= dur-0.95 && !clashes(cand)){ shifted = cand; break; }
+      }
+      if(shifted == null) throw new Error(`gen sfx: ${c.name}@${c.t.toFixed(2)} (${id}) collides (priority ${c.prio}) and has no legal shift room`);
+      t = shifted;
+    }
+    accepted.push({ ...c, t });
+  }
+  accepted.sort((a,b)=>a.t-b.t);
+  const sfxAudio = accepted.map((c,i)=>{
+    const actual = sfxDur(c.name);
+    if (actual == null) throw new Error(`gen: cannot probe mandatory assets/sfx/${c.name}.mp3`);
+    // Keep the authored interval strictly inside the verified media duration so the
+    // clip_media_fit gate cannot accept a slot that outlives its real audio file.
+    const slotDur = Math.max(0.05, actual - 0.02);
+    return `<audio id="sfx_${id}_${i}" src="assets/sfx/${c.name}.mp3" data-start="${c.t.toFixed(3)}" data-duration="${slotDur.toFixed(4)}" data-track-index="${10+(i%8)}" data-volume="${c.vol}"></audio>`;
+  }).join("\n      ");
+  SFX_CLIPS.length=0; // reset for next chapter
+
+  // voice audio (the slice's audio, separate from muted video)
+  const voice = `<audio id="voice" src="input-video.mp4" data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="0" data-volume="1"></audio>`;
+
+  const html = `<!doctype html><html lang="en"><head>${HEAD}</head><body>
+  <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="1920" data-height="1080">
+    <div class="video-wrapper" id="video-wrap">
+      <video id="bg-video" src="input-video.mp4" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
+    </div>
+    ${railHtml}
+    <div class="stinger" id="stinger"></div>
+    <div class="grain"></div>
+    ${hosts.join("\n    ")}
+    ${voice}
+    ${sfxAudio}
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script>
+    (function(){
+      function countup(tl,sel,to,fmt,from,dur,at){var o={v:from};tl.to(o,{v:to,duration:dur,ease:'power1.inOut',onUpdate:function(){var el=document.querySelector(sel);if(!el)return;el.textContent=fmt==='dec1'?o.v.toFixed(1):Math.round(o.v).toLocaleString();}},at);}
+      var tl=window.gsap.timeline({paused:true});
+      ${tlines.join("\n      ")}
+      tl.set({},{}, ${dur.toFixed(4)});
+      window.__timelines=window.__timelines||{};
+      window.__timelines['${id}']=tl;
+    })();
+    </script>
+  </div></body></html>`;
+  const chDir = path.join(OUT, id);
+  fs.mkdirSync(chDir, { recursive: true });
+  fs.writeFileSync(path.join(chDir, "index.html"), html);
+  // Structured render plan: preserve the real timed DOM intervals for audit, rather than
+  // letting a generator silently fall back to HTML-regex-only checks.
+  const elements = [];
+  let ordinal = 0;
+  for (const tag of html.matchAll(/<([a-z][\w-]*)(?:\s[^>]*)?>/gi)) {
+    const attrs = Object.fromEntries([...tag[0].matchAll(/\s([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    const ts = Number(attrs["data-start"]), td = Number(attrs["data-duration"]), track = Number(attrs["data-track-index"]);
+    if (!Number.isFinite(ts) || !Number.isFinite(td) || !Number.isFinite(track) || td <= 0) continue;
+    elements.push({ element_id: attrs.id || `${id}_${tag[1]}_${ordinal++}`, chapter: id, timeline_start: Q(start + ts), timeline_end: Q(start + ts + td), track });
+  }
+  return { id, dur, file: `${id}/index.html`, elements };
+}
+
+// SFX collection (module-level, flushed per chapter)
+const SFX_CLIPS=[];
+// prio: 3 = chapter stinger (fixed), 2 = card-entry hit, 1 = secondary accent. Callers may
+// override (stinger call sites pass 3 explicitly); default derives from the sound's role.
+const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
+function sfx(tlines, absRel, name, prio){
+  const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4})[name]||0.45;
+  SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
+}
+
+// ---- run ----
+const manifest=[];
+for(const ch of CHAPTERS){ manifest.push(buildChapter(ch)); }
+fs.writeFileSync(path.join(OUT,"manifest.json"), JSON.stringify(manifest,null,2));
+fs.writeFileSync(path.join(ROOT,"build","render_plan.json"), JSON.stringify({
+  episode: EPISODE_ID,
+  generatedAt: new Date().toISOString(),
+  elements: manifest.flatMap(m => m.elements || [])
+}, null, 2));
+console.log("Generated chapters:", manifest.map(m=>`${m.id} (${m.dur}s)`).join(", "));

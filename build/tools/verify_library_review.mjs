@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {validateSelection} from "./lib/review.mjs";
+
+const ROOT = process.cwd();
+const args = process.argv.slice(2);
+const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
+const REVIEW_ROOT = path.join(ROOT, "assets", "history", "_review");
+const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
+const REVIEW = path.join(REVIEW_ROOT, "library_review.json");
+const MANIFEST = path.join(ROOT, "assets", "library", "library_manifest.json");
+const runId = String(process.env.STAGE_RUN_ID || "");
+const agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
+const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
+const safe = input => String(input).replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 100);
+
+verifyGateIntegrity("verify_library_review.mjs");
+if (!runId) throw new Error("owned-library review must run through stage_runner");
+for (const file of [PLAN, INVENTORY, REVIEW]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
+const plan = read(PLAN), inventory = read(INVENTORY), review = read(REVIEW);
+if (inventory.schemaVersion !== 1 || inventory.planSha256 !== sha(PLAN) || !inventory.batchHash || !inventory.producerRunId) throw new Error("owned-library inventory is stale or malformed");
+if (runId === inventory.producerRunId) throw new Error("owned-library review must be a separate machine-issued stage from inventory generation");
+if (review.schemaVersion !== 1 || review.batchHash !== inventory.batchHash || review.reviewerRole !== "independent-media-critic" || !review.items) throw new Error("library_review.json must bind the current inventory and declare independent-media-critic");
+
+const errors = [], evidenceWrites = [], selectedEntries = [];
+for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
+  const record = inventory.items?.[item.name], verdict = review.items?.[item.name];
+  const candidates = (record?.candidateIds || []).map(id => inventory.files.find(file => file.id === id)).filter(Boolean).map(file => ({...file, mediaType: item.mediaType, provider: "owned-library", license: "user-owned"}));
+  if (!record || !verdict) { errors.push(`${item.name}: current inventory record and review are required`); continue; }
+  if (item.outcome === "documented-miss") {
+    if (verdict.outcome !== "documented-miss" || !substantive(verdict.reason, 30)) errors.push(`${item.name}: documented miss needs a substantive reason`);
+    const reviewed = verdict.reviewedCandidates || [];
+    if (reviewed.length !== candidates.length || new Set(reviewed.map(row => row.id)).size !== candidates.length || candidates.some(candidate => !reviewed.some(row => row.id === candidate.id))) errors.push(`${item.name}: every compatible local candidate must be independently reviewed`);
+    for (const row of reviewed) if (!Array.isArray(row.failedDimensions) || !row.failedDimensions.length || !substantive(row.verifiedContent, 20) || !substantive(row.reason, 24)) errors.push(`${item.name}: rejection ${row.id || "unknown"} lacks verified content, dimensions, or reason`);
+    const expected = path.join(REVIEW_ROOT, `library_miss_${safe(item.name)}.json`);
+    if (path.resolve(ROOT, item.localSearchEvidenceFile || "") !== expected) errors.push(`${item.name}: localSearchEvidenceFile must be ${path.relative(ROOT, expected)}`);
+    evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: path.relative(ROOT, PLAN), planSha256: sha(PLAN), inventory: path.relative(ROOT, INVENTORY), inventorySha256: sha(INVENTORY), inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
+  } else if (item.outcome === "owned-selected") {
+    const candidate = candidates.find(row => row.id === verdict.pick);
+    if (!candidate) { errors.push(`${item.name}: selected file is not a compatible current-inventory candidate`); continue; }
+    const selection = {...verdict, rightsVerdict: verdict.rightsVerdict || "user-owned"};
+    errors.push(...validateSelection(selection, candidate, candidates, record).map(error => `${item.name}: ${error}`));
+    if (path.resolve(ROOT, item.file || "") !== path.resolve(ROOT, candidate.file)) errors.push(`${item.name}: plan file does not match reviewed candidate`);
+    if (path.resolve(ROOT, item.manifest || "") !== MANIFEST || item.manifestName !== item.name) errors.push(`${item.name}: owned selection must use assets/library/library_manifest.json and its plan item name`);
+    selectedEntries.push({name: item.name, beatId: item.beatId, file: candidate.file, fileSha256: candidate.fileSha256, source: "owned-library", sourceId: candidate.id, license: "user-owned", rightsEvidence: selection.rightsEvidence, verifiedContent: selection.verifiedContent, mustShowEvidence: selection.mustShowEvidence, mustAvoidEvidence: selection.mustAvoidEvidence, relevance: {scorecard: selection.scorecard, reason: selection.reason, reviewedBy: agent}, inventoryBatchHash: inventory.batchHash, inventoryFileSha256: sha(INVENTORY), inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, selectedAt: new Date().toISOString()});
+  } else errors.push(`${item.name}: owned-library rung must be documented-miss or owned-selected`);
+}
+if (errors.length) throw new Error(`OWNED LIBRARY REVIEW REFUSED:\n- ${errors.join("\n- ")}`);
+
+const existing = fs.existsSync(MANIFEST) ? read(MANIFEST) : {schemaVersion: 1, assets: []};
+const manifest = {schemaVersion: 1, assets: [...(existing.assets || []).filter(entry => !selectedEntries.some(selected => selected.name === entry.name)), ...selectedEntries]};
+const writes = [...evidenceWrites, ...(selectedEntries.length ? [{file: MANIFEST, document: manifest}] : [])];
+for (const write of writes) fs.mkdirSync(path.dirname(write.file), {recursive: true});
+for (const write of writes) fs.writeFileSync(`${write.file}.${process.pid}.tmp`, `${JSON.stringify(write.document, null, 2)}\n`, {flag: "wx"});
+for (const write of writes) fs.renameSync(`${write.file}.${process.pid}.tmp`, write.file);
+console.log(`OWNED LIBRARY REVIEW PASS: ${evidenceWrites.length} verified misses, ${selectedEntries.length} selected assets`);

@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "project": "Wassup Doc",
+  "episode": null,
+  "updatedAt": "2026-07-16T13:10:39.998Z",
+  "lastCompleted": {
+    "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
+    "stage": "setup-audit-debug-complete",
+    "status": "completed",
+    "agent": "codex",
+    "episode": null,
+    "pid": 25284,
+    "parentRunId": null,
+    "startedAt": "2026-07-16T13:10:38.579Z",
+    "updatedAt": "2026-07-16T13:10:39.998Z",
+    "next": "PAUSE: wait for first documentary episode and voice selection",
+    "command": [
+      "node",
+      "build/tools/test_architecture_regressions.mjs"
+    ],
+    "details": {
+      "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+    },
+    "summary": "command exited 0",
+    "evidence": [],
+    "completedAt": "2026-07-16T13:10:39.998Z"
+  },
+  "active": {},
+  "history": [
+    {
+      "runId": "8cf0fef5-0fca-4334-ba1b-f40c79eeee15",
+      "stage": "trigger-regression",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 22564,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T00:47:59.077Z",
+      "updatedAt": "2026-07-16T00:47:59.079Z",
+      "next": "continue accepted-final safety implementation",
+      "command": [
+        "node",
+        "-e",
+        "process.exit(0)"
+      ],
+      "details": {},
+      "event": "started"
+    },
+    {
+      "runId": "8cf0fef5-0fca-4334-ba1b-f40c79eeee15",
+      "stage": "trigger-regression",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 22564,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T00:47:59.077Z",
+      "updatedAt": "2026-07-16T00:47:59.151Z",
+      "next": "continue accepted-final safety implementation",
+      "command": [
+        "node",
+        "-e",
+        "process.exit(0)"
+      ],
+      "details": {},
+      "summary": "command exited 0",
+      "evidence": [
+        {
+          "path": "package.json",
+          "exists": true,
+          "sha256": "14c6c2252c3cfe29218b2258c79e008b91bcb207108d6bac3801b7b59c9eb222"
+        }
+      ],
+      "event": "completed"
+    },
+    {
+      "runId": "897f9e28-eaa3-4cb4-a901-125a95242d01",
+      "stage": "architecture-hardening-regression",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 24144,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T12:36:06.533Z",
+      "updatedAt": "2026-07-16T12:36:06.535Z",
+      "next": "select the channel voice, declare DOC001 mode, and run full live preflight",
+      "command": [
+        "node",
+        "build/tools/test_architecture_regressions.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "c5971e622a53b3ae2d14df63cd1807c891440712a00c036aabbbdce9a0fea521"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "897f9e28-eaa3-4cb4-a901-125a95242d01",
+      "stage": "architecture-hardening-regression",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 24144,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T12:36:06.533Z",
+      "updatedAt": "2026-07-16T12:36:07.397Z",
+      "next": "select the channel voice, declare DOC001 mode, and run full live preflight",
+      "command": [
+        "node",
+        "build/tools/test_architecture_regressions.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "c5971e622a53b3ae2d14df63cd1807c891440712a00c036aabbbdce9a0fea521"
+      },
+      "summary": "command exited 0",
+      "evidence": [
+        {
+          "path": "PIPELINE_STATE.md",
+          "exists": true,
+          "sha256": "a8a4a47f1a72d3b468818f86d5005c630d1977e454402cbd4f97624abca5bbb1"
+        }
+      ],
+      "event": "completed"
+    },
+    {
+      "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
+      "stage": "setup-audit-debug-complete",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 25284,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T13:10:38.579Z",
+      "updatedAt": "2026-07-16T13:10:38.581Z",
+      "next": "PAUSE: wait for first documentary episode and voice selection",
+      "command": [
+        "node",
+        "build/tools/test_architecture_regressions.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
+      "stage": "setup-audit-debug-complete",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 25284,
+      "parentRunId": null,
+      "startedAt": "2026-07-16T13:10:38.579Z",
+      "updatedAt": "2026-07-16T13:10:39.998Z",
+      "next": "PAUSE: wait for first documentary episode and voice selection",
+      "command": [
+        "node",
+        "build/tools/test_architecture_regressions.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+export const REQUIRED_SEARCH_ROLES = Object.freeze(["literal-subject", "visible-action", "contextual-substitute"]);
+export const DOCUMENTARY_SEARCH_ROLES = Object.freeze(["literal-subject", "named-entity", "date-era", "location", "primary-source-artifact", "archival-audiovisual", "contextual-substitute"]);
+export const MIN_QUERIES_PER_PASS = 2;
+
+const PLACEHOLDER = /(?:contextual\s+visual\s+evidence|query\s*family|family\s*\d+|placeholder|\btbd\b|\btodo\b|<[^>]+>|\[insert|(?:^|\s)item\d+[_-])/i;
+
+export function requiredSearchRoles(item = {}) {
+  return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
+}
+
+export function normalizeSearchPasses(item = {}) {
+  return Array.isArray(item.searchPasses) ? item.searchPasses.map((pass, index) => ({
+    pass: Number(pass.pass || index + 1),
+    role: String(pass.role || "").trim(),
+    rationale: String(pass.rationale || "").trim(),
+    queries: [...new Set((pass.queries || []).map(query => String(query).trim()).filter(Boolean))],
+  })) : [];
+}
+
+export function flattenedQueries(item = {}) {
+  return normalizeSearchPasses(item).flatMap(pass => pass.queries);
+}
+
+export function validateSearchPasses(item = {}, label = item.name || "media item") {
+  const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];
+  if (passes.length !== roles.length) errors.push(`${label}: searchPasses must contain exactly ${roles.length} passes required by ${item.sourcingProfile || "contextual-default"}`);
+  for (let index = 0; index < roles.length; index++) {
+    const pass = passes[index], role = roles[index];
+    if (!pass || pass.pass !== index + 1 || pass.role !== role) { errors.push(`${label}: search pass ${index + 1} must be ${role}`); continue; }
+    if (pass.rationale.length < 30) errors.push(`${label}: ${role} pass needs a substantive rationale`);
+    if (pass.queries.length < MIN_QUERIES_PER_PASS) errors.push(`${label}: ${role} pass needs at least ${MIN_QUERIES_PER_PASS} distinct queries`);
+    for (const query of pass.queries) {
+      if (query.length < 12) errors.push(`${label}: query is too short: ${query}`);
+      if (PLACEHOLDER.test(query)) errors.push(`${label}: placeholder/generic query is forbidden: ${query}`);
+    }
+  }
+  const all = passes.flatMap(pass => pass.queries.map(query => query.toLowerCase()));
+  if (new Set(all).size !== all.length) errors.push(`${label}: query text must be unique across all search passes`);
+  if (item.sourcingProfile === "documentary-evidence-first") {
+    const intent = item.evidenceIntent || {};
+    if (String(intent.factToSupport || "").trim().length < 30) errors.push(`${label}: documentary evidenceIntent.factToSupport must state the exact fact or story beat`);
+    if (!Array.isArray(intent.preferredSourceTypes) || intent.preferredSourceTypes.length < 2) errors.push(`${label}: documentary evidenceIntent.preferredSourceTypes needs at least two archival/evidence forms`);
+    if (!Array.isArray(intent.storyFunctions) || !intent.storyFunctions.length) errors.push(`${label}: documentary evidenceIntent.storyFunctions must identify hook, setup, proof, transition, turning-point, aftermath, or legacy purpose`);
+  }
+  return errors;
+}
+
+export function expectedAttempts(record = {}) {
+  const passes = normalizeSearchPasses(record);
+  return (record.expectedProviders || []).flatMap(provider => passes.flatMap(pass => pass.queries.map(query => ({provider, pass:pass.pass, role:pass.role, query}))));
+}
+
+export function attemptCoverageErrors(record = {}, label = record.name || "media item") {
+  const errors = [];
+  for (const expected of expectedAttempts(record)) {
+    const attempt = (record.providersAttempted || []).find(row => row.provider === expected.provider && row.query === expected.query && Number(row.queryPass) === expected.pass && row.queryRole === expected.role);
+    if (!attempt) errors.push(`${label}: provider/pass/query not attempted: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
+    else if (attempt.status !== "ok") errors.push(`${label}: provider/pass/query failed: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
+  }
+  return errors;
+}
+
+export function validateExhaustionAttestation(miss = {}, record = {}, label = record.name || "media item") {
+  const errors = attemptCoverageErrors(record, label), exhaustion = miss.exhaustion || {};
+  for (const field of ["allConfiguredProvidersAttempted", "noRelevantCandidateAfterAllPasses"]) {
+    if (exhaustion[field] !== true) errors.push(`${label}: miss exhaustion.${field} must be true`);
+  }
+  const passReviews = exhaustion.passReviews || {};
+  for (const role of requiredSearchRoles(record)) if (passReviews[role] !== true) errors.push(`${label}: miss exhaustion.passReviews.${role} must be true`);
+  if (String(miss.contextualSubstituteRationale || "").trim().length < 40) errors.push(`${label}: miss needs a substantive contextualSubstituteRationale`);
+  return errors;
+}

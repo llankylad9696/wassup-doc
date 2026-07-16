@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {autoLogInvocation} from "./lib/invocation_log.mjs";
+import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
+import {asUrl, requestJson} from "./lib/http.mjs";
+
+const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");
+const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
+const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
+const DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
+verifyGateIntegrity("preflight_media_sources.mjs");
+autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
+
+const keysOnly=process.argv.includes("--keys-only");
+if(process.argv.slice(2).some(arg=>arg!=="--keys-only"))throw new Error("Usage: npm run media:preflight [-- --keys-only]");
+if(!keysOnly)fs.rmSync(STAMP,{force:true}); // a failed/restarted run may never leave a stale PASS
+for(const file of [REGISTRY,CONTRACTS,DOCS_AUDIT])if(!fs.existsSync(file))throw new Error(`Required provider contract missing: ${file}`);
+const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
+const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
+if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
+if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
+const env={...loadEnv(ROOT),...process.env};
+const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const present=name=>credential(env,name).length>0;
+const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+const j=(url,options)=>requestJson(url,options,15000);
+const bearer=value=>({authorization:`Bearer ${value}`,accept:"application/json"});
+const ua=()=>({"user-agent":credential(env,"DOCUMENTARY_USER_AGENT"),"api-user-agent":credential(env,"DOCUMENTARY_USER_AGENT"),accept:"application/json"});
+
+const probes={
+  wikimedia:async()=>{const tokenCheck=validateWikimediaAccessToken(env);assert(tokenCheck.ok,tokenCheck.errors.join("; "));const body=await j(asUrl("https://commons.wikimedia.org/w/api.php",{action:"query",meta:"siteinfo",siprop:"general",format:"json"}),{headers:{...ua(),authorization:`Bearer ${credential(env,"WIKIMEDIA_ACCESS_TOKEN")}`}});assert(body.query?.general?.sitename,"missing query.general.sitename");return "query.general.sitename";},
+  // LOC can legitimately take close to a minute under load; keep the probe
+  // bounded but do not classify a slow healthy route as unavailable.
+  loc:async()=>{const body=await j(asUrl("https://www.loc.gov/photos/",{q:"history",fo:"json",c:1}),{headers:{accept:"application/json"}},75000);assert(Array.isArray(body.results)&&body.pagination,"missing results[] or pagination");return "results[]+pagination";},
+  europeana:async()=>{const body=await j(asUrl("https://api.europeana.eu/record/v2/search.json",{query:"history",rows:1,profile:"rich",reusability:"open",media:"true"}),{headers:{"X-Api-Key":credential(env,"EUROPEANA_API_KEY"),accept:"application/json"}});assert(body.success!==false&&Array.isArray(body.items)&&Number.isFinite(Number(body.totalResults)),"missing items[] or totalResults");return "items[]+totalResults authenticated by X-Api-Key";},
+  smithsonian:async()=>{const body=await j(asUrl("https://api.si.edu/openaccess/api/v1.0/search",{q:"history",rows:1,api_key:credential(env,"DATA_GOV_API_KEY")}));assert(Array.isArray(body.response?.rows)&&Number.isFinite(Number(body.response?.rowCount)),"missing response.rows[] or rowCount");return "response.rows[]+rowCount";},
+  "internet-archive":async()=>{const body=await j(asUrl("https://archive.org/advancedsearch.php",{q:"history","fl[]":["identifier"],rows:1,output:"json"}));assert(Array.isArray(body.response?.docs)&&Number.isFinite(Number(body.response?.numFound)),"missing response.docs[] or numFound");return "response.docs[]+numFound";},
+  dpla:async()=>{const body=await j(asUrl("https://api.dp.la/v2/items",{q:"history",page_size:1,api_key:credential(env,"DPLA_API_KEY")}));assert(Array.isArray(body.docs)&&Number.isFinite(Number(body.count)),"missing docs[] or count");return "docs[]+count";},
+  nara:async()=>{const body=await j(asUrl("https://catalog.archives.gov/api/v2/records/search",{q:"Project Blue Book",availableOnline:"true",typeOfMaterials:"Moving Images",limit:1}),{headers:{"x-api-key":credential(env,"NARA_API_KEY"),"Content-Type":"application/json",accept:"application/json"}});const hits=body.body?.hits?.hits||body.hits?.hits;assert(Array.isArray(hits),"missing body.hits.hits[] or hits.hits[]");return "body.hits.hits[]|hits.hits[] authenticated availableOnline fixture";},
+  trove:async()=>{const body=await j(asUrl("https://api.trove.nla.gov.au/v3/result",{key:credential(env,"TROVE_API_KEY"),category:"all",q:"history",n:1,s:"*",reclevel:"full",include:"all",encoding:"json"}));assert(Array.isArray(body.category),"missing category[]");return "category[]";},
+  openverse:async()=>{const body=await j(asUrl("https://api.openverse.org/v1/images/",{q:"history",page_size:1,license:"by,by-sa,cc0,pdm"}));assert(Array.isArray(body.results)&&Number.isFinite(Number(body.result_count)),"missing results[] or result_count");return "results[]+result_count";},
+  freesound:async()=>{const body=await j(asUrl("https://freesound.org/apiv2/search/text/",{query:"paper",page_size:1,fields:"id,name,license,previews"}),{headers:{authorization:`Token ${credential(env,"FREESOUND_API_KEY")}`,accept:"application/json"}});assert(Array.isArray(body.results)&&Number.isFinite(Number(body.count)),"missing results[] or count");return "results[]+count";},
+  nasa:async()=>{const body=await j(asUrl("https://images-api.nasa.gov/search",{q:"earth",page_size:1}));assert(Array.isArray(body.collection?.items)&&body.collection?.metadata,"missing collection.items[] or metadata");return "collection.items[]+metadata";},
+  pexels:async()=>{const body=await j(asUrl("https://api.pexels.com/v1/search",{query:"food",per_page:1}),{headers:{authorization:credential(env,"PEXELS_API_KEY"),accept:"application/json"}});assert(Array.isArray(body.photos)&&Number.isFinite(Number(body.total_results)),"missing photos[] or total_results");return "photos[]+total_results";},
+  pixabay:async()=>{const body=await j(asUrl("https://pixabay.com/api/",{key:credential(env,"PIXABAY_API_KEY"),q:"food",per_page:3,safesearch:"true"}));assert(Array.isArray(body.hits)&&Number.isFinite(Number(body.totalHits)),"missing hits[] or totalHits");return "hits[]+totalHits";},
+  unsplash:async()=>{const body=await j(asUrl("https://api.unsplash.com/search/photos",{query:"documentary",page:1,per_page:1,content_filter:"high",orientation:"landscape"}),{headers:{authorization:`Client-ID ${credential(env,"UNSPLASH_ACCESS_KEY")}`,accept:"application/json","accept-version":"v1"}});assert(Array.isArray(body.results)&&Number.isFinite(Number(body.total))&&Number.isFinite(Number(body.total_pages)),"missing results[], total, or total_pages");return "results[]+total+total_pages";},
+  "logo-dev":async()=>{const body=await j(asUrl("https://api.logo.dev/search",{q:"OpenAI"}),{headers:bearer(credential(env,"LOGODEV_SECRET_KEY"))});assert(Array.isArray(body)&&(body.length===0||body[0]?.domain||body[0]?.name),"expected search result array");return "brand search array";},
+  brandfetch:async()=>{const body=await j("https://api.brandfetch.io/v2/brands/domain/brandfetch.com",{headers:bearer(credential(env,"BRANDFETCH_API_KEY"))});assert(body&&typeof body==="object"&&body.domain&&Array.isArray(body.logos),"missing domain or logos[]");return "brand object+logos[]";},
+  klipy:async()=>{const body=await j(asUrl("https://api.klipy.com/v2/search",{q:"history",key:credential(env,"KLIPY_API_KEY"),client_key:"tqp-hyper",limit:1,contentfilter:"high"}));assert(Array.isArray(body.results)&&("next" in body),"missing Tenor-compatible results[] or next");return "results[]+next";},
+  ai33:async()=>{const body=await j("https://api.ai33.pro/v1/health-check",{headers:{"xi-api-key":credential(env,"AI33_API_KEY"),accept:"application/json"}});assert(body&&typeof body==="object"&&(body.success===true||body.status||body.message),"unexpected health-check object");return "health object";}
+};
+
+const enabled=registry.providers.filter(p=>p.enabled===true&&p.required===true);
+for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing until explicitly enabled after key/live validation`);
+const results=[];let failures=0;
+for(const provider of enabled){
+  const missing=(provider.keys||[]).filter(key=>!present(key));
+  let probe={ok:false,shape:null,error:null};
+  if(!contracts.providers[provider.id]&&!['logo-dev','brandfetch','klipy'].includes(provider.id))probe.error="missing provider_contracts entry";
+  else if(missing.length)probe.error=`missing credentials: ${missing.join(",")}`;
+  else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
+  else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";
+  else try{probe={ok:true,shape:await probes[provider.id](),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
+  if(!probe.ok)failures++;
+  results.push({id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,route:provider.route,status:probe.ok?"pass":"fail"});
+  console.log(`${probe.ok?"PASS":"FAIL"} ${provider.name.padEnd(30)} ${probe.ok?`shape=${probe.shape}`:probe.error}`);
+}
+if(failures){console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures}/${enabled.length} required provider routes failed live authentication/shape validation. No stale pass stamp remains.`);process.exitCode=1;}
+else if(keysOnly)console.log(`\nMEDIA SOURCE KEY DIAGNOSTIC PASS: ${enabled.length}/${enabled.length} configured. This did not create a production stamp.`);
+else{
+  const payload={schemaVersion:2,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+30*60*1000).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),providers:results};
+  const temp=`${STAMP}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
+  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${enabled.length}/${enabled.length} routes authenticated with expected response shapes. Stamp expires in 30 minutes.`);
+}

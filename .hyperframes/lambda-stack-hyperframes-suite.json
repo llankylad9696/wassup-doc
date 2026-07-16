@@ -1,0 +1,9 @@
+{
+  "stackName": "hyperframes-suite",
+  "region": "eu-north-1",
+  "bucketName": "hyperframes-suite-renderbucket-aam5e8cjhrik",
+  "stateMachineArn": "arn:aws:states:eu-north-1:094005227596:stateMachine:hyperframes-render",
+  "functionName": "hyperframes-render",
+  "lambdaMemoryMb": 2048,
+  "deployedAt": "2026-07-09T02:41:52.150Z"
+}

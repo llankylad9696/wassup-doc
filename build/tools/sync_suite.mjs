@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// UPGRADE PROPAGATION — PRODUCTION_MASTER.md §12. Run after ANY suite upgrade
+// (tool edit, hyperframes pin bump, new gate/config) to push the canonical suite
+// from TQP hyper to every sibling project. Preflight enforces parity, so an
+// unsynced sibling FAILS its preflight until this has run.
+// Usage: npm run sync   (from any project — source is always the canonical TQP)
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("sync_suite.mjs");
+
+export const CANONICAL = "C:\\Users\\munya\\Desktop\\TQP hyper";
+// Webber/Herzchild remain retired by user direction. Wassup Doc is active and must receive
+// shared gate/engine fixes; its project-local credentials are intentionally excluded below.
+export const SIBLINGS = ["C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc"];
+// Files identical across all projects (channel-specific configs are NOT in this list:
+// spell_config.json, audit_geometry.json, gen.mjs, final_concat.sh stay per-project).
+export const SHARED = [
+  "build/tools/transcribe_aai.mjs",
+  "build/tools/transcribe_fast.py",
+  "build/tools/audit_all.mjs", "build/tools/audit_layout.mjs", "build/tools/audit_text.mjs", "build/tools/audit_visual.mjs",
+  "build/tools/audit_readability.mjs", "build/tools/audit_content_dupe.mjs", "build/tools/audit_crossref.mjs",
+  "build/tools/audit_css_risk.mjs",
+  "build/tools/cutout.mjs", "build/tools/chroma_key.mjs", "build/tools/fetch_stock.mjs", "build/tools/fetch_logos.mjs",
+  "build/tools/youtube_meta.mjs", "build/tools/preflight.mjs", "build/tools/preflight_media_sources.mjs", "build/tools/sync_suite.mjs",
+  "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/provider_docs_audit.json", "build/config/image_treatment_policy.json",
+  "build/tools/state.mjs", "build/tools/render_chapter.mjs", "build/tools/briefing.mjs",
+  "build/tools/slice_episode.mjs", "build/tools/fetch_openmedia.mjs", "build/tools/reset_episode.mjs", "build/tools/lambda_render.mjs",
+  "build/tools/ec2_render.mjs", "build/tools/reencode_stock_keyframes.mjs",
+  "build/tools/aws/ec2-trust-policy.json", "build/tools/aws/ec2-s3-policy.json",
+  // Overhaul 2026-07-12: timing enforcement, contract, sources, storyboard engine
+  "build/tools/snap_timestamps.mjs", "build/tools/guard_snap.mjs",
+  "build/pipeline.contract.mjs", "build/tools/storyboard.mjs", "build/tools/study_competitor.mjs",
+  "build/tools/fetch_archive.mjs", "build/tools/fetch_sfx.mjs", "build/tools/fetch_nasa.mjs",
+  "build/tools/fetch_wikidata.mjs", "build/tools/wm_login.mjs", "build/tools/run_episode.mjs",
+  "build/tools/slice_source.mjs", "build/tools/storyboard_advisor.mjs",
+  "build/tools/lib/invocation_log.mjs", "build/tools/fetch_history_media.mjs",
+  "build/tools/lib/sourcing_policy.mjs", "build/tools/lib/provider_clients.mjs", "build/config/generated_image_policy.json", "build/config/documentary_sourcing_policy.json",
+  "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs",
+  "build/tools/verify_library_review.mjs", "build/tools/verify_media_review.mjs",
+  "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs",
+  "build/tools/media_census.mjs", "build/tools/storyboard_cycle.mjs",
+  "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs",
+  "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs",
+  "build/tools/test_architecture_regressions.mjs", "build/tools/candidate_contact_sheets.mjs", "RUN_FAILURE_PLAYBOOK.md",
+  "build/tools/get_chapters.mjs", "build/tools/verify_handoff_authorization.mjs",
+  "build/tools/prepare_concat.mjs", "build/tools/verify_final_media.mjs",
+  "build/tools/lib/render_fingerprint.mjs", "build/gen.mjs", "build/final_concat.sh",
+  "build/tools/lib/handoff_guard.mjs",
+  // 2026-07-14 Codex-incident remediation: gate-code integrity pinning, prose/meta detector,
+  // semantic frame QA. build/approved_designed_assets.json is per-project USER content — NOT
+  // synced (seeded empty once, then user-maintained; it is integrity-pinned in each project).
+  "build/tools/lib/gate_integrity.mjs",
+  "build/tools/audit_prose.mjs",
+  "build/tools/audit_semantic_frames.mjs",
+  // 2026-07-13 architecture upgrade: sequence auditor, storyboard compiler/verifier, dual-agent
+  // mode tool, shared schemas, roadmap + agent-neutral entry docs. channel_profile.json DATA
+  // stays per-project (build/intelligence/ is NOT synced) — only its schema is shared.
+  "build/tools/audit_sequence.mjs", "build/tools/compile_storyboard.mjs", "build/tools/production_mode.mjs",
+  "build/schemas/channel_profile.schema.json", "build/schemas/candidate_score.schema.json",
+  "build/schemas/semantic_beats.schema.json", "build/schemas/production_mode.schema.json",
+  "build/schemas/render_plan.schema.json", "build/schemas/edit_dna_v2.schema.json",
+  "MIGRATION_ROADMAP.md", "AGENTS.md", "SYSTEM_ARCHITECTURE.md", "CROSS_PROJECT_UPDATE_HANDOFF.md",
+  "build/style_profiles/listicle_senior.json", "build/style_profiles/documentary.json",
+  "build/style_profiles/true_crime.json", "build/style_profiles/explainer.json",
+  "RESOURCES.md", "CAPABILITIES.md", "PRODUCTION_MASTER.md",
+  "hyperframes.json", "SUITE_LESSONS.md", "AWS_GUIDE.md", "SESSION_START_PROMPT.md",
+  ".hyperframes/lambda-stack-hyperframes-suite.json",
+];
+// NOTE (2026-07-12): gen.mjs stays per-project (channel-specific), so the guard_snap import,
+// three-phase itemTakeover, and SFX scheduler changes made in the canonical gen.mjs must be
+// PORTED into each sibling's gen.mjs by hand when that channel's next episode starts. The
+// shared guard/snap/audit tools will hard-fail there until the port is done — by design.
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  let copied = 0, warns = 0;
+  const srcPkg = JSON.parse(fs.readFileSync(path.join(CANONICAL, "package.json"), "utf8"));
+  for (const proj of SIBLINGS) {
+    for (const rel of SHARED) {
+      const src = path.join(CANONICAL, rel), dst = path.join(proj, rel);
+      if (!fs.existsSync(src)) { console.log(`!  missing in canonical: ${rel}`); warns++; continue; }
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      const same = fs.existsSync(dst) && fs.readFileSync(src).equals(fs.readFileSync(dst));
+      if (!same) { fs.copyFileSync(src, dst); copied++; console.log(`→  ${path.basename(proj)}: ${rel}`); }
+    }
+    // pin parity + shared scripts: hyperframes devDependency + canonical npm scripts must match
+    const pkgPath = path.join(proj, "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+    let pkgDirty = false;
+    const want = srcPkg.devDependencies.hyperframes;
+    if (pkg.devDependencies?.hyperframes !== want) {
+      pkg.devDependencies.hyperframes = want;
+      console.log(`→  ${path.basename(proj)}: hyperframes pin → ${want}  (run npm install there)`);
+      pkgDirty = true; copied++;
+    }
+    // sync canonical scripts that must be identical across projects (tooling, not channel config)
+    const SHARED_SCRIPTS = ["preflight","media:preflight","briefing","sync","state","stock","logos","openmedia",
+      "cutout","audit","audit:layout","audit:text","audit:visual","ytmeta","render:ch","slice","reset",
+      "lambda:render","render:spot","transcribe",
+      "snap","archive","sfx","nasa","wikidata","study","storyboard","storyboard:cycle","storyboard:advisor",
+      "storyboard:compile","audit:sequence","mode","verify:pipeline","audit:prose","audit:semantic",
+      "media:plan","media:library","media:library-review","media:generated-register","media:generated-review",
+      "history:review","media:census","resume","test:providers","test:architecture"];
+    for (const s of SHARED_SCRIPTS) {
+      if (srcPkg.scripts?.[s] && pkg.scripts?.[s] !== srcPkg.scripts[s]) {
+        if (!pkg.scripts) pkg.scripts = {};
+        pkg.scripts[s] = srcPkg.scripts[s];
+        console.log(`→  ${path.basename(proj)}: script "${s}" → ${srcPkg.scripts[s]}`);
+        pkgDirty = true; copied++;
+      }
+    }
+    if (pkgDirty) fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+  }
+  // MID-PRODUCTION GATE-CHANGE WARNING (2026-07-14 gate-integrity doctrine): if a sibling has an
+  // ACTIVE production (production_mode.json present), syncing gate code into it changes gates
+  // mid-production there — its pinned gate_manifest.json will (correctly) trip on the next gate
+  // run until the USER re-approves in that project.
+  for (const proj of SIBLINGS) {
+    const mp = path.join(proj, "build", "production_mode.json");
+    if (fs.existsSync(mp)) {
+      let ep = "?"; try { ep = JSON.parse(fs.readFileSync(mp, "utf8")).episode; } catch {}
+      console.error(`\n⚠⚠ ${path.basename(proj)} has an ACTIVE production (${ep}) — this sync changed gate code MID-PRODUCTION there.`);
+      console.error(`   Its gate-integrity manifest will hard-stop every gate until the USER reviews the diff and runs, in that project:`);
+      console.error(`     npm run mode -- --reapprove-gates --reason "suite sync <date>: <what changed and why>"`);
+    }
+  }
+  console.log(copied ? `\n✔ synced ${copied} item(s) from canonical. Re-run preflight in siblings.`
+                     : "\n✔ suite already in parity — nothing to sync.");
+  if (copied) console.log(`  gate manifests: siblings re-pin automatically at their next \`npm run mode\` (new episode); an in-flight episode needs the user re-approval above.`);
+  process.exit(warns ? 1 : 0);
+}

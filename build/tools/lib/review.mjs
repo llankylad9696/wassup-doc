@@ -1,0 +1,72 @@
+const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
+const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
+
+export function normalizeLicense(text = "") {
+  const value = String(text).toLowerCase();
+  if (/public[ -]?domain|publicdomain|\bpd\b|pdm|no known copyright/.test(value)) return "public-domain";
+  if (/cc0|creativecommons\.org\/publicdomain\/zero|creative commons zero/.test(value)) return "cc0";
+  if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike/.test(value)) return "cc-by-sa";
+  if (/cc[- /]?by\b|licenses\/by\/|creative commons attribution/.test(value) && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
+  return "review-required";
+}
+
+export function licenseAllowed(value, candidate = {}) {
+  const explicit = String(value || "").toLowerCase();
+  if (["pexels-license", "pixabay-content-license", "unsplash-license", "user-owned"].includes(explicit)) return true;
+  if (candidate.provider === "logo-dev" && explicit === "logo-dev-brand-asset") return true;
+  if (candidate.provider === "brandfetch" && explicit === "brandfetch-brand-asset") return true;
+  if (candidate.provider === "klipy" && explicit === "klipy-content-license") return true;
+  return ["public-domain", "cc0", "cc-by", "cc-by-sa"].includes(normalizeLicense(value) === "review-required" ? explicit : normalizeLicense(value));
+}
+
+export function validateSelection(selection, candidate, candidatesOrCount, requirements = {}) {
+  const errors = [];
+  const candidates = Array.isArray(candidatesOrCount) ? candidatesOrCount : [];
+  const candidateCount = candidates.length || Number(candidatesOrCount || 0);
+  if (!selection || typeof selection !== "object") return ["selection missing"];
+  const score = selection.scorecard;
+  if (!score || typeof score !== "object") errors.push(`scorecard must include ${DIMENSIONS.join(", ")}`);
+  let weighted = 0;
+  let activeWeight = 0;
+  for (const dimension of DIMENSIONS) {
+    if (candidate.mediaType !== "video" && dimension === "action") continue;
+    activeWeight += WEIGHTS[dimension];
+    const value = score?.[dimension];
+    if (typeof value !== "number" || value < 0 || value > 10) errors.push(`scorecard.${dimension} must be 0-10`);
+    else weighted += value * WEIGHTS[dimension] * 10;
+  }
+  weighted = activeWeight ? weighted / activeWeight : 0;
+  if ((score?.semantic ?? 0) < 8) errors.push("scorecard.semantic must be at least 8/10");
+  if (candidate.mediaType === "video" && (score?.action ?? 0) < 8) errors.push("scorecard.action must be at least 8/10 for video");
+  if (weighted < 75) errors.push(`weighted score ${weighted.toFixed(1)} is below 75/100`);
+  if (String(selection.reason || "").trim().length < 30) errors.push("reason must substantively explain why this candidate fits the beat");
+  if (String(selection.verifiedContent || "").trim().length < 20) errors.push("verifiedContent must describe what is actually visible/audible");
+  const show=Array.isArray(requirements.mustShow)?requirements.mustShow:[],avoid=Array.isArray(requirements.mustAvoid)?requirements.mustAvoid:[];
+  if(show.length){const evidence=selection.mustShowEvidence;if(!Array.isArray(evidence)||evidence.length!==show.length)errors.push("mustShowEvidence must cover every required visual fact exactly once");else for(const requirement of show){const row=evidence.find(entry=>entry?.requirement===requirement);if(!row||String(row.evidence||"").trim().length<12)errors.push(`mustShowEvidence missing substantive proof for: ${requirement}`);}}
+  if(avoid.length){const evidence=selection.mustAvoidEvidence;if(!Array.isArray(evidence)||evidence.length!==avoid.length)errors.push("mustAvoidEvidence must verify every forbidden visual exactly once");else for(const exclusion of avoid){const row=evidence.find(entry=>entry?.exclusion===exclusion);if(!row||row.verifiedAbsent!==true||String(row.evidence||"").trim().length<12)errors.push(`mustAvoidEvidence missing verified absence for: ${exclusion}`);}}
+  if (!licenseAllowed(selection.rightsVerdict || candidate.license,candidate)) errors.push("rightsVerdict is not allowed for this exact provider and asset class");
+  if (String(selection.rightsEvidence || "").trim().length < 12) errors.push("rightsEvidence must identify the record/license evidence reviewed");
+  if (candidate.mediaType === "video") {
+    if (!Number.isFinite(selection.actionVisibleFrom) || !Number.isFinite(selection.actionVisibleUntil) || selection.actionVisibleUntil <= selection.actionVisibleFrom) errors.push("video requires a valid actionVisibleFrom/actionVisibleUntil interval");
+    if (Number.isFinite(candidate.duration) && selection.actionVisibleUntil > candidate.duration + 0.25) errors.push(`actionVisibleUntil exceeds candidate duration ${candidate.duration}s`);
+    if (typeof selection.hasCameraMotion !== "boolean") errors.push("video requires hasCameraMotion boolean");
+  }
+  if (candidate.mediaType === "audio") {
+    if (selection.auditioned !== true) errors.push("audio requires auditioned=true after listening to the review file");
+    if (!Number.isFinite(selection.audibleFrom) || !Number.isFinite(selection.audibleUntil) || selection.audibleUntil <= selection.audibleFrom) errors.push("audio requires a valid audibleFrom/audibleUntil interval");
+    const duration = Number(candidate.actualReviewDuration || candidate.duration || 0);
+    if (duration > 0 && selection.audibleUntil > duration + 0.25) errors.push(`audibleUntil exceeds candidate duration ${duration}s`);
+  }
+  const rejected = selection.rejected;
+  const minimumRejected = Math.min(Math.max(candidateCount - 1, 0), 3);
+  if (!Array.isArray(rejected) || rejected.length < minimumRejected) errors.push(`record at least ${minimumRejected} comparative rejected candidates`);
+  for (const rejection of rejected || []) {
+    if (!rejection?.id || !rejection?.failedDimension || String(rejection.note || "").trim().length < 12) errors.push("each rejected entry needs id, failedDimension, and a substantive note");
+    if (rejection?.id === selection.pick) errors.push("selected candidate cannot also appear in rejected[]");
+    if (candidates.length && rejection?.id && !candidates.some(item => item.id === rejection.id)) errors.push(`rejected candidate ${rejection.id} is not in the current candidate batch`);
+  }
+  const rejectionIds = (rejected || []).map(item => item?.id).filter(Boolean);
+  if (new Set(rejectionIds).size !== rejectionIds.length) errors.push("rejected[] contains duplicate candidate IDs");
+  return errors;
+}
+

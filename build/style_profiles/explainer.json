@@ -1,0 +1,29 @@
+{
+  "id": "explainer",
+  "detect": ["how does|how do|why does", "explained", "the science of", "what happens when"],
+  "audience": "general/curious 18-60",
+  "pacing": { "cutsPerMinute": [8, 14], "takeoverHoldMax": 6, "brollSegmentMax": 6, "thVisibleMin": 0.0 },
+  "hook": { "coldOpenMaxSec": 10, "firstPayoffMaxSec": 30, "device": "counterintuitive claim or vivid question" },
+  "retention": { "openLoops": "promise the mechanism, deliver in layers", "patternInterruptEverySec": 25, "midRollReHook": "the misconception flip", "outro": "one-sentence takeaway + related question" },
+  "sources": { "primary": ["pexels/pixabay", "nasa (space/earth/weather)", "wikimedia commons diagrams", "openverse", "generated diagrams/data-viz"], "dataviz": "count-ups, animated charts, labeled diagrams are first-class citizens" },
+  "sfx": { "character": "clean UI (pops, ticks, whooshes)", "densityPerMinute": [4, 8] },
+  "bgm": "light rhythmic, energy follows section stakes",
+  "typography": "bold sans keywords, animated underlines, stat callouts",
+  "structure": ["question hook", "misconception", "mechanism in layers", "example/story", "implication", "takeaway outro"],
+  "motionGrammar": {
+    "_doc": "2026-07-13 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Still-image beats must declare media.motionTreatment from treatments (storyboard.mjs hard-fails). push/zoom on hasCameraMotion:true clips hard-fails.",
+    "treatments": ["hold", "slow-push", "diagram-build", "detail-push", "punch-in", "crop-reveal", "map-route", "lateral-drift", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "rules": {
+      "verified isolated object or person": "parallax-2.5d for a spatial or hero explanation",
+      "single flattened photo": "layered-blur when the photo must fill frame without a false crop",
+      "document or source proof": "contextual-evidence or crop-reveal with visible provenance",
+      "3-5 distinct examples": "collage-build for comparison or accumulation with synchronized clean SFX",
+      "medical/scientific mechanism": "diagram-build (callouts, highlighted path) — never a plain zoom on a diagram",
+      "still with centered subject": "slow-push (3-6%)",
+      "fast listicle-style transition": "punch-in or hard cut, not cinematic dissolve",
+      "screenshot evidence": "crop-reveal with cursor/underline + source label",
+      "video already containing camera movement": "hold — no additional zoom",
+      "transitions": "hard cuts preferred for pace; no universal visible-transition rule"
+    }
+  }
+}

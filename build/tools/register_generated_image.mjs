@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import sharp from "sharp";
+import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
+import {requireProductionReady} from "./lib/production_ready.mjs";
+
+const ROOT=process.cwd();
+requireProductionReady(ROOT,"full");
+const args=process.argv.slice(2);
+const value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
+const input=path.resolve(ROOT,value("--file"));
+const packetFile=path.resolve(ROOT,value("--packet"));
+if(!value("--file")||!value("--packet")||!fs.existsSync(input)||!fs.existsSync(packetFile)) throw new Error("Usage: npm run image:register -- --file <generated image> --packet <prompt packet>");
+const packet=readJson(packetFile), profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
+if(packet.modelFamily!=="gpt-image-2"||packet.sourceType!=="ai-reconstruction"||!profile.routes[packet.generationRoute]) throw new Error("Only an approved GPT Image 2 route packet can register a documentary reconstruction");
+const metadata=await sharp(input).metadata();
+const width=metadata.width||0,height=metadata.height||0;
+if(!["png","jpeg","webp"].includes(metadata.format)) throw new Error(`Generated master must be a PNG, JPEG, or WebP raster; received ${metadata.format||"unknown"}`);
+if(Math.max(width,height)<profile.target.minimumLongEdge) throw new Error(`Generated master is ${width}x${height}; high-quality 4K policy requires long edge >= ${profile.target.minimumLongEdge}px`);
+if(Math.abs(width/height-16/9)>0.03) throw new Error(`Generated master is ${width}x${height}; expected 16:9 full frame`);
+const outDir=path.join(ROOT,"assets","generated","images");fs.mkdirSync(outDir,{recursive:true});
+const ext=path.extname(input)||`.${metadata.format||"png"}`;
+const dest=path.join(outDir,`${safeName(packet.episode)}_${safeName(packet.beatId)}${ext}`);
+fs.copyFileSync(input,dest);
+const manifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
+const manifest=fs.existsSync(manifestFile)?readJson(manifestFile):{schemaVersion:1,assets:[]};
+const entry={name:packet.manifestName||packet.beatId,episode:packet.episode,beatId:packet.beatId,file:path.relative(ROOT,dest),fileSha256:crypto.createHash("sha256").update(fs.readFileSync(dest)).digest("hex"),engine:"gpt-image-2",modelFamily:"gpt-image-2",provider:profile.routes[packet.generationRoute].provider,generationRoute:packet.generationRoute,quality:packet.quality,prompt:packet.prompt,width,height,sourceType:"ai-reconstruction",promptPacket:path.relative(ROOT,packetFile),promptPacketSha256:crypto.createHash("sha256").update(fs.readFileSync(packetFile)).digest("hex"),promptSha256:crypto.createHash("sha256").update(packet.prompt).digest("hex"),historicalConstraints:packet.historicalConstraints,sourceNotes:packet.sourceNotes,priorMissEvidence:packet.priorMissEvidence,disclosure:profile.disclosure.text,disclosureDuration:"entire beat",status:"intake-pending-schema-v3-registration",registeredAt:timestamp(),registeredBy:process.env.PRODUCTION_AGENT||"unknown"};
+manifest.assets=manifest.assets.filter(asset=>!(asset.episode===entry.episode&&asset.beatId===entry.beatId));manifest.assets.push(entry);writeJson(manifestFile,manifest);
+console.log(`REGISTERED ${path.relative(ROOT,dest)} ${width}x${height}`);
+console.log("BLOCKED FOR USE: run media:generated-register against the schema-v3 plan, add contextual scorecard/evidence, then run image:review in a separate stage.");

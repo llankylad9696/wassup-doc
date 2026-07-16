@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wassup Doc scene graph",
+  "type": "object",
+  "required": ["episode", "skillsInvoked", "scenes"],
+  "properties": {
+    "episode": {"type":"string","pattern":"^DOC[0-9]{3}$"},
+    "skillsInvoked": {"type":"array","minItems":3,"items":{"type":"string"}},
+    "scenes": {
+      "type":"array",
+      "minItems":1,
+      "items": {
+        "type":"object",
+        "required":["id","beatId","start","end","narrativeFunction","informationDensity","audienceCognitiveLoad","allocationMode","narrativeRole","concept","mood","media","motionTreatment","motionRationale","transition","depthLayers","skillsInvoked"],
+        "properties": {
+          "id":{"type":"string"},
+          "beatId":{"type":"string"},
+          "start":{"type":"number","minimum":0},
+          "end":{"type":"number","exclusiveMinimum":0},
+          "narrativeFunction":{"type":"string","enum":["cold-open","hook","evidence","explanation","map","emotional-hold","designed-takeover","transition"]},
+          "informationDensity":{"type":"string","enum":["low","medium","high"]},
+          "audienceCognitiveLoad":{"type":"string","enum":["low","medium","high"]},
+          "allocationMode":{"type":"string","enum":["sourced","generated-fallback","designed-fallback","designed-first"]},
+          "censusAllocationId":{"type":"string"},
+          "narrativeRole":{"type":"string","minLength":12},
+          "concept":{"type":"string","minLength":40},
+          "mood":{"type":"string","minLength":20},
+          "media":{
+            "type":"array",
+            "minItems":1,
+            "items":{
+              "type":"object",
+              "required":["sourceType","role","timelineStart","timelineEnd","visualFunction"],
+              "properties":{
+                "file":{"type":"string"},
+                "sourceType":{"type":"string"},
+                "role":{"type":"string","enum":["primary","overlay"]},
+                "timelineStart":{"type":"number","minimum":0},
+                "timelineEnd":{"type":"number","exclusiveMinimum":0},
+                "sourceIn":{"type":"number","minimum":0},
+                "sourceOut":{"type":"number","exclusiveMinimum":0},
+                "assetName":{"type":"string"},
+                "visualType":{"type":"string"},
+                "visualFunction":{"type":"string","minLength":12},
+                "loop":{"const":false},
+                "designSpec":{"type":"string"},
+                "designRationale":{"type":"string","minLength":30},
+                "mediaType":{"type":"string"},
+                "treatment":{"type":"string","enum":["parallax-2.5d","contextual-evidence","layered-blur","collage-build","document-push","map-route"]},
+                "treatmentRationale":{"type":"string","minLength":24},
+                "treatmentInputs":{"type":"object"},
+                "modelFamily":{"type":"string"},
+                "provider":{"type":"string"},
+                "generationRoute":{"type":"string"},
+                "promptPacket":{"type":"string"}
+              },
+              "allOf":[{
+                "if":{"properties":{"sourceType":{"const":"ai-reconstruction"}}},
+                "then":{
+                  "required":["file","modelFamily","provider","generationRoute","promptPacket","treatment","treatmentRationale"],
+                  "properties":{
+                    "modelFamily":{"const":"gpt-image-2"},
+                    "provider":{"enum":["gpt-image-2-codex","ai33"]},
+                    "generationRoute":{"enum":["codex-in-house","ai33-api"]}
+                  }
+                }
+              }]
+            }
+          },
+          "motionTreatment":{"type":"string"},
+          "motionRationale":{"type":"string","minLength":24},
+          "transition":{"type":"object"},
+          "depthLayers":{"type":"array","minItems":2},
+          "skillsInvoked":{"type":"array","minItems":1,"items":{"type":"string"}},
+          "aiDisclosure":{"type":"string"}
+        }
+      }
+    }
+  }
+}

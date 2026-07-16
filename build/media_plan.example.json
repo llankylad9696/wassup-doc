@@ -1,0 +1,19 @@
+{
+  "episode": "DOC001",
+  "items": [
+    {
+      "name": "doc001_opening_event",
+      "beatId": "b001",
+      "allocationId": "b001-primary-visual",
+      "rung": 1,
+      "outcome": "selected",
+      "queryFamilies": ["exact event name and date", "location event archival film", "principal person event photograph"],
+      "intendedUse": "authentic evidence for the cold open",
+      "mediaType": "video",
+      "capabilities": ["video", "image", "document"],
+      "preferredProviders": ["nara", "loc", "wikimedia", "europeana", "internet-archive"],
+      "fallbackLadder": "identifiableHistoricalEvent",
+      "rights": ["public-domain", "cc0", "cc-by", "cc-by-sa"]
+    }
+  ]
+}

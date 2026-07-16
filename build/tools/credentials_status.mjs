@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+import path from "node:path";
+import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
+import {readJson} from "./lib/files.mjs";
+
+const ROOT=process.cwd();
+const env=loadEnv(ROOT);
+const registry=readJson(path.join(ROOT,"build","config","provider_registry.json"));
+const names=[...new Set(registry.providers.flatMap(provider=>provider.keys||[]).concat([
+  "WIKIMEDIA_CLIENT_ID","WIKIMEDIA_CLIENT_SECRET","WIKIMEDIA_REFRESH_TOKEN","AI33_GPT_IMAGE_MODEL_ID","NARA_API_KEY","TROVE_API_KEY"
+]))].sort();
+const wikiToken = validateWikimediaAccessToken(env);
+for(const name of names) {
+  const pendingProvider=registry.providers.find(provider=>provider.enabled===false&&(provider.keys||[]).includes(name));
+  const state = name === "WIKIMEDIA_ACCESS_TOKEN" && credential(env, name) && !wikiToken.ok
+    ? "INVALID"
+    : credential(env,name) ? "READY  " : name==="AI33_GPT_IMAGE_MODEL_ID" ? "AUTO   " : pendingProvider ? "PENDING" : "MISSING";
+  console.log(`${state} ${name}`);
+}
+if (!wikiToken.ok && credential(env, "WIKIMEDIA_ACCESS_TOKEN")) {
+  console.error(`\nWikimedia token check failed: ${wikiToken.errors.join("; ")}. Run npm run credentials:wikimedia to replace it.`);
+  process.exitCode = 1;
+}
+console.log("\nCredential values live only in Wassup Doc\\.env. This status command never prints them.");

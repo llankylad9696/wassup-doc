@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "acceptedEngines": ["codex-imagegen", "gpt-image-2-codex", "ai33-gpt-image-2"],
+  "engineAccess": {
+    "codex-imagegen": "codex-connected",
+    "gpt-image-2-codex": "codex-connected",
+    "ai33-gpt-image-2": "ai33-proxy"
+  },
+  "minimumLandscapeWidth": 1600,
+  "minimumLandscapeHeight": 900,
+  "minimumPortraitWidth": 900,
+  "minimumPortraitHeight": 1600,
+  "minimumPromptCharacters": 80,
+  "requiredVisualReview": ["clearSubject", "artifactFree", "textReadable", "usableAt1080p"],
+  "policy": "Codex uses its connected image generator without a separate OpenAI API key. Claude may use only the configured AI33 proxy route. A bare or direct OpenAI API engine is not approved. Native 4K is not required. Every generated still must decode cleanly, meet the production visibility floor, carry its exact prompt and hash, and pass an independent artifact/readability review."
+}

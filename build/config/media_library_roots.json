@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "roots": [
+    "assets/vendor",
+    "assets/New folder"
+  ],
+  "excludeDirectoryNames": [
+    "_review",
+    "node_modules",
+    ".git"
+  ],
+  "note": "Only durable, user-owned reusable library roots belong here. Episode downloads and generated episode assets are forbidden."
+}

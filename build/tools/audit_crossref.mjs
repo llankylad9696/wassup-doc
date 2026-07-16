@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// CROSS-REFERENCE GATE (2026-07-13, user-directed, all projects) — catches a defect class
+// nothing else in the pipeline checks: an on-screen STAT NUMBER that doesn't trace back to
+// anything actually said in the episode. A typo'd digit, a copy-paste error from research
+// notes, or a fabricated figure would sail through every existing gate (contrast, layout,
+// spellcheck, timing) since none of them read for FACTUAL correctness — only presence/shape.
+// This compares every ITEMS[].stat.value in build/data.mjs against the union of the episode
+// script (EpXXX_*SCRIPT*.md) and the real transcript (word-level JSON) — if the number doesn't
+// appear in EITHER source, it's flagged. Checking both (not just transcript alone) absorbs the
+// rare case where AssemblyAI itself mistranscribes a spoken digit.
+// Usage: node build/tools/audit_crossref.mjs EPXXX
+import fs from "node:fs";
+import path from "node:path";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("audit_crossref.mjs");
+
+const ROOT = process.cwd();
+const EP = process.argv[2];
+if (!EP) { console.error("usage: audit_crossref.mjs EPXXX"); process.exit(2); }
+
+// Pull every digit run out of a body of text, normalized (strip thousands separators,
+// currency/percent symbols) so "1,600" / "$1,600" / "1600" all compare equal.
+function extractNumbers(text) {
+  const out = new Set();
+  for (const m of String(text).matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+    const n = m[0].replace(/,/g, "");
+    if (n) out.add(n);
+  }
+  return out;
+}
+
+const scriptCandidates = fs.readdirSync(ROOT)
+  .filter(f => new RegExp(`${EP}.*script|script.*${EP}`, "i").test(f) && /\.(md|txt)$/i.test(f));
+let scriptText = "";
+for (const f of scriptCandidates) scriptText += "\n" + fs.readFileSync(path.join(ROOT, f), "utf8");
+if (!scriptCandidates.length) { console.error(`FAIL: no script file found for ${EP} (pattern *${EP}*script*.md) — script provenance is mandatory`); process.exit(2); }
+
+const transcriptPaths = [
+  path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"),
+  path.join(ROOT, "videos", EP, "build", "transcript", "audio.json"),
+];
+const transcriptPath = transcriptPaths.find(p => fs.existsSync(p));
+if (!transcriptPath) { console.error(`FAIL: no transcript found for ${EP} — run npm run transcribe first`); process.exit(2); }
+const transcript = JSON.parse(fs.readFileSync(transcriptPath, "utf8"));
+const transcriptText = (transcript.segments || []).map(s => s.text).join(" ");
+
+const sourceNumbers = new Set([...extractNumbers(scriptText), ...extractNumbers(transcriptText)]);
+
+const dataPath = path.join(ROOT, "build", "data.mjs");
+if (!fs.existsSync(dataPath)) { console.error("FAIL: no build/data.mjs"); process.exit(2); }
+const mod = await import(`file://${dataPath.replace(/\\/g, "/")}?t=${Date.now()}`);
+const { ITEMS = [] } = mod;
+
+console.log(`\n━━━ CROSS-REFERENCE: on-screen stats vs script+transcript (${EP}) ━━━\n`);
+console.log(`source numbers found: ${sourceNumbers.size} (script: ${scriptCandidates.length} file(s), transcript: ${transcript.segments?.length || 0} segments)`);
+
+let fails = 0;
+for (const it of ITEMS) {
+  if (!it.stat || it.stat.value == null) continue;
+  const val = String(it.stat.value);
+  if (!sourceNumbers.has(val)) {
+    fails++;
+    console.error(`✘ UNVERIFIED STAT: ITEMS[${it.n}].stat.value = ${val}${it.stat.suffix || ""} ("${it.stat.label || ""}") — this number does not appear anywhere in the script or the transcript. Either it's a typo, a fabricated/misremembered figure, or genuinely research-only (not spoken) — verify against the source before shipping.`);
+  }
+}
+
+if (fails) {
+  console.error(`\n${fails} stat(s) could not be traced to the script or transcript — fix or explicitly confirm as research-only before render.`);
+  process.exit(1);
+}
+console.log(`\n✔ All ${ITEMS.filter(it => it.stat?.value != null).length} on-screen stat(s) trace to the script or transcript.`);
+process.exit(0);

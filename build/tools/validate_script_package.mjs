@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import {readJson} from "./lib/files.mjs";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+
+const ROOT=process.cwd();verifyGateIntegrity(ROOT);
+const episode=process.argv[2];if(!/^DOC\d{3}$/.test(episode||"")) throw new Error("Usage: npm run script:validate -- DOC001");
+const dir=path.join(ROOT,"scripts",episode);const required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json"];
+const errors=[];for(const name of required) if(!fs.existsSync(path.join(dir,name))) errors.push(`missing scripts/${episode}/${name}`);
+if(errors.length) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${errors.join("\n- ")}`);
+for(const name of required){const text=fs.readFileSync(path.join(dir,name),"utf8");if(/\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<[^>]+>/i.test(text)) errors.push(`${name} contains unresolved placeholder text`)}
+const beats=readJson(path.join(dir,"beats.json")),sources=readJson(path.join(dir,"sources.json")),pronunciations=readJson(path.join(dir,"pronunciations.json"));
+if(!Array.isArray(beats.beats)||!beats.beats.length) errors.push("beats.json requires beats[]");
+if(!Array.isArray(sources.sources)||!sources.sources.length) errors.push("sources.json requires sources[]");
+const sourceIds=new Set((sources.sources||[]).map(source=>source.id));const beatIds=new Set();
+for(const beat of beats.beats||[]){if(!beat.id||beatIds.has(beat.id)) errors.push(`invalid/duplicate beat id ${beat.id}`);beatIds.add(beat.id);if(String(beat.narration||"").length<10) errors.push(`${beat.id}: narration too thin`);if(!Number.isFinite(beat.approxDurationSec)||beat.approxDurationSec<=0) errors.push(`${beat.id}: invalid approxDurationSec`);if(!Array.isArray(beat.visualAnchors)||beat.visualAnchors.length<2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);if(!Array.isArray(beat.queryFamilies)||beat.queryFamilies.length<2) errors.push(`${beat.id}: at least two queryFamilies required`);if(!Array.isArray(beat.sourceIds)||!beat.sourceIds.length) errors.push(`${beat.id}: sourceIds missing`);for(const id of beat.sourceIds||[]) if(!sourceIds.has(id)) errors.push(`${beat.id}: unknown source ${id}`)}
+for(const source of sources.sources||[]){if(!source.id||!source.url||!source.title||!source.accessedAt) errors.push(`source ${source.id||"?"}: requires id,url,title,accessedAt`);if(!/^https?:\/\//i.test(source.url||"")) errors.push(`source ${source.id}: invalid URL`)}
+if(!Array.isArray(pronunciations.entries)) errors.push("pronunciations.json requires entries[] (may be empty)");
+if(errors.length) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${errors.join("\n- ")}`);
+console.log(`SCRIPT PACKAGE PASS: ${beats.beats.length} beats, ${sources.sources.length} sources, placeholder-free.`);

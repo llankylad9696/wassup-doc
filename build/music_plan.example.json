@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "episode": "DOC001",
+  "skillsInvoked": ["media-use", "premium-video-production"],
+  "motifBible": {
+    "primaryMotif": "A restrained three-note low-string question that can resolve upward in the final chapter.",
+    "palette": ["felt piano", "low strings", "muted frame drum", "subtle analog texture"],
+    "forbidden": ["trailer braams", "heroic triumph too early", "busy percussion under dense narration"]
+  },
+  "cues": [
+    {
+      "id": "cold-open-question",
+      "mode": "suno-generated",
+      "beatIds": ["b001", "b002"],
+      "startSec": 0,
+      "endSec": 42,
+      "narrativeFunction": "Open an unresolved historical question without telegraphing the answer.",
+      "emotionalArc": "unease to focused curiosity",
+      "tempoBpm": {"min": 66, "target": 72, "max": 78},
+      "intensity": {"start": 2, "peak": 5, "end": 3},
+      "instrumentation": ["felt piano", "low strings", "subtle archival tape texture"],
+      "motifId": "question-three-note",
+      "continuityGroup": "main-investigation",
+      "transitionIn": "near-silent two-second emergence",
+      "transitionOut": "leave a clean downbeat and two-second tail for the chapter reveal",
+      "narrationDensity": "high",
+      "avoid": ["vocals", "trailer percussion", "melodic busyness", "modern EDM textures"],
+      "reason": "The hook needs tension and forward motion while leaving enough spectral space for fast factual narration.",
+      "mix": {"integratedLufs": -25, "truePeakDbtpMax": -2, "narrationDuckingDb": -9, "fadeInSec": 2, "fadeOutSec": 2}
+    }
+  ]
+}

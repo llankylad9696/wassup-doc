@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+// PIXEL-LEVEL post-render visual QA (production overhaul 2026-07-10). Gate 2D (audit_layout.mjs)
+// checks CSS-DECLARED colors — it assumes the background behind text is what the stylesheet
+// says. That's blind to the actual composited result: a card sitting over a bright B-roll frame,
+// a busted image render, or a wash gradient that didn't apply. This is the gap behind the EP021
+// 14:36 failure — a genuinely illegible frame that shipped past a 10/10 structural-gate pass.
+// Requires each chapter's render.mp4 to already exist — run AFTER render, before final concat.
+// Usage: node build/tools/audit_visual.mjs <chaptersDir>
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("audit_visual.mjs");
+
+let sharp;
+try { sharp = (await import("sharp")).default; }
+catch { console.error("sharp not available — run from project root with devDependencies installed"); process.exit(2); }
+
+const __dir = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dir, "..", "..");
+const argv = process.argv.slice(2);
+const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const chaptersDir = argv.find(a => !a.startsWith("--"));
+if (!chaptersDir) { console.error("usage: audit_visual.mjs <chaptersDir>"); process.exit(2); }
+
+let CONTRAST = { types: {} };
+const contrastPath = path.join(ROOT, "build", "audit_contrast.json");
+if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...JSON.parse(fs.readFileSync(contrastPath, "utf8")) };
+
+function relLuminance(hex) {
+  const n = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255)
+    .map(c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrastRatio(hex1, hex2) {
+  const l1 = relLuminance(hex1), l2 = relLuminance(hex2);
+  const [lighter, darker] = l1 > l2 ? [l1, l2] : [l2, l1];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+// FULL-FRAME COVERAGE (2026-07-14 Codex-incident remediation, Fix 6): the old parser sampled
+// ONLY card-host types with a CONTRAST entry — an unknown full-frame element type was silently
+// SKIPPED, which is exactly the hole the fabricated storyboard plates sailed through. Now every
+// full-frame timed element is enumerated; a type with no contrast entry and no known-chrome
+// classification is a FAIL, not a skip.
+const KNOWN_CHROME_IDS = /^(bg-video|stinger|wash|grain|rail|railfill|railknob)$/;
+const KNOWN_MEDIA_IDS = /^(brvid|tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)/;
+function parseFullFrameUnknowns(html) {
+  const unknowns = [];
+  const elRe = /<(div|img|video)([^>]*class="[^"]*\bclip\b[^"]*"[^>]*data-start="[\d.]+"[^>]*)>/g;
+  let m;
+  while ((m = elRe.exec(html))) {
+    const attrs = m[2];
+    const styleM = attrs.match(/style="([^"]*)"/);
+    const style = styleM ? styleM[1] : "";
+    const fullFrame = (/width:\s*(?:1920px|100%)/.test(style) && /height:\s*(?:1080px|100%)/.test(style))
+      || /inset:\s*0(?:px)?(?:\s|;|$)/.test(style);
+    if (!fullFrame) continue;
+    const id = (attrs.match(/id="([^"]+)"/) || [])[1] || "";
+    if (KNOWN_CHROME_IDS.test(id) || KNOWN_MEDIA_IDS.test(id)) continue; // b-roll media & chrome are covered by layout/near-dupe gates
+    const cls = (attrs.match(/class="([^"]+)"/) || [])[1] || "";
+    const type = (cls.split(/\s+/).find(c => c !== "clip" && c !== "card-host") || id || "unknown").replace(/[\d_]+$/, "");
+    if (!CONTRAST.types[type] && !/card-host/.test(cls)) unknowns.push({ id: id || cls, type });
+  }
+  return unknowns;
+}
+
+function parseChapter(file) {
+  const html = fs.readFileSync(file, "utf8");
+  const cards = [];
+  const hostRe = /<div class="card-host clip"[^>]*data-card-id="([^"]*)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*style="([^"]*)"[^>]*>([\s\S]*?)(?=<div class="card-host|<audio|<\/div>\s*<script|$)/g;
+  let m;
+  while ((m = hostRe.exec(html))) {
+    const style = m[4];
+    const px = (k) => { const mm = style.match(new RegExp(`${k}:(-?[\\d.]+)px`)); return mm ? parseFloat(mm[1]) : 0; };
+    const inner = m[5];
+    const typeM = inner.match(/<div class="card(?: [\w-]+)?"[^>]*>\s*<div class="([a-z][\w-]*)/) ||
+                  inner.match(/<div class="(?!card")([a-z][\w-]*)/);
+    const type = typeM ? typeM[1] : m[1].replace(/[\d_]+$/, "");
+    if (!CONTRAST.types[type]) continue; // only check types we have an expected fg/bg color for
+    let rect = { l: px("left"), t: px("top"), w: px("width"), h: px("height") };
+    // broll-caption's card-host is intentionally full-frame (1920x1080, so the B-roll <video>
+    // underneath it can render) — the ACTUAL visible caption text sits in a small band at
+    // bottom:150px via its own CSS, not tracked by this parser. Sampling the full-frame host
+    // rect measures the whole B-roll frame's average brightness, not the caption text's real
+    // position — override to the known real box instead of a geometrically meaningless result.
+    // the gradient itself fades to fully transparent past 65% width (see gen.mjs .broll-caption) —
+    // sampling out to the full 1800px width catches that see-through zone (raw bright B-roll, no
+    // cream text there either) and skews the average light. Restrict to the solid-backing portion.
+    if (type === "broll-caption") rect = { l: 60, t: 1080 - 150 - 110, w: 1150, h: 110 };
+    if (rect.w < 50 || rect.h < 50) continue;
+    cards.push({ id: m[1], type, start: parseFloat(m[2]), dur: parseFloat(m[3]), ...rect });
+  }
+  return cards;
+}
+
+const chapters = fs.readdirSync(chaptersDir)
+  .filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html")) && fs.existsSync(path.join(chaptersDir, d, "render.mp4")))
+  .map(d => ({ id: d, html: path.join(chaptersDir, d, "index.html"), mp4: path.join(chaptersDir, d, "render.mp4") }));
+if (!chapters.length) { console.error(`no chapters with both index.html + render.mp4 under ${chaptersDir}`); process.exit(2); }
+
+let anyFail = false;
+const results = [];
+for (const ch of chapters) {
+  const cards = parseChapter(ch.html);
+  const fails = [], warns = [];
+  // unknown full-frame timed elements = FAIL (not skip) — skipping unknown types is the hole
+  for (const u of parseFullFrameUnknowns(fs.readFileSync(ch.html, "utf8")))
+    fails.push(`UNKNOWN FULL-FRAME TYPE "${u.type}" (id="${u.id}") — every full-frame timed element must be a classified, contrast-audited type; an unclassifiable one is the fabrication signature (2026-07-14). Add a CONTRAST entry for legitimate new card types.`);
+  for (const c of cards) {
+    const mid = c.start + c.dur / 2;
+    const framePath = path.join(chaptersDir, ch.id, `.qa-frame-${c.id}.png`);
+    try {
+      execFileSync("ffmpeg", ["-y", "-ss", mid.toFixed(2), "-i", ch.mp4, "-frames:v", "1", framePath],
+        { stdio: "pipe" });
+      // Crop to a central inset of the card's rect (avoid edge/border pixels skewing the mean)
+      const l = Math.max(0, c.l + c.w * 0.15), t = Math.max(0, c.t + c.h * 0.15);
+      const w = Math.max(1, Math.round(c.w * 0.7)), h = Math.max(1, Math.round(c.h * 0.7));
+      const { data, info } = await sharp(framePath).extract({ left: Math.round(l), top: Math.round(t), width: w, height: h })
+        .greyscale().raw().toBuffer({ resolveWithObject: true });
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += data[i];
+      const avgLum = sum / data.length / 255; // 0=black, 1=white
+      const bgHexFromLum = `#${Math.round(avgLum * 255).toString(16).padStart(2, "0").repeat(3)}`;
+      const cc = CONTRAST.types[c.type];
+      const ratio = contrastRatio(cc.fg, bgHexFromLum);
+      const threshold = cc.threshold ?? 4.5;
+      if (ratio < threshold) {
+        const msg = `VISUAL CONTRAST ${c.id}(${c.type}) @${mid.toFixed(1)}s: actual rendered background luminance gives ~${ratio.toFixed(2)}:1 vs declared fg ${cc.fg} (< ${threshold}:1 floor) — the composited frame doesn't match what the CSS assumed (image/video/gradient underneath is lighter/darker than expected)`;
+        // broll-caption's real on-screen box position varies by cue (a wide left-aligned banner vs
+        // a narrower centered pill depending on caption length) — our fixed sampling rect can miss
+        // it and average in raw B-roll instead. Manually spot-checked cases confirm the true caption
+        // box is fine; treat as a warning until the sampler tracks the real per-cue box.
+        fails.push(msg);
+      }
+    } catch (e) {
+      fails.push(`could not sample ${c.id} @${mid.toFixed(1)}s: ${e.message.split("\n")[0]}`);
+    } finally {
+      if (fs.existsSync(framePath)) fs.unlinkSync(framePath);
+    }
+  }
+  const status = fails.length ? "FAIL" : "PASS";
+  if (fails.length) anyFail = true;
+  results.push({ chapter: ch.id, status, sampled: cards.length, fails, warns });
+}
+
+for (const r of results) {
+  console.log(`\n${r.status}  ${r.chapter}  sampled=${r.sampled} frame(s)`);
+  for (const f of r.fails) console.log(`   ✗ ${f}`);
+  for (const w of r.warns) console.log(`   ! ${w}`);
+}
+console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.length} chapters pass visual QA`);
+
+// PASS STAMP (2026-07-13, pipeline-contract gap close): PRODUCTION_MASTER §2 step 10 marks
+// this MANDATORY post-render/pre-concat, but nothing previously verified it actually ran before
+// final_concat.sh concatenated chapters — same failure class as the handoff/slice/audit gaps
+// closed earlier this pass. Write a stamp pipeline.contract.mjs's "visualqa" step can check.
+const epMatch = path.resolve(chaptersDir).match(/\b(EP\d{3,4})\b/i) || path.resolve(chaptersDir).match(/\b(Ep\d{3,4})\b/);
+const episode = process.env.EPISODE_ID || (epMatch ? epMatch[1] : null);
+// SEMANTIC FRAME QA COVERAGE (2026-07-14, Fix 5 — MANDATORY): the visualqa stamp may not say
+// PASS unless every beat frame has been extracted, reviewed against its final.json intent, and
+// recorded with a substantive verdict in build/semantic_qa_pass.json (zero FAILs). This is the
+// proxy-resistant half of visual QA: pixels can be legible and still be the WRONG picture.
+let semanticEvidence = null;
+if (!anyFail && episode) {
+  const r = (await import("node:child_process")).spawnSync(process.execPath,
+    [path.join(ROOT, "build", "tools", "audit_semantic_frames.mjs"), episode.toUpperCase(), "--verify"],
+    { stdio: "inherit", cwd: ROOT });
+  if (r.status !== 0) {
+    anyFail = true;
+    console.error("✘ visual QA cannot PASS without complete semantic frame QA coverage (extract: node build/tools/audit_semantic_frames.mjs " + episode.toUpperCase() + "; then review each frame and write build/semantic_qa_pass.json).");
+  } else {
+    const passFile = path.join(ROOT, "build", "semantic_qa_pass.json");
+    const sheetFile = path.join(ROOT, "build", "semantic_qa", episode.toUpperCase(), "review_sheet.json");
+    semanticEvidence = { passFile:path.relative(ROOT,passFile), passSha256:sha256(passFile), reviewSheet:path.relative(ROOT,sheetFile), reviewSheetSha256:sha256(sheetFile) };
+  }
+}
+if (episode) {
+  const renderHashes = chapters.map(ch => ({ chapter:ch.id, file:path.relative(ROOT,ch.mp4), sha256:sha256(ch.mp4) }));
+  fs.writeFileSync(
+    path.join(ROOT, "build", "visual_qa_pass.json"),
+    JSON.stringify({ schemaVersion:2, episode, status: anyFail ? "FAIL" : "PASS", at: new Date().toISOString(), semanticEvidence, renderHashes, results: results.map(r => ({ chapter: r.chapter, status: r.status })) }, null, 2)
+  );
+} else {
+  console.error("⚠ could not resolve episode ID from chaptersDir — visual_qa_pass.json not stamped (pipeline-contract 'visualqa' check will fail closed).");
+}
+process.exit(anyFail ? 1 : 0);

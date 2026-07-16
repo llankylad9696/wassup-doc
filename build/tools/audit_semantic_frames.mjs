@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// SEMANTIC FRAME QA (2026-07-14, Codex-incident remediation, Fix 5 — architecture doc step 3,
+// now MANDATORY). Every pre-existing gate checks a proxy (file exists, contrast ratio, class
+// name); none asks "does the frame the viewer sees MATCH the beat's stated intent?" — which is
+// exactly how 251 metadata plates shipped through a 10/10 gate pass. This tool has two halves:
+//   HARD-CODE HALF (this file): extracts one real rendered frame at each beat window's midpoint
+//     (ffmpeg, from the chapter render.mp4) into build/semantic_qa/<EP>/ and writes
+//     review_sheet.json mapping frame → beat intent (viewer_takeaway / must_show / avoid /
+//     visual_intent from final.json). `--verify` then refuses unless build/semantic_qa_pass.json
+//     exists, covers ALL beats, contains zero FAILs, and every verdict carries a substantive note.
+//   AGENT-JUDGMENT HALF (not this file): the verifying agent LOOKS at each frame, judges it
+//     against the recorded intent, and writes semantic_qa_pass.json entries
+//     {beat, frame, verdict: "PASS"|"FAIL", note}. The judgment cannot be automated honestly on
+//     this hardware — but coverage can be enforced: NO COVERAGE, NO CONCAT (visualqa stamp and
+//     pipeline.contract's visualqa step both require --verify to pass).
+// Usage:
+//   node build/tools/audit_semantic_frames.mjs <EPxxx>            # extract frames + sheet
+//   node build/tools/audit_semantic_frames.mjs <EPxxx> --verify   # enforce coverage/verdicts
+import fs from "node:fs";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("audit_semantic_frames.mjs");
+import path from "node:path";
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+
+const ROOT = process.cwd();
+const argv = process.argv.slice(2);
+const EP = (argv.find(a => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "").toUpperCase();
+if (!EP) { console.error("usage: audit_semantic_frames.mjs <EPxxx> [--verify]"); process.exit(2); }
+const QA_DIR = path.join(ROOT, "build", "semantic_qa", EP);
+const SHEET = path.join(QA_DIR, "review_sheet.json");
+const PASS = path.join(ROOT, "build", "semantic_qa_pass.json");
+
+const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
+  "looks good", "correct", "valid", "done", "fits", "works", "matches", "matches intent", "pass"]);
+const hasSubstance = (s, minLen = 25) => typeof s === "string" && s.trim().length >= minLen && !GENERIC_FILLER.has(s.trim().toLowerCase());
+const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+const finalP = path.join(ROOT, "build", "storyboard", "final.json");
+if (!fs.existsSync(finalP)) { console.error("no build/storyboard/final.json — semantic QA needs the locked plan"); process.exit(1); }
+const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
+const beats = finalDoc.beats || [];
+
+if (argv.includes("--verify")) {
+  if (!fs.existsSync(SHEET)) { console.error(`✘ SEMANTIC QA: no ${path.relative(ROOT, SHEET)} — run audit_semantic_frames.mjs ${EP} first (extract frames), then review them`); process.exit(1); }
+  if (!fs.existsSync(PASS)) { console.error(`✘ SEMANTIC QA: no build/semantic_qa_pass.json — the verifying agent must review EVERY extracted frame against its beat intent and record {beat, frame, verdict, note}. No coverage, no concat.`); process.exit(1); }
+  let sheet, pass;
+  try { sheet = JSON.parse(fs.readFileSync(SHEET, "utf8")); pass = JSON.parse(fs.readFileSync(PASS, "utf8")); }
+  catch { console.error("✘ SEMANTIC QA: review_sheet.json / semantic_qa_pass.json unreadable"); process.exit(1); }
+  if (pass.episode !== EP) { console.error(`✘ SEMANTIC QA: semantic_qa_pass.json is for "${pass.episode}", current episode is ${EP}`); process.exit(1); }
+  const verdicts = Array.isArray(pass.verdicts) ? pass.verdicts : [];
+  const byBeat = new Map(verdicts.map(v => [v.beat, v]));
+  const errs = [];
+  if (sheet.episode !== EP) errs.push(`review sheet belongs to ${sheet.episode || "unknown"}, not ${EP}`);
+  if (pass.reviewSheetSha256 !== sha256(SHEET)) errs.push("semantic pass is not bound to the exact current review_sheet.json hash");
+  if (verdicts.length !== (sheet.frames || []).length || byBeat.size !== verdicts.length) errs.push("verdict list must contain exactly one unique entry for every review-sheet frame");
+  for (const [relative, expected] of Object.entries(sheet.sourceHashes || {})) {
+    const file = path.join(ROOT, relative);
+    if (!fs.existsSync(file) || sha256(file) !== expected) errs.push(`source changed after frame extraction: ${relative}`);
+  }
+  for (const row of sheet.frames || []) {
+    const v = byBeat.get(row.beat);
+    const frameFile = path.join(ROOT, row.frame);
+    if (!fs.existsSync(frameFile) || sha256(frameFile) !== row.frameSha256) errs.push(`beat ${row.beat}: extracted frame is missing or changed after review-sheet creation`);
+    if (!v) { errs.push(`beat ${row.beat}: NO verdict recorded — every extracted frame must be reviewed`); continue; }
+    if (v.frame !== row.frame || v.frameSha256 !== row.frameSha256) errs.push(`beat ${row.beat}: verdict is not bound to the exact reviewed frame path/hash`);
+    if (v.verdict !== "PASS" && v.verdict !== "FAIL") errs.push(`beat ${row.beat}: verdict "${v.verdict}" invalid`);
+    if (v.verdict === "FAIL") errs.push(`beat ${row.beat}: verdict FAIL — "${v.note || ""}" (fix the visual, re-render, re-review)`);
+    if (!hasSubstance(v.note)) errs.push(`beat ${row.beat}: verdict note missing/too thin ("${v.note || ""}") — say WHAT is on the frame and WHY it satisfies viewer_takeaway/must_show/avoid, >=25 chars of real observation`);
+  }
+  // freshness: verdicts must postdate the frames they judge
+  if (fs.existsSync(PASS) && fs.existsSync(SHEET) && fs.statSync(PASS).mtimeMs < fs.statSync(SHEET).mtimeMs)
+    errs.push("semantic_qa_pass.json is OLDER than review_sheet.json — frames were re-extracted after the review; re-review the current frames");
+  if (errs.length) { for (const e of errs) console.error("  ✘ SEMANTIC QA: " + e); console.error(`\n✘ semantic QA verification failed (${errs.length})`); process.exit(1); }
+  console.log(`✓ semantic QA: ${sheet.frames.length} beat frames all reviewed, zero FAILs, substantive notes`);
+  process.exit(0);
+}
+
+// ---------- extraction ----------
+const dataP = path.join(ROOT, "build", "data.mjs");
+const dataSrc = fs.existsSync(dataP) ? fs.readFileSync(dataP, "utf8") : "";
+const chapters = [...dataSrc.matchAll(/id:\s*"(ch[^"]+)",\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
+  .map(m => ({ id: m[1], start: +m[2], end: +m[3] }));
+const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
+  .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
+if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
+
+// word-level transcript for non-item beat anchoring
+const trP = path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json");
+let words = [];
+if (fs.existsSync(trP)) {
+  try {
+    const tr = JSON.parse(fs.readFileSync(trP, "utf8"));
+    for (const seg of tr.segments || []) for (const w of seg.words || []) words.push({ t: (w.start ?? w.t ?? 0) / (w.start > 10000 ? 1000 : 1), w: String(w.text ?? w.word ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
+  } catch {}
+}
+const findCueStart = (cue) => {
+  const target = String(cue || "").toLowerCase().split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean).slice(0, 5);
+  if (target.length < 3 || !words.length) return null;
+  for (let i = 0; i + target.length <= words.length; i++) {
+    let ok = true;
+    for (let k = 0; k < target.length; k++) if (words[i + k].w !== target[k]) { ok = false; break; }
+    if (ok) return words[i].t;
+  }
+  return null;
+};
+
+// derive [start,end] windows for every beat
+const windows = [];
+for (let i = 0; i < beats.length; i++) {
+  const b = beats[i];
+  const itemM = (b.id || "").match(/^item(\d+)_/);
+  let start = null, end = null;
+  if (itemM) {
+    const it = items.find(x => x.n === +itemM[1]);
+    if (it) { start = it.announce; end = it.end; }
+  }
+  if (start == null) start = findCueStart(b.cue);
+  if (start != null && end == null) {
+    let next = null;
+    for (let j = i + 1; j < beats.length && next == null; j++) {
+      const nm = (beats[j].id || "").match(/^item(\d+)_/);
+      next = nm ? (items.find(x => x.n === +nm[1])?.announce ?? null) : findCueStart(beats[j].cue);
+    }
+    end = next != null && next > start ? next : start + 10;
+  }
+  windows.push({ beat: b.id || `beat${i}`, start, end,
+    intent: { viewer_takeaway: b.viewer_takeaway, must_show: b.must_show, avoid: b.avoid, visual_intent: b.visual_intent } });
+}
+const unresolved = windows.filter(w => w.start == null);
+if (unresolved.length) {
+  console.error(`✘ SEMANTIC QA: cannot derive a time window for ${unresolved.length} beat(s): ${unresolved.map(w => w.beat).join(", ")} — cue not found in transcript. Fix the cue anchoring; coverage must be 100% (fail-closed).`);
+  process.exit(1);
+}
+
+fs.mkdirSync(QA_DIR, { recursive: true });
+const frames = [];
+let fails = 0;
+for (const w of windows) {
+  const mid = (w.start + w.end) / 2;
+  const ch = chapters.find(c => mid >= c.start && mid < c.end) || chapters[chapters.length - 1];
+  const mp4 = path.join(ROOT, "videos", EP, "chapters", ch.id, "render.mp4");
+  const framePath = path.join(QA_DIR, `${w.beat}.png`);
+  if (!fs.existsSync(mp4)) { console.error(`✘ SEMANTIC QA: ${ch.id}/render.mp4 missing — render before semantic QA`); fails++; continue; }
+  try {
+    execFileSync("ffmpeg", ["-y", "-ss", (mid - ch.start).toFixed(2), "-i", mp4, "-frames:v", "1", framePath], { stdio: "pipe", shell: false });
+    frames.push({ beat: w.beat, frame: path.relative(ROOT, framePath), frameSha256: sha256(framePath), window: [w.start, w.end], midpoint: mid, chapter: ch.id, intent: w.intent });
+    console.log(`  frame ${w.beat} @${mid.toFixed(1)}s (${ch.id})`);
+  } catch (e) { console.error(`✘ SEMANTIC QA: frame extract failed for ${w.beat}: ${e.message.split("\n")[0]}`); fails++; }
+}
+if (fails) { console.error(`\n✘ ${fails} frame(s) could not be extracted — coverage must be 100%`); process.exit(1); }
+const sourceHashes = {};
+for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json")]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
+fs.writeFileSync(SHEET, JSON.stringify({ schemaVersion: 2, episode: EP, generatedAt: new Date().toISOString(), sourceHashes, frames }, null, 2));
+console.log(`\n✓ ${frames.length} beat frames → ${path.relative(ROOT, QA_DIR)}; review sheet written.`);
+console.log(`NEXT (agent-judgment half): view EACH frame against its intent and write build/semantic_qa_pass.json:`);
+console.log(`  { "episode": "${EP}", "at": "<iso>", "reviewSheetSha256": "${sha256(SHEET)}", "verdicts": [{ "beat": "...", "frame": "<exact row.frame>", "frameSha256": "<exact row.frameSha256>", "verdict": "PASS"|"FAIL", "note": "<what is actually on the frame and why it satisfies/violates the intent>" }] }`);
+console.log(`then: node build/tools/audit_semantic_frames.mjs ${EP} --verify`);

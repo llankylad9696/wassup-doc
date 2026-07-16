@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "profile": "documentary-evidence-first",
+  "requiredSearchRoles": ["literal-subject", "named-entity", "date-era", "location", "primary-source-artifact", "archival-audiovisual", "contextual-substitute"],
+  "minimumQueriesPerRole": 2,
+  "historicalProviderPriority": ["nara", "loc", "wikimedia", "europeana", "dpla", "smithsonian", "internet-archive", "trove"],
+  "evidencePreference": ["primary-source-film", "primary-source-photograph", "government-record", "newspaper-or-periodical", "map", "document-or-letter", "museum-object", "licensed-contextual-media"],
+  "connectiveFallbackOrder": ["open-media-api", "stock-api", "designed-scene", "generated-last"],
+  "requiredSelectionEvidence": ["recordUrl", "title", "creator", "date", "rightsEvidence", "factSupported", "storyFunction"],
+  "generatedReconstructionDisclosure": "Recreated with AI",
+  "policy": "Documentary beats search named facts across subject, entities, date or era, location, primary-source artifacts, archival audiovisual records, and truthful contextual substitutes. Every applicable archival provider is attempted before open media, stock, designed scenes, or generated reconstruction. Articles and newspapers are evidence sources only when citation, date, rights, and media provenance are retained."
+}

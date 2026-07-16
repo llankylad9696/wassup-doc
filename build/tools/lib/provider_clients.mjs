@@ -1,0 +1,380 @@
+import {asUrl, requestJson} from "./http.mjs";
+import {credential} from "./env.mjs";
+import {normalizeLicense} from "./review.mjs";
+
+const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const first = value => Array.isArray(value) ? value[0] : value;
+
+function urlsIn(value, output = []) {
+  if (typeof value === "string" && /^https?:\/\//i.test(value)) output.push(value);
+  else if (Array.isArray(value)) for (const item of value) urlsIn(item, output);
+  else if (value && typeof value === "object") for (const item of Object.values(value)) urlsIn(item, output);
+  return output;
+}
+
+function candidate(provider, query, data) {
+  const rawRights = String(data.rawRights || data.license || "");
+  return {
+    id: `${provider}:${data.providerId}`,
+    provider,
+    providerId: String(data.providerId),
+    query,
+    title: stripHtml(data.title) || "Untitled",
+    description: stripHtml(data.description),
+    mediaType: data.mediaType || "image",
+    previewUrl: data.previewUrl || data.downloadUrl,
+    downloadUrl: data.downloadUrl || "",
+    recordUrl: data.recordUrl || "",
+    creator: stripHtml(data.creator) || "Unknown",
+    date: stripHtml(data.date),
+    width: Number(data.width || 0) || null,
+    height: Number(data.height || 0) || null,
+    duration: Number(data.duration || 0) || null,
+    rawRights,
+    license: data.license || normalizeLicense(rawRights),
+    rightsStatus: data.rightsStatus || (normalizeLicense(rawRights) === "review-required" ? "review-required" : "machine-recognized"),
+    attribution: stripHtml(data.attribution),
+    downloadLocation: data.downloadLocation || "",
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown"} = {}) {
+  return {candidates, totalAvailable:Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape};
+}
+
+async function wikimedia(query, {limit, mediaType, env}) {
+  const ua = credential(env, "DOCUMENTARY_USER_AGENT");
+  const token = credential(env, "WIKIMEDIA_ACCESS_TOKEN");
+  if (!ua) throw new Error("DOCUMENTARY_USER_AGENT is required by Wikimedia policy");
+  if (!token) throw new Error("WIKIMEDIA_ACCESS_TOKEN is required by the project OAuth policy");
+  const headers = {"user-agent": ua, "api-user-agent": ua, "authorization":`Bearer ${token}`};
+  const titles = [];
+  let continuation = null, totalAvailable = 0;
+  do {
+    const search = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
+      action:"query", list:"search", srnamespace:6, srsearch:query, srlimit:Math.min(limit - titles.length, 50), sroffset:continuation, format:"json", origin:"*"
+    }), {headers});
+    totalAvailable = Number(search.query?.searchinfo?.totalhits || totalAvailable);
+    titles.push(...(search.query?.search || []).map(item => item.title));
+    continuation = search.continue?.sroffset ?? null;
+  } while (continuation != null && titles.length < limit);
+  if (!titles.length) return providerResult([], {totalAvailable,responseShape:"query.search + query.searchinfo.totalhits + continue.sroffset"});
+  const info = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
+    action:"query", prop:"imageinfo", titles:titles.join("|"), iiprop:"url|size|mime|extmetadata", iiurlwidth:960, format:"json", origin:"*"
+  }), {headers});
+  const candidates = Object.values(info.query?.pages || {}).flatMap(page => {
+    const ii = page.imageinfo?.[0];
+    if (!ii?.url) return [];
+    const kind = String(ii.mime || "").startsWith("video/") ? "video" : "image";
+    if (mediaType === "video" && kind !== "video") return [];
+    const meta = ii.extmetadata || {};
+    const rights = [meta.LicenseShortName?.value, meta.UsageTerms?.value, meta.Copyrighted?.value].filter(Boolean).join(" | ");
+    return [candidate("wikimedia", query, {
+      providerId: page.pageid, title: page.title.replace(/^File:/, ""), description: meta.ImageDescription?.value,
+      mediaType: kind, previewUrl: ii.thumburl || ii.url, downloadUrl: ii.url, recordUrl: ii.descriptionurl,
+      creator: meta.Artist?.value || meta.Credit?.value, date: meta.DateTimeOriginal?.value || meta.DateTime?.value,
+      width: ii.width, height: ii.height, rawRights: rights, attribution: meta.AttributionRequired?.value
+    })];
+  });
+  return providerResult(candidates,{totalAvailable,next:continuation,responseShape:"query.pages[].imageinfo[]"});
+}
+
+async function loc(query, {limit, mediaType}) {
+  const segment = mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos";
+  const data = await requestJson(asUrl(`https://www.loc.gov/${segment}/`, {q:query, fo:"json", c:Math.min(limit, 25)}), {headers:{"accept":"application/json"}}, 75000);
+  const searchItems = (data.results || []).slice(0, Math.min(limit, 25));
+  const resolved = await Promise.allSettled(searchItems.map(async item => {
+    const itemUrl = item.id || item.url;
+    if (!itemUrl || !/^https:\/\/www\.loc\.gov\//i.test(itemUrl)) return {search:item,detail:item};
+    const detail = await requestJson(asUrl(itemUrl, {fo:"json", at:"item,resources"}), {headers:{accept:"application/json"}}, 75000);
+    return {search:item,detail};
+  }));
+  if (searchItems.length && resolved.every(result => result.status === "rejected")) throw new Error("Library of Congress item-resource resolution failed for every search result");
+  const candidates = resolved.flatMap(result => {
+    if (result.status !== "fulfilled") return [];
+    const item = result.value.search;
+    const detail = result.value.detail;
+    const allUrls = urlsIn(detail.resources || item.resources || []);
+    const downloadable = allUrls.find(url => mediaType === "video" ? /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url) : mediaType === "audio" ? /\.(mp3|wav|ogg|m4a|flac)(\?|$)/i.test(url) : mediaType === "document" ? /\.(pdf|jpe?g|png|tiff?|gif)(\?|$)/i.test(url) : /\.(jpe?g|png|tiff?|gif)(\?|$)/i.test(url));
+    const preview = (item.image_url || []).slice(-1)[0] || allUrls.find(url => /\.(jpe?g|png|gif)(\?|$)/i.test(url));
+    if (!preview && !downloadable) return [];
+    const rights = [first(detail.rights), first(detail.item?.rights), first(detail.item?.rights_advisory), first(item.rights), first(item.item?.rights)].filter(Boolean).join(" | ");
+    return [candidate("loc", query, {
+      providerId:item.id || item.url, title:detail.title || item.title, description:first(detail.description) || first(item.description), mediaType,
+      previewUrl:preview || downloadable, downloadUrl:downloadable || preview, recordUrl:item.id || item.url,
+      creator:first(detail.contributor) || first(detail.item?.contributors) || first(item.contributor), date:first(detail.date) || first(item.date), rawRights:rights,
+      rightsStatus:"review-required"
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.pagination?.total ?? candidates.length,next:data.pagination?.next || null,responseShape:"search results[] + pagination; per-item resources[]"});
+}
+
+async function europeana(query, {limit, mediaType, env}) {
+  const key = credential(env, "EUROPEANA_API_KEY");
+  if (!key) throw new Error("EUROPEANA_API_KEY missing");
+  const data = await requestJson(asUrl("https://api.europeana.eu/record/v2/search.json", {
+    query, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
+  }), {headers:{"X-Api-Key":key,"accept":"application/json"}});
+  if (data.success === false) throw new Error(`Europeana API error: ${data.error || "success=false"}`);
+  const candidates = (data.items || []).flatMap(item => {
+    const shown = first(item.edmIsShownBy);
+    const preview = first(item.edmPreview) || shown;
+    if (!shown && !preview) return [];
+    const type = String(item.type || "IMAGE").toLowerCase();
+    const kind = type.includes("video") ? "video" : type.includes("sound") ? "audio" : "image";
+    if (mediaType === "video" && kind !== "video") return [];
+    const rights = first(item.rights) || "";
+    return [candidate("europeana", query, {
+      providerId:item.id, title:first(item.title), description:first(item.dcDescription), mediaType:kind,
+      previewUrl:preview, downloadUrl:shown || preview, recordUrl:first(item.edmIsShownAt) || `https://www.europeana.eu/item${item.id}`,
+      creator:first(item.dcCreator), date:first(item.year), rawRights:rights
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.totalResults ?? candidates.length,next:data.nextCursor || null,responseShape:"items[] + totalResults + nextCursor"});
+}
+
+async function smithsonian(query, {limit, env}) {
+  const key = credential(env, "DATA_GOV_API_KEY");
+  if (!key) throw new Error("DATA_GOV_API_KEY missing");
+  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:query, rows:Math.min(limit, 100), api_key:key}));
+  const candidates = (data.response?.rows || []).flatMap(row => {
+    const content = row.content || {};
+    const media = content.descriptiveNonRepeating?.online_media?.media || [];
+    const openMedia = media.find(item => item.content && !/restricted/i.test(`${item.usage || ""} ${item.rights || ""}`));
+    if (!openMedia) return [];
+    const freetext = content.freetext || {};
+    const indexed = content.indexedStructured || {};
+    const rights = `${openMedia.usage || ""} ${openMedia.rights || ""} ${content.descriptiveNonRepeating?.metadata_usage?.access || ""}`.trim();
+    const isCc0 = /\bcc0\b|creative commons zero/i.test(rights);
+    return [candidate("smithsonian", query, {
+      providerId:row.id, title:row.title, description:first(freetext.notes)?.content, mediaType:"image",
+      previewUrl:openMedia.thumbnail || openMedia.content, downloadUrl:openMedia.content,
+      recordUrl:content.descriptiveNonRepeating?.record_link || `https://www.si.edu/object/${row.url || row.id}`,
+      creator:first(freetext.name)?.content, date:first(indexed.date), rawRights:rights,
+      license:isCc0 ? "cc0" : "review-required", rightsStatus:isCc0 ? "machine-recognized" : "review-required"
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.response?.rowCount ?? candidates.length,responseShape:"response.rows[] + response.rowCount"});
+}
+
+async function internetArchive(query, {limit, mediaType}) {
+  const search = await requestJson(asUrl("https://archive.org/advancedsearch.php", {
+    q:`(${query})`, "fl[]":["identifier","title","licenseurl","collection","year"], rows:Math.min(limit, 12), output:"json"
+  }));
+  const output = [];
+  for (const doc of (search.response?.docs || []).slice(0, 8)) {
+    const meta = await requestJson(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
+    const files = meta.files || [];
+    const selected = files.find(file => mediaType === "video" ? /MPEG4|h\.264|mp4/i.test(`${file.format || ""} ${file.name || ""}`) : ["audio","sfx","ambience","foley"].includes(mediaType) ? /VBR MP3|WAVE|Ogg|FLAC/i.test(`${file.format || ""} ${file.name || ""}`) : mediaType === "document" ? /PDF|JPEG|PNG|TIFF/i.test(`${file.format || ""} ${file.name || ""}`) : /JPEG|PNG|TIFF/i.test(`${file.format || ""} ${file.name || ""}`));
+    const thumb = files.find(file => /Thumbnail/i.test(file.format || "") || /__ia_thumb\.jpg$/i.test(file.name || ""));
+    if (!selected) continue;
+    const collection = Array.isArray(meta.metadata?.collection) ? meta.metadata.collection.join(" ") : meta.metadata?.collection || "";
+    const rights = meta.metadata?.licenseurl || doc.licenseurl || collection;
+    const normalizedMediaType = ["audio","sfx","ambience","foley"].includes(mediaType) ? "audio" : mediaType;
+    output.push(candidate("internet-archive", query, {
+      providerId:doc.identifier, title:meta.metadata?.title || doc.title, description:meta.metadata?.description,
+      mediaType:normalizedMediaType, previewUrl:thumb ? `https://archive.org/download/${doc.identifier}/${encodeURIComponent(thumb.name)}` : `https://archive.org/services/img/${doc.identifier}`,
+      downloadUrl:`https://archive.org/download/${doc.identifier}/${encodeURIComponent(selected.name)}`,
+      recordUrl:`https://archive.org/details/${doc.identifier}`, creator:meta.metadata?.creator, date:meta.metadata?.date || doc.year,
+      width:selected.width, height:selected.height, duration:selected.length, rawRights:rights,
+      license:/prelinger|opensource_movies|publicdomain/i.test(collection) ? "public-domain" : normalizeLicense(rights)
+    }));
+  }
+  return providerResult(output,{totalAvailable:search.response?.numFound ?? output.length,responseShape:"response.docs[] + response.numFound; per-item metadata.files[]"});
+}
+
+async function openverse(query, {limit, mediaType}) {
+  if (mediaType === "video") return providerResult([],{totalAvailable:0,responseShape:"provider has no video search route"});
+  const audio = ["audio","sfx","ambience","foley"].includes(mediaType);
+  const route = audio ? "audio" : "images";
+  const data = await requestJson(asUrl(`https://api.openverse.org/v1/${route}/`, {q:query, license:"by,by-sa,cc0,pdm", page_size:Math.min(limit, 20)}));
+  const candidates = (data.results || []).flatMap(item => {
+    const downloadUrl = item.url || item.original_url;
+    if (!downloadUrl) return [];
+    return [candidate("openverse", query, {
+      providerId:item.id, title:item.title, mediaType:audio ? "audio" : "image",
+      previewUrl:item.thumbnail || downloadUrl, downloadUrl, recordUrl:item.foreign_landing_url,
+      creator:item.creator, width:item.width, height:item.height, duration:item.duration,
+      rawRights:`${item.license || ""} ${item.license_version || ""}`, attribution:item.attribution
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.result_count ?? candidates.length,next:data.next || null,responseShape:"results[] + result_count + next"});
+}
+
+async function nara(query, {limit, mediaType, env}) {
+  const key = credential(env, "NARA_API_KEY");
+  if (!key) throw new Error("NARA_API_KEY missing");
+  const material={video:"Moving Images",audio:"Sound Recordings",map:"Maps and Charts",document:"Textual Records",image:"Photographs and other Graphic Materials"}[mediaType];
+  const data = await requestJson(asUrl("https://catalog.archives.gov/api/v2/records/search", {q:query, availableOnline:"true", typeOfMaterials:material, limit:Math.min(limit, 100)}), {headers:{"x-api-key":key,"Content-Type":"application/json",accept:"application/json"}});
+  const hits = data.body?.hits?.hits || data.hits?.hits || [];
+  const candidates = hits.flatMap(hit => {
+    const source = hit._source || hit, record = source.record || source;
+    const digital = urlsIn(record.digitalObjects || record.objects || []);
+    const direct = digital.find(url => mediaType === "video" ? /\.(mp4|mov)(\?|$)/i.test(url) : /\.(jpe?g|png|tiff?)(\?|$)/i.test(url));
+    if (!direct) return [];
+    return [candidate("nara", query, {
+      providerId:record.naId || hit._id, title:record.title, description:record.scopeAndContentNote,
+      mediaType, previewUrl:direct, downloadUrl:direct, recordUrl:`https://catalog.archives.gov/id/${record.naId || hit._id}`,
+      creator:record.creatingOrganizationName || record.dataControlGroup?.groupName || record.ancestors?.at(-1)?.title,
+      date:record.productionDates?.[0]?.logicalDate || record.productionDates?.[0]?.year || record.productionDateArray?.proposableQualifiableDate,
+      rawRights:"U.S. National Archives record; rights/restrictions must be verified on item page", rightsStatus:"review-required",
+      attribution:"This product uses the National Archives Catalog API but is not endorsed or certified by the National Archives and Records Administration."
+    })];
+  });
+  const total = data.body?.hits?.total?.value ?? data.body?.hits?.total ?? data.hits?.total?.value ?? data.hits?.total ?? candidates.length;
+  return providerResult(candidates,{totalAvailable:total,next:total>Math.min(limit,100)?Math.min(limit,100):null,responseShape:"body.hits.hits[]|hits.hits[] + hits.total"});
+}
+
+async function dpla(query, {limit, env}) {
+  const key = credential(env, "DPLA_API_KEY");
+  if (!key) throw new Error("DPLA_API_KEY missing");
+  const data = await requestJson(asUrl("https://api.dp.la/v2/items", {q:query, page_size:Math.min(limit, 100), api_key:key}));
+  const candidates = (data.docs || []).flatMap(item => {
+    const source = item.sourceResource || {};
+    const preview = item.object || first(item.hasView)?.object;
+    const shown = first(item.hasView)?.isShownBy || preview;
+    if (!shown) return [];
+    return [candidate("dpla", query, {
+      providerId:item.id, title:first(source.title), description:first(source.description), mediaType:"image",
+      previewUrl:preview || shown, downloadUrl:shown, recordUrl:item.isShownAt,
+      creator:first(source.creator), date:first(source.date)?.displayDate || first(source.date)?.begin,
+      rawRights:item.rights || source.rights || "", rightsStatus:"review-required"
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,responseShape:"docs[] + count/start/limit"});
+}
+
+async function trove(query,{limit,mediaType,env}){
+  const key=credential(env,"TROVE_API_KEY");if(!key)throw new Error("TROVE_API_KEY missing");
+  const category=mediaType==="image"||mediaType==="map"?"image":mediaType==="audio"?"music":mediaType==="document"?"diary":"all";
+  const data=await requestJson(asUrl("https://api.trove.nla.gov.au/v3/result",{key,category,q:query,n:Math.min(limit,100),s:"*",sortBy:"relevance",reclevel:"full",include:"all",encoding:"json"}));
+  if(!Array.isArray(data.category))throw new Error("Trove v3 response is missing category[]");
+  const groups=data.category.map(entry=>entry.records||{}),records=groups.flatMap(group=>[...(group.work||[]),...(group.article||[]),...(group.record||[])]),wanted=mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i:mediaType==="audio"?/\.(?:mp3|wav|ogg|flac|m4a)(?:\?|$)/i:/\.(?:jpe?g|png|webp|tiff?|pdf)(?:\?|$)/i;
+  const candidates=records.flatMap(record=>{const direct=urlsIn(record).find(url=>wanted.test(url));if(!direct)return[];const id=record.id||record.identifier||record.url;return[candidate("trove",query,{providerId:id,title:record.heading||record.title||record.name,description:record.snippet||record.description,mediaType:mediaType==="map"||mediaType==="document"?"image":mediaType,previewUrl:direct,downloadUrl:direct,recordUrl:record.troveUrl||record.url||`https://trove.nla.gov.au/work/${id}`,creator:first(record.contributor)||first(record.creator),date:record.issued||record.date,rawRights:String(record.rights||record.license||"Trove partner record; per-item rights review required"),rightsStatus:"review-required"})]});
+  const total=groups.reduce((sum,group)=>sum+Number(group.total||0),0),next=groups.map(group=>group.nextStart).find(Boolean)||null;
+  return providerResult(candidates,{totalAvailable:total||records.length,next,responseShape:"category[].records.{work|article|record}[] + total + nextStart"});
+}
+
+async function pexels(query, {limit, mediaType, env}) {
+  const key = credential(env, "PEXELS_API_KEY");
+  if (!key) throw new Error("PEXELS_API_KEY missing");
+  const video = mediaType === "video";
+  const data = await requestJson(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {query, per_page:Math.min(limit, 80)}), {headers:{authorization:key}});
+  const candidates = (video ? data.videos || [] : data.photos || []).flatMap(item => {
+    const file = video ? [...(item.video_files || [])].sort((a,b)=>(b.width||0)-(a.width||0))[0] : null;
+    const downloadUrl = video ? file?.link : item.src?.original;
+    if (!downloadUrl) return [];
+    return [candidate("pexels", query, {
+      providerId:item.id, title:`Pexels ${video ? "video" : "photo"} ${item.id}`, mediaType:video ? "video" : "image",
+      previewUrl:video ? item.image : item.src?.large, downloadUrl, recordUrl:item.url,
+      creator:item.user?.name || item.photographer, width:file?.width || item.width, height:file?.height || item.height,
+      duration:item.duration, rawRights:"Pexels License", license:"pexels-license"
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.total_results ?? candidates.length,next:data.next_page || null,responseShape:`${video ? "videos" : "photos"}[] + total_results + next_page`});
+}
+
+async function pixabay(query, {limit, mediaType, env}) {
+  const key = credential(env, "PIXABAY_API_KEY");
+  if (!key) throw new Error("PIXABAY_API_KEY missing");
+  const video = mediaType === "video";
+  const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {key, q:query, per_page:Math.min(limit, 50), safesearch:"true"}));
+  const candidates = (data.hits || []).flatMap(item => {
+    const file = video ? item.videos?.large || item.videos?.medium : null;
+    const downloadUrl = video ? file?.url : item.largeImageURL;
+    if (!downloadUrl) return [];
+    return [candidate("pixabay", query, {
+      providerId:item.id, title:item.tags || `Pixabay ${item.id}`, mediaType:video ? "video" : "image",
+      previewUrl:video ? item.picture_id ? `https://i.vimeocdn.com/video/${item.picture_id}_640x360.jpg` : downloadUrl : item.previewURL,
+      downloadUrl, recordUrl:item.pageURL, creator:item.user, width:file?.width || item.imageWidth, height:file?.height || item.imageHeight,
+      duration:item.duration, rawRights:"Pixabay Content License", license:"pixabay-content-license"
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.totalHits ?? data.total ?? candidates.length,responseShape:"hits[] + total/totalHits"});
+}
+
+async function unsplash(query,{limit,mediaType,env,item}){
+  if(!["image","stock-photo","contemporary-broll"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports still images only"});
+  const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing");
+  const orientation=item?.orientation||"landscape";
+  const data=await requestJson(asUrl("https://api.unsplash.com/search/photos",{query,page:1,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
+  if(!Array.isArray(data.results))throw new Error("Unsplash response is missing results[]");
+  const candidates=data.results.flatMap(photo=>{const downloadUrl=photo.urls?.full||photo.urls?.raw||photo.urls?.regular;if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:photo.width,height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
+  return providerResult(candidates,{totalAvailable:data.total??candidates.length,next:data.total_pages>1?2:null,responseShape:"results[] + total + total_pages"});
+}
+
+async function freesound(query, {limit, mediaType, env}) {
+  if (!["audio","sfx","ambience","foley"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"provider route is audio-only"});
+  const key = credential(env, "FREESOUND_API_KEY");
+  if (!key) throw new Error("FREESOUND_API_KEY missing");
+  const data = await requestJson(asUrl("https://freesound.org/apiv2/search/", {
+    query,
+    page_size:Math.min(limit, 150),
+    fields:"id,name,description,url,license,username,duration,previews,images,tags"
+  }), {headers:{authorization:`Token ${key}`,accept:"application/json"}});
+  const candidates = (data.results || []).flatMap(item => {
+    const preview = item.previews?.["preview-hq-mp3"] || item.previews?.["preview-hq-ogg"] || item.previews?.["preview-lq-mp3"] || item.previews?.["preview-lq-ogg"];
+    if (!preview) return [];
+    return [candidate("freesound", query, {
+      providerId:item.id,
+      title:item.name,
+      description:item.description || (item.tags || []).join(", "),
+      mediaType:"audio",
+      previewUrl:preview,
+      downloadUrl:preview,
+      recordUrl:item.url || `https://freesound.org/s/${item.id}/`,
+      creator:item.username,
+      duration:item.duration,
+      rawRights:item.license,
+      attribution:item.username ? `${item.name} by ${item.username}` : item.name
+    })];
+  });
+  return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,next:data.next || null,responseShape:"count + next/previous + results[]"});
+}
+
+async function nasa(query,{limit,mediaType}){
+  if(!["image","video"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports image/video only"});
+  const search=await requestJson(asUrl("https://images-api.nasa.gov/search",{q:query,media_type:mediaType,page_size:Math.min(limit,100)})),items=(search.collection?.items||[]).slice(0,Math.min(limit,30));
+  const resolved=await Promise.allSettled(items.map(async item=>({item,assets:await requestJson(item.href)})));if(items.length&&resolved.every(row=>row.status==="rejected"))throw new Error("NASA asset-manifest resolution failed for every result");
+  const candidates=resolved.flatMap(row=>{if(row.status!=="fulfilled")return[];const {item,assets}=row.value,data=item.data?.[0]||{},links=item.links||[],urls=(assets.collection?.items||[]).map(x=>x.href).filter(Boolean),downloadUrl=urls.find(url=>mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i.test(url):/\.(?:jpe?g|png|tiff?)(?:\?|$)/i.test(url));if(!downloadUrl)return[];return[candidate("nasa",query,{providerId:data.nasa_id||item.href,title:data.title,description:data.description||data.description_508,mediaType,previewUrl:links.find(x=>x.render==="image")?.href||downloadUrl,downloadUrl,recordUrl:`https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id||"")}`,creator:data.photographer||data.center||"NASA",date:data.date_created,rawRights:"NASA media usage guidelines; item credits and third-party restrictions require review",rightsStatus:"review-required"})];});
+  return providerResult(candidates,{totalAvailable:search.collection?.metadata?.total_hits??candidates.length,responseShape:"collection.items[] then per-item asset collection.items[].href"});
+}
+
+async function logoDev(query,{limit,mediaType,env}){
+  if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
+  const secret=credential(env,"LOGODEV_SECRET_KEY"),publicKey=credential(env,"LOGODEV_PUBLIC_KEY");
+  if(!secret||!publicKey)throw new Error("LOGODEV_SECRET_KEY and LOGODEV_PUBLIC_KEY are required");
+  const data=await requestJson(asUrl("https://api.logo.dev/search",{q:query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
+  if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
+  const candidates=data.slice(0,Math.min(limit,30)).flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];return[candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:512,format:"png",fallback:"404"}),downloadUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"}),recordUrl:`https://${domain}`,creator:item.name||domain,rawRights:"Logo.dev brand asset; exact identity and editorial use reviewed",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`})]});
+  return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
+}
+
+async function brandfetch(query,{mediaType,env,item}){
+  if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
+  const key=credential(env,"BRANDFETCH_API_KEY");if(!key)throw new Error("BRANDFETCH_API_KEY missing");
+  const domain=String(item?.domain||query||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+  if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))throw new Error("Brandfetch requires an exact domain in item.domain or the query family; fuzzy brand names are not silently guessed");
+  const data=await requestJson(`https://api.brandfetch.io/v2/brands/domain/${encodeURIComponent(domain)}`,{headers:{authorization:`Bearer ${key}`,accept:"application/json"}});
+  const candidates=(data.logos||[]).flatMap((logo,logoIndex)=>(logo.formats||[]).filter(format=>format.src&&/^(?:svg|png|jpeg|jpg|webp)$/i.test(format.format||"")).map((format,formatIndex)=>candidate("brandfetch",query,{providerId:`${data.id||domain}:${logoIndex}:${formatIndex}`,title:`${data.name||domain} ${logo.type||"logo"} ${logo.theme||"default"}`,description:`Brandfetch ${logo.type||"logo"}, ${logo.theme||"default"} theme, ${format.format||"format"}`,mediaType:"image",previewUrl:format.src,downloadUrl:format.src,recordUrl:`https://${data.domain||domain}`,creator:data.name||domain,width:format.width,height:format.height,rawRights:"Brandfetch brand asset; exact identity and editorial use reviewed",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${data.name||domain} via Brandfetch`})));
+  return providerResult(candidates,{totalAvailable:candidates.length,responseShape:"brand object + logos[].formats[]"});
+}
+
+async function klipy(query,{limit,mediaType,env}){
+  if(!["image","gif","sticker"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports GIF/sticker images only"});
+  const key=credential(env,"KLIPY_API_KEY");if(!key)throw new Error("KLIPY_API_KEY missing");
+  const data=await requestJson(asUrl("https://api.klipy.com/v2/search",{q:query,key,client_key:"tqp-hyper",limit:Math.min(limit,50),contentfilter:"high",media_filter:"gif,tinygif"}));
+  if(!Array.isArray(data.results))throw new Error("KLIPY response is missing results[]");
+  const candidates=data.results.flatMap(item=>{const format=item.media_formats?.gif||item.media_formats?.tinygif,url=format?.url;if(!url)return[];return[candidate("klipy",query,{providerId:item.id,title:item.content_description||item.title||`KLIPY ${item.id}`,description:item.content_description,mediaType:"image",previewUrl:item.media_formats?.tinygif?.url||url,downloadUrl:url,recordUrl:item.itemurl||item.url||"https://klipy.com",creator:item.user?.display_name||item.user?.username||"KLIPY contributor",width:format.dims?.[0],height:format.dims?.[1],duration:format.duration,rawRights:"KLIPY content API terms and required attribution",license:"klipy-content-license",rightsStatus:"review-required",attribution:"Powered by KLIPY"})]});
+  return providerResult(candidates,{totalAvailable:candidates.length,next:data.next||null,responseShape:"results[] + next + media_formats"});
+}
+
+const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy};
+export const supportedProviderIds = Object.freeze(Object.keys(clients));
+
+export async function searchProvider(providerId, query, options) {
+  const client = clients[providerId];
+  if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
+  return client(query, options);
+}

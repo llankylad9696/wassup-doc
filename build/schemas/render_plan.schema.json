@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "render_plan",
+  "description": "Structured render manifest emitted by each project's gen.mjs (2026-07-13 architecture upgrade, review doc §3). audit_all.mjs audits this manifest for bleed/overlap/coverage directly; HTML regex checks remain layer-2 tamper/staleness defense. gen.mjs is per-project — each sibling's gen must be ported to emit it (same convention as the guard_snap import).",
+  "type": "object",
+  "properties": {
+    "episode": { "type": "string" },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["element_id", "timeline_start", "timeline_end"],
+        "properties": {
+          "element_id": { "type": "string" },
+          "beat_id": { "type": "string" },
+          "source_file": { "type": "string" },
+          "source_in": { "type": "number" },
+          "source_out": { "type": "number" },
+          "timeline_start": { "type": "number" },
+          "timeline_end": { "type": "number" },
+          "rect": { "type": "object", "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" } } },
+          "role": { "type": "string" },
+          "motion_treatment": { "type": "string" },
+          "track": { "type": "number" }
+        }
+      }
+    }
+  }
+}
