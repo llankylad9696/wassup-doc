@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
-import {asUrl, requestJson} from "./lib/http.mjs";
+import {asUrl, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");
 const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
@@ -23,6 +23,7 @@ const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
 const env={...loadEnv(ROOT),...process.env};
+setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const present=name=>credential(env,name).length>0;
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};

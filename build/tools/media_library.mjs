@@ -1,0 +1,130 @@
+// SHARED CROSS-PROJECT MEDIA REUSE LIBRARY (2026-07-17, user-directed).
+//
+// After a candidate is genuinely independently reviewed and applied to an episode, remember it
+// here so a future beat with the same subject -- in THIS project or a sibling -- can reuse the
+// exact same file instead of re-searching, re-stripping, and re-reviewing external providers
+// from scratch. This does not bypass review: a library match is offered back into the normal
+// candidate pool (see fetch_history_media.mjs) and still goes through the same selection
+// schema. It only removes the redundant *search* when a verified answer already exists.
+//
+// Canonical, absolute path by design (same pattern as sync_suite.mjs's CANONICAL/SIBLINGS):
+// TQP hyper and Wassup Doc both read/write the SAME physical location, so a match verified in
+// one project is immediately available in the other.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+export const CANONICAL_ROOT = "C:\\Users\\munya\\Desktop\\TQP hyper";
+export const LIBRARY_ROOT = path.join(CANONICAL_ROOT, "build", "media_library");
+export const MEDIA_DIR = path.join(LIBRARY_ROOT, "media");
+export const INDEX_FILE = path.join(LIBRARY_ROOT, "index.json");
+
+// Same generic-word exclusion idea as provider_clients.mjs's relevanceTerms(): anchor matching
+// on real subject nouns, not framing/scene words that are shared by every query.
+const STOPWORDS = new Set([
+  "close","up","shot","shots","view","photo","photos","image","images","video","videos",
+  "kitchen","pantry","home","jar","jars","bottle","bottles","tin","tins","bowl","bowls",
+  "container","containers","texture","background","closeup","clean","plating","hand","hands",
+  "holding","pouring","scene","setting","indoor","indoors","table","counter","surface",
+  "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
+  "item","beat","the","and","for","with","that","this","from",
+]);
+
+export function tagsFor(text) {
+  return [...new Set(String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !STOPWORDS.has(term)))];
+}
+
+function readJsonSafe(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+
+function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+}
+
+export function loadIndex() {
+  return readJsonSafe(INDEX_FILE, { schemaVersion: 1, entries: [] });
+}
+
+function saveIndex(index) {
+  writeJsonAtomic(INDEX_FILE, index);
+}
+
+// Score a library entry against a requested beat's tags/mustShow/mediaType. Purely a ranking
+// heuristic to surface candidates for review -- the actual accept/reject decision still runs
+// through review.mjs's validateSelection like any other candidate.
+export function findMatches({ tags = [], mustShow = [], mediaType }, { minScore = 2, limit = 5 } = {}) {
+  const index = loadIndex();
+  const wantTags = new Set(tags);
+  const mustShowTags = new Set(mustShow.flatMap(tagsFor));
+  const scored = [];
+  for (const entry of index.entries) {
+    if (mediaType && entry.mediaType !== mediaType) continue;
+    if (!fs.existsSync(path.resolve(entry.localFile))) continue; // file gone -- do not offer a dangling reference
+    const entryTags = new Set(entry.subjectTags || []);
+    let score = 0;
+    for (const tag of wantTags) if (entryTags.has(tag)) score += 1;
+    for (const tag of mustShowTags) if (entryTags.has(tag)) score += 2; // mustShow overlap counts double
+    if (score >= minScore) scored.push({ ...entry, matchScore: score });
+  }
+  scored.sort((a, b) => b.matchScore - a.matchScore);
+  return scored.slice(0, limit);
+}
+
+// Copy a finalized, applied episode asset into the shared library and index it. Call only
+// after applySelections() has genuinely committed the file (real review evidence, real
+// attestation) -- this function does not itself verify anything, it remembers a verified fact.
+export function registerEntry({
+  sourceFile, provider, providerId, recordUrl, license, mediaType,
+  beatId, allocationId, intendedUse, mustShow = [], verifiedContent, storyFunction = null,
+  addedFromProject, addedFromEpisode,
+}) {
+  if (!fs.existsSync(sourceFile)) throw new Error(`media_library.registerEntry: source file missing: ${sourceFile}`);
+  fs.mkdirSync(MEDIA_DIR, { recursive: true });
+  const fileHash = crypto.createHash("sha256").update(fs.readFileSync(sourceFile)).digest("hex");
+  const index = loadIndex();
+  const existing = index.entries.find(entry => entry.fileSha256 === fileHash);
+  if (existing) { existing.timesReused = (existing.timesReused || 1); return existing; } // identical bytes already known
+  const ext = path.extname(sourceFile) || "";
+  const dest = path.join(MEDIA_DIR, `${fileHash.slice(0, 16)}${ext}`);
+  if (!fs.existsSync(dest)) fs.copyFileSync(sourceFile, dest);
+  const subjectTags = [...new Set([...tagsFor(beatId), ...tagsFor(allocationId), ...tagsFor(intendedUse), ...mustShow.flatMap(tagsFor)])];
+  const entry = {
+    id: `library:${fileHash.slice(0, 16)}`,
+    fileSha256: fileHash,
+    localFile: path.relative(CANONICAL_ROOT, dest),
+    provider, providerId: providerId != null ? String(providerId) : null, recordUrl: recordUrl || "", license: license || "review-required",
+    mediaType, subjectTags, mustShow, intendedUse: intendedUse || "", verifiedContent: verifiedContent || "", storyFunction,
+    addedFromProject: addedFromProject || "unknown", addedFromEpisode: addedFromEpisode || "unknown",
+    addedAt: new Date().toISOString(), timesReused: 0, lastUsedAt: null,
+  };
+  index.entries.push(entry);
+  saveIndex(index);
+  return entry;
+}
+
+export function recordReuse(id) {
+  const index = loadIndex();
+  const entry = index.entries.find(row => row.id === id);
+  if (!entry) return null;
+  entry.timesReused = (entry.timesReused || 0) + 1;
+  entry.lastUsedAt = new Date().toISOString();
+  saveIndex(index);
+  return entry;
+}
+
+// Remove an entry the project has determined is incorrect (wrong subject, revoked rights,
+// superseded by a better verified pick, etc). Deletes both the index row and the cached file.
+export function removeEntry(id, reason) {
+  const index = loadIndex();
+  const at = index.entries.findIndex(row => row.id === id);
+  if (at < 0) return false;
+  const [entry] = index.entries.splice(at, 1);
+  saveIndex(index);
+  const absolute = path.resolve(CANONICAL_ROOT, entry.localFile);
+  if (fs.existsSync(absolute)) fs.rmSync(absolute, { force: true });
+  return { removed: entry, reason: reason || null };
+}

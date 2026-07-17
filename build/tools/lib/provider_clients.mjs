@@ -12,19 +12,44 @@ function urlsIn(value, output = []) {
   return output;
 }
 
+// Generic scene/photography words that describe *how* a shot looks rather than *what* it
+// depicts. Query text is full of these ("close up", "jar", "pantry"); keyword-search
+// providers with thin libraries (observed: Pixabay) will happily return a completely
+// unrelated result that only shares one of these words and call it a top match (e.g. a
+// lipstick video surfacing for "bouillon cubes kitchen close up" because both mention
+// "close up"). Excluding them from the relevance check keeps it anchored to the actual
+// subject instead of the generic framing words around it.
+const RELEVANCE_STOPWORDS = new Set([
+  "close","up","shot","shots","view","photo","photos","image","images","video","videos",
+  "kitchen","pantry","home","jar","jars","bottle","bottles","tin","tins","bowl","bowls",
+  "container","containers","texture","background","closeup","clean","plating","hand","hands",
+  "holding","pouring","scene","setting","indoor","indoors","table","counter","surface",
+  "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
+]);
+
+function relevanceTerms(query) {
+  return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !RELEVANCE_STOPWORDS.has(term)))];
+}
+
 function candidate(provider, query, data) {
   const rawRights = String(data.rawRights || data.license || "");
+  const title = stripHtml(data.title) || "Untitled";
+  const description = stripHtml(data.description);
+  const recordUrl = data.recordUrl || "";
+  const queryTerms = relevanceTerms(query);
+  const haystack = `${title} ${description} ${recordUrl}`.toLowerCase();
+  const matchedTerms = queryTerms.filter(term => haystack.includes(term));
   return {
     id: `${provider}:${data.providerId}`,
     provider,
     providerId: String(data.providerId),
     query,
-    title: stripHtml(data.title) || "Untitled",
-    description: stripHtml(data.description),
+    title,
+    description,
     mediaType: data.mediaType || "image",
     previewUrl: data.previewUrl || data.downloadUrl,
     downloadUrl: data.downloadUrl || "",
-    recordUrl: data.recordUrl || "",
+    recordUrl,
     creator: stripHtml(data.creator) || "Unknown",
     date: stripHtml(data.date),
     width: Number(data.width || 0) || null,
@@ -35,7 +60,12 @@ function candidate(provider, query, data) {
     rightsStatus: data.rightsStatus || (normalizeLicense(rawRights) === "review-required" ? "review-required" : "machine-recognized"),
     attribution: stripHtml(data.attribution),
     downloadLocation: data.downloadLocation || "",
-    fetchedAt: new Date().toISOString()
+    fetchedAt: new Date().toISOString(),
+    relevanceQueryTerms: queryTerms,
+    relevanceMatchedTerms: matchedTerms,
+    // No metadata signal at all (e.g. Pexels titles are bare numeric IDs) is not evidence
+    // of a bad match -- only a *query with real subject terms* that matched none of them is.
+    relevanceWarning: queryTerms.length > 0 && matchedTerms.length === 0,
   };
 }
 

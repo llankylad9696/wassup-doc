@@ -6,12 +6,45 @@ import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
-import {download, requestJson} from "./lib/http.mjs";
+import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses} from "./lib/sourcing_policy.mjs";
+import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
+
+// Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
+// Everywhere the pipeline would otherwise fetch a URL, route through this so a verified reuse
+// never re-downloads anything -- it is already on disk.
+function extnameOf(url) {
+  return /^https?:\/\//i.test(url) ? path.extname(new URL(url).pathname) : path.extname(url);
+}
+
+async function materializeSource(url, dest, opts = {}) {
+  if (/^https?:\/\//i.test(url)) return download(url, dest, opts);
+  if (!fs.existsSync(url)) throw new Error(`library media file missing on disk: ${url}`);
+  fs.mkdirSync(path.dirname(dest), {recursive: true});
+  fs.copyFileSync(url, dest);
+  const bytes = fs.statSync(dest).size;
+  return {bytes, contentType: "", detectedKind: opts.expectedKind || ""};
+}
+
+function libraryCandidate(entry) {
+  const absolute = path.resolve(CANONICAL_ROOT, entry.localFile);
+  return {
+    id: entry.id, provider: "library", providerId: entry.providerId || entry.id, query: "library-reuse",
+    title: `Library reuse: ${(entry.verifiedContent || entry.intendedUse || "previously verified").slice(0, 80)}`,
+    description: entry.verifiedContent || "", mediaType: entry.mediaType,
+    previewUrl: absolute, downloadUrl: absolute, recordUrl: entry.recordUrl || "",
+    creator: "Media library reuse", date: "", width: null, height: null, duration: null,
+    rawRights: entry.license, license: entry.license,
+    rightsStatus: "machine-recognized", attribution: "", downloadLocation: "",
+    fetchedAt: new Date().toISOString(),
+    relevanceQueryTerms: [], relevanceMatchedTerms: [], relevanceWarning: false,
+    libraryMatch: true, libraryEntryId: entry.id, libraryMatchScore: entry.matchScore,
+  };
+}
 
 const ROOT = process.cwd();
 verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
@@ -39,6 +72,10 @@ const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
 const registry = readJson(path.join(ROOT, "build", "config", "provider_registry.json"));
 const env = loadEnv(ROOT);
+// archive.org's bots.html and general API etiquette expect automated/AI-agent requests to
+// self-identify; reuse the already-configured DOCUMENTARY_USER_AGENT for every provider call,
+// not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
+setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==2||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 const hashJson = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const SEARCH_CONCURRENCY = 6;
@@ -169,6 +206,13 @@ async function buildCandidates() {
     const outcome = item.outcome || "selected";
     if (!["selected","documented-miss"].includes(outcome)) throw new Error(`${item.name}: outcome must be selected or documented-miss`);
     const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries, expectedProviders:providers.map(provider => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
+    // Offer previously-verified library reuse candidates alongside fresh provider results.
+    // This never skips review -- it only skips redundant search/strip work for a subject the
+    // library already has a genuinely reviewed answer for.
+    const libraryTags = [...new Set([...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse)])];
+    for (const entry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType})) {
+      record.candidates.push(libraryCandidate(entry));
+    }
     const jobs=[];
     for (const provider of providers) {
       if (!configured(provider)) {
@@ -204,6 +248,11 @@ async function buildCandidates() {
       if (!key || seen.has(key)) return false;
       seen.add(key); return true;
     });
+    // Stable sort: within each provider/queryRole group balancedCandidates() round-robins in
+    // encounter order, so pushing relevance-flagged candidates (title/description/recordUrl
+    // share none of the query's real subject terms) to the back of their group keeps a
+    // keyword-search provider's weak filler results from front-running a genuine match.
+    uniqueCandidates.sort((a, b) => Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)));
     record.candidates = balancedCandidates(uniqueCandidates,80).map((entry,index) => ({...entry, reviewIndex:index}));
     if (outcome === "selected" && record.candidates.length < 4) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least 4 are required for comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
     sheet.items[item.name] = record;
@@ -240,6 +289,15 @@ function makeWaveform(file, dest) {
   if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${result.stderr.slice(-800)}`);
 }
 
+function extractVideoSegments(source, segments, dest) {
+  const args = ["-y"];
+  for (const segment of segments) args.push("-ss", String(segment.start), "-to", String(segment.end), "-i", source);
+  const inputs = segments.map((_, index) => `[${index}:v:0][${index}:a:0]`).join("");
+  const filter = `${inputs}concat=n=${segments.length}:v=1:a=1[outv][outa]`;
+  const result = spawnSync("ffmpeg", [...args, "-filter_complex", filter, "-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-c:a", "aac", "-movflags", "+faststart", dest], {encoding:"utf8", timeout:600000});
+  if (result.status !== 0) throw new Error(`segment extraction failed: ${result.stderr.slice(-1200)}`);
+}
+
 async function materializeStrips() {
   const sheet = readJson(path.join(REVIEW, "candidates.json"));
   const batchHash = assertBatch(sheet);
@@ -258,18 +316,20 @@ async function materializeStrips() {
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
       const stem = `${safeName(name)}_${safeName(id)}`;
       if (selected.mediaType === "video") {
-        const ext = path.extname(new URL(selected.downloadUrl).pathname) || ".mp4";
+        const ext = extnameOf(selected.downloadUrl) || ".mp4";
         const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-        if (!fs.existsSync(mediaFile)) await download(selected.downloadUrl, mediaFile, {maxBytes:800_000_000, timeoutMs:180000, expectedKind:"video"});
+        // Archive masters can exceed 800 MB. They are temporary review sources
+        // only; production application must retain the verified bounded segment.
+        if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:4_000_000_000, timeoutMs:600000, expectedKind:"video"});
         const stripFile = path.join(stripsDir, `${stem}.jpg`);
         makeStrip(mediaFile, stripFile);
         selected.localReviewMedia = path.relative(ROOT, mediaFile);
         selected.localStrip = path.relative(ROOT, stripFile);
         selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
       } else if (selected.mediaType === "audio") {
-        const ext = path.extname(new URL(selected.downloadUrl).pathname) || ".mp3";
+        const ext = extnameOf(selected.downloadUrl) || ".mp3";
         const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-        if (!fs.existsSync(mediaFile)) await download(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
+        if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
         const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
         makeWaveform(mediaFile,waveformFile);
         selected.localReviewMedia = path.relative(ROOT,mediaFile);
@@ -278,7 +338,7 @@ async function materializeStrips() {
         selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
       } else {
         const previewFile = path.join(previewsDir, `${stem}.jpg`);
-        if (!fs.existsSync(previewFile)) await download(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
+        if (!fs.existsSync(previewFile)) await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
         selected.localPreview = path.relative(ROOT, previewFile);
         selected.reviewEvidence = {batchHash,candidateId:selected.id,artifactSha256:sha256File(previewFile)};
       }
@@ -312,8 +372,7 @@ async function applySelections() {
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
     const errors = validateSelection(selection, selected, record.candidates, record);
     if (errors.length) { error(`FAIL ${item.name}: ${errors.join("; ")}`); failures++; continue; }
-    const urlPath = new URL(selected.downloadUrl).pathname;
-    const rawExt = path.extname(urlPath).toLowerCase().slice(0,8);
+    const rawExt = extnameOf(selected.downloadUrl).toLowerCase().slice(0,8);
     const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
     const ext = allowedExt.test(rawExt) ? rawExt : selected.mediaType === "video" ? ".mp4" : selected.mediaType === "audio" ? ".mp3" : selected.mediaType === "document" ? ".jpg" : ".jpg";
     const dest = path.join(OUT, `${safeName(item.name)}${ext}`);
@@ -334,7 +393,7 @@ async function applySelections() {
       reviewerAgent:attestation.reviewerAgent, reviewerRunId:attestation.reviewerRunId,
       reviewArtifact:artifact, reviewArtifactSha256:selected.reviewEvidence.artifactSha256,
       rejectedCandidates:selection.rejected,
-      ...(selected.mediaType === "video" ? {stripReviewed:true,actionVisibleFrom:selection.actionVisibleFrom,actionVisibleUntil:selection.actionVisibleUntil,hasCameraMotion:selection.hasCameraMotion} : {}),
+      ...(selected.mediaType === "video" ? {stripReviewed:true,actionVisibleFrom:selection.actionVisibleFrom,actionVisibleUntil:selection.actionVisibleUntil,hasCameraMotion:selection.hasCameraMotion,segments:selection.segments||null} : {}),
       ...(selected.mediaType === "audio" ? {waveformReviewed:true,auditioned:true,audibleFrom:selection.audibleFrom,audibleUntil:selection.audibleUntil} : {}),
       selectedAt:timestamp()
     }});
@@ -353,7 +412,7 @@ async function applySelections() {
         const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
-      const transfer = await download(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
+      const transfer = await materializeSource(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
       if (transfer.detectedKind === "document" && !/\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.[^.]+$/, ".pdf");
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
@@ -370,6 +429,16 @@ async function applySelections() {
         if (!(duration > 0)) throw new Error(`${job.item.name}: downloaded ${job.selected.mediaType} has no positive duration`);
         actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};
         if (job.selected.mediaType === "video" && Number.isFinite(job.selection.actionVisibleUntil) && job.selection.actionVisibleUntil > duration + 0.25) throw new Error(`${job.item.name}: reviewed action window exceeds downloaded duration ${duration.toFixed(2)}s`);
+        if (job.selected.mediaType === "video" && Array.isArray(job.selection.segments) && job.selection.segments.length) {
+          const segmented = `${staged}.segments.mp4`;
+          extractVideoSegments(staged, job.selection.segments, segmented);
+          fs.rmSync(staged, {force:true});
+          fs.renameSync(segmented, staged);
+          const segmentedProbe = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",staged], {encoding:"utf8"});
+          actualMedia.segmented = true;
+          actualMedia.sourceSegments = job.selection.segments;
+          actualMedia.duration = Number(segmentedProbe.stdout.trim()) || actualMedia.duration;
+        }
       }
       if(!job.staged)job.staged = staged;
       job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia};
@@ -385,7 +454,17 @@ async function applySelections() {
     const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
     writeJson(manifestFile,nextManifest);
     for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
-    for (const job of prepared) log(`SELECTED ${job.item.name} <- ${job.selected.id}`);
+    for (const job of prepared) {
+      log(`SELECTED ${job.item.name} <- ${job.selected.id}`);
+      // Remember a genuinely applied, independently-reviewed selection for future reuse -- both
+      // in this project and in siblings sharing the canonical library path. Convenience cache,
+      // not a production gate -- never fail an otherwise-successful apply over this.
+      try {
+        libraryRegisterEntry({sourceFile: job.dest, provider: job.selected.provider, providerId: job.selected.provider === "library" ? job.selected.libraryEntryId : job.selected.providerId, recordUrl: job.selected.recordUrl, license: job.selection.rightsVerdict, mediaType: job.selected.mediaType, beatId: job.item.beatId, allocationId: job.item.allocationId, intendedUse: job.item.intendedUse, mustShow: job.item.mustShow, verifiedContent: job.selection.verifiedContent, storyFunction: job.selection.storyFunction, addedFromProject: path.basename(ROOT), addedFromEpisode: plan.episode});
+      } catch (error) {
+        log(`(media library) registration skipped for ${job.item.name}: ${error.message}`);
+      }
+    }
   } catch (error) {
     for (const item of committed.reverse()) {
       if (fs.existsSync(item.dest)) fs.rmSync(item.dest,{force:true});

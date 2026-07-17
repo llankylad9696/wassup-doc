@@ -26,6 +26,20 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
 - Three user-facing stops only: mode declaration, image-prompts (user handoff in claude-only;
   GPT Image 2.0 generation in codex modes — the SAME prompts .md, same branded/alpha spec),
   and final-MP4-done.
+- **AUTONOMOUS BY DEFAULT (2026-07-17, user-directed):** every review/audit/verification stage
+  NOT listed as one of the three stops above runs autonomously — the agent IS the independent
+  reviewer. This includes `media:library-review`, `history:review` (the independent-media-critic
+  role: inspect strips/previews, write `selections.json` + `review_attestation.json` in a
+  genuinely separate stage run from the producer), storyboard revision/critic passes, semantic
+  frame QA, and every `audit_*`/`verify_*` gate. Never pause to ask the user to look at strips,
+  a storyboard draft, or an audit result — run the check, and if it fails, diagnose and fix it
+  yourself and re-run. Escalate to the user only when: (a) genuinely blocked (missing/expired
+  credential, an external provider down beyond retries, a HARDCODED gate file — see below —
+  needs to change), (b) the fix requires a decision only the user can make (a creative/business
+  call no amount of hardened checking resolves), or (c) something is wrong in a way the existing
+  checks did not anticipate and you are not confident an automated fix is safe. When in doubt,
+  a short proactive note plus your recommended fix beats silence, but do not ask permission for
+  normal-course passes, reruns, or self-corrections within the existing rules.
 - **Image gates are ENGINE-AGNOSTIC**: every AI image — NanoBanana or GPT Image 2.0 — goes
   through ffprobe rgba verification and `npm run cutout`; logos through Gate 2C; AI-gen filler
   b-roll through the relevance scorecard with `verified_content`. No trust-without-verification.
@@ -45,17 +59,26 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   heartbeat must not be duplicated; a stale record is an interrupted run whose exact idempotent
   stage is resumed from the last completed checkpoint. This journal supplements, but never
   replaces, the stricter committed evidence recorded by `state.mjs`.
-- **GATE-CODE INTEGRITY (2026-07-14, hard conduct rule — ALL agents, Claude AND Codex):** gate
-  code is sha256-pinned at `npm run mode` (build/gate_manifest.json) and every gate entrypoint
-  verifies the pins. If a gate blocks you: the defect is in YOUR OUTPUT, not the gate. You may
-  NEVER edit gate files, widen tolerances, scope checks, remove flags, or add exemptions to get
-  a pass. If you believe a gate has a genuine false positive: STOP, show the user the evidence
-  and a root-cause fix, and WAIT. Gate edits require USER re-approval
-  (`npm run mode -- --reapprove-gates --reason "..."`) — an agent running that command itself is
-  a hard conduct violation, ledger-logged and user-reviewed. Every gate edit must be a git
-  commit citing the motivating defect. Materializer-class tools (fabricating "assets" from
-  storyboard metadata) are banned outright; assets/storyboard/ is a banned directory;
-  build/approved_designed_assets.json is USER-ONLY (integrity-pinned).
+- **GATE-CODE INTEGRITY (2026-07-14, hard conduct rule; rescoped 2026-07-17 into two tiers —
+  ALL agents, Claude AND Codex):** gate code is sha256-pinned at `npm run mode`
+  (build/gate_manifest.json) and every gate entrypoint verifies the pins via
+  `build/tools/lib/gate_integrity.mjs`. That file's `GATE_FILES_HARDCODED` list (the gate
+  mechanism itself, the invocation ledger, `state.mjs` anti-fake-completion, `final_acceptance.mjs`,
+  `handoff_guard.mjs`, mode/stage tracking, `package.json`, and the doctrine docs) can ONLY change
+  with USER re-approval (`npm run mode -- --reapprove-gates --reason "..."`) — an agent running
+  that command itself is a hard conduct violation, ledger-logged and user-reviewed. Every such
+  edit must be a git commit citing the motivating defect. `GATE_FILES_AUTO` (every audit, verify,
+  storyboard, review, sourcing, provider, render, and concat file plus policy JSON) is still
+  hash-tracked and every drift is permanently logged to the invocation ledger with before/after
+  hashes, but self-repins with no blocking human action — fix a genuine defect there, run
+  `npm test:architecture` and `npm test:providers` to confirm nothing broke, commit citing the
+  defect, and continue; do not wait for reapproval. If you are ever unsure whether an AUTO-tier
+  change preserves the user's actual intent (loosens what counts as a pass, changes a stated
+  rule) rather than just fixing a bug, treat it as HARDCODED-grade and ask first — the split is a
+  floor on required approval, not a ceiling on your judgment. Materializer-class tools
+  (fabricating "assets" from storyboard metadata) are banned outright; assets/storyboard/ is a
+  banned directory; build/approved_designed_assets.json is USER-ONLY (integrity-pinned, HARDCODED
+  is a fixed list — moving a file between tiers is itself a HARDCODED-file edit).
 - Semantic frame QA is mandatory before concat: `npm run audit:semantic -- EPxxx` extracts one
   frame per beat; review EACH frame against its final.json intent and record substantive
   verdicts in build/semantic_qa_pass.json; `--verify` (auto-run by visualqa) enforces 100%
@@ -129,6 +152,15 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   never commit a partial failed-provider batch, never descend without a machine-attested miss,
   and never generate before all earlier applicable rungs have genuinely failed. See the
   current override at the top of `PRODUCTION_MASTER.md`; it supersedes older sourcing prose.
+- **SHARED MEDIA REUSE LIBRARY (2026-07-17):** `build/tools/media_library.mjs` is a canonical,
+  cross-project cache (shared by TQP hyper and every sibling, absolute-pathed so it is the same
+  physical files regardless of which project is running) of media that has already been
+  genuinely independently reviewed and applied. `fetch_history_media.mjs` offers matching
+  library entries back into the candidate pool automatically before any fresh provider search —
+  a real match still goes through the same selection schema, it just skips redundant
+  search/strip work. Every successful apply registers its file into the library. If the project
+  determines a library entry is wrong (bad subject match, revoked rights, superseded pick),
+  remove it via `removeEntry()` rather than leaving a dangling bad reference for future episodes.
 
 - **FINAL ACCEPTANCE + NO-ARCHIVE RESET:** After delivering the exact final MP4, ask the user
   whether it passes. A first affirmative reply only records `FINAL RENDER PASSES` through
