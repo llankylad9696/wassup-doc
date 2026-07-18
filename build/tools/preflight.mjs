@@ -168,7 +168,7 @@ if (fs.existsSync(genPath)) {
 // 8. suite parity — shared tools + pin must match the canonical project (upgrade propagation,
 // master §12). A drifted sibling fails until `npm run sync` has pushed the upgrade here.
 try {
-  const { CANONICAL, SHARED } = await import("./sync_suite.mjs");
+  const { CANONICAL, SHARED, SIBLINGS } = await import("./sync_suite.mjs");
   // A standalone channel with no sibling targets is already its own canonical suite. Do not
   // compare its intentionally channel-specific implementation to the parent TQP checkout.
   if (SIBLINGS.length > 1 && path.resolve(ROOT).toLowerCase() !== path.resolve(CANONICAL).toLowerCase()) {
