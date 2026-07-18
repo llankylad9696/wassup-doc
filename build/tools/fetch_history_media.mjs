@@ -297,7 +297,13 @@ async function buildCandidates() {
       Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
     );
     record.candidates = balancedCandidates(uniqueCandidates,80).map((entry,index) => ({...entry, reviewIndex:index}));
-    if (outcome === "selected" && record.candidates.length < 4) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least 4 are required for comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
+    // Exact-domain logo routes normally yield one current identity from each of the two
+    // configured brand providers. Requiring four variants made a fully exhausted, genuinely
+    // comparative two-provider result impossible to select, even though validateSelection
+    // correctly requires every available alternative to be rejected. Other media classes retain
+    // the broader four-candidate floor.
+    const minimumComparisons=item.tier==="logo-api"?2:4;
+    if (outcome === "selected" && record.candidates.length < minimumComparisons) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least ${minimumComparisons} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
     record.__sourcingKey = sourcingKeyOf(item);
     sheet.items[item.name] = record;
     persistCheckpoint(item.name,hardFailures);
@@ -309,7 +315,7 @@ async function buildCandidates() {
     if(hardFailures){
       writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,value])=>[name,{providersAttempted:value.providersAttempted,unavailableProviders:value.unavailableProviders,candidateCount:value.candidates.length}])),failedAt:timestamp()});
       writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
-      throw new Error(`${item.name} cannot supply the required four-way comparison. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.`);
+      throw new Error(`${item.name} cannot supply the required comparative review set. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.`);
     }
   }
   if (hardFailures) {
