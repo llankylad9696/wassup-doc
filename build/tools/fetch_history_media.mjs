@@ -214,15 +214,23 @@ async function buildCandidates() {
   // batch's item record is provably unchanged.
   const priorCandidatesFile = path.join(REVIEW, "candidates.json");
   const priorSheet = fs.existsSync(priorCandidatesFile) ? (() => { try { return readJson(priorCandidatesFile); } catch { return null; } })() : null;
+  const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
+  const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
+    try {
+      const value=readJson(checkpointFile);
+      return value.status==="interrupted-not-usable"&&value.planSha256===sha256File(planFile)?value:null;
+    } catch { return null; }
+  })() : null;
   const sourcingKeyOf = item => JSON.stringify({beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), planSha256:sha256File(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
+  const persistCheckpoint=(lastCompletedItem,failuresSoFar)=>writeJson(checkpointFile,{...sheet,status:"interrupted-not-usable",completedItems:Object.keys(sheet.items).length,totalItems:sourceItems.length,lastCompletedItem,failuresSoFar,updatedAt:timestamp()});
   writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
   let hardFailures = 0, reusedCount = 0;
   const reusedNames = new Set();
   for (const item of sourceItems) {
-    const priorRecord = priorSheet?.items?.[item.name];
+    const priorRecord = priorSheet?.items?.[item.name] || priorCheckpoint?.items?.[item.name];
     if (priorRecord && priorRecord.__sourcingKey === sourcingKeyOf(item)) {
       sheet.items[item.name] = priorRecord;
       reusedNames.add(item.name);
@@ -292,8 +300,17 @@ async function buildCandidates() {
     if (outcome === "selected" && record.candidates.length < 4) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least 4 are required for comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
     record.__sourcingKey = sourcingKeyOf(item);
     sheet.items[item.name] = record;
+    persistCheckpoint(item.name,hardFailures);
     writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
     log(`${item.name}: ${record.candidates.length} candidate(s) from ${new Set(record.candidates.map(x=>x.provider)).size} provider(s)`);
+    // A terminal comparison shortage makes this immutable batch unusable. Stop immediately
+    // instead of spending minutes/hours on later items that would be discarded at the end.
+    // The checkpoint above is deliberately non-reviewable but is reused on the corrected rerun.
+    if(hardFailures){
+      writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,value])=>[name,{providersAttempted:value.providersAttempted,unavailableProviders:value.unavailableProviders,candidateCount:value.candidates.length}])),failedAt:timestamp()});
+      writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
+      throw new Error(`${item.name} cannot supply the required four-way comparison. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.`);
+    }
   }
   if (hardFailures) {
     writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,record])=>[name,{providersAttempted:record.providersAttempted,unavailableProviders:record.unavailableProviders,candidateCount:record.candidates.length}])),failedAt:timestamp()});
@@ -312,6 +329,7 @@ async function buildCandidates() {
   }
   writeJson(path.join(REVIEW, "candidates.json"), sheet);
   fs.rmSync(progressFile,{force:true});
+  fs.rmSync(checkpointFile,{force:true});
   log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash} (${reusedCount} item(s) reused unchanged from the prior batch, ${sourceItems.length - reusedCount} freshly searched)`);
   log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection. KEEP THIS LIST MINIMAL (2026-07-17): --strips materializes (downloads + processes) every id listed here, including large videos -- list ONLY the candidate(s) you are seriously choosing between, never the full rejected/audit-trail set. Rejected candidates cited in misses.json/selections.json rejected[] are validated by their id existing in candidates.json, NOT by having a materialized strip -- do not pad shortlist.json with them, it multiplies --strips runtime for no benefit.');
 }
