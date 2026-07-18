@@ -68,14 +68,17 @@ const binaryDirectories=[ffmpegPath,ffprobePath].filter(Boolean).map(file=>path.
 const inheritedPathValues=[process.env.PATH,process.env.Path,process.env.path].filter(Boolean);
 const inheritedPathDirectories=inheritedPathValues.flatMap(value=>String(value).split(path.delimiter).filter(Boolean));
 const childPath=[...new Set([...binaryDirectories,...inheritedPathDirectories])].join(path.delimiter);
-const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""};
+const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:"",PIPELINE_STAGE_OWNER_PID:String(process.pid)};
 for(const key of Object.keys(childEnv))if(key.toLowerCase()==="path")delete childEnv[key];
 childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
 // 2026-07-17 user directive: no OS-level popups for routine stage events (msg.exe toast removed).
 // Progress is tracked via build/stage_journal.json / build/STAGE_STATUS.md and reported by the
 // agent's own periodic check-ins (~12-15 min on long jobs), never a per-stage system notification.
 const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=crypto.createHash("sha256").update(internalToken).digest("hex");
-const tracker=beginStage(stage,{next,command:childArgv,details:{internalTokenHash,approvedScript}});
+// An approved stage may launch a tightly bound helper (for example preflight's media-provider
+// probe). The helper receives the same unforgeable token and this owner PID; stage_context
+// accepts only that exact descendant relationship, never a copied run ID by itself.
+const tracker=beginStage(stage,{next,command:childArgv,details:{internalTokenHash,approvedScript,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});

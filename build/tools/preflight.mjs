@@ -169,7 +169,9 @@ if (fs.existsSync(genPath)) {
 // master §12). A drifted sibling fails until `npm run sync` has pushed the upgrade here.
 try {
   const { CANONICAL, SHARED } = await import("./sync_suite.mjs");
-  if (path.resolve(ROOT).toLowerCase() !== path.resolve(CANONICAL).toLowerCase()) {
+  // A standalone channel with no sibling targets is already its own canonical suite. Do not
+  // compare its intentionally channel-specific implementation to the parent TQP checkout.
+  if (SIBLINGS.length > 1 && path.resolve(ROOT).toLowerCase() !== path.resolve(CANONICAL).toLowerCase()) {
     const drifted = SHARED.filter(rel => {
       const a = path.join(CANONICAL, rel), b = path.join(ROOT, rel);
       if (!fs.existsSync(a)) return false;

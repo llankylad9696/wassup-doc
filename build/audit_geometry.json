@@ -1,0 +1,22 @@
+{
+  "_note": "True Grocery Verdict card geometry derived from build/gen.mjs CSS. Text caps are conservative visible-character ceilings for the layout audit.",
+  "types": {
+    "numc": { "l": 60, "t": 80, "w": 500, "h": 300, "readable": false },
+    "phero": { "l": 0, "t": 60, "w": 540, "h": 960, "readable": true },
+    "statc": { "l": 60, "t": 500, "w": 560, "h": 340, "readable": true },
+    "chip": { "l": 60, "t": 650, "w": 520, "h": 80, "readable": false },
+    "srcc": { "l": 0, "t": 800, "w": 1920, "h": 130, "readable": true },
+    "hook": { "l": 60, "t": 730, "w": 700, "h": 200, "readable": true },
+    "prom": { "l": 60, "t": 590, "w": 700, "h": 350, "readable": true }
+  },
+  "textCaps": { "numc": 200, "phero": 300, "statc": 120, "chip": 80, "srcc": 200, "hook": 180, "prom": 220 },
+  "idOverrides": {
+    "hook": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
+    "intro_teaser": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
+    "subscribe_ask": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
+    "ch0_src": { "l": 0, "t": 800, "w": 1920, "h": 130 },
+    "stat2_": { "l": 60, "t": 420, "w": 560, "h": 340 }
+  },
+  "subElements": {},
+  "fullFrame": ["full", "title-bg", "sec-bg", "sec-wash", "sec-summ", "sec-presc", "poll-bg", "poll-q", "like-cta", "recap-bg", "outro-bg", "stinger", "broll-tint", "broll-card", "statc-full"]
+}
