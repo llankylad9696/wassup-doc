@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "project": "Grocery Verdict",
+  "episodePattern": "^EP\\d{3}$",
+  "humanRunbook": "PRODUCTION_EXECUTION_BLUEPRINT.md",
+  "liveCursor": {
+    "refreshCommand": "node build/tools/refresh_episode_cursor.mjs EP###",
+    "path": "build/episode_cursor.json",
+    "refresh": "before-and-after-every-stage",
+    "coverageRule": "100-percent-gap-free-visual-primary-coverage-before-storyboard",
+    "videoHandleReservePercent": 15,
+    "comparisonTargetPerAllocation": 4
+  },
+  "episodeIsolation": {
+    "deriveEpisodeFrom": "build/production_mode.json",
+    "explicitEpisodeMustMatchMode": true,
+    "planEpisodeMustMatch": true,
+    "progressEpisodeMustMatch": true,
+    "writeMode": "atomic-replace",
+    "persistentAcrossEpisodes": ["provider-cache", "reviewed-shared-media-library", "project-infrastructure"],
+    "mustResetBetweenEpisodes": ["media-plan", "candidate-progress", "candidates", "shortlist", "selections", "review-attestations", "storyboard", "chapters", "run-summary", "acceptance-tokens"]
+  },
+  "resumeReadOrder": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "PRODUCTION_MASTER.md#2026-07-16 UNIFIED MEDIA-FIRST CONTRACT",
+    "PIPELINE_STATE.md",
+    "build/STAGE_STATUS.md"
+  ],
+  "userStops": [
+    "production-mode",
+    "claude-only-image-generation",
+    "final-mp4-and-two-phase-acceptance"
+  ],
+  "skills": {
+    "entry": "hyperframes",
+    "media": "media-use",
+    "premiumQc": "premium-video-production",
+    "creative": "hyperframes-creative",
+    "composition": "hyperframes-core",
+    "animation": "hyperframes-animation",
+    "keyframes": "hyperframes-keyframes",
+    "text": "animate-text",
+    "cli": "hyperframes-cli",
+    "registry": "hyperframes-registry",
+    "documentary": ["faceless-explainer", "motion-graphics"]
+  },
+  "stages": [
+    {"id":"S00","name":"resume","script":"resume","requires":[],"evidence":["PIPELINE_STATE.md","build/STAGE_STATUS.md"],"next":"S01"},
+    {"id":"S01","name":"production-mode","script":"mode","requires":["S00"],"evidence":["build/production_mode.json"],"next":"S02"},
+    {"id":"S02","name":"preflight","script":"preflight","requires":["S01"],"evidence":["build/preflight_pass.json"],"next":"S03"},
+    {"id":"S03","name":"intake","script":"prepare:episode","requires":["S02"],"evidence":["build/intake"],"next":"S04"},
+    {"id":"S04","name":"narration-review","script":"narration:review","requires":["S03"],"evidence":["build/narration_review_attestation.json"],"next":"S05"},
+    {"id":"S05","name":"transcription","script":"transcribe","requires":["S04"],"evidence":["videos/EP###/build/transcript/audio.json"],"next":"S06"},
+    {"id":"S06","name":"script-and-evidence","script":"script:validate","requires":["S05"],"evidence":["build/script_package.json"],"next":"S07"},
+    {"id":"S07","name":"briefing","script":"briefing","requires":["S06"],"evidence":["stdout-read-by-agent"],"next":"S08"},
+    {"id":"S08","name":"media-provider-preflight","script":"media:preflight","requires":["S07"],"evidence":["build/media_preflight_pass.json"],"next":"S09","ttlMinutes":30},
+    {"id":"S09","name":"media-plan","script":"media:plan","requires":["S08"],"evidence":["build/media_plan.json"],"next":"S10"},
+    {"id":"S10","name":"owned-library","script":"media:library","requires":["S09"],"evidence":["assets/history/_review/library_inventory.json"],"next":"S11"},
+    {"id":"S11","name":"owned-library-review","script":"media:library-review","requires":["S10"],"evidence":["assets/history/_review/library_review_attestation.json"],"next":"S12","independentReview":true},
+    {"id":"S12","name":"candidates","stageRunnerName":"history-candidates","script":"history:candidates","requires":["S11","S08:fresh"],"evidence":["assets/history/_review/candidates.json"],"progress":"assets/history/_review/candidate_progress.json","next":"S13"},
+    {"id":"S13","name":"review-artifacts","script":"history:strips","requires":["S12"],"evidence":["assets/history/_review/shortlist.json","assets/history/_review/strips"],"next":"S14"},
+    {"id":"S14","name":"media-review","script":"history:review","requires":["S13"],"evidence":["assets/history/_review/selections.json","assets/history/_review/review_attestation.json"],"next":"S15","independentReview":true},
+    {"id":"S15","name":"apply-selections","script":"history:apply","requires":["S14"],"evidence":["assets/history/history_manifest.json"],"next":"S16"},
+    {"id":"S16","name":"generated-residuals","script":"media:generated-review","requires":["S15","terminal-attested-misses"],"evidence":["build/generated_media_review_attestation.json"],"next":"S17","optional":true,"independentReview":true},
+    {"id":"S17","name":"media-census","script":"media:census","requires":["S15","S16:if-needed"],"evidence":["build/media_census.json"],"next":"S18"},
+    {"id":"S18","name":"music","script":"music:apply","requires":["S17","music:validate","music","music:review"],"evidence":["build/music_plan.json","build/music_review_attestation.json"],"next":"S19","independentReview":true},
+    {"id":"S19","name":"sfx","script":"sfx:review","requires":["S17"],"evidence":["build/sfx_review_attestation.json"],"next":"S20","independentReview":true},
+    {"id":"S20","name":"storyboard-cycles","script":"storyboard:cycle","requires":["S17","S18","S19"],"evidence":["build/storyboard","build/storyboard_cycle_lock.json"],"next":"S21","minimumRevisions":3,"independentReview":true},
+    {"id":"S21","name":"storyboard-lock-compile","script":"storyboard:compile","requires":["S20","storyboard:validate"],"evidence":["build/storyboard_compiled.json"],"next":"S22"},
+    {"id":"S22","name":"composition-generation","script":null,"command":"EPISODE_ID=EP### node build/gen.mjs","requires":["S21"],"evidence":["build/data.mjs","videos/EP###/chapters"],"next":"S23"},
+    {"id":"S23","name":"slice-and-audit","script":"audit","requires":["S22","slice"],"evidence":["videos/EP###/chapters","build/audit_pass.json"],"next":"S24"},
+    {"id":"S24","name":"snapshot-smoke","script":null,"requires":["S23"],"evidence":["temporary-reviewed-snapshots"],"next":"S25"},
+    {"id":"S25","name":"user-owned-assembly","script":"run:episode","requires":["S24"],"evidence":["build/RUN_SUMMARY.md"],"next":"S26","owner":"user"},
+    {"id":"S26","name":"run-summary-recovery","script":null,"requires":["S25"],"evidence":["build/RUN_SUMMARY.md"],"next":"S27"},
+    {"id":"S27","name":"semantic-and-visual-qa","script":"audit:semantic","requires":["S26"],"evidence":["build/semantic_qa_pass.json","build/RUN_SUMMARY.md"],"next":"S28","independentReview":true},
+    {"id":"S28","name":"delivery","script":"ytmeta","requires":["S27"],"evidence":["videos/EP###/EP###_FINAL.mp4"],"next":"S29"},
+    {"id":"S29","name":"accept-pass","script":"final:accept","requires":["S28","user-confirmation-1"],"evidence":["build/final_acceptance.json"],"next":"S30","owner":"user+agent"},
+    {"id":"S30","name":"accept-reset","script":"final:accept","requires":["S29","user-confirmation-2"],"evidence":["videos/EP###/EP###_FINAL.mp4"],"next":null,"owner":"user+agent"}
+  ],
+  "recovery": {
+    "freshHeartbeat": "monitor-do-not-duplicate",
+    "staleHeartbeat": "inspect-pid-command-evidence-and-resume-smallest-idempotent-unit",
+    "matchingItemKey": "reuse-completed-item",
+    "changedItemKey": "invalidate-only-dependent-item",
+    "gateFailure": "fix-producing-artifact-never-weaken-gate",
+    "assemblyFailure": "read-RUN_SUMMARY-only-and-fix-named-producer"
+  }
+}

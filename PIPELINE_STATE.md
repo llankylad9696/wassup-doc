@@ -3,6 +3,14 @@
 ## Current position
 
 - Project is the active Grocery Verdict EP001 production workspace.
+- Exact cross-agent execution contract:
+  `PRODUCTION_EXECUTION_BLUEPRINT.md` with machine-readable stage graph at
+  `production/EXECUTION_MAP.json`. Claude and Codex must use these before attempting the
+  next stage; no stage may be inferred from chat context.
+- Live episode cursor: refresh with `node build/tools/refresh_episode_cursor.mjs EP001` and
+  read `build/episode_cursor.json`. It carries the exact stage/run/item cursor plus the
+  whole-episode acquisition budget, so sourcing is sized before provider calls rather than
+  discovering coverage shortages during storyboarding.
 - Episode identifier standard: `EP###`; first episode target: `EP001`.
 - Production mode: `claude+codex` declared for EP001.
 - Episode inputs: staged and intake-verified from the user-supplied MP3 and script.

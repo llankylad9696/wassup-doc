@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-07-18T23:51:19.407Z",
+  "episode": "EP001",
+  "executionMapSha256": "064dcaa8f76936b6bcccb499c0f8c5001bb6d6410bd622bb71088a4ebdab3fc0",
+  "planSha256": "b03bae7d55fc5a97e3ad957429ddfa0720f11f984320ddaee850d17b6df8d118",
+  "stage": {
+    "id": "S12",
+    "name": "history-candidates",
+    "status": "RUNNING",
+    "actor": "codex",
+    "runId": "db03df79-0b3a-4cf8-9179-210a6f143c57",
+    "heartbeat": "2026-07-18T23:50:57.757Z",
+    "exactCommand": "npm.cmd run history:candidates",
+    "nextStageId": "S13"
+  },
+  "itemCursor": {
+    "completedItems": 187,
+    "totalItems": 194,
+    "remainingItems": 7,
+    "lastCompletedItem": "outro_shot002_stock",
+    "failuresSoFar": 0,
+    "remainingAllocationIds": [
+      "outro_shot003-primary",
+      "outro_shot004-primary",
+      "outro_shot005-primary",
+      "outro_shot006-primary",
+      "outro_shot007-primary",
+      "outro_shot008-primary",
+      "outro_shot009-primary"
+    ]
+  },
+  "acquisitionBudget": {
+    "episodeDurationSec": 878.419,
+    "visualPrimaryRequiredSec": 878.419,
+    "plannedSecondsByMediaType": {
+      "image": 322.231,
+      "video": 343.431,
+      "document": 212.757
+    },
+    "videoUsableRequiredSec": 343.431,
+    "videoDownloadTargetSec": 394.946,
+    "videoHandleReservePercent": 15,
+    "allocationCount": 194,
+    "comparisonTargetPerAllocation": 4,
+    "candidateTargetTotal": 776,
+    "gapSeconds": 0,
+    "overlapSeconds": 0,
+    "planIsGapFree": true,
+    "rule": "Fetch against the complete episode plan. Do not descend, storyboard, or render until every allocation has enough reviewed usable media for its full interval; video downloads include 15% edit handles and still/document allocations cover their exact planned seconds."
+  },
+  "nextAction": "Do not duplicate this stage. Monitor the heartbeat and item cursor; if stale, apply the recovery rules in PRODUCTION_EXECUTION_BLUEPRINT.md."
+}
