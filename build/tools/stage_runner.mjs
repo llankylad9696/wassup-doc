@@ -62,8 +62,12 @@ function bundledBinary(name){
 }
 const ffmpegPath=bundledBinary("ffmpeg"),ffprobePath=bundledBinary("ffprobe");
 const binaryDirectories=[ffmpegPath,ffprobePath].filter(Boolean).map(file=>path.dirname(file));
-const inheritedPath=process.env.PATH||process.env.Path||process.env.path||"";
-const childPath=[...new Set([...binaryDirectories,String(inheritedPath).split(path.delimiter).filter(Boolean)])].join(path.delimiter);
+// Windows preserves environment-variable casing from the parent process. npm can expose both
+// PATH and Path with different values, so choosing only the first one can drop Git (and other
+// required executables) from an atomic stage's child process.
+const inheritedPathValues=[process.env.PATH,process.env.Path,process.env.path].filter(Boolean);
+const inheritedPathDirectories=inheritedPathValues.flatMap(value=>String(value).split(path.delimiter).filter(Boolean));
+const childPath=[...new Set([...binaryDirectories,...inheritedPathDirectories])].join(path.delimiter);
 const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""};
 for(const key of Object.keys(childEnv))if(key.toLowerCase()==="path")delete childEnv[key];
 childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
