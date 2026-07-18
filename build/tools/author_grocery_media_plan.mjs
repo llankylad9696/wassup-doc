@@ -129,9 +129,9 @@ function searchTerms(shot, cls) {
     };
   }
   return {
-    literal: [`${topic.exact} product photo`, `${topic.subject} package close up`],
-    action: [`${topic.subject} ingredient label readable close up`, `${topic.context} still photo`],
-    context: [`${topic.context} editorial photo`, `packaged bread evidence close detail`]
+    literal: [`${topic.context} editorial still`, `${topic.subject} grocery category context`],
+    action: [`shopper reading bread package label still photo`, `${topic.context} consumer inspection photo`],
+    context: [`${topic.context} editorial photo`, `packaged bread aisle evidence close detail`]
   };
 }
 
@@ -180,7 +180,7 @@ for (const [globalIndex, shot] of shots.entries()) {
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
       : cls.mediaType === "document"
         ? [shot.topic.subject, "a genuine source or evidence artifact", "legible evidence relevant to the narration"]
-        : [shot.topic.exact, "the correct named package or evidence subject", "clear editable framing at 1920 by 1080"];
+        : [shot.topic.context, "truthful bread category context without impersonating the named brand", "clear editable framing at 1920 by 1080"];
   const base = {
     beatId,
     allocationId,
