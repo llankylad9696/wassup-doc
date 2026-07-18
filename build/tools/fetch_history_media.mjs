@@ -218,7 +218,10 @@ async function buildCandidates() {
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
     try {
       const value=readJson(checkpointFile);
-      return value.status==="interrupted-not-usable"&&value.planSha256===sha256File(planFile)?value:null;
+      // The per-item __sourcingKey below is the real reuse boundary. A plan-wide hash
+      // requirement would throw away hundreds of completed, byte-identical items when one
+      // allocation changes fallback class—the exact large-batch failure this checkpoint fixes.
+      return value.status==="interrupted-not-usable"?value:null;
     } catch { return null; }
   })() : null;
   const sourcingKeyOf = item => JSON.stringify({beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
