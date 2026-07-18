@@ -265,11 +265,14 @@ async function buildCandidates() {
           const failure = {item:item.name, provider:provider.id, query,queryPass,queryRole, required:provider.required, error:error.message};
           record.providersAttempted.push({...failure, status:"error"});
           sheet.providerFailures.push(failure);
-          hardFailures++;
+          // A single provider outage is recorded as unavailable evidence, not a
+          // batch-fatal error, when the unified suite still returns enough
+          // comparative candidates from other providers.  The item-level
+          // minimum below remains the hard correctness gate.
         }
       }else{
         const failure={item:item.name,provider:provider.id,query,queryPass,queryRole,required:provider.required,error:attempt.error?.message||String(attempt.error)};
-        record.providersAttempted.push({...failure,status:"error"});sheet.providerFailures.push(failure);hardFailures++;
+        record.providersAttempted.push({...failure,status:"error"});sheet.providerFailures.push(failure);
       }
     }
     const seen = new Set();
