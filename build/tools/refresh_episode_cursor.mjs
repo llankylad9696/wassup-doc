@@ -123,6 +123,28 @@ const acquisitionBudget = {
   planIsGapFree: gapSeconds < 0.001 && overlapSeconds < 0.001,
   rule:
     "Fetch against the complete episode plan. Do not descend, storyboard, or render until every allocation has enough reviewed usable media for its full interval; video downloads include 15% edit handles and still/document allocations cover their exact planned seconds.",
+  autonomousRecovery: {
+    trigger:
+      "Any allocation has insufficient reviewed usable duration, failed relevance, failed rights, failed technical QA, or a still hold longer than the active style-profile maximum.",
+    scope: "Revise and invalidate only the deficient allocation and its dependent evidence.",
+    order: [
+      "retry unused truthful candidates from the same media type and current immutable batch",
+      "complete every remaining enabled provider and required search pass for the same media type",
+      "split the interval into smaller semantic sub-segments when one asset cannot truthfully cover it",
+      "replace with a source document or evidence still when the beat is proof-led",
+      "replace with a treated contextual still when motion is not required",
+      "replace with a designed motion-graphics scene when the beat explains a mechanism, comparison, list, or verdict",
+      "use generated media only after every applicable real-media rung has a terminal hash-bound miss"
+    ],
+    invariants: [
+      "preserve narrativeContext, mustShow, mustAvoid, evidenceIntent, and exact timeline coverage",
+      "record plan revision lineage and replacement rationale",
+      "rerun media-plan validation and sourcing/review only for changed allocation keys",
+      "never loop a short clip to conceal a duration deficit",
+      "never use generic stock as counterfeit exact product or document evidence",
+      "do not unlock storyboard until census proves zero uncovered seconds"
+    ]
+  },
 };
 
 const cursorDocument = {

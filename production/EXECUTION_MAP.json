@@ -20,6 +20,24 @@
     "persistentAcrossEpisodes": ["provider-cache", "reviewed-shared-media-library", "project-infrastructure"],
     "mustResetBetweenEpisodes": ["media-plan", "candidate-progress", "candidates", "shortlist", "selections", "review-attestations", "storyboard", "chapters", "run-summary", "acceptance-tokens"]
   },
+  "coverageRecovery": {
+    "automatic": true,
+    "trigger": ["duration-deficit", "relevance-fail", "rights-fail", "technical-fail", "overlong-still-hold"],
+    "scope": "changed-allocation-only",
+    "orderedAlternatives": [
+      "unused-reviewed-same-type-candidate",
+      "remaining-provider-and-search-pass",
+      "semantic-subsegment-split",
+      "source-document-or-evidence-still",
+      "treated-contextual-still",
+      "designed-motion-graphics-scene",
+      "generated-last-after-attested-exhaustion"
+    ],
+    "mustPreserve": ["timeline", "narrativeContext", "mustShow", "mustAvoid", "evidenceIntent"],
+    "requiresPlanRevisionLineage": true,
+    "requiresIndependentReview": true,
+    "storyboardUnlock": "zero-uncovered-seconds"
+  },
   "resumeReadOrder": [
     "AGENTS.md",
     "CLAUDE.md",

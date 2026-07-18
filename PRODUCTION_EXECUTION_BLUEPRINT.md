@@ -72,6 +72,37 @@ Sourcing is sized from the full transcript timeline, not from a sample batch:
    treated stills, but it always requires 15 minutes of total planned visual coverage. The video
    portion must be fully acquired plus handles before the storyboard can lock.
 
+## 2b. Autonomous segment-level coverage recovery
+
+The system must correct an undersupplied segment immediately after review exposes the deficit:
+
+1. Calculate the deficit for the exact allocation:
+   `required interval seconds - approved usable seconds`.
+2. Try unused truthful candidates already present in the immutable batch.
+3. If the same media type has incomplete provider/pass coverage, finish it before changing type.
+4. If one asset cannot cover the interval without looping or an overlong still hold, split the
+   allocation at semantic transcript cues and give each sub-segment its own complete coverage.
+5. If the original media class is genuinely exhausted, choose the first truthful alternative:
+   - proof, package claim, regulation, citation, or exact product fact → source document,
+     verified evidence still, label close-up, or credited excerpt;
+   - consumer/product context → reviewed contextual video, then a treated contextual still;
+   - mechanism, process, comparison, list, ranking, or verdict → designed motion-graphics scene;
+   - historical fact → archival document/photo/map, then disclosed reconstruction;
+   - atmosphere/transition → reviewed contextual video/still; never counterfeit evidence;
+   - generated media → last, only after terminal attested exhaustion.
+6. Preserve the same narrative context, timeline, must-show, must-avoid, and evidence intent.
+7. Write a new plan revision with `replacesAllocationId`, the old/new media type, exact deficit,
+   search exhaustion hashes, replacement rationale, and new segment boundaries.
+8. Rerun `media:plan`, candidates, strips, independent review, apply, and census only for the
+   changed sourcing keys. Unaffected reviewed assets remain valid.
+9. Still replacements must receive a locked treatment. Split again if their hold exceeds the
+   active style profile’s maximum; a static still may never be stretched to fill a shortage.
+10. Storyboarding remains locked until census reports zero uncovered seconds and every
+    replacement is independently reviewed.
+
+This recovery is autonomous. It is not a user stop unless no truthful visual class can support
+the claim or the required provider/credential is unavailable.
+
 ## 3. Skill loading map
 
 Load the skill before acting at the matching boundary:
