@@ -90,7 +90,8 @@ export async function request(url, options = {}, timeoutMs = 20000) {
 
 export async function requestJson(url, options = {}, timeoutMs = 20000) {
   let lastError;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  const hardMaxAttempts = 5; // upper bound; the 403-rate-limit path uses this, others cap lower below
+  for (let attempt = 1; attempt <= hardMaxAttempts; attempt++) {
     try {
       const response = await request(url, options, timeoutMs);
       const body = await response.text();
@@ -103,47 +104,78 @@ export async function requestJson(url, options = {}, timeoutMs = 20000) {
       // (Pexels, Pixabay, Unsplash, NASA, Freesound rate-limit headers; archive.org's bots.html
       // explicitly says to honor 429/Retry-After). Previously only 5xx/network errors were
       // retried here, so a 429 from any of the 19 providers was treated as immediately fatal.
-      const transient = error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|^5\d\d\b/i.test(message);
-      if (!transient || attempt === 3) break;
-      await new Promise(resolve => setTimeout(resolve, Math.max(error?.retryAfterMs || 0, attempt * 1200)));
+      // 2026-07-17: Unsplash signals its rate limit via HTTP 403 with "Rate Limit Exceeded" in
+      // the body, NOT 429 (confirmed in production against api.unsplash.com) -- the 429-only
+      // check above missed this, hard-failing the whole candidate batch on one provider's quota.
+      const rateLimited403 = error?.status === 403 && /rate limit/i.test(message);
+      // 2026-07-18: a plain 429 previously got a WEAKER retry budget (3 attempts, short linear
+      // backoff) than the special-cased Unsplash 403 (5 attempts, up to 60s backoff) -- an
+      // arbitrary asymmetry between two providers signaling the exact same "slow down" condition.
+      // This is what hard-failed a 345-rung candidate batch this session: Pexels sustained 429s
+      // for longer than 3 short-backoff attempts could ride out. Both now get the same aggressive
+      // retry budget -- a real, sustained rate-limit window (seconds to low tens of seconds) needs
+      // more headroom than a handful of quick retries, and the alternative (a hard-failed batch
+      // that discards real completed work) is far more expensive than waiting longer here.
+      const rateLimited = error?.status === 429 || rateLimited403;
+      const transient = error?.name === "AbortError" || rateLimited || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|^5\d\d\b/i.test(message);
+      const maxAttempts = rateLimited ? 5 : 3;
+      if (!transient || attempt === maxAttempts) break;
+      const backoffMs = rateLimited ? Math.max(error?.retryAfterMs || 0, Math.min(attempt * 15000, 60000)) : Math.max(error?.retryAfterMs || 0, attempt * 1200);
+      await new Promise(resolve => setTimeout(resolve, backoffMs));
     }
   }
   throw lastError;
 }
 
 export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = ""} = {}) {
-  let response;
+  fs.mkdirSync(path.dirname(dest), {recursive: true});
+  let total = 0;
+  let lastError;
+  let contentType = "";
+  // The whole connect+stream sequence is one retryable attempt -- a connection that drops
+  // mid-transfer (SocketError "other side closed", seen on large archive.org video streams)
+  // is exactly as transient as one that never connects, and previously wasn't retried at all
+  // because only the initial request() call was inside the retry loop.
   for (let attempt = 1; attempt <= 3; attempt++) {
+    total = 0;
     try {
-      response = await request(url, {headers}, timeoutMs);
+      const response = await request(url, {headers}, timeoutMs);
+      const length = Number(response.headers.get("content-length") || 0);
+      if (length && length > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
+      const stream = fs.createWriteStream(dest);
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error(`Provider returned no readable body: ${safeUrl(url)}`);
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          total += part.value.byteLength;
+          if (total > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
+          if (!stream.write(Buffer.from(part.value))) await new Promise(resolve => stream.once("drain", resolve));
+        }
+      } finally {
+        reader.releaseLock();
+        await new Promise(resolve => { stream.end(resolve); });
+      }
+      if (!total) throw new Error(`Downloaded empty file: ${safeUrl(url)}`);
+      // A connection that closes cleanly-but-early doesn't always throw (reader.read() can
+      // just report done:true prematurely) -- verify against the server's own declared size so
+      // a truncated file is retried here instead of silently reaching ffprobe/sharp downstream
+      // with a header that reads fine but a body that cuts off mid-stream.
+      if (length && total !== length) throw new Error(`Downloaded ${total} of ${length} declared bytes (truncated) for ${safeUrl(url)}`);
+      contentType = response.headers.get("content-type") || "";
+      lastError = null;
       break;
     } catch (error) {
+      lastError = error;
       const message = String(error?.message || error);
-      const transient = error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(message);
+      const transient = error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|other side closed|\(truncated\)/i.test(message);
+      fs.rmSync(dest, {force: true}); // never leave a truncated partial file behind on a retry or final failure
       if (!transient || attempt === 3) throw error;
       await new Promise(resolve => setTimeout(resolve, Math.max(error?.retryAfterMs || 0, attempt * 1500)));
     }
   }
-  const length = Number(response.headers.get("content-length") || 0);
-  if (length && length > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
-  fs.mkdirSync(path.dirname(dest), {recursive: true});
-  const stream = fs.createWriteStream(dest);
-  let total = 0;
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error(`Provider returned no readable body: ${safeUrl(url)}`);
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      total += part.value.byteLength;
-      if (total > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
-      if (!stream.write(Buffer.from(part.value))) await new Promise(resolve => stream.once("drain", resolve));
-    }
-  } finally {
-    reader.releaseLock();
-    await new Promise(resolve => { stream.end(resolve); });
-  }
-  if (!total) throw new Error(`Downloaded empty file: ${safeUrl(url)}`);
+  if (lastError) throw lastError;
   const sniffBuf = Buffer.alloc(32);
   const sniffFd = fs.openSync(dest, "r");
   let sniffBytesRead = 0;
@@ -153,7 +185,6 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
     fs.closeSync(sniffFd);
   }
   const bytes = new Uint8Array(sniffBuf.subarray(0, sniffBytesRead));
-  const contentType = response.headers.get("content-type") || "";
   const actualKind = sniffKind(bytes, contentType, expectedKind);
   if (!kindAllowed(actualKind, expectedKind)) throw new Error(`Downloaded ${actualKind} instead of ${expectedKind || "media"} from ${safeUrl(url)} (content-type ${contentType || "missing"})`);
   return {bytes: total, contentType, detectedKind: actualKind};

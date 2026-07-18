@@ -1,19 +1,47 @@
 {
-  "episode": "DOC001",
+  "schemaVersion": 3,
+  "episode": "EP001",
+  "profile": "grocery-verdict-consumer-expose",
   "items": [
     {
-      "name": "doc001_opening_event",
+      "name": "doc001_b001_exact_product",
       "beatId": "b001",
-      "allocationId": "b001-primary-visual",
+      "allocationId": "b001-primary-product",
       "rung": 1,
+      "tier": "owned-library",
+      "lane": "product-proof",
+      "productionClass": "exact-product-evidence",
       "outcome": "selected",
-      "queryFamilies": ["exact event name and date", "location event archival film", "principal person event photograph"],
-      "intendedUse": "authentic evidence for the cold open",
-      "mediaType": "video",
-      "capabilities": ["video", "image", "document"],
-      "preferredProviders": ["nara", "loc", "wikimedia", "europeana", "internet-archive"],
-      "fallbackLadder": "identifiableHistoricalEvent",
-      "rights": ["public-domain", "cc0", "cc-by", "cc-by-sa"]
+      "intendedUse": "Show the exact package named in the verdict before any contextual footage.",
+      "narrativeContext": "The opening verdict names a specific grocery product and immediately proves that the investigation is about the product the viewer can find on a US shelf.",
+      "visualIntent": "Readable exact front package followed by the relevant label area at full-frame inspection scale.",
+      "mustShow": ["exact brand and product variant", "front package or shelf identity", "relevant label or package claim"],
+      "mustAvoid": ["generic bread or grocery footage presented as the named product", "AI-generated package text", "different flavor or product variant"],
+      "mediaType": "image",
+      "capabilities": ["image", "brand-assets"],
+      "fallbackLadder": ["owned-library", "logo-api", "open-media-api", "stock-api", "generated-last"],
+      "timelineStartSec": 0,
+      "timelineEndSec": 5,
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact consumer product and variant first because a named verdict requires literal package proof.",
+          "queries": ["Exact Brand Exact Product package", "Exact Brand Exact Product nutrition label"]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Find the exact product being selected, opened, poured, prepared, or used by a shopper.",
+          "queries": ["Exact Brand Exact Product grocery shelf", "Exact Brand Exact Product package opening"]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only as support after exact-product routes are genuinely exhausted.",
+          "queries": ["US grocery aisle packaged category shopping", "packaged category label comparison close view"]
+        }
+      ]
     }
   ]
 }

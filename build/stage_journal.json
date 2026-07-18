@@ -2,166 +2,1166 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-07-16T13:10:39.998Z",
+  "updatedAt": "2026-07-18T18:48:21.821Z",
   "lastCompleted": {
-    "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
-    "stage": "setup-audit-debug-complete",
+    "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+    "stage": "reference-video-study",
     "status": "completed",
     "agent": "codex",
     "episode": null,
-    "pid": 25284,
+    "pid": 27016,
     "parentRunId": null,
-    "startedAt": "2026-07-16T13:10:38.579Z",
-    "updatedAt": "2026-07-16T13:10:39.998Z",
-    "next": "PAUSE: wait for first documentary episode and voice selection",
+    "startedAt": "2026-07-18T18:47:24.389Z",
+    "updatedAt": "2026-07-18T18:48:21.821Z",
+    "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
     "command": [
       "node",
-      "build/tools/test_architecture_regressions.mjs"
+      "build/tools/analyze_reference_videos.mjs",
+      "--only-index",
+      "5"
     ],
     "details": {
-      "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+      "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+      "approvedScript": "study:references"
     },
+    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-07-16T13:10:39.998Z"
+    "completedAt": "2026-07-18T18:48:21.821Z"
   },
   "active": {},
   "history": [
     {
-      "runId": "8cf0fef5-0fca-4334-ba1b-f40c79eeee15",
-      "stage": "trigger-regression",
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
       "status": "started",
       "agent": "codex",
       "episode": null,
-      "pid": 22564,
+      "pid": 21636,
       "parentRunId": null,
-      "startedAt": "2026-07-16T00:47:59.077Z",
-      "updatedAt": "2026-07-16T00:47:59.079Z",
-      "next": "continue accepted-final safety implementation",
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:10:38.734Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "-e",
-        "process.exit(0)"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
       ],
-      "details": {},
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
       "event": "started"
     },
     {
-      "runId": "8cf0fef5-0fca-4334-ba1b-f40c79eeee15",
-      "stage": "trigger-regression",
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:10:53.791Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:11:08.791Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:11:23.799Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:11:38.811Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:11:53.804Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:12:08.830Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:12:23.833Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b73f39bb-5795-4d95-84b5-58dee0d6c4d0",
+      "stage": "reference-video-study",
+      "status": "interrupted",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21636,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:10:38.731Z",
+      "updatedAt": "2026-07-18T18:14:27.009Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "c22169ed9f7d9d277e368e0be49f7e27a60c59403535b56b453ce98b363bc58e",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "failedAt": "2026-07-18T18:14:27.009Z",
+      "error": "recorded pid 21636 is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout",
+      "event": "interrupted"
+    },
+    {
+      "runId": "478b90d3-6e2a-443a-926b-2c458162c2e8",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 2468,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:27.002Z",
+      "updatedAt": "2026-07-18T18:14:27.003Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "8f0c1c4383cd590c11694834c140109e317c57f13dda906c339d6fe1605b86c0",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "478b90d3-6e2a-443a-926b-2c458162c2e8",
+      "stage": "reference-video-study",
+      "status": "failed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 2468,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:27.002Z",
+      "updatedAt": "2026-07-18T18:14:27.125Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "8f0c1c4383cd590c11694834c140109e317c57f13dda906c339d6fe1605b86c0",
+        "approvedScript": "study:references"
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "5fbbb219-a281-4857-bd20-8974eda7f6c5",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8084,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:58.575Z",
+      "updatedAt": "2026-07-18T18:14:58.576Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "9f576e2dd1bc16d16b5c5ea2481de2a0f56baabbe563f98171f7afa6ab53c2bd",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "5fbbb219-a281-4857-bd20-8974eda7f6c5",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8084,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:58.575Z",
+      "updatedAt": "2026-07-18T18:15:13.612Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "9f576e2dd1bc16d16b5c5ea2481de2a0f56baabbe563f98171f7afa6ab53c2bd",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "5fbbb219-a281-4857-bd20-8974eda7f6c5",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8084,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:58.575Z",
+      "updatedAt": "2026-07-18T18:15:28.631Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "9f576e2dd1bc16d16b5c5ea2481de2a0f56baabbe563f98171f7afa6ab53c2bd",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "5fbbb219-a281-4857-bd20-8974eda7f6c5",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8084,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:14:58.575Z",
+      "updatedAt": "2026-07-18T18:15:43.622Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
+      ],
+      "details": {
+        "internalTokenHash": "9f576e2dd1bc16d16b5c5ea2481de2a0f56baabbe563f98171f7afa6ab53c2bd",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "5fbbb219-a281-4857-bd20-8974eda7f6c5",
+      "stage": "reference-video-study",
       "status": "completed",
       "agent": "codex",
       "episode": null,
-      "pid": 22564,
+      "pid": 8084,
       "parentRunId": null,
-      "startedAt": "2026-07-16T00:47:59.077Z",
-      "updatedAt": "2026-07-16T00:47:59.151Z",
-      "next": "continue accepted-final safety implementation",
+      "startedAt": "2026-07-18T18:14:58.575Z",
+      "updatedAt": "2026-07-18T18:15:57.983Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "-e",
-        "process.exit(0)"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "1"
       ],
-      "details": {},
+      "details": {
+        "internalTokenHash": "9f576e2dd1bc16d16b5c5ea2481de2a0f56baabbe563f98171f7afa6ab53c2bd",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
       "summary": "command exited 0",
-      "evidence": [
-        {
-          "path": "package.json",
-          "exists": true,
-          "sha256": "14c6c2252c3cfe29218b2258c79e008b91bcb207108d6bac3801b7b59c9eb222"
-        }
-      ],
+      "evidence": [],
       "event": "completed"
     },
     {
-      "runId": "897f9e28-eaa3-4cb4-a901-125a95242d01",
-      "stage": "architecture-hardening-regression",
+      "runId": "88347d2c-5cd4-4957-a3a1-58718b9ae901",
+      "stage": "reference-video-study",
       "status": "started",
       "agent": "codex",
       "episode": null,
-      "pid": 24144,
+      "pid": 29212,
       "parentRunId": null,
-      "startedAt": "2026-07-16T12:36:06.533Z",
-      "updatedAt": "2026-07-16T12:36:06.535Z",
-      "next": "select the channel voice, declare DOC001 mode, and run full live preflight",
+      "startedAt": "2026-07-18T18:16:08.464Z",
+      "updatedAt": "2026-07-18T18:16:08.465Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "2"
       ],
       "details": {
-        "internalTokenHash": "c5971e622a53b3ae2d14df63cd1807c891440712a00c036aabbbdce9a0fea521"
+        "internalTokenHash": "03ad8fdb771930958b42bd7da028712941d53e530f89aaea86f947e7b309ba06",
+        "approvedScript": "study:references"
       },
       "event": "started"
     },
     {
-      "runId": "897f9e28-eaa3-4cb4-a901-125a95242d01",
-      "stage": "architecture-hardening-regression",
+      "runId": "88347d2c-5cd4-4957-a3a1-58718b9ae901",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 29212,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:16:08.464Z",
+      "updatedAt": "2026-07-18T18:16:23.517Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "2"
+      ],
+      "details": {
+        "internalTokenHash": "03ad8fdb771930958b42bd7da028712941d53e530f89aaea86f947e7b309ba06",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "88347d2c-5cd4-4957-a3a1-58718b9ae901",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 29212,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:16:08.464Z",
+      "updatedAt": "2026-07-18T18:16:38.542Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "2"
+      ],
+      "details": {
+        "internalTokenHash": "03ad8fdb771930958b42bd7da028712941d53e530f89aaea86f947e7b309ba06",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "88347d2c-5cd4-4957-a3a1-58718b9ae901",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 29212,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:16:08.464Z",
+      "updatedAt": "2026-07-18T18:16:53.524Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "2"
+      ],
+      "details": {
+        "internalTokenHash": "03ad8fdb771930958b42bd7da028712941d53e530f89aaea86f947e7b309ba06",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "88347d2c-5cd4-4957-a3a1-58718b9ae901",
+      "stage": "reference-video-study",
       "status": "completed",
       "agent": "codex",
       "episode": null,
-      "pid": 24144,
+      "pid": 29212,
       "parentRunId": null,
-      "startedAt": "2026-07-16T12:36:06.533Z",
-      "updatedAt": "2026-07-16T12:36:07.397Z",
-      "next": "select the channel voice, declare DOC001 mode, and run full live preflight",
+      "startedAt": "2026-07-18T18:16:08.464Z",
+      "updatedAt": "2026-07-18T18:17:08.286Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "2"
       ],
       "details": {
-        "internalTokenHash": "c5971e622a53b3ae2d14df63cd1807c891440712a00c036aabbbdce9a0fea521"
+        "internalTokenHash": "03ad8fdb771930958b42bd7da028712941d53e530f89aaea86f947e7b309ba06",
+        "approvedScript": "study:references"
       },
+      "note": "child process still running",
       "summary": "command exited 0",
-      "evidence": [
-        {
-          "path": "PIPELINE_STATE.md",
-          "exists": true,
-          "sha256": "a8a4a47f1a72d3b468818f86d5005c630d1977e454402cbd4f97624abca5bbb1"
-        }
-      ],
+      "evidence": [],
       "event": "completed"
     },
     {
-      "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
-      "stage": "setup-audit-debug-complete",
+      "runId": "381e648f-3746-4d5a-b17c-4f3871ea1d1d",
+      "stage": "reference-video-study",
       "status": "started",
       "agent": "codex",
       "episode": null,
-      "pid": 25284,
+      "pid": 12088,
       "parentRunId": null,
-      "startedAt": "2026-07-16T13:10:38.579Z",
-      "updatedAt": "2026-07-16T13:10:38.581Z",
-      "next": "PAUSE: wait for first documentary episode and voice selection",
+      "startedAt": "2026-07-18T18:17:15.500Z",
+      "updatedAt": "2026-07-18T18:17:15.501Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
       ],
       "details": {
-        "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+        "internalTokenHash": "d4e9e12f6aeffc9ddea7ea0d24d6bb5d6963758a493fecbea942a97ed40c9cd9",
+        "approvedScript": "study:references"
       },
       "event": "started"
     },
     {
-      "runId": "21a2d64e-f85c-44ce-bbf4-cbe78b93ccdf",
-      "stage": "setup-audit-debug-complete",
+      "runId": "381e648f-3746-4d5a-b17c-4f3871ea1d1d",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 12088,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:17:15.500Z",
+      "updatedAt": "2026-07-18T18:17:30.537Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
+      ],
+      "details": {
+        "internalTokenHash": "d4e9e12f6aeffc9ddea7ea0d24d6bb5d6963758a493fecbea942a97ed40c9cd9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "381e648f-3746-4d5a-b17c-4f3871ea1d1d",
+      "stage": "reference-video-study",
+      "status": "failed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 12088,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:17:15.500Z",
+      "updatedAt": "2026-07-18T18:17:35.638Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
+      ],
+      "details": {
+        "internalTokenHash": "d4e9e12f6aeffc9ddea7ea0d24d6bb5d6963758a493fecbea942a97ed40c9cd9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "3d69d2f2-6c66-4e88-93c4-ecefd2851323",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 13816,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:18:44.156Z",
+      "updatedAt": "2026-07-18T18:18:44.168Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
+      ],
+      "details": {
+        "internalTokenHash": "0e7a6a99d3b9f0afe91616e15c8493d19e0478c2659fed8ca77ac076c84a5f28",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "3d69d2f2-6c66-4e88-93c4-ecefd2851323",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 13816,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:18:44.156Z",
+      "updatedAt": "2026-07-18T18:18:59.216Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
+      ],
+      "details": {
+        "internalTokenHash": "0e7a6a99d3b9f0afe91616e15c8493d19e0478c2659fed8ca77ac076c84a5f28",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "3d69d2f2-6c66-4e88-93c4-ecefd2851323",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 13816,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:18:44.156Z",
+      "updatedAt": "2026-07-18T18:19:14.224Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
+      ],
+      "details": {
+        "internalTokenHash": "0e7a6a99d3b9f0afe91616e15c8493d19e0478c2659fed8ca77ac076c84a5f28",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "3d69d2f2-6c66-4e88-93c4-ecefd2851323",
+      "stage": "reference-video-study",
       "status": "completed",
       "agent": "codex",
       "episode": null,
-      "pid": 25284,
+      "pid": 13816,
       "parentRunId": null,
-      "startedAt": "2026-07-16T13:10:38.579Z",
-      "updatedAt": "2026-07-16T13:10:39.998Z",
-      "next": "PAUSE: wait for first documentary episode and voice selection",
+      "startedAt": "2026-07-18T18:18:44.156Z",
+      "updatedAt": "2026-07-18T18:19:17.578Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
       "command": [
         "node",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "3"
       ],
       "details": {
-        "internalTokenHash": "128bd172e07f8ae39e602da844ab3a26cbb142060f75a808131cbab17027e742"
+        "internalTokenHash": "0e7a6a99d3b9f0afe91616e15c8493d19e0478c2659fed8ca77ac076c84a5f28",
+        "approvedScript": "study:references"
       },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "d7876ee2-7fe8-489d-b086-b4575a768278",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 6660,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:19:25.805Z",
+      "updatedAt": "2026-07-18T18:19:25.805Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "4"
+      ],
+      "details": {
+        "internalTokenHash": "a6c54a805ae6fb922dfc4a4ef8829a008441d7b6f50fa2b424c9923d50c15056",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d7876ee2-7fe8-489d-b086-b4575a768278",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 6660,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:19:25.805Z",
+      "updatedAt": "2026-07-18T18:19:40.850Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "4"
+      ],
+      "details": {
+        "internalTokenHash": "a6c54a805ae6fb922dfc4a4ef8829a008441d7b6f50fa2b424c9923d50c15056",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "d7876ee2-7fe8-489d-b086-b4575a768278",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 6660,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:19:25.805Z",
+      "updatedAt": "2026-07-18T18:19:55.840Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "4"
+      ],
+      "details": {
+        "internalTokenHash": "a6c54a805ae6fb922dfc4a4ef8829a008441d7b6f50fa2b424c9923d50c15056",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "d7876ee2-7fe8-489d-b086-b4575a768278",
+      "stage": "reference-video-study",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 6660,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:19:25.805Z",
+      "updatedAt": "2026-07-18T18:20:10.514Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "4"
+      ],
+      "details": {
+        "internalTokenHash": "a6c54a805ae6fb922dfc4a4ef8829a008441d7b6f50fa2b424c9923d50c15056",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "56673344-8526-40af-8bbf-ccec897bc22e",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 5332,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:20:16.523Z",
+      "updatedAt": "2026-07-18T18:20:16.524Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "97c8e119f837ef30020d509f04a5dada374580b0531426a49775f37b62f173f9",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "56673344-8526-40af-8bbf-ccec897bc22e",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 5332,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:20:16.523Z",
+      "updatedAt": "2026-07-18T18:20:31.566Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "97c8e119f837ef30020d509f04a5dada374580b0531426a49775f37b62f173f9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "56673344-8526-40af-8bbf-ccec897bc22e",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 5332,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:20:16.523Z",
+      "updatedAt": "2026-07-18T18:20:46.567Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "97c8e119f837ef30020d509f04a5dada374580b0531426a49775f37b62f173f9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "56673344-8526-40af-8bbf-ccec897bc22e",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 5332,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:20:16.523Z",
+      "updatedAt": "2026-07-18T18:21:01.596Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "97c8e119f837ef30020d509f04a5dada374580b0531426a49775f37b62f173f9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "56673344-8526-40af-8bbf-ccec897bc22e",
+      "stage": "reference-video-study",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 5332,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:20:16.523Z",
+      "updatedAt": "2026-07-18T18:21:06.103Z",
+      "next": "apply measured cadence and audiovisual findings to Grocery format DNA",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "97c8e119f837ef30020d509f04a5dada374580b0531426a49775f37b62f173f9",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "27df9aa6-e8f8-45c4-ad59-0f78550e8ed6",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8236,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:46:21.347Z",
+      "updatedAt": "2026-07-18T18:46:21.349Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "b5d0125c1ce082b110663ee490bafdf801bdb9174833001a21cb8c1a2735ad34",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "27df9aa6-e8f8-45c4-ad59-0f78550e8ed6",
+      "stage": "reference-video-study",
+      "status": "failed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 8236,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:46:21.347Z",
+      "updatedAt": "2026-07-18T18:46:21.360Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "b5d0125c1ce082b110663ee490bafdf801bdb9174833001a21cb8c1a2735ad34",
+        "approvedScript": "study:references"
+      },
+      "error": "spawn node ENOENT",
+      "event": "failed"
+    },
+    {
+      "runId": "8fa4b954-0d34-46e0-afb1-8b5bc8386434",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21112,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:46:53.060Z",
+      "updatedAt": "2026-07-18T18:46:53.062Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "b9dca6c3ebe095a3389eb42f7b536f77a24a9de5dd5bf084ef3a9bf71fe0b981",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "8fa4b954-0d34-46e0-afb1-8b5bc8386434",
+      "stage": "reference-video-study",
+      "status": "failed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 21112,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:46:53.060Z",
+      "updatedAt": "2026-07-18T18:46:53.077Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "b9dca6c3ebe095a3389eb42f7b536f77a24a9de5dd5bf084ef3a9bf71fe0b981",
+        "approvedScript": "study:references"
+      },
+      "error": "spawn node ENOENT",
+      "event": "failed"
+    },
+    {
+      "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+      "stage": "reference-video-study",
+      "status": "started",
+      "agent": "codex",
+      "episode": null,
+      "pid": 27016,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:47:24.389Z",
+      "updatedAt": "2026-07-18T18:47:24.390Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+        "approvedScript": "study:references"
+      },
+      "event": "started"
+    },
+    {
+      "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 27016,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:47:24.389Z",
+      "updatedAt": "2026-07-18T18:47:39.434Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 27016,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:47:24.389Z",
+      "updatedAt": "2026-07-18T18:47:54.425Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+      "stage": "reference-video-study",
+      "status": "running",
+      "agent": "codex",
+      "episode": null,
+      "pid": 27016,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:47:24.389Z",
+      "updatedAt": "2026-07-18T18:48:09.442Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "e8be5ae3-8590-46c8-a975-79520bb857a6",
+      "stage": "reference-video-study",
+      "status": "completed",
+      "agent": "codex",
+      "episode": null,
+      "pid": 27016,
+      "parentRunId": null,
+      "startedAt": "2026-07-18T18:47:24.389Z",
+      "updatedAt": "2026-07-18T18:48:21.821Z",
+      "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+      "command": [
+        "node",
+        "build/tools/analyze_reference_videos.mjs",
+        "--only-index",
+        "5"
+      ],
+      "details": {
+        "internalTokenHash": "f2f050fb1499e9c4dfd024bfda61f0ff47d420527660dc16a61bff70e1321834",
+        "approvedScript": "study:references"
+      },
+      "note": "child process still running",
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
     }
-  ]
+  ],
+  "lastFailure": {
+    "runId": "8fa4b954-0d34-46e0-afb1-8b5bc8386434",
+    "stage": "reference-video-study",
+    "status": "failed",
+    "agent": "codex",
+    "episode": null,
+    "pid": 21112,
+    "parentRunId": null,
+    "startedAt": "2026-07-18T18:46:53.060Z",
+    "updatedAt": "2026-07-18T18:46:53.077Z",
+    "next": "user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs",
+    "command": [
+      "node",
+      "build/tools/analyze_reference_videos.mjs",
+      "--only-index",
+      "5"
+    ],
+    "details": {
+      "internalTokenHash": "b9dca6c3ebe095a3389eb42f7b536f77a24a9de5dd5bf084ef3a9bf71fe0b981",
+      "approvedScript": "study:references"
+    },
+    "error": "spawn node ENOENT",
+    "failedAt": "2026-07-18T18:46:53.077Z"
+  }
 }

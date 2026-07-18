@@ -1,6 +1,8 @@
 # Script and research contract
 
-Claude owns the final script. The script package must make the documentary sourceable before storyboarding begins.
+The active production agent owns the final validated script package. It must make
+the Grocery Verdict episode sourceable before storyboarding begins, identically in
+Claude and Codex.
 
 For each narration beat, provide:
 
@@ -23,10 +25,10 @@ The script must not:
 
 The minimum deliverables per episode are:
 
-- `scripts/DOCxxx/script.md`
-- `scripts/DOCxxx/beats.json`
-- `scripts/DOCxxx/sources.json`
-- `scripts/DOCxxx/pronunciations.json`
-- `metadata/DOCxxx/youtube.md`
+- `scripts/EPxxx/script.md`
+- `scripts/EPxxx/beats.json`
+- `scripts/EPxxx/sources.json`
+- `scripts/EPxxx/pronunciations.json`
+- `metadata/EPxxx/youtube.md`
 
 Storyboarding is blocked until these files agree on beat IDs and all factual narration has source coverage.

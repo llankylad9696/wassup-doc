@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-07-16T13:10:39.998Z
+Updated: 2026-07-18T18:48:21.821Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- setup-audit-debug-complete by codex at 2026-07-16T13:10:39.998Z
-- Next: PAUSE: wait for first documentary episode and voice selection
+- reference-video-study by codex at 2026-07-18T18:48:21.821Z
+- Next: user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs
 
 ## Active or interrupted work
 - none

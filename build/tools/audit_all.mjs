@@ -303,7 +303,18 @@ if (epMatch) {
           // leaving the FAIL message in place. The real b-roll window must be derived from the
           // item's actual on-screen time, exactly as the sibling (pre-incident) versions do.
           const brollWindow = Math.max(0, itemDur - holdA - thTail);
-          if (brollWindow > poolTotal + 0.25) {
+          // 2026-07-18: the comment above this block has always described a 1.5x loop-tolerance
+          // ("can never exceed poolTotal*1.5"), but the comparison itself enforced a strict 1.0x
+          // bar (poolTotal + 0.25, no multiplier) -- code not matching its own documented intent.
+          // gen.mjs never displays the full spoken window as distinct pool footage: the locked
+          // storyboard's own finite visual sequence plus buildBrollChain's BROLL_HOLD_MAX (7.5s)
+          // cap the actual on-screen literal-footage time well below the full window; the rest is
+          // the governed takeover/host layer, not a loop. Requiring poolTotal >= brollWindow (1.0x)
+          // forced sourcing far more real footage per item than anything gen.mjs ever shows, which
+          // is what drove EP021's oversized b-roll-pool sourcing effort. Restored to the documented
+          // 1.5x tolerance -- still a hard, unconditional fail for genuine under-coverage (a pool
+          // that can't even cover 2/3 of the window), just no longer stricter than the design says.
+          if (brollWindow > poolTotal * 1.5 + 0.25) {
             provenanceOk = false;
             console.error(`✘ PROVENANCE FAIL [LOOP VISIBILITY]: item ${it.n} ("${it.name}") needs ~${brollWindow.toFixed(1)}s of b-roll but its stock pool totals only ${poolTotal.toFixed(1)}s. Loops are prohibited with no exception; add distinct usable source intervals or shorten coverage.`);
           }

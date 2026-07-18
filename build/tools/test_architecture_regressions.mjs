@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
-import {GATE_FILES} from "./lib/gate_integrity.mjs";
+import {pathToFileURL} from "node:url";
+import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
@@ -19,6 +20,9 @@ for(const id of ["trove"]){const provider=byId.get(id);assert(provider,`${id} do
 const gate=read("build/tools/lib/gate_integrity.mjs");
 assert(/production mode must be declared before any gated production command/.test(gate),"mode-first refusal missing");
 assert(!/integrity check skipped/.test(gate),"pre-mode gate skip wording/path reappeared");
+assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"user-only designed assets allowlist is not HARDCODED");
+const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
+assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);
 
 const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
@@ -59,11 +63,37 @@ assert(/assets\\\/\(\?:illus\|generated\)/.test(layoutAudit)&&/generatedFiles/.t
 
 const stageRunner=read("build/tools/stage_runner.mjs"),stageJournal=read("build/tools/lib/stage_journal.mjs"),sync=read("build/tools/sync_suite.mjs");
 assert(/15000/.test(stageRunner)&&/heartbeat/.test(stageRunner),"15-second atomic stage heartbeat disappeared");
+assert(/FFMPEG_PATH/.test(stageRunner)&&/FFPROBE_PATH/.test(stageRunner)&&/node_modules["']?,["']ffmpeg-static/.test(stageRunner),"atomic stages no longer inject project-pinned media binaries");
 for(const field of ["agent","command","evidence","next","updatedAt"])assert(stageJournal.includes(field),`cross-agent stage checkpoint lost ${field}`);
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
+
+const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
+for(const [name,command] of Object.entries(scripts)){
+  for(const match of String(command).matchAll(targetPattern)){
+    const target=match[1].replaceAll('"',"").replaceAll("\\","/");
+    if(!target.startsWith("build/")||target==="build/tools/stage_runner.mjs")continue;
+    assert(tracked.has(target),`package production target is outside both integrity tiers: ${name} -> ${target}`);
+  }
+}
+assert(/npm_lifecycle_event/.test(stageRunner)&&/approvedInvocation/.test(stageRunner),"stage runner lost the exact HARDCODED package-route allowlist");
+assert(/PIPELINE_INTERNAL_TOKEN/.test(read("build/tools/lib/stage_context.mjs"))&&/timingSafeEqual/.test(read("build/tools/lib/stage_context.mjs")),"stage context lost secret capability verification");
+const arbitrary=spawnSync(process.execPath,[path.join(ROOT,"build","tools","stage_runner.mjs"),"unauthorized-stage","--",process.execPath,"-e","process.exit(0)"],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,npm_lifecycle_event:""}});
+assert.notEqual(arbitrary.status,0,"arbitrary stage/child execution unexpectedly succeeded");
+const directPin=spawnSync(process.execPath,["--input-type=module","--eval",`import(${JSON.stringify(pathToFileURL(path.join(ROOT,"build","tools","lib","gate_integrity.mjs")).href)}).then(m=>m.pinGateManifest({reason:"unauthorized direct probe",reapprove:true}))`],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""}});
+assert.notEqual(directPin.status,0,"direct pinGateManifest import unexpectedly succeeded");
+
+const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json")),excerptRegister=read("build/tools/register_credited_excerpt.mjs"),excerptGate=read("build/tools/validate_credited_excerpts.mjs"),libraryReview=read("build/tools/verify_library_review.mjs"),storyboardGate=read("build/tools/validate_storyboard.mjs");
+assert.equal(excerptPolicy.maximumClipSeconds,6);assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
+assert(excerptPolicy.allowedRightsBasis.includes("legal-reviewed-editorial-excerpt")&&excerptPolicy.rightsBasisRequiringLegalReviewId.includes("legal-reviewed-editorial-excerpt"),"editorial excerpt can bypass an external legal-review record");
+for(const source of [excerptRegister,excerptGate,libraryReview,storyboardGate])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
+assert(/owned-selected/.test(storyboardGate)&&/libraryManifest/.test(storyboardGate),"storyboard validator still rejects census-approved owned-library selections");
+const sceneSchema=JSON.parse(read("production/SCENES.schema.json")),chapterSchema=JSON.parse(read("production/CHAPTERS.schema.json"));
+assert.equal(sceneSchema.properties.episode.pattern,"^EP[0-9]{3}$");assert.equal(chapterSchema.properties.episode.pattern,"^EP[0-9]{3}$");
+assert.equal(chapterSchema.properties.width.const,1920);assert.equal(chapterSchema.properties.height.const,1080);
+assert(sceneSchema.properties.scenes.items.properties.narrativeFunction.enum.includes("credited-commentary-excerpt"),"credited excerpt scene family is absent from the locked scene schema");
 
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, and retired local transcription verified.`);

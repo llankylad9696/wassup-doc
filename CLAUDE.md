@@ -23,7 +23,7 @@ passes; the second confirms permanent workspace reset. Never infer either respon
 the phases. The accepted-episode reset retains no local archive and deletes all pulled/generated
 episode media and working artifacts, preserving only the exact final MP4.
 
-Final production is also agent-neutral. The user runs `npm run run:episode -- DOCxxx`; Claude or
+Final production is also agent-neutral. The user runs `npm.cmd run run:episode -- EPxxx`; Claude or
 Codex reads `build/RUN_SUMMARY.md`. At `SEMANTIC QA — REVIEW REQUIRED`, inspect every extracted
 scene frame against the bound intent and record substantive verdicts. Do not claim completion or
 ask for concat before the rerun verifies those verdicts and produces a fresh hash-bound final.

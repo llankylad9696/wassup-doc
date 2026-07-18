@@ -11,6 +11,7 @@ const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const CONFIG = path.join(ROOT, "build", "config", "media_library_roots.json");
+const CREDITED_MANIFEST = path.join(ROOT, "assets", "credited_excerpts", "manifest.json");
 const OUT = path.join(ROOT, "assets", "history", "_review", "library_inventory.json");
 const runId = String(process.env.STAGE_RUN_ID || "");
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -50,15 +51,18 @@ const searchedRoots = [];
 for (const relative of config.roots) { const root = inside(relative); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root)}); walk(root); }
 
 const inventory = [];
+const creditedAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets || [] : [];
 for (const file of files.sort()) {
   const kind = mediaKind(file);
   const row = {file: path.relative(ROOT, file), fileSha256: sha(file), bytes: fs.statSync(file).size, kind};
   row.id = hash({file: row.file, fileSha256: row.fileSha256});
+  const credited = creditedAssets.find(entry => path.resolve(ROOT, entry.file || "") === file && entry.fileSha256 === row.fileSha256);
+  if (credited) row.creditedExcerpt = credited;
   if (kind === "image") {
     try { const metadata = await sharp(file).metadata(); row.width = metadata.width || null; row.height = metadata.height || null; row.format = metadata.format || null; }
     catch (error) { row.probeError = `image probe failed: ${error.message}`; }
   } else if (["video", "audio"].includes(kind)) {
-    const result = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height", "-of", "json", file], {encoding: "utf8"});
+    const result = spawnSync(process.env.FFPROBE_PATH || "ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height", "-of", "json", file], {encoding: "utf8"});
     if (result.status === 0) { const info = JSON.parse(result.stdout || "{}"); row.durationSec = Number(info.format?.duration || 0); row.streams = info.streams || []; }
     else row.probeError = `ffprobe failed: ${String(result.stderr || "").slice(-300)}`;
   }

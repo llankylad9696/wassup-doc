@@ -139,7 +139,7 @@ PowerShell session opens at the user's home directory by default; a bare command
 even runs (confirmed 2026-07-13 — the user hit exactly this). Give exactly (per project root —
 substitute the other two projects' paths when handing off there):
 ```
-cd "C:\Users\munya\Desktop\TQP hyper"; node build/tools/run_episode.mjs EPXXX
+cd "C:\Users\munya\Desktop\TQP hyper\Wassup Doc"; npm.cmd run run:episode -- EPXXX
 ```
 (Herzchild hyper: `cd "C:\Users\munya\Desktop\Herzchild hyper"; node build/tools/run_episode.mjs EpXXX` —
 Webber hyper: `cd "C:\Users\munya\Desktop\Webber hyper"; node build/tools/run_episode.mjs EpXXX`)
@@ -1606,14 +1606,16 @@ Agent-editable gates are not gates. Two consequences, both now enforced in code:
    (audit_prose.mjs) reads the ACTUAL visible text (HTML text nodes + SVG `<text>` + data.mjs
    copy fields) and hard-fails meta-vocabulary, production voice, and verbatim final.json/
    review.json metadata on screen.
-2. **The gate CODE is integrity-pinned.** `npm run mode` pins sha256 of every gate-class file
-   into build/gate_manifest.json. Every gate entrypoint verifies the pins on startup; ANY
-   mismatch hard-stops the pipeline naming the drifted file(s). The ONLY remediation is the
-   USER re-approving: `npm run mode -- --reapprove-gates --reason "<substantive>"` (ledger-
-   logged with PRODUCTION_AGENT attribution). **An agent running --reapprove-gates on its own
-   initiative is a HARD CONDUCT VIOLATION** — the ledger makes it visible; this doctrine
-   forbids it; the user reviews the ledger. There is no pre-mode gate skip: `npm run mode`
-   establishes the baseline, and every gated production command refuses a missing mode.
+2. **The gate CODE is integrity-pinned.** The persistent baseline is created or reapproved only
+   by an interactive user terminal with `PRODUCTION_AGENT=user`, a machine-issued mode-stage
+   capability, and clean committed gate files. Normal mode declarations verify and preserve the
+   baseline; episode reset never deletes it. Correctness judges, policies, authorization tools,
+   orchestrators, triggers, tests, and doctrine are HARDCODED. Their only remediation is the
+   USER reapproving with `npm run mode -- --reapprove-gates --reason "<substantive>"`.
+   **An agent running that command is a HARD CONDUCT VIOLATION.** AUTO is restricted to committed
+   producers/retrievers whose outputs are independently checked by HARDCODED judges; uncommitted
+   AUTO drift fails closed and committed repins remain ledgered. There is no pre-mode production
+   skip and no mode-change repin path.
 
 **Gate edits and git.** All three projects are git repositories (2026-07-14). Every gate edit
 MUST be its own commit whose message cites the DEFECT that motivated it (the false positive

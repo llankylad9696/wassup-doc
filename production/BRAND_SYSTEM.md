@@ -1,10 +1,42 @@
-# Brand System — provisional until first episode art direction
+# Grocery Verdict brand system
 
-- Tone: warm editorial archive meets modern broadcast documentary.
-- Canvas: deep warm charcoal or archival paper, chosen per sequence and fixed by the episode design spec.
-- Accent: one episode-specific historical signal color, used for routes, dates, highlights, and chapter identity.
-- Type: authoritative editorial serif for major titles paired with a highly legible sans for captions and labels; monospace only for provenance/date metadata.
-- Motifs: registration marks, map coordinates, document edges, film-frame detail, restrained grain, evidence labels.
-- Avoid: generic cyan/purple gradients, identical card grids, tiny web typography, fake classified-folder clichés unless the story specifically warrants them.
+## Tokens
 
-The first approved episode must replace provisional choices with exact font files, color tokens, logo placement, safe areas, caption treatment, and motion grammar in `production/DESIGN.md`.
+- `ink`: `#0E1626`
+- `danger`: `#E5484D`
+- `safe`: `#30A46C`
+- `paper`: `#FFFFFF`
+- `signal`: `#FFC53D`
+- `muted`: `#AAB4C3`
+
+Use white or near-white as the normal information surface, navy as the frame and
+title color, red only for substantiated warnings/avoid verdicts, green only for
+safer picks, and yellow for short attention cues. Red and green must never be the
+only carriers of meaning.
+
+## Type and hierarchy
+
+- Headlines: bold geometric or neo-grotesk sans, high x-height.
+- Body/labels: highly legible sans with open counters.
+- Evidence metadata: compact sans; monospace is allowed only for dates, test values,
+  prices, lot numbers, or source identifiers.
+- Minimum rendered body size: 42 px at 1920x1080.
+- Minimum evidence/source size: 32 px, on screen long enough to read.
+
+## Components
+
+- Ranked-item opener: number, exact product/brand, verdict color, product image.
+- Product lower third: exact name plus one-line reason; 4-7 second display.
+- Evidence card: source/date, one highlighted fact, optional label/document crop.
+- Ingredient callout: one term at a time, tied to the visible label.
+- Avoid/safe comparison: same scale, matched information, no deceptive framing.
+- Section takeover: 1.2-2.0 seconds; reset attention without delaying the answer.
+- Final rule card: one memorable shelf-check rule, held 6-10 seconds.
+
+## Motion grammar
+
+- Hard cut is the default.
+- Rank cards use a 6-10 frame scale/opacity reveal and settle fully.
+- Evidence cards use a restrained slide or focus pull; highlights animate once.
+- Takeovers may use a single short whoosh. Avoid glitch, neon HUD, film-burn spam,
+  rubbery bounce, or decorative motion unrelated to meaning.

@@ -1,24 +1,24 @@
 # Next step
 
-Current phase: pre-production configuration
+Current phase: clean EP001 intake boundary.
 
-Working-tree architecture validation:
+Completed:
 
-- The complete sourcing, storyboard, audio, 4K HyperFrames audit/render, per-scene semantic QA,
-  guarded concat, final acceptance, and no-archive reset spine is installed.
-- Adaptive music plans reject timing gaps and require comparative Suno review before application.
-- Gate, review, census, storyboard, render, semantic, and final evidence is immutable and hash-bound.
-- No episode, production mode, narration lock, render, or production-stage completion is claimed.
+- Grocery Verdict channel reset, brand, audience, format, API, and KPI system.
+- Direct local analysis of all five downloaded reference videos.
+- Measured cadence, caption, transition, SFX, media-treatment, and credited-excerpt rules.
+- EP-only production contract and user-guarded assembly/acceptance/reset.
+- Adversarial gate hardening with 139 tracked files and zero security findings.
+- Architecture/provider regression passes and project-pinned dependencies.
 
-Next action:
+Required next action:
 
-1. Select and lock the permanent narration voice.
-2. User declares the first episode/mode and runs real preflight.
-3. After storyboard lock and chapter authoring, the only final assembly entry point is
-   `npm run run:episode -- DOCxxx`; follow `build/RUN_SUMMARY.md` at the semantic-review pause.
+1. User runs the explicit HARDCODED gate reapproval in an interactive terminal.
+2. User supplies the final EP001 MP3 and script and selects `codex-only`,
+   `claude-only`, or `claude+codex`.
+3. The agent stages intake and runs preflight, AssemblyAI timing, media-first sourcing,
+   storyboard lock, spot render, full audit, and the guarded user assembly handoff.
 
-Owner: User, then Claude for script/metadata; Claude or Codex for remaining production stages.
+Owner: User for reapproval/mode/input, then Codex or Claude autonomously.
 
-Blocked by: no first documentary episode or narration voice has been selected. NARA and Trove
-remain intentionally pending until their issued keys arrive; their dormant integrations are
-already installed and do not fail the currently active-provider audit.
+No episode media, production mode, storyboard, render, or final is currently claimed.

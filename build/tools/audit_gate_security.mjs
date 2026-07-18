@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {pathToFileURL} from "node:url";
+import {GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
+
+const ROOT=process.cwd();
+const read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
+const packageJson=JSON.parse(read("package.json"));
+const hardcoded=new Set(GATE_FILES_HARDCODED);
+const auto=new Set(GATE_FILES_AUTO);
+const tracked=new Set([...hardcoded,...auto]);
+const findings=[];
+
+function fail(id,message,evidence){
+  findings.push({severity:"FAIL",id,message,evidence});
+}
+
+const gate=read("build/tools/lib/gate_integrity.mjs");
+const runner=read("build/tools/stage_runner.mjs");
+const context=read("build/tools/lib/stage_context.mjs");
+const handoff=read("build/tools/lib/handoff_guard.mjs");
+const acceptance=read("build/tools/final_acceptance.mjs");
+const reset=read("build/tools/reset_episode.mjs");
+const productionMode=read("build/tools/production_mode.mjs");
+const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
+
+if(/export function pinGateManifest/.test(gate)&&!/requireStageContext\(["']pinGateManifest["']/.test(gate)){
+  fail(
+    "GATE-PIN-DIRECT",
+    "pinGateManifest is directly callable by an untracked script without a machine-issued stage capability or user-only reapproval proof.",
+    "A temporary direct-import probe successfully wrote a 96-file reapproval manifest.",
+  );
+}
+const autoJudges=[...auto].filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
+if(autoJudges.length){
+  fail(
+    "AUTO-SELF-REPIN",
+    "Trust-bearing judges or orchestrators remain in the self-repinning AUTO tier.",
+    autoJudges.join(", "),
+  );
+}
+if(!/npm_lifecycle_event/.test(runner)||!/approvedInvocation/.test(runner)){
+  fail(
+    "ARBITRARY-STAGE-CHILD",
+    "stage_runner accepts any stage name and any child command instead of an exact package-script allowlist.",
+    "Adversarial probe executed an arbitrary Node child under an unauthorized stage.",
+  );
+}
+if(!/PIPELINE_INTERNAL_TOKEN/.test(context)||!/internalTokenHash/.test(context)||!/timingSafeEqual/.test(context)){
+  fail(
+    "SPOOFABLE-STAGE-CONTEXT",
+    "requireStageContext validates only a readable run ID and timestamp, not the runner's secret capability.",
+    "A copied or forged STAGE_RUN_ID can satisfy the current check.",
+  );
+}
+if(/grant\?\.token===token/.test(handoff)||!/tokenHash/.test(handoff)){
+  fail(
+    "PLAINTEXT-HANDOFF-TOKEN",
+    "Classic assembly stores and compares its bearer token in plaintext in the workspace grant.",
+    "Any process able to read the grant can replay it while the parent stage is active.",
+  );
+}
+if(!/verifyGateIntegrity/.test(acceptance)){
+  fail(
+    "ACCEPTANCE-NO-INTEGRITY-CALL",
+    "final_acceptance.mjs is HARDCODED but does not invoke gate integrity or stage-context verification.",
+    "The first acceptance phase can be called directly outside the atomic wrapper.",
+  );
+}
+if(!/process\.stdin\.isTTY/.test(acceptance)||!/\^EP\\d/.test(acceptance)){
+  fail(
+    "ACCEPTANCE-NOT-USER-TERMINAL-BOUND",
+    "The destructive second acceptance is not bound to an interactive user terminal.",
+    "A static confirmation string, readable pending token, and two-second delay do not prove a second user reply.",
+  );
+}
+if(!/run_episode\.mjs/.test(String(packageJson.scripts?.["run:episode"]||""))){
+  fail(
+    "ASSEMBLY-ID-CONTRACT-SPLIT",
+    "The package assembly command targets DOC-only run_documentary while mode and the mature guarded episode runner use EP identifiers.",
+    String(packageJson.scripts?.["run:episode"]||"missing run:episode"),
+  );
+}
+if(auto.has("build/approved_designed_assets.json")||!hardcoded.has("build/approved_designed_assets.json")){
+  fail(
+    "USER-ASSET-ALLOWLIST-AUTO",
+    "The user-only designed-asset allowlist is AUTO despite doctrine requiring it to be HARDCODED.",
+    "build/approved_designed_assets.json",
+  );
+}
+if(!hardcoded.has("build/tools/validate_credited_excerpts.mjs")||!hardcoded.has("build/config/credited_excerpt_policy.json")||excerptPolicy.discovery?.automatedYouTubeAudiovisualDownload!==false||Number(excerptPolicy.maximumClipSeconds)!==6){
+  fail("EXCERPT-LANE-ESCAPE","The credited third-party excerpt lane is not hard-gated, six-second capped, and download-disabled.","Both the policy and verifier must remain HARDCODED.");
+}
+
+const targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
+const untrackedTargets=new Map();
+for(const [scriptName,command] of Object.entries(packageJson.scripts||{})){
+  for(const match of String(command).matchAll(targetPattern)){
+    const target=match[1].replaceAll('"',"").replaceAll("\\","/");
+    if(!target.startsWith("build/")||target==="build/tools/stage_runner.mjs")continue;
+    if(!tracked.has(target)){
+      if(!untrackedTargets.has(target))untrackedTargets.set(target,[]);
+      untrackedTargets.get(target).push(scriptName);
+    }
+  }
+}
+
+if(!/verifyGateIntegrityForMode/.test(productionMode)||/const gm\s*=\s*pinGateManifest\(\{\s*reason:\s*`mode declaration/.test(productionMode)){
+  fail("MODE-REPINS-GATES","A normal mode declaration can still replace the gate baseline.","Mode changes must verify and preserve the user-approved manifest.");
+}
+if(!/tokenHash/.test(reset)||/grant\?\.token===/.test(reset)||/"gate_manifest\.json"/.test(reset.match(/const buildTargets=\[[^\]]+\]/s)?.[0]||"")){
+  fail("RESET-AUTH-OR-BASELINE","Reset uses a plaintext grant or deletes the persistent gate baseline.","Reset must consume a hash-only stage grant and preserve gate_manifest.json across episodes.");
+}
+if(GATE_FILES_AUTO.length+GATE_FILES_HARDCODED.length!==tracked.size){
+  fail("DUPLICATE-GATE-FILE","A file appears in both integrity tiers or twice in one tier.","Integrity classification must be exact and non-overlapping.");
+}
+
+const arbitrary=spawnSync(process.execPath,[path.join(ROOT,"build","tools","stage_runner.mjs"),"unauthorized-stage","--",process.execPath,"-e","process.exit(0)"],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,npm_lifecycle_event:""}});
+if(arbitrary.status===0)fail("ARBITRARY-STAGE-PROBE","The live adversarial stage/child probe unexpectedly executed.","stage_runner must reject direct calls before spawning a child.");
+const pinProbe=spawnSync(process.execPath,["--input-type=module","--eval",`import(${JSON.stringify(pathToFileURL(path.join(ROOT,"build","tools","lib","gate_integrity.mjs")).href)}).then(m=>m.pinGateManifest({reason:"unauthorized direct probe",reapprove:true}))`],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""}});
+if(pinProbe.status===0)fail("DIRECT-PIN-PROBE","The live direct-import gate pin probe unexpectedly succeeded.","pinGateManifest must require the machine-issued production-mode capability and interactive user.");
+for(const [target,scripts] of [...untrackedTargets].sort((a,b)=>a[0].localeCompare(b[0]))){
+  fail(
+    "UNTRACKED-PRODUCTION-TARGET",
+    `${target} is executable from package.json but absent from both integrity tiers.`,
+    `scripts: ${scripts.sort().join(", ")}`,
+  );
+}
+
+const result={
+  schemaVersion:1,
+  status:findings.length?"FAIL":"PASS",
+  checkedAt:new Date().toISOString(),
+  tracked:{hardcoded:hardcoded.size,auto:auto.size,total:tracked.size},
+  findingCount:findings.length,
+  findings,
+};
+console.log(JSON.stringify(result,null,2));
+if(findings.length)process.exitCode=1;

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import {spawn} from "node:child_process";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {beginStage,readStageJournal} from "./lib/stage_journal.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
@@ -10,13 +12,71 @@ const values=flag=>meta.flatMap((value,index)=>value===flag ? [meta[index+1]] : 
 const next=values("--next").at(-1) || "Read build/STAGE_STATUS.md and continue the next incomplete pipeline stage.";
 const evidence=values("--evidence");
 if (!childArgv.length) throw new Error("No child command supplied");
-const notify=(message)=>{try{const text=`TQP ${stage}: ${message}`;const child=spawn("msg.exe",["*",text],{windowsHide:true,stdio:"ignore",detached:true});child.unref();}catch{}}
+
+function tokenize(command){
+  const out=[];let current="",quoted=false;
+  for(let i=0;i<command.length;i++){
+    const char=command[i];
+    if(char==='"'){quoted=!quoted;continue;}
+    if(/\s/.test(char)&&!quoted){if(current){out.push(current);current="";}continue;}
+    current+=char;
+  }
+  if(quoted)throw new Error("package script contains an unterminated quote");
+  if(current)out.push(current);
+  return out;
+}
+function same(left,right){return left.length===right.length&&left.every((value,index)=>value===right[index]);}
+function startsWith(actual,prefix){return actual.length>=prefix.length&&prefix.every((value,index)=>actual[index]===value);}
+function approvedInvocation(){
+  const lifecycle=String(process.env.npm_lifecycle_event||"");
+  const packageFile=path.join(process.cwd(),"package.json");
+  let scripts={};try{scripts=JSON.parse(fs.readFileSync(packageFile,"utf8")).scripts||{};}catch(error){throw new Error(`cannot read HARDCODED package scripts: ${error.message}`);}
+  const command=String(scripts[lifecycle]||"");
+  const tokens=tokenize(command),runnerIndex=tokens.findIndex(value=>value.replaceAll("\\","/")==="build/tools/stage_runner.mjs");
+  if(!lifecycle||runnerIndex<0)throw new Error("stage_runner is npm-script-only; direct invocation and forged arbitrary stages are refused");
+  const expected=tokens.slice(runnerIndex+1),split=expected.indexOf("--");
+  if(split<1)throw new Error(`approved package route ${lifecycle} has no atomic child boundary`);
+  const expectedMeta=expected.slice(0,split),expectedChild=expected.slice(split+1);
+  if(!same(meta,expectedMeta)||!startsWith(childArgv,expectedChild)){
+    throw new Error(`stage_runner invocation does not match HARDCODED package route "${lifecycle}"`);
+  }
+  return lifecycle;
+}
+const approvedScript=approvedInvocation();
+function bundledBinary(name){
+  const arch=process.arch==="ia32"?"ia32":"x64";
+  const candidates=name==="ffmpeg"
+    ? [
+        process.env.FFMPEG_PATH,
+        path.join(process.cwd(),"node_modules","ffmpeg-static","ffmpeg.exe"),
+        path.join(process.cwd(),"..","node_modules","ffmpeg-static","ffmpeg.exe"),
+        path.join(process.env.LOCALAPPDATA||"","Microsoft","WinGet","Links","ffmpeg.exe"),
+      ]
+    : [
+        process.env.FFPROBE_PATH,
+        path.join(process.cwd(),"node_modules","ffprobe-static","bin","win32",arch,"ffprobe.exe"),
+        path.join(process.cwd(),"..","node_modules","ffprobe-static","bin","win32",arch,"ffprobe.exe"),
+        path.join(process.env.LOCALAPPDATA||"","Microsoft","WinGet","Links","ffprobe.exe"),
+      ];
+  return candidates.filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
+}
+const ffmpegPath=bundledBinary("ffmpeg"),ffprobePath=bundledBinary("ffprobe");
+const binaryDirectories=[ffmpegPath,ffprobePath].filter(Boolean).map(file=>path.dirname(file));
+const inheritedPath=process.env.PATH||process.env.Path||process.env.path||"";
+const childPath=[...new Set([...binaryDirectories,String(inheritedPath).split(path.delimiter).filter(Boolean)])].join(path.delimiter);
+const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""};
+for(const key of Object.keys(childEnv))if(key.toLowerCase()==="path")delete childEnv[key];
+childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
+// 2026-07-17 user directive: no OS-level popups for routine stage events (msg.exe toast removed).
+// Progress is tracked via build/stage_journal.json / build/STAGE_STATUS.md and reported by the
+// agent's own periodic check-ins (~12-15 min on long jobs), never a per-stage system notification.
 const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=crypto.createHash("sha256").update(internalToken).digest("hex");
-const tracker=beginStage(stage,{next,command:childArgv,details:{internalTokenHash}});
-notify("started");
-const child=spawn(childArgv[0],childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:{...process.env,PARENT_STAGE_RUN_ID:tracker.runId,STAGE_RUN_ID:tracker.runId,PIPELINE_INTERNAL_TOKEN:internalToken}});
+const tracker=beginStage(stage,{next,command:childArgv,details:{internalTokenHash,approvedScript}});
+childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
+const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
+const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});
 const heartbeat=setInterval(()=>tracker.heartbeat("child process still running"),15000);
 const stop=signal=>{ try { child.kill(signal); } catch {} tracker.interrupt(`received ${signal}`); };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
-child.once("error",error=>{ clearInterval(heartbeat); tracker.fail(error); notify(`failed: ${error.message}`); process.exitCode=1; });
-child.once("close",code=>{ clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){notify("completed");process.exitCode=0;return;}if (code===0){tracker.complete({evidence,summary:`command exited 0`});notify("completed");} else {tracker.fail(`command exited ${code}`);notify(`failed with exit ${code}`);} process.exitCode=code ?? 1; });
+child.once("error",error=>{ clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
+child.once("close",code=>{ clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}if (code===0){tracker.complete({evidence,summary:`command exited 0`});} else {tracker.fail(`command exited ${code}`);} process.exitCode=code ?? 1; });

@@ -1,5 +1,5 @@
 {
-  "episode": "DOC001",
+  "episode": "EP001",
   "authorAgent": "claude-or-codex",
   "authorRunId": "unique-run-id-at-least-12-chars",
   "revisionSummary": "Describe the sequence, coverage, pacing, and media changes made in this actual scene-graph pass.",

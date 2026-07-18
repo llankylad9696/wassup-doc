@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {flattenedQueries, validateSearchPasses} from "./lib/sourcing_policy.mjs";
 
@@ -20,7 +21,7 @@ const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
 const registry = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
 const errors = [];
 
-if (plan.schemaVersion !== 3 || !/^EP\d{3,4}$/i.test(plan.episode || "") || !(Number(plan.durationSec) > 0) || !Array.isArray(plan.items) || !plan.items.length) {
+if (plan.schemaVersion !== 3 || !/^EP\d{3}$/i.test(plan.episode || "") || !(Number(plan.durationSec) > 0) || !Array.isArray(plan.items) || !plan.items.length) {
   errors.push("schemaVersion 3, EP episode id, positive durationSec, and non-empty items[] are required");
 }
 
@@ -39,6 +40,10 @@ for (const item of plan.items || []) {
   if (API_TIERS.has(item.tier)) errors.push(...validateSearchPasses(item, label));
   if (API_TIERS.has(item.tier) && JSON.stringify(queries) !== JSON.stringify(item.queryFamilies || [])) errors.push(`${label}: queryFamilies must exactly flatten searchPasses in pass order`);
   if (!Array.isArray(item.fallbackLadder) || !item.fallbackLadder.length || new Set(item.fallbackLadder).size !== item.fallbackLadder.length || item.fallbackLadder[Number(item.rung) - 1] !== item.tier) errors.push(`${label}: tier must occupy its exact unique fallbackLadder rung`);
+  if (item.treatmentClass === "credited-commentary-excerpt") {
+    if (item.tier !== "owned-library" || item.outcome !== "owned-selected" || item.mediaType !== "video" || !substantive(item.excerptId, 3)) errors.push(`${label}: credited commentary excerpts must be registered owned-library video selections with excerptId`);
+    if (Number(item.timelineEndSec) - Number(item.timelineStartSec) > 6.05) errors.push(`${label}: credited commentary excerpt exceeds the 6s editorial cap`);
+  }
   if (API_TIERS.has(item.tier) && !["selected", "documented-miss"].includes(item.outcome)) errors.push(`${label}: API outcome must be selected or documented-miss`);
   if (!API_TIERS.has(item.tier) && !["documented-miss", "generated-selected", "designed-selected", "owned-selected"].includes(item.outcome)) errors.push(`${label}: non-API outcome is invalid`);
 }
@@ -72,6 +77,62 @@ else {
     if (Math.abs(delta) > tolerance) errors.push(`visual-primary ${delta > 0 ? "gap" : "overlap"} between ${primary[index - 1].allocationId} and ${primary[index].allocationId}`);
   }
   if (Math.abs(primary.at(-1).timelineEndSec - Number(plan.durationSec)) > tolerance) errors.push("visual-primary timeline must end at durationSec");
+}
+
+// 2026-07-17 hardcoded, no-escape-hatch rule: gen.mjs's hook-chapter renderer refuses to render
+// unless the hook window (beats matching hook_*/subscribe_ask) supplies at least 5 distinct
+// concrete visual allocations (build/gen.mjs's buildChapter ch0_intro check, hookVisuals.length
+// >= Math.ceil((107.6-60.8)/10) == 5) -- a single static card for the whole hook span is refused
+// at render time. Enforced HERE too, at plan-validation time, so a plan is never allowed to reach
+// storyboarding/sourcing without enough hook allocations already planned -- this must not be
+// discovered late at gen.mjs. No flag or override bypasses this; fix the plan's hook beats.
+const HOOK_MIN_ALLOCATIONS = 5;
+const hookAllocationIds = new Set((plan.items || []).filter(item => /^(hook_|subscribe_ask)/.test(item.beatId || "")).map(item => item.allocationId));
+if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has only ${hookAllocationIds.size} distinct allocation(s) across hook_*/subscribe_ask beats; gen.mjs requires at least ${HOOK_MIN_ALLOCATIONS} distinct concrete visuals -- add more hook sub-segment allocations before sourcing/storyboarding, not after`);
+
+// 2026-07-18 hardcoded, no-escape-hatch rule (calibrated after this session's EP021 multi-clip
+// b-roll work -- three separate failed attempts to get this right the first time, see git history
+// on this file). audit_layout.mjs's ITEM STORYBOARD OUTPUT / ITEM B-ROLL FLOOR gates require each
+// item's designed locked-storyboard segment chain (buildStoryboardSchedule, panelDur capped at 8s
+// each) to cover a large share of that item's phase-B release window -- discovered on EP021 only
+// at the very end of the pipeline (post-gen, post-audit) because nothing checked it earlier.
+// audit_layout.mjs's real phaseBLen is measured FROM THE RENDERED HTML (chip/segment end times),
+// not a pure function of plan data -- it cannot be reproduced exactly before rendering. Instead,
+// this uses `needSegments = max(4, ceil(rawWindow * 0.38 / 8))`, a factor regression-fit against
+// all 15 EP021 pantry items' REAL observed segment requirements this session (verified: estimate
+// >= actual need for every item, with a modest ~0.7 extra allocation per item on average -- not
+// perfectly tight, but far cheaper than a stricter formula that over-required by 2-3x per item).
+// This will usually ask for slightly more allocations than strictly necessary -- intentional:
+// modest over-sourcing is cheap, discovering a coverage gap after a full render/audit cycle is
+// not. If a future episode's real numbers drift from this factor, recalibrate it the same way:
+// run the actual pipeline once, record real needed-segment counts from audit_layout.mjs's ITEM
+// B-ROLL FLOOR output, and refit. No flag or override bypasses this; fix the plan's per-item
+// allocation count before sourcing, not after.
+{
+  const dataMjsPath = path.join(ROOT, "build", "data.mjs");
+  if (fs.existsSync(dataMjsPath)) {
+    const dataModule = await import(`${pathToFileURL(dataMjsPath).href}?t=${Date.now()}`);
+    const ITEMS = dataModule.ITEMS || [];
+    const byN = new Map(ITEMS.map(it => [it.n, it]));
+    const sorted = [...ITEMS].sort((a, b) => a.announce - b.announce);
+    const itemBeatIds = new Set((plan.items || []).filter(item => /^item\d+_/.test(item.beatId || "")).map(item => item.beatId));
+    for (const beatId of itemBeatIds) {
+      const n = Number((beatId.match(/^item(\d+)_/) || [])[1]);
+      const it = byN.get(n);
+      if (!it) continue;
+      const idx = sorted.findIndex(x => x.n === n);
+      const nextAnnounce = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1].announce : it.end;
+      const rawWindow = Math.max(3, (it.exit ?? nextAnnounce) - it.announce);
+      const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
+      const allocIds = new Set((plan.items || []).filter(item => item.beatId === beatId && item.productionClass === "sourced-b-roll" && API_TIERS.has(item.tier)).map(item => item.allocationId));
+      // generated-last items (item8/item6: AI-generated stills) never have a sourced-b-roll
+      // display chain at all -- their whole coverage is the designed/generated still, exempt.
+      const hasGeneratedTerminal = (plan.items || []).some(item => item.beatId === beatId && item.outcome === "generated-selected");
+      if (!hasGeneratedTerminal && allocIds.size < needSegments) {
+        errors.push(`beat ${beatId} has only ${allocIds.size} distinct sourced-b-roll allocation(s) but needs an estimated ${needSegments} to safely clear audit_layout.mjs's ITEM B-ROLL FLOOR gate for its ~${rawWindow.toFixed(1)}s item window -- add ${needSegments - allocIds.size} more distinct allocation(s) for this beat before sourcing`);
+      }
+    }
+  }
 }
 
 if (errors.length) throw new Error(`MEDIA PLAN REFUSED:\n- ${errors.join("\n- ")}`);

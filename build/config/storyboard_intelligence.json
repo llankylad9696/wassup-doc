@@ -9,24 +9,45 @@
   },
   "timeline": {
     "continuityToleranceSec": 0.05,
-    "minimumShotSec": 1.5,
+    "minimumShotSec": 1.2,
     "stillStaticMaxSec": 3,
     "sameAssetReuseMax": 1,
     "callbackReuseMax": 2,
     "callbackMinimumSeparationSec": 60,
     "sameVisualTypeConsecutiveMax": 3,
     "sameVisualTypeRuntimeShareMax": 0.45,
-    "heroMomentsPerFiveMinutes": {"min": 1, "max": 4}
+    "heroMomentsPerFiveMinutes": {"min": 1, "max": 4},
+    "hardCutShareMinimum": 0.78,
+    "accentTransitionsPerMinuteMaximum": 0.5,
+    "creditedExcerptRuntimeShareMaximum": 0.02
   },
   "shotRangesSec": {
-    "cold-open": [2, 5],
-    "hook": [2, 6],
-    "evidence": [4, 12],
-    "explanation": [3, 9],
-    "map": [4, 12],
-    "emotional-hold": [6, 14],
-    "designed-takeover": [3, 9],
-    "transition": [1.5, 5]
+    "cold-open": [1.5, 2.8],
+    "authority-promise": [2, 3.5],
+    "rank-reveal": [1.2, 2],
+    "product-proof": [3, 5.5],
+    "label-evidence": [4.5, 8],
+    "context-action": [3, 5.5],
+    "comparison": [4, 7],
+    "safe-pick": [3, 5.5],
+    "credited-commentary-excerpt": [3, 6],
+    "designed-takeover": [1.2, 2],
+    "transition": [1.5, 3]
+  },
+  "captionContract": {
+    "profile": "competitor-native-sentence",
+    "burned": true,
+    "maximumLines": 2,
+    "maximumWordsPerCard": 12,
+    "minimumOnscreenSec": 1.1,
+    "srtRequired": true,
+    "wordByWordKaraokeForbidden": true
+  },
+  "transitionContract": {
+    "default": "hard-cut",
+    "accentTypes": ["radial-zoom-blur", "light-leak-accent"],
+    "accentUse": ["rank-reset", "category-reset", "re-hook", "safe-pick-turn"],
+    "evidenceObscurationForbidden": true
   },
   "densityAdjustment": {
     "high": 0.8,

@@ -37,7 +37,8 @@ import { execFileSync } from "node:child_process";
 const FFPROBE = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
 const _durCache = new Map();
 function stockDur(file){
-  const f = path.join(ROOT, "assets", "stock", file);
+  const normalized = String(file || "").replaceAll("\\", "/");
+  const f = /^(assets\/|https?:)/i.test(normalized) ? path.resolve(ROOT, normalized) : path.join(ROOT, "assets", "stock", file);
   if (!_durCache.has(f)) {
     try {
       const arg = f;
@@ -77,7 +78,7 @@ function mediaDur(relativeFile){
 }
 function clampBroll(file, want){
   const d = stockDur(file);
-  if (d == null) throw new Error("gen: cannot probe assets/stock/" + file + " — refusing an unbounded b-roll hold");
+  if (d == null) throw new Error("gen: cannot probe b-roll source " + file + " — refusing an unbounded b-roll hold");
   if (want > d - 0.2) {
     console.error("gen: b-roll " + file + " clamped " + want.toFixed(1) + "s -> " + (d-0.2).toFixed(1) + "s (clip is " + d.toFixed(1) + "s)");
     return Math.max(1, d - 0.2);
@@ -637,6 +638,23 @@ export function buildChapter(ch){
       ...((beat?.segments || []).filter(s => s.media?.source === "stock").map(s => s.media.file)),
       ...((beat?.media?.extraFiles || []).filter(m => m.source === "stock").map(m => m.file))
     ].map(file => file.replaceAll("\\", "/").replace(/^assets\/stock\//, ""));
+    // 2026-07-18 hardcoded, no-escape-hatch rule: buildStoryboardSchedule (the OTHER item-visual
+    // renderer, drawing on beat.media + beat.segments + beat.media.extraFiles regardless of
+    // `source`) and this function are two INDEPENDENT layers that can each paint a clip onto
+    // screen. Earlier this session, data.mjs's `it.stock` pool duplicated files already rendered
+    // by buildStoryboardSchedule (same clip counted as "two distinct visuals" by both layers),
+    // which audit_all.mjs's NEAR-DUPE check correctly caught -- but only after a full render.
+    // Refuse it here instead, unconditionally, the moment gen.mjs runs: `it.stock` must never
+    // contain a file the locked storyboard already displays for this item, full stop. No flag
+    // bypasses this -- if a clip belongs in the storyboard's authored sequence, it does not also
+    // belong in the b-roll pool, and vice versa.
+    const storyboardDisplayedFiles = new Set([
+      ...(beat?.media?.file ? [beat.media.file] : []),
+      ...((beat?.segments || []).map(s => s.media?.file).filter(Boolean)),
+      ...((beat?.media?.extraFiles || []).map(m => m.file).filter(Boolean)),
+    ].map(file => String(file).replaceAll("\\", "/").replace(/^assets\/stock\//, "")));
+    const stockPoolOverlap = stockPool.filter(Boolean).map(f => String(f).replaceAll("\\", "/").replace(/^assets\/stock\//, "")).filter(f => storyboardDisplayedFiles.has(f));
+    if (stockPoolOverlap.length) throw new Error(`item ${it.n}: data.mjs it.stock duplicates file(s) already rendered by the locked storyboard sequence: ${[...new Set(stockPoolOverlap)].join(", ")} -- a clip belongs in the storyboard sequence OR the b-roll pool, never both`);
     // Video clips belong to the literal b-roll lane; stills are emitted by
     // buildStoryboardSchedule as designed storyboard media so the audit can
     // distinguish finite footage from authored/generated visual beats.
@@ -903,7 +921,14 @@ export function buildChapter(ch){
     tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
-    sfx(tlines, h.e+0.1, "whoosh", 2);
+    // Chapter-opening items land their card entry essentially at chapter-relative t=0, which
+    // puts h.e+0.1 inside the mandatory [0,0.95] stinger keep-out (SFX_CLIPS validation hard-
+    // fails on any non-stinger cue there, by design -- no auto-shift for the keep-out itself,
+    // per that check's own comment: fix belongs at the authoring call site). Skipping the
+    // card-entry whoosh here is correct, not a workaround: the chapter's own stinger already
+    // provides the audio hit at this exact moment, so a second whoosh on top of it would be
+    // both illegal and redundant.
+    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, "whoosh", 2);
     // PHASE-A PACING: all reveals (stat/store + source citation) complete inside the short
     // takeover hold — no long-tail dwell math needed any more, phase B carries the window.
     const hasSecondary = hasStat || !!it.store;

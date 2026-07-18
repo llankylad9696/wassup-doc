@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { autoLogInvocation, logInvocation } from "./lib/invocation_log.mjs";
-import { pinGateManifest } from "./lib/gate_integrity.mjs";
+import { pinGateManifest, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 
 const ROOT = process.cwd();
 autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -43,9 +43,9 @@ if (argv.includes("--reapprove-gates")) {
     console.error(`REFUSED: --reapprove-gates requires --reason "<substantive, >=20 chars, citing the defect that motivated the gate change>"`);
     process.exit(1);
   }
-  const agent = process.env.PRODUCTION_AGENT || "claude";
-  if (agent !== "user") {
-    console.error(`REFUSED: gate re-approval is user-only and requires PRODUCTION_AGENT=user (received "${agent}"). Agents may diagnose and propose gate changes but cannot re-pin their own edits.`);
+  const agent = String(process.env.PRODUCTION_AGENT || "").toLowerCase();
+  if (agent !== "user" || process.stdin.isTTY !== true || process.stdout.isTTY !== true) {
+    console.error("REFUSED: gate re-approval is user-terminal-only and requires an interactive terminal with PRODUCTION_AGENT=user.");
     logInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 1,
       outputSummary: `REFUSED non-user gate re-approval attempt by agent-env "${agent}" — reason: ${reason}` });
     process.exit(1);
@@ -88,16 +88,17 @@ if (prior && prior.episode === episode && prior.mode !== mode) {
   doc.originalDeclaredAt = prior.originalDeclaredAt || prior.declaredAt;
 }
 if (prior && prior.episode === episode && prior.mode === mode && !argv.includes("--switch")) {
+  verifyGateIntegrityForMode();
   console.log(`mode already "${mode}" for ${episode} — unchanged (declaredAt ${prior.declaredAt})`);
   process.exit(0);
 }
+const baselineExists = verifyGateIntegrityForMode();
+if (!baselineExists) pinGateManifest({ reason: `initial user baseline before ${mode} ${episode}` });
 fs.mkdirSync(path.dirname(P), { recursive: true });
-fs.writeFileSync(P, JSON.stringify(doc, null, 2) + "\n");
-// GATE-CODE INTEGRITY PIN (2026-07-14): declaring the production mode pins the sha256 of every
-// gate-class file into build/gate_manifest.json. Any gate edit after this point hard-stops every
-// gate entrypoint until the USER re-approves (npm run mode -- --reapprove-gates --reason "...").
-const gm = pinGateManifest({ reason: `mode declaration ${mode} ${episode}` });
-console.log(`✔ gate baseline pinned: ${Object.keys(gm.files).length} gate files → build/gate_manifest.json`);
+const temp = `${P}.${process.pid}.tmp`;
+fs.writeFileSync(temp, JSON.stringify(doc, null, 2) + "\n", { flag: "wx" });
+fs.renameSync(temp, P);
+console.log("✔ gate baseline verified and preserved; mode declaration cannot re-pin it.");
 console.log(`✔ production mode for ${episode}: ${mode}${doc.switchedFrom ? ` (switched from ${doc.switchedFrom}: ${doc.switchReason})` : ""}`);
 console.log(mode === "claude-only"
   ? "  STOP #1 stays a USER handoff: NanoBanana prompts .md → user generates images."

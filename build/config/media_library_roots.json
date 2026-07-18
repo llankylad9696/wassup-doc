@@ -2,12 +2,13 @@
   "schemaVersion": 1,
   "roots": [
     "assets/vendor",
-    "assets/New folder"
+    "assets/New folder",
+    "assets/credited_excerpts"
   ],
   "excludeDirectoryNames": [
     "_review",
     "node_modules",
     ".git"
   ],
-  "note": "Only durable, user-owned reusable library roots belong here. Episode downloads and generated episode assets are forbidden."
+  "note": "Only durable user-owned, licensed, public-domain, or separately legal-reviewed reusable media belongs here. Credited excerpts must pass credited_excerpt_policy.json and its verifier. Episode downloads and generated episode assets are forbidden."
 }

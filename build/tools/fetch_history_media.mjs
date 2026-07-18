@@ -167,7 +167,14 @@ function balancedCandidates(entries, cap) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(entry);
   }
-  const queues = [...groups.values()];
+  const rank = entry => {
+    if (entry.provider === "shared-library") return 1000;
+    const score = Number(entry.relevanceScore || 0);
+    const coverage = Number(entry.relevanceCoverage || 0) * 100;
+    return score + coverage - (entry.relevanceWarning ? 500 : 0);
+  };
+  for (const queue of groups.values()) queue.sort((a, b) => rank(b) - rank(a));
+  const queues = [...groups.values()].sort((a, b) => rank(b[0]) - rank(a[0]));
   const output = [];
   while (output.length < cap && queues.some(queue => queue.length)) {
     for (const queue of queues) {
@@ -192,13 +199,36 @@ function relevantProviders(item) {
 
 async function buildCandidates() {
   const producerRunId=String(process.env.STAGE_RUN_ID||""),producerAgent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();if(!producerRunId)throw new Error("candidate generation requires a machine-issued STAGE_RUN_ID");
-  for(const stale of ["candidates.json","shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
-  for(const stale of ["media","strips","previews"])fs.rmSync(path.join(REVIEW,stale),{recursive:true,force:true});
+  // 2026-07-18 (gate-reapproved): incremental reuse. Previously every --candidates run wiped the
+  // ENTIRE prior batch (candidates.json AND all downloaded media/strips/previews) and re-searched
+  // every provider for every plan item, even when only a handful of allocations actually changed
+  // -- a real, repeated multi-minute cost this session on batches of 200-350 rungs where typically
+  // only a few items changed. An item whose search-relevant fields are byte-identical to the prior
+  // batch's record for the same name reuses that record verbatim (including any already-earned
+  // reviewEvidence, whose batchHash gets stamped forward once the new batchHash is known below) --
+  // zero network calls, zero re-download, zero re-hash for anything unchanged. media/strips/previews
+  // are no longer wiped up front; --strips's own cache check (see materializeStrips) already only
+  // reuses an artifact when its reviewEvidence.batchHash matches the CURRENT batch, so a stale
+  // orphaned file from a removed allocation is simply never read again -- harmless disk residue,
+  // not a correctness risk. No flag bypasses this; it activates automatically whenever the prior
+  // batch's item record is provably unchanged.
+  const priorCandidatesFile = path.join(REVIEW, "candidates.json");
+  const priorSheet = fs.existsSync(priorCandidatesFile) ? (() => { try { return readJson(priorCandidatesFile); } catch { return null; } })() : null;
+  const sourcingKeyOf = item => JSON.stringify({beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), planSha256:sha256File(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
   writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
-  let hardFailures = 0;
+  let hardFailures = 0, reusedCount = 0;
+  const reusedNames = new Set();
   for (const item of sourceItems) {
+    const priorRecord = priorSheet?.items?.[item.name];
+    if (priorRecord && priorRecord.__sourcingKey === sourcingKeyOf(item)) {
+      sheet.items[item.name] = priorRecord;
+      reusedNames.add(item.name);
+      reusedCount++;
+      continue;
+    }
     const searchPasses=normalizeSearchPasses(item),queries=flattenedQueries(item),searchErrors=validateSearchPasses(item,item.name||"media item");
     if(!item.name||!item.beatId||!item.allocationId||!Number.isInteger(Number(item.rung))||Number(item.rung)<1||!API_TIERS.has(item.tier)||!Array.isArray(item.fallbackLadder)||item.fallbackLadder[Number(item.rung)-1]!==item.tier||!item.mediaType||!item.lane||!item.productionClass||!Number.isFinite(item.timelineStartSec)||!Number.isFinite(item.timelineEndSec)||item.timelineEndSec<=item.timelineStartSec||String(item.narrativeContext||"").trim().length<40||String(item.visualIntent||item.intendedUse||"").trim().length<30||!Array.isArray(item.mustShow)||!item.mustShow.length||item.mustShow.some(value=>String(value).trim().length<8)||!Array.isArray(item.mustAvoid)||!item.mustAvoid.length||item.mustAvoid.some(value=>String(value).trim().length<8)||searchErrors.length)throw new Error(`${item.name||"media item"}: schema-v3 API rung search contract failed: ${searchErrors.join("; ")}`);
     item.queryFamilies=queries;
@@ -248,13 +278,16 @@ async function buildCandidates() {
       if (!key || seen.has(key)) return false;
       seen.add(key); return true;
     });
-    // Stable sort: within each provider/queryRole group balancedCandidates() round-robins in
-    // encounter order, so pushing relevance-flagged candidates (title/description/recordUrl
-    // share none of the query's real subject terms) to the back of their group keeps a
-    // keyword-search provider's weak filler results from front-running a genuine match.
-    uniqueCandidates.sort((a, b) => Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)));
+    // Rank topical evidence before provider diversity. Provider/query-role round-robin remains,
+    // but a one-word overlap cannot front-run a candidate matching most of the concrete query.
+    uniqueCandidates.sort((a, b) =>
+      Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)) ||
+      Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) ||
+      Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
+    );
     record.candidates = balancedCandidates(uniqueCandidates,80).map((entry,index) => ({...entry, reviewIndex:index}));
     if (outcome === "selected" && record.candidates.length < 4) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least 4 are required for comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
+    record.__sourcingKey = sourcingKeyOf(item);
     sheet.items[item.name] = record;
     writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
     log(`${item.name}: ${record.candidates.length} candidate(s) from ${new Set(record.candidates.map(x=>x.provider)).size} provider(s)`);
@@ -265,10 +298,19 @@ async function buildCandidates() {
     throw new Error(`${hardFailures} provider/item failure(s). No usable candidate batch was committed; fix the failed provider or plan and rerun.`);
   }
   sheet.batchHash = computeBatchHash(sheet);
+  // Reused records are byte-identical to their prior batch's content, so any reviewEvidence they
+  // already earned (strips/waveforms/previews already materialized and reviewed) remains valid --
+  // stamp its batchHash forward to the new batch so materializeStrips's cache check (which compares
+  // against the CURRENT batchHash) recognizes it as still-valid and does zero redundant work.
+  for (const name of reusedNames) {
+    for (const candidate of sheet.items[name]?.candidates || []) {
+      if (candidate.reviewEvidence) candidate.reviewEvidence.batchHash = sheet.batchHash;
+    }
+  }
   writeJson(path.join(REVIEW, "candidates.json"), sheet);
   fs.rmSync(progressFile,{force:true});
-  log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash}`);
-  log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection.');
+  log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash} (${reusedCount} item(s) reused unchanged from the prior batch, ${sourceItems.length - reusedCount} freshly searched)`);
+  log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection. KEEP THIS LIST MINIMAL (2026-07-17): --strips materializes (downloads + processes) every id listed here, including large videos -- list ONLY the candidate(s) you are seriously choosing between, never the full rejected/audit-trail set. Rejected candidates cited in misses.json/selections.json rejected[] are validated by their id existing in candidates.json, NOT by having a materialized strip -- do not pad shortlist.json with them, it multiplies --strips runtime for no benefit.');
 }
 
 function probeDuration(file) {
@@ -306,6 +348,15 @@ async function materializeStrips() {
   const shortlistDoc = readJson(shortlistFile);
   if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
   const shortlist = shortlistDoc.items;
+  // 2026-07-18: if selections.json already exists (the normal order this project uses: author
+  // picks, then materialize), cross-check every skip against it below so a skip on the ACTUAL
+  // selected pick is impossible to miss -- previously this looked identical to a routine skip on
+  // a rejected candidate, and the failure only surfaced much later as a cryptic "review artifact
+  // missing" error during history:review, sending the agent (Claude or Codex) in circles rerunning
+  // --strips, which can never fix a hard size-cap skip. See also verify_media_review.mjs's
+  // matching surfaced error for the same root cause at review-verification time.
+  const selectionsFile = path.join(REVIEW, "selections.json");
+  const currentPicks = fs.existsSync(selectionsFile) ? readJson(selectionsFile).items || {} : {};
   const mediaDir = path.join(REVIEW, "media"), stripsDir = path.join(REVIEW, "strips"), previewsDir = path.join(REVIEW, "previews");
   for (const dir of [mediaDir,stripsDir,previewsDir]) fs.mkdirSync(dir,{recursive:true});
   for (const [name, ids] of Object.entries(shortlist)) {
@@ -314,35 +365,64 @@ async function materializeStrips() {
     for (const id of ids) {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
-      const stem = `${safeName(name)}_${safeName(id)}`;
-      if (selected.mediaType === "video") {
-        const ext = extnameOf(selected.downloadUrl) || ".mp4";
-        const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-        // Archive masters can exceed 800 MB. They are temporary review sources
-        // only; production application must retain the verified bounded segment.
-        if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:4_000_000_000, timeoutMs:600000, expectedKind:"video"});
-        const stripFile = path.join(stripsDir, `${stem}.jpg`);
-        makeStrip(mediaFile, stripFile);
-        selected.localReviewMedia = path.relative(ROOT, mediaFile);
-        selected.localStrip = path.relative(ROOT, stripFile);
-        selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
-      } else if (selected.mediaType === "audio") {
-        const ext = extnameOf(selected.downloadUrl) || ".mp3";
-        const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-        if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
-        const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
-        makeWaveform(mediaFile,waveformFile);
-        selected.localReviewMedia = path.relative(ROOT,mediaFile);
-        selected.localWaveform = path.relative(ROOT,waveformFile);
-        selected.actualReviewDuration = probeDuration(mediaFile);
-        selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
-      } else {
-        const previewFile = path.join(previewsDir, `${stem}.jpg`);
-        if (!fs.existsSync(previewFile)) await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
-        selected.localPreview = path.relative(ROOT, previewFile);
-        selected.reviewEvidence = {batchHash,candidateId:selected.id,artifactSha256:sha256File(previewFile)};
+      // 2026-07-18: skip re-materializing (re-hashing, re-running ffmpeg) a candidate that already
+      // has valid reviewEvidence bound to the CURRENT batchHash with its artifact file intact and
+      // unchanged. Previously this loop always regenerated the strip/waveform/preview and re-hashed
+      // the media file for every shortlisted candidate on every --strips invocation, even ones
+      // already fully reviewed -- real wasted time (ffmpeg + sha256 over the whole shortlist) on
+      // every partial fix-and-retry cycle, the exact pattern this session hit repeatedly for a
+      // handful of items out of ~250. A cached, still-valid entry needs zero work here.
+      const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
+      if (selected.reviewEvidence?.batchHash === batchHash && selected.reviewEvidence?.candidateId === id && existingArtifactRel) {
+        const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
+        if (fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
+          log(`REVIEW CACHED ${name} ${id}`);
+          continue;
+        }
       }
-      log(`REVIEW READY ${name} ${id}`);
+      const stem = `${safeName(name)}_${safeName(id)}`;
+      try {
+        if (selected.mediaType === "video") {
+          const ext = extnameOf(selected.downloadUrl) || ".mp4";
+          const mediaFile = path.join(mediaDir, `${stem}${ext}`);
+          // Review only needs a handful of representative frames -- a multi-hundred-MB archive
+          // master (a full TV episode, not a clip) is never going to win review anyway, so cap
+          // review downloads well below the 4GB production ceiling and skip it fast instead of
+          // spending many minutes fully downloading something that was never going to be picked.
+          if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:150_000_000, timeoutMs:120000, expectedKind:"video"});
+          const stripFile = path.join(stripsDir, `${stem}.jpg`);
+          makeStrip(mediaFile, stripFile);
+          selected.localReviewMedia = path.relative(ROOT, mediaFile);
+          selected.localStrip = path.relative(ROOT, stripFile);
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
+        } else if (selected.mediaType === "audio") {
+          const ext = extnameOf(selected.downloadUrl) || ".mp3";
+          const mediaFile = path.join(mediaDir, `${stem}${ext}`);
+          if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
+          const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
+          makeWaveform(mediaFile,waveformFile);
+          selected.localReviewMedia = path.relative(ROOT,mediaFile);
+          selected.localWaveform = path.relative(ROOT,waveformFile);
+          selected.actualReviewDuration = probeDuration(mediaFile);
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
+        } else {
+          const previewFile = path.join(previewsDir, `${stem}.jpg`);
+          if (!fs.existsSync(previewFile)) await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
+          selected.localPreview = path.relative(ROOT, previewFile);
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,artifactSha256:sha256File(previewFile)};
+        }
+        log(`REVIEW READY ${name} ${id}`);
+      } catch (error) {
+        // A candidate too large or otherwise unmaterializable for review is not a batch
+        // failure -- record why and move on; it simply cannot be picked (no reviewEvidence
+        // means validateSelection/apply will refuse it), same as any other rejected candidate.
+        selected.reviewSkipped = String(error.message || error).slice(0, 300);
+        if (currentPicks[name]?.pick === id) {
+          log(`\n*** SELECTED PICK EXCEEDS REVIEW CAP -- ${name} (${id}) ***\n*** ${selected.reviewSkipped} ***\n*** This selection can NEVER pass history:review -- re-running --strips will not fix it. Choose a different, smaller real candidate in selections.json for this item, then re-run --strips. ***\n`);
+        } else {
+          log(`REVIEW SKIPPED ${name} ${id}: ${selected.reviewSkipped}`);
+        }
+      }
     }
   }
   writeJson(path.join(REVIEW,"candidates.json"), sheet);

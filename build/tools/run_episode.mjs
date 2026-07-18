@@ -10,8 +10,7 @@
 //
 // Usage (ALWAYS cd to the project root first — a bare `node build/tools/...` fails with
 // MODULE_NOT_FOUND if the shell opened somewhere else, e.g. the user's home directory):
-//   cd "C:\Users\munya\Desktop\TQP hyper"; node build/tools/run_episode.mjs EP021
-//   cd "C:\Users\munya\Desktop\TQP hyper"; node build/tools/run_episode.mjs EP021
+//   cd "C:\Users\munya\Desktop\TQP hyper\Wassup Doc"; npm.cmd run run:episode -- EP001
 //
 // On failure: the step's exit code propagates, RUN_SUMMARY.md records exactly which step and
 // why (last 40 lines of that step's output), and the script stops — no step after a failure
@@ -30,14 +29,35 @@ const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const ep = (argv.find(a => /^EP\d{3}$/i.test(a)) || "").toUpperCase();
 const unknown = argv.filter(a => !/^EP\d{3}$/i.test(a) && a !== "--force-slice");
-if (!ep || unknown.length) { console.error("usage: node build/tools/run_episode.mjs EPXXX [--force-slice] (all stages are mandatory; no skip flags exist)"); process.exit(2); }
+if (!ep || unknown.length) { console.error("usage: npm.cmd run run:episode -- EPXXX [--force-slice] (all stages are mandatory; no skip flags exist)"); process.exit(2); }
 const RUN_START = Date.now();
 const parentTracker = beginStage("episode-assembly",{episode:ep,next:"read build/RUN_SUMMARY.md and fix the first failed producer, or deliver the fresh final for acceptance",command:process.argv.slice(1)});
-const HANDOFF_TOKEN=crypto.randomBytes(32).toString("hex"),HANDOFF_GRANT=path.join(ROOT,"build","handoff_authorization.json");
-const grantTemp=`${HANDOFF_GRANT}.${process.pid}.tmp`;
-fs.rmSync(HANDOFF_GRANT,{force:true});
-fs.writeFileSync(grantTemp,`${JSON.stringify({schemaVersion:1,episode:ep,purpose:"complete-episode-assembly",token:HANDOFF_TOKEN,runId:parentTracker.runId,issuedAt:new Date().toISOString(),expiresAtMs:Date.now()+24*60*60*1000},null,2)}\n`,{flag:"wx"});
-fs.renameSync(grantTemp,HANDOFF_GRANT);
+const HANDOFF_GRANT=path.join(ROOT,"build","handoff_authorization.json");
+const orchestratorSha256=crypto.createHash("sha256").update(JSON.stringify([process.execPath,...process.argv.slice(1)])).digest("hex");
+const handoffScopes={
+  SLICE:["slice_episode.mjs"],
+  RENDER:["render_chapter.mjs --all"],
+  CONCAT:["final_concat.sh","prepare_concat.mjs","verify_final_media.mjs"],
+};
+function writeHandoffGrant(token,stageRunId,allowedTools){
+  const grant={
+    schemaVersion:2,
+    episode:ep,
+    purpose:"complete-episode-assembly",
+    tokenHash:crypto.createHash("sha256").update(token).digest("hex"),
+    parentRunId:parentTracker.runId,
+    stageRunId,
+    orchestratorSha256,
+    allowedTools,
+    usedTools:[],
+    issuedAt:new Date().toISOString(),
+    expiresAtMs:Date.now()+4*60*60*1000,
+  };
+  const temp=`${HANDOFF_GRANT}.${process.pid}.tmp`;
+  fs.rmSync(HANDOFF_GRANT,{force:true});
+  fs.writeFileSync(temp,`${JSON.stringify(grant,null,2)}\n`,{flag:"wx"});
+  fs.renameSync(temp,HANDOFF_GRANT);
+}
 process.once("exit",()=>fs.rmSync(HANDOFF_GRANT,{force:true}));
 
 const chaptersDir = path.join("videos", ep, "chapters");
@@ -68,7 +88,10 @@ function countChapters() {
 function runStep(label, cmd, args, opts = {}) {
   return new Promise((resolve) => {
     const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=crypto.createHash("sha256").update(internalToken).digest("hex");
-    const tracker = beginStage(`assembly-${label.toLowerCase()}`,{episode:ep,next:`continue mandatory assembly after ${label}`,command:[cmd,...args],details:{parentRunId:parentTracker.runId,internalTokenHash}});
+    const tracker = beginStage(`assembly-${label.toLowerCase()}`,{episode:ep,next:`continue mandatory assembly after ${label}`,command:[cmd,...args],details:{parentRunId:parentTracker.runId,internalTokenHash,allowDescendants:label==="CONCAT"}});
+    const allowedTools=handoffScopes[label]||[],handoffToken=allowedTools.length?crypto.randomBytes(32).toString("hex"):"";
+    if(allowedTools.length)writeHandoffGrant(handoffToken,tracker.runId,allowedTools);
+    else fs.rmSync(HANDOFF_GRANT,{force:true});
     const banner = `\n${"=".repeat(70)}\n[${label}]  ${cmd} ${args.join(" ")}\n${"=".repeat(70)}\n`;
     process.stdout.write(banner);
     logStream.write(banner);
@@ -83,7 +106,7 @@ function runStep(label, cmd, args, opts = {}) {
     // HANDOFF-INVOCATION GUARD marker: slice_episode.mjs/render_chapter.mjs/final_concat.sh
     // all refuse to run unless this is set — it's how they know they were reached via the real
     // local-handoff path (this script) and not run directly by an agent via Bash.
-    const childEnv = { ...process.env, ...(opts.env || {}), HYPERFRAMES_RUN_EPISODE: "1", HYPERFRAMES_HANDOFF_TOKEN:HANDOFF_TOKEN, PARENT_STAGE_RUN_ID:parentTracker.runId, STAGE_RUN_ID:tracker.runId, PIPELINE_INTERNAL_TOKEN:internalToken };
+    const childEnv = { ...process.env, ...(opts.env || {}), HYPERFRAMES_RUN_EPISODE: "1", HYPERFRAMES_HANDOFF_TOKEN:handoffToken, HYPERFRAMES_ORCHESTRATOR_SHA256:orchestratorSha256, PARENT_STAGE_RUN_ID:parentTracker.runId, STAGE_RUN_ID:tracker.runId, PIPELINE_INTERNAL_TOKEN:internalToken, PIPELINE_STAGE_OWNER_PID:String(process.pid) };
     const executable = cmd === "node" ? process.execPath : cmd;
     const child = spawn(executable, args, { shell: false, cwd: ROOT, windowsHide: true, ...opts, env: childEnv });
     const heartbeat = setInterval(() => tracker.heartbeat(`${label} child still running`), 15000);
@@ -119,9 +142,10 @@ function runStep(label, cmd, args, opts = {}) {
       logStream.write(verdict);
       if (ok) tracker.complete({summary:`${label} exited 0`,evidence:label === "CONCAT" ? [path.join("videos",ep,`${ep}_FINAL.mp4`)] : []});
       else tracker.fail(`${label} exited ${code}`,{next:`read RUN_SUMMARY and fix the ${label} producer; never retry unchanged`});
+      fs.rmSync(HANDOFF_GRANT,{force:true});
       resolve(ok);
     });
-    child.on("error", error => { if(settled)return;settled=true;clearInterval(heartbeat);tracker.fail(error);results.push({label,ok:false,dur:((Date.now()-t0)/1000).toFixed(1),code:null,tail:error.message});resolve(false); });
+    child.on("error", error => { if(settled)return;settled=true;clearInterval(heartbeat);tracker.fail(error);fs.rmSync(HANDOFF_GRANT,{force:true});results.push({label,ok:false,dur:((Date.now()-t0)/1000).toFixed(1),code:null,tail:error.message});resolve(false); });
   });
 }
 

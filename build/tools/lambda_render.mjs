@@ -173,7 +173,7 @@ console.log(`✔ verified: ${got.toFixed(2)}s${expected ? ` (expected ${expected
   console.log("✔ S3 output object removed (pass --keep-s3 to retain)");
 }
 
-const episode=(chapterDir.match(/[\\/](EP\d{3,4})[\\/]/i)||[])[1]?.toUpperCase();const inputFingerprint=chapterFingerprint(ROOT,chapterDir);if(!episode||!inputFingerprint){console.error("HARD FAIL: cannot bind Lambda render to episode inputs");process.exit(1);}
+const episode=(chapterDir.match(/[\\/](EP\d{3})[\\/]/i)||[])[1]?.toUpperCase();const inputFingerprint=chapterFingerprint(ROOT,chapterDir);if(!episode||!inputFingerprint){console.error("HARD FAIL: cannot bind Lambda render to episode inputs");process.exit(1);}
 const provenance={schemaVersion:1,episode,chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256File(dest),bytes:fs.statSync(dest).size,durationSeconds:got,quality:"high",fps:30,renderer:"hyperframes-lambda"};
 const provenanceFile=path.join(chapterDir,"render_provenance.json"),provenanceTemp=`${provenanceFile}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(provenanceTemp,provenanceFile);
 

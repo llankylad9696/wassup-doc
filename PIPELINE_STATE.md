@@ -1,21 +1,56 @@
-# PIPELINE STATE — Wassup Doc
+# PIPELINE STATE — Grocery Verdict
 
 ## Current position
 
-- Project scaffold: Codex hardened the working tree through schema-v3 media planning/census, complete live provider preflight, owned/API/generated-media attestations, capability-bound atomic stage IDs, separate narration/music/SFX reviews, contiguous 4K documentary chapter manifests, hash-bound HyperFrames audit/render provenance, one-real-frame-per-scene semantic QA, user-guarded concat, and manifest-driven accepted-final cleanup. Syntax, JSON, 19-provider-contract/17-adapter, 54-artifact architecture, no-loop, chapter-continuity, and stale-render-fingerprint regressions pass. This is architecture work, not a completed production stage; no Git commit was available and no production completion is claimed.
-- Episode: none declared.
+- Project is a clean Grocery Verdict production workspace.
+- Episode identifier standard: `EP###`; first episode target: `EP001`.
 - Production mode: not declared.
-- Narration voice: pending one-time user selection.
-- No script, media plan, storyboard, or render has started.
+- Episode inputs: not staged.
+- Narration interface: one final user-supplied MP3 plus one final Markdown/text script.
+- No EP021 assets, selections, storyboard, render evidence, or episode state exist here.
+- Five downloaded reference videos: quantitatively analyzed and visually reviewed.
+- Format authority: `production/FORMAT_DNA.json`.
+- Forensic evidence: `research/reference_videos/REFERENCE_VIDEO_FORENSICS.md` and
+  `research/reference_videos/analysis/reference_metrics.json`.
+- Current vidIQ strategy snapshot: `research/VIDIQ_SNAPSHOT.md`.
+- Operational contract: `production/OPERATIONAL_PLAN.md`.
+- Credited third-party excerpt lane: optional, local-only, rights-gated, six-second cap,
+  entire-clip source credit, no automated YouTube audiovisual download.
+- Project dependencies installed and locked locally.
 
-## Next steps
+## Verification status
 
-1. NARA and Trove remain intentionally disabled/pending their separately issued keys; their dormant clients and live probes are installed and do not count as current searches or audit failures. AI33 GPT Image 2 discovers its exact model ID at runtime when the optional override is empty.
-2. User selects the channel voice once after `npm run voices`.
-3. Declare the first episode/mode and run full preflight.
-4. Claude writes the first sourced documentary script package and metadata; either agent can then own storyboard/media fulfillment and its generated-image prompts through the exact attested media workflow.
-5. After locked chapter authoring, the user runs `npm run run:episode -- DOCxxx`; Claude or Codex follows the concise semantic-review pause, and the same command resumes to a fresh verified final.
+- Architecture regression: PASS — 139 tracked gate files, 19 provider contracts,
+  17 executable adapters.
+- Provider contract test: PASS.
+- Gate security audit: PASS — 97 HARDCODED, 42 AUTO, zero findings.
+- Architecture lint: PASS — 53 required artifacts, 11 routed skills, two approved
+  GPT Image 2 routes.
+- Grocery irrelevant-filler/cross-allocation uniqueness regression: PASS.
+- Dependency audit: PASS — HyperFrames 0.7.55 CLI verified; `adm-zip` overridden to
+  patched 0.6.0; zero npm vulnerabilities.
+- Full production preflight is intentionally pending because no user-approved gate
+  baseline, production mode, MP3, or script exists yet.
 
-## Handoff rule
+## Trust boundary
 
-After every production stage, append the agent, timestamp, status, evidence path, and commit SHA. Never mark a stage done without a real artifact.
+The user approved the HARDCODED patch documented in
+`research/GATE_HARDENING_AUDIT.md`. The code is repaired and tested. The agent must
+commit the patch but may not run the user-only reapproval command. Until the user
+reapproves from an interactive terminal, no production mode or episode stage may run.
+
+## Exact next steps
+
+1. User runs:
+   `$env:PRODUCTION_AGENT='user'; npm.cmd run mode -- --reapprove-gates --reason "Approved Grocery Verdict hardening, EP### standardization, and reference-led format lock"`
+2. User supplies the final EP001 MP3 and script and names the production mode.
+3. Agent runs:
+   `npm.cmd run prepare:episode -- --episode EP001 --audio "<mp3>" --script "<script>"`
+4. Agent declares the selected mode, runs `npm.cmd run preflight`, and continues the
+   exact media-first pipeline autonomously to the guarded assembly handoff.
+
+## Handoff
+
+Claude and Codex resume from this file, `AGENTS.md`, `PRODUCTION_MASTER.md`, and
+`build/STAGE_STATUS.md`. No private chat context is required. No step may be marked
+complete without real evidence and a real commit.

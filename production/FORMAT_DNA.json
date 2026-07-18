@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "channel": "Grocery Verdict",
+  "creativeAuthority": "Downloaded reference videos are the creative source of truth; retention data may tune ranges after publication but may not weaken evidence, provenance, or rights gates.",
+  "referenceClass": "US grocery avoid-list and safer-pick faceless longform",
+  "output": {"width": 1920, "height": 1080, "fps": 30, "runtimeMinutes": [21, 33]},
+  "measuredReferenceCadence": {
+    "method": "330 seconds sampled per decodable reference: first 90 seconds plus four distributed 60-second windows; yogurt supplied 210 decodable sampled seconds",
+    "videos": {
+      "bread": {"sampleMedianShotSec": 5.172, "sampleP25Sec": 3.604, "sampleP75Sec": 7.441},
+      "coffee": {"sampleMedianShotSec": 2.97, "sampleP25Sec": 2.102, "sampleP75Sec": 4.104},
+      "yogurt": {"sampleMedianShotSec": 1.667, "sampleP25Sec": 0.9, "sampleP75Sec": 2.5, "decodeCaveat": true},
+      "fastFood": {"sampleMedianShotSec": 1.767, "sampleP25Sec": 0.667, "sampleP75Sec": 3.067},
+      "honey": {"sampleMedianShotSec": 7.367, "sampleP25Sec": 3.9, "sampleP75Sec": 10.233}
+    },
+    "groceryVerdictTargets": {
+      "coldOpenMedianShotSec": [1.5, 2.8],
+      "authorityPromiseMedianShotSec": [2, 3.5],
+      "bodyMedianShotSec": [3, 5.5],
+      "proofHoldSec": [4.5, 8],
+      "longHoldOnlyWithActiveProofSec": [6, 9]
+    }
+  },
+  "structure": [
+    {"id": "cold-open", "rangeSec": [0, 15], "purpose": "shock, contradiction, or concrete product risk", "visualChangeSec": [1.5, 2.8]},
+    {"id": "authority-stakes-promise", "rangeSec": [15, 45], "purpose": "why this matters, what was checked, ranked promise", "visualChangeSec": [2, 3.5]},
+    {"id": "avoid-countdown", "fraction": [0.025, 0.75], "itemDurationSec": [90, 180], "visualChangeSec": [3, 5.5]},
+    {"id": "re-hook-one", "fraction": [0.38, 0.43], "purpose": "escalation or teased worst offender", "durationSec": [8, 15]},
+    {"id": "re-hook-two", "fraction": [0.72, 0.78], "purpose": "reversal, stronger consequence, or safe-pick bridge", "durationSec": [8, 15]},
+    {"id": "safe-picks", "fraction": [0.75, 0.95], "itemCount": [3, 5], "visualChangeSec": [3, 5.5]},
+    {"id": "rule-and-cta", "fraction": [0.95, 1], "purpose": "one shelf rule and brief share CTA", "takeawayHoldSec": [6, 10]}
+  ],
+  "sceneMixTargets": {
+    "exactProductOrPackage": [0.28, 0.42],
+    "labelOrEvidence": [0.18, 0.28],
+    "contextBroll": [0.2, 0.34],
+    "designedGraphics": [0.1, 0.2],
+    "creditedCommentaryExcerptMaximum": 0.02,
+    "genericFillerMaximum": 0.03
+  },
+  "graphics": {
+    "rankCard": {"durationSec": [1.2, 2], "required": ["rank", "exactProductName", "verdict", "oneLineReason"], "treatment": "large yellow rank over dimmed or blurred exact-product background"},
+    "productLowerThird": {"durationSec": [4, 7], "maxLines": 2},
+    "evidenceCard": {"durationSec": [5, 8], "required": ["source", "date", "fact", "supportingCropOrUrl"], "treatment": "document crop with a single animated underline/highlight"},
+    "sectionTakeover": {"durationSec": [1.2, 2], "maxPerFiveMinutes": 3},
+    "finalRule": {"durationSec": [6, 10], "maxWords": 16},
+    "defaultCaptionProfile": "competitor-native-sentence",
+    "captionProfiles": {
+      "competitor-native-sentence": {
+        "burnedFullCaptions": true,
+        "maxLines": 2,
+        "maxWordsPerCard": 12,
+        "safeAreaBottomFraction": 0.12,
+        "minimumOnscreenSec": 1.1,
+        "style": "large white semibold with dark outline or translucent charcoal backing; yellow/red only for the one decisive phrase",
+        "forbidden": ["word-by-word karaoke", "more than two simultaneous emphasis colors", "caption animation on every word"]
+      },
+      "editorial-emphasis-only": {
+        "burnedFullCaptions": false,
+        "editorialTextMaxWords": 7,
+        "uses": ["risk phrase", "rank", "number", "proof phrase", "shelf rule"]
+      }
+    },
+    "sourceCredit": {"requiredForThirdPartyEvidence": true, "position": "top-left", "alternatePosition": "top-right when the source already occupies top-left", "maxLines": 1, "entireExcerpt": true, "format": "Source: @Channel"},
+    "channelWatermark": {"enabled": true, "position": "bottom-right", "opacity": 0.72},
+    "subtitleDeliverable": "SRT plus burned competitor-native captions"
+  },
+  "transitions": {
+    "hardCutShareMinimum": 0.78,
+    "allowed": ["hard-cut", "short-dip", "restrained-slide", "single-focus-pull", "radial-zoom-blur", "light-leak-accent"],
+    "accentRules": {
+      "radialZoomBlur": "6-12 frames at a re-hook, category reset, or unusually strong reveal only",
+      "lightLeak": "8-16 frames, warm low-opacity overlay at major section changes only; never obscures label evidence",
+      "maximumAccentTransitionsPerMinute": 0.5
+    },
+    "avoid": ["glitch", "film-burn-spam", "decorative-3d-spin", "rubber-bounce", "random-whip-pan", "transition on every cut"]
+  },
+  "audio": {
+    "narrationPriority": true,
+    "music": "restrained section-aware bed",
+    "sfxPerMinute": [0.5, 1.5],
+    "rankRevealCue": "short low impact",
+    "takeoverCue": "subtle whoosh",
+    "documentHighlightCue": "quiet paper tick or marker swipe only when it improves comprehension",
+    "lightLeakCue": "no mandatory sound; use a soft reverse swell only at a structural re-hook",
+    "evidenceCue": "music thin or 2-4 dB duck",
+    "sourceAudio": "muted by default for credited excerpts; retain only when the excerpt registration policy permits it"
+  },
+  "mediaRules": {
+    "noLoopingBroll": true,
+    "sameAssetReuseMax": 1,
+    "sameCandidateCrossAllocationMax": 1,
+    "exactProductRequiredForNamedVerdict": true,
+    "genericFoodCannotProveProductClaim": true,
+    "stillStaticMaxSec": 3,
+    "candidateMustMatchSubjectAndAction": true,
+    "portraitVideoTreatment": "centered full-height with related blurred side fill; never stretch",
+    "productCutoutTreatment": "centered exact pack over related moving or blurred background; label remains fully legible",
+    "creditedExcerptPolicy": "build/config/credited_excerpt_policy.json"
+  }
+}

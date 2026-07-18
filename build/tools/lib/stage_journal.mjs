@@ -5,6 +5,20 @@ import crypto from "node:crypto";
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
 
+// 2026-07-17: an "active" stage record used to be judged stale purely by a 2-minute heartbeat
+// timeout, even when its recorded pid had already exited (e.g. a tool call was forcibly
+// interrupted rather than receiving SIGINT/SIGTERM, so stage_runner.mjs's own cleanup handlers
+// never ran). That left genuinely-dead runs blocking new work for up to 2 minutes with no way
+// to tell "slow but alive" from "already gone" apart from waiting it out. isAlive() gives an
+// immediate, correct answer via a zero-signal liveness probe (process.kill(pid,0) does not
+// actually signal the process -- it only reports ESRCH if no such pid exists) so a dead run is
+// recognized instantly instead of on a timer.
+function isAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error?.code !== "ESRCH"; } // unknown errno (e.g. EPERM) -> assume alive, fail safe
+}
+
 function actor() {
   if (process.env.PRODUCTION_AGENT) return process.env.PRODUCTION_AGENT.toLowerCase();
   if (process.env.CODEX_THREAD_ID || process.env.CODEX_SHELL) return "codex";
@@ -37,10 +51,10 @@ function hashPath(target) {
 }
 
 function episodeFrom(root,explicit="") {
-  if (/^(?:EP|DOC)\d{3,4}$/i.test(explicit)) return explicit.toUpperCase();
+  if (/^EP\d{3}$/i.test(explicit)) return explicit.toUpperCase();
   for (const relative of ["build/production_mode.json","build/storyboard/final.json"]) {
     const file=path.join(root,relative);
-    try { const value=JSON.parse(fs.readFileSync(file,"utf8")); if (/^(?:EP|DOC)\d{3,4}$/i.test(value.episode || "")) return value.episode.toUpperCase(); } catch {}
+    try { const value=JSON.parse(fs.readFileSync(file,"utf8")); if (/^EP\d{3}$/i.test(value.episode || "")) return value.episode.toUpperCase(); } catch {}
   }
   return null;
 }
@@ -57,7 +71,7 @@ function renderStatus(root,journal) {
   if (!active.length) lines.push("- none");
   for (const item of active) {
     const age=Date.now()-Date.parse(item.updatedAt || item.startedAt || 0);
-    const stale=age > 120000 ? "STALE/INTERRUPTED" : item.status.toUpperCase();
+    const stale=(age > 120000 || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
     lines.push(`- ${item.stage} — ${stale} — ${item.agent} — run ${item.runId} — heartbeat ${item.updatedAt}`);
     if (item.next) lines.push(`  - Intended next: ${item.next}`);
     if (item.command?.length) lines.push(`  - Command: ${item.command.join(" ")}`);
@@ -102,8 +116,9 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     for (const [activeRunId, active] of Object.entries(journal.active)) {
       if (active.stage !== base.stage) continue;
       const age = Date.now() - Date.parse(active.updatedAt || active.startedAt || 0);
-      if (age <= 120000) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
-      const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:"stale heartbeat recovered by an idempotent rerun"};
+      const pidDead = !isAlive(active.pid);
+      if (age <= 120000 && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
+      const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:pidDead ? `recorded pid ${active.pid} is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout` : "stale heartbeat recovered by an idempotent rerun"};
       journal.history.push({...interrupted,event:"interrupted"});
       journal.lastFailure = interrupted;
       delete journal.active[activeRunId];

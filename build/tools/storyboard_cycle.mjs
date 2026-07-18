@@ -33,7 +33,38 @@ function submitReview(source){
 }
 
 function lock(){
-  if(fs.existsSync(LOCK))throw new Error("storyboard cycle lock already exists");const census=assertCensus(),policy=read(POLICY),rs=revisions(),vs=reviews(),errors=[];const min=policy.workflow.minimumDistinctRevisions;if(rs.length<min||vs.length<min)errors.push(`requires at least ${min} distinct revisions and reviews`);if(new Set(rs.map(r=>r.sceneGraphHash)).size!==rs.length)errors.push("scene graphs are not distinct");for(let i=0;i<rs.length;i++){const review=vs.find(v=>v.revisionHash===rs[i].revisionHash);if(!review)errors.push(`revision ${i+1} missing review`);if(i&&rs[i].parentRevisionHash!==rs[i-1].revisionHash)errors.push(`revision ${i+1} breaks parent chain`);if(i<rs.length-1&&review?.verdict!=="fail")errors.push(`revision ${i+1} must expose findings that drive the next revision`);}const last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("final review must be clean PASS");if(!fs.existsSync(FINAL)||hash(read(FINAL).beats)!==hash(last?.storyboard?.beats))errors.push("final revision scene graph does not exactly match build/storyboard/final.json");if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
+  // 2026-07-18: a lock file whose censusHash no longer matches the CURRENT census is stale by
+  // definition -- the underlying content has moved on since it was written (a new revision was
+  // submitted, sourcing changed, etc). Previously this hard-refused unconditionally and required
+  // the user to manually `rm` the file every time, exactly the kind of leftover-stale-state
+  // cleanup this project wants automatic. Only a lock that STILL matches current content (i.e.
+  // genuinely, currently locked) is left in place and refused; anything else is recognized as
+  // stale and removed automatically before proceeding.
+  if(fs.existsSync(LOCK)){
+    let stale=true;
+    try{const existing=read(LOCK),currentCensusHash=fs.existsSync(CENSUS)?read(CENSUS).censusHash:null;stale=existing.censusHash!==currentCensusHash;}catch{stale=true;}
+    if(!stale)throw new Error("storyboard cycle lock already exists and matches current content");
+    fs.rmSync(LOCK,{force:true});
+  }
+  const census=assertCensus(),policy=read(POLICY),rs=revisions(),vs=reviews(),errors=[];const min=policy.workflow.minimumDistinctRevisions;if(rs.length<min||vs.length<min)errors.push(`requires at least ${min} distinct revisions and reviews`);if(new Set(rs.map(r=>r.sceneGraphHash)).size!==rs.length)errors.push("scene graphs are not distinct");for(let i=0;i<rs.length;i++){const review=vs.find(v=>v.revisionHash===rs[i].revisionHash);if(!review)errors.push(`revision ${i+1} missing review`);if(i&&rs[i].parentRevisionHash!==rs[i-1].revisionHash)errors.push(`revision ${i+1} breaks parent chain`);
+    if(i<rs.length-1&&review?.verdict!=="fail"){
+      // 2026-07-17/18 user-approved fix (widened): a revision following an already-CLEAN review
+      // is only legitimate if the NEXT revision provably changes real media bindings this
+      // revision didn't have -- a new census allocationId (new sourced/generated content), OR a
+      // changed file/mediaType/motionTreatment on an EXISTING allocation (e.g. fixing a real
+      // defect surfaced by a fuller check like audit_sequence, which storyboard.mjs verify alone
+      // doesn't run). Either is a genuine, machine-checkable change to what gets rendered -- not
+      // an agent padding the cycle with a cosmetic no-op (identical scene graphs are separately
+      // hard-blocked below by the scene-graph-uniqueness check, so this exception can never
+      // accept a true no-op). A change to prose fields alone (rationale text, cue wording) does
+      // NOT qualify -- only allocationId/file/mediaType/motionTreatment differences count.
+      const next=rs[i+1];
+      const refKey=r=>`${r.allocationId}|${r.file}|${r.mediaType}|${r.motionTreatment||""}`;
+      const curRefs=next?new Set(collectRefs(rs[i].storyboard).map(refKey)):null,nextRefs=next?new Set(collectRefs(next.storyboard).map(refKey)):null;
+      const changesRealMediaBinding=next&&([...nextRefs].some(k=>!curRefs.has(k))||[...curRefs].some(k=>!nextRefs.has(k)));
+      if(!changesRealMediaBinding)errors.push(`revision ${i+1} must expose findings that drive the next revision, or the next revision must provably change a real media binding (allocationId/file/mediaType/motionTreatment)`);
+    }
+  }const last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("final review must be clean PASS");if(!fs.existsSync(FINAL)||hash(read(FINAL).beats)!==hash(last?.storyboard?.beats))errors.push("final revision scene graph does not exactly match build/storyboard/final.json");if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
   const finalStoryboard=read(FINAL),references=collectRefs(finalStoryboard);if(hash({durationSec:finalStoryboard.durationSec,beats:finalStoryboard.beats,audioAllocations:finalStoryboard.audioAllocations,pacingPlan:finalStoryboard.pacingPlan})!==hash({durationSec:last.storyboard.durationSec,beats:last.storyboard.beats,audioAllocations:last.storyboard.audioAllocations,pacingPlan:last.storyboard.pacingPlan}))errors.push("final revision does not exactly match build/storyboard/final.json including duration, audio, and pacing plan");errors.push(...censusErrors(finalStoryboard,census));
   if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
   const doc={schemaVersion:1,episode:census.episode,censusHash:census.censusHash,censusFile:path.relative(ROOT,CENSUS),censusFileSha256:sha(CENSUS),policyFile:path.relative(ROOT,POLICY),policyFileSha256:sha(POLICY),revisions:rs.map(r=>({file:path.relative(ROOT,r._file),fileSha256:sha(r._file),revisionHash:r.revisionHash,sceneGraphHash:r.sceneGraphHash})),reviews:vs.map(v=>({file:path.relative(ROOT,v._file),fileSha256:sha(v._file),reviewHash:v.reviewHash,revisionHash:v.revisionHash})),finalFile:path.relative(ROOT,FINAL),finalFileSha256:sha(FINAL),lockedAt:new Date().toISOString()};fs.writeFileSync(LOCK,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});console.log(`STORYBOARD CYCLE LOCKED -> ${path.relative(ROOT,LOCK)}`);

@@ -158,7 +158,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
 // this MANDATORY post-render/pre-concat, but nothing previously verified it actually ran before
 // final_concat.sh concatenated chapters — same failure class as the handoff/slice/audit gaps
 // closed earlier this pass. Write a stamp pipeline.contract.mjs's "visualqa" step can check.
-const epMatch = path.resolve(chaptersDir).match(/\b(EP\d{3,4})\b/i) || path.resolve(chaptersDir).match(/\b(Ep\d{3,4})\b/);
+const epMatch = path.resolve(chaptersDir).match(/\b(EP\d{3})\b/i) || path.resolve(chaptersDir).match(/\b(Ep\d{3})\b/);
 const episode = process.env.EPISODE_ID || (epMatch ? epMatch[1] : null);
 // SEMANTIC FRAME QA COVERAGE (2026-07-14, Fix 5 — MANDATORY): the visualqa stamp may not say
 // PASS unless every beat frame has been extracted, reviewed against its final.json intent, and

@@ -59,26 +59,59 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   heartbeat must not be duplicated; a stale record is an interrupted run whose exact idempotent
   stage is resumed from the last completed checkpoint. This journal supplements, but never
   replaces, the stricter committed evidence recorded by `state.mjs`.
-- **GATE-CODE INTEGRITY (2026-07-14, hard conduct rule; rescoped 2026-07-17 into two tiers —
-  ALL agents, Claude AND Codex):** gate code is sha256-pinned at `npm run mode`
-  (build/gate_manifest.json) and every gate entrypoint verifies the pins via
-  `build/tools/lib/gate_integrity.mjs`. That file's `GATE_FILES_HARDCODED` list (the gate
-  mechanism itself, the invocation ledger, `state.mjs` anti-fake-completion, `final_acceptance.mjs`,
-  `handoff_guard.mjs`, mode/stage tracking, `package.json`, and the doctrine docs) can ONLY change
-  with USER re-approval (`npm run mode -- --reapprove-gates --reason "..."`) — an agent running
-  that command itself is a hard conduct violation, ledger-logged and user-reviewed. Every such
-  edit must be a git commit citing the motivating defect. `GATE_FILES_AUTO` (every audit, verify,
-  storyboard, review, sourcing, provider, render, and concat file plus policy JSON) is still
-  hash-tracked and every drift is permanently logged to the invocation ledger with before/after
-  hashes, but self-repins with no blocking human action — fix a genuine defect there, run
-  `npm test:architecture` and `npm test:providers` to confirm nothing broke, commit citing the
-  defect, and continue; do not wait for reapproval. If you are ever unsure whether an AUTO-tier
-  change preserves the user's actual intent (loosens what counts as a pass, changes a stated
-  rule) rather than just fixing a bug, treat it as HARDCODED-grade and ask first — the split is a
-  floor on required approval, not a ceiling on your judgment. Materializer-class tools
-  (fabricating "assets" from storyboard metadata) are banned outright; assets/storyboard/ is a
-  banned directory; build/approved_designed_assets.json is USER-ONLY (integrity-pinned, HARDCODED
-  is a fixed list — moving a file between tiers is itself a HARDCODED-file edit).
+- **GATE-CODE INTEGRITY (2026-07-18 hardened contract — ALL agents):** the persistent
+  `build/gate_manifest.json` is created or reapproved only from an interactive user terminal with
+  `PRODUCTION_AGENT=user`, a machine-issued production-mode stage capability, and a clean real git
+  commit. Normal mode declarations verify and preserve this baseline; reset never deletes it.
+  `GATE_FILES_HARDCODED` now contains every correctness judge (`audit_*`, `verify_*`,
+  `validate_*`), policy JSON, token-minting orchestrator, destructive authorization tool, package
+  trigger, stage/gate mechanism, regression test, user-only allowlist, and doctrine document.
+  These files can change only after explicit user approval, a dedicated defect-citing commit, and
+  the later user-only `npm run mode -- --reapprove-gates --reason "..."` command. An agent must
+  never run that command.
+  `GATE_FILES_AUTO` is restricted to producers and retrieval/materialization plumbing whose output
+  is independently judged by HARDCODED gates. AUTO drift may self-repin only from a clean commit
+  and is permanently ledgered with that commit and before/after hashes; uncommitted AUTO drift
+  fails closed. Moving a file between tiers is itself HARDCODED. Always inspect the exact lists
+  before editing. `build/approved_designed_assets.json` is USER-ONLY/HARDCODED.
+  `stage_runner.mjs` accepts only exact HARDCODED package-script stage/child prefixes.
+  `requireStageContext()` validates the random capability hash, fresh heartbeat, and process
+  owner; copied run IDs and static environment markers are not authority.
+- **SOURCING PIPELINE HAS BUILT-IN INCREMENTAL CACHING (2026-07-18) — do not defeat it by
+  guessing workarounds when something is slow or fails partway:**
+  - `fetch_history_media.mjs --strips` skips re-downloading, re-hashing, and re-running ffmpeg on
+    any candidate whose `reviewEvidence.batchHash` already matches the current batch and whose
+    artifact file is intact — a partial fix-and-retry cycle (a handful of items out of hundreds)
+    is now fast. If a run seems slow, it is materializing something genuinely new/changed, not
+    redoing cached work.
+  - `fetch_history_media.mjs --candidates` reuses an item's ENTIRE prior-batch record verbatim
+    (zero network calls) when that item's search-relevant fields (`beatId`, `allocationId`,
+    `rung`, `tier`, timeline bounds, `mustShow`/`mustAvoid`, `searchPasses`, etc.) are
+    byte-identical to the immediately-prior `candidates.json`. Adding one new allocation to a
+    300-rung plan no longer re-searches the other 299 — only run `--candidates` after a plan
+    change; it will be fast for anything unchanged.
+  - A selected pick that silently fails to materialize (most often the ~150MB review-download
+    size cap) now prints a loud, unmissable `SELECTED PICK EXCEEDS REVIEW CAP` warning at
+    `--strips` time, and `history:review`'s error names the exact cause instead of a generic
+    "artifact missing, rerun --strips" (which can never fix a size-cap skip — pick a different,
+    smaller real candidate instead of re-running the same command).
+  - `verify_media_review.mjs` hard-caps a SELECTED item's `shortlist.json` entry at 5 candidate
+    IDs (pick + up to 4 genuine comparisons) — `--strips` materializes every listed ID, so a
+    padded shortlist is real wasted time, not a style nit. Keep shortlists minimal by design, the
+    gate now enforces it.
+  - HTTP 429 (any provider) and Unsplash's 403-flavored rate limit get the SAME retry budget (5
+    attempts, backoff up to 60s, honors `Retry-After` when present) — a sustained throttle window
+    on a large batch should ride out on its own; don't manually retry the whole command in a loop
+    if you see 429s, let the built-in retry work.
+  - **Known residual gap, not yet fixed:** if a `--candidates` run still hard-fails after
+    exhausting retries (e.g. a dead credential), it currently discards every item it successfully
+    fetched in that run rather than persisting partial progress for the next attempt to reuse via
+    the incremental-reuse mechanism above. Low priority given the 429 fix makes hard failures
+    much rarer, but real — don't assume a hard-failed run left anything reusable behind.
+  - If a background sourcing/apply command shows a live stage-journal heartbeat but near-zero CPU
+    time for many minutes with no new files appearing on disk, it is very likely hung (not merely
+    slow) — safe to kill (`fetch_history_media.mjs`'s downloads/writes are atomic temp+rename) and
+    retry fresh rather than waiting indefinitely.
 - Semantic frame QA is mandatory before concat: `npm run audit:semantic -- EPxxx` extracts one
   frame per beat; review EACH frame against its final.json intent and record substantive
   verdicts in build/semantic_qa_pass.json; `--verify` (auto-run by visualqa) enforces 100%
@@ -94,7 +127,7 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   independent critic subagent at review, sequence audit + scorecard checks at lock,
   `npm run storyboard:compile` before authoring data.mjs (guard verifies drift before gen).
 - ASSEMBLY (slice/render/concat/ytmeta) is handed to the USER in EVERY mode:
-  `cd "<this project root>"; node build/tools/run_episode.mjs EPxxx` — the agent afterwards
+  `cd "<this project root>"; npm.cmd run run:episode -- EPxxx` — the agent afterwards
   reads ONLY `build/RUN_SUMMARY.md`, never the raw log. handoff_guard blocks render/concat
   processes not spawned by run_episode.mjs regardless of which agent tried.
 - After every MANUAL step: `npm run state -- step "<name>" --status done --evidence "<path>"

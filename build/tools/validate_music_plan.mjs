@@ -11,7 +11,7 @@ const SCORE_FIELDS = ["narrativeFit", "emotionalArc", "motifContinuity", "transi
 export function validateMusicPlan(plan, root = ROOT) {
   const policy = readJson(path.join(root, "build", "config", "music_scoring_policy.json"));
   const errors = [];
-  if (!/^DOC\d{3}$/.test(String(plan.episode || ""))) errors.push("episode must match DOC###");
+  if (!/^EP\d{3}$/.test(String(plan.episode || ""))) errors.push("episode must match EP###");
   for (const skill of ["media-use", "premium-video-production"]) if (!(plan.skillsInvoked || []).includes(skill)) errors.push(`skillsInvoked missing ${skill}`);
   if (String(plan.motifBible?.primaryMotif || "").length < 24) errors.push("motifBible.primaryMotif is too thin");
   if (!Array.isArray(plan.motifBible?.palette) || plan.motifBible.palette.length < 2) errors.push("motifBible.palette requires at least two compatible elements");

@@ -89,9 +89,9 @@ Preflight proves configured providers are reachable before sourcing. Tools write
 
 ## Final production chain
 
-`production/CHAPTERS.json` binds contiguous 4K HyperFrames chapter compositions to the locked
-scene graph. The user-owned `npm run run:episode -- DOCxxx` command performs structural audit,
-strict HyperFrames checks, content-addressed chapter rendering, and one-frame-per-scene semantic
+`production/CHAPTERS.json` binds contiguous 1920x1080 HyperFrames chapter compositions to the locked
+scene graph. The user-owned `npm.cmd run run:episode -- EPxxx` command performs structural audit,
+strict HyperFrames checks, content-addressed chapter rendering, and one-frame-per-beat semantic
 extraction. Claude or Codex then views every frame in a separately identified
 `independent-semantic-critic` run and records `reviewerAgent`, `reviewerRunId`, exact frame hashes,
 a substantive observed-content note, and `aiDisclosureVisible: true` wherever required. Rerunning the command

@@ -1,15 +1,74 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {asUrl, requestJson} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
+const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const PROVIDER_CACHE_VERSION = 2;
 
 function urlsIn(value, output = []) {
   if (typeof value === "string" && /^https?:\/\//i.test(value)) output.push(value);
   else if (Array.isArray(value)) for (const item of value) urlsIn(item, output);
   else if (value && typeof value === "object") for (const item of Object.values(value)) urlsIn(item, output);
   return output;
+}
+
+function recordTitle(recordUrl, fallback) {
+  try {
+    const segment = new URL(recordUrl).pathname.split("/").filter(Boolean).at(-1) || "";
+    const words = segment.replace(/-\d+$/, "").replace(/[-_]+/g, " ").trim();
+    return words.length >= 8 ? words : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function resizedUnsplashUrl(value) {
+  try {
+    const url = new URL(value);
+    url.searchParams.set("auto", "format");
+    url.searchParams.set("fit", "max");
+    url.searchParams.set("w", "1920");
+    url.searchParams.set("q", "88");
+    return url.toString();
+  } catch {
+    return value;
+  }
+}
+
+function providerCacheFile(providerId, query, options = {}) {
+  const key = JSON.stringify({
+    version: PROVIDER_CACHE_VERSION,
+    providerId,
+    query,
+    limit: Number(options.limit || 0),
+    mediaType: options.mediaType || "",
+    orientation: options.item?.orientation || "landscape",
+  });
+  const hash = crypto.createHash("sha256").update(key).digest("hex");
+  return path.join(process.cwd(), "build", "task_cache", "provider_search", `${providerId}-${hash}.json`);
+}
+
+function readProviderCache(file) {
+  try {
+    const stat = fs.statSync(file);
+    if (Date.now() - stat.mtimeMs > PROVIDER_CACHE_TTL_MS) return null;
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    return doc?.schemaVersion === 1 ? doc.result : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeProviderCache(file, result) {
+  fs.mkdirSync(path.dirname(file), {recursive:true});
+  const temporary = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify({schemaVersion:1,cachedAt:new Date().toISOString(),result})}\n`);
+  fs.renameSync(temporary, file);
 }
 
 // Generic scene/photography words that describe *how* a shot looks rather than *what* it
@@ -27,8 +86,29 @@ const RELEVANCE_STOPWORDS = new Set([
   "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
 ]);
 
-function relevanceTerms(query) {
+export function relevanceTerms(query) {
   return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !RELEVANCE_STOPWORDS.has(term)))];
+}
+
+export function assessCandidateRelevance(query, values = []) {
+  const queryTerms = relevanceTerms(query);
+  const haystack = values.map(value => String(value || "")).join(" ").toLowerCase();
+  const haystackTerms = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
+  const matchedTerms = queryTerms.filter(term => haystackTerms.has(term));
+  const relevanceCoverage = queryTerms.length ? matchedTerms.length / queryTerms.length : 0;
+  const minimumStrongMatches = Math.min(2, queryTerms.length);
+  const relevanceWarning = queryTerms.length > 0 && (
+    matchedTerms.length < minimumStrongMatches ||
+    relevanceCoverage < 0.5
+  );
+  const phraseBonus = queryTerms.length > 1 && haystack.includes(queryTerms.join(" ")) ? 20 : 0;
+  return {
+    queryTerms,
+    matchedTerms,
+    relevanceCoverage,
+    relevanceScore:Math.round(relevanceCoverage * 100 + phraseBonus),
+    relevanceWarning,
+  };
 }
 
 function candidate(provider, query, data) {
@@ -36,9 +116,8 @@ function candidate(provider, query, data) {
   const title = stripHtml(data.title) || "Untitled";
   const description = stripHtml(data.description);
   const recordUrl = data.recordUrl || "";
-  const queryTerms = relevanceTerms(query);
-  const haystack = `${title} ${description} ${recordUrl}`.toLowerCase();
-  const matchedTerms = queryTerms.filter(term => haystack.includes(term));
+  const {queryTerms,matchedTerms,relevanceCoverage,relevanceScore,relevanceWarning} =
+    assessCandidateRelevance(query,[title,description,recordUrl]);
   return {
     id: `${provider}:${data.providerId}`,
     provider,
@@ -63,9 +142,13 @@ function candidate(provider, query, data) {
     fetchedAt: new Date().toISOString(),
     relevanceQueryTerms: queryTerms,
     relevanceMatchedTerms: matchedTerms,
-    // No metadata signal at all (e.g. Pexels titles are bare numeric IDs) is not evidence
-    // of a bad match -- only a *query with real subject terms* that matched none of them is.
-    relevanceWarning: queryTerms.length > 0 && matchedTerms.length === 0,
+    relevanceTermCount: queryTerms.length,
+    relevanceMatchedTermCount: matchedTerms.length,
+    relevanceCoverage,
+    relevanceScore,
+    // A one-word overlap in a multi-term query is weak evidence, not a topical match.
+    // It remains available for visual review but cannot front-run stronger candidates.
+    relevanceWarning,
   };
 }
 
@@ -189,12 +272,17 @@ async function smithsonian(query, {limit, env}) {
 }
 
 async function internetArchive(query, {limit, mediaType}) {
+  // 2026-07-17: archive.org's advancedsearch.php and metadata endpoints have shown real
+  // multi-request latency spikes under repeated querying (observed >20s response times causing
+  // AbortError even after 3 retries) -- 40s timeout matches actually-observed behavior, not a
+  // guess. Still retried by requestJson's transient-error handling on top of this.
+  const IA_TIMEOUT_MS = 40000;
   const search = await requestJson(asUrl("https://archive.org/advancedsearch.php", {
     q:`(${query})`, "fl[]":["identifier","title","licenseurl","collection","year"], rows:Math.min(limit, 12), output:"json"
-  }));
+  }), {}, IA_TIMEOUT_MS);
   const output = [];
   for (const doc of (search.response?.docs || []).slice(0, 8)) {
-    const meta = await requestJson(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
+    const meta = await requestJson(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`, {}, IA_TIMEOUT_MS);
     const files = meta.files || [];
     const selected = files.find(file => mediaType === "video" ? /MPEG4|h\.264|mp4/i.test(`${file.format || ""} ${file.name || ""}`) : ["audio","sfx","ambience","foley"].includes(mediaType) ? /VBR MP3|WAVE|Ogg|FLAC/i.test(`${file.format || ""} ${file.name || ""}`) : mediaType === "document" ? /PDF|JPEG|PNG|TIFF/i.test(`${file.format || ""} ${file.name || ""}`) : /JPEG|PNG|TIFF/i.test(`${file.format || ""} ${file.name || ""}`));
     const thumb = files.find(file => /Thumbnail/i.test(file.format || "") || /__ia_thumb\.jpg$/i.test(file.name || ""));
@@ -286,17 +374,28 @@ async function trove(query,{limit,mediaType,env}){
   return providerResult(candidates,{totalAvailable:total||records.length,next,responseShape:"category[].records.{work|article|record}[] + total + nextStart"});
 }
 
-async function pexels(query, {limit, mediaType, env}) {
+async function pexels(query, {limit, mediaType, env, item}) {
   const key = credential(env, "PEXELS_API_KEY");
   if (!key) throw new Error("PEXELS_API_KEY missing");
   const video = mediaType === "video";
-  const data = await requestJson(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {query, per_page:Math.min(limit, 80)}), {headers:{authorization:key}});
+  const data = await requestJson(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {
+    query,
+    per_page:Math.min(limit, 80),
+    orientation:item?.orientation || "landscape",
+    size:"medium",
+  }), {headers:{authorization:key}});
   const candidates = (video ? data.videos || [] : data.photos || []).flatMap(item => {
-    const file = video ? [...(item.video_files || [])].sort((a,b)=>(b.width||0)-(a.width||0))[0] : null;
-    const downloadUrl = video ? file?.link : item.src?.original;
+    const files = video ? (item.video_files || []).filter(file => file.link && (!file.file_type || /mp4/i.test(file.file_type))) : [];
+    const usableFiles = files.filter(file => Number(file.width || 0) >= 1280 && Number(file.height || 0) >= 720);
+    const file = (usableFiles.length ? usableFiles : files).sort((a,b) =>
+      Math.abs(Number(a.width || 0) - 1920) - Math.abs(Number(b.width || 0) - 1920) ||
+      Number(b.height || 0) - Number(a.height || 0)
+    )[0];
+    const downloadUrl = video ? file?.link : item.src?.large2x || item.src?.original;
     if (!downloadUrl) return [];
+    const title = item.alt || recordTitle(item.url, `Pexels ${video ? "video" : "photo"} ${item.id}`);
     return [candidate("pexels", query, {
-      providerId:item.id, title:`Pexels ${video ? "video" : "photo"} ${item.id}`, mediaType:video ? "video" : "image",
+      providerId:item.id, title, description:item.alt || title, mediaType:video ? "video" : "image",
       previewUrl:video ? item.image : item.src?.large, downloadUrl, recordUrl:item.url,
       creator:item.user?.name || item.photographer, width:file?.width || item.width, height:file?.height || item.height,
       duration:item.duration, rawRights:"Pexels License", license:"pexels-license"
@@ -309,9 +408,23 @@ async function pixabay(query, {limit, mediaType, env}) {
   const key = credential(env, "PIXABAY_API_KEY");
   if (!key) throw new Error("PIXABAY_API_KEY missing");
   const video = mediaType === "video";
-  const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {key, q:query, per_page:Math.min(limit, 50), safesearch:"true"}));
+  const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
+    key,
+    q:query,
+    per_page:Math.min(limit, 50),
+    safesearch:"true",
+    order:"popular",
+    min_width:1280,
+    min_height:720,
+    ...(video ? {video_type:"film"} : {image_type:"photo",orientation:"horizontal"}),
+  }));
   const candidates = (data.hits || []).flatMap(item => {
-    const file = video ? item.videos?.large || item.videos?.medium : null;
+    const renditions = video ? Object.values(item.videos || {}).filter(file => file?.url) : [];
+    const usableRenditions = renditions.filter(file => Number(file.width || 0) >= 1280 && Number(file.height || 0) >= 720 && Number(file.size || 0) <= 140_000_000);
+    const file = (usableRenditions.length ? usableRenditions : renditions).sort((a,b) =>
+      Math.abs(Number(a.width || 0) - 1920) - Math.abs(Number(b.width || 0) - 1920) ||
+      Number(a.size || Number.MAX_SAFE_INTEGER) - Number(b.size || Number.MAX_SAFE_INTEGER)
+    )[0];
     const downloadUrl = video ? file?.url : item.largeImageURL;
     if (!downloadUrl) return [];
     return [candidate("pixabay", query, {
@@ -330,7 +443,7 @@ async function unsplash(query,{limit,mediaType,env,item}){
   const orientation=item?.orientation||"landscape";
   const data=await requestJson(asUrl("https://api.unsplash.com/search/photos",{query,page:1,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
   if(!Array.isArray(data.results))throw new Error("Unsplash response is missing results[]");
-  const candidates=data.results.flatMap(photo=>{const downloadUrl=photo.urls?.full||photo.urls?.raw||photo.urls?.regular;if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:photo.width,height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
+  const candidates=data.results.flatMap(photo=>{const source=photo.urls?.raw||photo.urls?.full||photo.urls?.regular;const downloadUrl=resizedUnsplashUrl(source);if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:Math.min(Number(photo.width||1920),1920),height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
   return providerResult(candidates,{totalAvailable:data.total??candidates.length,next:data.total_pages>1?2:null,responseShape:"results[] + total + total_pages"});
 }
 
@@ -406,5 +519,10 @@ export const supportedProviderIds = Object.freeze(Object.keys(clients));
 export async function searchProvider(providerId, query, options) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
-  return client(query, options);
+  const cacheFile = providerCacheFile(providerId, query, options);
+  const cached = readProviderCache(cacheFile);
+  if (cached) return cached;
+  const result = await client(query, options);
+  writeProviderCache(cacheFile, result);
+  return result;
 }

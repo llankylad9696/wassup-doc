@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Wassup Doc scene graph",
+  "title": "Grocery Verdict scene graph",
   "type": "object",
   "required": ["episode", "skillsInvoked", "scenes"],
   "properties": {
-    "episode": {"type":"string","pattern":"^DOC[0-9]{3}$"},
+    "episode": {"type":"string","pattern":"^EP[0-9]{3}$"},
     "skillsInvoked": {"type":"array","minItems":3,"items":{"type":"string"}},
     "scenes": {
       "type":"array",
@@ -17,7 +17,7 @@
           "beatId":{"type":"string"},
           "start":{"type":"number","minimum":0},
           "end":{"type":"number","exclusiveMinimum":0},
-          "narrativeFunction":{"type":"string","enum":["cold-open","hook","evidence","explanation","map","emotional-hold","designed-takeover","transition"]},
+          "narrativeFunction":{"type":"string","enum":["cold-open","authority-promise","rank-reveal","product-proof","label-evidence","context-action","comparison","safe-pick","credited-commentary-excerpt","designed-takeover","transition"]},
           "informationDensity":{"type":"string","enum":["low","medium","high"]},
           "audienceCognitiveLoad":{"type":"string","enum":["low","medium","high"]},
           "allocationMode":{"type":"string","enum":["sourced","generated-fallback","designed-fallback","designed-first"]},
@@ -46,6 +46,18 @@
                 "designSpec":{"type":"string"},
                 "designRationale":{"type":"string","minLength":30},
                 "mediaType":{"type":"string"},
+                "treatmentClass":{"type":"string","enum":["credited-commentary-excerpt"]},
+                "sourceAudio":{"type":"string","enum":["muted","retained"]},
+                "sourceCredit":{
+                  "type":"object",
+                  "required":["text","position","entireExcerpt"],
+                  "properties":{
+                    "text":{"type":"string","pattern":"^Source: @"},
+                    "position":{"type":"string","enum":["top-left","top-right"]},
+                    "entireExcerpt":{"const":true}
+                  },
+                  "additionalProperties":false
+                },
                 "treatment":{"type":"string","enum":["parallax-2.5d","contextual-evidence","layered-blur","collage-build","document-push","map-route"]},
                 "treatmentRationale":{"type":"string","minLength":24},
                 "treatmentInputs":{"type":"object"},
@@ -64,6 +76,9 @@
                     "generationRoute":{"enum":["codex-in-house","ai33-api"]}
                   }
                 }
+              },{
+                "if":{"properties":{"treatmentClass":{"const":"credited-commentary-excerpt"}},"required":["treatmentClass"]},
+                "then":{"required":["file","assetName","sourceIn","sourceOut","sourceAudio","sourceCredit"]}
               }]
             }
           },

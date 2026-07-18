@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Permit the short, visibly credited third-party proof/demo grammar observed in the downloaded reference videos without turning YouTube into an automated download source or treating a watermark as rights clearance.",
+  "discovery": {
+    "youtubeDataApiMetadataOnly": true,
+    "automatedYouTubeAudiovisualDownload": false,
+    "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies"
+  },
+  "maximumClipSeconds": 6,
+  "maximumTotalSecondsPerSourcePerEpisode": 12,
+  "maximumEpisodeRuntimeShare": 0.02,
+  "sourceAudioDefault": "muted",
+  "allowedRightsBasis": [
+    "channel-owned",
+    "creator-permission",
+    "licensed",
+    "public-domain",
+    "legal-reviewed-editorial-excerpt"
+  ],
+  "rightsBasisRequiringLegalReviewId": [
+    "legal-reviewed-editorial-excerpt"
+  ],
+  "rightsBasisAllowedToRetainAudio": [
+    "channel-owned",
+    "creator-permission",
+    "licensed",
+    "public-domain"
+  ],
+  "requiredFields": [
+    "episode",
+    "id",
+    "file",
+    "fileSha256",
+    "sourceUrl",
+    "sourceVideoId",
+    "sourceTitle",
+    "sourceChannel",
+    "sourceChannelHandle",
+    "sourceStartSec",
+    "sourceEndSec",
+    "commentaryPurpose",
+    "claimSupported",
+    "rightsBasis",
+    "rightsEvidence",
+    "creditText"
+  ],
+  "creditOverlay": {
+    "requiredForEntireExcerpt": true,
+    "defaultPosition": "top-left",
+    "alternatePosition": "top-right",
+    "safeInsetPx": 48,
+    "minimumFontPxAt1080p": 24,
+    "maximumLines": 1,
+    "format": "Source: @Channel"
+  },
+  "editorialRules": [
+    "The excerpt must demonstrate or evidence the narrated point, not decorate it.",
+    "The narration must comment on, analyze, compare, or contextualize the excerpt.",
+    "Use a non-contiguous source interval only once per claim and never loop it.",
+    "A visible credit is attribution, not permission or an automated fair-use determination.",
+    "If no compliant local source and rights record exists, skip this lane and use licensed, open, owned, or designed evidence."
+  ]
+}

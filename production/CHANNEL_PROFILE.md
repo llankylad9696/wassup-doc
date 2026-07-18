@@ -1,12 +1,18 @@
-# Channel Profile
+# Channel profile
 
-- Name: Wassup Doc
-- Format: faceless premium long-form documentary
-- Language: English initially; German and French later through separate reviewed profiles
-- Regions: United States, United Kingdom, Australia
-- Core niches: military history, twentieth-century history, Americana, archival social history
-- Viewer intent: browse-led curiosity, narrative understanding, trustworthy evidence, emotional consequence
-- Authority signals: primary records, visible citations, authentic media, source labels, restrained uncertainty language
-- Brand voice: intelligent, cinematic, human, precise, never breathless or sensational without evidence
-- Pacing: chaptered and deliberate with meaningful visual-state changes, not rapid generic cutting
-- Off-brand: conspicuous AI gloss, fake archival presentation, constant HUDs, neon tech styling, cartoon SFX, clickbait claims unsupported by the story
+- Name: Grocery Verdict
+- Format: faceless long-form consumer investigation / ranked buying guide
+- Market: United States
+- Primary audience: adults 55+ who buy groceries for themselves or a household
+- Runtime: 21-33 minutes
+- Cadence target: 5-7 uploads per week after the production system is stable
+- Viewer job: decide what to avoid, what to buy instead, and what to check on a label
+- Core topics: packaged foods, beverages, meat/dairy, pantry staples, household
+  consumables, retailer private labels, ingredients, recalls, testing, lawsuits,
+  value, and safer alternatives
+- Authority signals: exact product visuals, readable labels, cited primary or
+  reputable secondary evidence, dates, careful claim language, visible comparisons
+- Voice: protective, direct, calm, practical, skeptical without hysteria
+- Off-brand: vague wellness claims, fake laboratory imagery presented as evidence,
+  generic b-roll over a named-product accusation, unreadable citations, constant
+  motion graphics, juvenile SFX, or sensational conclusions unsupported by sources

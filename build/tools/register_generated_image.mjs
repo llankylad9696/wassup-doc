@@ -18,7 +18,7 @@ if(packet.modelFamily!=="gpt-image-2"||packet.sourceType!=="ai-reconstruction"||
 const metadata=await sharp(input).metadata();
 const width=metadata.width||0,height=metadata.height||0;
 if(!["png","jpeg","webp"].includes(metadata.format)) throw new Error(`Generated master must be a PNG, JPEG, or WebP raster; received ${metadata.format||"unknown"}`);
-if(Math.max(width,height)<profile.target.minimumLongEdge) throw new Error(`Generated master is ${width}x${height}; high-quality 4K policy requires long edge >= ${profile.target.minimumLongEdge}px`);
+if(Math.max(width,height)<profile.target.minimumLongEdge) throw new Error(`Generated master is ${width}x${height}; production visibility policy requires long edge >= ${profile.target.minimumLongEdge}px`);
 if(Math.abs(width/height-16/9)>0.03) throw new Error(`Generated master is ${width}x${height}; expected 16:9 full frame`);
 const outDir=path.join(ROOT,"assets","generated","images");fs.mkdirSync(outDir,{recursive:true});
 const ext=path.extname(input)||`.${metadata.format||"png"}`;

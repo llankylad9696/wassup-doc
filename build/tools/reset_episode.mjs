@@ -4,8 +4,7 @@
 // state are removed. No local archive is created. There are no purge-final or keep-input modes.
 import fs from "node:fs";
 import path from "node:path";
-import {spawnSync} from "node:child_process";
-import {fileURLToPath} from "node:url";
+import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),EP=(args.find(value=>/^(?:EP|Ep)\d{3,4}$/.test(value))||"").toUpperCase();
@@ -13,13 +12,15 @@ verifyGateIntegrity("reset_episode.mjs");
 const DRY=args.includes("--dry"),QUIET=args.includes("--quiet"),KEEP_INPUTS=false,PURGE_FINAL=false;
 const planArg=args.find(value=>value.startsWith("--json-plan="));
 const planFile=planArg?path.resolve(ROOT,planArg.slice("--json-plan=".length)):null;
-const authIndex=args.indexOf("--authorization"),authorization=authIndex>=0?String(args[authIndex+1]||""):"";
-const unknown=args.filter((value,index)=>!(/^(?:EP|Ep)\d{3,4}$/.test(value)||["--dry","--quiet","--authorization"].includes(value)||index===authIndex+1||value.startsWith("--json-plan=")));
+const authorization=String(process.env.PIPELINE_RESET_TOKEN||"");
+const unknown=args.filter(value=>!(/^(?:EP|Ep)\d{3,4}$/.test(value)||["--dry","--quiet"].includes(value)||value.startsWith("--json-plan=")));
 if(!EP||unknown.length){console.error("usage: reset_episode.mjs EPxxx [--dry] [--quiet] [--json-plan=<path>] (destructive execution is acceptance-tool-only)");process.exit(2);}
 const authFile=path.join(ROOT,"build","reset_authorization.json");
 if(!DRY){
   let grant=null;try{grant=JSON.parse(fs.readFileSync(authFile,"utf8"));}catch{}
-  if(!authorization||grant?.token!==authorization||grant?.episode!==EP||grant?.purpose!=="accepted-final-no-archive-reset"||Date.now()>Number(grant?.expiresAtMs||0)){console.error("RESET REFUSED: destructive reset requires a current one-use grant from final_acceptance.mjs after both user confirmations");process.exit(1);}
+  const actual=authorization?crypto.createHash("sha256").update(authorization).digest("hex"):"",expected=String(grant?.tokenHash||"");
+  const tokenValid=/^[a-f0-9]{64}$/i.test(actual)&&/^[a-f0-9]{64}$/i.test(expected)&&crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(expected,"hex"));
+  if(!tokenValid||grant?.schemaVersion!==2||grant?.stageRunId!==String(process.env.STAGE_RUN_ID||"")||grant?.episode!==EP||grant?.purpose!=="accepted-final-no-archive-reset"||Date.now()>Number(grant?.expiresAtMs||0)){console.error("RESET REFUSED: destructive reset requires a current hash-only, stage-bound grant from final_acceptance.mjs after both user confirmations");process.exit(1);}
   fs.rmSync(authFile,{force:true});
 }
 const finalFile=path.join(ROOT,"videos",EP,`${EP}_FINAL.mp4`),removed=[],epKey=EP.toLowerCase();
@@ -82,7 +83,7 @@ if(!DRY){
 }
 
 // Per-episode build products. Tools/config and cross-episode lessons/ledger remain.
-  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","audit_contrast.json","audit_geometry.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","gate_manifest.json","BLOCKED.md","snapshot_probe"];
+  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","audit_contrast.json","audit_geometry.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe"];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
@@ -102,8 +103,6 @@ if(!DRY){
   fs.writeFileSync(stateFile,`# PIPELINE_STATE — ${path.basename(ROOT)}\nLast updated: ${new Date().toISOString()}\n\n## Episode in flight: ${KEEP_INPUTS?`${EP} — redo inputs retained`:"idle — awaiting next episode"}\n\n## Live log (machine-appended)\n- [${new Date().toISOString()}] RESET [${process.env.PRODUCTION_AGENT||"user-shell"}]: ${EP} cleared; exact final ${PURGE_FINAL?"purged":"preserved"}; fetched/generated media removed; no local archive retained.\n`);
   const remaining=removed.filter(item=>fs.existsSync(path.resolve(ROOT,item.path)));if(remaining.length)throw new Error(`reset incomplete; ${remaining.length} planned artifact(s) remain`);
   const remainingEpisode=fs.existsSync(epDir)?fs.readdirSync(epDir).filter(name=>path.resolve(epDir,name)!==path.resolve(finalFile)):[];if(remainingEpisode.length)throw new Error(`reset incomplete; episode directory still contains: ${remainingEpisode.join(", ")}`);
-  const statejs=path.join(path.dirname(fileURLToPath(import.meta.url)),"state.mjs");
-  const stateResult=spawnSync(process.execPath,[statejs,"log",`episode ${EP} reset complete; fetched/generated media removed and no archive retained`,"--level","info"],{cwd:ROOT,stdio:"pipe",encoding:"utf8"});if(stateResult.status!==0)throw new Error(`reset state journal failed: ${(stateResult.stderr||stateResult.stdout||"").trim()}`);
 }
 
 const bytes=removed.reduce((sum,item)=>sum+item.bytes,0);

@@ -1,5 +1,6 @@
 .env
 node_modules/
+.npm-cache/
 videos/*/renders/
 videos/*/build/
 assets/history/_review/previews/
@@ -9,6 +10,8 @@ assets/audio/music/*.mp3
 assets/audio/music/_review/candidates/
 assets/audio/sfx/*.mp3
 assets/generated/images/*.{png,jpg,jpeg,webp}
+assets/credited_excerpts/**/*.mp4
+research/reference_videos/*.mp4
 build/task_cache/
 build/*.log
 build/production_mode.json

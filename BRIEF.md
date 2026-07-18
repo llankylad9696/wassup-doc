@@ -1,13 +1,67 @@
-# Wassup Doc channel brief
+---
+workflow: premium-video-production
+flow: automation
+storyboard: yes
+message: "Help older American shoppers identify grocery products to avoid and safer alternatives."
+audience: "US adults 55+, value-conscious household grocery shoppers"
+destination: youtube-longform
+aspect: 1920x1080
+language: en-US
+length: 21-33m
+angle: consumer-expose
+---
 
-- Workflow: HyperFrames `general-video`, long-form documentary.
-- Runtime target: 20–50 minutes.
-- Initial editorial niches: military history, twentieth-century history, Americana, archival social history.
-- Primary audience: United States, United Kingdom, Australia; adults 25–65.
-- Future languages: German and French using explicit per-language voice profiles and human-reviewed translations.
-- Script and YouTube metadata owner: Claude.
-- Visual standard: premium broadcast documentary, not a slideshow and not wall-to-wall stock footage.
-- Required visual grammar: verified archival footage/stills, documents, newspapers, maps, restrained branded takeovers, data/motion graphics, lower-thirds, contextual evidence framing, and relevant generated scenes only after retrieval fails.
-- Audio standard: fixed channel narration voice; storyboard-driven adaptive score using owned music or first-class Suno instrumental cues; section-aware tempo, tone, motif, instrumentation, and intensity; purposeful ambience/foley; dialogue only when editorially justified and clearly presented as reenactment or quotation.
-- Generated reconstruction standard: GPT Image 2 high-quality 4K, historically constrained photorealism, human artifact/anachronism review, and a persistent readable `Recreated with AI` label.
-- Retention standard: cold open, explicit stakes, early payoff, chapter questions, recurring visual resets, turning-point re-hook, and consequence/legacy close.
+# Grocery Verdict channel brief
+
+Grocery Verdict is a faceless, evidence-led consumer channel built around ranked
+"avoid / safer pick" investigations. The viewer should leave with a short buying
+rule they can use in a real store.
+
+## Required input
+
+- One final narration MP3.
+- One final script in Markdown or plain text.
+- Optional research/source notes. Unsupported health, legal, regulatory, recall,
+  lawsuit, testing, and ingredient claims cannot enter narration.
+
+## Editorial contract
+
+- Open with a product-level shock or counterintuitive fact in the first 15 seconds.
+- Establish the decision stakes and the ranked promise by 45 seconds.
+- Use a descending avoid list, then 3-5 safer picks and a memorable shopping rule.
+- Re-hook near 40% and 75% with a stronger consequence, reversal, or upcoming reveal.
+- Show the exact brand/product, the relevant label or evidence, the reason for the
+  verdict, and the practical alternative. Generic food footage cannot carry a
+  product-specific claim.
+- Keep the tone protective and plain-spoken, not alarmist. Separate verified facts
+  from editorial judgment and qualify uncertainty.
+
+## Visual contract
+
+- Product media and label/evidence details are the primary layer.
+- Use grocery-aisle/context footage, manufacturing/agriculture footage, restrained
+  diagrams, comparison cards, ranked item cards, receipts, source documents, and
+  short branded takeovers as supporting layers.
+- Default to hard cuts. The visual subject changes every 3-6 seconds in the body
+  and every 1.5-2.8 seconds during the cold open.
+- Never loop b-roll. Never reuse one generic clip across unrelated products.
+- Burn stable two-line sentence captions by default and also deliver a clean SRT.
+  White text with dark support is the base; yellow/red emphasizes one decisive phrase.
+- Use radial zoom blur or a low-opacity warm light leak only at rank/category resets,
+  re-hooks, or the safe-pick turn; hard cuts remain at least 78% of edits.
+- A short third-party demo/news clip is optional and must enter through the registered
+  credited-excerpt lane with exact rights/source evidence and entire-clip top-corner
+  attribution. The pipeline does not download YouTube audiovisual content.
+- All stills receive a declared premium treatment; no still remains static for
+  more than 3 seconds.
+
+## Brand
+
+- Navy `#0E1626`
+- Warning red `#E5484D`
+- Safer-pick green `#30A46C`
+- White `#FFFFFF`
+- Highlight yellow `#FFC53D`
+
+The operating specification is in `production/FORMAT_DNA.json`. The competitor
+evidence and methodology are in `research/COMPETITOR_AUDIT.md`.

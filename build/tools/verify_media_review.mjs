@@ -30,11 +30,38 @@ const missDoc = missRecords.length ? read(MISSES) : {items: {}}, shortlistDoc = 
 if (missRecords.length && (missDoc.batchHash !== sheet.batchHash || shortlistDoc.batchHash !== sheet.batchHash || missDoc.reviewerRole !== "independent-media-critic")) throw new Error("misses and shortlist must bind the current batch and declare independent-media-critic");
 
 const errors = [];
+// 2026-07-18 (gate-reapproved): hard cap on a SELECTED item's shortlist size. Documented misses
+// were already capped (min(5, candidates.length), enforced below), but a selected item's
+// shortlist had no such bound -- only a log-message asking the agent nicely not to pad it. This
+// project already hit a real slow --strips run this session from a padded shortlist. --strips
+// materializes (downloads + hashes + ffmpeg) every ID listed, so an unbounded shortlist is an
+// unbounded amount of wasted work, not just a style nit. 5 matches the existing miss-shortlist
+// cap for consistency (pick + up to 4 real comparison candidates is enough for any genuine
+// side-by-side review).
+const SELECTED_SHORTLIST_MAX = 5;
+const selectedCandidateOwners = new Map();
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const record = sheet.items?.[name], candidate = record?.candidates?.find(row => row.id === selection.pick);
   if (!record || record.outcome !== "selected" || !candidate) { errors.push(`${name}: pick is not a selected rung candidate in the current batch`); continue; }
+  const priorOwner = selectedCandidateOwners.get(selection.pick);
+  if (priorOwner) {
+    errors.push(`${name}: pick ${selection.pick} is already selected by ${priorOwner}; Grocery Verdict forbids cross-allocation asset reuse`);
+  } else {
+    selectedCandidateOwners.set(selection.pick, name);
+  }
+  const shortlistForName = shortlistDoc.items?.[name];
+  if (Array.isArray(shortlistForName) && shortlistForName.length > SELECTED_SHORTLIST_MAX) errors.push(`${name}: shortlist has ${shortlistForName.length} candidate(s), exceeding the ${SELECTED_SHORTLIST_MAX} cap -- --strips materializes every listed ID; trim to the pick plus a few genuine comparison candidates, never the full rejected/audit-trail set`);
   const artifact = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
-  if (!artifact || !candidate.reviewEvidence || !fs.existsSync(path.resolve(ROOT, artifact)) || sha(path.resolve(ROOT, artifact)) !== candidate.reviewEvidence.artifactSha256) { errors.push(`${name}: current review artifact missing or changed`); continue; }
+  if (!artifact || !candidate.reviewEvidence || !fs.existsSync(path.resolve(ROOT, artifact)) || sha(path.resolve(ROOT, artifact)) !== candidate.reviewEvidence.artifactSha256) {
+    // 2026-07-18: distinguish "never materialized because it hard-failed review download" (most
+    // often the review size cap, fetch_history_media.mjs's materializeStrips ~150MB limit) from a
+    // genuinely stale/missing artifact. The old generic message sent the agent (Claude or Codex)
+    // in circles rerunning --strips, which can never fix a hard size-cap skip -- the candidate
+    // must be swapped for a different, smaller real one. If reviewSkipped is set, say so plainly.
+    if (candidate.reviewSkipped) errors.push(`${name}: selected pick ${selection.pick} was never materialized -- ${candidate.reviewSkipped} -- rerunning --strips will NOT fix this; choose a different, smaller real candidate for this item in selections.json`);
+    else errors.push(`${name}: current review artifact missing or changed`);
+    continue;
+  }
   errors.push(...validateSelection(selection, candidate, record.candidates, record).map(error => `${name}: ${error}`));
 }
 for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !selectionDoc.items[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);

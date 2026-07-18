@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+
+const ROOT=process.cwd(),args=process.argv.slice(2);
+const value=flag=>{const index=args.indexOf(flag);return index>=0?String(args[index+1]||""):"";};
+const POLICY_FILE=path.join(ROOT,"build","config","credited_excerpt_policy.json"),MANIFEST=path.join(ROOT,"assets","credited_excerpts","manifest.json");
+const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const substantive=(input,length)=>String(input||"").trim().length>=length;
+const FFPROBE=[process.env.FFPROBE_PATH,path.join(ROOT,"node_modules","ffprobe-static","bin","win32","x64","ffprobe.exe"),path.join(ROOT,"..","node_modules","ffprobe-static","bin","win32","x64","ffprobe.exe")].filter(Boolean).find(file=>fs.existsSync(file))||"ffprobe";
+verifyGateIntegrity("validate_credited_excerpts.mjs");
+if(!fs.existsSync(POLICY_FILE))throw new Error("credited excerpt policy missing");
+const policy=JSON.parse(fs.readFileSync(POLICY_FILE,"utf8")),episode=value("--episode").toUpperCase();
+if(episode&&!/^EP\d{3}$/.test(episode))throw new Error("--episode must be EP###");
+if(!fs.existsSync(MANIFEST)){
+  const root=path.join(ROOT,"assets","credited_excerpts");
+  const unregistered=fs.existsSync(root)&&fs.readdirSync(root,{recursive:true}).some(file=>/\.mp4$/i.test(String(file)));
+  if(unregistered)throw new Error("credited excerpt MP4s exist without a manifest");
+  console.log("CREDITED EXCERPT PASS: no registered excerpts");process.exit(0);
+}
+const manifest=JSON.parse(fs.readFileSync(MANIFEST,"utf8")),errors=[],seen=new Set(),totals=new Map();
+if(manifest.schemaVersion!==1||manifest.policySha256!==sha(POLICY_FILE))errors.push("manifest is stale for the current credited excerpt policy");
+for(const entry of manifest.assets||[]){
+  if(episode&&entry.episode!==episode)continue;
+  const label=`${entry.episode||"unknown"}/${entry.id||"unknown"}`,key=`${entry.episode}\0${entry.id}`;
+  if(seen.has(key))errors.push(`${label}: duplicate id`);seen.add(key);
+  for(const field of policy.requiredFields||[])if(entry[field]===undefined||entry[field]===null||entry[field]==="")errors.push(`${label}: missing ${field}`);
+  const file=path.resolve(ROOT,String(entry.file||""));if(file===ROOT||!file.startsWith(`${ROOT}${path.sep}`)||!fs.existsSync(file)){errors.push(`${label}: file missing or outside project`);continue;}
+  if(entry.fileSha256!==sha(file))errors.push(`${label}: file hash changed`);
+  if(!/^EP\d{3}$/.test(entry.episode||"")||!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?|youtu\.be\/)/i.test(entry.sourceUrl||"")||!/^@[\w.-]{2,}$/.test(entry.sourceChannelHandle||""))errors.push(`${label}: episode or exact YouTube identity is invalid`);
+  const sourceDuration=Number(entry.sourceEndSec)-Number(entry.sourceStartSec);
+  if(!(sourceDuration>0)||sourceDuration>Number(policy.maximumClipSeconds))errors.push(`${label}: source interval exceeds policy`);
+  if(!(policy.allowedRightsBasis||[]).includes(entry.rightsBasis)||!substantive(entry.rightsEvidence,30))errors.push(`${label}: rights record is not sufficient`);
+  if((policy.rightsBasisRequiringLegalReviewId||[]).includes(entry.rightsBasis)&&!substantive(entry.legalReviewId,8))errors.push(`${label}: legal review id required`);
+  if(!substantive(entry.commentaryPurpose,40)||!substantive(entry.claimSupported,30)||entry.creditText!==`Source: ${entry.sourceChannelHandle}`||![policy.creditOverlay.defaultPosition,policy.creditOverlay.alternatePosition].includes(entry.creditPosition))errors.push(`${label}: commentary, claim, or exact credit overlay contract is invalid`);
+  if(entry.sourceAudioRetained===true&&(!(policy.rightsBasisAllowedToRetainAudio||[]).includes(entry.rightsBasis)||!substantive(entry.audioRationale,30)))errors.push(`${label}: retained source audio lacks policy authority`);
+  const probe=spawnSync(FFPROBE,["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",file],{encoding:"utf8",windowsHide:true,shell:false});
+  let info={};try{info=JSON.parse(probe.stdout||"{}");}catch{}
+  const duration=Number(info.format?.duration||0),video=(info.streams||[]).find(stream=>stream.codec_type==="video"),audio=(info.streams||[]).find(stream=>stream.codec_type==="audio");
+  if(probe.status!==0||!video||video.width!==1920||video.height!==1080||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==Boolean(entry.sourceAudioRetained))errors.push(`${label}: media decode/frame/duration/audio contract failed`);
+  if(Math.abs(duration-Number(entry.durationSec))>0.1)errors.push(`${label}: recorded duration drifted`);
+  const totalKey=`${entry.episode}\0${entry.sourceVideoId}`,total=(totals.get(totalKey)||0)+duration;totals.set(totalKey,total);
+}
+for(const [key,total] of totals)if(total>Number(policy.maximumTotalSecondsPerSourcePerEpisode)+0.1)errors.push(`${key.replace("\0","/")}: ${total.toFixed(2)}s exceeds per-source episode cap`);
+if(episode){
+  const planFile=path.join(ROOT,"build","media_plan.json");
+  if(fs.existsSync(planFile)){const plan=JSON.parse(fs.readFileSync(planFile,"utf8"));const total=[...totals.entries()].filter(([key])=>key.startsWith(`${episode}\0`)).reduce((sum,[,seconds])=>sum+seconds,0);if(plan.episode===episode&&Number(plan.durationSec)>0&&total/Number(plan.durationSec)>Number(policy.maximumEpisodeRuntimeShare)+0.0001)errors.push(`${episode}: credited excerpts exceed ${(Number(policy.maximumEpisodeRuntimeShare)*100).toFixed(1)}% of runtime`);}
+}
+if(errors.length)throw new Error(`CREDITED EXCERPT REFUSED:\n- ${errors.join("\n- ")}`);
+console.log(`CREDITED EXCERPT PASS: ${(manifest.assets||[]).filter(entry=>!episode||entry.episode===episode).length} registered excerpt(s)${episode?` for ${episode}`:""}`);

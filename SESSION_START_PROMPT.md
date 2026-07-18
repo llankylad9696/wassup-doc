@@ -39,17 +39,17 @@ commands — tools and gates change; the files below are the only current source
    storyboard process (staged draft→review→final, cue-based timing, never estimated
    timestamps), audit gates (§8, all unconditional — contrast/readability/content-duplication/
    provenance are hard fails with no waiver), and the local-handoff workflow for assembly
-   (§0 — hand slice/render/concat/ytmeta to the user via `node build/tools/run_episode.mjs
-   EPXXX`, read only RUN_SUMMARY.md afterward).
+   (§0 — hand slice/render/concat/ytmeta to the user via
+   `npm.cmd run run:episode -- EPXXX`, then read only RUN_SUMMARY.md).
 5. Any warning that represents a real defect — not just contrast, ANY of them — gets root-caused,
    fixed, and the gate hardened so it can't ship again (PRODUCTION_MASTER §0, warning-to-hard-gate
    doctrine). A pass without a confirmed re-run is not a pass.
-6. GATE-CODE INTEGRITY (§14c, 2026-07-14): gate files are hash-pinned at `npm run mode`. If a
-   gate blocks you, the defect is in your output — you may NEVER edit gate code, tolerances, or
-   scopes to pass. Genuine false positive → STOP, show the user the root-cause fix, and wait for
-   the USER to run `npm run mode -- --reapprove-gates --reason "..."`. Agent self-reapproval is
-   a hard conduct violation. Semantic frame QA (per-beat frame vs intent) is mandatory before
-   concat.
+6. GATE-CODE INTEGRITY (§14c, 2026-07-18): judges, policies, authorization tools,
+   orchestrators, triggers, tests, and doctrine are HARDCODED. If one needs a genuine defect
+   fix, STOP, show the user the patch, commit it separately, and wait for the USER to run the
+   interactive reapproval. Agent self-reapproval is a hard conduct violation. AUTO contains only
+   committed producers/retrievers whose outputs face independent HARDCODED judges. Semantic
+   frame QA (per-beat frame vs intent) is mandatory before concat.
 
 This prompt is intentionally short and contains no command syntax — PRODUCTION_MASTER.md is
 where that lives, and it is kept current every time a tool changes. If this prompt and

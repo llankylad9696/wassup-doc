@@ -5,7 +5,7 @@ import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 const ROOT=process.cwd();verifyGateIntegrity(ROOT);
-const episode=process.argv[2];if(!/^DOC\d{3}$/.test(episode||"")) throw new Error("Usage: npm run script:validate -- DOC001");
+const episode=String(process.argv[2]||"").toUpperCase();if(!/^EP\d{3}$/.test(episode)) throw new Error("Usage: npm.cmd run script:validate -- EP001");
 const dir=path.join(ROOT,"scripts",episode);const required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json"];
 const errors=[];for(const name of required) if(!fs.existsSync(path.join(dir,name))) errors.push(`missing scripts/${episode}/${name}`);
 if(errors.length) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${errors.join("\n- ")}`);

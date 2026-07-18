@@ -3,6 +3,17 @@ export const DOCUMENTARY_SEARCH_ROLES = Object.freeze(["literal-subject", "named
 export const MIN_QUERIES_PER_PASS = 2;
 
 const PLACEHOLDER = /(?:contextual\s+visual\s+evidence|query\s*family|family\s*\d+|placeholder|\btbd\b|\btodo\b|<[^>]+>|\[insert|(?:^|\s)item\d+[_-])/i;
+const INTERNAL_WORKFLOW_TOKEN = /(?:\b(?:ep|doc)\d{3,4}\b|\bitem\d+\b|\b(?:v|version)\d+\b|\b(?:api|selected|candidate|allocation|rung|tier|provider)\b)/i;
+const QUERY_STOPWORDS = new Set([
+  "about", "after", "again", "against", "before", "between", "close", "context", "contextual",
+  "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen",
+  "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock",
+  "that", "their", "these", "this", "those", "video", "videos", "visual", "with",
+]);
+
+function meaningfulTerms(value) {
+  return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !QUERY_STOPWORDS.has(term)))];
+}
 
 export function requiredSearchRoles(item = {}) {
   return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
@@ -32,6 +43,19 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
     for (const query of pass.queries) {
       if (query.length < 12) errors.push(`${label}: query is too short: ${query}`);
       if (PLACEHOLDER.test(query)) errors.push(`${label}: placeholder/generic query is forbidden: ${query}`);
+      if (INTERNAL_WORKFLOW_TOKEN.test(query)) errors.push(`${label}: internal workflow tokens are forbidden in provider queries: ${query}`);
+      const queryTerms = meaningfulTerms(query);
+      if (queryTerms.length < 2) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
+      if (role === "literal-subject") {
+        const intentTerms = new Set(meaningfulTerms([
+          ...(Array.isArray(item.mustShow) ? item.mustShow : []),
+          item.visualIntent,
+          item.intendedUse,
+        ].filter(Boolean).join(" ")));
+        if (intentTerms.size && !queryTerms.some(term => intentTerms.has(term))) {
+          errors.push(`${label}: literal-subject query does not name the required product/subject: ${query}`);
+        }
+      }
     }
   }
   const all = passes.flatMap(pass => pass.queries.map(query => query.toLowerCase()));

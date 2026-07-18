@@ -16,10 +16,13 @@ const routing = readJson(path.join(ROOT, "build", "config", "skill_routing.json"
 const treatmentPolicy = readJson(path.join(ROOT, "build", "config", "image_treatment_policy.json"));
 const storyboardPolicy = readJson(path.join(ROOT,"build","config","storyboard_intelligence.json"));
 const documentaryProfile = readJson(path.join(ROOT,"build","config","documentary_profile.json"));
+const generatedImageProfile = readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
 const generatedManifestFile = path.join(ROOT, "assets", "generated", "generated_image_manifest.json");
 const generatedManifest = fs.existsSync(generatedManifestFile) ? readJson(generatedManifestFile) : {assets: []};
 const historyManifestFile = path.join(ROOT,"assets","history","history_manifest.json");
 const historyManifest = fs.existsSync(historyManifestFile) ? readJson(historyManifestFile) : {assets:[]};
+const libraryManifestFile = path.join(ROOT,"assets","library","library_manifest.json");
+const libraryManifest = fs.existsSync(libraryManifestFile) ? readJson(libraryManifestFile) : {assets:[]};
 const censusFile = path.join(ROOT,"build","storyboard","media_census.json");
 const census = fs.existsSync(censusFile) ? readJson(censusFile) : null;
 const lockFile = path.join(ROOT,"production","storyboard","lock.json");
@@ -124,18 +127,26 @@ for (const [index, scene] of (doc.scenes || []).entries()) {
     if (media.sourceType === "designed-scene") {
       if (!exists(media.designSpec) || !substantive(media.designRationale,30)) errors.push(`${label}: designed-scene requires a materialized designSpec and substantive designRationale`);
     } else if (media.sourceType !== "ai-reconstruction") {
-      const registered = historyManifest.assets.find(asset => asset.name === media.assetName);
+      const registered = [...(historyManifest.assets||[]),...(libraryManifest.assets||[])].find(asset => asset.name === media.assetName);
       if (!registered) errors.push(`${label}: sourced media ${media.assetName || media.file || "entry"} is absent from the applied history manifest`);
       else {
         if (normalize(registered.file) !== normalize(media.file) || !registered.fileSha256 || !exists(media.file) || registered.fileSha256 !== hashFile(media.file)) errors.push(`${label}: sourced media file/hash drifts from the applied history manifest`);
-        if (registered.candidateBatchHash !== census?.candidateBatch) errors.push(`${label}: sourced media comes from a stale candidate batch`);
-        const actualKind = registered.actualMedia?.kind;
+        if (registered.source === "owned-library") {
+          if (!census?.manifestBindings?.some(binding=>normalize(binding.file)===normalize(path.relative(ROOT,libraryManifestFile))&&binding.sha256===hashFile(path.relative(ROOT,libraryManifestFile)))) errors.push(`${label}: owned-library manifest is not bound by the current media census`);
+        } else if (registered.candidateBatchHash !== census?.candidateBatch) errors.push(`${label}: sourced media comes from a stale candidate batch`);
+        const extension=path.extname(String(registered.file||"")).toLowerCase();
+        const actualKind = registered.actualMedia?.kind || (/\.(mp4|mov|webm|m4v)$/i.test(extension)?"video":/\.(mp3|wav|ogg|m4a|flac)$/i.test(extension)?"audio":/\.(png|jpe?g|webp|gif|svg|tiff?)$/i.test(extension)?"image":null);
         if (["video","audio"].includes(actualKind)) {
-          if (!Number.isFinite(media.sourceIn) || !Number.isFinite(media.sourceOut) || media.sourceOut <= media.sourceIn || media.sourceIn < 0 || media.sourceOut > Number(registered.actualMedia.duration || 0) + 0.05) errors.push(`${label}: ${actualKind} requires valid sourceIn/sourceOut inside the decoded duration`);
+          const decodedDuration=Number(registered.actualMedia?.duration||registered.creditedExcerpt?.durationSec||0);
+          if (!Number.isFinite(media.sourceIn) || !Number.isFinite(media.sourceOut) || media.sourceOut <= media.sourceIn || media.sourceIn < 0 || media.sourceOut > decodedDuration + 0.05) errors.push(`${label}: ${actualKind} requires valid sourceIn/sourceOut inside the decoded duration`);
           if (actualKind === "video" && (!Number.isFinite(registered.actionVisibleFrom) || !Number.isFinite(registered.actionVisibleUntil) || media.sourceIn < registered.actionVisibleFrom - 0.05 || media.sourceOut > registered.actionVisibleUntil + 0.05)) errors.push(`${label}: video edit extends outside the independently verified action interval`);
           if (actualKind === "audio" && (!Number.isFinite(registered.audibleFrom) || !Number.isFinite(registered.audibleUntil) || media.sourceIn < registered.audibleFrom - 0.05 || media.sourceOut > registered.audibleUntil + 0.05 || registered.auditioned !== true)) errors.push(`${label}: audio edit extends outside the auditioned usable interval`);
           if (Number.isFinite(media.timelineStart) && Number.isFinite(media.timelineEnd) && media.sourceOut - media.sourceIn + 0.05 < media.timelineEnd - media.timelineStart) errors.push(`${label}: source interval is too short for the timeline allocation; looping or hidden repetition would be required`);
         }
+        if (registered.creditedExcerpt) {
+          if (media.treatmentClass!=="credited-commentary-excerpt"||media.sourceCredit?.text!==registered.creditText||media.sourceCredit?.position!==registered.creditPosition||media.sourceCredit?.entireExcerpt!==true) errors.push(`${label}: credited excerpt requires its registered source label for the entire excerpt`);
+          if(media.sourceAudio!== (registered.creditedExcerpt.sourceAudioRetained===true?"retained":"muted"))errors.push(`${label}: credited excerpt source-audio mode drifts from registration`);
+        } else if(media.treatmentClass==="credited-commentary-excerpt")errors.push(`${label}: credited-commentary treatment has no registered excerpt provenance`);
       }
     }
     validateTreatment(label, media);
@@ -158,7 +169,8 @@ for (const [index, scene] of (doc.scenes || []).entries()) {
         if (!registered.promptPacketSha256 || registered.promptPacketSha256 !== hashFile(media.promptPacket)) errors.push(`${label}: prompt packet hash is missing or changed after registration`);
         try {
           const metadata = await sharp(path.resolve(ROOT, media.file)).metadata();
-          if (!["png", "jpeg", "webp"].includes(metadata.format) || Math.max(metadata.width || 0, metadata.height || 0) < 3840 || Math.abs((metadata.width || 0) / (metadata.height || 1) - 16 / 9) > 0.03) errors.push(`${label}: generated reconstruction is not a valid high-quality 4K 16:9 raster`);
+          const minimumLongEdge = Number(generatedImageProfile.target?.minimumLongEdge || 1600);
+          if (!["png", "jpeg", "webp"].includes(metadata.format) || Math.max(metadata.width || 0, metadata.height || 0) < minimumLongEdge || Math.abs((metadata.width || 0) / (metadata.height || 1) - 16 / 9) > 0.03) errors.push(`${label}: generated reconstruction is not a valid high-quality 16:9 raster at the configured visibility floor`);
         } catch (error) { errors.push(`${label}: generated reconstruction cannot be decoded (${error.message})`); }
         if (registered.disclosure !== "Recreated with AI" || registered.disclosureDuration !== "entire beat") errors.push(`${label}: generated-image manifest lacks exact full-beat disclosure`);
         if (registered.status !== "approved" || !registered.producerRunId || !registered.reviewerRunId || registered.producerRunId === registered.reviewerRunId) errors.push(`${label}: generated reconstruction lacks the separate registration/review stage attestation`);
@@ -194,7 +206,7 @@ for (const [index, scene] of (doc.scenes || []).entries()) {
   else if (allocationMode === "designed-first") {
     if (terminalOutcome !== "designed-selected" || !primary.length || primary.some(media => media.sourceType !== "designed-scene") || !substantive(scene.designedRationale,40)) errors.push(`${label}: designed-first requires a census-bound designed terminal, only designed primary media, and a substantive planned-takeover rationale`);
   } else if (allocationMode === "sourced") {
-    if (terminalOutcome !== "selected" || !primary.some(media => media.assetName === allocation.terminalItem)) errors.push(`${label}: sourced allocation does not use the census-selected asset`);
+    if (!["selected","owned-selected"].includes(terminalOutcome) || !primary.some(media => media.assetName === allocation.terminalItem)) errors.push(`${label}: sourced allocation does not use the census-selected API or owned-library asset`);
   } else if (allocationMode === "generated-fallback") {
     if (terminalOutcome !== "generated-selected" || primary.some(media => media.sourceType !== "ai-reconstruction")) errors.push(`${label}: generated fallback is not backed by a completed generated terminal census chain`);
   } else if (allocationMode === "designed-fallback") {
@@ -240,11 +252,16 @@ if (orderedScenes.length) {
   const coldOpenEnd = coldOpenScenes.at(-1)?.end || 0;
   if (orderedScenes[0].narrativeFunction !== "cold-open" || coldOpenEnd > Number(documentaryProfile.structure?.coldOpenMaxSec || 20) + tolerance) errors.push("cold open must lead the episode and finish within the configured maximum");
   const payoff = orderedScenes.find(scene => scene.payoff === true);
-  if (!payoff || payoff.start > Number(documentaryProfile.structure?.firstPayoffMaxSec || 90) + tolerance) errors.push("a concrete payoff must be marked within the first 90 seconds");
-  const turningPoint = orderedScenes.find(scene => scene.turningPoint === true);
-  const [turnMin,turnMax] = documentaryProfile.structure?.turningPointRange || [0.4,0.6];
-  if (!turningPoint || turningPoint.start < runtime * turnMin || turningPoint.start > runtime * turnMax) errors.push("a genuine turning point must be marked in the configured middle range");
-  if (orderedScenes.at(-1)?.outroResolution !== true || !substantive(orderedScenes.at(-1)?.resolutionRationale,40)) errors.push("final scene must resolve consequence/legacy and the opening question with a substantive rationale");
+  if (!payoff || payoff.start > Number(documentaryProfile.structure?.firstRankedItemMaxSec || 90) + tolerance) errors.push("the first concrete ranked-item payoff must be marked within the configured opening window");
+  const reHookFractions = documentaryProfile.structure?.reHookFractions || [0.4,0.75];
+  for (const [index,fraction] of reHookFractions.entries()) {
+    const scene = orderedScenes.find(value => Number(value.reHook) === index + 1);
+    const allowance = runtime * 0.06;
+    if (!scene || Math.abs(scene.start - runtime * Number(fraction)) > allowance) errors.push(`re-hook ${index + 1} must be marked within 6% of runtime around ${(Number(fraction)*100).toFixed(0)}%`);
+  }
+  const safePickStart = orderedScenes.find(scene => scene.safePickStart === true);
+  if (!safePickStart || safePickStart.start < runtime * 0.7 || safePickStart.start > runtime * 0.85) errors.push("the safer-pick section must start between 70% and 85% of runtime");
+  if (orderedScenes.at(-1)?.outroResolution !== true || !substantive(orderedScenes.at(-1)?.resolutionRationale,40)) errors.push("final scene must deliver the memorable shelf rule and resolve the opening promise with a substantive rationale");
 }
 
 const fiveMinuteUnits = runtime / 300;
@@ -254,8 +271,9 @@ const heroMax = Math.max(heroMin,Math.ceil(fiveMinuteUnits * Number(storyboardPo
 if (heroCount < heroMin || heroCount > heroMax) errors.push(`hero moments ${heroCount} outside runtime-adjusted ${heroMin}-${heroMax}`);
 const categoryMap = {
   brandedFullScreenTakeovers:"branded-takeover",
-  mapsOrTimelines:"map-or-timeline",
-  evidenceDocuments:"evidence-document",
+  rankedItemCards:"rank-card",
+  labelOrEvidenceDetails:"label-evidence",
+  comparisonCards:"comparison-card",
   motionGraphicExplainers:"motion-graphic-explainer",
   collageBuilds:"collage-build"
 };

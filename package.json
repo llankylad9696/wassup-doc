@@ -9,7 +9,7 @@
     "credentials:status": "node build/tools/credentials_status.mjs",
     "mode": "node build/tools/stage_runner.mjs production-mode --next \"run production preflight\" -- node build/tools/production_mode.mjs",
     "preflight": "node build/tools/stage_runner.mjs production-preflight --next \"continue from the first incomplete pipeline contract step\" -- node build/tools/preflight.mjs",
-    "providers": "node build/tools/stage_runner.mjs provider-preflight --next \"start media census only after required routes pass\" -- node build/tools/preflight_documentary.mjs --providers-only",
+    "providers": "node build/tools/stage_runner.mjs provider-preflight --next \"start the media-first plan only after required routes pass\" -- node build/tools/preflight_media_sources.mjs",
     "media:preflight": "node build/tools/stage_runner.mjs media-provider-preflight --next \"start media census only after all required routes pass\" -- node build/tools/preflight_media_sources.mjs",
     "voices": "node build/tools/tts_ai33.mjs --list-voices",
     "history": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs",
@@ -22,6 +22,9 @@
     "media:library-review": "node build/tools/stage_runner.mjs independent-owned-library-review --next \"run the complete provider suite for every verified local miss\" -- node build/tools/verify_library_review.mjs",
     "media:generated-register": "node build/tools/stage_runner.mjs generated-media-registration --next \"run independent generated-media review in a separate stage\" -- node build/tools/register_generated_media.mjs",
     "media:generated-review": "node build/tools/stage_runner.mjs independent-generated-media-review --next \"run media census only after generated media is approved\" -- node build/tools/verify_generated_media.mjs",
+    "media:excerpt-register": "node build/tools/stage_runner.mjs credited-excerpt-registration --next \"run the credited-excerpt verification gate before library review\" -- node build/tools/register_credited_excerpt.mjs",
+    "media:excerpt-verify": "node build/tools/stage_runner.mjs credited-excerpt-verification --next \"use verified excerpts only through owned-library review\" -- node build/tools/validate_credited_excerpts.mjs",
+    "research:grocery": "node build/tools/stage_runner.mjs grocery-evidence-research --next \"bind verified regulator/product evidence into the script and media plan\" -- node build/tools/research_grocery_evidence.mjs",
     "media:census": "node build/tools/stage_runner.mjs media-census --next \"submit storyboard revision one only after the census is ready\" -- node build/tools/media_census.mjs",
     "tts": "node build/tools/stage_runner.mjs narration-generation --next \"validate narration timing and transcript\" -- node build/tools/tts_ai33.mjs",
     "narration:review": "node build/tools/stage_runner.mjs independent-narration-review --next \"use narration only after the attestation passes\" -- node build/tools/verify_narration_review.mjs",
@@ -39,11 +42,14 @@
     "storyboard:cycle": "node build/tools/stage_runner.mjs storyboard-revision-cycle --next \"submit an independent review or the next resolved revision\" -- node build/tools/storyboard_cycle.mjs",
     "audit": "node build/tools/stage_runner.mjs structural-audit --next \"complete semantic preflight before render\" -- node build/tools/audit_all.mjs",
     "audit:semantic": "node build/tools/stage_runner.mjs semantic-frame-qa --next \"continue only after every exact frame is reviewed\" -- node build/tools/audit_semantic_frames.mjs",
-    "run:episode": "node build/tools/stage_runner.mjs documentary-user-assembly --next \"read build/RUN_SUMMARY.md and follow its exact next action\" -- node build/tools/run_documentary.mjs",
+    "run:episode": "node build/tools/stage_runner.mjs episode-user-assembly --next \"read build/RUN_SUMMARY.md and follow its exact next action\" -- node build/tools/run_episode.mjs",
+    "prepare:episode": "node build/tools/stage_runner.mjs grocery-episode-intake --next \"declare the user-selected production mode for this EP episode\" -- node build/tools/prepare_grocery_episode.mjs",
     "script:validate": "node build/tools/stage_runner.mjs script-validation --next \"compile semantic beats and media plan\" -- node build/tools/validate_script_package.mjs",
     "state": "node build/tools/stage_runner.mjs pipeline-state --next \"continue from the recorded next incomplete stage\" -- node build/tools/state.mjs",
     "test:providers": "node build/tools/test_provider_contracts.mjs",
     "test:architecture": "node build/tools/test_architecture_regressions.mjs",
+    "test:gates": "node build/tools/audit_gate_security.mjs",
+    "test:grocery": "node build/tools/test_grocery_sourcing.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",
     "resume": "node build/tools/stage_status.mjs",
     "final:accept": "node build/tools/stage_runner.mjs final-acceptance --next \"follow the two separate user-confirmation phases exactly\" -- node build/tools/final_acceptance.mjs",
@@ -70,6 +76,7 @@
     "nasa": "node build/tools/stage_runner.mjs nasa-sourcing --next \"review immutable candidates, including the required NASA route\" -- node build/tools/fetch_history_media.mjs",
     "wikidata": "node build/tools/stage_runner.mjs wikimedia-sourcing --next \"review the current immutable multi-provider candidate batch\" -- node build/tools/fetch_history_media.mjs",
     "study": "node build/tools/stage_runner.mjs competitor-study --next \"apply findings to script and storyboard policy\" -- node build/tools/study_competitor.mjs",
+    "study:references": "node build/tools/stage_runner.mjs reference-video-study --next \"user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs\" -- node build/tools/analyze_reference_videos.mjs",
     "storyboard": "node build/tools/stage_runner.mjs storyboard-cycle --next \"follow the emitted review or lock instruction\" -- node build/tools/storyboard.mjs",
     "storyboard:advisor": "node build/tools/stage_runner.mjs storyboard-advisor --next \"apply advice in a new reviewed revision\" -- node build/tools/storyboard_advisor.mjs",
     "storyboard:compile": "node build/tools/stage_runner.mjs storyboard-compile --next \"generate composition then audit\" -- node build/tools/compile_storyboard.mjs",
@@ -78,7 +85,12 @@
     "audit:prose": "node build/tools/stage_runner.mjs prose-audit --next \"fix script package before storyboarding\" -- node build/tools/audit_prose.mjs"
   },
   "devDependencies": {
+    "ffmpeg-static": "5.3.0",
+    "ffprobe-static": "3.1.0",
     "hyperframes": "0.7.55",
     "sharp": "0.35.3"
+  },
+  "overrides": {
+    "adm-zip": "0.6.0"
   }
 }

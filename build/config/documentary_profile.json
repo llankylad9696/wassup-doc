@@ -1,23 +1,68 @@
 {
-  "schemaVersion": 1,
-  "id": "premium-history-documentary",
-  "runtimeMinutes": [20, 50],
-  "audience": {"primaryRegions":["US","UK","AU"],"ageRange":[25,65],"futureLanguages":["de","fr"]},
-  "structure": {"coldOpenMaxSec":20,"firstPayoffMaxSec":90,"turningPointRange":[0.4,0.6],"outro":"consequence and legacy resolving the opening image or question"},
-  "perFiveMinutes": {
-    "brandedFullScreenTakeovers": {"min":2,"max":5},
-    "mapsOrTimelines": {"min":1,"max":4},
-    "evidenceDocuments": {"min":1,"max":5},
-    "motionGraphicExplainers": {"min":2,"max":6},
-    "patternInterrupts": {"min":3,"max":8},
-    "collageBuilds": {"min":0,"max":2}
+  "schemaVersion": 2,
+  "id": "grocery-verdict-consumer-expose",
+  "runtimeMinutes": [21, 33],
+  "audience": {
+    "primaryRegions": ["US"],
+    "ageRange": [55, 85],
+    "language": "en-US"
   },
-  "shotRules": {"archivalHoldSec":[5,12],"designedSceneHoldSec":[3,9],"stillStaticMaxSec":3,"sameAssetReuseMax":1,"loopingBrollAllowed":false,"transitionDefault":"hard-cut"},
-  "audio": {"sfxPerMinute":[1,3],"music":"instrumental, restrained, chapter-aware, ducked under narration","dialogue":"optional and explicitly disclosed when synthetic"},
+  "structure": {
+    "coldOpenMaxSec": 15,
+    "authorityAndPromiseMaxSec": 45,
+    "firstRankedItemMaxSec": 90,
+    "reHookFractions": [0.4, 0.75],
+    "outro": "three to five safer picks, one memorable shelf rule, then a brief share CTA"
+  },
+  "perFiveMinutes": {
+    "rankedItemCards": {"min": 1, "max": 4},
+    "labelOrEvidenceDetails": {"min": 3, "max": 10},
+    "brandedFullScreenTakeovers": {"min": 1, "max": 3},
+    "comparisonCards": {"min": 1, "max": 4},
+    "motionGraphicExplainers": {"min": 0, "max": 3},
+    "patternInterrupts": {"min": 3, "max": 8},
+    "collageBuilds": {"min": 0, "max": 1}
+  },
+  "shotRules": {
+    "openingHoldSec": [1.5, 3],
+    "bodyHoldSec": [3, 6],
+    "evidenceHoldSec": [5, 8],
+    "stillStaticMaxSec": 3,
+    "sameAssetReuseMax": 1,
+    "sameCandidateCrossAllocationMax": 1,
+    "loopingBrollAllowed": false,
+    "transitionDefault": "hard-cut"
+  },
+  "audio": {
+    "sfxPerMinute": [0.5, 1.5],
+    "music": "restrained, continuous by section, ducked under narration",
+    "dialogue": "disabled unless a sourced clip is editorially essential"
+  },
   "fallbackLadders": {
-    "identifiableHistoricalEvent":["authentic-event-video","authentic-event-still","primary-document-or-newspaper","period-map-or-timeline","disclosed-generated-reconstruction"],
-    "genericHistoricalAction":["authentic-archive-video","open-license-video","stock-video","designed-object-or-diagram-scene","generated-illustration"],
-    "placeMovement":["period-map","modern-cited-map-route","authentic-location-media","designed-geography-takeover"],
-    "quotationOrClaim":["source-document-evidence","contextual-evidence-card","speaker-photo-plus-citation","restrained-quote-takeover"]
+    "namedProductClaim": [
+      "owned-exact-product-media",
+      "manufacturer-or-retailer-product-media",
+      "package-or-label-still",
+      "source-document-evidence",
+      "branded-product-card"
+    ],
+    "ingredientOrProcess": [
+      "exact-label-detail",
+      "authentic-manufacturing-or-agriculture-video",
+      "relevant-stock-action",
+      "designed-diagram"
+    ],
+    "recallLawsuitOrTest": [
+      "primary-source-document",
+      "regulator-or-court-page",
+      "reputable-news-evidence",
+      "restrained-citation-card"
+    ],
+    "saferAlternative": [
+      "owned-exact-product-media",
+      "manufacturer-or-retailer-product-media",
+      "package-still",
+      "matched-comparison-card"
+    ]
   }
 }

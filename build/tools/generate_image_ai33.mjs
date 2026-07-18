@@ -9,7 +9,7 @@ import {requireProductionReady} from "./lib/production_ready.mjs";
 const ROOT=process.cwd();requireProductionReady(ROOT,"full");
 const args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
 const packetFile=path.resolve(ROOT,value("--packet"));
-if(!value("--packet")||!fs.existsSync(packetFile)) throw new Error("Usage: npm run image:generate:ai33 -- --packet build/image_prompts/DOC001_b001.json");
+if(!value("--packet")||!fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:ai33 -- --packet build/image_prompts/EP001_b001.json");
 const packet=readJson(packetFile);
 if(packet.generationRoute!=="ai33-api"||packet.modelFamily!=="gpt-image-2") throw new Error("Prompt packet is not approved for the AI33 GPT Image 2 route");
 const client=createAi33Client(ROOT),env=loadEnv(ROOT);

@@ -1,52 +1,55 @@
-# Wassup Doc cross-agent handoff
+# Grocery Verdict cross-agent handoff
 
 ## Current status
 
-Project setup, audit, and debug hardening is complete in the working tree. No documentary episode,
-production mode, narration voice, script, storyboard, render, or final is claimed. Production is
-paused until the user begins the first documentary episode.
+The clean channel workspace, reference-video analysis, format system, API layer,
+credited-excerpt lane, and gate hardening are complete. No production mode, episode
+input, storyboard, render, or final is claimed. EP001 is waiting for the user-only
+gate reapproval plus final MP3/script and mode choice.
 
 ## Verified architecture
 
-- Schema-v3 context-first media planning and census across owned media and every relevant active
-  provider, with immutable candidate batches, separate independent review, transactional apply,
-  provenance/rights records, and generated media only after a documented terminal miss.
-- 19 provider contracts and 17 executable adapters. Wikimedia, Library of Congress, Europeana,
-  Smithsonian, Internet Archive, DPLA, Openverse, NASA, Pexels, Pixabay, Unsplash, Freesound,
-  Logo.dev, Brandfetch, Klipy, and AI33 routes are installed as applicable.
-- NARA and Trove contracts, clients, credentials fields, query routing, response validation, and
-  live probes are already installed. They remain explicitly disabled/pending until their issued
-  keys arrive, so they neither fail today's active-provider audit nor masquerade as completed searches.
-- Fixed-channel AI33 ElevenLabs v3 narration, independently reviewed adaptive Suno score and SFX,
-  and GPT Image 2 high-quality 4K reconstructions through Codex in-house or AI33 routes.
-- Persistent composition-rendered `Recreated with AI` disclosure plus independent generated-media
-  review, historical plausibility checks, and still-treatment policy.
-- Three materially distinct storyboard revisions with exact-revision independent critic reviews,
-  continuous scene coverage, no looping, callback-limited reuse, adaptive pacing, visual mix,
-  documentary structure, hero moments, and designed-scene floors/ceilings.
-- Contiguous 3840x2160 HyperFrames chapter manifest, hash-bound audit, strict chapter checks,
-  content-addressed rendering, one real rendered frame per scene, separately identified
-  `independent-semantic-critic` verdicts, and guarded stream-compatible concat.
-- Rendering and final assembly are available only through `npm run run:episode -- DOCxxx`; the
-  render and concat producers require a live parent stage whose command is `run_documentary.mjs`.
-- Two-phase final acceptance and token-bound no-archive reset preserve only the accepted final MP4.
-- Capability-bound atomic stage journal and shared `PIPELINE_STATE.md` make Claude/Codex handoffs exact.
+- Schema-v3 media-first planning across owned, documentary/open, stock, logo, and
+  generated-last tiers.
+- Immutable candidate batches, separate independent review, transactional apply,
+  exact provenance/rights, cross-allocation uniqueness, and no generic proof media.
+- 19 provider contracts and 17 executable adapters with retry, rate-limit handling,
+  24-hour request caching, and relevance-first ranking.
+- AssemblyAI transcription only; Codex connected image generation or AI33 according
+  to the declared mode; project-pinned HyperFrames, FFmpeg, FFprobe, and Sharp.
+- Three distinct storyboard revisions and independent reviews, locked media census,
+  measured Grocery cadence, two-line burned captions plus SRT, hard-cut-first edits,
+  restrained light-leak/radial accents, and sparse purposeful SFX.
+- Optional six-second credited local excerpt lane with exact source/rights records,
+  muted-by-default source audio, and full-duration top-corner credit. No automated
+  YouTube audiovisual download.
+- User-owned guarded EP assembly, two-phase final acceptance, and token-bound reset.
+- Persistent gate baseline: 97 HARDCODED trust files and 42 committed AUTO producers.
 
 ## Verification evidence
 
-- `npm run test:providers` — PASS: 19 contracts, 17 executable adapters.
-- `npm run lint:architecture` — PASS: 54 required artifacts, 11 routed skills, 2 GPT Image 2 routes.
-- `npm run test:architecture` — PASS including immutable evidence, storyboard lock, no-loop,
-  chapter continuity, render fingerprint invalidation, and live orchestrator handoff failures.
+- `npm.cmd run test:architecture` — PASS.
+- `npm.cmd run test:providers` — PASS.
+- `npm.cmd run test:gates` — PASS, zero findings.
+- `npm.cmd run test:grocery` — PASS.
+- `npm.cmd run lint:architecture` — PASS.
+- `npx.cmd hyperframes --version` — 0.7.55.
+- `npm.cmd audit --audit-level=high --omit=optional` — zero vulnerabilities.
+- `research/reference_videos/analysis/reference_metrics.json` — five reference records.
+- `research/reference_videos/REFERENCE_VIDEO_FORENSICS.md` — direct visual synthesis.
 
-## First-episode boundary
+## Exact resume boundary
 
-1. User selects and locks the permanent channel narration voice.
-2. User declares the first `DOCxxx` mode; gate files are pinned at that point.
-3. Run full live preflight, then Claude creates the sourced script package and metadata.
-4. Either Claude or Codex continues from the exact staged media/storyboard contracts.
-5. After chapter authoring, the user runs `npm run run:episode -- DOCxxx`; follow
-   `build/RUN_SUMMARY.md` through the semantic-review pause and fresh final.
+1. Read `AGENTS.md`, `PRODUCTION_MASTER.md`, `PIPELINE_STATE.md`, and
+   `build/STAGE_STATUS.md`.
+2. The user runs the explicit `--reapprove-gates` command; an agent must never do it.
+3. User supplies EP001 MP3/script and selects `claude-only`, `codex-only`, or
+   `claude+codex`.
+4. Agent runs `prepare:episode`, declares the mode, runs preflight, then continues
+   autonomously from transcription through guarded assembly handoff.
+5. The user launches:
+   `npm.cmd run run:episode -- EP001`
+6. Agent reads only `build/RUN_SUMMARY.md` and follows its exact next action.
 
-Do not request NARA or Trove again until the user says an issued key has arrived. Never paste or
-echo credential values into docs, logs, manifests, prompts, or chat.
+No private chat context is required. `.env` remains local and must never be copied,
+printed, committed, or summarized.
