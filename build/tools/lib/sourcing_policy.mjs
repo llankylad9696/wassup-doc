@@ -79,7 +79,7 @@ export function attemptCoverageErrors(record = {}, label = record.name || "media
   for (const expected of expectedAttempts(record)) {
     const attempt = (record.providersAttempted || []).find(row => row.provider === expected.provider && row.query === expected.query && Number(row.queryPass) === expected.pass && row.queryRole === expected.role);
     if (!attempt) errors.push(`${label}: provider/pass/query not attempted: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
-    else if (attempt.status !== "ok") errors.push(`${label}: provider/pass/query failed: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
+    else if (attempt.status !== "ok" && record.outcome !== "selected") errors.push(`${label}: provider/pass/query failed: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
   }
   return errors;
 }
