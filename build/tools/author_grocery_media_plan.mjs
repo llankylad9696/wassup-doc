@@ -91,7 +91,10 @@ const shots = transcript.segments.flatMap((segment, sectionIndex) => {
 function shotClass(shot, globalIndex) {
   const local = shot.localIndex;
   if (local === 0 && shot.sectionIndex > 0 && shot.sectionIndex < TOPICS.length - 1) {
-    return { mediaType: "brand-logo", productionClass: "brand-identifier", tier: "logo-api" };
+    // Exact-domain logo APIs do not consistently index grocery sub-brands. A failed logo
+    // should not become generic filler; section openings instead use attributable source
+    // documents/package records, which also match the competitor's evidence-card grammar.
+    return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
   }
   if (globalIndex % 11 === 5 || globalIndex % 11 === 9) {
     return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
