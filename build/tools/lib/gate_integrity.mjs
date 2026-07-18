@@ -205,9 +205,25 @@ export function hashGateFiles(root = process.cwd()) {
   return hashFiles(GATE_FILES, root);
 }
 
+function gitWorktreeRoot(){
+  let cursor=path.resolve(process.cwd());
+  for(;;){
+    if(fs.existsSync(path.join(cursor,".git")))return cursor;
+    const parent=path.dirname(cursor);
+    if(parent===cursor)throw new Error(`cannot locate a Git worktree above ${process.cwd()}`);
+    cursor=parent;
+  }
+}
 function gitOutput(args){
-  const result=spawnSync("git",args,{cwd:process.cwd(),encoding:"utf8",windowsHide:true,shell:false});
-  if(result.status!==0)throw new Error(`git ${args.join(" ")} failed: ${(result.stderr||result.stdout||"").trim()}`);
+  // Git's dubious-ownership guard can otherwise reject a legitimate user reapproval when
+  // the terminal host and the worktree owner use different Windows identities. Trust only
+  // the exact enclosing worktree discovered locally; do not use a wildcard safe.directory.
+  const worktree=gitWorktreeRoot();
+  const result=spawnSync("git",["-c",`safe.directory=${worktree}`,...args],{cwd:process.cwd(),encoding:"utf8",windowsHide:true,shell:false});
+  if(result.status!==0){
+    const detail=[result.error?.message,result.stderr,result.stdout].filter(Boolean).join("\n").trim();
+    throw new Error(`git ${args.join(" ")} failed: ${detail}`);
+  }
   return String(result.stdout||"").trim();
 }
 function assertCommittedFiles(files,label){
