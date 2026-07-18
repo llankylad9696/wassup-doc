@@ -119,7 +119,10 @@ async function poll(id) {
     const json = JSON.parse(body);
     if (json.status === "completed") { process.stdout.write("\n"); return json; }
     if (json.status === "error") { console.error(`\n✘ AssemblyAI job error: ${json.error}`); process.exit(1); }
-    process.stdout.write(dots++ % 30 === 0 ? `\r  transcribing… ${json.status}` : ".");
+    // The stage may outlive a caller's terminal/tool window. Progress output to a closed
+    // inherited pipe raises EPIPE and can discard an otherwise completed AssemblyAI job;
+    // heartbeat state already records liveness, so keep polling pipe-safe and quiet.
+    dots++;
     await new Promise(r => setTimeout(r, 3000));
   }
 }
