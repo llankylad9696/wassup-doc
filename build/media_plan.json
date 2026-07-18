@@ -1,0 +1,2691 @@
+{
+  "schemaVersion": 3,
+  "episode": "EP001",
+  "profile": "grocery-verdict-consumer-expose",
+  "durationSec": 878.419,
+  "styleProfile": "listicle_senior",
+  "items": [
+    {
+      "name": "hook_1_owned_miss",
+      "beatId": "hook_1",
+      "allocationId": "hook_1-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 0,
+      "timelineEndSec": 2,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage.",
+      "narrativeContext": "The EP001 bread investigation discusses Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Show the recognizable front packages named in the opening promise.",
+      "mustShow": [
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage",
+        "Show the recognizable front packages named in the opening promise.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage official package label",
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage grocery shelf shopping",
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage official package label",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage ingredient list product photo",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage grocery shelf shopping",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "hook_1_historical",
+      "beatId": "hook_1",
+      "allocationId": "hook_1-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 0,
+      "timelineEndSec": 2,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage.",
+      "narrativeContext": "The EP001 bread investigation discusses Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Show the recognizable front packages named in the opening promise.",
+      "mustShow": [
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage",
+        "Show the recognizable front packages named in the opening promise.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage official package label",
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage grocery shelf shopping",
+            "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage official package label",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage ingredient list product photo",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage grocery shelf shopping",
+        "Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Wonder Bread, Nature's Own, Dave's Killer Bread, Pepperidge Farm, and Thomas English Muffins package montage."
+    },
+    {
+      "name": "hook_2_owned_miss",
+      "beatId": "hook_2",
+      "allocationId": "hook_2-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 2,
+      "timelineEndSec": 4,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for bread ingredient label closeup with additive names readable.",
+      "narrativeContext": "The EP001 bread investigation discusses bread ingredient label closeup with additive names readable. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Show the back-of-bag evidence that motivates the investigation.",
+      "mustShow": [
+        "bread ingredient label closeup with additive names readable",
+        "Show the back-of-bag evidence that motivates the investigation.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because bread ingredient label closeup with additive names readable is a concrete claim requiring literal evidence.",
+          "queries": [
+            "bread ingredient label closeup with additive names readable official package label",
+            "bread ingredient label closeup with additive names readable ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "bread ingredient label closeup with additive names readable grocery shelf shopping",
+            "bread ingredient label closeup with additive names readable label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "bread ingredient label closeup with additive names readable official package label",
+        "bread ingredient label closeup with additive names readable ingredient list product photo",
+        "bread ingredient label closeup with additive names readable grocery shelf shopping",
+        "bread ingredient label closeup with additive names readable label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "hook_2_historical",
+      "beatId": "hook_2",
+      "allocationId": "hook_2-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 2,
+      "timelineEndSec": 4,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for bread ingredient label closeup with additive names readable.",
+      "narrativeContext": "The EP001 bread investigation discusses bread ingredient label closeup with additive names readable. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Show the back-of-bag evidence that motivates the investigation.",
+      "mustShow": [
+        "bread ingredient label closeup with additive names readable",
+        "Show the back-of-bag evidence that motivates the investigation.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because bread ingredient label closeup with additive names readable is a concrete claim requiring literal evidence.",
+          "queries": [
+            "bread ingredient label closeup with additive names readable official package label",
+            "bread ingredient label closeup with additive names readable ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "bread ingredient label closeup with additive names readable grocery shelf shopping",
+            "bread ingredient label closeup with additive names readable label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "bread ingredient label closeup with additive names readable official package label",
+        "bread ingredient label closeup with additive names readable ingredient list product photo",
+        "bread ingredient label closeup with additive names readable grocery shelf shopping",
+        "bread ingredient label closeup with additive names readable label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting bread ingredient label closeup with additive names readable."
+    },
+    {
+      "name": "hook_3_owned_miss",
+      "beatId": "hook_3",
+      "allocationId": "hook_3-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 4,
+      "timelineEndSec": 6,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for high-fructose corn syrup and calcium propionate label detail.",
+      "narrativeContext": "The EP001 bread investigation discusses high-fructose corn syrup and calcium propionate label detail. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Make the specific additive claim visually inspectable.",
+      "mustShow": [
+        "high-fructose corn syrup and calcium propionate label detail",
+        "Make the specific additive claim visually inspectable.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because high-fructose corn syrup and calcium propionate label detail is a concrete claim requiring literal evidence.",
+          "queries": [
+            "high-fructose corn syrup and calcium propionate label detail official package label",
+            "high-fructose corn syrup and calcium propionate label detail ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "high-fructose corn syrup and calcium propionate label detail grocery shelf shopping",
+            "high-fructose corn syrup and calcium propionate label detail label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "high-fructose corn syrup and calcium propionate label detail official package label",
+        "high-fructose corn syrup and calcium propionate label detail ingredient list product photo",
+        "high-fructose corn syrup and calcium propionate label detail grocery shelf shopping",
+        "high-fructose corn syrup and calcium propionate label detail label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "hook_3_historical",
+      "beatId": "hook_3",
+      "allocationId": "hook_3-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 4,
+      "timelineEndSec": 6,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for high-fructose corn syrup and calcium propionate label detail.",
+      "narrativeContext": "The EP001 bread investigation discusses high-fructose corn syrup and calcium propionate label detail. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Make the specific additive claim visually inspectable.",
+      "mustShow": [
+        "high-fructose corn syrup and calcium propionate label detail",
+        "Make the specific additive claim visually inspectable.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because high-fructose corn syrup and calcium propionate label detail is a concrete claim requiring literal evidence.",
+          "queries": [
+            "high-fructose corn syrup and calcium propionate label detail official package label",
+            "high-fructose corn syrup and calcium propionate label detail ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "high-fructose corn syrup and calcium propionate label detail grocery shelf shopping",
+            "high-fructose corn syrup and calcium propionate label detail label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "high-fructose corn syrup and calcium propionate label detail official package label",
+        "high-fructose corn syrup and calcium propionate label detail ingredient list product photo",
+        "high-fructose corn syrup and calcium propionate label detail grocery shelf shopping",
+        "high-fructose corn syrup and calcium propionate label detail label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting high-fructose corn syrup and calcium propionate label detail."
+    },
+    {
+      "name": "hook_4_owned_miss",
+      "beatId": "hook_4",
+      "allocationId": "hook_4-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 6,
+      "timelineEndSec": 8,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for bread aisle shelf with multiple major brands.",
+      "narrativeContext": "The EP001 bread investigation discusses bread aisle shelf with multiple major brands. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Establish the consumer aisle and the breadth of the ranked comparison.",
+      "mustShow": [
+        "bread aisle shelf with multiple major brands",
+        "Establish the consumer aisle and the breadth of the ranked comparison.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because bread aisle shelf with multiple major brands is a concrete claim requiring literal evidence.",
+          "queries": [
+            "bread aisle shelf with multiple major brands official package label",
+            "bread aisle shelf with multiple major brands ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "bread aisle shelf with multiple major brands grocery shelf shopping",
+            "bread aisle shelf with multiple major brands label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "bread aisle shelf with multiple major brands official package label",
+        "bread aisle shelf with multiple major brands ingredient list product photo",
+        "bread aisle shelf with multiple major brands grocery shelf shopping",
+        "bread aisle shelf with multiple major brands label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "hook_4_historical",
+      "beatId": "hook_4",
+      "allocationId": "hook_4-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 6,
+      "timelineEndSec": 8,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for bread aisle shelf with multiple major brands.",
+      "narrativeContext": "The EP001 bread investigation discusses bread aisle shelf with multiple major brands. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Establish the consumer aisle and the breadth of the ranked comparison.",
+      "mustShow": [
+        "bread aisle shelf with multiple major brands",
+        "Establish the consumer aisle and the breadth of the ranked comparison.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because bread aisle shelf with multiple major brands is a concrete claim requiring literal evidence.",
+          "queries": [
+            "bread aisle shelf with multiple major brands official package label",
+            "bread aisle shelf with multiple major brands ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "bread aisle shelf with multiple major brands grocery shelf shopping",
+            "bread aisle shelf with multiple major brands label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "bread aisle shelf with multiple major brands official package label",
+        "bread aisle shelf with multiple major brands ingredient list product photo",
+        "bread aisle shelf with multiple major brands grocery shelf shopping",
+        "bread aisle shelf with multiple major brands label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting bread aisle shelf with multiple major brands."
+    },
+    {
+      "name": "hook_5_owned_miss",
+      "beatId": "hook_5",
+      "allocationId": "hook_5-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 8,
+      "timelineEndSec": 10,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for three cleaner bread recommendations arranged as a comparison.",
+      "narrativeContext": "The EP001 bread investigation discusses three cleaner bread recommendations arranged as a comparison. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Tease the promised recommendations without fabricating package claims.",
+      "mustShow": [
+        "three cleaner bread recommendations arranged as a comparison",
+        "Tease the promised recommendations without fabricating package claims.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because three cleaner bread recommendations arranged as a comparison is a concrete claim requiring literal evidence.",
+          "queries": [
+            "three cleaner bread recommendations arranged as a comparison official package label",
+            "three cleaner bread recommendations arranged as a comparison ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "three cleaner bread recommendations arranged as a comparison grocery shelf shopping",
+            "three cleaner bread recommendations arranged as a comparison label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "three cleaner bread recommendations arranged as a comparison official package label",
+        "three cleaner bread recommendations arranged as a comparison ingredient list product photo",
+        "three cleaner bread recommendations arranged as a comparison grocery shelf shopping",
+        "three cleaner bread recommendations arranged as a comparison label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "hook_5_historical",
+      "beatId": "hook_5",
+      "allocationId": "hook_5-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 8,
+      "timelineEndSec": 10,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for three cleaner bread recommendations arranged as a comparison.",
+      "narrativeContext": "The EP001 bread investigation discusses three cleaner bread recommendations arranged as a comparison. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "Tease the promised recommendations without fabricating package claims.",
+      "mustShow": [
+        "three cleaner bread recommendations arranged as a comparison",
+        "Tease the promised recommendations without fabricating package claims.",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because three cleaner bread recommendations arranged as a comparison is a concrete claim requiring literal evidence.",
+          "queries": [
+            "three cleaner bread recommendations arranged as a comparison official package label",
+            "three cleaner bread recommendations arranged as a comparison ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "three cleaner bread recommendations arranged as a comparison grocery shelf shopping",
+            "three cleaner bread recommendations arranged as a comparison label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "three cleaner bread recommendations arranged as a comparison official package label",
+        "three cleaner bread recommendations arranged as a comparison ingredient list product photo",
+        "three cleaner bread recommendations arranged as a comparison grocery shelf shopping",
+        "three cleaner bread recommendations arranged as a comparison label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting three cleaner bread recommendations arranged as a comparison."
+    },
+    {
+      "name": "item01_owned_miss",
+      "beatId": "item01_evidence",
+      "allocationId": "item01-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 10,
+      "timelineEndSec": 76.801,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Wonder Bread ingredient label and package.",
+      "narrativeContext": "The EP001 bread investigation discusses Wonder Bread ingredient label and package. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "high-fructose corn syrup, calcium propionate, DATEM, sodium stearoyl lactylate, monoglycerides",
+      "mustShow": [
+        "Wonder Bread ingredient label and package",
+        "high-fructose corn syrup, calcium propionate, DATEM, sodium stearoyl lactylate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Wonder Bread ingredient label and package is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Wonder Bread ingredient label and package official package label",
+            "Wonder Bread ingredient label and package ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Wonder Bread ingredient label and package grocery shelf shopping",
+            "Wonder Bread ingredient label and package label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Wonder Bread ingredient label and package official package label",
+        "Wonder Bread ingredient label and package ingredient list product photo",
+        "Wonder Bread ingredient label and package grocery shelf shopping",
+        "Wonder Bread ingredient label and package label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item01_historical",
+      "beatId": "item01_evidence",
+      "allocationId": "item01-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 10,
+      "timelineEndSec": 76.801,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Wonder Bread ingredient label and package.",
+      "narrativeContext": "The EP001 bread investigation discusses Wonder Bread ingredient label and package. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "high-fructose corn syrup, calcium propionate, DATEM, sodium stearoyl lactylate, monoglycerides",
+      "mustShow": [
+        "Wonder Bread ingredient label and package",
+        "high-fructose corn syrup, calcium propionate, DATEM, sodium stearoyl lactylate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Wonder Bread ingredient label and package is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Wonder Bread ingredient label and package official package label",
+            "Wonder Bread ingredient label and package ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Wonder Bread ingredient label and package grocery shelf shopping",
+            "Wonder Bread ingredient label and package label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Wonder Bread ingredient label and package official package label",
+        "Wonder Bread ingredient label and package ingredient list product photo",
+        "Wonder Bread ingredient label and package grocery shelf shopping",
+        "Wonder Bread ingredient label and package label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Wonder Bread ingredient label and package."
+    },
+    {
+      "name": "item02_owned_miss",
+      "beatId": "item02_evidence",
+      "allocationId": "item02-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 76.801,
+      "timelineEndSec": 143.603,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Nature's Own Honey Wheat package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Nature's Own Honey Wheat package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "no artificial preservatives claim beside calcium propionate",
+      "mustShow": [
+        "Nature's Own Honey Wheat package and ingredient label",
+        "no artificial preservatives claim beside calcium propionate",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Nature's Own Honey Wheat package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Nature's Own Honey Wheat package and ingredient label official package label",
+            "Nature's Own Honey Wheat package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Nature's Own Honey Wheat package and ingredient label grocery shelf shopping",
+            "Nature's Own Honey Wheat package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Nature's Own Honey Wheat package and ingredient label official package label",
+        "Nature's Own Honey Wheat package and ingredient label ingredient list product photo",
+        "Nature's Own Honey Wheat package and ingredient label grocery shelf shopping",
+        "Nature's Own Honey Wheat package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item02_historical",
+      "beatId": "item02_evidence",
+      "allocationId": "item02-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 76.801,
+      "timelineEndSec": 143.603,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Nature's Own Honey Wheat package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Nature's Own Honey Wheat package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "no artificial preservatives claim beside calcium propionate",
+      "mustShow": [
+        "Nature's Own Honey Wheat package and ingredient label",
+        "no artificial preservatives claim beside calcium propionate",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Nature's Own Honey Wheat package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Nature's Own Honey Wheat package and ingredient label official package label",
+            "Nature's Own Honey Wheat package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Nature's Own Honey Wheat package and ingredient label grocery shelf shopping",
+            "Nature's Own Honey Wheat package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Nature's Own Honey Wheat package and ingredient label official package label",
+        "Nature's Own Honey Wheat package and ingredient label ingredient list product photo",
+        "Nature's Own Honey Wheat package and ingredient label grocery shelf shopping",
+        "Nature's Own Honey Wheat package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Nature's Own Honey Wheat package and ingredient label."
+    },
+    {
+      "name": "item03_owned_miss",
+      "beatId": "item03_evidence",
+      "allocationId": "item03-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 143.603,
+      "timelineEndSec": 210.404,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Sara Lee Soft and Smooth package and compressed crumb.",
+      "narrativeContext": "The EP001 bread investigation discusses Sara Lee Soft and Smooth package and compressed crumb. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+      "mustShow": [
+        "Sara Lee Soft and Smooth package and compressed crumb",
+        "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Sara Lee Soft and Smooth package and compressed crumb is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Sara Lee Soft and Smooth package and compressed crumb official package label",
+            "Sara Lee Soft and Smooth package and compressed crumb ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Sara Lee Soft and Smooth package and compressed crumb grocery shelf shopping",
+            "Sara Lee Soft and Smooth package and compressed crumb label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Sara Lee Soft and Smooth package and compressed crumb official package label",
+        "Sara Lee Soft and Smooth package and compressed crumb ingredient list product photo",
+        "Sara Lee Soft and Smooth package and compressed crumb grocery shelf shopping",
+        "Sara Lee Soft and Smooth package and compressed crumb label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item03_historical",
+      "beatId": "item03_evidence",
+      "allocationId": "item03-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 143.603,
+      "timelineEndSec": 210.404,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Sara Lee Soft and Smooth package and compressed crumb.",
+      "narrativeContext": "The EP001 bread investigation discusses Sara Lee Soft and Smooth package and compressed crumb. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+      "mustShow": [
+        "Sara Lee Soft and Smooth package and compressed crumb",
+        "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Sara Lee Soft and Smooth package and compressed crumb is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Sara Lee Soft and Smooth package and compressed crumb official package label",
+            "Sara Lee Soft and Smooth package and compressed crumb ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Sara Lee Soft and Smooth package and compressed crumb grocery shelf shopping",
+            "Sara Lee Soft and Smooth package and compressed crumb label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Sara Lee Soft and Smooth package and compressed crumb official package label",
+        "Sara Lee Soft and Smooth package and compressed crumb ingredient list product photo",
+        "Sara Lee Soft and Smooth package and compressed crumb grocery shelf shopping",
+        "Sara Lee Soft and Smooth package and compressed crumb label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Sara Lee Soft and Smooth package and compressed crumb."
+    },
+    {
+      "name": "item04_owned_miss",
+      "beatId": "item04_evidence",
+      "allocationId": "item04-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 210.404,
+      "timelineEndSec": 277.206,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Arnold Country White package and ingredient list.",
+      "narrativeContext": "The EP001 bread investigation discusses Arnold Country White package and ingredient list. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "calcium propionate and DATEM pairing visible on the label",
+      "mustShow": [
+        "Arnold Country White package and ingredient list",
+        "calcium propionate and DATEM pairing visible on the label",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Arnold Country White package and ingredient list is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Arnold Country White package and ingredient list official package label",
+            "Arnold Country White package and ingredient list ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Arnold Country White package and ingredient list grocery shelf shopping",
+            "Arnold Country White package and ingredient list label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White package and ingredient list official package label",
+        "Arnold Country White package and ingredient list ingredient list product photo",
+        "Arnold Country White package and ingredient list grocery shelf shopping",
+        "Arnold Country White package and ingredient list label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item04_historical",
+      "beatId": "item04_evidence",
+      "allocationId": "item04-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 210.404,
+      "timelineEndSec": 277.206,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Arnold Country White package and ingredient list.",
+      "narrativeContext": "The EP001 bread investigation discusses Arnold Country White package and ingredient list. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "calcium propionate and DATEM pairing visible on the label",
+      "mustShow": [
+        "Arnold Country White package and ingredient list",
+        "calcium propionate and DATEM pairing visible on the label",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Arnold Country White package and ingredient list is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Arnold Country White package and ingredient list official package label",
+            "Arnold Country White package and ingredient list ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Arnold Country White package and ingredient list grocery shelf shopping",
+            "Arnold Country White package and ingredient list label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White package and ingredient list official package label",
+        "Arnold Country White package and ingredient list ingredient list product photo",
+        "Arnold Country White package and ingredient list grocery shelf shopping",
+        "Arnold Country White package and ingredient list label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Arnold Country White package and ingredient list."
+    },
+    {
+      "name": "item05_owned_miss",
+      "beatId": "item05_evidence",
+      "allocationId": "item05-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 277.206,
+      "timelineEndSec": 344.007,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Thomas English Muffins package and ingredient list.",
+      "narrativeContext": "The EP001 bread investigation discusses Thomas English Muffins package and ingredient list. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "calcium propionate and sorbic acid",
+      "mustShow": [
+        "Thomas English Muffins package and ingredient list",
+        "calcium propionate and sorbic acid",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Thomas English Muffins package and ingredient list is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Thomas English Muffins package and ingredient list official package label",
+            "Thomas English Muffins package and ingredient list ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Thomas English Muffins package and ingredient list grocery shelf shopping",
+            "Thomas English Muffins package and ingredient list label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Thomas English Muffins package and ingredient list official package label",
+        "Thomas English Muffins package and ingredient list ingredient list product photo",
+        "Thomas English Muffins package and ingredient list grocery shelf shopping",
+        "Thomas English Muffins package and ingredient list label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item05_historical",
+      "beatId": "item05_evidence",
+      "allocationId": "item05-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 277.206,
+      "timelineEndSec": 344.007,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Thomas English Muffins package and ingredient list.",
+      "narrativeContext": "The EP001 bread investigation discusses Thomas English Muffins package and ingredient list. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "calcium propionate and sorbic acid",
+      "mustShow": [
+        "Thomas English Muffins package and ingredient list",
+        "calcium propionate and sorbic acid",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Thomas English Muffins package and ingredient list is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Thomas English Muffins package and ingredient list official package label",
+            "Thomas English Muffins package and ingredient list ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Thomas English Muffins package and ingredient list grocery shelf shopping",
+            "Thomas English Muffins package and ingredient list label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Thomas English Muffins package and ingredient list official package label",
+        "Thomas English Muffins package and ingredient list ingredient list product photo",
+        "Thomas English Muffins package and ingredient list grocery shelf shopping",
+        "Thomas English Muffins package and ingredient list label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Thomas English Muffins package and ingredient list."
+    },
+    {
+      "name": "item06_owned_miss",
+      "beatId": "item06_evidence",
+      "allocationId": "item06-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 344.007,
+      "timelineEndSec": 410.809,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Bimbo Bakeries and Flowers Foods brand ownership map.",
+      "narrativeContext": "The EP001 bread investigation discusses Bimbo Bakeries and Flowers Foods brand ownership map. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "brand ownership relationships and parent-company grouping",
+      "mustShow": [
+        "Bimbo Bakeries and Flowers Foods brand ownership map",
+        "brand ownership relationships and parent-company grouping",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Bimbo Bakeries and Flowers Foods brand ownership map is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Bimbo Bakeries and Flowers Foods brand ownership map official package label",
+            "Bimbo Bakeries and Flowers Foods brand ownership map ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Bimbo Bakeries and Flowers Foods brand ownership map grocery shelf shopping",
+            "Bimbo Bakeries and Flowers Foods brand ownership map label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Bimbo Bakeries and Flowers Foods brand ownership map official package label",
+        "Bimbo Bakeries and Flowers Foods brand ownership map ingredient list product photo",
+        "Bimbo Bakeries and Flowers Foods brand ownership map grocery shelf shopping",
+        "Bimbo Bakeries and Flowers Foods brand ownership map label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item06_historical",
+      "beatId": "item06_evidence",
+      "allocationId": "item06-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 344.007,
+      "timelineEndSec": 410.809,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Bimbo Bakeries and Flowers Foods brand ownership map.",
+      "narrativeContext": "The EP001 bread investigation discusses Bimbo Bakeries and Flowers Foods brand ownership map. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "brand ownership relationships and parent-company grouping",
+      "mustShow": [
+        "Bimbo Bakeries and Flowers Foods brand ownership map",
+        "brand ownership relationships and parent-company grouping",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Bimbo Bakeries and Flowers Foods brand ownership map is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Bimbo Bakeries and Flowers Foods brand ownership map official package label",
+            "Bimbo Bakeries and Flowers Foods brand ownership map ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Bimbo Bakeries and Flowers Foods brand ownership map grocery shelf shopping",
+            "Bimbo Bakeries and Flowers Foods brand ownership map label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Bimbo Bakeries and Flowers Foods brand ownership map official package label",
+        "Bimbo Bakeries and Flowers Foods brand ownership map ingredient list product photo",
+        "Bimbo Bakeries and Flowers Foods brand ownership map grocery shelf shopping",
+        "Bimbo Bakeries and Flowers Foods brand ownership map label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Bimbo Bakeries and Flowers Foods brand ownership map."
+    },
+    {
+      "name": "item07_owned_miss",
+      "beatId": "item07_evidence",
+      "allocationId": "item07-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 410.809,
+      "timelineEndSec": 477.61,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Pepperidge Farm Farmhouse White package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Pepperidge Farm Farmhouse White package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "heritage bakery positioning beside calcium propionate",
+      "mustShow": [
+        "Pepperidge Farm Farmhouse White package and ingredient label",
+        "heritage bakery positioning beside calcium propionate",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Pepperidge Farm Farmhouse White package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Pepperidge Farm Farmhouse White package and ingredient label official package label",
+            "Pepperidge Farm Farmhouse White package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Pepperidge Farm Farmhouse White package and ingredient label grocery shelf shopping",
+            "Pepperidge Farm Farmhouse White package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Pepperidge Farm Farmhouse White package and ingredient label official package label",
+        "Pepperidge Farm Farmhouse White package and ingredient label ingredient list product photo",
+        "Pepperidge Farm Farmhouse White package and ingredient label grocery shelf shopping",
+        "Pepperidge Farm Farmhouse White package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item07_historical",
+      "beatId": "item07_evidence",
+      "allocationId": "item07-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 410.809,
+      "timelineEndSec": 477.61,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Pepperidge Farm Farmhouse White package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Pepperidge Farm Farmhouse White package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "heritage bakery positioning beside calcium propionate",
+      "mustShow": [
+        "Pepperidge Farm Farmhouse White package and ingredient label",
+        "heritage bakery positioning beside calcium propionate",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Pepperidge Farm Farmhouse White package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Pepperidge Farm Farmhouse White package and ingredient label official package label",
+            "Pepperidge Farm Farmhouse White package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Pepperidge Farm Farmhouse White package and ingredient label grocery shelf shopping",
+            "Pepperidge Farm Farmhouse White package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Pepperidge Farm Farmhouse White package and ingredient label official package label",
+        "Pepperidge Farm Farmhouse White package and ingredient label ingredient list product photo",
+        "Pepperidge Farm Farmhouse White package and ingredient label grocery shelf shopping",
+        "Pepperidge Farm Farmhouse White package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Pepperidge Farm Farmhouse White package and ingredient label."
+    },
+    {
+      "name": "item08_owned_miss",
+      "beatId": "item08_evidence",
+      "allocationId": "item08-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 477.61,
+      "timelineEndSec": 544.412,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Oroweat Whole Wheat package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Oroweat Whole Wheat package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "whole wheat positioning beside high-fructose corn syrup",
+      "mustShow": [
+        "Oroweat Whole Wheat package and ingredient label",
+        "whole wheat positioning beside high-fructose corn syrup",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Oroweat Whole Wheat package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Oroweat Whole Wheat package and ingredient label official package label",
+            "Oroweat Whole Wheat package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Oroweat Whole Wheat package and ingredient label grocery shelf shopping",
+            "Oroweat Whole Wheat package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Oroweat Whole Wheat package and ingredient label official package label",
+        "Oroweat Whole Wheat package and ingredient label ingredient list product photo",
+        "Oroweat Whole Wheat package and ingredient label grocery shelf shopping",
+        "Oroweat Whole Wheat package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item08_historical",
+      "beatId": "item08_evidence",
+      "allocationId": "item08-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 477.61,
+      "timelineEndSec": 544.412,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Oroweat Whole Wheat package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Oroweat Whole Wheat package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "whole wheat positioning beside high-fructose corn syrup",
+      "mustShow": [
+        "Oroweat Whole Wheat package and ingredient label",
+        "whole wheat positioning beside high-fructose corn syrup",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Oroweat Whole Wheat package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Oroweat Whole Wheat package and ingredient label official package label",
+            "Oroweat Whole Wheat package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Oroweat Whole Wheat package and ingredient label grocery shelf shopping",
+            "Oroweat Whole Wheat package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Oroweat Whole Wheat package and ingredient label official package label",
+        "Oroweat Whole Wheat package and ingredient label ingredient list product photo",
+        "Oroweat Whole Wheat package and ingredient label grocery shelf shopping",
+        "Oroweat Whole Wheat package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Oroweat Whole Wheat package and ingredient label."
+    },
+    {
+      "name": "item09_owned_miss",
+      "beatId": "item09_evidence",
+      "allocationId": "item09-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 544.412,
+      "timelineEndSec": 611.213,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Dave's Killer Bread package, organic and Non-GMO seals.",
+      "narrativeContext": "The EP001 bread investigation discusses Dave's Killer Bread package, organic and Non-GMO seals. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "cleaner formulation claim versus finished-loaf testing limitation",
+      "mustShow": [
+        "Dave's Killer Bread package, organic and Non-GMO seals",
+        "cleaner formulation claim versus finished-loaf testing limitation",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Dave's Killer Bread package, organic and Non-GMO seals is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Dave's Killer Bread package, organic and Non-GMO seals official package label",
+            "Dave's Killer Bread package, organic and Non-GMO seals ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Dave's Killer Bread package, organic and Non-GMO seals grocery shelf shopping",
+            "Dave's Killer Bread package, organic and Non-GMO seals label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Dave's Killer Bread package, organic and Non-GMO seals official package label",
+        "Dave's Killer Bread package, organic and Non-GMO seals ingredient list product photo",
+        "Dave's Killer Bread package, organic and Non-GMO seals grocery shelf shopping",
+        "Dave's Killer Bread package, organic and Non-GMO seals label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item09_historical",
+      "beatId": "item09_evidence",
+      "allocationId": "item09-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 544.412,
+      "timelineEndSec": 611.213,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Dave's Killer Bread package, organic and Non-GMO seals.",
+      "narrativeContext": "The EP001 bread investigation discusses Dave's Killer Bread package, organic and Non-GMO seals. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "cleaner formulation claim versus finished-loaf testing limitation",
+      "mustShow": [
+        "Dave's Killer Bread package, organic and Non-GMO seals",
+        "cleaner formulation claim versus finished-loaf testing limitation",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Dave's Killer Bread package, organic and Non-GMO seals is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Dave's Killer Bread package, organic and Non-GMO seals official package label",
+            "Dave's Killer Bread package, organic and Non-GMO seals ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Dave's Killer Bread package, organic and Non-GMO seals grocery shelf shopping",
+            "Dave's Killer Bread package, organic and Non-GMO seals label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Dave's Killer Bread package, organic and Non-GMO seals official package label",
+        "Dave's Killer Bread package, organic and Non-GMO seals ingredient list product photo",
+        "Dave's Killer Bread package, organic and Non-GMO seals grocery shelf shopping",
+        "Dave's Killer Bread package, organic and Non-GMO seals label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Dave's Killer Bread package, organic and Non-GMO seals."
+    },
+    {
+      "name": "item10_owned_miss",
+      "beatId": "item10_evidence",
+      "allocationId": "item10-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 611.213,
+      "timelineEndSec": 678.015,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Martin's Potato Bread package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Martin's Potato Bread package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+      "mustShow": [
+        "Martin's Potato Bread package and ingredient label",
+        "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Martin's Potato Bread package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Martin's Potato Bread package and ingredient label official package label",
+            "Martin's Potato Bread package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Martin's Potato Bread package and ingredient label grocery shelf shopping",
+            "Martin's Potato Bread package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Martin's Potato Bread package and ingredient label official package label",
+        "Martin's Potato Bread package and ingredient label ingredient list product photo",
+        "Martin's Potato Bread package and ingredient label grocery shelf shopping",
+        "Martin's Potato Bread package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item10_historical",
+      "beatId": "item10_evidence",
+      "allocationId": "item10-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 611.213,
+      "timelineEndSec": 678.015,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Martin's Potato Bread package and ingredient label.",
+      "narrativeContext": "The EP001 bread investigation discusses Martin's Potato Bread package and ingredient label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+      "mustShow": [
+        "Martin's Potato Bread package and ingredient label",
+        "DATEM, sodium stearoyl lactylate, calcium propionate, monoglycerides",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Martin's Potato Bread package and ingredient label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Martin's Potato Bread package and ingredient label official package label",
+            "Martin's Potato Bread package and ingredient label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Martin's Potato Bread package and ingredient label grocery shelf shopping",
+            "Martin's Potato Bread package and ingredient label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Martin's Potato Bread package and ingredient label official package label",
+        "Martin's Potato Bread package and ingredient label ingredient list product photo",
+        "Martin's Potato Bread package and ingredient label grocery shelf shopping",
+        "Martin's Potato Bread package and ingredient label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Martin's Potato Bread package and ingredient label."
+    },
+    {
+      "name": "item11_owned_miss",
+      "beatId": "item11_evidence",
+      "allocationId": "item11-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 678.015,
+      "timelineEndSec": 744.816,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Food for Life Ezekiel bread package and residue-free certification.",
+      "narrativeContext": "The EP001 bread investigation discusses Food for Life Ezekiel bread package and residue-free certification. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "sprouted grains, no industrial additives, finished-loaf testing",
+      "mustShow": [
+        "Food for Life Ezekiel bread package and residue-free certification",
+        "sprouted grains, no industrial additives, finished-loaf testing",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Food for Life Ezekiel bread package and residue-free certification is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Food for Life Ezekiel bread package and residue-free certification official package label",
+            "Food for Life Ezekiel bread package and residue-free certification ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Food for Life Ezekiel bread package and residue-free certification grocery shelf shopping",
+            "Food for Life Ezekiel bread package and residue-free certification label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Food for Life Ezekiel bread package and residue-free certification official package label",
+        "Food for Life Ezekiel bread package and residue-free certification ingredient list product photo",
+        "Food for Life Ezekiel bread package and residue-free certification grocery shelf shopping",
+        "Food for Life Ezekiel bread package and residue-free certification label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item11_historical",
+      "beatId": "item11_evidence",
+      "allocationId": "item11-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 678.015,
+      "timelineEndSec": 744.816,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Food for Life Ezekiel bread package and residue-free certification.",
+      "narrativeContext": "The EP001 bread investigation discusses Food for Life Ezekiel bread package and residue-free certification. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "sprouted grains, no industrial additives, finished-loaf testing",
+      "mustShow": [
+        "Food for Life Ezekiel bread package and residue-free certification",
+        "sprouted grains, no industrial additives, finished-loaf testing",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Food for Life Ezekiel bread package and residue-free certification is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Food for Life Ezekiel bread package and residue-free certification official package label",
+            "Food for Life Ezekiel bread package and residue-free certification ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Food for Life Ezekiel bread package and residue-free certification grocery shelf shopping",
+            "Food for Life Ezekiel bread package and residue-free certification label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Food for Life Ezekiel bread package and residue-free certification official package label",
+        "Food for Life Ezekiel bread package and residue-free certification ingredient list product photo",
+        "Food for Life Ezekiel bread package and residue-free certification grocery shelf shopping",
+        "Food for Life Ezekiel bread package and residue-free certification label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Food for Life Ezekiel bread package and residue-free certification."
+    },
+    {
+      "name": "item12_owned_miss",
+      "beatId": "item12_evidence",
+      "allocationId": "item12-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 744.816,
+      "timelineEndSec": 811.618,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for One Degree Organics bread package and traceability QR code.",
+      "narrativeContext": "The EP001 bread investigation discusses One Degree Organics bread package and traceability QR code. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "farm-to-field traceability and independent finished-loaf testing",
+      "mustShow": [
+        "One Degree Organics bread package and traceability QR code",
+        "farm-to-field traceability and independent finished-loaf testing",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because One Degree Organics bread package and traceability QR code is a concrete claim requiring literal evidence.",
+          "queries": [
+            "One Degree Organics bread package and traceability QR code official package label",
+            "One Degree Organics bread package and traceability QR code ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "One Degree Organics bread package and traceability QR code grocery shelf shopping",
+            "One Degree Organics bread package and traceability QR code label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "One Degree Organics bread package and traceability QR code official package label",
+        "One Degree Organics bread package and traceability QR code ingredient list product photo",
+        "One Degree Organics bread package and traceability QR code grocery shelf shopping",
+        "One Degree Organics bread package and traceability QR code label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item12_historical",
+      "beatId": "item12_evidence",
+      "allocationId": "item12-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 744.816,
+      "timelineEndSec": 811.618,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for One Degree Organics bread package and traceability QR code.",
+      "narrativeContext": "The EP001 bread investigation discusses One Degree Organics bread package and traceability QR code. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "farm-to-field traceability and independent finished-loaf testing",
+      "mustShow": [
+        "One Degree Organics bread package and traceability QR code",
+        "farm-to-field traceability and independent finished-loaf testing",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because One Degree Organics bread package and traceability QR code is a concrete claim requiring literal evidence.",
+          "queries": [
+            "One Degree Organics bread package and traceability QR code official package label",
+            "One Degree Organics bread package and traceability QR code ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "One Degree Organics bread package and traceability QR code grocery shelf shopping",
+            "One Degree Organics bread package and traceability QR code label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "One Degree Organics bread package and traceability QR code official package label",
+        "One Degree Organics bread package and traceability QR code ingredient list product photo",
+        "One Degree Organics bread package and traceability QR code grocery shelf shopping",
+        "One Degree Organics bread package and traceability QR code label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting One Degree Organics bread package and traceability QR code."
+    },
+    {
+      "name": "item13_owned_miss",
+      "beatId": "item13_evidence",
+      "allocationId": "item13-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 811.618,
+      "timelineEndSec": 878.419,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Silver Hills bread package and sprouted whole wheat label.",
+      "narrativeContext": "The EP001 bread investigation discusses Silver Hills bread package and sprouted whole wheat label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "transparent sourcing and independently verified residue seal",
+      "mustShow": [
+        "Silver Hills bread package and sprouted whole wheat label",
+        "transparent sourcing and independently verified residue seal",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Silver Hills bread package and sprouted whole wheat label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Silver Hills bread package and sprouted whole wheat label official package label",
+            "Silver Hills bread package and sprouted whole wheat label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Silver Hills bread package and sprouted whole wheat label grocery shelf shopping",
+            "Silver Hills bread package and sprouted whole wheat label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Silver Hills bread package and sprouted whole wheat label official package label",
+        "Silver Hills bread package and sprouted whole wheat label ingredient list product photo",
+        "Silver Hills bread package and sprouted whole wheat label grocery shelf shopping",
+        "Silver Hills bread package and sprouted whole wheat label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 1,
+      "tier": "owned-library",
+      "outcome": "documented-miss"
+    },
+    {
+      "name": "item13_historical",
+      "beatId": "item13_evidence",
+      "allocationId": "item13-primary",
+      "lane": "visual-primary",
+      "productionClass": "sourced-b-roll",
+      "sourcingProfile": "contextual-default",
+      "timelineStartSec": 811.618,
+      "timelineEndSec": 878.419,
+      "fallbackLadder": [
+        "owned-library",
+        "historical-api"
+      ],
+      "excludedTierRationales": {
+        "open-media-api": "Use open media only after the exact historical evidence rung is independently exhausted; this initial plan keeps the first pass focused and avoids substituting generic media prematurely.",
+        "stock-api": "Use stock only after owned and historical evidence are independently exhausted; exact package proof is preferred before connective category footage.",
+        "logo-api": "A logo alone cannot prove an ingredient or testing claim and is not an adequate primary visual for this allocation.",
+        "generated-last": "Generation is reserved for a documented miss across all applicable real-media rungs and may not fabricate package text or certification evidence."
+      },
+      "intendedUse": "Concrete visual proof for Silver Hills bread package and sprouted whole wheat label.",
+      "narrativeContext": "The EP001 bread investigation discusses Silver Hills bread package and sprouted whole wheat label. The visual must communicate the spoken claim with concrete consumer evidence and remain truthful to the exact product or ownership fact named in narration.",
+      "visualIntent": "transparent sourcing and independently verified residue seal",
+      "mustShow": [
+        "Silver Hills bread package and sprouted whole wheat label",
+        "transparent sourcing and independently verified residue seal",
+        "a visible source or package detail the viewer can inspect"
+      ],
+      "mustAvoid": [
+        "generic food footage presented as the named product",
+        "unreadable or fabricated package text",
+        "a different brand, variant, or unsupported health conclusion"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Search the exact named grocery subject first because Silver Hills bread package and sprouted whole wheat label is a concrete claim requiring literal evidence.",
+          "queries": [
+            "Silver Hills bread package and sprouted whole wheat label official package label",
+            "Silver Hills bread package and sprouted whole wheat label ingredient list product photo"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search for a visible consumer or inspection action that lets the viewer understand the evidence while the narration continues.",
+          "queries": [
+            "Silver Hills bread package and sprouted whole wheat label grocery shelf shopping",
+            "Silver Hills bread package and sprouted whole wheat label label closeup inspection"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Use truthful category context only when exact evidence is exhausted, never as a counterfeit named-product match.",
+          "queries": [
+            "US packaged bread aisle label comparison",
+            "bread ingredient label inspection close view"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Silver Hills bread package and sprouted whole wheat label official package label",
+        "Silver Hills bread package and sprouted whole wheat label ingredient list product photo",
+        "Silver Hills bread package and sprouted whole wheat label grocery shelf shopping",
+        "Silver Hills bread package and sprouted whole wheat label label closeup inspection",
+        "US packaged bread aisle label comparison",
+        "bread ingredient label inspection close view"
+      ],
+      "rung": 2,
+      "tier": "historical-api",
+      "outcome": "selected",
+      "evidenceIntent": "Primary-source or authoritative visual evidence supporting Silver Hills bread package and sprouted whole wheat label."
+    }
+  ]
+}

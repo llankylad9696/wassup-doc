@@ -2,12 +2,14 @@
 
 ## Current position
 
-- Project is a clean Grocery Verdict production workspace.
+- Project is the active Grocery Verdict EP001 production workspace.
 - Episode identifier standard: `EP###`; first episode target: `EP001`.
-- Production mode: not declared.
-- Episode inputs: not staged.
+- Production mode: `claude+codex` declared for EP001.
+- Episode inputs: staged and intake-verified from the user-supplied MP3 and script.
 - Narration interface: one final user-supplied MP3 plus one final Markdown/text script.
-- No EP021 assets, selections, storyboard, render evidence, or episode state exist here.
+- No EP021 assets, selections, storyboard, or render evidence exist here.
+- EP001 AssemblyAI transcript is complete at `videos/EP001/build/transcript/audio.json`.
+- EP001 channel profile and schema-v3 media plan are authored and validated.
 - Five downloaded reference videos: quantitatively analyzed and visually reviewed.
 - Format authority: `production/FORMAT_DNA.json`.
 - Forensic evidence: `research/reference_videos/REFERENCE_VIDEO_FORENSICS.md` and
@@ -29,28 +31,28 @@
 - Grocery irrelevant-filler/cross-allocation uniqueness regression: PASS.
 - Dependency audit: PASS — HyperFrames 0.7.55 CLI verified; `adm-zip` overridden to
   patched 0.6.0; zero npm vulnerabilities.
-- Full production preflight is intentionally pending because no user-approved gate
-  baseline, production mode, MP3, or script exists yet.
+- Full production preflight: PASS — 16/16 provider routes reachable, current skills,
+  credentials, fonts, geometry, libraries, and required project files verified.
 
 ## Trust boundary
 
-The user approved the HARDCODED patch documented in
-`research/GATE_HARDENING_AUDIT.md`. The code is repaired and tested. The agent must
-commit the patch but may not run the user-only reapproval command. Until the user
-reapproves from an interactive terminal, no production mode or episode stage may run.
+The user-approved HARDCODED baseline is sealed in `build/gate_manifest.json` and bound
+to the committed Grocery preflight/stage fixes. User-only reapproval remains required
+for future HARDCODED edits.
 
 ## Exact next steps
 
-1. User runs:
-   `$env:PRODUCTION_AGENT='user'; npm.cmd run mode -- --reapprove-gates --reason "Approved Grocery Verdict hardening, EP### standardization, and reference-led format lock"`
-2. User supplies the final EP001 MP3 and script and names the production mode.
-3. Agent runs:
-   `npm.cmd run prepare:episode -- --episode EP001 --audio "<mp3>" --script "<script>"`
-4. Agent declares the selected mode, runs `npm.cmd run preflight`, and continues the
-   exact media-first pipeline autonomously to the guarded assembly handoff.
+1. Run `npm run media:library`, then independently review the owned-library inventory.
+2. Run the complete historical provider candidate batch, review current strips, and apply
+   only independently attested selections.
+3. Run `media:census`, the three storyboard revision/review stages, compile, generate, and audit.
+4. Hand the guarded assembly command to the user and verify only `build/RUN_SUMMARY.md`.
 
 ## Handoff
 
 Claude and Codex resume from this file, `AGENTS.md`, `PRODUCTION_MASTER.md`, and
 `build/STAGE_STATUS.md`. No private chat context is required. No step may be marked
 complete without real evidence and a real commit.
+
+## Live log (machine-appended)
+- [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)

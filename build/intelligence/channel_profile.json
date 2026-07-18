@@ -1,0 +1,38 @@
+{
+  "primary_niche": "consumer grocery label investigations and food-safety buying guidance",
+  "format": "evidence-led senior listicle explainer",
+  "profile_mix": {
+    "explainer": 0.35,
+    "documentary": 0.2,
+    "listicle_senior": 0.45
+  },
+  "audience": {
+    "age_range": "30-65",
+    "knowledge_level": "general consumer with moderate label literacy",
+    "region": "United States",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "medium; packaging text and evidence must remain legible"
+  },
+  "editorial": {
+    "authority_level": "high but source-transparent",
+    "evidence_burden": "high; ingredient labels, ownership records, certifications, and finished-product testing must be separated and cited",
+    "sensationalism": "restrained investigative tension; no unsupported health certainty",
+    "visual_density": "high; concrete product/package/detail changes every 2-5 seconds with proof holds for labels and documents"
+  },
+  "confidence": 0.96,
+  "evidence": [
+    {
+      "source": "scripts/EP001/script.md",
+      "finding": "The episode is a ranked ten-brand bread investigation followed by three recommendations, with repeated ingredient-label, ownership, certification, and testing claims."
+    },
+    {
+      "source": "production/FORMAT_DNA.json",
+      "finding": "Reference-led pacing requires a fast listicle hook, evidence-oriented product closeups, burned captions, proof holds, and frequent media changes."
+    },
+    {
+      "source": "research/reference_videos/REFERENCE_VIDEO_FORENSICS.md",
+      "finding": "Downloaded competitor references establish the visual rhythm, lower-third treatment, transition restraint, and proof-first editorial language."
+    }
+  ]
+}
