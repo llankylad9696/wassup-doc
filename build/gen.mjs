@@ -23,11 +23,29 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   process.exit(2);
 }
 const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
-const STORYBOARD_ITEMS = new Map(
-  STORYBOARD_BEATS
-    .filter(b => /^item\d+_/.test(b.id || ""))
-    .map(b => [Number((b.id.match(/^item(\d+)_/) || [])[1]), b])
-);
+// FLAT-BEAT-PER-ALLOCATION MODEL (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S22
+// beat-consumption mismatch"). The current S12-S21 pipeline (media_census.mjs, storyboard_cycle.mjs,
+// storyboard.mjs) natively produces ONE beat per census allocation — an item's narration window is
+// therefore MANY top-level beats (item01_shot001, item01_shot002, ...), each with its own top-level
+// `media`, never `segments[]`. STORYBOARD_ITEMS used to be a Map<number, singleBeat> (last-wins on
+// key collision) written for an older one-beat-per-item-with-internal-segments convention; on the
+// current model that silently discarded every beat but the last for each item. It is now
+// Map<number, beat[]> — every beat for that item number, in chronological (already-locked) order —
+// and buildStoryboardSchedule/buildBrollChain below consume the whole array, each beat contributing
+// its own real, already-reviewed timelineStartSec/timelineEndSec rather than a synthesized
+// equal-division schedule.
+// "safeNN_" beats (this channel's independently-tested recommendation picks) are the same
+// ranked-item shape as "itemNN_" beats, just a second, later-in-episode ranked list -- offset
+// their number by 100 (safe01->101) so they occupy their own ITEMS `n` range with no collision.
+const STORYBOARD_ITEMS = new Map();
+for (const b of STORYBOARD_BEATS) {
+  const m = /^item(\d+)_/.exec(b.id || "") || /^safe(\d+)_/.exec(b.id || "");
+  if (!m) continue;
+  const n = /^item/.test(b.id) ? Number(m[1]) : 100 + Number(m[1]);
+  if (!STORYBOARD_ITEMS.has(n)) STORYBOARD_ITEMS.set(n, []);
+  STORYBOARD_ITEMS.get(n).push(b);
+}
+for (const beats of STORYBOARD_ITEMS.values()) beats.sort((a, b) => a.timelineStartSec - b.timelineStartSec);
 // B-roll windows must never exceed the source clip (frozen last frame + orphaned tint over
 // the TH — Webber Ep005 lesson). Probe the clip and clamp at generation time.
 import { execFileSync } from "node:child_process";
@@ -444,28 +462,39 @@ export function buildChapter(ch){
     // retired introseg path converted storyboard notes into a sequence of cards;
     // an opening must show its actual evidence, map, source capture, chart, image,
     // or footage — never merely announce "cold open" or describe the planned shot.
-    const hookBeats = STORYBOARD_BEATS.filter(b => /^(hook_|subscribe_ask)/.test(b.id || ""));
-    const hookVisuals = hookBeats.flatMap(b => (b.segments || []).map((s, i) => ({ beat:b, segment:s, index:`${hookBeats.indexOf(b)+1}.${i+1}` })));
-    const hookEnd = rel(107.6);
-    if (hookVisuals.length < Math.ceil((hookEnd - rel(60.8)) / 10))
-      throw new Error(`hook storyboard supplies ${hookVisuals.length} visuals for ${(hookEnd-rel(60.8)).toFixed(1)}s; add distinct concrete assets rather than metadata cards`);
-    let hookCursor = rel(60.8);
-    const hookDur = Q((hookEnd - hookCursor) / hookVisuals.length);
-    for(const [i, v] of hookVisuals.entries()){
-      const media = v.segment.media || {};
-      if (!media.file) throw new Error(`hook storyboard ${v.beat.id} segment ${i} has no media.file — metadata cannot be rendered as a card`);
+    // FLAT-BEAT-PER-ALLOCATION HOOK SCHEDULE (2026-07-19 — see STORYBOARD_ITEMS comment and
+    // PIPELINE_STATE.md "S22 beat-consumption mismatch"). The old path read ONLY beat.segments[]
+    // (a one-beat-with-internal-segments convention this pipeline no longer produces) and divided
+    // a hardcoded [60.8s,107.6s] window equally among whatever it found. Every hook_*/
+    // subscribe_ask beat already carries its own real, independently-reviewed
+    // timelineStartSec/timelineEndSec spanning the FULL hook (0s through its own natural end) —
+    // render each at its own real time instead.
+    const hookBeats = STORYBOARD_BEATS.filter(b => /^(hook_|subscribe_ask)/.test(b.id || "")).sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+    if (!hookBeats.length) throw new Error("hook storyboard supplies no hook_*/subscribe_ask beats — add distinct concrete assets rather than metadata cards");
+    const hookVisualFiles = hookBeats.map(b => b.media?.file).filter(Boolean).map(f => String(f).replaceAll("\\", "/"));
+    const repeatedHookVisuals = hookVisualFiles.filter((file, index) => hookVisualFiles.indexOf(file) !== index);
+    if (repeatedHookVisuals.length) throw new Error(`hook storyboard repeats exact visual file(s): ${[...new Set(repeatedHookVisuals)].join(", ")}`);
+    for (const [i, b] of hookBeats.entries()) {
+      const media = b.media || {};
+      const hookCursor = rel(Number(b.timelineStartSec));
+      const hookDur = Q(Number(b.timelineEndSec) - Number(b.timelineStartSec));
+      if (hookDur < 0.3) continue;
+      const id = `hookmedia_${i}`;
+      if (media.sourceType === "designed-scene") {
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor:hookCursor, dur:hookDur});
+        continue;
+      }
+      if (!media.file) throw new Error(`hook storyboard beat ${b.id} has no media.file and is not a designed-scene beat — metadata cannot be rendered as a card`);
       const asset = media.file.replaceAll("\\\\", "/");
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
-        throw new Error(`hook storyboard ${v.beat.id} segment ${i} asset is missing or unsafe: ${media.file}`);
-      const id=`hookmedia_${i}`;
+        throw new Error(`hook storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
-      if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(v.beat.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
-      else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(v.beat.id)}" data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
+      if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+      else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
       tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${hookCursor.toFixed(4)});`);
       tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(hookCursor+hookDur-.32).toFixed(4)});`);
       tlines.push(`tl.set('#${id}',{opacity:0},${Q(hookCursor+hookDur).toFixed(4)});`);
       if (!isVideo && media.motionTreatment === "animated-graphic") tlines.push(`tl.fromTo('#${id}',{scale:.96},{scale:1.03,ease:'none',duration:${hookDur.toFixed(4)}},${hookCursor.toFixed(4)});`);
-      hookCursor=Q(hookCursor+hookDur);
     }
     // title card (full-frame)
     {const s=SPECIAL.title; const h=host("title", rel(s.start), s.end ? Q(s.end-s.start) : 5.6, {l:0,t:0,w:1920,h:1080}, `
@@ -633,13 +662,13 @@ export function buildChapter(ch){
   // Cycling a short pool to fill VO is visible repetition, not coverage; cards and the host own
   // the remaining time until the next distinct, relevant insert.
   function buildBrollChain(it, winStart, winDur){
-    const beat = STORYBOARD_ITEMS.get(it.n);
+    const itemBeats = STORYBOARD_ITEMS.get(it.n) || [];
     const stockPool = Array.isArray(it.stock) ? it.stock : [it.stock];
-    const lockedStock = [
+    const lockedStock = itemBeats.flatMap(beat => [
       ...(beat?.media?.source === "stock" && beat.media.file ? [beat.media.file] : []),
       ...((beat?.segments || []).filter(s => s.media?.source === "stock").map(s => s.media.file)),
       ...((beat?.media?.extraFiles || []).filter(m => m.source === "stock").map(m => m.file))
-    ].map(file => file.replaceAll("\\", "/").replace(/^assets\/stock\//, ""));
+    ]).map(file => file.replaceAll("\\", "/").replace(/^assets\/stock\//, ""));
     // 2026-07-18 hardcoded, no-escape-hatch rule: buildStoryboardSchedule (the OTHER item-visual
     // renderer, drawing on beat.media + beat.segments + beat.media.extraFiles regardless of
     // `source`) and this function are two INDEPENDENT layers that can each paint a clip onto
@@ -650,11 +679,11 @@ export function buildChapter(ch){
     // contain a file the locked storyboard already displays for this item, full stop. No flag
     // bypasses this -- if a clip belongs in the storyboard's authored sequence, it does not also
     // belong in the b-roll pool, and vice versa.
-    const storyboardDisplayedFiles = new Set([
+    const storyboardDisplayedFiles = new Set(itemBeats.flatMap(beat => [
       ...(beat?.media?.file ? [beat.media.file] : []),
       ...((beat?.segments || []).map(s => s.media?.file).filter(Boolean)),
       ...((beat?.media?.extraFiles || []).map(m => m.file).filter(Boolean)),
-    ].map(file => String(file).replaceAll("\\", "/").replace(/^assets\/stock\//, "")));
+    ]).map(file => String(file).replaceAll("\\", "/").replace(/^assets\/stock\//, "")));
     const stockPoolOverlap = stockPool.filter(Boolean).map(f => String(f).replaceAll("\\", "/").replace(/^assets\/stock\//, "")).filter(f => storyboardDisplayedFiles.has(f));
     if (stockPoolOverlap.length) throw new Error(`item ${it.n}: data.mjs it.stock duplicates file(s) already rendered by the locked storyboard sequence: ${[...new Set(stockPoolOverlap)].join(", ")} -- a clip belongs in the storyboard sequence OR the b-roll pool, never both`);
     // Video clips belong to the literal b-roll lane; stills are emitted by
@@ -787,58 +816,71 @@ export function buildChapter(ch){
     tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
   }
 
+  // Native card for a designed-scene beat (media.sourceType === "designed-scene", no file by
+  // design — see storyboard.mjs's DESIGNED-SCENE EXEMPTION). This is the "Branded takeover" /
+  // "Evidence" scene family from production/DESIGN.md for a beat with no genuine sourced
+  // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
+  // real, attested reason, exactly like every other beat's media.rationale.
+  function emitDesignedCard({id, beatId, cue, rationale, cursor, dur}){
+    const stageId = `${id}_stage`;
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
+      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;align-items:center;justify-content:center;padding:160px;">
+        <div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>
+      </div>
+    </div>`);
+    tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);
+    tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+    tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+    sfx(tlines, cursor, "whoosh-short");
+  }
+
+  // FLAT-BEAT-PER-ALLOCATION SCHEDULE (2026-07-19, replaces the old single-beat/segments[]
+  // equal-division model — see STORYBOARD_ITEMS comment above and PIPELINE_STATE.md "S22
+  // beat-consumption mismatch"). Every beat this item owns already carries its own exact,
+  // independently-reviewed timelineStartSec/timelineEndSec from the locked census/storyboard;
+  // this renders each at ITS OWN real time instead of synthesizing an equal-division schedule
+  // that discards that timing. `phaseStart`/`phaseDur` (chapter-relative-eligible absolute
+  // window) are used only to CLIP beats to the window buildBrollChain/itemTakeover left open —
+  // any beat portion inside the branded takeover's own phase-A hold is correctly not re-drawn
+  // (the takeover card owns that time), matching DESIGN.md's ranked-card-then-evidence grammar.
   function buildStoryboardSchedule(it, phaseStart, phaseDur){
-    const beat = STORYBOARD_ITEMS.get(it.n);
-    if (!beat) throw new Error(`locked storyboard has no item beat for #${it.n}`);
-    const segs = beat.segments || [];
-    const visuals = [
-      ...(beat.media?.file ? [{media:beat.media}] : []),
-      ...segs,
-      ...((beat.media?.extraFiles || []).map(media => ({media, cue:"authored variant"})))
-    ].filter(s => s.media?.source !== "stock");
-    if (!visuals.length) throw new Error(`locked storyboard item beat ${beat.id} has no non-stock visual assets for its release window`);
-    if (!Number.isFinite(phaseDur) || phaseDur < 1.2) throw new Error(`locked storyboard item beat ${beat.id} has only ${phaseDur}s available for its declared visual sequence`);
-    const visualFiles = visuals.flatMap(s => {
-      const m = s.media || {};
-      return [m.file, ...(m.collageFiles || []).map(x => x.file), m.foregroundFile]
-        .filter(Boolean).map(x => String(x).replaceAll("\\", "/"));
+    const itemBeats = (STORYBOARD_ITEMS.get(it.n) || []).filter(b => b.media?.source !== "stock");
+    if (!itemBeats.length) throw new Error(`locked storyboard has no non-stock item beats for #${it.n}`);
+    const windowStart = phaseStart, windowEnd = phaseStart + phaseDur;
+    const visualFiles = itemBeats.flatMap(b => {
+      const m = b.media || {};
+      return [m.file, ...(m.collageFiles || []).map(x => x.file), m.foregroundFile].filter(Boolean).map(x => String(x).replaceAll("\\", "/"));
     });
     const repeatedVisuals = visualFiles.filter((file, index) => visualFiles.indexOf(file) !== index);
-    if (repeatedVisuals.length) throw new Error(`locked storyboard ${beat.id} repeats exact visual file(s): ${[...new Set(repeatedVisuals)].join(", ")}`);
-    const maxHold = 8;
-    // A finite storyboard asset sequence does not need to cover the entire item
-    // window. Once each declared visual has had its deliberate hold, the governed
-    // TH layer is allowed to return for the remainder. This preserves the TH ceiling
-    // and avoids both looping footage and invented explanation cards.
-    if (visuals.length < 1) throw new Error(`locked storyboard item beat ${beat.id} has no non-stock visual assets`);
-    const panelDur = Q(Math.min(maxHold, phaseDur / visuals.length));
-    // host() takes chapter-relative time.  phaseStart is deliberately absolute
-    // because it is shared with buildBrollChain; convert only at the boundary.
-    const totalVisualDur = Q(panelDur * visuals.length);
-    // Place the finite, item-specific visual sequence around the semantic
-    // checkpoint instead of front-loading it and leaving the midpoint on an
-    // unrelated shared plate or bare talking head.
-    let cursor = rel(phaseStart + Math.max(0, (phaseDur - totalVisualDur) / 2));
-    for(let i=0; i<visuals.length; i++){
-      const media = visuals[i].media || {};
-      if (!media.file) throw new Error(`locked storyboard ${beat.id} segment ${i} has no media.file — unresolved query cannot be rendered`);
+    if (repeatedVisuals.length) throw new Error(`locked storyboard item #${it.n} repeats exact visual file(s): ${[...new Set(repeatedVisuals)].join(", ")}`);
+    for (const [i, b] of itemBeats.entries()) {
+      const media = b.media || {};
+      const beatStart = Math.max(Number(b.timelineStartSec), windowStart);
+      const beatEnd = Math.min(Number(b.timelineEndSec), windowEnd);
+      const dur = Q(beatEnd - beatStart);
+      if (dur < 0.5) continue; // beat falls entirely inside the branded takeover's own phase-A hold
+      const cursor = rel(beatStart);
+      const id = `sbmedia${it.n}_${i}`;
+      if (media.sourceType === "designed-scene") {
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
+        continue;
+      }
+      if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat — unresolved query cannot be rendered`);
       const asset = media.file.replaceAll("\\\\", "/");
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
-        throw new Error(`locked storyboard ${beat.id} segment ${i} asset is missing or unsafe: ${media.file}`);
-      const id = `sbmedia${it.n}_${i}`;
+        throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
       if (isVideo) {
         const sourceDuration = mediaDur(asset);
-        if (sourceDuration == null) throw new Error(`locked storyboard ${beat.id} video cannot be probed: ${asset}`);
-        if (panelDur > sourceDuration - 0.2) throw new Error(`locked storyboard ${beat.id} requests ${panelDur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s; replace it or shorten the authored hold`);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(beat.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${panelDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+        if (sourceDuration == null) throw new Error(`locked storyboard beat ${b.id} video cannot be probed: ${asset}`);
+        if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
-        tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+panelDur-.32).toFixed(4)});`);
-        tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+panelDur).toFixed(4)});`);
+        tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+        tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
       } else {
-        emitStillShowcase({id, beatId:beat.id, media, asset, cursor, dur:panelDur, track:2});
+        emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
-      cursor = Q(cursor + panelDur);
     }
   }
 
