@@ -168,18 +168,20 @@ const ITEMS_SPAN = {
 const HEAD = `
 <meta charset="utf-8" />
 <style>
-@font-face{font-family:'Fraunces';src:url('fonts/Fraunces-600.ttf') format('truetype');font-weight:600;font-display:block;}
-@font-face{font-family:'Fraunces';src:url('fonts/Fraunces-900.ttf') format('truetype');font-weight:900;font-display:block;}
+@font-face{font-family:'Space Grotesk';src:url('fonts/SpaceGrotesk-Variable.woff2') format('woff2');font-weight:300 700;font-display:block;}
 @font-face{font-family:'DM Sans';src:url('fonts/DMSans.woff2') format('woff2');font-weight:400 700;font-display:block;}
 @font-face{font-family:'Space Mono';src:url('fonts/SpaceMono-700.ttf') format('truetype');font-weight:700;font-display:block;}
 :root{
-  --cream:#F4F0E8; --cream2:#EDE8DC; --butter:#F4C56C; --red:#C8332E; --terra:#C8402A;
-  --brown:#2C1810; --brownmid:#6B5B45; --green:#2D5A3C; --white:#FFFFFF;
+  /* Grocery Verdict brand tokens (production/BRAND_SYSTEM.md, frame.md) — variable NAMES kept
+     from the pre-2026-07-19 Quiet-Pantry-derived scaffold so every var(--x) usage below did not
+     need a rename, but every VALUE is now this channel's own token. See frame.md provenance note. */
+  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#E5484D; --terra:#E5484D;
+  --brown:#0E1626; --brownmid:#AAB4C3; --green:#30A46C; --white:#FFFFFF;
   --glass:rgb(255,255,255);
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 html,body{width:100%;height:100%;overflow:hidden;background:#000;
-  font-family:'DM Sans','Fraunces',ui-sans-serif,system-ui,sans-serif;}
+  font-family:'DM Sans','Space Grotesk',ui-sans-serif,system-ui,sans-serif;}
 #stage{position:relative;width:100%;height:100%;overflow:hidden;}
 .video-wrapper{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;}
 .video-wrapper video{width:100%;height:100%;object-fit:cover;filter:brightness(.62);}
@@ -217,7 +219,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 .numc{position:absolute;left:60px;top:80px;}
 .numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--green);}
-.numc .big{font-family:'Fraunces';font-weight:900;font-size:200px;line-height:0.9;color:var(--terra);
+.numc .big{font-family:'Space Grotesk';font-weight:900;font-size:200px;line-height:0.9;color:var(--terra);
   font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(200,64,42,0.25);}
 .numc .rule{height:7px;width:260px;background:var(--terra);border-radius:4px;margin-top:6px;transform-origin:left center;transform:scaleX(0);}
 
@@ -234,9 +236,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .phero .plate{position:absolute;left:-60px;top:490px;width:540px;background:var(--glass);
   border-left:6px solid var(--terra);border-radius:0 14px 14px 0;padding:20px 30px;
   box-shadow:0 14px 36px rgba(44,24,16,0.18);}
-.phero .pname{font-family:'Fraunces';font-weight:600;font-size:52px;color:var(--brown);line-height:1.02;}
+.phero .pname{font-family:'Space Grotesk';font-weight:600;font-size:52px;color:var(--brown);line-height:1.02;}
 .phero .psub{font-family:'DM Sans';font-weight:400;font-size:26px;color:var(--brownmid);margin-top:6px;}
-.phero .pno{position:absolute;right:24px;top:6px;font-family:'Fraunces';font-weight:900;
+.phero .pno{position:absolute;right:24px;top:6px;font-family:'Space Grotesk';font-weight:900;
   font-size:100px;color:rgba(200,64,42,0.12);line-height:1;}
 .phero.noimg .plate{top:300px;}
 .phero.noimg .img,.phero.noimg .shadow{display:none;}
@@ -258,7 +260,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 /* stat callout — left side, below product image area */
 .statc{position:absolute;left:60px;top:500px;width:480px;background:rgba(244,197,108,0.96);
   border:2px solid var(--terra);border-radius:18px;padding:36px 40px;box-shadow:0 16px 40px rgba(44,24,16,0.22);}
-.statc .num{font-family:'Fraunces';font-weight:900;font-size:120px;line-height:0.9;color:var(--brown);font-variant-numeric:tabular-nums;}
+.statc .num{font-family:'Space Grotesk';font-weight:900;font-size:120px;line-height:0.9;color:var(--brown);font-variant-numeric:tabular-nums;}
 .statc .num .pre,.statc .num .suf{font-size:60px;vertical-align:top;}
 .statc .lbl{font-family:'DM Sans';font-weight:500;font-size:28px;color:var(--brown);margin-top:10px;}
 
@@ -269,14 +271,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .title-strip{position:absolute;left:0;top:0;width:1920px;height:16px;background:var(--red);transform-origin:left;}
 .title-wrap{padding:0 200px;}
 .title-kick{font-family:'Space Mono';font-weight:700;font-size:28px;letter-spacing:8px;color:var(--terra);margin-bottom:24px;}
-.title-h{font-family:'Fraunces';font-weight:900;font-size:150px;line-height:0.98;color:var(--brown);letter-spacing:-0.02em;}
+.title-h{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.98;color:var(--brown);letter-spacing:-0.02em;}
 .title-h .em{color:var(--terra);}
 .title-sub{font-family:'DM Sans';font-weight:400;font-size:40px;color:var(--brownmid);margin-top:36px;}
 
 .sec-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}
 .sec-wrap{padding:0 180px;}
 .sec-kick{font-family:'Space Mono';font-weight:700;font-size:26px;letter-spacing:7px;color:var(--green);}
-.sec-h{font-family:'Fraunces';font-weight:600;font-size:110px;color:var(--brown);margin-top:18px;}
+.sec-h{font-family:'Space Grotesk';font-weight:600;font-size:110px;color:var(--brown);margin-top:18px;}
 .sec-rule{height:10px;width:280px;background:var(--terra);border-radius:5px;margin-top:26px;transform-origin:left center;transform:scaleX(0);}
 .sec-chips{display:flex;flex-direction:column;gap:22px;margin-top:48px;}
 .sec-chip{font-family:'DM Sans';font-weight:500;font-size:44px;color:var(--brown);display:flex;align-items:center;gap:26px;}
@@ -286,9 +288,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .poll-bg{background:var(--cream);}
 .poll-wrap{padding:0 180px;text-align:center;align-items:center;}
 .poll-kick{font-family:'Space Mono';font-weight:700;font-size:26px;letter-spacing:7px;color:var(--terra);}
-.poll-q{font-family:'Fraunces';font-weight:600;font-size:88px;color:var(--brown);margin-top:20px;line-height:1.05;}
+.poll-q{font-family:'Space Grotesk';font-weight:600;font-size:88px;color:var(--brown);margin-top:20px;line-height:1.05;}
 .poll-opts{display:flex;justify-content:center;gap:40px;margin-top:60px;}
-.poll-opt{font-family:'Fraunces';font-weight:600;font-size:56px;color:var(--terra);
+.poll-opt{font-family:'Space Grotesk';font-weight:600;font-size:56px;color:var(--terra);
   background:var(--white);border:3px solid var(--terra);border-radius:20px;padding:30px 60px;
   box-shadow:0 16px 40px rgba(44,24,16,0.14);}
 .poll-foot{font-family:'DM Sans';font-weight:400;font-size:34px;color:var(--brownmid);margin-top:54px;}
@@ -297,11 +299,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .recap-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}
 .sec-wash{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
 .recap-wrap{padding:70px 140px;justify-content:flex-start;}
-.recap-title{font-family:'Fraunces';font-weight:900;font-size:84px;color:var(--brown);margin-bottom:30px;}
+.recap-title{font-family:'Space Grotesk';font-weight:900;font-size:84px;color:var(--brown);margin-bottom:30px;}
 .recap-title em{color:var(--terra);}
 .recap-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 70px;}
 .recap-item{display:flex;align-items:center;gap:22px;font-family:'DM Sans';font-weight:600;font-size:40px;color:var(--brown);}
-.recap-item .rn{font-family:'Fraunces';font-weight:900;font-size:48px;color:var(--terra);width:64px;text-align:right;}
+.recap-item .rn{font-family:'Space Grotesk';font-weight:900;font-size:48px;color:var(--terra);width:64px;text-align:right;}
 .recap-item .rt{width:64px;height:64px;border-radius:12px;background:var(--cream2) center/contain no-repeat;border:2px solid rgba(200,64,42,0.3);flex:0 0 auto;}
 
 /* disclaimer */
@@ -312,23 +314,23 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 /* outro */
 .outro-bg{background:var(--brown);}
 .outro-wrap{text-align:center;align-items:center;padding:0 200px;}
-.outro-line{font-family:'Fraunces';font-weight:600;font-size:96px;color:var(--cream);}
+.outro-line{font-family:'Space Grotesk';font-weight:600;font-size:96px;color:var(--cream);}
 .outro-mark{font-family:'DM Sans';font-weight:600;font-size:34px;letter-spacing:14px;color:var(--butter);margin-top:40px;}
 .outro-rule{height:4px;width:300px;background:var(--terra);margin:30px auto 0;transform-origin:left center;transform:scaleX(0);}
 
 /* promises — bottom-left, below shoulders */
 .prom{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
   border-radius:18px;padding:30px 38px;border-left:7px solid var(--butter);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
-.prom .h{font-family:'Fraunces';font-weight:600;font-size:42px;color:var(--brown);}
+.prom .h{font-family:'Space Grotesk';font-weight:600;font-size:42px;color:var(--brown);}
 .prom .row{display:flex;align-items:center;gap:18px;margin-top:18px;font-family:'DM Sans';font-weight:500;font-size:28px;color:var(--brown);}
-.prom .row .k{font-family:'Fraunces';font-weight:900;font-size:46px;color:var(--terra);min-width:110px;flex:0 0 auto;}
+.prom .row .k{font-family:'Space Grotesk';font-weight:900;font-size:46px;color:var(--terra);min-width:110px;flex:0 0 auto;}
 .prom .foot{font-family:'DM Sans';font-weight:600;font-size:24px;color:var(--green);margin-top:20px;letter-spacing:1px;}
 
 /* hook stat — bottom-left, below shoulders */
 .hook{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
   border-radius:18px;padding:34px 44px;border-left:7px solid var(--green);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
 .hook .badge{font-family:'DM Sans';font-weight:600;font-size:22px;letter-spacing:4px;color:var(--green);}
-.hook .line{font-family:'Fraunces';font-weight:600;font-size:38px;color:var(--brown);margin-top:12px;line-height:1.1;}
+.hook .line{font-family:'Space Grotesk';font-weight:600;font-size:38px;color:var(--brown);margin-top:12px;line-height:1.1;}
 .hook .note{font-family:'DM Sans';font-weight:400;font-size:26px;color:var(--brownmid);margin-top:14px;}
 /* Intro card hosts use their real visible panel bounds so pixel QA samples the panel,
    not the underlying full-frame footage. */
@@ -351,7 +353,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 /* full-frame stat takeover (fullStat items) — host hidden, dark bg, massive number */
 .statc-full{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--brown);text-align:center;padding:0 140px;}
-.statc-full .num{font-family:'Fraunces';font-weight:900;font-size:280px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
+.statc-full .num{font-family:'Space Grotesk';font-weight:900;font-size:280px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
 .statc-full .num .pre{font-size:140px;vertical-align:top;color:var(--butter);}
 .statc-full .num .suf{font-size:120px;vertical-align:top;color:var(--terra);}
 .statc-full .lbl{font-family:'DM Sans';font-weight:500;font-size:40px;color:var(--cream);margin-top:32px;max-width:1200px;line-height:1.3;}
@@ -361,14 +363,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
    item's own B-roll (its own <video> host sits directly behind, see tkobr in gen.mjs). */
 .itemtko{position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.82) 100%);}
 .itemtko .tko-wash{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 45%,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.92) 75%);}
-.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Fraunces';font-weight:900;font-size:64px;color:var(--butter);text-shadow:0 4px 20px rgba(0,0,0,0.4);}
+.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Space Grotesk';font-weight:900;font-size:64px;color:var(--butter);text-shadow:0 4px 20px rgba(0,0,0,0.4);}
 .itemtko .tko-img{position:absolute;right:120px;top:140px;width:640px;height:640px;background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 30px 50px rgba(0,0,0,0.5));}
 .itemtko .tko-name{position:absolute;left:70px;top:200px;max-width:900px;}
 .itemtko .tko-logo{height:64px;max-width:220px;object-fit:contain;display:block;margin-bottom:14px;background:var(--cream);border-radius:10px;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,0.35);}
-.itemtko .tko-title{font-family:'Fraunces';font-weight:900;font-size:76px;color:var(--cream);line-height:1.02;}
+.itemtko .tko-title{font-family:'Space Grotesk';font-weight:900;font-size:76px;color:var(--cream);line-height:1.02;}
 .itemtko .tko-sub{font-family:'DM Sans';font-weight:500;font-size:32px;color:var(--butter);margin-top:16px;}
 .itemtko .tko-stat{position:absolute;left:70px;bottom:200px;max-width:900px;}
-.itemtko .tko-stat .num{font-family:'Fraunces';font-weight:900;font-size:150px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
+.itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
 .itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
 .itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
 .itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
@@ -470,7 +472,7 @@ export function buildChapter(ch){
       <div class="card" data-card-id="title"><div class="title-bg full clipwipe" data-el="bg"></div>
       <div class="title-strip" data-el="strip"></div>
       <div class="full"><div class="title-wrap">
-        <div class="title-kick" data-el="kick">THE QUIET PANTRY</div>
+        <div class="title-kick" data-el="kick">GROCERY VERDICT</div>
         <div class="title-h"><span data-el="h1">${esc(s.title)}</span><br><span class="em" data-el="h2">${esc(s.title2)}</span></div>
         <div class="title-sub" data-el="sub">${esc(s.sub)}</div>
       </div></div></div>`,1);
@@ -953,7 +955,7 @@ export function buildChapter(ch){
     const chipDur = Q(Math.max(0, stockWindow - 0.55));
     if(chipDur > 2){
       const chipId = `chip${it.n}`;
-      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:40px;top:36px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Fraunces';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:40px;top:36px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
       tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
