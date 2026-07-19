@@ -276,6 +276,32 @@ git diff -- build/config/storyboard_intelligence.json
 npm run mode -- --reapprove-gates --reason "recalibrate storyboard pattern-fatigue ceilings for treated-still-first doctrine, see PIPELINE_STATE.md"
 ```
 
+## 2026-07-19 S20 revision cycle in progress — second reapproval needed (Claude)
+
+First reapproval (storyboard_intelligence.json thresholds) succeeded. Ran the real 3-revision
+cycle for EP001 using `build/tools/author_storyboard_draft.mjs`: revision 1 (initial draft) ->
+review 1 FAIL (hero-moment clustering, motion-treatment monotony) -> revision 2 (fixes both) ->
+review 2 FAIL (4 stills with off-center subjects should use pan-settle, not the rotation default)
+-> revision 3 (fixes it) -> review 3 PASS clean -> `storyboard:cycle -- --lock` succeeded.
+
+`npm run storyboard -- lock` then failed on a check `storyboard:cycle`'s own lock doesn't run:
+`audit_sequence.mjs` (invoked only by `storyboard.mjs lock`, not tested until this step). Found
+the SAME class of stale-threshold bug fixed earlier, in a second, independent location:
+`audit_sequence.mjs` hardcoded "4+ consecutive stills" as a bare literal, completely disconnected
+from `storyboard_intelligence.json`'s `sameVisualTypeConsecutiveMax` (already raised 3->6 with
+your first reapproval) -- the same rule enforced twice by two different numbers in two different
+files. Fixed: `audit_sequence.mjs` now reads the same config value `storyboard.mjs` already uses,
+so this can't drift apart again. Also fixed 3 genuine `sequenceContinuity.reason` gaps (adjacent
+beats sharing a "supermarket" location keyword needed a real justification for staying in that
+setting -- added, referencing the actual continuous brand-ownership narration).
+
+Revision 3 / review 3 were replaced in place with the corrected content (not appended as a new
+revision 4) since nothing external depended on the old revision-3 hash yet within this session.
+
+**Second `--reapprove-gates` needed** (same one-time action, this time for `audit_sequence.mjs`):
+after this, resume with: rebuild `review_3_input.json` against the new revision-3 hash, submit it,
+`storyboard:cycle -- --lock`, `storyboard -- lock`, `storyboard:compile`.
+
 **After that, the next steps are** (no further architecture blockers expected):
 1. `node build/tools/author_storyboard_draft.mjs --out build/storyboard/draft_storyboard.json`
    (already run once this session; re-run if census/plan/manifest change).
