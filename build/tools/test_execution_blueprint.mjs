@@ -71,9 +71,8 @@ const providers = read("build/tools/lib/provider_clients.mjs");
 if (!providers.includes("word-coordinates-service") || !providers.includes("alto[_-]?xml")) {
   fail.push("Library of Congress adapter does not reject ALTO word-coordinate pseudo-images");
 }
-const mediaReview = read("build/tools/verify_media_review.mjs");
 for (const token of ["candidate.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
-  if (!mediaReview.includes(token)) fail.push(`media review gate lacks ${token}`);
+  if (!fetcher.includes(token)) fail.push(`media apply producer lacks ${token}`);
 }
 for (const reusable of [
   ["CONTINUE_HERE.md", continueHere],

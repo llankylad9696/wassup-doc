@@ -529,6 +529,13 @@ async function applySelections() {
     const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
     const errors = validateSelection(selection, selected, record.candidates, record);
+    if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
+    if (selected.relevanceWarning && String(selection.relevanceOverride || "").trim().length < 40) errors.push("relevance-warning candidate cannot be selected without a 40+ character visible-content relevanceOverride proving the exact requested subject");
+    if (selected.mediaType === "video") {
+      const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+      const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
+      if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) errors.push(`reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);
+    }
     if (errors.length) { error(`FAIL ${item.name}: ${errors.join("; ")}`); failures++; continue; }
     const rawExt = extnameOf(selected.downloadUrl).toLowerCase().slice(0,8);
     const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
