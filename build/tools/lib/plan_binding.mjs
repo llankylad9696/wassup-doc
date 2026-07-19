@@ -75,10 +75,17 @@ function findRoot(startDir) {
   return process.cwd();
 }
 
-// Walks build/plan_supersessions.json for an entry proving record.planSha256 belonged to a plan
-// version later superseded (possibly transitively, through more than one correction) by a
-// content-preserving timing fix that reaches the CURRENT plan on disk. Every hop is independently
-// re-verified from the committed snapshot bytes -- never trusted from the ledger's own fields.
+// Looks up build/plan_supersessions.json for an entry proving record.planSha256 belonged to a
+// plan version whose committed snapshot has the SAME sourcing-relevant content as the plan
+// CURRENTLY on disk. This is deliberately a direct content-hash comparison (snapshot vs current
+// file), not a hash-chain walk: planContentHash is invariant to any number of further timing-only
+// edits, so ONE ledger entry (the plan's true original, pre-any-correction snapshot) legitimately
+// covers every subsequent timing-only correction forever, not just the one that motivated it.
+// (An earlier version of this function required a fresh ledger entry per edit via exact-hash
+// chain-walking -- wrong, since it re-introduced the exact wasteful-re-source problem this
+// mechanism exists to avoid the moment a SECOND timing fix was needed. Fixed same day.)
+// Nothing here trusts the ledger's own claim that content didn't change -- planContentHash is
+// independently recomputed from the snapshot and the live plan and compared, every time.
 function supersessionCovers(record, planPath, root) {
   const ledgerPath = path.join(root, LEDGER_REL);
   if (!fs.existsSync(ledgerPath)) return false;
@@ -86,20 +93,11 @@ function supersessionCovers(record, planPath, root) {
   try { ledger = JSON.parse(fs.readFileSync(ledgerPath, "utf8")); } catch { return false; }
   if (!Array.isArray(ledger)) return false;
 
-  const currentContentHash = planContentHashFile(planPath);
-  let targetPlanSha256 = record.planSha256;
-  const visited = new Set();
-  while (targetPlanSha256 && !visited.has(targetPlanSha256)) {
-    visited.add(targetPlanSha256);
-    if (targetPlanSha256 === sha256File(planPath)) return true;
-    const hop = ledger.find((e) => e && e.fromPlanSha256 === targetPlanSha256);
-    if (!hop) return false;
-    const snapshotPath = path.resolve(root, hop.fromSnapshot || "");
-    if (!fs.existsSync(snapshotPath) || sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
-    if (planContentHashFile(snapshotPath) !== currentContentHash) return false; // content actually differs -- not a legitimate timing-only hop
-    targetPlanSha256 = hop.toPlanSha256;
-  }
-  return false;
+  const hop = ledger.find((e) => e && e.fromPlanSha256 === record.planSha256);
+  if (!hop) return false;
+  const snapshotPath = path.resolve(root, hop.fromSnapshot || "");
+  if (!fs.existsSync(snapshotPath) || sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
+  return planContentHashFile(snapshotPath) === planContentHashFile(planPath);
 }
 
 // record: any object carrying { planSha256, planContentSha256? }. Returns true if the record

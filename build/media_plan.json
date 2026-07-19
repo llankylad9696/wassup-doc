@@ -6737,7 +6737,7 @@
       "sourcingProfile": "documentary-evidence-first",
       "evidenceIntent": null,
       "timelineStartSec": 122.64,
-      "timelineEndSec": 152.56,
+      "timelineEndSec": 166.13,
       "fallbackLadder": [
         "designed-scene"
       ],
@@ -6853,7 +6853,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "fallbackLadder": [
         "owned-library",
@@ -6929,7 +6929,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "fallbackLadder": [
         "owned-library",
@@ -10480,7 +10480,7 @@
       "sourcingProfile": "documentary-evidence-first",
       "evidenceIntent": null,
       "timelineStartSec": 310.24,
-      "timelineEndSec": 335.25,
+      "timelineEndSec": 355.943,
       "fallbackLadder": [
         "designed-scene"
       ],
@@ -10596,7 +10596,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "fallbackLadder": [
         "owned-library",
@@ -10672,7 +10672,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "fallbackLadder": [
         "owned-library",
