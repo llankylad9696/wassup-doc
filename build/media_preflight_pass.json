@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 2,
+  "status": "PASS",
+  "at": "2026-07-19T15:26:03.515Z",
+  "expiresAt": "2026-07-19T15:56:03.515Z",
+  "registry": "build\\config\\provider_registry.json",
+  "registrySha256": "e53daf43f39a9bdec61262ff2c8c65065e12542846ba7124cdb94df5637e3d0b",
+  "contracts": "build\\config\\provider_contracts.json",
+  "contractsSha256": "c45e77e271a089b1b4ef82ffcd7b33ce8d2dc25b0ac24d084269ab9a8a6bda92",
+  "providerDocsAudit": "build\\config\\provider_docs_audit.json",
+  "providerDocsAuditSha256": "e5061631a6fd74d4e99ed6392eb96b029d2b6b6875a2ab1e4f3e4e1cd8c0f0bd",
+  "providers": [
+    {
+      "id": "wikimedia",
+      "name": "Wikimedia Commons",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "query.general.sitename",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "loc",
+      "name": "Library of Congress",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "results[]+pagination",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "europeana",
+      "name": "Europeana",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "items[]+totalResults authenticated by X-Api-Key",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "smithsonian",
+      "name": "Smithsonian Open Access",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "response.rows[]+rowCount",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "nara",
+      "name": "U.S. National Archives",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "body.hits.hits[]|hits.hits[] authenticated availableOnline fixture",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "openverse",
+      "name": "Openverse",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "results[]+result_count",
+      "error": null,
+      "route": "npm run openmedia / npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "freesound",
+      "name": "Freesound",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "results[]+count",
+      "error": null,
+      "route": "npm run sfx",
+      "status": "pass"
+    },
+    {
+      "id": "nasa",
+      "name": "NASA Images",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "collection.items[]+metadata",
+      "error": null,
+      "route": "npm run nasa",
+      "status": "pass"
+    },
+    {
+      "id": "pexels",
+      "name": "Pexels",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "photos[]+total_results",
+      "error": null,
+      "route": "npm run stock",
+      "status": "pass"
+    },
+    {
+      "id": "pixabay",
+      "name": "Pixabay",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "hits[]+totalHits",
+      "error": null,
+      "route": "npm run stock",
+      "status": "pass"
+    },
+    {
+      "id": "unsplash",
+      "name": "Unsplash",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "results[]+total+total_pages",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "logo-dev",
+      "name": "Logo.dev",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "brand search array",
+      "error": null,
+      "route": "npm run logos",
+      "status": "pass"
+    },
+    {
+      "id": "brandfetch",
+      "name": "Brandfetch",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "brand object+logos[]",
+      "error": null,
+      "route": "npm run logos",
+      "status": "pass"
+    },
+    {
+      "id": "klipy",
+      "name": "Klipy",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "results[]+next",
+      "error": null,
+      "route": "GIF and sticker sourcing",
+      "status": "pass"
+    },
+    {
+      "id": "ai33",
+      "name": "AI33 production APIs",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "health object",
+      "error": null,
+      "route": "narration, generated music, generated image and SFX",
+      "status": "pass"
+    }
+  ]
+}

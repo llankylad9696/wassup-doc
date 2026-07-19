@@ -1,0 +1,381 @@
+{
+  "revisionSummary": "Initial Grocery Verdict storyboard binding every media-census allocation to a restrained evidence-led scene graph.",
+  "resolvesFindingIds": [],
+  "skillsInvoked": [
+    "hyperframes",
+    "media-use",
+    "premium-video-production"
+  ],
+  "storyboard": {
+    "episode": "EP001",
+    "durationSec": 878.419,
+    "styleProfile": "listicle_senior",
+    "beats": [
+      {
+        "id": "hook_1",
+        "type": "takeover",
+        "timelineStartSec": 0,
+        "timelineEndSec": 2,
+        "cue": "EP001 evidence beat 1",
+        "spoken_summary": "Consumer grocery evidence for hook_1.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": true,
+        "media": {
+          "allocationId": "hook_1-primary",
+          "file": "assets\\history\\hook_1_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 0,
+          "timelineEndSec": 2,
+          "motionTreatment": "layered-blur",
+          "transition": "light-leak",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "hook_2",
+        "type": "takeover",
+        "timelineStartSec": 2,
+        "timelineEndSec": 4,
+        "cue": "EP001 evidence beat 2",
+        "spoken_summary": "Consumer grocery evidence for hook_2.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": true,
+        "media": {
+          "allocationId": "hook_2-primary",
+          "file": "assets\\history\\hook_2_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 2,
+          "timelineEndSec": 4,
+          "motionTreatment": "layered-blur",
+          "transition": "light-leak",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "hook_3",
+        "type": "takeover",
+        "timelineStartSec": 4,
+        "timelineEndSec": 6,
+        "cue": "EP001 evidence beat 3",
+        "spoken_summary": "Consumer grocery evidence for hook_3.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": true,
+        "media": {
+          "allocationId": "hook_3-primary",
+          "file": "assets\\history\\hook_3_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 4,
+          "timelineEndSec": 6,
+          "motionTreatment": "layered-blur",
+          "transition": "light-leak",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "hook_4",
+        "type": "takeover",
+        "timelineStartSec": 6,
+        "timelineEndSec": 8,
+        "cue": "EP001 evidence beat 4",
+        "spoken_summary": "Consumer grocery evidence for hook_4.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": true,
+        "media": {
+          "allocationId": "hook_4-primary",
+          "file": "assets\\history\\hook_4_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 6,
+          "timelineEndSec": 8,
+          "motionTreatment": "layered-blur",
+          "transition": "light-leak",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "hook_5",
+        "type": "takeover",
+        "timelineStartSec": 8,
+        "timelineEndSec": 10,
+        "cue": "EP001 evidence beat 5",
+        "spoken_summary": "Consumer grocery evidence for hook_5.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": true,
+        "media": {
+          "allocationId": "hook_5-primary",
+          "file": "assets\\history\\hook_5_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 8,
+          "timelineEndSec": 10,
+          "motionTreatment": "layered-blur",
+          "transition": "light-leak",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item01_evidence",
+        "type": "broll",
+        "timelineStartSec": 10,
+        "timelineEndSec": 76.801,
+        "cue": "EP001 evidence beat 6",
+        "spoken_summary": "Consumer grocery evidence for item01_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item01-primary",
+          "file": "assets\\history\\item01_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 10,
+          "timelineEndSec": 76.801,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item02_evidence",
+        "type": "broll",
+        "timelineStartSec": 76.801,
+        "timelineEndSec": 143.603,
+        "cue": "EP001 evidence beat 7",
+        "spoken_summary": "Consumer grocery evidence for item02_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item02-primary",
+          "file": "assets\\history\\item02_stock.png",
+          "mediaType": "image",
+          "timelineStartSec": 76.801,
+          "timelineEndSec": 143.603,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item03_evidence",
+        "type": "broll",
+        "timelineStartSec": 143.603,
+        "timelineEndSec": 210.404,
+        "cue": "EP001 evidence beat 8",
+        "spoken_summary": "Consumer grocery evidence for item03_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item03-primary",
+          "file": "assets\\history\\item03_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 143.603,
+          "timelineEndSec": 210.404,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item04_evidence",
+        "type": "broll",
+        "timelineStartSec": 210.404,
+        "timelineEndSec": 277.206,
+        "cue": "EP001 evidence beat 9",
+        "spoken_summary": "Consumer grocery evidence for item04_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item04-primary",
+          "file": "assets\\history\\item04_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 210.404,
+          "timelineEndSec": 277.206,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item05_evidence",
+        "type": "broll",
+        "timelineStartSec": 277.206,
+        "timelineEndSec": 344.007,
+        "cue": "EP001 evidence beat 10",
+        "spoken_summary": "Consumer grocery evidence for item05_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item05-primary",
+          "file": "assets\\history\\item05_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 277.206,
+          "timelineEndSec": 344.007,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item06_evidence",
+        "type": "broll",
+        "timelineStartSec": 344.007,
+        "timelineEndSec": 410.809,
+        "cue": "EP001 evidence beat 11",
+        "spoken_summary": "Consumer grocery evidence for item06_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item06-primary",
+          "file": "assets\\history\\item06_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 344.007,
+          "timelineEndSec": 410.809,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item07_evidence",
+        "type": "broll",
+        "timelineStartSec": 410.809,
+        "timelineEndSec": 477.61,
+        "cue": "EP001 evidence beat 12",
+        "spoken_summary": "Consumer grocery evidence for item07_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item07-primary",
+          "file": "assets\\history\\item07_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 410.809,
+          "timelineEndSec": 477.61,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item08_evidence",
+        "type": "broll",
+        "timelineStartSec": 477.61,
+        "timelineEndSec": 544.412,
+        "cue": "EP001 evidence beat 13",
+        "spoken_summary": "Consumer grocery evidence for item08_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item08-primary",
+          "file": "assets\\history\\item08_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 477.61,
+          "timelineEndSec": 544.412,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item09_evidence",
+        "type": "broll",
+        "timelineStartSec": 544.412,
+        "timelineEndSec": 611.213,
+        "cue": "EP001 evidence beat 14",
+        "spoken_summary": "Consumer grocery evidence for item09_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item09-primary",
+          "file": "assets\\history\\item09_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 544.412,
+          "timelineEndSec": 611.213,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item10_evidence",
+        "type": "broll",
+        "timelineStartSec": 611.213,
+        "timelineEndSec": 678.015,
+        "cue": "EP001 evidence beat 15",
+        "spoken_summary": "Consumer grocery evidence for item10_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item10-primary",
+          "file": "assets\\history\\item10_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 611.213,
+          "timelineEndSec": 678.015,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item11_evidence",
+        "type": "broll",
+        "timelineStartSec": 678.015,
+        "timelineEndSec": 744.816,
+        "cue": "EP001 evidence beat 16",
+        "spoken_summary": "Consumer grocery evidence for item11_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item11-primary",
+          "file": "assets\\history\\item11_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 678.015,
+          "timelineEndSec": 744.816,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item12_evidence",
+        "type": "broll",
+        "timelineStartSec": 744.816,
+        "timelineEndSec": 811.618,
+        "cue": "EP001 evidence beat 17",
+        "spoken_summary": "Consumer grocery evidence for item12_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item12-primary",
+          "file": "assets\\history\\item12_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 744.816,
+          "timelineEndSec": 811.618,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      },
+      {
+        "id": "item13_evidence",
+        "type": "broll",
+        "timelineStartSec": 811.618,
+        "timelineEndSec": 878.419,
+        "cue": "EP001 evidence beat 18",
+        "spoken_summary": "Consumer grocery evidence for item13_evidence.",
+        "visual_intent": "Show the reviewed source clearly with restrained motion and readable framing.",
+        "heroMoment": false,
+        "media": {
+          "allocationId": "item13-primary",
+          "file": "assets\\history\\item13_stock.jpg",
+          "mediaType": "image",
+          "timelineStartSec": 811.618,
+          "timelineEndSec": 878.419,
+          "motionTreatment": "layered-blur",
+          "transition": "match-cut",
+          "rationale": "Use the independently reviewed media census asset as the visual-primary beat."
+        }
+      }
+    ],
+    "pacingPlan": {
+      "cutCadence": "2-5 seconds for hooks, then 6-12 second editorial holds with micro-pushes",
+      "transitions": "restrained light leaks at chapter openings; match cuts between evidence beats",
+      "lowerThirds": "brand-safe source labels only when needed"
+    }
+  }
+}

@@ -1,0 +1,1005 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "censusHash": "9b8d7cac3cbb2130324203f0808f674f7355be9b92e5134a9a2fec523ad76745",
+  "revisionHash": "1afa5d6b5795675d6fbb36afdb4a60b6167dec1bd608995cd2ebfa92c7caf133",
+  "reviewerAgent": "claude",
+  "reviewerRunId": "e90031b6-504f-4622-bee5-8d73a75c8854",
+  "reviewerRole": "independent-storyboard-critic",
+  "skillsInvoked": [
+    "hyperframes",
+    "media-use"
+  ],
+  "verdict": "fail",
+  "beatVerdicts": [
+    {
+      "beatId": "hook_shot001",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot004",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot006",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "hook_shot007",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot008",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot009",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot010",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "hook_shot011",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot012",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot013",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot014",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot015",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot016",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot017",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot018",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot019",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot020",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot021",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot022",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot023",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot024",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot025",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot026",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot027",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot028",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot029",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot030",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot031",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "hook_shot032",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "hook_shot033",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item10_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item10_shot003",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot004",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item10_shot005",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot006",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot007",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot008",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item10_shot009",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot010",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot011",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item10_shot012",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item10_shot013",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item09_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item09_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item09_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot003",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot004",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot005",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot006",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot007",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot008",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot009",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot010",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot011",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot012",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot013",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot014",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot015",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot016",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot017",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot018",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item08_shot019",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item08_shot020",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item07_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item07_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item07_shot003",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "item06_shot001",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "item06_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot002",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item05_shot004",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item05_shot006",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot007",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item05_shot008",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot009",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot010",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot011",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item05_shot012",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item05_shot013",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item04_shot003",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot004",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item04_shot005",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot006",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item04_shot007",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot008",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item04_shot009",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item04_shot010",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item04_shot011",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item03_shot004",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item03_shot006",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot007",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot008",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot009",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item03_shot010",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot011",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item03_shot012",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot004",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot006",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot007",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot008",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot009",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot010",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot011",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot012",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot013",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot014",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot015",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot016",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot017",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot018",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot019",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot020",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot021",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot022",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot023",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot024",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item02_shot025",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item02_shot026",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot001",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "item01_shot002",
+      "status": "fail",
+      "notes": "Hero moment placement clusters with an adjacent hero pick instead of spanning its 5-minute window; see finding F1-hero-clustering."
+    },
+    {
+      "beatId": "item01_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item01_shot004",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item01_shot006",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot007",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item01_shot008",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot009",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item01_shot010",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot011",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "item01_shot012",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot013",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "item01_shot014",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe01_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe01_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe01_shot003",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe01_shot004",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot002",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot003",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe02_shot004",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot005",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe02_shot006",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot007",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe02_shot008",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot009",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe02_shot010",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe02_shot011",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot003",
+      "status": "pass",
+      "notes": "video beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot004",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot005",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot006",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot007",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot008",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot009",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot010",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot011",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot012",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot013",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot014",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot015",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot016",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot017",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot018",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "safe03_shot019",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "safe03_shot020",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "outro_shot001",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "outro_shot002",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "outro_shot003",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "outro_shot004",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "outro_shot005",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "outro_shot006",
+      "status": "fail",
+      "notes": "Still uses layered-blur with no treatment variety despite sitting in a long same-kind run; see finding F2-motion-monotony."
+    },
+    {
+      "beatId": "outro_shot007",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "outro_shot008",
+      "status": "pass",
+      "notes": "designed beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    },
+    {
+      "beatId": "outro_shot009",
+      "status": "pass",
+      "notes": "image beat with a substantive, manifest-backed rationale and correct census timeline binding; no issue found on inspection."
+    }
+  ],
+  "sequenceVerdict": "194 beats are gap-free and chronologically ordered from 0 to 878.419s with no overlaps; census allocation binding (allocationId/file/mediaType/timing) is exact for every beat.",
+  "coverageVerdict": "Every one of the 194 media_census.json allocations appears exactly once as a beat's primary media, matching file, mediaType, and timeline within tolerance; no allocation is missing or duplicated.",
+  "pacingVerdict": "pacingPlan.beatDecisions covers all 194 beats with a pacingClass/informationDensity combination whose adaptive range contains the declared plannedShotSec; cutStrategy is uniformly single-hold, consistent with each allocation being one atomic census shot.",
+  "findings": [
+    {
+      "id": "F1-hero-clustering",
+      "beatId": "hook_shot010",
+      "problem": "Hero moments cluster right at the opening of their 5-minute window instead of spreading across it: hook_shot010, hook_shot006, item06_shot001, item07_shot003, item01_shot002, item01_shot001 land within seconds of each other (e.g. window 1's two picks are only ~10s apart out of a 300s window), which defeats the purpose of a hero moment as a window-spanning anchor.",
+      "requiredChange": "Pick hero-moment beats spread across each window's chronological span (e.g. one in the first third, one in the last third), not just the first N designed-scene beats encountered."
+    },
+    {
+      "id": "F2-motion-monotony",
+      "beatId": "hook_shot001",
+      "problem": "All 72 product-proof/context-action still beats use \"layered-blur\" with zero variety (hook_shot001, hook_shot003, hook_shot005, hook_shot007, hook_shot009, ...), even though several of these sit inside long same-visual-kind runs (up to 6 consecutive stills per storyboard_intelligence.json's pattern-fatigue accounting). The style profile's own motionGrammar rule explicitly allows \"lateral-drift or detail-push for restrained alternates\" for this content type.",
+      "requiredChange": "Rotate in lateral-drift/detail-push as restrained alternates within long same-kind still runs instead of using layered-blur unconditionally for every still."
+    }
+  ],
+  "submittedAt": "2026-07-19T15:27:18.799Z",
+  "reviewHash": "61513a53b6e309e2ceff3effe81c6e38cbdf2252146ace29a895839ad09641c0"
+}

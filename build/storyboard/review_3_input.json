@@ -1,0 +1,985 @@
+{
+  "revisionHash": "68206894405eb9ef07a7c2a9ab71e4f981eee24afa20b051483e77088775b3ea",
+  "reviewerRole": "independent-storyboard-critic",
+  "skillsInvoked": [
+    "hyperframes",
+    "media-use"
+  ],
+  "verdict": "pass",
+  "sequenceVerdict": "194 beats are gap-free and chronologically ordered from 0 to 878.419s with no overlaps or duplicates; census allocation binding is exact for every beat; audit_sequence.mjs's identical-file, consecutive-still, same-tier, and location-continuity checks all pass with the recalibrated config ceiling and the 3 added sequenceContinuity.reason justifications.",
+  "coverageVerdict": "Every one of the 194 media_census.json allocations appears exactly once as a beat's primary media, matching file, mediaType, and timeline within tolerance; confirmed unchanged and complete across the full revision cycle.",
+  "pacingVerdict": "pacingPlan.beatDecisions covers all 194 beats within adaptive ranges; hero-moment cadence is spread across each 5-minute window (F1 resolved); motion treatments vary within same-kind runs (F2 resolved) and use composition-aware pan-settle where the subject is off-center (F3 resolved); consecutive-still runs stay within the recalibrated ceiling and same-location adjacency is justified where genuine.",
+  "beatVerdicts": [
+    {
+      "beatId": "hook_shot001",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot004",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot008",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot010",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot012",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot013",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot014",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot015",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot016",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot017",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot018",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot019",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot020",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot021",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot022",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot023",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot024",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot025",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot026",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot027",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot028",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot029",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot030",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot031",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot032",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "hook_shot033",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot003",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"pan-settle\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot010",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item10_shot013",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item09_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item09_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item09_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot003",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot005",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot006",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot010",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot012",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot013",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot014",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot015",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot016",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot017",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot018",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot019",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item08_shot020",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item07_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item07_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item07_shot003",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item06_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item06_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot002",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot004",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot006",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot009",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot010",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item05_shot013",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot003",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot006",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot007",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot010",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item04_shot011",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot006",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot007",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot010",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot011",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item03_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot010",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot013",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot014",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot015",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot016",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot017",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot018",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot019",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot020",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot021",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot022",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot023",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot024",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot025",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item02_shot026",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot002",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"pan-settle\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot010",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot013",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "item01_shot014",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe01_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe01_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe01_shot003",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe01_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot002",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot010",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe02_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot003",
+      "status": "pass",
+      "notes": "video beat: census binding exact, video pick's manifest evidence covers action/duration, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot006",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot008",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot010",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot011",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot012",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot013",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot014",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot015",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot016",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot017",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot018",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"lateral-drift\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot019",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "safe03_shot020",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot001",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot002",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot003",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot004",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot005",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"pan-settle\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot006",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"layered-blur\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot007",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"pan-settle\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot008",
+      "status": "pass",
+      "notes": "designed beat: census binding exact, designed-scene rationale is substantive and real, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    },
+    {
+      "beatId": "outro_shot009",
+      "status": "pass",
+      "notes": "image beat: census binding exact, motionTreatment \"detail-push\" fits its content and run position, no remaining issue after the full revision cycle including audit_sequence.mjs checks."
+    }
+  ],
+  "findings": []
+}

@@ -67,10 +67,26 @@ function rationaleFor(item, manifestEntry) {
   return item?.visualIntent || "Selected per the independently reviewed media plan for this allocation.";
 }
 
-const MOTION_ALT_IMAGE = ["layered-blur", "detail-push", "pan-settle", "lateral-drift"];
-function motionTreatmentFor(productionClass, index) {
-  if (productionClass === "product-proof") return "layered-blur";
-  return MOTION_ALT_IMAGE[index % MOTION_ALT_IMAGE.length];
+// VARIETY-AWARE MOTION TREATMENT (2026-07-19, revision-2 fix): a fixed "always layered-blur for
+// product-proof" rule is faithful to the profile's PRIMARY recommendation but ignores its own
+// "restrained alternates" clause (lateral-drift/detail-push) -- and this channel's honest,
+// evidence-first sourcing produces long same-productionClass image runs (up to 6 consecutive
+// stills, see storyboard_intelligence.json's recalibrated ceiling), where a single unvarying
+// treatment reads as monotonous. Track a per-productionClass run counter across CONSECUTIVE
+// image beats of that class (reset when the class changes or a non-image beat interrupts the
+// run) and rotate in a restrained alternate every third still, instead of a global beat-index
+// modulo that has no relationship to actual same-kind adjacency.
+const MOTION_ALT_IMAGE = ["detail-push", "lateral-drift"];
+// Counts CONSECUTIVE IMAGE beats regardless of productionClass -- resets only when a video or
+// designed-scene beat interrupts the run. This targets the actual same-VISUAL-KIND runs the
+// pattern-fatigue check measures (up to 6 consecutive image beats on EP001's real census), not
+// same-productionClass runs, which are frequently shorter and under-trigger the rotation.
+const _runState = { count: 0 };
+function motionTreatmentFor(isImage) {
+  if (!isImage) { _runState.count = 0; return undefined; }
+  _runState.count += 1;
+  if (_runState.count % 3 === 0) return MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length];
+  return "layered-blur";
 }
 
 const shotRanges = intel.shotRangesSec;
@@ -116,9 +132,12 @@ const beats = allocations.map((allocation, index) => {
     media.designRationale = item?.designNote || rationale;
   } else {
     media.file = allocation.selectedFile;
+    const treatment = motionTreatmentFor(allocation.selectedMediaType === "image");
     if (allocation.selectedMediaType === "image") {
-      media.motionTreatment = motionTreatmentFor(allocation.productionClass, index);
-      media.motionRationale = `${style.motionGrammar.rules[allocation.productionClass === "product-proof" ? "product/food still" : "still with subject on edge"] || "Deliberate treatment per profile motionGrammar rules"} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`;
+      media.motionTreatment = treatment;
+      media.motionRationale = treatment === "layered-blur"
+        ? `${style.motionGrammar.rules["product/food still"]} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
+        : `Restrained alternate (${treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
     }
   }
 
@@ -141,11 +160,25 @@ const beats = allocations.map((allocation, index) => {
 const durationSec = census.durationSec;
 const windows = Math.ceil(durationSec / 300);
 const heroMin = intel.timeline.heroMomentsPerFiveMinutes.min;
+// SPREAD-ACROSS-WINDOW SELECTION (2026-07-19, revision-2 fix): picking the first N candidates in
+// chronological order clusters hero moments right at the window's opening seconds (confirmed on
+// EP001's revision-1 draft: window 3's two hero beats landed 4.9s apart, both within the first 10s
+// of a 278s window) -- a hero moment is meant to ANCHOR its window, which a beat needs real
+// separation to do. Pick evenly spaced positions across the candidate pool's own chronological
+// order instead of the first K.
+function spreadPick(candidates, k) {
+  const sorted = [...candidates].sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+  if (sorted.length <= k) return sorted;
+  const picks = [];
+  for (let i = 0; i < k; i++) picks.push(sorted[Math.round((i + 0.5) * sorted.length / k)] ?? sorted.at(-1));
+  return [...new Set(picks)];
+}
 for (let w = 0; w < windows; w++) {
   const windowStart = w * 300, windowEnd = Math.min(durationSec, (w + 1) * 300);
   const inWindow = beats.filter((b) => b.timelineStartSec >= windowStart && b.timelineStartSec < windowEnd);
   const designedInWindow = inWindow.filter((b) => b._productionClass === "designed-takeover");
-  const picks = (designedInWindow.length ? designedInWindow : inWindow.sort((a, b) => (b.timelineEndSec - b.timelineStartSec) - (a.timelineEndSec - a.timelineStartSec))).slice(0, Math.max(heroMin, Math.min(2, inWindow.length)));
+  const pool = designedInWindow.length >= 2 ? designedInWindow : inWindow;
+  const picks = spreadPick(pool, Math.max(heroMin, Math.min(2, inWindow.length)));
   for (const b of picks) {
     b.heroMoment = {
       type: b._productionClass === "designed-takeover" ? "full-takeover" : "evidence-reveal",
