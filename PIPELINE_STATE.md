@@ -53,25 +53,54 @@ for future HARDCODED edits.
 ## Exact next steps
 
 1. **DO NOT start another candidate process while run
-   `db03df79-0b3a-4cf8-9179-210a6f143c57` is alive/fresh.** At the Codex handoff it had
-   completed 181/194 API allocations, last `safe03_shot016_stock`, zero terminal failures.
-   Its stage-runner PID is 30692 and the live Node process set was 5080, 27980, 30692.
-   Authoritative partial state is
-   `assets/history/_review/candidate_progress.json`; `candidates.json` is the previous
-   stale batch until the active worker atomically replaces it at 194/194.
-2. Read `build/STAGE_STATUS.md`. If the same run is still fresh, wait. If its processes have
-   exited, confirm `candidate_progress.json` is gone and the current `candidates.json`
-   `planSha256` equals the committed `build/media_plan.json`. If the run was interrupted,
-   rerun `npm run media:preflight` when its 30-minute stamp is expired, then
-   `npm run history:candidates`; commit `30869c7` checkpoints every completed item and
-   commit `53e1a81` reuses each exact `__sourcingKey`, so only the unfinished tail reruns.
-3. After a current 194-item immutable batch exists, create a minimal comparative shortlist,
-   materialize previews/strips, independently review visible content, apply selections,
-   and run `media:census`. Never reuse the old 18-item review/selections.
-4. Rebuild all three storyboard revision/review stages from the new census. The retired
+   `92ca7789-860f-48b8-8279-b9e865a1a311` is fresh/alive.** It is rebuilding all 194
+   allocations with candidate-ranking/cache version 3. Read
+   `assets/history/_review/candidate_progress.json` for its exact `completedItems/194`,
+   `lastCompletedItem`, failure count, plan hash, and heartbeat. The prior immutable
+   `candidates.json` is stale until this run atomically replaces it at 194/194.
+2. This rebuild is intentional. The prior batch had only 16 distinct top candidates:
+   `pixabay:74507` topped 75 allocations and `pexels:6097883` topped 67. S13 strip run
+   `f80953c0-4dcc-41dc-804f-b150290d908a` was deliberately stopped at comparison 199/801
+   rather than materializing repeated filler. Do not resume that old shortlist/strip run.
+3. Fixes already committed:
+   - `1e9cfeb`: `CONTINUE_HERE.md`, exact execution map, resumable per-candidate strip
+     checkpoint, safe shortlist author, and removal of metadata-fabricated selections.
+   - `18da6d5`: subject-anchor relevance v3, invalid LoC ALTO pseudo-image rejection,
+     allocation-unique intended shortlist primaries, exact stage-runner mappings, and
+     media type/duration/relevance enforcement.
+   - `963d2f0`: restored HARDCODED integrity after moving coverage enforcement into the
+     AUTO-tier apply producer.
+4. After the current batch reaches 194/194, run
+   `node build/tools/author_stock_shortlist.mjs`. Confirm 194 entries, zero empty entries,
+   and 194 unique intended primaries when the batch permits it. Then refresh provider
+   preflight if its 30-minute stamp expired and run `npm.cmd run history:strips`.
+   `assets/history/_review/strip_progress.json` checkpoints every comparison and is the
+   authoritative 17/18-style resume cursor.
+5. Inspect actual previews/strips in an independent stage; never recreate the deleted
+   metadata-only selection helper. Write current selections/misses/attestation, run
+   `history:review`, `history:apply`, then `media:census`. Any deficient allocation follows
+   the autonomous segment recovery ladder in `PRODUCTION_EXECUTION_BLUEPRINT.md`.
+6. Rebuild all three storyboard revision/review stages from the new census. The retired
    18-still storyboard is structurally invalid and must not be repaired or locked.
-5. Compile, generate, audit, and hand the guarded assembly command to the user. Verify only
+7. Compile, generate, audit, and hand the guarded assembly command to the user. Verify only
    `build/RUN_SUMMARY.md` after user-owned assembly.
+8. Non-blocking HARDCODED follow-up before final accepted reset: `build/tools/reset_episode.mjs`
+   does not yet delete `build/episode_cursor.json`. The cursor itself refuses cross-episode
+   mode/plan/progress mismatches, so stale evidence cannot pass, but the accepted reset should
+   explicitly add that file to `buildTargets`. This requires user-reviewed HARDCODED
+   reapproval; do not edit or self-reapprove it silently.
+
+## 2026-07-19 quota-safe Claude pickup
+
+- Front door: `CONTINUE_HERE.md`.
+- Run `npm.cmd run resume`, then `node build/tools/refresh_episode_cursor.mjs EP001`.
+- Active producer: history-candidates run `92ca7789-860f-48b8-8279-b9e865a1a311`.
+- Exact item cursor: `assets/history/_review/candidate_progress.json`.
+- Current provider preflight passed 15/15 at `2026-07-19T00:02:05Z`; refresh it only if
+  expired before a network stage.
+- No user input is required for the active sourcing/review/storyboard path.
+- The only known future user action is HARDCODED reapproval for the accepted-reset cursor
+  cleanup described above; it is not a blocker to EP001 production.
 
 ## Handoff
 

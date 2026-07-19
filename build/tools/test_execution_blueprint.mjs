@@ -71,7 +71,7 @@ const providers = read("build/tools/lib/provider_clients.mjs");
 if (!providers.includes("word-coordinates-service") || !providers.includes("alto[_-]?xml")) {
   fail.push("Library of Congress adapter does not reject ALTO word-coordinate pseudo-images");
 }
-for (const token of ["candidate.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
+for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
   if (!fetcher.includes(token)) fail.push(`media apply producer lacks ${token}`);
 }
 for (const reusable of [
