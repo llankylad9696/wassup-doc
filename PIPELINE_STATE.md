@@ -135,5 +135,42 @@ complete without real evidence and a real commit.
   all seven evidence passes. Do not classify low CPU as a hang while
   `candidate_progress.json` or the stage heartbeat advances.
 
+## 2026-07-19 S14/S15 progress (Claude)
+
+- S14 (independent-media-review) PASSED: `assets/history/_review/selections.json` has 147
+  attested selections (94 carried from the original 95-item batch minus one allocation moved
+  to designed-takeover below, plus 53 newly reviewed this pass), 0 misses. Batch hash
+  `24df767a639ca0758633bb510a1f1082baaf74375bb0a3a20560a35d64c93cd2`.
+- Every pick in this batch was confirmed by directly viewing its materialized strip/preview
+  image, never from title/metadata alone — several earlier "gem" picks and several
+  pre-existing decisions failed this direct check and were replaced (see `LESSONS.md`).
+- Found and fixed 14 cross-allocation candidate-ID collisions left over from an earlier pass
+  (same candidate id picked by two different allocations) — `verify_media_review.mjs` hard-
+  forbids this; each loser was reassigned a genuinely different candidate from its own pool
+  and re-verified visually.
+- `outro_shot001_historical` (the one confirmed genuine historical-tier hit, a real 1920s Ward
+  Baking Company "Bread Facts" pamphlet, wikimedia:93046979) could NOT be applied: it required
+  `mediaType: "document"` but `fetch_history_media.mjs`'s own fetch/classification logic
+  stamps this Wikimedia PDF-backed record as `mediaType: "image"` (from its preview thumbnail),
+  and `candidates.json` is an immutable per-batch artifact that cannot be hand-corrected
+  without invalidating the batch hash. Converted this allocation to `designed-takeover`
+  (single rung, `outro_shot001_designed`) matching the other 46/47 historical allocations,
+  with an honest `designNote` documenting the real reason (tooling defect, not absence of
+  evidence) so a future session can revisit fixing the classifier if desired. This is a
+  legitimate scoped plan revision, not a silent patch — see `build/media_plan.json`.
+- S15 (`history:apply`) is BLOCKED on a genuine external rate limit: Unsplash's
+  download-tracking endpoint (`api.unsplash.com/photos/:id/download`) returned
+  `403 Forbidden: Rate Limit Exceeded` partway through this 147-item batch, which includes
+  35 Unsplash picks. This is not a code bug — it is Unsplash's real hourly quota. Nothing was
+  downloaded/changed by the failed run (atomic). **Next agent: refresh
+  `npm.cmd run media:preflight` (30-min stamp) and retry `npm.cmd run history:apply` once the
+  Unsplash quota window has reset (roughly top of the next hour from when the 403 was hit,
+  ~2026-07-19T11:40Z).** Do not swap away real, already-verified Unsplash picks to dodge the
+  rate limit — wait for it instead.
+- After S15 succeeds: run `media:census`, then storyboard revision cycles (S20, >=3 real
+  cycles), lock/compile, `build/gen.mjs`, slice+audit, snapshot smoke, then hand the user the
+  `run:episode` command. No further user input is required for this path per standing
+  autonomous-cascade approval.
+
 ## Live log (machine-appended)
 - [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)

@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-07-18T18:48:21.821Z
+Updated: 2026-07-19T12:49:45.235Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- reference-video-study by codex at 2026-07-18T18:48:21.821Z
-- Next: user reapproves the committed HARDCODED Grocery baseline, then stages EP001 inputs
+- media-census by claude at 2026-07-19T12:49:45.235Z
+- Next: submit storyboard revision one only after the census is ready
 
 ## Active or interrupted work
 - none
