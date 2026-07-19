@@ -96,11 +96,18 @@ for future HARDCODED edits.
 - Run `npm.cmd run resume`, then `node build/tools/refresh_episode_cursor.mjs EP001`.
 - Active producer: history-candidates run `92ca7789-860f-48b8-8279-b9e865a1a311`.
 - Exact item cursor: `assets/history/_review/candidate_progress.json`.
+- Latest committed cursor refresh reached 46/194 with zero reported failures. Always trust the
+  live progress file over this snapshot; do not duplicate a fresh worker.
 - Current provider preflight passed 15/15 at `2026-07-19T00:02:05Z`; refresh it only if
   expired before a network stage.
 - No user input is required for the active sourcing/review/storyboard path.
-- The only known future user action is HARDCODED reapproval for the accepted-reset cursor
-  cleanup described above; it is not a blocker to EP001 production.
+- The exact assembly semantic-review loop is now represented in
+  `production/EXECUTION_MAP.json` and `PRODUCTION_EXECUTION_BLUEPRINT.md`: S25 yields to
+  S26/S27 when semantic evidence is needed, then returns to S25; a fresh final goes directly
+  to S28 and metadata is not run twice.
+- `GATE_HARDENING_AUDIT.md` records two non-blocking HARDCODED follow-ups for explicit user
+  approval: a first-class semantic-review wrapper yield and accepted-reset cursor cleanup.
+  Neither is authorization to edit or self-reapprove those gate files.
 
 ## Handoff
 
