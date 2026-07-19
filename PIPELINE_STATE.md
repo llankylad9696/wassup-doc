@@ -347,12 +347,35 @@ User asked for a deeper pass: correct HyperFrames skills invoked at every releva
    `build/data.mjs`'s full content (ITEMS/RECAP/SPECIAL/CHAPTERS, real per-brand copy pulled from
    `scripts/EP001/script.md`) has not been authored yet.
 
-**One more reapproval needed** (storyboard_intelligence.json's skill-requirement addition,
-item 3 above — same file already reapproved twice this session for the pacing-ceiling fixes):
+## 2026-07-19 S22 continued: gen npm script + data.mjs authored (Claude)
+
+Per user direction: build purely for Grocery Verdict (no other channel/suite hedging), remove
+unnecessary friction, proceed with all fixes without further pauses.
+
+5. **`npm run gen` was missing — S22 was structurally unrunnable.** `build/gen.mjs` imports
+   `guard_snap.mjs`, which (like every gated tool) hard-requires an active `stage_runner.mjs`
+   wrapper context (`STAGE_RUN_ID` + token + direct-parent PID check). The documented S22 command
+   was a bare `node build/gen.mjs` — that fails `STAGE CONTEXT FAIL` immediately, before gen.mjs
+   runs anything. `render_chapter.mjs`'s own comment already assumed `npm run gen` existed; it
+   never did. Added it to `package.json` (HARDCODED — batched below), wrapping gen.mjs through
+   stage_runner exactly like every other stage. Updated `EXECUTION_MAP.json`/blueprint to the real
+   command and dropped the `EP###` placeholder (this project is Grocery Verdict only — always
+   `EP001`+ for this channel, no other project's numbering is relevant here).
+6. **`build/data.mjs` authored** for EP001 — `ITEMS` (10 ranked brands + 3 safe picks), `CHAPTERS`
+   (8, boundaries matching the census exactly so no item is split across chapters), `RECAP`,
+   `SPECIAL` card copy — all pulled from `scripts/EP001/script.md`, timing/hero-images derived
+   programmatically from the locked census. **Known gap:** item06 (Thomas' English Muffins) has
+   no sourced still in its own allocation set, so its card falls back to a reused, already-
+   reviewed generic bread-texture image — flagged, not silently placeholder'd. **Not yet
+   render-verified** — needs an actual `npm run gen` run once gates clear, then inspection via
+   `npx hyperframes snapshot` per `hyperframes-cli`.
+
+**One reapproval covers everything pending** (`storyboard_intelligence.json`'s skill requirement
++ `package.json`'s new `gen` script — batched into a single ask):
 
 ```
 $env:PRODUCTION_AGENT = "user"
-npm run mode -- --reapprove-gates --reason "require hyperframes-core/hyperframes-creative skillsInvoked on every storyboard revision and review, closing a no-op check"
+npm run mode -- --reapprove-gates --reason "add missing gen npm script (S22 was unrunnable) and require hyperframes-core/hyperframes-creative skillsInvoked on every storyboard revision/review"
 ```
 
 **After that, the next steps are** (no further architecture blockers expected):
