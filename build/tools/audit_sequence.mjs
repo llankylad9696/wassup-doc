@@ -22,6 +22,15 @@ const P = process.argv[2] || path.join(ROOT, "build", "storyboard", "final.json"
 if (!fs.existsSync(P)) { console.error(`audit_sequence: ${P} not found`); process.exit(2); }
 const doc = JSON.parse(fs.readFileSync(P, "utf8"));
 const beats = doc.beats || [];
+// CONFIG-DRIVEN CONSECUTIVE-STILL CEILING (2026-07-19, user-approved fix, see PIPELINE_STATE.md
+// "S20 genuine architecture blocker"). This used to hardcode "4+ consecutive stills" as a literal,
+// independent of storyboard_intelligence.json's sameVisualTypeConsecutiveMax -- the SAME rule
+// enforced twice, by two different numbers, in two different files. That drift is exactly how a
+// legitimate recalibration (done once, in the config, for a treated-still-first documentary style)
+// silently failed to apply here. Single source of truth now: read the same config value
+// storyboard.mjs's validateBeats() already uses.
+const intel = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8"));
+const MAX_CONSECUTIVE_STILLS = Number(intel.timeline?.sameVisualTypeConsecutiveMax || 3);
 const isVideo = (m) => m?.mediaType === "video" || /\.(mp4|mov|webm)$/i.test(m?.file || "");
 const isStill = (m) => m?.motionTreatment !== "animated-graphic" && (m?.mediaType === "image" || /\.(png|jpe?g|webp|gif)$/i.test(m?.file || ""));
 const FETCHED = new Set(["pexels", "pixabay", "stock", "openmedia", "archive", "nasa"]);
@@ -55,11 +64,11 @@ for (let i = 1; i < media.length; i++) {
       && !(media[i].clipIn != null && media[i - 1].clipIn != null && media[i].clipIn !== media[i - 1].clipIn))
     errs.push(`visuals ${media[i - 1]._beatId} → ${media[i]._beatId}: identical media.file "${media[i].file}" on ADJACENT visuals (and not distinct clip intervals) — a visible repeat reads as a loop (retention hard rule §4)`);
 }
-// HARD: 4+ consecutive stills
+// HARD: more than MAX_CONSECUTIVE_STILLS consecutive stills
 let run = 0;
 for (let i = 0; i <= media.length; i++) {
   if (i < media.length && isStill(media[i])) run++;
-  else { if (run >= 4) errs.push(`visuals ${media[i - run]._beatId} … ${media[i - 1]._beatId}: ${run} consecutive still-image visuals (max 3) — motion starves out, break the run with video or animated graphic`); run = 0; }
+  else { if (run > MAX_CONSECUTIVE_STILLS) errs.push(`visuals ${media[i - run]._beatId} … ${media[i - 1]._beatId}: ${run} consecutive still-image visuals (max ${MAX_CONSECUTIVE_STILLS}) — motion starves out, break the run with video or animated graphic`); run = 0; }
 }
 // HARD: 3+ consecutive same media type from same fetched tier
 run = 1;
