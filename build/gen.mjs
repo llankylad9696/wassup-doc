@@ -511,7 +511,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="h1"]',{y:50,opacity:0,duration:0.7,ease:'power3.out'},${A(h.e+0.5)});`);
       tlines.push(`tl.from('${h.csel} [data-el="h2"]',{y:50,opacity:0,duration:0.7,ease:'back.out(1.4)'},${A(h.e+0.8)});`);
       tlines.push(`tl.from('${h.csel} [data-el="sub"]',{y:24,opacity:0,duration:0.6,ease:'power2.out'},${A(h.e+1.3)});`);
-      sfx(tlines, h.e+0.2, "chime");
+      sfx(tlines, h.e+0.2, "soft-whoosh");
     }
     // hook stat
     {const s=SPECIAL.hookStat; const h=host("hook", rel(s.start), Q(s.end-s.start), {l:60,t:670,w:700,h:260}, `
@@ -525,7 +525,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="n"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
-      sfx(tlines, h.e, "whoosh-short");
+      sfx(tlines, h.e, "soft-whoosh");
     }
     // intro teaser card (data-driven from SPECIAL.introTeaser)
     if(SPECIAL.introTeaser){ const it2=SPECIAL.introTeaser;
@@ -539,7 +539,6 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(teaserE)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(teaserE+0.25)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(teaserE+0.4)});`);
-      sfx(tlines, teaserE+0.1, "whoosh-short");
     }
     // early subscribe ask (2026-07-13, EP021 redo — independent critic review flagged the style
     // profile's "subscribe ask <=10s" structure beat as missing entirely; reuses the same .hook
@@ -555,7 +554,6 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(saE)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(saE+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(saE+0.35)});`);
-      sfx(tlines, saE+0.1, "pop");
     }
     // ch0 stat callout (data-driven from SPECIAL.ch0Stat)
     if(SPECIAL.ch0Stat){ const cs=SPECIAL.ch0Stat;
@@ -568,7 +566,6 @@ export function buildChapter(ch){
       life(h,0.4,0.45);
       tlines.push(`tl.fromTo('${h.csel} .statc',{scale:0.85,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(statRel+0.05)});`);
       tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${cs.value},'${cs.fmt||"int"}',0.0,1.0,${A(statRel+0.2)});`);
-      sfx(tlines, statRel+0.05, "chime");
     }
     // ch0 source citation (data-driven from SPECIAL.ch0Src)
     if(SPECIAL.ch0Src){ const csrc=SPECIAL.ch0Src;
@@ -584,7 +581,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(srcRel+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(srcRel+0.35)});`);
-      sfx(tlines, srcRel, "ping");
+      sfx(tlines, srcRel, "evidence-tick");
     }
     // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
     {const s=SPECIAL.promises;
@@ -602,8 +599,6 @@ export function buildChapter(ch){
         tlines.push(`tl.from('${h.csel} [data-el="r${i+1}"]',{opacity:0,x:-24,duration:0.45,ease:'power2.out'},${A(h.e+0.5+i*0.3)});`);
       });
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-      sfx(tlines, h.e+0.5, "pop");
-      if((s.rows||[]).length>1) sfx(tlines, h.e+0.8, "pop");
     }
   }
 
@@ -628,7 +623,6 @@ export function buildChapter(ch){
       tlines.push(`tl.to('#brvid_${brId}',{opacity:0,duration:0.8,ease:'power2.in'},${brOut.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${brId}"]',{opacity:0,duration:0.8,ease:'power2.in'},${brOut.toFixed(4)});`);
       if(br.caption) tlines.push(`tl.from('.card-host[data-card-id="${brId}"] [data-el="cap"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${(brE+0.5).toFixed(4)});`);
-      sfx(tlines, brE+0.1, "riser");
     }
   }
 
@@ -647,7 +641,6 @@ export function buildChapter(ch){
       tlines.push(`tl.fromTo('.card-host[data-card-id="aibr_${n}"] img',{scale:${kb[0]}},{scale:${kb[1]},ease:'none',duration:${ilD.toFixed(4)}},${ilE.toFixed(4)});`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="aibr_${n}"]',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${ilE.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="aibr_${n}"]',{opacity:0,duration:0.6,ease:'power2.in'},${Q(ilE + ilD - 0.6).toFixed(4)});`);
-      sfx(tlines, ilE+0.1, "riser");
     }
   }
 
@@ -798,7 +791,7 @@ export function buildChapter(ch){
         const at = Q(cursor + Math.min(i*.42, Math.max(0,dur-1.2)));
         const dir = i % 2 ? 1 : -1;
         tlines.push(`tl.fromTo('#${id}_card${i}',{x:${dir*260},y:80,scale:.82,opacity:0},{x:0,y:0,scale:1,opacity:1,duration:.42,ease:'power3.out'},${at.toFixed(4)});`);
-        sfx(tlines, at, i % 2 ? "click-soft" : "whoosh-short", 1);
+        sfx(tlines, at, "soft-whoosh", 1);
       });
       tlines.push(`tl.fromTo('#${stageId}',{scale:1,x:0},{scale:1.025,x:-10,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
     } else {
@@ -831,7 +824,6 @@ export function buildChapter(ch){
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);
     tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
     tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-    sfx(tlines, cursor, "whoosh-short");
   }
 
   // FLAT-BEAT-PER-ALLOCATION SCHEDULE (2026-07-19, replaces the old single-beat/segments[]
@@ -934,7 +926,7 @@ export function buildChapter(ch){
     const winEnd = Math.min((it.exit ?? next) - 0.55, end - 0.15);
     const winStart = it.announce;
     const dur = Q(Math.max(3, winEnd - winStart));
-    const imgUrl = `assets/cutouts/${it.img}`;
+    const imgUrl = `assets/${it.img}`;
     const hasStat = !!it.stat;
     const st = it.stat;
     const fmt = hasStat && st.fmt==="dec1" ? "dec1" : "int";
@@ -974,7 +966,7 @@ export function buildChapter(ch){
         <div class="tko-pno" data-el="pno">${it.n}</div>
         <div class="tko-img" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="tko-name" data-el="name">
-          ${it.logo ? `<img class="tko-logo" src="assets/cutouts/logos/${esc(it.logo)}" alt="">` : ""}
+          ${it.logo ? `<img class="tko-logo" src="assets/${esc(it.logo)}" alt="">` : ""}
           <div class="tko-title" style="font-size:${titleSize}px">${esc(it.name)}</div>
           <div class="tko-sub">${esc(it.sub)}</div>
         </div>
@@ -1009,7 +1001,7 @@ export function buildChapter(ch){
     // card-entry whoosh here is correct, not a workaround: the chapter's own stinger already
     // provides the audio hit at this exact moment, so a second whoosh on top of it would be
     // both illegal and redundant.
-    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, "whoosh", 2);
+    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, "soft-whoosh", 2);
     // PHASE-A PACING: all reveals (stat/store + source citation) complete inside the short
     // takeover hold — no long-tail dwell math needed any more, phase B carries the window.
     const hasSecondary = hasStat || !!it.store;
@@ -1018,13 +1010,11 @@ export function buildChapter(ch){
     if(hasStat){
       tlines.push(`tl.fromTo('${h.csel} [data-el="stat"]',{scale:0.9,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'power3.out'},${A(revealStat)});`);
       tlines.push(`countup(tl,'${h.csel} [data-el="statn"]',${st.value},'${fmt}',0.0,1.1,${A(revealStat)});`);
-      sfx(tlines, revealStat, "chime");
     } else if(it.store){
       tlines.push(`tl.fromTo('${h.csel} [data-el="store"]',{scale:0.9,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(revealStat)});`);
-      sfx(tlines, revealStat, "pop");
     }
     tlines.push(`tl.fromTo('${h.csel} [data-el="src"]',{y:16,opacity:0},{y:0,opacity:1,duration:0.4,ease:'power2.out'},${A(revealSrc)});`);
-    sfx(tlines, revealSrc, "ping");
+    sfx(tlines, revealSrc, "evidence-tick");
     // ===== PHASE B/C: corner chip — small persistent item tag over clean b-roll / TH =====
     // Own track (9) + top-left corner (face-zone and caption-bar safe); fades with the window.
     const chipStart = Q(rel(winStart) + holdA);
@@ -1057,8 +1047,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-30,opacity:0,duration:0.4,ease:'power2.out'},${A(h.e+0.1)});`);
       tlines.push(`tl.fromTo('${h.csel} [data-el="b"]',{scale:0.5,opacity:0},{scale:1,opacity:1,duration:0.6,ease:'back.out(1.5)'},${A(h.e+0.2)});`);
       tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.6)});`);
-      sfx(tlines, h.e+0.2, "whoosh");
-      sfx(tlines, h.e+0.55, "chime");
+      sfx(tlines, h.e+0.2, "impact-bass-1");
     }
     // stock B-roll (plays during the "scenario" portion — first ~6s after number callout)
     if(it.stock){
@@ -1073,7 +1062,7 @@ export function buildChapter(ch){
       tlines.push(`tl.fromTo('#brvid${it.n}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${brE.toFixed(4)});`);
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
-      sfx(tlines, brE+0.1, "riser");
+      sfx(tlines, brE+0.1, "soft-whoosh");
     }
     // === ZONE-SCHEDULED ITEM CARDS ===
     // Zone A (top-left, y:60-480): product image + number ghost — always safe, image only
@@ -1100,7 +1089,7 @@ export function buildChapter(ch){
     const storeDur = hasStore ? Math.min(zbSlotDur, 5) : 0;
 
     // Product hero — Zone A (image) + Zone B (plate, timed slot)
-    {const imgUrl = `assets/cutouts/${it.img}`;
+    {const imgUrl = `assets/${it.img}`;
      // When fullStat takeover is used, phero must exit before the stat starts (TAKEOVER OVERLAP gate)
      // Cap non-fullStat phero at 55s so section cards / primaryBroll have unclaimed windows
      const phVis = it.fullStat
@@ -1126,7 +1115,7 @@ export function buildChapter(ch){
       const plateRel = rel(plateStart);
       tlines.push(`tl.fromTo('${h.csel} [data-el="plate"]',{x:-40,opacity:0},{x:0,opacity:1,duration:0.55,ease:'power3.out'},${A(plateRel)});`);
       tlines.push(`tl.to('${h.csel} [data-el="plate"]',{opacity:0,duration:0.4,ease:'power2.in'},${A(plateRel+plateDur-0.4)});`);
-      sfx(tlines, h.e+0.1, "whoosh-short");
+      sfx(tlines, h.e+0.1, "soft-whoosh");
     }
     // Source citation — Zone C (bottom strip).
     // For fullStat items: delay src until after stat exits to avoid takeover-overlap gate.
@@ -1143,7 +1132,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(h.e+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(h.e+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(h.e+0.35)});`);
-      sfx(tlines, h.e, "ping");
+      sfx(tlines, h.e, "evidence-tick");
     }
     // Stat callout — Zone B slot 2 (after plate exits)
     // fullStat: full-frame dark brown takeover (1920×1080, host hidden during stat window)
@@ -1159,7 +1148,6 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('${h.csel} .statc-full',{scale:0.92,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'power3.out'},${A(h.e+0.05)});`);
         tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${st.value},'${fmt}',0.0,1.2,${A(h.e+0.2)});`);
         sfx(tlines, h.e+0.05, "impact-bass-1");
-        sfx(tlines, h.e+0.3, "chime");
       } else {
         const h=host(`stat${it.n}`, rel(statStart), Q(statDur), {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="stat${it.n}"><div class="statc" data-el="s">
@@ -1169,7 +1157,6 @@ export function buildChapter(ch){
         life(h,0.4,0.45);
         tlines.push(`tl.fromTo('${h.csel} .statc',{scale:0.85,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(h.e+0.05)});`);
         tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${st.value},'${fmt}',0.0,1.0,${A(h.e+0.2)});`);
-        sfx(tlines, h.e+0.05, "chime");
       }
     }
     // Storage chip — Zone B slot 3 (after stat exits, or after plate if no stat)
@@ -1180,15 +1167,14 @@ export function buildChapter(ch){
       </div></div>`);
       life(h,0.35,0.4);
       tlines.push(`tl.fromTo('${h.csel} [data-el="c"]',{scale:0.8,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.6)'},${A(h.e+0.05)});`);
-      sfx(tlines, h.e+0.05, "pop");
-    }
+      }
     // Phase-2 phero: when fullStat takes over, phero exits early. Resume it after the store
     // card exits to cover the remainder of the item window and avoid bare-gap failures.
     if(it.fullStat){
       const ph2Start = storeStart + storeDur + 0.3;
       const ph2Dur = Q(Math.max(0, next - ph2Start - 0.5));
       if(ph2Dur >= 2){
-        const imgUrl2 = `assets/cutouts/${it.img}`;
+        const imgUrl2 = `assets/${it.img}`;
         const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
           <div class="pno">${it.n}</div>
@@ -1208,11 +1194,11 @@ export function buildChapter(ch){
     if(it.story){ const ss=it.storyAt+0.0; const sv=Math.min(7, Q(next-ss-0.5));
       const h=host(`story${it.n}`, rel(ss), sv, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="story${it.n}"><div style="position:absolute;left:80px;top:120px;width:560px;height:620px">
-        <div data-el="si" style="position:absolute;inset:0;background:url('assets/cutouts/${it.story}') center/contain no-repeat;filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
+        <div data-el="si" style="position:absolute;inset:0;background:url('assets/${it.story}') center/contain no-repeat;filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
       </div></div>`);
       life(h,0.5,0.6);
       tlines.push(`tl.fromTo('${h.csel} [data-el="si"]',{scale:0.9,opacity:0,y:30},{scale:1,opacity:1,y:0,duration:0.8,ease:'power2.out'},${A(h.e+0.1)});`);
-      sfx(tlines, h.e+0.1, "sparkle");
+      
     }
     // stat2 (beans beef) — must start AFTER story prop fades out (story runs up to 7s + 0.6s fade)
     if(it.stat2){ const storyEnd=it.storyAt+Math.min(7, Q(next-it.storyAt-0.5))+0.6;
@@ -1232,7 +1218,7 @@ export function buildChapter(ch){
   }
 
   // ===== POLL interludes / OUTRO chapter content =====
-  function fullWash(cid, s, cls, innerWrap, animFn, sfxName="chime"){
+  function fullWash(cid, s, cls, innerWrap, animFn, sfxName="soft-whoosh"){
     const h=host(cid, rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="${cid}"><div class="${cls} full clipwipe" data-el="bg"></div>${innerWrap}</div>`,1);
     // wipe reveal in, fade out (no explicit visibility tl.set — see life() note above; same
@@ -1262,7 +1248,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.55)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"notification");
+    },"soft-whoosh");
   }
   // mid-roll like CTA — centered 960×200 card (not full-frame, avoids takeover-overlap gate
   // ON ITS OWN, but a full-screen itemTakeover covering the whole item window now still
@@ -1280,8 +1266,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-12,opacity:0,duration:0.35},${A(h.e+0.2)});`);
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:20,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e+0.35)});`);
     tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.4},${A(h.e+0.9)});`);
-    sfx(tlines, h.e+0.2, "chime");
-  }
+    }
 
   // section announce cards (satisfy takeover floor for pure-item chapters)
   // BUG FIX (correction pass 2026-07-11): unlike midLikeCTA just above (which correctly skips
@@ -1305,7 +1290,7 @@ export function buildChapter(ch){
         tlines.push(`tl.from('${h.csel} [data-el="h"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.5)});`);
         tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.9)});`);
         tlines.push(`tl.from('${h.csel} [data-el="s"]',{opacity:0,duration:0.4},${A(h.e+1.1)});`);
-      },"chime");
+      },"impact-bass-1");
     }
   }
 
@@ -1321,8 +1306,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} .prom',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
     tlines.push(`tl.from('${h.csel} [data-el="h"]',{opacity:0,y:18,duration:0.45},${A(h.e+0.2)});`);
     tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
-    sfx(tlines, h.e+0.2, "pop");
-  }
+    }
 
   if(SPECIAL.outro.start>=start && SPECIAL.outro.start<end){
     // Outro evidence beats (outro_shot*) precede the closing card sequence — the same real-
@@ -1376,7 +1360,7 @@ export function buildChapter(ch){
     {const recapStart=SPECIAL.prescription.end, recapEnd=SPECIAL.poll2.start;
      const inner=`<div class="full recap-wrap"><div>
        <div class="recap-title" data-el="t">All <em>${RECAP.length}</em>, one more time</div>
-       <div class="recap-grid">${RECAP.map((r,i)=>`<div class="recap-item" data-el="ri${i}"><span class="rn">${RECAP.length-i}</span><span class="rt" style="background-image:url('assets/cutouts/${r.img}')"></span><span>${esc(r.name)}</span></div>`).join("")}</div>
+       <div class="recap-grid">${RECAP.map((r,i)=>`<div class="recap-item" data-el="ri${i}"><span class="rn">${RECAP.length-i}</span><span class="rt" style="background-image:url('${r.img}')"></span><span>${esc(r.name)}</span></div>`).join("")}</div>
      </div></div>`;
      const h=host("recap", rel(recapStart), Q(recapEnd-recapStart-0.15), {l:0,t:0,w:1920,h:1080}, `
        <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`,1);
@@ -1385,7 +1369,7 @@ export function buildChapter(ch){
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
      RECAP.forEach((r,i)=>{ const at=rel(r.t);
        tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.35,ease:'back.out(1.4)'},${A(at)});`);
-       sfx(tlines, at, "pop");
+       sfx(tlines, at, "evidence-tick");
      });
      const out=Q(h.e+h.d-0.45);
      tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
@@ -1400,31 +1384,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"notification");}
-    // Closing bridge: use the sign-off's declared media rather than turning its
-    // planning rationale into generic closing cards.
-    {const closeBeat=STORYBOARD_BEATS.find(b => b.id === "signoff");
-     const closePanels=[...(closeBeat?.segments || []), ...((STORYBOARD_BEATS.find(b => b.id === "comment_q2")?.segments || []).slice(0,1))];
-     if (!closePanels.length) closePanels.push(
-       ...['assets/illus/ep021_pantry_shelf.png','assets/illus/ep021_dry_goods_storage.png','assets/illus/ep021_sardines_product.png','assets/illus/ep021_coffee_tea.png'].map(file => ({media:{source:'own',file,motionTreatment:'slow-push',rationale:'Generated closing bridge visual keeps the final call-to-action visually active after the poll and before the sign-off.'}}))
-     );
-     closePanels.splice(4);
-     let closeCursor=rel(SPECIAL.poll2.end + 0.3);
-     for(const [i, seg] of closePanels.entries()){
-       const media=seg.media || {};
-       if (!media.file) throw new Error(`closing storyboard segment ${i} has no media.file — metadata cannot be rendered as a card`);
-       const asset=media.file.replaceAll("\\\\", "/");
-       if(path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT,asset))) throw new Error(`closing storyboard segment ${i} asset is missing or unsafe: ${media.file}`);
-       const id=`closemedia_${i}`, dur=8.0, isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
-       if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="signoff" src="${esc(asset)}" muted playsinline data-start="${closeCursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
-       else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="signoff" data-start="${closeCursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
-       tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${closeCursor.toFixed(4)});`);
-       tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(closeCursor+dur-.32).toFixed(4)});`);
-       tlines.push(`tl.set('#${id}',{opacity:0},${Q(closeCursor+dur).toFixed(4)});`);
-       if (!isVideo && media.motionTreatment === "animated-graphic") tlines.push(`tl.fromTo('#${id}',{scale:.96},{scale:1.03,ease:'none',duration:${dur.toFixed(4)}},${closeCursor.toFixed(4)});`);
-       closeCursor=Q(closeCursor+dur);
-     }
-    }
+    },"soft-whoosh");}
     // outro
     {const s=SPECIAL.outro; const inner=`<div class="full outro-wrap"><div>
       <div class="outro-line" data-el="l">${esc(s.line)}</div>
@@ -1436,7 +1396,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
     tlines.push(`tl.from('${h.csel} [data-el="m"]',{opacity:0,x:20,duration:0.8,ease:'power2.out'},${A(h.e+1.3)});`);
-    sfx(tlines, h.e+0.3, "chime");
+    sfx(tlines, h.e+0.3, "soft-whoosh");
     }
   }
 
@@ -1483,8 +1443,8 @@ export function buildChapter(ch){
   // ===== chapter stinger: wash wipes out at head, back in at tail =====
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
-  sfx(tlines, 0.02, "whoosh-short", 3);   // chapter stinger head — priority 3, never moves
-  sfx(tlines, dur-0.45, "whoosh-short", 3); // chapter stinger tail
+  sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
+  sfx(tlines, dur-0.45, "soft-whoosh", 3); // chapter stinger tail
 
   // ===== SFX SCHEDULER (overhaul 2026-07-12, replaces the 0.18s nudge) ==================
   // EP021 shipped audible SFX pileups and stings smearing into the chapter stingers. Rules,
@@ -1572,9 +1532,9 @@ export function buildChapter(ch){
 const SFX_CLIPS=[];
 // prio: 3 = chapter stinger (fixed), 2 = card-entry hit, 1 = secondary accent. Callers may
 // override (stinger call sites pass 3 explicitly); default derives from the sound's role.
-const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
+const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,"soft-whoosh":2,"evidence-tick":1,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
 function sfx(tlines, absRel, name, prio){
-  const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4})[name]||0.45;
+  const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4,"soft-whoosh":0.4,"evidence-tick":0.45})[name]||0.45;
   SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
 }
 

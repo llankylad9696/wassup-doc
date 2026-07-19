@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "episode": "EP001",
-  "censusHash": "9b8d7cac3cbb2130324203f0808f674f7355be9b92e5134a9a2fec523ad76745",
+  "censusHash": "680450576f57b78b2f28785662d4ea5e5e11a083261c74c74676a207bd8242dd",
   "censusFile": "build\\storyboard\\media_census.json",
-  "censusFileSha256": "4835e658e6e3b500d627dcca278f88f7e790c8faaf29ea522ec291ed12ef5315",
+  "censusFileSha256": "88dd298979afe25126fefd77ea05a59f3e55f6cf54cb685f742efa11780b5937",
   "policyFile": "build\\config\\storyboard_intelligence.json",
-  "policyFileSha256": "31c0d1aafbf1d60b9201e0c80c0a022fd41a287478a7e8f7bd8c386859be6c8d",
+  "policyFileSha256": "dc29a434a41b06d0e5d0438e5d74fa3680ea4d974269cb0c6337fcb26517d67b",
   "revisions": [
     {
       "file": "build\\storyboard\\revisions\\001.json",
@@ -24,6 +24,12 @@
       "fileSha256": "3575fc1ed3a5c699cba910612ff7729f640ac8ba48e3e8e89eaa606217129dfa",
       "revisionHash": "68206894405eb9ef07a7c2a9ab71e4f981eee24afa20b051483e77088775b3ea",
       "sceneGraphHash": "1a003afa814e3a469b416b536a82b1bdbdb501699dac5e3fcbb0b8930d8bfa23"
+    },
+    {
+      "file": "build\\storyboard\\revisions\\004.json",
+      "fileSha256": "c4976b769730c8720e095b797c6e21d5ff83fdc0fd3bc18d829f277bfd1c50a7",
+      "revisionHash": "4e970ec74baf93a331838ead37205c5fa1bb45717c32799a519d3111f5048db7",
+      "sceneGraphHash": "375dc0e8c0e8ba6e83c8448ca8752a63b6dda909d225d8008ce6a1492df3d19b"
     }
   ],
   "reviews": [
@@ -44,9 +50,15 @@
       "fileSha256": "2c125dfd162ca20f7ae0a4c00c855f286d0660ec49696c0fda645efd1a3f814d",
       "reviewHash": "73068d60daba23f1ae30b5648ef47e8e030883fc4528fb8a88614feb7e36636e",
       "revisionHash": "68206894405eb9ef07a7c2a9ab71e4f981eee24afa20b051483e77088775b3ea"
+    },
+    {
+      "file": "build\\storyboard\\reviews\\004.json",
+      "fileSha256": "2ece2faa5fe209c36033e265ff420219e06887eb57104611d898286b4a944c0b",
+      "reviewHash": "4856575263bab7f3b4f41dc6f076e7caeb63ecb1646c5d0f812322ec7d76c61d",
+      "revisionHash": "4e970ec74baf93a331838ead37205c5fa1bb45717c32799a519d3111f5048db7"
     }
   ],
   "finalFile": "build\\storyboard\\final.json",
-  "finalFileSha256": "8aa1e0e985b4dbe199d7900b7cdafa2d96a44f8c6c0276df27564415c4954c3e",
-  "lockedAt": "2026-07-19T15:40:21.463Z"
+  "finalFileSha256": "2e64bae3d17c704aa90b12baffd0fc1ebf35cdcd383838b53710cdd8b382a5be",
+  "lockedAt": "2026-07-19T19:03:10.154Z"
 }
