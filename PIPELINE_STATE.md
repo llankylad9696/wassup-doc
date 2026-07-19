@@ -302,6 +302,59 @@ revision 4) since nothing external depended on the old revision-3 hash yet withi
 after this, resume with: rebuild `review_3_input.json` against the new revision-3 hash, submit it,
 `storyboard:cycle -- --lock`, `storyboard -- lock`, `storyboard:compile`.
 
+## 2026-07-19 S22 branding contamination + beat-consumption architecture fix (Claude)
+
+User asked for a deeper pass: correct HyperFrames skills invoked at every relevant stage
+(hardened, not advisory), and no cross-episode/cross-channel artifact bleed. Findings and fixes:
+
+1. **`build/gen.mjs` was copied from a sibling channel (The Quiet Pantry) and never re-themed.**
+   Confirmed via git history (every prior commit touching the file is EP021-branded — Quiet
+   Pantry's own numbering). The title card rendered literally "THE QUIET PANTRY"; the entire CSS
+   palette and the Fraunces display typeface were Quiet Pantry's tokens, not Grocery Verdict's.
+   Fixed: kicker text, full color palette (now `production/BRAND_SYSTEM.md`'s real tokens),
+   display typeface swapped to Space Grotesk (geometric sans, matches this channel's brand doc;
+   self-hosted via `fonts/SpaceGrotesk-Variable.woff2`, a real downloaded file, not the implicit
+   Google-Fonts-fetch path). Swept the rest of the project for the same class of leftover — no
+   other file needed a fix (the ~40 other "EP021" hits are legitimate shared-suite defect-history
+   comments in `build/tools/`, confirmed by that suite's own cross-channel design).
+2. **New `frame.md`** (project root) — the HyperFrames-native design-spec frontmatter
+   (colors/typography/spacing/components), synthesized from `BRAND_SYSTEM.md` + `DESIGN.md`, so
+   this is a durable single source of truth for every future episode's `gen.mjs` work, not a
+   one-time fix. Includes an explicit provenance note against reintroducing Quiet-Pantry tokens.
+3. **Closed a real skill-invocation escape gate.** `storyboard_cycle.mjs` already hard-refuses a
+   revision/review whose `skillsInvoked[]` omits a required skill — but
+   `storyboard_intelligence.json`'s `workflow.requiredRevisionSkills`/`requiredReviewSkills` were
+   simply absent, making the check a permanent no-op (an empty `skillsInvoked:[]` would have
+   passed). Populated both with `["hyperframes-core","hyperframes-creative"]` — every future
+   storyboard revision/review must now declare both or the tool refuses it. Also added
+   `requiredSkills`/`requiredSkillsNote` to S20-S24 in `production/EXECUTION_MAP.json` documenting
+   which skill governs each stage (S20 is code-enforced; S22 has no artifact-based gate to hook
+   since `gen.mjs` isn't a submitted JSON record, so its note is explicitly advisory-only).
+4. **Fixed the real S22 architecture mismatch found while authoring `data.mjs`:** `gen.mjs`'s
+   item/hook rendering was written for an older one-beat-per-item-with-`segments[]` convention.
+   The current pipeline natively produces one FLAT beat per census allocation (~20 beats per
+   item). `STORYBOARD_ITEMS` was a `Map<number,singleBeat>` — with ~20 beats colliding on one key,
+   only the last survived, silently discarding ~19/20 beats' worth of S14-S21 review work per
+   item. The hook section read only `beat.segments[]` (none of this pipeline's beats have any) —
+   a hard `throw` on the very first chapter, not a quality loss. Fixed: `STORYBOARD_ITEMS` is now
+   `Map<number, beat[]>` (safe01-03 included via a +100 number offset, no collision with item01-10);
+   `buildStoryboardSchedule`/`buildBrollChain` consume the full array; every beat renders at its
+   own real `timelineStartSec`/`timelineEndSec` instead of a synthesized equal-division schedule.
+   New `emitDesignedCard()` renders designed-scene beats (no file by design) as a native branded
+   card using the beat's real, attested `designRationale` — not a query-to-card fallback.
+   `node --check` passes. **Still open:** outro-chapter visual backing needs the same wiring
+   (currently only hook_*/item*/safe* beats are covered — outro_* beats have no consumer yet), and
+   `build/data.mjs`'s full content (ITEMS/RECAP/SPECIAL/CHAPTERS, real per-brand copy pulled from
+   `scripts/EP001/script.md`) has not been authored yet.
+
+**One more reapproval needed** (storyboard_intelligence.json's skill-requirement addition,
+item 3 above — same file already reapproved twice this session for the pacing-ceiling fixes):
+
+```
+$env:PRODUCTION_AGENT = "user"
+npm run mode -- --reapprove-gates --reason "require hyperframes-core/hyperframes-creative skillsInvoked on every storyboard revision and review, closing a no-op check"
+```
+
 **After that, the next steps are** (no further architecture blockers expected):
 1. `node build/tools/author_storyboard_draft.mjs --out build/storyboard/draft_storyboard.json`
    (already run once this session; re-run if census/plan/manifest change).
