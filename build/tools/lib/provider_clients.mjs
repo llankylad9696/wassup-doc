@@ -8,7 +8,9 @@ import {normalizeLicense} from "./review.mjs";
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
 const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const PROVIDER_CACHE_VERSION = 2;
+// v3 invalidates normalized results produced before the subject-anchor and LoC visual-resource
+// fixes. Reusing v2 would preserve bad relevance scores and ALTO pseudo-image URLs indefinitely.
+const PROVIDER_CACHE_VERSION = 3;
 
 function urlsIn(value, output = []) {
   if (typeof value === "string" && /^https?:\/\//i.test(value)) output.push(value);
@@ -84,6 +86,10 @@ const RELEVANCE_STOPWORDS = new Set([
   "container","containers","texture","background","closeup","clean","plating","hand","hands",
   "holding","pouring","scene","setting","indoor","indoors","table","counter","surface",
   "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
+  "american","shopper","shoppers","shopping","grocery","groceries","aisle","aisles","store",
+  "stores","supermarket","supermarkets","editorial","context","consumer","consumers",
+  "comparing","reading","package","packages","packaged","label","labels","evidence","detail",
+  "details","category","categories","major","company","companies","record","records",
 ]);
 
 export function relevanceTerms(query) {
@@ -209,8 +215,15 @@ async function loc(query, {limit, mediaType}) {
     const item = result.value.search;
     const detail = result.value.detail;
     const allUrls = urlsIn(detail.resources || item.resources || []);
+    const locVisual = url =>
+      typeof url === "string" &&
+      !/word-coordinates-service|alto[_-]?xml|ocr|\.xml(?:\?|&|$)/i.test(url) &&
+      /\.(jpe?g|png|tiff?|gif)(?:\?|$)/i.test(url);
     const downloadable = allUrls.find(url => mediaType === "video" ? /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url) : mediaType === "audio" ? /\.(mp3|wav|ogg|m4a|flac)(\?|$)/i.test(url) : mediaType === "document" ? /\.(pdf|jpe?g|png|tiff?|gif)(\?|$)/i.test(url) : /\.(jpe?g|png|tiff?|gif)(\?|$)/i.test(url));
-    const preview = (item.image_url || []).slice(-1)[0] || allUrls.find(url => /\.(jpe?g|png|gif)(\?|$)/i.test(url));
+    // LoC newspaper records sometimes put the ALTO word-coordinate endpoint in image_url.
+    // It returns JSON/XML and can never be visually reviewed. Choose only real raster resources;
+    // if none exists, drop the candidate before ranking rather than emitting an impossible pick.
+    const preview = (item.image_url || []).filter(locVisual).slice(-1)[0] || allUrls.find(locVisual);
     if (!preview && !downloadable) return [];
     const rights = [first(detail.rights), first(detail.item?.rights), first(detail.item?.rights_advisory), first(item.rights), first(item.item?.rights)].filter(Boolean).join(" | ");
     return [candidate("loc", query, {

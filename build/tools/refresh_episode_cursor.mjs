@@ -199,7 +199,7 @@ const cursorDocument = {
     name: effectiveStageName,
     status: effectiveStatus,
     actor: activeMatch?.[3]?.trim() || completedMatch?.[2]?.trim() || null,
-    runId: progress?.producerRunId || candidates?.producerRunId || activeMatch?.[4] || null,
+    runId: activeMatch?.[4] || progress?.producerRunId || candidates?.producerRunId || null,
     heartbeat:
       progress?.updatedAt || activeMatch?.[5]?.trim() || completedMatch?.[3]?.trim() || null,
     exactCommand:

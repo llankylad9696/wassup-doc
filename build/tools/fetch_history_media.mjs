@@ -224,8 +224,8 @@ async function buildCandidates() {
       return value.status==="interrupted-not-usable"?value:null;
     } catch { return null; }
   })() : null;
-  const sourcingKeyOf = item => JSON.stringify({beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
-  for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:3,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), planSha256:sha256File(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
   const persistCheckpoint=(lastCompletedItem,failuresSoFar)=>writeJson(checkpointFile,{...sheet,status:"interrupted-not-usable",completedItems:Object.keys(sheet.items).length,totalItems:sourceItems.length,lastCompletedItem,failuresSoFar,updatedAt:timestamp()});

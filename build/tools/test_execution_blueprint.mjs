@@ -26,6 +26,14 @@ for (const stage of map.stages || []) {
   if (stage.script && !pkg.scripts?.[stage.script]) {
     fail.push(`${stage.id}: npm script "${stage.script}" does not exist`);
   }
+  if (stage.script && pkg.scripts?.[stage.script]) {
+    const runner = pkg.scripts[stage.script].match(/stage_runner\.mjs\s+(\S+)/)?.[1];
+    if (runner && runner !== (stage.stageRunnerName || stage.name)) {
+      fail.push(
+        `${stage.id}: stage runner is ${runner}, map declares ${stage.stageRunnerName || stage.name}`,
+      );
+    }
+  }
 }
 for (const stage of map.stages || []) {
   if (stage.next && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
@@ -58,6 +66,14 @@ if (existsSync(resolve(root, "build/tools/author_stock_selections.mjs"))) {
 const fetcher = read("build/tools/fetch_history_media.mjs");
 for (const token of ["strip_progress.json", "persistStripCandidate", "shortlistSha256"]) {
   if (!fetcher.includes(token)) fail.push(`strip materializer lacks resumable checkpoint token ${token}`);
+}
+const providers = read("build/tools/lib/provider_clients.mjs");
+if (!providers.includes("word-coordinates-service") || !providers.includes("alto[_-]?xml")) {
+  fail.push("Library of Congress adapter does not reject ALTO word-coordinate pseudo-images");
+}
+const mediaReview = read("build/tools/verify_media_review.mjs");
+for (const token of ["candidate.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
+  if (!mediaReview.includes(token)) fail.push(`media review gate lacks ${token}`);
 }
 for (const reusable of [
   ["CONTINUE_HERE.md", continueHere],

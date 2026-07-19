@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
-const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
+const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={}; const usedPrimary=new Set();
 for(const [name,record] of Object.entries(data.items)){
   const candidates=Array.isArray(record.candidates)?record.candidates:[];
   const clean=candidates.filter(candidate=>!candidate.relevanceWarning);
@@ -15,10 +15,19 @@ for(const [name,record] of Object.entries(data.items)){
     ...clean,
     ...candidates.filter(candidate=>candidate.relevanceWarning),
   ];
-  const picks=[...new Set(ordered.map(candidate=>candidate.id).filter(Boolean))].slice(0,limit);
-  if(candidates.length&&picks.length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
-  items[name]=picks;
+  // Reserve uniqueness for the intended primary only. Applying uniqueness to every comparison
+  // exhausted the pool and created empty shortlists; applying none made two generic assets the
+  // implied pick for 142/194 allocations. Comparisons may repeat, but every allocation starts
+  // from a distinct candidate whenever the immutable batch contains one.
+  const primary=ordered.find(candidate=>candidate.id&&!usedPrimary.has(candidate.id)) || ordered[0];
+  if(primary?.id)usedPrimary.add(primary.id);
+  const picks=[
+    primary?.id,
+    ...ordered.filter(candidate=>candidate.id!==primary?.id).map(candidate=>candidate.id),
+  ].filter(Boolean);
+  items[name]=[...new Set(picks)].slice(0,limit);
+  if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }
 fs.writeFileSync(out,JSON.stringify({batchHash:data.batchHash,items},null,2)+'\n');
 const counts=Object.values(items).map(ids=>ids.length);
-console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${counts.filter(n=>n===0).length} true zero-result items`);
+console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${usedPrimary.size} unique intended primaries, ${counts.filter(n=>n===0).length} true zero-result items`);

@@ -49,6 +49,19 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
   } else {
     selectedCandidateOwners.set(selection.pick, name);
   }
+  if (candidate.mediaType !== record.mediaType) {
+    errors.push(`${name}: candidate media type ${candidate.mediaType} does not match required ${record.mediaType}`);
+  }
+  if (candidate.relevanceWarning && String(selection.relevanceOverride || "").trim().length < 40) {
+    errors.push(`${name}: relevance-warning candidate cannot be selected without a 40+ character visible-content relevanceOverride proving the exact requested subject`);
+  }
+  if (candidate.mediaType === "video") {
+    const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+    const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
+    if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) {
+      errors.push(`${name}: reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);
+    }
+  }
   const shortlistForName = shortlistDoc.items?.[name];
   if (Array.isArray(shortlistForName) && shortlistForName.length > SELECTED_SHORTLIST_MAX) errors.push(`${name}: shortlist has ${shortlistForName.length} candidate(s), exceeding the ${SELECTED_SHORTLIST_MAX} cap -- --strips materializes every listed ID; trim to the pick plus a few genuine comparison candidates, never the full rejected/audit-trail set`);
   const artifact = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
