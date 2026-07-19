@@ -1,0 +1,127 @@
+// SHARED TRANSCRIPT CUE-RESOLUTION LIBRARY (2026-07-19, EP001 timing-drift incident remediation).
+//
+// THE INCIDENT: author_grocery_media_plan.mjs derived every section's start/end directly from
+// AssemblyAI's raw segment boundaries (segment[i].start = section[i].start), on the unverified
+// assumption that one transcript segment == one script section. It doesn't: AssemblyAI segments
+// on silence, not on editorial structure. Segment 0 alone (0.2s-121.9s) contained BOTH the entire
+// hook AND all of item 10's narration merged together, because there is no pause between them in
+// the real recording. Every downstream timestamp (media plan, census, 194-beat storyboard,
+// data.mjs) inherited drift up to 74 seconds because nothing ever cross-checked a section's
+// assumed start against what the narrator is actually saying at that timestamp.
+//
+// THE FIX: the ONLY legitimate source of a section/item/beat's real timeline position is a cue
+// (the narrator's actual words) located by literal search in the transcript's word-level
+// timestamps -- never a segment index, never an equal subdivision, never an estimate. This module
+// is the single, shared implementation of that search, used by every tool that needs to bind a
+// timestamp to truth (author_grocery_media_plan.mjs, snap_timestamps.mjs, verify_transcript_sync.mjs,
+// validate_media_plan.mjs). Duplicating this logic per-tool is exactly how the incident's root
+// cause (a formatting/assumption bug in exactly one of several near-identical implementations)
+// happens again -- there must be one implementation, gate-tracked, that every caller shares.
+import fs from "node:fs";
+import crypto from "node:crypto";
+
+// Loads word-level timestamps from an AssemblyAI-shaped transcript. Throws loudly if the
+// transcript has no word-level data -- a segment-only transcript cannot verify anything and must
+// never be silently treated as sufficient.
+export function loadWords(transcriptPath) {
+  const raw = fs.readFileSync(transcriptPath);
+  const hash = crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16);
+  const transcript = JSON.parse(raw.toString("utf8"));
+  const words = [];
+  if (Array.isArray(transcript.segments)) {
+    for (const seg of transcript.segments) {
+      if (!Array.isArray(seg.words) || !seg.words.length)
+        throw new Error(`transcript segment ${seg.id ?? "?"} has no word-level timestamps -- cannot cue-verify against a segment-only transcript`);
+      for (const w of seg.words) {
+        const text = (w.word || "").trim();
+        if (text) words.push({ text, norm: norm(text), start: w.start, end: w.end });
+      }
+    }
+  } else if (Array.isArray(transcript.transcription)) {
+    for (const seg of transcript.transcription) for (const tok of (seg.tokens || [])) {
+      const text = (tok.text || "").trim();
+      if (text && !text.startsWith("[")) words.push({ text, norm: norm(text), start: tok.offsets.from / 1000, end: tok.offsets.to / 1000 });
+    }
+  } else {
+    throw new Error(`unrecognized transcript format at ${transcriptPath} (no segments[] or transcription[])`);
+  }
+  if (!words.length) throw new Error(`transcript at ${transcriptPath} produced zero words`);
+  return { words, hash, durationSec: words.at(-1).end };
+}
+
+export const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// digit <-> spoken-number equivalence (covers ranked-list item counts)
+const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30 };
+const canon = (n) => { const v = NUM_WORDS[n]; return v != null ? String(v) : n; };
+const eq = (a, b) => a === b || canon(a) === canon(b);
+
+export const tokenize = (phrase) => phrase.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
+
+// Finds cueTokens in words[] starting the search at fromIdx (ordered search -- callers walk cues
+// chronologically so a later cue can never match an earlier position). Fuzzy: allows 1 skipped
+// transcript word inside the phrase (filler/mis-split). Returns {idx, endIdx} or null -- NEVER a
+// best-effort/nearest guess; an unresolved cue must be treated as a hard failure by the caller.
+export function findCue(words, cueTokens, fromIdx = 0) {
+  for (let i = fromIdx; i < words.length; i++) {
+    let wi = i, matched = 0, skips = 0;
+    while (matched < cueTokens.length && wi < words.length) {
+      if (eq(words[wi].norm, cueTokens[matched])) { matched++; wi++; }
+      else if (matched > 0 && skips < 1) { skips++; wi++; }
+      else break;
+    }
+    if (matched === cueTokens.length) return { idx: i, endIdx: wi - 1 };
+  }
+  return null;
+}
+
+// Resolves a single cue phrase to its real word-start time. Throws (does not return null) so
+// every caller is forced to handle an unresolved cue as a hard failure, never a silent skip.
+export function resolveCue(words, cue, fromIdx = 0) {
+  const hit = findCue(words, tokenize(cue), fromIdx);
+  if (!hit) throw new Error(`cue not found: "${cue}" (searched from t=${words[fromIdx]?.start?.toFixed(1) ?? 0}s)`);
+  return {
+    startSec: Math.round(words[hit.idx].start * 100) / 100,
+    endIdx: hit.endIdx,
+    matchedWords: words.slice(hit.idx, hit.endIdx + 1).map(w => w.text).join(" "),
+  };
+}
+
+// Resolves an ordered list of {id, cue} anchors to real timestamps, enforcing that each match
+// occurs strictly after the previous one (chronological order is part of the truth check -- a
+// cue matching OUT of order means the cue text is wrong, not that the search should keep going).
+export function resolveOrderedCues(words, anchors) {
+  const resolved = [];
+  let searchFrom = 0;
+  for (const a of anchors) {
+    const r = resolveCue(words, a.cue, searchFrom);
+    resolved.push({ id: a.id, cue: a.cue, startSec: r.startSec, matchedWords: r.matchedWords });
+    searchFrom = r.endIdx + 1;
+  }
+  return resolved;
+}
+
+// Piecewise-linear time warp: given ordered (oldTime, newTime) anchor pairs, returns a function
+// mapping any old-timeline time to its corrected new-timeline time by linear interpolation
+// between the nearest anchors. Used to correct every already-computed timestamp derived from
+// stale (wrong-boundary) planning data without re-deriving each one individually -- the anchors
+// ARE the individually-verified truth; everything between two anchors inherits their correction
+// proportionally, exactly preserving already-reviewed relative ordering and spacing.
+export function buildWarp(anchorPairs) {
+  const sorted = anchorPairs.slice().sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i][0] <= sorted[i - 1][0]) throw new Error(`warp anchors not strictly increasing in old-time: ${sorted[i - 1][0]} -> ${sorted[i][0]}`);
+    if (sorted[i][1] < sorted[i - 1][1]) throw new Error(`warp anchors not monotonic in new-time: ${sorted[i - 1][1]} -> ${sorted[i][1]}`);
+  }
+  return function warp(t) {
+    if (t <= sorted[0][0]) return sorted[0][1];
+    for (let i = 1; i < sorted.length; i++) {
+      if (t <= sorted[i][0]) {
+        const [d0, s0] = sorted[i - 1], [d1, s1] = sorted[i];
+        const f = d1 === d0 ? 0 : (t - d0) / (d1 - d0);
+        return Math.round((s0 + f * (s1 - s0)) * 100) / 100;
+      }
+    }
+    return sorted.at(-1)[1];
+  };
+}

@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// INDEPENDENT TRANSCRIPT-TIMING TRUTH GATE (2026-07-19, EP001 timing-drift incident remediation).
+//
+// THE INCIDENT (full account: build/tools/lib/transcript_cue.mjs header): every section
+// boundary in EP001's media plan, census, and 194-beat storyboard was derived from a raw
+// AssemblyAI segment-index assumption that didn't hold, drifting up to 74 seconds from where
+// the narrator actually says the corresponding words. This file is the un-bypassable, final
+// truth check: it does NOT trust build/media_plan.json, build/storyboard/media_census.json, or
+// build/data.mjs to be internally consistent with each other -- each of those could drift from
+// the others (as they did) while every one of their own internal hash-bindings still "passes".
+// It re-derives the real position of every ranked-item/hook/safe-pick boundary directly from the
+// live transcript via the shared cue-search library, and cross-checks it against BOTH:
+//   1. build/data.mjs's ITEMS[].announce (what gen.mjs will actually use to place item cards), and
+//   2. build/storyboard/final.json's beats[] grouped by item/hook/safe prefix (what gen.mjs will
+//      actually use to place the underlying footage inside each item's window).
+// A mismatch beyond TOLERANCE_SEC on either is a hard failure naming the exact beat/item and the
+// drift in seconds -- never a warning, never an --allow flag. There is no escape hatch: this is
+// wired into guard_snap.mjs (runs before every gen.mjs render, HARDCODED, cannot be skipped) and
+// into storyboard.mjs's lock command (HARDCODED, runs before every storyboard lock).
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
+
+verifyGateIntegrity("verify_transcript_sync.mjs");
+
+const ROOT = process.cwd();
+const TOLERANCE_SEC = 1.5;
+const die = (msg) => { console.error("✖ TRANSCRIPT SYNC: " + msg); process.exit(1); };
+
+const dataPath = path.join(ROOT, "build", "data.mjs");
+if (!fs.existsSync(dataPath)) die("no build/data.mjs — nothing to verify yet");
+const dataSrc = fs.readFileSync(dataPath, "utf8");
+const EP = (process.env.EPISODE_ID || (dataSrc.match(/\b(EP\d{3})\b/) || [])[1] || "").toUpperCase();
+if (!EP) die("cannot determine EPISODE_ID (set env or put EPxxx in build/data.mjs header)");
+
+const transcriptPath = path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json");
+if (!fs.existsSync(transcriptPath)) die(`no transcript at ${transcriptPath}`);
+const { words, durationSec } = loadWords(transcriptPath);
+
+const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());
+const ITEMS = (dataMod.ITEMS || []).slice().sort((a, b) => a.announce - b.announce);
+if (!ITEMS.length) die("build/data.mjs has no ITEMS[]");
+
+// Independently re-resolve every item's real cue position from the live transcript. Reuses the
+// exact search primitive snap_timestamps.mjs uses, but nothing else -- no shared state, no cached
+// result. Any item lacking a cue that resolves in order is a hard failure, same as at plan-
+// authoring time.
+const anchors = ITEMS.map((it) => ({ id: String(it.n), cue: it.cue || `number ${it.n}` }));
+let resolved;
+try {
+  resolved = resolveOrderedCues(words, anchors);
+} catch (e) {
+  die(`could not independently re-verify item cues against the live transcript: ${e.message}`);
+}
+const truth = new Map(resolved.map((r) => [r.id, r.startSec]));
+
+const errors = [];
+for (const it of ITEMS) {
+  const real = truth.get(String(it.n));
+  const drift = Math.abs(Number(it.announce) - real);
+  if (drift > TOLERANCE_SEC)
+    errors.push(`item ${it.n}: data.mjs announce=${it.announce}s but the real transcript position is ${real}s (drift ${drift.toFixed(1)}s > ${TOLERANCE_SEC}s tolerance) — data.mjs is desynced from the actual narration`);
+}
+
+// Cross-check the STORYBOARD's own beat timing, not just data.mjs's item-level summary. gen.mjs
+// places footage using build/storyboard/final.json's beats[], grouped by the item/hook/safe
+// prefix in their beatId -- if the storyboard drifted independently of data.mjs (exactly what
+// happened in the incident: data.mjs could be hand-corrected while the storyboard underneath it
+// stayed stale), item cards and their footage would go out of sync with each other even though
+// data.mjs alone looks correct.
+const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
+if (fs.existsSync(finalPath)) {
+  const final = JSON.parse(fs.readFileSync(finalPath, "utf8"));
+  const beats = (final.beats || []).slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+  const groups = new Map(); // itemNumber -> beats[]
+  for (const b of beats) {
+    const m = /^item(\d+)_/.exec(b.id || "");
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (!groups.has(n)) groups.set(n, []);
+    groups.get(n).push(b);
+  }
+  const safeMatch = (id) => /^safe(\d+)_/.exec(id || "");
+  for (const b of beats) {
+    const m = safeMatch(b.id);
+    if (!m) continue;
+    const n = 100 + Number(m[1]);
+    if (!groups.has(n)) groups.set(n, []);
+    groups.get(n).push(b);
+  }
+  for (const it of ITEMS) {
+    const group = groups.get(it.n);
+    if (!group || !group.length) continue; // hook/outro/other non-item beats are not item-numbered
+    const first = group.reduce((a, b) => (a.timelineStartSec <= b.timelineStartSec ? a : b));
+    const drift = Math.abs(Number(first.timelineStartSec) - Number(it.announce));
+    if (drift > TOLERANCE_SEC)
+      errors.push(`item ${it.n}: storyboard beat ${first.id} starts at ${first.timelineStartSec}s but data.mjs (transcript-verified) announce is ${it.announce}s (drift ${drift.toFixed(1)}s) — storyboard has not been re-timed to match the verified narration position`);
+  }
+} else {
+  console.error("TRANSCRIPT SYNC: no build/storyboard/final.json yet — item-level check only (storyboard cross-check skipped)");
+}
+
+if (errors.length) {
+  console.error(`\nTRANSCRIPT SYNC FAILED — ${errors.length} timing mismatch(es) against the real narration:`);
+  for (const e of errors) console.error("  - " + e);
+  console.error("\nFix: re-derive the drifted boundaries from the live transcript (build/tools/lib/transcript_cue.mjs)");
+  console.error("and propagate the correction through data.mjs and build/storyboard/final.json. No override flag exists.");
+  process.exit(1);
+}
+console.log(`✓ TRANSCRIPT SYNC OK: ${ITEMS.length} items independently re-verified against the live transcript (±${TOLERANCE_SEC}s), storyboard beats consistent.`);

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {validateSelection} from "./lib/review.mjs";
+import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -24,7 +25,7 @@ verifyGateIntegrity("verify_library_review.mjs");
 if (!runId) throw new Error("owned-library review must run through stage_runner");
 for (const file of [PLAN, INVENTORY, REVIEW]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
 const plan = read(PLAN), inventory = read(INVENTORY), review = read(REVIEW);
-if (inventory.schemaVersion !== 1 || inventory.planSha256 !== sha(PLAN) || !inventory.batchHash || !inventory.producerRunId) throw new Error("owned-library inventory is stale or malformed");
+if (inventory.schemaVersion !== 1 || !planBindingValid(inventory, PLAN) || !inventory.batchHash || !inventory.producerRunId) throw new Error("owned-library inventory is stale or malformed");
 if (runId === inventory.producerRunId) throw new Error("owned-library review must be a separate machine-issued stage from inventory generation");
 if (review.schemaVersion !== 1 || review.batchHash !== inventory.batchHash || review.reviewerRole !== "independent-media-critic" || !review.items) throw new Error("library_review.json must bind the current inventory and declare independent-media-critic");
 
@@ -40,7 +41,7 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
     for (const row of reviewed) if (!Array.isArray(row.failedDimensions) || !row.failedDimensions.length || !substantive(row.verifiedContent, 20) || !substantive(row.reason, 24)) errors.push(`${item.name}: rejection ${row.id || "unknown"} lacks verified content, dimensions, or reason`);
     const expected = path.join(REVIEW_ROOT, `library_miss_${safe(item.name)}.json`);
     if (path.resolve(ROOT, item.localSearchEvidenceFile || "") !== expected) errors.push(`${item.name}: localSearchEvidenceFile must be ${path.relative(ROOT, expected)}`);
-    evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: path.relative(ROOT, PLAN), planSha256: sha(PLAN), inventory: path.relative(ROOT, INVENTORY), inventorySha256: sha(INVENTORY), inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
+    evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: path.relative(ROOT, PLAN), ...stampPlanBinding(PLAN), inventory: path.relative(ROOT, INVENTORY), inventorySha256: sha(INVENTORY), inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
   } else if (item.outcome === "owned-selected") {
     const candidate = candidates.find(row => row.id === verdict.pick);
     if (!candidate) { errors.push(`${item.name}: selected file is not a compatible current-inventory candidate`); continue; }

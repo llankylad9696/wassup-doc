@@ -5,6 +5,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -73,7 +74,7 @@ const document = {
   schemaVersion: 1,
   episode: plan.episode,
   plan: path.relative(ROOT, PLAN),
-  planSha256: sha(PLAN),
+  ...stampPlanBinding(PLAN),
   config: path.relative(ROOT, CONFIG),
   configSha256: sha(CONFIG),
   producerAgent: String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase(),

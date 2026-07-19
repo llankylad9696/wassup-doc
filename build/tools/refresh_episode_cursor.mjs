@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { planContentHash } from "./lib/plan_binding.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const readJson = (rel, fallback = null) => {
@@ -115,7 +116,8 @@ const candidateItemCount =
 const completedImmutableCandidates =
   !progress &&
   candidates?.episode?.toUpperCase() === episode &&
-  candidates?.planSha256 === (planText ? sha(planText) : null) &&
+  (candidates?.planSha256 === (planText ? sha(planText) : null) ||
+    (candidates?.planContentSha256 && plan && candidates.planContentSha256 === planContentHash(plan))) &&
   candidateItemCount === primary.length;
 const currentShortlist =
   completedImmutableCandidates &&

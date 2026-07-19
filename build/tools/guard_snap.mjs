@@ -61,6 +61,18 @@ if (why || hasEstTags) {
   why = reportValid();
   if (why) die("snap ran but verification still fails: " + why);
 }
+// INDEPENDENT TRANSCRIPT-TIMING TRUTH GATE (2026-07-19, EP001 timing-drift incident remediation
+// -- see verify_transcript_sync.mjs header for the full incident). The snap_report check above
+// only proves data.mjs matches ITS OWN LAST snap run; it does not independently re-derive
+// anything, and it does not check that build/storyboard/final.json's beat timing still agrees
+// with data.mjs's item timing (exactly how the incident produced two internally-"valid" but
+// mutually-desynced artifacts). Run the independent re-verification unconditionally, every time,
+// with no bypass flag.
+{
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync(process.execPath, [path.join(ROOT, "build", "tools", "verify_transcript_sync.mjs")], { stdio: "inherit", cwd: ROOT, env: process.env });
+  if (r.status !== 0) die("independent transcript-timing verification failed — see verify_transcript_sync.mjs output above");
+}
 // STORYBOARD LOCK (staged storyboard engine) — UNCONDITIONAL as of 2026-07-13 (user-directed,
 // all projects). This used to skip entirely if build/storyboard/final.json didn't exist ("legacy
 // episodes without a storyboard dir skip this") — meaning an agent could hand-write data.mjs

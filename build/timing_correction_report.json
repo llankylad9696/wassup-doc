@@ -1,0 +1,166 @@
+{
+  "generatedAt": "2026-07-19T18:44:56.882Z",
+  "transcriptHash": "8b95bf64581c916d",
+  "anchors": [
+    {
+      "old": 0,
+      "new": 0,
+      "driftSec": 0
+    },
+    {
+      "old": 122.636,
+      "new": 48.92,
+      "driftSec": -73.72
+    },
+    {
+      "old": 183.198,
+      "new": 122.64,
+      "driftSec": -60.56
+    },
+    {
+      "old": 195.06,
+      "new": 195.06,
+      "driftSec": 0
+    },
+    {
+      "old": 290.731,
+      "new": 256.86,
+      "driftSec": -33.87
+    },
+    {
+      "old": 303.556,
+      "new": 310.24,
+      "driftSec": 6.68
+    },
+    {
+      "old": 309.451,
+      "new": 360.25,
+      "driftSec": 50.8
+    },
+    {
+      "old": 371.982,
+      "new": 423.99,
+      "driftSec": 52.01
+    },
+    {
+      "old": 423.992,
+      "new": 477.97,
+      "driftSec": 53.98
+    },
+    {
+      "old": 477.97,
+      "new": 529.61,
+      "driftSec": 51.64
+    },
+    {
+      "old": 605.052,
+      "new": 605.05,
+      "driftSec": 0
+    },
+    {
+      "old": 671.967,
+      "new": 687.68,
+      "driftSec": 15.71
+    },
+    {
+      "old": 687.676,
+      "new": 739.95,
+      "driftSec": 52.27
+    },
+    {
+      "old": 739.949,
+      "new": 781.51,
+      "driftSec": 41.56
+    },
+    {
+      "old": 834.338,
+      "new": 834.338,
+      "driftSec": 0
+    },
+    {
+      "old": 878.419,
+      "new": 878.419,
+      "driftSec": 0
+    }
+  ],
+  "resolvedCues": [
+    {
+      "id": "item10",
+      "cue": "Number ten, Wonder Bread Classic White.",
+      "startSec": 48.92,
+      "matchedWords": "Number 10. Wonder Bread Classic White."
+    },
+    {
+      "id": "item09",
+      "cue": "Number nine, Nature's Own Honey Wheat.",
+      "startSec": 122.64,
+      "matchedWords": "Number 9. Nature's Own Honey Wheat."
+    },
+    {
+      "id": "item08",
+      "cue": "Number 8. Sara Lee Soft Smooth.",
+      "startSec": 195.06,
+      "matchedWords": "Number 8. Sara Lee Soft Smooth."
+    },
+    {
+      "id": "item07",
+      "cue": "Number seven, Arnold Country White.",
+      "startSec": 256.86,
+      "matchedWords": "Number 7. Arnold Country White."
+    },
+    {
+      "id": "item06",
+      "cue": "Thomas's Original English Muffins.",
+      "startSec": 310.24,
+      "matchedWords": "Thomas's Original English Muffins."
+    },
+    {
+      "id": "item05",
+      "cue": "Number five, the ownership structure.",
+      "startSec": 360.25,
+      "matchedWords": "Number 5: The Ownership Structure."
+    },
+    {
+      "id": "item04",
+      "cue": "Number four, Pepperidge Farm Farmhouse Soft White.",
+      "startSec": 423.99,
+      "matchedWords": "Number 4. Pepperidge Farm Farmhouse Soft White."
+    },
+    {
+      "id": "item03",
+      "cue": "Number 3. Arrow Wheat Whole Wheat.",
+      "startSec": 477.97,
+      "matchedWords": "Number 3. Arrow Wheat Whole Wheat."
+    },
+    {
+      "id": "item02",
+      "cue": "Number two, Dave's Killer Bread.",
+      "startSec": 529.61,
+      "matchedWords": "Number 2. Dave's Killer Bread."
+    },
+    {
+      "id": "item01",
+      "cue": "1. Martin's Potato Bread.",
+      "startSec": 605.05,
+      "matchedWords": "1. Martin's Potato Bread."
+    },
+    {
+      "id": "safe01",
+      "cue": "Best option number three, Food for Life's Ezekiel bread.",
+      "startSec": 687.68,
+      "matchedWords": "Best option number 3. Food for Life's Ezekiel Bread."
+    },
+    {
+      "id": "safe02",
+      "cue": "Best option number two, One Degree Organics.",
+      "startSec": 739.95,
+      "matchedWords": "Best option number 2. One Degree Organics."
+    },
+    {
+      "id": "safe03",
+      "cue": "Best option number one, Silver Hills Sprouted Bakery.",
+      "startSec": 781.51,
+      "matchedWords": "Best option number 1: Silver Hills Sprouted Bakery."
+    }
+  ]
+}

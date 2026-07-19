@@ -6,44 +6,72 @@
 // diversity, or no-looping rules. This producer plans every editorial shot
 // before sourcing and deliberately mixes moving context, exact product proof,
 // source/document evidence, and short brand identifiers.
+//
+// TIMING-DRIFT INCIDENT REMEDIATION (2026-07-19): this file used to derive every
+// section's start/end directly from transcript.segments[sectionIndex].start, on the
+// unverified assumption that one AssemblyAI segment == one script section. It doesn't --
+// AssemblyAI segments on silence, not editorial structure. For EP001 this put segment 0
+// (0.2s-121.9s) as the ENTIRE hook when it actually contained the hook AND all of item
+// 10's narration merged together (no pause between them in the real recording), and every
+// downstream timestamp (media plan, census, 194-beat storyboard, data.mjs) inherited drift
+// up to 74 seconds as a result. Every section boundary below is now resolved by locating
+// its real cue (the narrator's actual first words) in the transcript's word-level
+// timestamps via build/tools/lib/transcript_cue.mjs -- the same mechanism
+// verify_transcript_sync.mjs re-checks independently before storyboard lock and before
+// gen.mjs renders. There is no segment-index fallback: an unresolvable cue is a hard
+// failure, never a silent estimate.
 import fs from "node:fs";
 import path from "node:path";
+import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
-const TRANSCRIPT = path.join(ROOT, "videos", "EP001", "build", "transcript", "audio.json");
-const transcript = JSON.parse(fs.readFileSync(TRANSCRIPT, "utf8"));
-const durationSec = Number(transcript.segments?.at(-1)?.end || 0);
-if (!(durationSec > 0) || !Array.isArray(transcript.segments) || transcript.segments.length < 2) {
-  throw new Error("EP001 AssemblyAI transcript is incomplete");
-}
+const TRANSCRIPT = path.join(ROOT, "videos", "EP001", "build", "transcript", "TH_Converted.json");
+const { words, durationSec } = loadWords(TRANSCRIPT);
+if (!(durationSec > 0)) throw new Error("EP001 transcript is incomplete");
 
 const TOPICS = [
-  { section: "hook", domain: "flowersfoods.com", subject: "major American packaged bread brands", exact: "Wonder Bread Nature's Own Dave's Killer Bread Pepperidge Farm Thomas English Muffins packages", context: "American shopper comparing bread packages and ingredient labels in a grocery aisle" },
-  { section: "item10", domain: "wonderbread.com", subject: "Wonder Bread Classic White", exact: "Wonder Bread Classic White package and ingredient label", context: "industrial white bread production, warehouse distribution, soft sandwich bread texture" },
-  { section: "item09", domain: "naturesownbread.com", subject: "Nature's Own Honey Wheat", exact: "Nature's Own Honey Wheat package front claims and ingredient label", context: "shopper comparing front-of-pack claims with a bread ingredient label" },
-  { section: "item08", domain: "saraleebread.com", subject: "Sara Lee Soft and Smooth", exact: "Sara Lee Soft and Smooth package and ingredient label", context: "soft sandwich loaf compression and industrial bread texture" },
-  { section: "item07", domain: "arnoldbread.com", subject: "Arnold Country White", exact: "Arnold Country White package and ingredient label", context: "premium-positioned packaged bread on a grocery shelf" },
-  { section: "item06", domain: "thomasbreads.com", subject: "Thomas Original English Muffins", exact: "Thomas Original English Muffins package and ingredient label", context: "English muffins at breakfast and packaged bakery shelf" },
-  { section: "item05", domain: "bimbobakeriesusa.com", subject: "Bimbo Bakeries and Flowers Foods ownership", exact: "Bimbo Bakeries and Flowers Foods bread brand ownership evidence", context: "bread aisle showing many apparently different packaged brands" },
-  { section: "item04", domain: "pepperidgefarm.com", subject: "Pepperidge Farm Farmhouse Soft White", exact: "Pepperidge Farm Farmhouse Soft White package and ingredient label", context: "heritage bakery imagery contrasted with packaged supermarket bread" },
-  { section: "item03", domain: "oroweat.com", subject: "Oroweat Whole Wheat", exact: "Oroweat Whole Wheat package and ingredient label", context: "whole wheat bread package and shopper reading nutrition labels" },
-  { section: "item02", domain: "daveskillerbread.com", subject: "Dave's Killer Bread", exact: "Dave's Killer Bread package organic and Non-GMO seals", context: "organic packaged bread, wheat field drift, premium bread shelf" },
-  { section: "item01", domain: "potatorolls.com", subject: "Martin's Potato Bread", exact: "Martin's Potato Bread package and ingredient label", context: "potato sandwich rolls and industrial packaged bread texture" },
-  { section: "safe01", domain: "foodforlife.com", subject: "Food for Life Ezekiel bread", exact: "Food for Life Ezekiel bread package and certification evidence", context: "sprouted grains and frozen natural bread section" },
-  { section: "safe02", domain: "onedegreeorganics.com", subject: "One Degree Organics bread", exact: "One Degree Organics bread package traceability QR code", context: "farm-to-field grain traceability and organic bread shopping" },
-  { section: "safe03", domain: "silverhillsbakery.ca", subject: "Silver Hills Sprouted Bakery", exact: "Silver Hills Sprouted Bakery package and sprouted whole wheat label", context: "sprouted whole grain sandwich bread and transparent sourcing" },
-  { section: "outro", domain: "groceryverdict.com", subject: "five-ingredient bread rule", exact: "bread ingredient label showing flour water salt yeast and oil", context: "shopper flipping a bread bag and counting ingredients in a grocery aisle" }
+  { section: "hook", cue: null, domain: "flowersfoods.com", subject: "major American packaged bread brands", exact: "Wonder Bread Nature's Own Dave's Killer Bread Pepperidge Farm Thomas English Muffins packages", context: "American shopper comparing bread packages and ingredient labels in a grocery aisle" },
+  { section: "item10", cue: "Number ten, Wonder Bread Classic White.", domain: "wonderbread.com", subject: "Wonder Bread Classic White", exact: "Wonder Bread Classic White package and ingredient label", context: "industrial white bread production, warehouse distribution, soft sandwich bread texture" },
+  { section: "item09", cue: "Number nine, Nature's Own Honey Wheat.", domain: "naturesownbread.com", subject: "Nature's Own Honey Wheat", exact: "Nature's Own Honey Wheat package front claims and ingredient label", context: "shopper comparing front-of-pack claims with a bread ingredient label" },
+  { section: "item08", cue: "Number 8. Sara Lee Soft Smooth.", domain: "saraleebread.com", subject: "Sara Lee Soft and Smooth", exact: "Sara Lee Soft and Smooth package and ingredient label", context: "soft sandwich loaf compression and industrial bread texture" },
+  { section: "item07", cue: "Number seven, Arnold Country White.", domain: "arnoldbread.com", subject: "Arnold Country White", exact: "Arnold Country White package and ingredient label", context: "premium-positioned packaged bread on a grocery shelf" },
+  { section: "item06", cue: "Thomas's Original English Muffins.", domain: "thomasbreads.com", subject: "Thomas Original English Muffins", exact: "Thomas Original English Muffins package and ingredient label", context: "English muffins at breakfast and packaged bakery shelf" },
+  { section: "item05", cue: "Number five, the ownership structure.", domain: "bimbobakeriesusa.com", subject: "Bimbo Bakeries and Flowers Foods ownership", exact: "Bimbo Bakeries and Flowers Foods bread brand ownership evidence", context: "bread aisle showing many apparently different packaged brands" },
+  { section: "item04", cue: "Number four, Pepperidge Farm Farmhouse Soft White.", domain: "pepperidgefarm.com", subject: "Pepperidge Farm Farmhouse Soft White", exact: "Pepperidge Farm Farmhouse Soft White package and ingredient label", context: "heritage bakery imagery contrasted with packaged supermarket bread" },
+  { section: "item03", cue: "Number 3. Arrow Wheat Whole Wheat.", domain: "oroweat.com", subject: "Oroweat Whole Wheat", exact: "Oroweat Whole Wheat package and ingredient label", context: "whole wheat bread package and shopper reading nutrition labels" },
+  { section: "item02", cue: "Number two, Dave's Killer Bread.", domain: "daveskillerbread.com", subject: "Dave's Killer Bread", exact: "Dave's Killer Bread package organic and Non-GMO seals", context: "organic packaged bread, wheat field drift, premium bread shelf" },
+  { section: "item01", cue: "1. Martin's Potato Bread.", domain: "potatorolls.com", subject: "Martin's Potato Bread", exact: "Martin's Potato Bread package and ingredient label", context: "potato sandwich rolls and industrial packaged bread texture" },
+  { section: "safe01", cue: "Best option number three, Food for Life's Ezekiel bread.", domain: "foodforlife.com", subject: "Food for Life Ezekiel bread", exact: "Food for Life Ezekiel bread package and certification evidence", context: "sprouted grains and frozen natural bread section" },
+  { section: "safe02", cue: "Best option number two, One Degree Organics.", domain: "onedegreeorganics.com", subject: "One Degree Organics bread", exact: "One Degree Organics bread package traceability QR code", context: "farm-to-field grain traceability and organic bread shopping" },
+  { section: "safe03", cue: "Best option number one, Silver Hills Sprouted Bakery.", domain: "silverhillsbakery.ca", subject: "Silver Hills Sprouted Bakery", exact: "Silver Hills Sprouted Bakery package and sprouted whole wheat label", context: "sprouted whole grain sandwich bread and transparent sourcing" },
+  { section: "outro", cue: "One rule before you go: flip the bag and count.", domain: "groceryverdict.com", subject: "five-ingredient bread rule", exact: "bread ingredient label showing flour water salt yeast and oil", context: "shopper flipping a bread bag and counting ingredients in a grocery aisle" }
 ];
-if (TOPICS.length !== transcript.segments.length) {
-  throw new Error(`topic map has ${TOPICS.length} sections but transcript has ${transcript.segments.length}`);
+
+// Every section after the hook MUST carry a cue and MUST resolve against the live transcript,
+// in order -- a cue that fails to match is a hard failure (bad cue text or genuine re-timing
+// need), never a segment-index guess. resolveOrderedCues also enforces chronological order:
+// a cue matching before the previous section's cue is exactly as wrong as not matching at all.
+const cueSections = TOPICS.filter(t => t.cue);
+const resolved = resolveOrderedCues(words, cueSections.map(t => ({ id: t.section, cue: t.cue })));
+const boundaryStart = new Map([["hook", 0]]);
+for (const r of resolved) boundaryStart.set(r.id, r.startSec);
+const sectionOrder = TOPICS.map(t => t.section);
+const sectionEnd = new Map();
+for (let i = 0; i < sectionOrder.length; i++) {
+  const next = sectionOrder[i + 1];
+  sectionEnd.set(sectionOrder[i], next ? boundaryStart.get(next) : durationSec);
+}
+for (const section of sectionOrder) {
+  const s = boundaryStart.get(section), e = sectionEnd.get(section);
+  if (!(Number.isFinite(s) && Number.isFinite(e) && e > s))
+    throw new Error(`section ${section}: resolved bounds invalid (${s}-${e}) -- cue text is wrong or out of order`);
 }
 
 const round = value => Number(value.toFixed(3));
-const wordsFor = (segment, start, end) => (segment.words || [])
+const wordsFor = (start, end) => words
   .filter(word => Number(word.end) > start && Number(word.start) < end)
-  .map(word => String(word.word || "").trim())
-  .filter(Boolean)
+  .map(word => word.text)
   .join(" ")
   .replace(/\s+([,.;:!?])/g, "$1")
   .trim();
@@ -54,10 +82,9 @@ function targetShotSec(at) {
   return 4.9;
 }
 
-function splitSegment(segment) {
+function splitSection(start, end) {
   const rows = [];
-  let cursor = Number(segment.start);
-  const end = Number(segment.end);
+  let cursor = start;
   while (cursor < end - 0.05) {
     const target = targetShotSec(cursor);
     const remaining = end - cursor;
@@ -70,18 +97,13 @@ function splitSegment(segment) {
   return rows;
 }
 
-const shots = transcript.segments.flatMap((segment, sectionIndex) => {
-  const effectiveSegment = {
-    ...segment,
-    start: sectionIndex === 0 ? 0 : Number(segment.start),
-    end: sectionIndex === transcript.segments.length - 1 ? durationSec : Number(transcript.segments[sectionIndex + 1].start)
-  };
-  return splitSegment(effectiveSegment).map((timing, localIndex) => ({
+const shots = TOPICS.flatMap((topic, sectionIndex) => {
+  const start = boundaryStart.get(topic.section), end = sectionEnd.get(topic.section);
+  return splitSection(start, end).map((timing, localIndex) => ({
     ...timing,
     sectionIndex,
     localIndex,
-    segment,
-    topic: TOPICS[sectionIndex]
+    topic
   }));
 });
 
@@ -173,7 +195,7 @@ for (const [globalIndex, shot] of shots.entries()) {
       ? "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
       : `The ${tier} route is not the correct evidence class for this ${cls.productionClass} shot; the planned ${cls.tier} route is materially better matched and earlier applicable routes are recorded explicitly.`;
   }
-  const cue = wordsFor(shot.segment, shot.start, shot.end);
+  const cue = wordsFor(shot.start, shot.end);
   const mustShow = cls.mediaType === "video"
     ? [shot.topic.context, "a clearly visible human or production action", "bread or packaged bakery context"]
     : cls.mediaType === "brand-logo"

@@ -782,6 +782,13 @@ if (["validate","lock","verify"].includes(cmd)) {
   verifyCycleLock();
   if(cmd==="lock"){
     const {spawnSync}=await import("node:child_process"),sequence=spawnSync(process.execPath,[path.join(ROOT,"build","tools","audit_sequence.mjs"),finalFile],{stdio:"inherit",cwd:ROOT,env:process.env});if(sequence.status!==0)die("lock refused: sequence audit failed");
+    // TIMING-DRIFT INCIDENT REMEDIATION (2026-07-19): catch a storyboard whose beat timing has
+    // drifted from the real narration transcript at LOCK time (S21), not only later at gen.mjs
+    // render time (guard_snap.mjs runs the same check again as the final backstop). See
+    // verify_transcript_sync.mjs for the full incident and what this independently re-verifies.
+    if(fs.existsSync(path.join(ROOT,"build","data.mjs"))){
+      const sync=spawnSync(process.execPath,[path.join(ROOT,"build","tools","verify_transcript_sync.mjs")],{stdio:"inherit",cwd:ROOT,env:process.env});if(sync.status!==0)die("lock refused: independent transcript-timing verification failed");
+    }
     const doc={schemaVersion:2,episode:final.episode,styleProfile:final.styleProfile,finalFile:path.relative(ROOT,finalFile),finalSha256:fullSha(finalFile),cycleFile:path.relative(ROOT,cycleFile),cycleSha256:fullSha(cycleFile),censusFile:path.relative(ROOT,censusFile),censusSha256:fullSha(censusFile),policyFile:path.relative(ROOT,policyFile),policySha256:fullSha(policyFile),beats:final.beats.length,lockedAt:new Date().toISOString()};
     const temp=`${lockFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.rmSync(lockFile,{force:true});fs.renameSync(temp,lockFile);console.log(`✓ LOCKED ${final.episode}: cycle, census, policy, and final storyboard are hash-bound`);process.exit(0);
   }

@@ -9,6 +9,7 @@ import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
+import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses} from "./lib/sourcing_policy.mjs";
@@ -143,7 +144,7 @@ const computeBatchHash = sheet => hashJson(immutableBatchPayload(sheet));
 function assertBatch(sheet) {
   const actual = computeBatchHash(sheet);
   if (!sheet.batchHash || sheet.batchHash !== actual) throw new Error(`Candidate batch changed or is old-format (${sheet.batchHash || "missing"} != ${actual}). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.`);
-  if (!sheet.planSha256 || sheet.planSha256 !== sha256File(planFile)) throw new Error("Media plan changed after candidate generation. Re-run --candidates before reviewing or applying selections.");
+  if (!planBindingValid(sheet, planFile)) throw new Error("Media plan changed after candidate generation (beyond a timing-only replan). Re-run --candidates before reviewing or applying selections.");
   return actual;
 }
 
@@ -227,7 +228,7 @@ async function buildCandidates() {
   const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:3,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
-  const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), planSha256:sha256File(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
+  const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
   const persistCheckpoint=(lastCompletedItem,failuresSoFar)=>writeJson(checkpointFile,{...sheet,status:"interrupted-not-usable",completedItems:Object.keys(sheet.items).length,totalItems:sourceItems.length,lastCompletedItem,failuresSoFar,updatedAt:timestamp()});
   writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
   let hardFailures = 0, reusedCount = 0;

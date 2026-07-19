@@ -17,7 +17,7 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
     reviewedCandidates: []
   };
 }
-const review = { schemaVersion: 1, episode: plan.episode, plan: "build/media_plan.json", planSha256: inventory.planSha256, inventory: "assets/history/_review/library_inventory.json", inventorySha256: "", batchHash: inventory.batchHash, reviewerRole: "independent-media-critic", items };
+const review = { schemaVersion: 1, episode: plan.episode, plan: "build/media_plan.json", planSha256: inventory.planSha256, planContentSha256: inventory.planContentSha256, inventory: "assets/history/_review/library_inventory.json", inventorySha256: "", batchHash: inventory.batchHash, reviewerRole: "independent-media-critic", items };
 const crypto = await import("node:crypto");
 review.inventorySha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(reviewRoot, "library_inventory.json"))).digest("hex");
 fs.writeFileSync(path.join(reviewRoot, "library_review.json"), `${JSON.stringify(review, null, 2)}\n`, "utf8");
