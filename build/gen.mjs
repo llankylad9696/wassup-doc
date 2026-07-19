@@ -884,6 +884,43 @@ export function buildChapter(ch){
     }
   }
 
+  // Renders a flat list of locked-storyboard beats (not itemized) at their own real timing,
+  // clipped to [windowStart, windowEnd). Used for the outro's evidence beats (outro_shot*),
+  // which precede the closing card sequence (SPECIAL.summary onward) rather than backing an
+  // ITEMS entry. Reuses the same real-timing/designed-scene rendering emitStillShowcase and
+  // emitDesignedCard already provide — no separate visual language for this one section.
+  function renderBeatSequence(beats, windowStart, windowEnd, idPrefix){
+    for (const [i, b] of beats.entries()) {
+      const media = b.media || {};
+      const beatStart = Math.max(Number(b.timelineStartSec), windowStart);
+      const beatEnd = Math.min(Number(b.timelineEndSec), windowEnd);
+      const dur = Q(beatEnd - beatStart);
+      if (dur < 0.5) continue;
+      const cursor = rel(beatStart);
+      const id = `${idPrefix}_${i}`;
+      if (media.sourceType === "designed-scene") {
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
+        continue;
+      }
+      if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat`);
+      const asset = media.file.replaceAll("\\\\", "/");
+      if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
+        throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
+      const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
+      if (isVideo) {
+        const sourceDuration = mediaDur(asset);
+        if (sourceDuration == null) throw new Error(`locked storyboard beat ${b.id} video cannot be probed: ${asset}`);
+        if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+        tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
+        tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+        tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+      } else {
+        emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
+      }
+    }
+  }
+
   function itemTakeover(it, next){
     // Clamp to the chapter's own boundary: an item's transcript-snapped `end` can drift a few
     // frames past the chapter cut (chapter boundaries are fixed round numbers), which would
@@ -1288,6 +1325,14 @@ export function buildChapter(ch){
   }
 
   if(SPECIAL.outro.start>=start && SPECIAL.outro.start<end){
+    // Outro evidence beats (outro_shot*) precede the closing card sequence — the same real-
+    // timing rendering every other section uses, not a card-only close with reviewed evidence
+    // sitting unused. Window: from the earliest outro_ beat's own start through SPECIAL.summary's
+    // start (summary onward is the pure-card recap/CTA/disclaimer sequence).
+    {
+      const outroBeats = STORYBOARD_BEATS.filter(b => /^outro_/.test(b.id || "")).sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+      if (outroBeats.length) renderBeatSequence(outroBeats, outroBeats[0].timelineStartSec, SPECIAL.summary.start, "outromedia");
+    }
     // summary section
     {const s=SPECIAL.summary; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap">
       <div class="sec-kick" data-el="k">${esc(s.kicker)}</div>
