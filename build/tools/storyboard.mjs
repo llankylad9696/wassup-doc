@@ -382,8 +382,28 @@ function validateBeats(doc, stage) {
     // therefore point at a concrete, local renderable asset.  Generated diagrams and
     // native data graphics are valid, but must first be exported to assets/ and named
     // here; there is no query-to-card fallback and no exemption by agent or mode.
-    if (stage === "final" && !b.media?.file)
+    //
+    // DESIGNED-SCENE EXEMPTION (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S20
+    // genuine architecture blocker"). media_census.mjs's designed-takeover tier is FIRST-CLASS
+    // coverage (2026-07-19 CLAUDE.md media-sourcing default) for a beat with no genuine sourced
+    // evidence: a NATIVE HyperFrames motion-graphics/logo-takeover scene rendered at composition-
+    // generation time (build/gen.mjs), not a pre-fetched or pre-rendered asset — it has no
+    // media.file by design (selectedMediaType:"designed" always pairs with selectedFile:null in
+    // build/storyboard/media_census.json). Every OTHER check in this function already tolerates a
+    // fileless media object via its own early return (checkFileProvenance/checkRelevance/
+    // checkMotion/scene-repeat identity all guard on `if (!media?.file) return`/`isStillMedia`),
+    // so this was the one place that needed an explicit exemption. A designed-scene beat still
+    // must declare media.sourceType:"designed-scene" and a substantive media.designRationale — the
+    // requirement moves from "renderable file" to "real, accountable reason", it does not vanish.
+    // Pre-rendering a static "card" image to dodge this check is NOT the fix — that is exactly the
+    // banned materializer pattern (checkFileProvenance's assets/storyboard/ ban above,
+    // PRODUCTION_MASTER §14c) this exemption must not be confused with.
+    if (stage === "final" && b.media?.sourceType === "designed-scene") {
+      if (!hasSubstance(b.media?.designRationale, 30))
+        errs.push(`beat ${b.id || i}: designed-scene requires a substantive media.designRationale (>=30 chars) explaining what native motion-graphics/logo-takeover scene renders here and why no sourced or generated asset was used for this beat.`);
+    } else if (stage === "final" && !b.media?.file) {
       errs.push(`beat ${b.id || i}: media.file is mandatory at lock — media.query/rationale describes a visual but is not a renderable asset. Source or generate the actual image, diagram, chart, document capture, logo, or footage first; generic explanatory cards are forbidden.`);
+    }
     checkSemantics(b, `beat ${b.id || i}`);
     checkMotion(b.media, `beat ${b.id || i}`);
     for (const [xi, x] of (b.media?.extraFiles || []).entries()) checkMotion(x, `beat ${b.id || i} extraFiles[${xi}]`);
