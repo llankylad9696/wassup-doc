@@ -222,5 +222,76 @@ complete without real evidence and a real commit.
     beats-vs-designed-scene question is resolved (gen.mjs expects it; it has never existed for
     this episode).
 
+## 2026-07-19 Workflow efficiency pass — fixes committed, ONE user action required (Claude)
+
+User asked for a broader efficiency/replicability audit, not just an EP001 unblock. Findings and
+fixes, in commit order (`git log` for exact SHAs):
+
+1. **`storyboard.mjs` designed-scene file exemption** (AUTO-tier, self-repinned from a clean
+   commit — no user action needed). See the section above.
+2. **`storyboard.mjs` pattern-fatigue visibility bug** (AUTO-tier, self-repinned). The same-visual-
+   type streak/runtime-share check filtered on `item?.file`, which silently excluded every
+   designed-scene beat from the sequence. A designed-card cut IS a real, viewer-visible pattern
+   interrupt; excluding it understated variety. Measured on EP001: real worst-case consecutive-
+   image streak was 30 beats (bug) vs. 6 (fixed, designed beats counted). Fixed to include
+   `sourceType:"designed-scene"` entries in the sequence.
+3. **`build/config/storyboard_intelligence.json` pacing-ceiling recalibration** (**HARDCODED —
+   needs user reapproval, see below**). `sameVisualTypeConsecutiveMax` 3→6,
+   `sameVisualTypeRuntimeShareMax` 0.45→0.7. The old values were calibrated for a video-b-roll-
+   heavy show and directly contradict this channel's own standing doctrine (2026-07-19 CLAUDE.md
+   treated-still-first default) and its measured competitor grammar
+   (`research/reference_videos/REFERENCE_VIDEO_FORENSICS.md`: "exact product/package and readable
+   label/document coverage together target 46-70% of runtime"). EP001's real, honestly-sourced mix
+   is image 67.4% / designed 24.2% / video 8.4% — within the forensics band, but the old 45%
+   per-kind ceiling made an honestly-sourced, doctrine-compliant episode structurally unlockable.
+   New values are set from the two cited, measured numbers, not tuned to make one episode pass —
+   they still cap genuine runaway repetition (>6-beat identical-kind run, or >70% single-kind
+   runtime share, still fails).
+4. **New reusable tool: `build/tools/author_storyboard_draft.mjs`** (not gate-tracked). Hand-
+   authoring 150-250 beats per episode against `storyboard.mjs`'s ~840-line validator was the
+   single largest manual-authoring bottleneck in the whole pipeline. This tool mechanically
+   assembles a compliant beats[]/pacingPlan/nicheConfirmation/footageResearch/bgmSelection
+   document straight from artifacts S08-S19 already produce — cue text, media bindings, motion-
+   treatment defaults, pacing-class fit, hero-moment cadence, designed-scene rationale. Verified:
+   one run produces a structurally complete 194-beat EP001 draft with 6 correctly-cadenced hero
+   moments (`build/storyboard/draft_storyboard.json`). **This is the durable, replicable fix for
+   every future episode** — only its `--plan`/`--census`/`--manifest` inputs change per episode;
+   an agent still reviews/edits the output for editorial judgment (hero-moment placement, revision
+   findings) but no longer hand-types the mechanical 90%.
+5. **`production/EXECUTION_MAP.json` S21 + `PRODUCTION_EXECUTION_BLUEPRINT.md` S21 row fixed**
+   (not gate-protected). Both pointed at `storyboard:validate`
+   (`build/tools/validate_storyboard.mjs`), which validates an orphaned `production/SCENES.json`
+   scenes[]-schema subsystem that nothing in S08-S20 produces and that `build/gen.mjs` never
+   reads — a dead end that cost significant investigation time this session. Repointed to the
+   real, load-bearing path: `npm run storyboard -- lock` then `storyboard:compile`. The orphaned
+   `validate_storyboard.mjs` file itself is left in place (it is HARDCODED-pinned; deleting/editing
+   it needs separate user reapproval and isn't necessary — it's just no longer referenced).
+
+**One user action required before any storyboard-lock command will run at all** (this blocks
+ALL gated scripts episode-wide until done, not just storyboard ones — `verifyGateIntegrity` hard-
+exits on any HARDCODED drift):
+
+```
+git diff -- build/config/storyboard_intelligence.json
+npm run mode -- --reapprove-gates --reason "recalibrate storyboard pattern-fatigue ceilings for treated-still-first doctrine, see PIPELINE_STATE.md"
+```
+
+**After that, the next steps are** (no further architecture blockers expected):
+1. `node build/tools/author_storyboard_draft.mjs --out build/storyboard/draft_storyboard.json`
+   (already run once this session; re-run if census/plan/manifest change).
+2. Wrap the output as a storyboard_cycle.mjs revision-input file (`storyboard`, `revisionSummary`
+   >=30 chars, `resolvesFindingIds`, `skillsInvoked`) and `npm run storyboard:cycle --
+   --submit-revision <file>`.
+3. Do a genuine independent review (`--submit-review`) — real findings on revision 1 (e.g. hero-
+   moment placement, motion-treatment variety), a revision 2 that resolves them, then a clean
+   revision 3 — minimum 3 distinct revisions/reviews per `storyboard_intelligence.json`'s
+   `workflow.minimumDistinctRevisions`.
+4. Copy the final clean revision's `storyboard` object verbatim to `build/storyboard/final.json`,
+   `npm run storyboard -- lock`, `npm run storyboard:compile`.
+5. `build/data.mjs` (ITEMS/RECAP/SPECIAL/CHAPTERS/DURATION) still needs authoring — `build/gen.mjs`
+   requires it and it has never existed for this episode; it is a separate hand-authored companion
+   to the storyboard, not auto-derived. Then S22 (`build/gen.mjs`) → S23 (slice+audit) → S24
+   (snapshot smoke) → S25 (hand `run:episode` to the user).
+
 ## Live log (machine-appended)
 - [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
