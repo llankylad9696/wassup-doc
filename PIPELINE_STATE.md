@@ -3,6 +3,8 @@
 ## Current position
 
 - Project is the active Grocery Verdict EP001 production workspace.
+- Resume front door for either agent: `CONTINUE_HERE.md`. It points to every mandatory
+  doctrine/state file and the generated cursor’s stage-specific `contextFiles.requiredNow`.
 - Exact cross-agent execution contract:
   `PRODUCTION_EXECUTION_BLUEPRINT.md` with machine-readable stage graph at
   `production/EXECUTION_MAP.json`. Claude and Codex must use these before attempting the

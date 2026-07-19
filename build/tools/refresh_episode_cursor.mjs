@@ -37,6 +37,9 @@ const map = JSON.parse(mapText);
 const planText = readText("build/media_plan.json");
 const plan = planText ? JSON.parse(planText) : null;
 const progress = readJson("assets/history/_review/candidate_progress.json");
+const candidates = readJson("assets/history/_review/candidates.json");
+const shortlist = readJson("assets/history/_review/shortlist.json");
+const stripProgress = readJson("assets/history/_review/strip_progress.json");
 const stageStatus = readText("build/STAGE_STATUS.md");
 if (plan?.episode && plan.episode.toUpperCase() !== episode) {
   throw new Error(
@@ -95,13 +98,51 @@ if (cursor < episodeDurationSec) gapSeconds += episodeDurationSec - cursor;
 const activeMatch = stageStatus.match(
   /- ([^\n]+?) — (RUNNING|FAILED|INTERRUPTED|PASS) — ([^\n]+?) — run ([^\s—]+).*?heartbeat ([^\n]+)/,
 );
-const activeName = activeMatch?.[1]?.trim() || null;
-const activeStage =
+const completedMatch = stageStatus.match(
+  /## Last completed\s*\n- ([^\n]+?) by ([^\n]+?) at ([^\n]+)\s*\n- Next: ([^\n]+)/,
+);
+const activeName = activeMatch?.[1]?.trim() || completedMatch?.[1]?.trim() || null;
+let activeStage =
   map.stages.find(
     (stage) => stage.name === activeName || stage.stageRunnerName === activeName,
   ) || null;
-const completedItems = Number(progress?.completedItems || 0);
+const candidateItemCount =
+  candidates?.items && !Array.isArray(candidates.items)
+    ? Object.keys(candidates.items).length
+    : Array.isArray(candidates?.items)
+      ? candidates.items.length
+      : 0;
+const completedImmutableCandidates =
+  !progress &&
+  candidates?.episode?.toUpperCase() === episode &&
+  candidates?.planSha256 === (planText ? sha(planText) : null) &&
+  candidateItemCount === primary.length;
+const currentShortlist =
+  completedImmutableCandidates &&
+  shortlist?.batchHash === candidates?.batchHash &&
+  shortlist?.items &&
+  Object.keys(shortlist.items).length === primary.length;
+if (!activeMatch && currentShortlist) {
+  activeStage = map.stages.find((stage) => stage.id === "S13") || activeStage;
+}
+const effectiveStageName =
+  !activeMatch && currentShortlist
+    ? activeStage?.stageRunnerName || activeStage?.name
+    : activeName;
+const effectiveStatus =
+  activeMatch?.[2] || (!activeMatch && currentShortlist ? "READY" : completedMatch ? "PASS" : null);
+const completedItems = Number(
+  progress?.completedItems || (completedImmutableCandidates ? candidateItemCount : 0),
+);
 const totalItems = Number(progress?.totalItems || primary.length || 0);
+const stageCompletedItems =
+  activeStage?.id === "S13" && stripProgress?.batchHash === candidates?.batchHash
+    ? Number(stripProgress.completedCandidates || 0)
+    : completedItems;
+const stageTotalItems =
+  activeStage?.id === "S13" && stripProgress?.batchHash === candidates?.batchHash
+    ? Number(stripProgress.totalCandidates || 0)
+    : totalItems;
 const remainingAllocationIds =
   progress && completedItems < totalItems
     ? primary.slice(completedItems).map((item) => item.allocationId)
@@ -155,28 +196,64 @@ const cursorDocument = {
   planSha256: planText ? sha(planText) : null,
   stage: {
     id: activeStage?.id || null,
-    name: activeName,
-    status: activeMatch?.[2] || null,
-    actor: activeMatch?.[3]?.trim() || null,
-    runId: progress?.producerRunId || activeMatch?.[4] || null,
-    heartbeat: progress?.updatedAt || activeMatch?.[5]?.trim() || null,
-    exactCommand: activeStage?.script ? `npm.cmd run ${activeStage.script}` : null,
+    name: effectiveStageName,
+    status: effectiveStatus,
+    actor: activeMatch?.[3]?.trim() || completedMatch?.[2]?.trim() || null,
+    runId: progress?.producerRunId || candidates?.producerRunId || activeMatch?.[4] || null,
+    heartbeat:
+      progress?.updatedAt || activeMatch?.[5]?.trim() || completedMatch?.[3]?.trim() || null,
+    exactCommand:
+      activeMatch && activeStage?.script
+        ? `npm.cmd run ${activeStage.script}`
+        : currentShortlist && activeStage?.script
+          ? `npm.cmd run ${activeStage.script}`
+        : activeStage?.next
+          ? map.stages.find((stage) => stage.id === activeStage.next)?.command ||
+            (map.stages.find((stage) => stage.id === activeStage.next)?.script
+              ? `npm.cmd run ${map.stages.find((stage) => stage.id === activeStage.next).script}`
+              : null)
+          : null,
     nextStageId: activeStage?.next || null,
   },
   itemCursor: {
-    completedItems,
-    totalItems,
-    remainingItems: Math.max(0, totalItems - completedItems),
-    lastCompletedItem: progress?.lastCompletedItem || null,
+    completedItems: stageCompletedItems,
+    totalItems: stageTotalItems,
+    remainingItems: Math.max(0, stageTotalItems - stageCompletedItems),
+    lastCompletedItem:
+      stripProgress?.lastCompletedCandidate || progress?.lastCompletedItem || null,
     failuresSoFar: progress?.failuresSoFar || 0,
-    remainingAllocationIds,
+    remainingAllocationIds: activeStage?.id === "S13" ? [] : remainingAllocationIds,
+  },
+  contextFiles: {
+    startup: [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "PRODUCTION_MASTER.md",
+      "CONTINUE_HERE.md",
+      "PRODUCTION_EXECUTION_BLUEPRINT.md",
+      "production/EXECUTION_MAP.json",
+      "PIPELINE_STATE.md",
+      "build/STAGE_STATUS.md",
+    ],
+    requiredNow: [
+      "build/media_plan.json",
+      ...(progress ? ["assets/history/_review/candidate_progress.json"] : []),
+      ...(completedImmutableCandidates ? ["assets/history/_review/candidates.json"] : []),
+      ...(currentShortlist ? ["assets/history/_review/shortlist.json"] : []),
+      ...(stripProgress ? ["assets/history/_review/strip_progress.json"] : []),
+      ...(activeStage?.evidence || []),
+    ],
   },
   acquisitionBudget,
   nextAction:
     activeMatch?.[2] === "RUNNING"
       ? "Do not duplicate this stage. Monitor the heartbeat and item cursor; if stale, apply the recovery rules in PRODUCTION_EXECUTION_BLUEPRINT.md."
-      : activeStage?.next
-        ? `Continue at ${activeStage.next} only after the current stage evidence passes.`
+      : currentShortlist
+        ? "S13 is ready. Run npm.cmd run history:strips to materialize the exact current shortlist; then inspect visible evidence in a separate review stage."
+        : completedImmutableCandidates
+        ? "Candidate batch is complete and immutable. Continue at S13: author the minimal comparative shortlist, then run npm.cmd run history:strips."
+        : activeStage?.next
+          ? `Continue at ${activeStage.next} only after the current stage evidence passes.`
         : "Resolve the first incomplete stage from PIPELINE_STATE.md and the execution map.",
 };
 
@@ -185,7 +262,7 @@ const tmp = `${out}.tmp-${process.pid}`;
 writeFileSync(tmp, `${JSON.stringify(cursorDocument, null, 2)}\n`);
 renameSync(tmp, out);
 console.log(
-  `cursor ${episode}: ${cursorDocument.stage.id || "unknown"} ${completedItems}/${totalItems}; ` +
+  `cursor ${episode}: ${cursorDocument.stage.id || "unknown"} ${stageCompletedItems}/${stageTotalItems}; ` +
     `visual=${acquisitionBudget.visualPrimaryRequiredSec}s video=${acquisitionBudget.videoUsableRequiredSec}s ` +
     `remaining=${cursorDocument.itemCursor.remainingItems}`,
 );

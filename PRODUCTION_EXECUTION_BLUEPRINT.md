@@ -8,16 +8,19 @@ companion is `production/EXECUTION_MAP.json`.
 
 On every start, resume, crash recovery, or agent switch:
 
-1. Read `AGENTS.md`.
-2. Read `CLAUDE.md`.
-3. Read the current schema-v3 override at the top of `PRODUCTION_MASTER.md`.
-4. Read `PIPELINE_STATE.md` for committed episode truth.
-5. Read `build/STAGE_STATUS.md` for the latest atomic stage boundary.
-6. When an item-level progress artifact is named below, read it before deciding whether to
+1. Open `CONTINUE_HERE.md`; it is the concise front door.
+2. Read `AGENTS.md`.
+3. Read `CLAUDE.md`.
+4. Read the current schema-v3 override at the top of `PRODUCTION_MASTER.md`.
+5. Read this blueprint and `production/EXECUTION_MAP.json`.
+6. Read `PIPELINE_STATE.md` for committed episode truth.
+7. Read `build/STAGE_STATUS.md` for the latest atomic stage boundary.
+8. When an item-level progress artifact is named below, read it before deciding whether to
    start or resume the stage.
-7. Run `npm.cmd run resume` to print the immediate checkpoint.
-8. Run `node build/tools/refresh_episode_cursor.mjs EP###`, then read
+9. Run `npm.cmd run resume` to print the immediate checkpoint.
+10. Run `node build/tools/refresh_episode_cursor.mjs EP###`, then read
    `build/episode_cursor.json`. This is the calculated live cursor and acquisition budget.
+11. Read every path in `build/episode_cursor.json#contextFiles.requiredNow`.
 
 Precedence is: executable gate and schema > current schema-v3 master override > this
 blueprint > older prose. A conflict is a defect to log and fix, not a choice left to an agent.
@@ -25,7 +28,7 @@ blueprint > older prose. A conflict is a defect to log and fix, not a choice lef
 ## 2. Universal execution rules
 
 - Set `PRODUCTION_AGENT=claude` or `PRODUCTION_AGENT=codex` for every production shell.
-- Use episode IDs as `EP###`. Grocery Verdict starts at `EP001`.
+- Use episode IDs as `EP###`; the current episode is always read from production mode.
 - Do not start a stage while the same stage has a fresh heartbeat.
 - A stale heartbeat is not permission to restart from zero. Check the recorded PID, command,
   evidence, and item checkpoint; resume the smallest idempotent unit.
@@ -136,9 +139,9 @@ exists and is current/hash-bound. A failed row does not unlock the next row.
 | S01 | Mode; user chooses, agent records | episode ID | `npm.cmd run mode -- claude+codex --episode EP###` | `build/production_mode.json` matches episode and mode | Never self-reapprove HARDCODED drift; request the user command only when gate integrity proves it is required | S02 |
 | S02 | Production preflight; agent | S01 | `npm.cmd run preflight` | all local dependencies, doctrine, credentials, fonts, skills, and architecture checks pass | Fix first-choice route; no fallback. Rerun only after the defect changes | S03 |
 | S03 | Intake; agent | final MP3 and script | `npm.cmd run prepare:episode -- EP### --audio "<path>" --script "<path>"` | staged inputs, hashes, episode folders, and intake evidence exist | Correct the source path or intake defect; never substitute another input | S04 |
-| S04 | Narration review; independent agent stage | staged MP3 | `npm.cmd run narration:review -- EP###` | audio identity, duration, decode, loudness, and attestation pass | Repair/replace the actual narration input; do not estimate timing | S05 |
+| S04 | Narration review; independent agent stage | narration manifest and separately authored listening review | `npm.cmd run narration:review -- --manifest "<audio.manifest.json>" --review "<review.json>"` | `<manifest>.review-attestation.json` exists; audio identity, duration, decode, pronunciation, listening and scorecard attestation pass | Repair the actual narration or review record; do not estimate timing or self-review in the producer run | S05 |
 | S05 | Transcription; agent | reviewed narration | `npm.cmd run transcribe -- assets/TH_Converted.mp3 --language en --output_dir videos/EP###/build/transcript/` | AssemblyAI word/segment JSON exists and matches narration duration | AssemblyAI key/quota error is a user blocker; no local fallback | S06 |
-| S06 | Script/evidence validation; Claude editorial owner, either agent may gate | final script, research, transcript | `npm.cmd run script:validate -- EP###`; for factual grocery claims also `npm.cmd run research:grocery -- EP###` | placeholder-free, sourced script package with cueable entities and claims | Fix the script/research package, then revalidate | S07 |
+| S06 | Script/evidence validation; Claude editorial owner, either agent may gate | `scripts/EP###/{script.md,narration.txt,beats.json,sources.json,pronunciations.json}`, research, transcript | `npm.cmd run script:validate -- EP###`; for factual grocery claims also `npm.cmd run research:grocery -- EP###` | required script files exist, are placeholder-free, and contain sourced cueable entities and claims | Fix the script/research package, then revalidate | S07 |
 | S07 | Session arsenal briefing; agent | S02-S06 | `npm.cmd run briefing` | current provider, asset, skill, motion, and lesson inventory was read | Refresh stale inputs; never storyboard from remembered inventory | S08 |
 | S08 | Provider preflight; agent | registry and credentials | `npm.cmd run media:preflight` | live response-shape-checked provider stamp, valid for 30 minutes | Let built-in retries finish. Refresh only when expired or provider state changes | S09 |
 | S09 | Media plan; producer | transcript, script, FORMAT_DNA, style profile | Author schema-v3 `build/media_plan.json`; `npm.cmd run media:plan` | exact duration, gap-free allocations, complete search passes, mustShow/mustAvoid, evidence intent, still treatment | Fix the plan; never unlock generation with placeholder queries | S10 |
@@ -149,12 +152,12 @@ exists and is current/hash-bound. A failed row does not unlock the next row.
 | S14 | Media selection review; independent reviewer | visible S13 evidence | Inspect actual media; write `selections.json` and `review_attestation.json`; `npm.cmd run history:review` | separate-run attestation; multidimensional score floors; mustShow/mustAvoid and rights evidence; truthful misses | Re-review only changed allocation/selection scope; never approve from metadata alone | S15 |
 | S15 | Apply selections; producer | attested S14 batch | `npm.cmd run history:apply` | selected files materialized, verified, registered, and provenance preserved | Fix the exact failed pick or source; do not re-review unaffected allocations | S16 |
 | S16 | Generated residuals; agent-specific producer and independent reviewer | terminal hash-bound misses only | Codex: connected image generator; Claude: `npm.cmd run image:generate:ai33`; then `npm.cmd run media:generated-register` and a separate `npm.cmd run media:generated-review` | minimum dimensions, alpha/cutout rules, visible-content QA, prompt/hash/provenance, locked treatment; AI recreations disclosed | Regenerate only the failed residual. Never generate before terminal misses | S17 |
-| S17 | Media census; agent | all applied/approved media | `npm.cmd run media:census` | ready census binds every allocation exactly once, gap-free, with media/review hashes | Fix only uncovered or stale allocations | S18 |
+| S17 | Media census; agent | all applied/approved media | `npm.cmd run media:census` | `build/storyboard/media_census.json` is ready and binds every allocation exactly once, gap-free, with media/review hashes | Fix only uncovered or stale allocations | S18 |
 | S18 | Music plan and sourcing; producer/reviewer split | transcript, format DNA, storyboard intent | `npm.cmd run music:validate`; `npm.cmd run music`; independent audition; `npm.cmd run music:review`; `npm.cmd run music:apply` | reviewed music is locally materialized, licensed/provenanced, duration-fit, and mix intent is locked | If generation is pending, continue other non-dependent work and poll the provider; retry only failed candidate | S19 |
 | S19 | SFX plan and sourcing; producer/reviewer split | transition and beat intents | `npm.cmd run sfx` or `npm.cmd run sfx:generate`; audition; `npm.cmd run sfx:review` | only sparse, intentional, attested cues enter the plan; rejected cues remain excluded | Replace/review the exact cue; never add unreviewed sound at render time | S20 |
 | S20 | Storyboard revision cycles; producer/reviewer alternate | ready census, briefing, audio plans, FORMAT_DNA | Use `npm.cmd run storyboard:cycle -- --episode EP### --action submit-revision` and a separate run with `--action submit-review`; repeat for at least three distinct revisions | early reviews contain concrete failures; final review is a clean pass; every census allocation appears exactly once | Revise named findings only; never repair the retired storyboard or merge producer/reviewer stages | S21 |
-| S21 | Storyboard lock and compile; agent | clean final S20 review | `npm.cmd run storyboard:validate -- EP###`; `npm.cmd run storyboard:compile -- EP###` | lock binds ordered media paths, timings, motion treatments, cards, transitions, SFX, hero moment, and exact-shot callback limits | Any hash/path/timing drift returns to the smallest owning stage | S22 |
-| S22 | Composition generation; agent | compiled storyboard | Generate `build/data.mjs` and chapter compositions using the project generator | chapter manifests and HTML are transcript-timed and reference locked assets only | Fix generator/data at source; no storyboard materializer or placeholder assets | S23 |
+| S21 | Storyboard lock and compile; agent | clean final S20 review | `npm.cmd run storyboard:validate`; `npm.cmd run storyboard:compile` | `build/storyboard_lock.json` and `build/storyboard_compiled.json` bind ordered media paths, timings, motion treatments, cards, transitions, SFX, hero moment, and exact-shot callback limits | Any hash/path/timing drift returns to the smallest owning stage | S22 |
+| S22 | Composition generation; agent | compiled storyboard | PowerShell: `$env:EPISODE_ID='EP###'; node build/gen.mjs` | `build/render_plan.json` and chapter HTML/manifests are transcript-timed and reference locked assets only | Fix generator/data at source; no storyboard materializer or placeholder assets | S23 |
 | S23 | Slice and structural audit; agent | generated chapters | `npm.cmd run slice -- EP###`; `npm.cmd run audit -- videos/EP###/chapters --full` | all structural, sequence, prose, text, layout, content-dupe, CSS-risk, and media gates pass | Fix producing artifact or generator, rerun affected generation/slice, then full audit | S24 |
 | S24 | Snapshot smoke; agent | audited chapters | Load `/hyperframes-cli`; capture chapter boundary, midpoint, hero, and high-risk text frames | no blank frame, crop, overflow, missing asset, wrong treatment, or unreadable card | Fix and return to S22/S23 | S25 |
 | S25 | User-owned assembly | audited package | Give user: `npm.cmd run run:episode -- EP###` | user wrapper owns slice/render/visual QA/semantic stop/concat/mix/metadata and writes `build/RUN_SUMMARY.md` | Agent never launches a bare chapter render/concat | S26 |

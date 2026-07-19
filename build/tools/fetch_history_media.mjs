@@ -378,6 +378,50 @@ async function materializeStrips() {
   const shortlistDoc = readJson(shortlistFile);
   if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
   const shortlist = shortlistDoc.items;
+  const stripProgressFile = path.join(REVIEW, "strip_progress.json");
+  const shortlistSha256 = sha256File(shortlistFile);
+  let stripProgress = {
+    schemaVersion: 1,
+    status: "running-not-usable",
+    episode: sheet.episode,
+    producerRunId: String(process.env.STAGE_RUN_ID || ""),
+    batchHash,
+    shortlistSha256,
+    totalCandidates: Object.values(shortlist).reduce((sum, ids) => sum + (Array.isArray(ids) ? ids.length : 0), 0),
+    completedCandidates: 0,
+    lastCompletedCandidate: null,
+    entries: {},
+    updatedAt: timestamp(),
+  };
+  if (fs.existsSync(stripProgressFile)) {
+    const prior = readJson(stripProgressFile);
+    if (prior.batchHash === batchHash && prior.shortlistSha256 === shortlistSha256 && prior.entries && typeof prior.entries === "object") {
+      stripProgress = {...stripProgress, ...prior, producerRunId: String(process.env.STAGE_RUN_ID || prior.producerRunId || "")};
+      for (const [key, saved] of Object.entries(prior.entries)) {
+        const [name, id] = key.split("\u0000");
+        const candidate = sheet.items?.[name]?.candidates?.find(row => row.id === id);
+        if (candidate && saved && typeof saved === "object") Object.assign(candidate, saved);
+      }
+    } else {
+      fs.rmSync(stripProgressFile,{force:true});
+    }
+  }
+  const persistStripCandidate = (name, selected) => {
+    const key = `${name}\u0000${selected.id}`;
+    stripProgress.entries[key] = {
+      localReviewMedia: selected.localReviewMedia || null,
+      localStrip: selected.localStrip || null,
+      localWaveform: selected.localWaveform || null,
+      localPreview: selected.localPreview || null,
+      actualReviewDuration: selected.actualReviewDuration ?? null,
+      reviewEvidence: selected.reviewEvidence || null,
+      reviewSkipped: selected.reviewSkipped || null,
+    };
+    stripProgress.completedCandidates = Object.keys(stripProgress.entries).length;
+    stripProgress.lastCompletedCandidate = {name,id:selected.id};
+    stripProgress.updatedAt = timestamp();
+    writeJson(stripProgressFile, stripProgress);
+  };
   // 2026-07-18: if selections.json already exists (the normal order this project uses: author
   // picks, then materialize), cross-check every skip against it below so a skip on the ACTUAL
   // selected pick is impossible to miss -- previously this looked identical to a routine skip on
@@ -407,6 +451,7 @@ async function materializeStrips() {
         const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
         if (fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
           log(`REVIEW CACHED ${name} ${id}`);
+          persistStripCandidate(name, selected);
           continue;
         }
       }
@@ -452,10 +497,13 @@ async function materializeStrips() {
         } else {
           log(`REVIEW SKIPPED ${name} ${id}: ${selected.reviewSkipped}`);
         }
+      } finally {
+        persistStripCandidate(name, selected);
       }
     }
   }
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
+  fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
 }
 

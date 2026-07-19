@@ -1,33 +1,44 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-18T23:52:50.489Z",
+  "generatedAt": "2026-07-19T00:04:29.806Z",
   "episode": "EP001",
-  "executionMapSha256": "e7b6e6229b1a617cffbb092b0c0c471995e8e72ece6c39cdd9844a70dd48a819",
+  "executionMapSha256": "a981141091b17cfcb24d73b99672b0a2df20140d1af70533864360c18d9ecb0f",
   "planSha256": "b03bae7d55fc5a97e3ad957429ddfa0720f11f984320ddaee850d17b6df8d118",
   "stage": {
-    "id": "S12",
-    "name": "history-candidates",
+    "id": "S13",
+    "name": "history-review-artifacts",
     "status": "RUNNING",
     "actor": "codex",
     "runId": "db03df79-0b3a-4cf8-9179-210a6f143c57",
-    "heartbeat": "2026-07-18T23:50:57.757Z",
-    "exactCommand": "npm.cmd run history:candidates",
-    "nextStageId": "S13"
+    "heartbeat": "2026-07-19T00:03:16.511Z",
+    "exactCommand": "npm.cmd run history:strips",
+    "nextStageId": "S14"
   },
   "itemCursor": {
-    "completedItems": 187,
+    "completedItems": 194,
     "totalItems": 194,
-    "remainingItems": 7,
-    "lastCompletedItem": "outro_shot002_stock",
+    "remainingItems": 0,
+    "lastCompletedItem": null,
     "failuresSoFar": 0,
-    "remainingAllocationIds": [
-      "outro_shot003-primary",
-      "outro_shot004-primary",
-      "outro_shot005-primary",
-      "outro_shot006-primary",
-      "outro_shot007-primary",
-      "outro_shot008-primary",
-      "outro_shot009-primary"
+    "remainingAllocationIds": []
+  },
+  "contextFiles": {
+    "startup": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "PRODUCTION_MASTER.md",
+      "CONTINUE_HERE.md",
+      "PRODUCTION_EXECUTION_BLUEPRINT.md",
+      "production/EXECUTION_MAP.json",
+      "PIPELINE_STATE.md",
+      "build/STAGE_STATUS.md"
+    ],
+    "requiredNow": [
+      "build/media_plan.json",
+      "assets/history/_review/candidates.json",
+      "assets/history/_review/shortlist.json",
+      "assets/history/_review/shortlist.json",
+      "assets/history/_review/strips"
     ]
   },
   "acquisitionBudget": {
