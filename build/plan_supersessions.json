@@ -1,0 +1,10 @@
+[
+  {
+    "episode": "EP001",
+    "fromPlanSha256": "40da71587cb5e1b11c3c8cdccec0c04faca0492bc589307b6f3cd91824f594d1",
+    "fromSnapshot": "build/plan_supersessions/EP001_2026-07-19_pre-timing-correction_media_plan.json",
+    "toPlanSha256": "8af48e909614970783e384c9e315be4212151bdc64bf5d956586eefa7db8b6d8",
+    "reason": "Timing-drift incident remediation: author_grocery_media_plan.mjs derived section boundaries from raw AssemblyAI segment indices instead of verified transcript cues, drifting up to 74s from the real narration position (see build/timing_correction_report.json and the commit that introduced build/tools/lib/transcript_cue.mjs). Re-timed via a piecewise-linear warp anchored on 13 independently re-verified cue positions; every beatId, query, mustShow/mustAvoid, and sourcing decision is byte-identical to the superseded plan -- only timelineStartSec/EndSec and the timing prose that echoes them changed.",
+    "appliedAt": "2026-07-19T00:00:00.000Z"
+  }
+]

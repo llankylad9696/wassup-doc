@@ -10,23 +10,28 @@
 // content just because a downstream timing bug (segment-boundary drift against the real narration
 // transcript -- see build/tools/lib/transcript_cue.mjs) needed fixing upstream.
 //
-// This module is the single source of truth for "does this record still legitimately bind to the
-// current plan." A record binds if EITHER:
+// A record binds to the plan currently on disk if ANY of:
 //   1. Its recorded planSha256 matches the plan file's raw sha256 (unchanged plan, the original
-//      strict check, unaffected by anything below), OR
+//      strict check, unaffected by anything below).
 //   2. Its recorded planContentSha256 matches the plan's SOURCING-RELEVANT content hash (every
-//      field except timelineStartSec/EndSec and the timing prose in narrativeContext/intendedUse)
-//      -- i.e. the plan changed, but only in ways that cannot affect what was searched, reviewed,
-//      or selected.
-// A producer that has never recorded planContentSha256 falls back to strict-only (no silent
-// weakening of old records); only records that explicitly carry a validly-computed content hash
-// get the allowance. Every producer listed below must call stampPlanBinding() when writing a new
-// planSha256 field, so the allowance is available going forward for any future timing fix.
+//      field except timelineStartSec/EndSec and the timing prose that echoes them) -- for records
+//      a producer stamps going forward via stampPlanBinding().
+//   3. build/plan_supersessions.json records that record.planSha256 belonged to a plan version
+//      that was superseded by a content-preserving timing correction reaching the CURRENT plan --
+//      for records that already existed before this mechanism did and cannot be re-stamped
+//      in place (re-stamping candidates.json etc. would change ITS bytes and invalidate whatever
+//      else hash-binds to IT, e.g. review_attestation.json's candidateFileSha256 -- the same
+//      cascading-invalidation problem one layer down). Each ledger entry names a committed
+//      snapshot of the superseded plan; nothing here trusts the ledger's own claim that content
+//      didn't change -- planContentHash is independently recomputed from the snapshot and the
+//      live plan and compared, every time.
 import fs from "node:fs";
+import path from "node:path";
 import crypto from "node:crypto";
 
 const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 const TIMING_PREFIX = /^At [\d.]+-[\d.]+ seconds/;
+const LEDGER_REL = "build/plan_supersessions.json";
 
 function normalizeItem(item) {
   const clone = { ...item };
@@ -59,11 +64,49 @@ export function stampPlanBinding(planPath) {
   return { planSha256: sha256File(planPath), planContentSha256: planContentHashFile(planPath) };
 }
 
+function findRoot(startDir) {
+  let dir = startDir;
+  for (let i = 0; i < 8; i++) {
+    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return process.cwd();
+}
+
+// Walks build/plan_supersessions.json for an entry proving record.planSha256 belonged to a plan
+// version later superseded (possibly transitively, through more than one correction) by a
+// content-preserving timing fix that reaches the CURRENT plan on disk. Every hop is independently
+// re-verified from the committed snapshot bytes -- never trusted from the ledger's own fields.
+function supersessionCovers(record, planPath, root) {
+  const ledgerPath = path.join(root, LEDGER_REL);
+  if (!fs.existsSync(ledgerPath)) return false;
+  let ledger;
+  try { ledger = JSON.parse(fs.readFileSync(ledgerPath, "utf8")); } catch { return false; }
+  if (!Array.isArray(ledger)) return false;
+
+  const currentContentHash = planContentHashFile(planPath);
+  let targetPlanSha256 = record.planSha256;
+  const visited = new Set();
+  while (targetPlanSha256 && !visited.has(targetPlanSha256)) {
+    visited.add(targetPlanSha256);
+    if (targetPlanSha256 === sha256File(planPath)) return true;
+    const hop = ledger.find((e) => e && e.fromPlanSha256 === targetPlanSha256);
+    if (!hop) return false;
+    const snapshotPath = path.resolve(root, hop.fromSnapshot || "");
+    if (!fs.existsSync(snapshotPath) || sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
+    if (planContentHashFile(snapshotPath) !== currentContentHash) return false; // content actually differs -- not a legitimate timing-only hop
+    targetPlanSha256 = hop.toPlanSha256;
+  }
+  return false;
+}
+
 // record: any object carrying { planSha256, planContentSha256? }. Returns true if the record
 // still legitimately binds to the plan currently on disk at planPath.
 export function planBindingValid(record, planPath) {
-  if (!record || !fs.existsSync(planPath)) return false;
+  if (!record || !record.planSha256 || !fs.existsSync(planPath)) return false;
   if (record.planSha256 === sha256File(planPath)) return true;
   if (record.planContentSha256 && record.planContentSha256 === planContentHashFile(planPath)) return true;
-  return false;
+  return supersessionCovers(record, planPath, findRoot(path.dirname(planPath)));
 }
