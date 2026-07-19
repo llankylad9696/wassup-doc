@@ -172,5 +172,55 @@ complete without real evidence and a real commit.
   `run:episode` command. No further user input is required for this path per standing
   autonomous-cascade approval.
 
+## 2026-07-19 S18/S19 complete; S20 genuine architecture blocker found (Claude)
+
+- S18 (music) PASSED end-to-end: `music:validate` -> `music` (4 Suno candidates for the single
+  `ep001_main` cue) -> independent `music:review` (spectrogram-based audition, since literal
+  listening isn't possible — see LESSONS.md) -> `music:apply`. Picked `ep001_main_01_01`.
+- S19 (SFX) PASSED end-to-end: `sfx:generate` (2 cues: `soft-whoosh`, `evidence-tick`) ->
+  independent `sfx:review` (same spectrogram-audition technique). Both scored 8-9 across all
+  five dimensions.
+- S20 (storyboard revision cycles) is BLOCKED on a genuine architecture gap, not a fixable
+  content mistake — do not attempt to work around it by editing a HARDCODED gate file or by
+  fabricating a placeholder asset (the latter is the explicitly banned "materializer" pattern,
+  PRODUCTION_MASTER §14c / checkFileProvenance's `assets/storyboard/` ban).
+  - This episode's media census (194 allocations) is 24% designed-takeover (47 items) per the
+    2026-07-19 CLAUDE.md media-sourcing default — beats with no genuine sourced evidence
+    default to a native HyperFrames motion-graphics/logo-takeover scene with NO external file
+    (`selectedMediaType:"designed"`, `selectedFile:null` in `media_census.json`).
+  - `build/tools/storyboard.mjs`'s `validateBeats()` (the gate-pinned lock validator that
+    `storyboard.mjs lock` runs, which `build/gen.mjs` depends on via `build/storyboard/final.json`)
+    hard-requires `beat.media.file` unconditionally at the final/lock stage
+    (`storyboard.mjs:385-386`, "media.file is mandatory at lock"), with NO accommodation for a
+    native/designed-scene beat that has no pre-rendered file. This directly contradicts the
+    designed-takeover-as-first-class-coverage policy for 47/194 of this episode's beats.
+  - A DIFFERENT, apparently-orphaned validator (`build/tools/validate_storyboard.mjs`, mapped to
+    `npm run storyboard:validate`) DOES already support a clean `sourceType:"designed-scene"`
+    exemption (requires `designSpec` + `designRationale` instead of a file) — but it validates a
+    completely different artifact (`production/SCENES.json`, a `scenes[]` schema) that nothing in
+    the current S08-S19 pipeline produces, and its own lock file
+    (`production/storyboard/lock.json`) is never written by any tool. `build/gen.mjs` does not
+    read `production/SCENES.json` at all — it reads `build/storyboard/final.json` (`beats[]`)
+    filtered by `/^item\d+_/` beat-id, plus a SEPARATELY hand-authored `build/data.mjs`
+    (`ITEMS`/`RECAP`/`SPECIAL`/`CHAPTERS`/`DURATION`) that does not exist yet for this episode.
+    `validate_storyboard.mjs`/`production/SCENES.json` is very likely dead/legacy code from an
+    earlier architecture iteration, not a usable alternate path.
+  - All four relevant tools are gate-pinned HARDCODED (`storyboard.mjs`, `storyboard_cycle.mjs`,
+    `compile_storyboard.mjs`, `validate_storyboard.mjs`) — none may be edited or self-reapproved
+    by an agent. Also confirmed no `assets/storyboard/`-style "pre-render a designed-scene image"
+    workaround is legitimate: that directory is explicitly banned as a materializer-incident class.
+  - **Fix needed (user decision required):** update `storyboard.mjs`'s `validateBeats()`
+    (and matching `checkFileProvenance`/`checkRelevance`/`checkMotion` skip logic) to accept a
+    `designed-scene` beat with no `media.file` — mirroring the exemption pattern
+    `validate_storyboard.mjs` already uses for `sourceType:"designed-scene"` — then re-pin the
+    gate hash via `npm run mode -- --reapprove-gates --reason "..."`. This is a real, scoped code
+    fix (not a content/data fix), so per CLAUDE.md's gate-integrity conduct rule it needs the
+    user's review and explicit reapproval before an agent can proceed past S20.
+  - Everything else in this episode (S00-S19) is genuinely complete with real evidence/commits;
+    only the storyboard-lock layer (S20-S22) needs this one architecture fix before the cascade
+    can continue. `build/data.mjs` also still needs to be authored from scratch once the
+    beats-vs-designed-scene question is resolved (gen.mjs expects it; it has never existed for
+    this episode).
+
 ## Live log (machine-appended)
 - [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
