@@ -18,6 +18,47 @@ Before writing or revising a script, read `CAPABILITIES_FOR_CLAUDE.md`. It is th
 
 Claude and Codex may resume each other solely from `PIPELINE_STATE.md`, manifests, review records, and run summaries. Never rely on private chat context for a production decision.
 
+## Media sourcing default: treated-still-first for b-roll gaps (2026-07-19, standing default, user-directed)
+
+Grounded in `research/reference_videos/REFERENCE_VIDEO_FORENSICS.md` (the reference-video creative
+source of truth for this channel): competitors do not run wall-to-wall action footage. Their actual
+grammar is exact product/package close-ups, treated stills (push/blur/parallax, never static beyond
+3s), document push-ins, and designed rank/comparison cards, with hard cuts >=78% of transitions and
+generic filler capped near 3%. Applies to every future Grocery Verdict episode:
+
+1. Do not force a mismatched or action-required video pick onto a beat just because the media
+   plan's auto-generated `mustShow` boilerplate asks for "a clearly visible human or production
+   action" (this phrase is a per-topic template, not a literal per-shot requirement — see
+   `build/tools/author_grocery_media_plan.mjs`). Reserve genuine action/process video for the
+   highest-visibility beats where real matching footage exists (verified against `mustAvoid` and
+   true subject relevance, not keyword overlap).
+2. When a beat's fetched video candidates lack real, on-topic action, downgrade that allocation's
+   `mediaType` to `image` via a scoped plan revision (`replacesAllocationId`, changed-key-only
+   re-fetch) and let `build/config/image_treatment_policy.json` apply the locked motion treatment
+   (push/blur/parallax). This is the default resolution for an under-served video beat, not an
+   exception.
+3. Beats with no genuine sourced evidence at all (e.g., a brand-name list, a claim with no
+   photographable subject) default to a designed HyperFrames motion-graphics/logo takeover or
+   rank/comparison card — never a forced, off-topic stock clip. This is first-class coverage per
+   `CAPABILITIES_FOR_CLAUDE.md`'s motion-graphics section, not a fallback of last resort.
+4. AI-generated stills remain the existing last-resort route (`image:generate:ai33`, S16) for
+   genuine gaps only, after real sourcing rungs are exhausted per the unified media-first contract.
+5. No ad hoc third-party generation APIs (e.g. Pollinations, local LTX video). Claude's generation
+   route stays AI33-only per the unified media-first contract §6. LTX-video is Mac/MLX-only and is
+   not installable on this machine's Windows/Intel+NVIDIA stack; if real AI video generation is
+   wanted later, it must be added as a properly gated provider (contract + credentials + verify_*
+   gate coverage), not called directly from a production stage.
+6. When a candidate's title/description keyword-matches the query but the actual media (verified
+   by opening the real preview/strip/waveform, never metadata alone) is off-topic — e.g. generic
+   industrial-packaging footage surfacing for a bread-packaging query — treat it as a hard
+   `mustAvoid`-class miss and continue the recovery ladder in `PRODUCTION_EXECUTION_BLUEPRINT.md`
+   §2b; do not select it just because it ranked first.
+
+This addendum does not relax any independent-review floor (weighted score >=75, semantic >=8,
+action >=8 for a video pick, mustShow/mustAvoid evidence, rights evidence) — it changes which
+media class an allocation targets when real matching footage does not exist, so every pick that
+is made still passes those floors honestly.
+
 Final acceptance always requires two separate user messages. The first records that the render
 passes; the second confirms permanent workspace reset. Never infer either response or combine
 the phases. The accepted-episode reset retains no local archive and deletes all pulled/generated
