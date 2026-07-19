@@ -5,7 +5,9 @@
     "minimumDistinctRevisions": 3,
     "minimumIndependentReviews": 3,
     "finalReviewMustBeClean": true,
-    "fallbackRequiresRecordedSearchMisses": true
+    "fallbackRequiresRecordedSearchMisses": true,
+    "requiredRevisionSkills": ["hyperframes-core", "hyperframes-creative"],
+    "requiredReviewSkills": ["hyperframes-core", "hyperframes-creative"]
   },
   "timeline": {
     "continuityToleranceSec": 0.05,
