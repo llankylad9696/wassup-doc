@@ -230,7 +230,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .broll-host video{width:100%;height:100%;object-fit:cover;}
 .broll-tint{display:none;}.broll-card{display:none;}
 /* primaryBroll caption — lower-third, no tint on b-roll */
-.broll-caption{position:absolute;bottom:150px;left:60px;right:60px;font-family:'DM Sans';font-weight:600;font-size:32px;color:var(--cream);padding:18px 30px;background:rgb(28,16,10);border-left:5px solid var(--butter);}
+.broll-caption{position:absolute;bottom:150px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:32px;color:var(--cream);padding:18px 30px;background:rgb(28,16,10);border-left:5px solid var(--butter);}
 .card-host .card{position:relative;width:100%;height:100%;}
 
 /* progress rail */
@@ -445,7 +445,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .cc-text{background:rgb(8,5,4);color:#FFFFFF;font-family:'DM Sans';font-weight:700;font-size:30px;padding:6px 24px;border-radius:8px;max-width:1700px;text-align:center;line-height:1.15;}
 
 /* primary b-roll caption — lower-third text over pure footage */
-.broll-caption{position:absolute;bottom:150px;left:60px;right:60px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
+.broll-caption{position:absolute;bottom:150px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
 </style>`;
 
 // ---------- helpers to emit a card-host + collect timeline JS ----------
@@ -1221,7 +1221,7 @@ export function buildChapter(ch){
     const chipDur = Q(Math.max(0, stockWindow - 0.55));
     if(chipDur > 2){
       const chipId = `chip${it.n}`;
-      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:40px;top:36px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
       tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
@@ -1390,7 +1390,7 @@ export function buildChapter(ch){
     // story prop — secondary cutout floats opposite side briefly (data-driven via it.story + it.storyAt)
     if(it.story){ const ss=it.storyAt+0.0; const sv=Math.min(7, Q(next-ss-0.5));
       const h=host(`story${it.n}`, rel(ss), sv, {l:0,t:0,w:1920,h:1080}, `
-      <div class="card" data-card-id="story${it.n}"><div style="position:absolute;left:80px;top:120px;width:560px;height:620px">
+      <div class="card" data-card-id="story${it.n}"><div style="position:absolute;left:192px;top:120px;width:560px;height:620px">
         <div data-el="si" style="position:absolute;inset:0;background:url('assets/${it.story}') center/contain no-repeat;filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
       </div></div>`);
       life(h,0.5,0.6);
