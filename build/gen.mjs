@@ -196,9 +196,18 @@ const HEAD = `
 :root{
   /* Grocery Verdict brand tokens (production/BRAND_SYSTEM.md, frame.md) — variable NAMES kept
      from the pre-2026-07-19 Quiet-Pantry-derived scaffold so every var(--x) usage below did not
-     need a rename, but every VALUE is now this channel's own token. See frame.md provenance note. */
-  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#E5484D; --terra:#E5484D;
-  --brown:#0E1626; --brownmid:#AAB4C3; --green:#30A46C; --white:#FFFFFF;
+     need a rename, but every VALUE is now this channel's own token. See frame.md provenance note.
+     CONTRAST FIX (2026-07-20): the original danger/safe/muted values (#E5484D/#30A46C/#AAB4C3,
+     still documented pre-fix in BRAND_SYSTEM.md's Tokens table) measured well under WCAG AA on
+     this show's actual light card surfaces (cream/white panels, the butter title wash) --
+     confirmed via hyperframes check's contrast pass failing across ch0_intro and ch7_outro
+     (as low as 1.28:1 against a 3:1 floor). Darkened each token within its original hue family
+     for real margin (>=3:1 against the butter wash, >=4.5:1 against white/cream -- verified via
+     WCAG relative-luminance contrast-ratio math, not eyeballed) rather than picking new hues;
+     BRAND_SYSTEM.md's Tokens table is updated to match so this stays the single source of truth
+     for every future episode. */
+  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#C13B41; --terra:#C13B41;
+  --brown:#0E1626; --brownmid:#5B6472; --green:#227A50; --white:#FFFFFF;
   --glass:rgb(255,255,255);
 }
 *{box-sizing:border-box;margin:0;padding:0;}

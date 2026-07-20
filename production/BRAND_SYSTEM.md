@@ -3,11 +3,13 @@
 ## Tokens
 
 - `ink`: `#0E1626`
-- `danger`: `#E5484D`
-- `safe`: `#30A46C`
+- `danger`: `#C13B41` (darkened 2026-07-20 from `#E5484D` — the original measured under WCAG AA,
+  as low as 1.28:1, against this show's light card surfaces; see gen.mjs `:root` comment for the
+  full contrast-ratio math. Same red hue family, real margin now.)
+- `safe`: `#227A50` (darkened 2026-07-20 from `#30A46C`, same rationale as `danger`.)
 - `paper`: `#FFFFFF`
 - `signal`: `#FFC53D`
-- `muted`: `#AAB4C3`
+- `muted`: `#5B6472` (darkened 2026-07-20 from `#AAB4C3`, same rationale as `danger`.)
 
 Use white or near-white as the normal information surface, navy as the frame and
 title color, red only for substantiated warnings/avoid verdicts, green only for
