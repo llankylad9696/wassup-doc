@@ -489,24 +489,28 @@ export function buildChapter(ch){
     const hookVisualFiles = hookBeats.map(b => b.media?.file).filter(Boolean).map(f => String(f).replaceAll("\\", "/"));
     const repeatedHookVisuals = hookVisualFiles.filter((file, index) => hookVisualFiles.indexOf(file) !== index);
     if (repeatedHookVisuals.length) throw new Error(`hook storyboard repeats exact visual file(s): ${[...new Set(repeatedHookVisuals)].join(", ")}`);
-    let hookCursorAcc = null, hookPrevRawEnd = null;
     for (const [i, b] of hookBeats.entries()) {
       const media = b.media || {};
       const rawStart = Number(b.timelineStartSec), rawEnd = Number(b.timelineEndSec);
-      const hookDur = Q(rawEnd - rawStart);
-      if (hookDur < 0.3) continue;
+      const hookCursor = rel(rawStart);
       // BUG FIX (2026-07-20): hook beats are always exactly contiguous in the storyboard (each
-      // beat's start === the previous beat's end), but independently Q()-quantizing each beat's
-      // own raw absolute timelineStartSec can round two mathematically-equal floats to different
-      // frames near a .5-frame boundary (e.g. raw 8.62 alone rounds down to 8.60, while the prior
-      // beat's 7.38+Q(1.24) rounds to 8.64) -- a false 1-frame overlap `hyperframes check` then
-      // hard-fails on. Chain a contiguous beat off the previous beat's already-placed end instead
-      // of re-deriving it from the raw absolute time; only re-anchor to rel(rawStart) when this
-      // beat is NOT contiguous with the previous one (a genuine authored gap).
-      const contiguous = hookPrevRawEnd !== null && Math.abs(rawStart - hookPrevRawEnd) < 1e-6;
-      const hookCursor = contiguous ? hookCursorAcc : rel(rawStart);
-      hookCursorAcc = Q(hookCursor + hookDur);
-      hookPrevRawEnd = rawEnd;
+      // beat's start === the previous beat's end), but independently Q()-quantizing this beat's
+      // own raw (end-start) difference can round to a different frame than the NEXT beat's own
+      // independently-anchored rel(rawStart) -- two mathematically-equal floats (this beat's raw
+      // end === next beat's raw start) can round to different frames near a .5-frame boundary
+      // (e.g. raw 8.62 alone rounds down to 8.60, while raw 8.62-7.38=1.24 rounds to a duration
+      // that places the end at 8.64) -- a false 1-frame overlap `hyperframes check` then hard-
+      // fails on. (An earlier attempt chained cursors additively across the whole sequence instead
+      // -- that self-corrects nothing and accumulates ~half-a-frame of rounding error per beat,
+      // eventually overrunning the chapter boundary itself; every cursor below stays independently
+      // anchored to its own true absolute time, never derived from a running sum.) Fix: when the
+      // next beat is genuinely contiguous, derive THIS beat's duration as the gap between the two
+      // independently-anchored cursors, so they can never disagree; otherwise (a real gap, or the
+      // last beat) fall back to the original Q(rawEnd-rawStart).
+      const nextB = hookBeats[i + 1];
+      const nextContiguous = nextB && Math.abs(Number(nextB.timelineStartSec) - rawEnd) < 1e-6;
+      const hookDur = nextContiguous ? Q(rel(Number(nextB.timelineStartSec)) - hookCursor) : Q(rawEnd - rawStart);
+      if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor:hookCursor, dur:hookDur});
@@ -903,27 +907,29 @@ export function buildChapter(ch){
     });
     const repeatedVisuals = visualFiles.filter((file, index) => visualFiles.indexOf(file) !== index);
     if (repeatedVisuals.length) throw new Error(`locked storyboard item #${it.n} repeats exact visual file(s): ${[...new Set(repeatedVisuals)].join(", ")}`);
-    // Contiguous-beat cursor chaining (2026-07-20, see the identical hook-loop fix above for the
-    // full rationale): independently Q()-quantizing each beat's own raw absolute start can round
-    // two mathematically-equal floats (prev raw end === this raw start) to different frames near
-    // a .5-frame boundary, producing a false clip overlap. Chain off the previous beat's already-
-    // placed end when this beat is genuinely contiguous AND neither beat was clipped by the
-    // takeover window; otherwise (a real gap, or either beat clipped) fall back to rel(beatStart)
-    // exactly as before.
-    let sbCursorAcc = null, sbPrevRawEnd = null;
     for (const [i, b] of itemBeats.entries()) {
       const media = b.media || {};
       const rawStart = Number(b.timelineStartSec), rawEnd = Number(b.timelineEndSec);
       const beatStart = Math.max(rawStart, windowStart);
       const beatEnd = Math.min(rawEnd, windowEnd);
-      const dur = Q(beatEnd - beatStart);
+      let dur = Q(beatEnd - beatStart);
       if (dur < 0.5) continue; // beat falls entirely inside the branded takeover's own phase-A hold
-      const clippedAtStart = beatStart !== rawStart;
-      const clippedAtEnd = beatEnd !== rawEnd;
-      const contiguous = !clippedAtStart && sbPrevRawEnd !== null && Math.abs(rawStart - sbPrevRawEnd) < 1e-6;
-      const cursor = contiguous ? sbCursorAcc : rel(beatStart);
-      sbCursorAcc = clippedAtEnd ? null : Q(cursor + dur);
-      sbPrevRawEnd = clippedAtEnd ? null : rawEnd;
+      const cursor = rel(beatStart);
+      // BUG FIX (2026-07-20, see the identical hook-loop fix above for full rationale):
+      // independently Q()-quantizing this beat's own raw (end-start) difference can round to a
+      // different frame than the NEXT beat's own independently-anchored rel(rawStart), producing
+      // a false 1-frame overlap. (A running-sum cursor chain was tried and rejected -- it
+      // accumulates rounding error across many beats instead of self-correcting each one, and
+      // overran the chapter boundary.) When this beat's end is NOT clipped by the takeover window
+      // and the next beat is genuinely contiguous with it, derive this beat's duration as the gap
+      // between the two independently-anchored cursors instead, so they can never disagree.
+      if (beatEnd === rawEnd) {
+        const nextB = itemBeats[i + 1];
+        if (nextB && Math.abs(Number(nextB.timelineStartSec) - rawEnd) < 1e-6) {
+          const nextBeatStart = Math.max(Number(nextB.timelineStartSec), windowStart);
+          dur = Q(rel(nextBeatStart) - cursor);
+        }
+      }
       const id = `sbmedia${it.n}_${i}`;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
@@ -962,22 +968,22 @@ export function buildChapter(ch){
   // ITEMS entry. Reuses the same real-timing/designed-scene rendering emitStillShowcase and
   // emitDesignedCard already provide — no separate visual language for this one section.
   function renderBeatSequence(beats, windowStart, windowEnd, idPrefix){
-    // Contiguous-beat cursor chaining (2026-07-20) -- same fix and rationale as
-    // buildStoryboardSchedule above.
-    let rbCursorAcc = null, rbPrevRawEnd = null;
+    // Cursor/duration fix (2026-07-20) -- same fix and rationale as buildStoryboardSchedule above.
     for (const [i, b] of beats.entries()) {
       const media = b.media || {};
       const rawStart = Number(b.timelineStartSec), rawEnd = Number(b.timelineEndSec);
       const beatStart = Math.max(rawStart, windowStart);
       const beatEnd = Math.min(rawEnd, windowEnd);
-      const dur = Q(beatEnd - beatStart);
+      let dur = Q(beatEnd - beatStart);
       if (dur < 0.5) continue;
-      const clippedAtStart = beatStart !== rawStart;
-      const clippedAtEnd = beatEnd !== rawEnd;
-      const contiguous = !clippedAtStart && rbPrevRawEnd !== null && Math.abs(rawStart - rbPrevRawEnd) < 1e-6;
-      const cursor = contiguous ? rbCursorAcc : rel(beatStart);
-      rbCursorAcc = clippedAtEnd ? null : Q(cursor + dur);
-      rbPrevRawEnd = clippedAtEnd ? null : rawEnd;
+      const cursor = rel(beatStart);
+      if (beatEnd === rawEnd) {
+        const nextB = beats[i + 1];
+        if (nextB && Math.abs(Number(nextB.timelineStartSec) - rawEnd) < 1e-6) {
+          const nextBeatStart = Math.max(Number(nextB.timelineStartSec), windowStart);
+          dur = Q(rel(nextBeatStart) - cursor);
+        }
+      }
       const id = `${idPrefix}_${i}`;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
