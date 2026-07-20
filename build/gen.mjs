@@ -1014,7 +1014,7 @@ export function buildChapter(ch){
         <div class="tko-src" data-el="src">
           <span class="badge">SOURCE</span> ${esc(it.org)} — ${esc(it.orgDetail)}
         </div>
-      </div></div>`,1);
+      </div></div>`);
     // BUG FIX (correction pass 2026-07-11): this block never animated the host's own opacity
     // from 0→1 — only a fade-OUT existed. The host's inline style starts at opacity:0 (see
     // host()), so the whole card rendered fully transparent for its entire window; only the
@@ -1257,7 +1257,7 @@ export function buildChapter(ch){
   // ===== POLL interludes / OUTRO chapter content =====
   function fullWash(cid, s, cls, innerWrap, animFn, sfxName="soft-whoosh"){
     const h=host(cid, rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
-      <div class="card" data-card-id="${cid}"><div class="${cls} full clipwipe" data-el="bg"></div>${innerWrap}</div>`,1);
+      <div class="card" data-card-id="${cid}"><div class="${cls} full clipwipe" data-el="bg"></div>${innerWrap}</div>`);
     // wipe reveal in, fade out (no explicit visibility tl.set — see life() note above; same
     // illegal-double-drive fix applied here)
     tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
@@ -1404,7 +1404,7 @@ export function buildChapter(ch){
        <div class="recap-grid">${RECAP.map((r,i)=>`<div class="recap-item" data-el="ri${i}"><span class="rn">${RECAP.length-i}</span><span class="rt" style="background-image:url('${r.img}')"></span><span>${esc(r.name)}</span></div>`).join("")}</div>
      </div></div>`;
      const h=host("recap", rel(recapStart), Q(recapEnd-recapStart-0.15), {l:0,t:0,w:1920,h:1080}, `
-       <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`,1);
+       <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`);
      tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
      tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
@@ -1432,7 +1432,7 @@ export function buildChapter(ch){
       <div class="outro-rule" data-el="r"></div>
       <div class="outro-mark" data-el="m">${esc(s.wordmark)}</div></div></div>`;
     const h=host("outro", rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
-      <div class="card" data-card-id="outro"><div class="outro-bg full" data-el="bg"></div>${inner}</div>`,1);
+      <div class="card" data-card-id="outro"><div class="outro-bg full" data-el="bg"></div>${inner}</div>`);
     tlines.push(`tl.fromTo('${h.sel}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${h.e.toFixed(4)});`);
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
