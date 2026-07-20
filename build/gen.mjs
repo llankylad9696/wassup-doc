@@ -271,7 +271,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
   background:linear-gradient(90deg,rgba(255,0,60,0.35) 0%,rgba(255,0,60,0) 3%,rgba(0,220,255,0) 97%,rgba(0,220,255,0.35) 100%);}
 
 .numc{position:absolute;left:192px;top:108px;}
-.numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--green);}
+.numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--white);
+  -webkit-text-stroke:1.5px var(--brown);paint-order:stroke fill;}
 .numc .big{font-family:'Space Grotesk';font-weight:900;font-size:200px;line-height:0.9;color:var(--white);
   -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;
   font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(0,0,0,0.35);}
@@ -453,6 +454,32 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 
 const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
 
+// ADAPTIVE TRANSITION-ACCENT FREQUENCY BUDGET (2026-07-21 fix, see production/BRAND_SYSTEM.md's
+// "Competitor-derived contract": exactly 4 idioms, "used sparingly, a handful of times per
+// episode total"). Previously radial-blur fired on EVERY non-intro/non-safe-picks chapter head --
+// 6 firings for EP001's 8 chapters alone, none of them a real scene-type shift beyond the first --
+// and glitch/whip-pan scaled UNBOUNDED with item count (it.n % 3), so a 20-item episode would get
+// ~13 item-level firings. Combined this was already well past "a handful" before counting
+// anything else, and got worse the more items an episode has -- the opposite of adaptive.
+// Redesigned to be genuinely episode-size-adaptive, not proportional to chapter/item count:
+//   - radial blur fires only at the one genuine scene-type shift this format structurally has:
+//     the first chapter after the intro that actually contains item content (cold-open -> product
+//     review). Same-section item-to-item chapter boundaries no longer fire it.
+//   - glitch/whip-pan are capped at exactly 2 occurrences each (4 total) regardless of item count,
+//     spread evenly across the ranked list. Safe-picks items (n>=100) are excluded from this pool
+//     -- that section already gets its own light-leak chapter accent, and stacking both would
+//     compound rather than stay sparse.
+const FIRST_ITEMS_CHAPTER_ID = CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !/safe.?picks/i.test(c.id))?.id;
+function pickEvenSpread(arr, count) {
+  if (arr.length <= count) return arr.map(it => it.n);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(arr[Math.round(i * (arr.length - 1) / (count - 1))].n);
+  return out;
+}
+const ACCENT_ITEM_PICKS = pickEvenSpread(ITEMS.filter(it => it.n < 100).sort((a, b) => a.n - b.n), 4);
+const GLITCH_ITEM_NS = new Set(ACCENT_ITEM_PICKS.filter((_, i) => i % 2 === 0));
+const WHIPPAN_ITEM_NS = new Set(ACCENT_ITEM_PICKS.filter((_, i) => i % 2 === 1));
+
 export function buildChapter(ch){
   const { id, start, end } = ch;
   const dur = Q(end - start);
@@ -471,6 +498,7 @@ export function buildChapter(ch){
   // hardcoded": adapt to each script's own chapter numbering, never hardcode to EP001.
   const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
   const isSafePicksChapter = /safe.?picks/i.test(id);
+  const isFirstItemsChapter = id === FIRST_ITEMS_CHAPTER_ID;
 
   // host helper: visible window [enter, enter+vis]; fades handled in tl
   function host(cid, enter, vis, bounds, inner, trackOverride){
@@ -1183,13 +1211,16 @@ export function buildChapter(ch){
     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.4,ease:'power2.in'},${out.toFixed(4)});`);
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
     // Item-takeover cut = the "brand/number reveal" moment competitors reserve glitch for.
-    // Gated 1-in-3 items so total occurrences stay a "handful per episode", not every item.
-    if (it.n % 3 === 0) accentGlitch(tlines, h.e);
+    // GLITCH_ITEM_NS/WHIPPAN_ITEM_NS (module scope, see the frequency-budget block above) fix
+    // the total at 2 occurrences each regardless of item count, evenly spread across the ranked
+    // list -- not a flat 1-in-3 modulo, which scaled unbounded with item count.
+    if (GLITCH_ITEM_NS.has(it.n)) accentGlitch(tlines, h.e);
     tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
-    // Whip pan on a different 1-in-3 slice (never the same items as glitch) -- "between two
-    // related consecutive shots" reads naturally as a fast product-image snap into the cut.
-    if (it.n % 3 === 1) accentWhipPan(tlines, `${h.csel} [data-el="img"]`, A(h.e+0.2));
+    // Whip pan -- a disjoint pick from glitch by construction (ACCENT_ITEM_PICKS alternates
+    // index parity between the two sets) -- "between two related consecutive shots" reads
+    // naturally as a fast product-image snap into the cut.
+    if (WHIPPAN_ITEM_NS.has(it.n)) accentWhipPan(tlines, `${h.csel} [data-el="img"]`, A(h.e+0.2));
     tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
     // Chapter-opening items land their card entry essentially at chapter-relative t=0, which
     // puts h.e+0.1 inside the mandatory [0,0.95] stinger keep-out (SFX_CLIPS validation hard-
@@ -1648,14 +1679,17 @@ export function buildChapter(ch){
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
   sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
-  // Transition-accent at the chapter head only (never the tail -- keeps frequency "a handful
-  // per episode", not doubled). isIntroChapter/isSafePicksChapter declared once near the top
+  // Transition-accent at the chapter head only (never the tail -- keeps frequency low, not
+  // doubled). isIntroChapter/isSafePicksChapter/isFirstItemsChapter declared once near the top
   // of buildChapter and reused everywhere a chapter's role matters, incl. the INTRO block above.
   // The intro is the episode's own start, not a scene-type shift, so it gets neither accent.
   // The safe-picks chapter is the one competitor-confirmed "mood/reveal shift" (avoid-list ->
-  // safe-picks turn) and gets light-leak instead of the default radial-blur.
+  // safe-picks turn) and gets light-leak. Radial blur is reserved for the ONE genuine scene-type
+  // shift this format has -- cold-open into the first item-review chapter -- not every chapter
+  // head (2026-07-21 fix: firing it on every ch1/ch2/ch3... boundary was 6 firings for EP001
+  // alone, none of them a real scene shift beyond the first; see FIRST_ITEMS_CHAPTER_ID above).
   if (isSafePicksChapter) accentLightLeak(tlines, 0.05);
-  else if (!isIntroChapter) accentRadialBlur(tlines, 0.05);
+  else if (isFirstItemsChapter) accentRadialBlur(tlines, 0.05);
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
   // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
   // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
