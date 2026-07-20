@@ -25,9 +25,16 @@ typography:
     embed: "fonts/SpaceMono-700.ttf"
 spacing:
   canvas: "1920x1080, 30fps"
-  safeHorizontal: 120
-  safeVertical: 80
+  safeHorizontal: 192
+  safeVertical: 108
   captionReserveBottom: 140
+  # safeHorizontal/safeVertical changed 120/80 -> 192/108 (2026-07-20): the prior values were
+  # inherited from the pre-Grocery-Verdict scaffold, never verified against this channel's own
+  # competitor set. TwelveLabs Pegasus analysis of all 5 reference channels found one explicit,
+  # quantified margin rule (Protect Our Plates/yogurt: "consistent 10% margin from edges") --
+  # 10% of 1920x1080 = 192x108, also the standard broadcast action-safe convention, not an
+  # outlier pick. This channel's rules are Grocery-Verdict-specific and may be changed to best
+  # match this channel's own competitor grammar; this is the first such change.
 components:
   rankedCard: "large yellow (signal) number, exact product/brand, verdict color, product image"
   productLowerThird: "exact name plus one-line reason, 4-7s display"

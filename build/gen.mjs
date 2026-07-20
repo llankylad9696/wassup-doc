@@ -255,7 +255,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .grain{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0.035;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
 
-.numc{position:absolute;left:60px;top:80px;}
+/* ===== competitor-confirmed transition-accent palette (2026-07-20, TwelveLabs Pegasus
+   analysis of all 5 reference channels; see production/BRAND_SYSTEM.md "Competitor-derived
+   contract"). Exactly four idioms, each fired sparingly by their JS emitters below (accentRadialBlur/
+   accentLightLeak/accentGlitch/accentWhipPan) -- never as a default. CSS "filter" cannot be a
+   GSAP tween target (hyperframes-core determinism allowlist: opacity/x/y/scale/rotation/color/
+   backgroundColor/borderRadius only) so every accent here is a STATIC pre-blurred/pre-graded
+   layer whose only animated property is opacity or a transform alias. */
+.accent-radialblur{position:absolute;inset:-6%;z-index:58;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,0.55) 0%,rgba(255,255,255,0) 62%);
+  filter:blur(18px);} /* filter is set once, statically -- only opacity/scale are ever tweened */
+.accent-lightleak{position:absolute;inset:0;z-index:58;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,197,61,0.55) 52%,rgba(255,255,255,0.85) 58%,rgba(255,197,61,0.45) 64%,rgba(255,255,255,0) 80%);}
+.accent-glitch{position:absolute;inset:0;z-index:59;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(90deg,rgba(255,0,60,0.35) 0%,rgba(255,0,60,0) 3%,rgba(0,220,255,0) 97%,rgba(0,220,255,0.35) 100%);}
+
+.numc{position:absolute;left:192px;top:108px;}
 .numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--green);}
 .numc .big{font-family:'Space Grotesk';font-weight:900;font-size:200px;line-height:0.9;color:var(--white);
   -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;
@@ -263,7 +278,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .numc .rule{height:7px;width:260px;background:var(--terra);border-radius:4px;margin-top:6px;transform-origin:left center;transform:scaleX(0);}
 
 /* product hero — image top-left, plate in bottom strip */
-.phero{position:absolute;left:60px;top:60px;width:500px;height:960px;}
+.phero{position:absolute;left:192px;top:108px;width:500px;height:960px;}
 .phero .img{position:absolute;left:0;top:20px;width:380px;height:420px;
   background-position:center;background-repeat:no-repeat;background-size:contain;
   filter:drop-shadow(14px 24px 28px rgba(44,24,16,0.32));}
@@ -291,13 +306,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .srcc .det{font-family:'DM Sans';font-weight:400;font-size:22px;color:var(--brownmid);margin-top:2px;}
 
 /* storage chip — mid-left, above source strip */
-.chip{position:absolute;left:60px;top:650px;max-width:520px;background:rgba(200,64,42,0.95);
+.chip{position:absolute;left:192px;top:650px;max-width:520px;background:rgba(200,64,42,0.95);
   border-radius:999px;padding:14px 30px;box-shadow:0 10px 26px rgba(200,64,42,0.3);}
 .chip .lbl{font-family:'DM Sans';font-weight:600;font-size:24px;color:#fff;}
 .chip .lbl b{font-weight:700;letter-spacing:2px;margin-right:12px;opacity:.85;}
 
 /* stat callout — left side, below product image area */
-.statc{position:absolute;left:60px;top:500px;width:480px;background:rgba(244,197,108,0.96);
+.statc{position:absolute;left:192px;top:500px;width:480px;background:rgba(244,197,108,0.96);
   border:2px solid var(--terra);border-radius:18px;padding:36px 40px;box-shadow:0 16px 40px rgba(44,24,16,0.22);}
 .statc .num{font-family:'Space Grotesk';font-weight:900;font-size:120px;line-height:0.9;color:var(--brown);font-variant-numeric:tabular-nums;}
 .statc .num .pre,.statc .num .suf{font-size:60px;vertical-align:top;}
@@ -358,7 +373,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .outro-rule{height:4px;width:300px;background:var(--terra);margin:30px auto 0;transform-origin:left center;transform:scaleX(0);}
 
 /* promises — bottom-left, below shoulders */
-.prom{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
+.prom{position:absolute;left:192px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
   border-radius:18px;padding:30px 38px;border-left:7px solid var(--butter);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
 .prom .h{font-family:'Space Grotesk';font-weight:600;font-size:42px;color:var(--brown);}
 .prom .row{display:flex;align-items:center;gap:18px;margin-top:18px;font-family:'DM Sans';font-weight:500;font-size:28px;color:var(--brown);}
@@ -366,7 +381,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .prom .foot{font-family:'DM Sans';font-weight:600;font-size:24px;color:var(--green);margin-top:20px;letter-spacing:1px;}
 
 /* hook stat — bottom-left, below shoulders */
-.hook{position:absolute;left:60px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
+.hook{position:absolute;left:192px;bottom:150px;width:700px;background:rgba(255,255,255,.98);
   border-radius:18px;padding:34px 44px;border-left:7px solid var(--green);box-shadow:0 16px 40px rgba(44,24,16,0.18);}
 .hook .badge{font-family:'DM Sans';font-weight:600;font-size:22px;letter-spacing:4px;color:var(--green);}
 .hook .line{font-family:'Space Grotesk';font-weight:600;font-size:38px;color:var(--brown);margin-top:12px;line-height:1.1;}
@@ -402,24 +417,24 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
    item's own B-roll (its own <video> host sits directly behind, see tkobr in gen.mjs). */
 .itemtko{position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.82) 100%);}
 .itemtko .tko-wash{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 45%,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.92) 75%);}
-.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Space Grotesk';font-weight:900;font-size:64px;color:var(--white);
+.itemtko .tko-pno{position:absolute;top:108px;left:192px;font-family:'Space Grotesk';font-weight:900;font-size:64px;color:var(--white);
   -webkit-text-stroke:3px var(--brown);paint-order:stroke fill;text-shadow:0 4px 20px rgba(0,0,0,0.4);}
-.itemtko .tko-img{position:absolute;right:120px;top:140px;width:640px;height:640px;background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 30px 50px rgba(0,0,0,0.5));}
-.itemtko .tko-name{position:absolute;left:70px;top:200px;max-width:900px;}
+.itemtko .tko-img{position:absolute;right:192px;top:140px;width:640px;height:640px;background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 30px 50px rgba(0,0,0,0.5));}
+.itemtko .tko-name{position:absolute;left:192px;top:200px;max-width:900px;}
 .itemtko .tko-logo{height:64px;max-width:220px;object-fit:contain;display:block;margin-bottom:14px;background:var(--cream);border-radius:10px;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,0.35);}
 .itemtko .tko-title{font-family:'Space Grotesk';font-weight:900;font-size:76px;color:var(--white);line-height:1.02;
   -webkit-text-stroke:2.5px var(--brown);paint-order:stroke fill;}
 .itemtko .tko-sub{font-family:'DM Sans';font-weight:700;font-size:32px;color:var(--white);margin-top:16px;
   -webkit-text-stroke:1.5px var(--brown);paint-order:stroke fill;}
-.itemtko .tko-stat{position:absolute;left:70px;bottom:200px;max-width:900px;}
+.itemtko .tko-stat{position:absolute;left:192px;bottom:200px;max-width:900px;}
 .itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--white);
   -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;font-variant-numeric:tabular-nums;}
 .itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
 .itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
 .itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
-.itemtko .tko-store{position:absolute;left:70px;bottom:200px;max-width:820px;background:var(--glass);border-radius:14px;padding:24px 32px;border-left:6px solid var(--butter);font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--brown);}
+.itemtko .tko-store{position:absolute;left:192px;bottom:200px;max-width:820px;background:var(--glass);border-radius:14px;padding:24px 32px;border-left:6px solid var(--butter);font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--brown);}
 .itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--terra);margin-right:12px;}
-.itemtko .tko-src{position:absolute;left:70px;bottom:150px;font-family:'DM Sans';font-weight:400;font-size:24px;color:var(--cream);opacity:0.98;background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;}
+.itemtko .tko-src{position:absolute;left:192px;bottom:150px;font-family:'DM Sans';font-weight:400;font-size:24px;color:var(--cream);opacity:0.98;background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;}
 .itemtko .tko-store{background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;color:var(--cream);}
 .itemtko .tko-src .badge{font-family:'Space Mono';font-weight:700;font-size:18px;letter-spacing:3px;color:var(--butter);margin-right:10px;}
 
@@ -1126,8 +1141,14 @@ export function buildChapter(ch){
     const out=Q(h.e+h.d-0.4);
     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.4,ease:'power2.in'},${out.toFixed(4)});`);
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
+    // Item-takeover cut = the "brand/number reveal" moment competitors reserve glitch for.
+    // Gated 1-in-3 items so total occurrences stay a "handful per episode", not every item.
+    if (it.n % 3 === 0) accentGlitch(tlines, h.e);
     tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
+    // Whip pan on a different 1-in-3 slice (never the same items as glitch) -- "between two
+    // related consecutive shots" reads naturally as a fast product-image snap into the cut.
+    if (it.n % 3 === 1) accentWhipPan(tlines, `${h.csel} [data-el="img"]`, A(h.e+0.2));
     tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
     // Chapter-opening items land their card entry essentially at chapter-relative t=0, which
     // puts h.e+0.1 inside the mandatory [0,0.95] stinger keep-out (SFX_CLIPS validation hard-
@@ -1586,6 +1607,12 @@ export function buildChapter(ch){
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
   sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
+  // Transition-accent at the chapter head only (never the tail -- keeps frequency "a handful
+  // per episode", not doubled). ch0_intro is the episode's own start, not a scene-type shift,
+  // so it gets neither. ch6_safe_picks is the one competitor-confirmed "mood/reveal shift"
+  // (avoid-list -> safe-picks turn) and gets light-leak instead of the default radial-blur.
+  if (id === "ch6_safe_picks") accentLightLeak(tlines, 0.05);
+  else if (id !== "ch0_intro") accentRadialBlur(tlines, 0.05);
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
   // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
   // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
@@ -1649,6 +1676,9 @@ export function buildChapter(ch){
     ${bgVideo}
     ${railHtml}
     <div class="stinger" id="stinger"></div>
+    <div class="accent-radialblur" id="accent-radialblur"></div>
+    <div class="accent-lightleak" id="accent-lightleak"></div>
+    <div class="accent-glitch" id="accent-glitch"></div>
     <div class="grain"></div>
     ${hosts.join("\n    ")}
     ${voice}
@@ -1689,6 +1719,43 @@ const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-s
 function sfx(tlines, absRel, name, prio){
   const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4,"soft-whoosh":0.4,"evidence-tick":0.45})[name]||0.45;
   SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
+}
+
+// ===== transition-accent emitters (2026-07-20, competitor-confirmed 4-idiom palette --
+// see production/BRAND_SYSTEM.md "Competitor-derived contract"). Each is a short, fixed-
+// duration, deterministic burst on its own dedicated overlay layer (or, for whip-pan, a
+// brief x-punch on the incoming content element itself) -- no filter tweening, allowlist-
+// compliant only (opacity/x/scale). Callers gate frequency; these emitters never self-limit.
+
+// radial blur: scene-type shift (e.g. a chapter stinger head) -- ~0.35s soft zoom-flash.
+function accentRadialBlur(tlines, absRel){
+  const t = Q(absRel);
+  tlines.push(`tl.fromTo('#accent-radialblur',{opacity:0,scale:0.94},{opacity:0.8,scale:1.1,duration:0.16,ease:'power2.out'},${t.toFixed(4)});`);
+  tlines.push(`tl.to('#accent-radialblur',{opacity:0,scale:1.22,duration:0.19,ease:'power2.in'},${(t+0.16).toFixed(4)});`);
+}
+
+// light leak: mood/reveal shift (e.g. the safe-picks turn) -- ~0.53s (16 frames) warm sweep.
+function accentLightLeak(tlines, absRel){
+  const t = Q(absRel);
+  tlines.push(`tl.fromTo('#accent-lightleak',{opacity:0,x:-260},{opacity:0.9,x:0,duration:0.3,ease:'power1.out'},${t.toFixed(4)});`);
+  tlines.push(`tl.to('#accent-lightleak',{opacity:0,x:260,duration:0.23,ease:'power1.in'},${(t+0.3).toFixed(4)});`);
+}
+
+// glitch: brand/number-reveal moment only -- ~0.18s fixed-offset jitter burst (deterministic,
+// no Math.random -- HyperFrames determinism rule).
+function accentGlitch(tlines, absRel){
+  const t = Q(absRel);
+  const steps = [[0,0,0],[0.03,1,-6],[0.06,0.2,8],[0.09,0.9,-3],[0.12,0.15,4],[0.18,0,0]];
+  for (const [dt, op, x] of steps) {
+    tlines.push(`tl.to('#accent-glitch',{opacity:${op},x:${x},duration:0.001},${(t+dt).toFixed(4)});`);
+  }
+}
+
+// whip pan: between two related consecutive shots -- ~0.22s fast x-punch on the INCOMING
+// element itself (no dedicated overlay; this accent rides the content's own entrance).
+function accentWhipPan(tlines, sel, absRel){
+  const t = Q(absRel);
+  tlines.push(`tl.fromTo('${sel}',{x:-140},{x:0,duration:0.22,ease:'power4.out'},${t.toFixed(4)});`);
 }
 
 // ---- run ----
