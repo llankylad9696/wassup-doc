@@ -112,21 +112,21 @@ export const SPECIAL = {
   },
   "hookStat": {
     "start": 18.35,
-    "end": 22.34,
-    "org": "Label Review, 10 Brands",
-    "line": "5 additive categories showed up in the #1 seller.",
-    "note": "Source: on-package ingredient panels, verified 2026"
+    "end": 27.0,
+    "org": "Label Review",
+    "line": "5 additive categories in the #1 seller.",
+    "note": "Package labels, 2026"
   },
   "introTeaser": {
     "start": 7.98,
     "dur": 3.59,
-    "badge": "TODAY'S LIST",
-    "line": "10 brands ranked. 3 that actually hold up."
+    "badge": "LIST",
+    "line": "10 ranked. 3 hold up."
   },
   "subscribeAsk": {
     "start": 4.79,
     "end": 7.58,
-    "line": "Subscribe for evidence-led grocery investigations."
+    "line": "It's free."
   },
   "ch0Stat": {
     "start": 11.97,
@@ -134,28 +134,28 @@ export const SPECIAL = {
     "value": 2,
     "suffix": "",
     "fmt": "int",
-    "label": "companies own almost every brand on this list"
+    "label": "companies own the shelf"
   },
   "ch0Src": {
     "start": 39.89,
     "dur": 3.59,
-    "badge": "SOURCES",
-    "org": "On-package ingredient panels · J. Paediatrics & Child Health",
-    "det": "Every claim traces to a visible label or cited study."
+    "badge": "SOURCE",
+    "org": "Package labels",
+    "det": "Verified"
   },
   "promises": {
-    "start": 43.08,
-    "end": 48.27,
-    "title": "Watch #2 and #1.",
-    "foot": "The two most surprising entries are still ahead.",
+    "start": 43.52,
+    "end": 48.71,
+    "title": "Next: #2, #1.",
+    "foot": "",
     "rows": [
       {
         "k": "#2",
-        "label": "the \"healthy\" brand with a testing gap"
+        "label": "testing gap"
       },
       {
         "k": "#1",
-        "label": "the regional favorite with Wonder Bread's own formula"
+        "label": "same formula"
       }
     ]
   },

@@ -429,7 +429,7 @@ export function buildChapter(ch){
   const isItemsChapter = end > ITEMS_SPAN.start && start < ITEMS_SPAN.end;
 
   // host helper: visible window [enter, enter+vis]; fades handled in tl
-  function host(cid, enter, vis, bounds, inner, _ignored){
+  function host(cid, enter, vis, bounds, inner, trackOverride){
     // derive z-track from card-id prefix so simultaneous overlays never share a track
     let track = 2;
     if(/^ph/.test(cid)) track=3;
@@ -438,6 +438,15 @@ export function buildChapter(ch){
     else if(/^stat2/.test(cid)) track=8;
     else if(/^stat/.test(cid)) track=6;
     else if(/^story/.test(cid)) track=7;
+    // BUG FIX (2026-07-20): the 6th param used to be a documented dead no-op (`_ignored`).
+    // ch0_intro's hook cards (title/hook/intro_teaser/subscribe_ask/ch0_stat/ch0_src/prom)
+    // all fall through to the default track=2 -- same track as the hookmedia_N backdrop
+    // b-roll chain, which is pushed with a hardcoded data-track-index="2" bypassing host()
+    // entirely. In every OTHER chapter this default is safe (these card types render
+    // sequentially, never simultaneously with anything else on track 2), but ch0_intro runs
+    // a continuous track-2 backdrop underneath its cards, so an explicit override is needed
+    // there specifically. Repurposed the param rather than adding a new one.
+    if (trackOverride != null) track = trackOverride;
     // num*, full-frame washes, title/hook/prom/poll/summary/disc/rx/recap/poll2/outro → track 2 (time-exclusive)
     // Clamp every card window inside the chapter (end - 0.05s) — warped/authored SPECIAL
     // windows must never overrun the chapter cut (audit OVERRUN would FAIL the episode).
@@ -516,7 +525,7 @@ export function buildChapter(ch){
         <div class="title-kick" data-el="kick">GROCERY VERDICT</div>
         <div class="title-h"><span data-el="h1">${esc(s.title)}</span><br><span class="em" data-el="h2">${esc(s.title2)}</span></div>
         <div class="title-sub" data-el="sub">${esc(s.sub)}</div>
-      </div></div></div>`,1);
+      </div></div></div>`,9);
       life(h,0.5,0.5);
       tlines.push(`tl.fromTo('${h.csel} [data-el="strip"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="kick"]',{y:-20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
@@ -531,7 +540,7 @@ export function buildChapter(ch){
         <div class="badge" data-el="b">${esc(s.org)}</div>
         <div class="line" data-el="l">${esc(s.line)}</div>
         <div class="note" data-el="n">${esc(s.note)}</div>
-      </div></div>`);
+      </div></div>`,9);
       life(h);
       tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
@@ -546,7 +555,7 @@ export function buildChapter(ch){
         <div class="card" data-card-id="intro_teaser"><div class="hook">
           <div class="badge" data-el="b">${esc(it2.badge||"TODAY'S LIST")}</div>
           <div class="line" data-el="l">${esc(it2.line)}</div>
-        </div></div>`);
+        </div></div>`,9);
       life(h,0.45,0.45);
       tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(teaserE)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(teaserE+0.25)});`);
@@ -561,7 +570,7 @@ export function buildChapter(ch){
         <div class="card" data-card-id="subscribe_ask"><div class="hook">
           <div class="badge" data-el="b">SUBSCRIBE</div>
           <div class="line" data-el="l">${esc(sa.line)}</div>
-        </div></div>`);
+        </div></div>`,9);
       life(h,0.4,0.4);
       tlines.push(`tl.from('${h.csel} .hook',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(saE)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(saE+0.2)});`);
@@ -574,7 +583,7 @@ export function buildChapter(ch){
       `<div class="card" data-card-id="ch0_stat"><div class="statc" data-el="s">
         <div class="num"><span class="pre">+</span><span data-el="n">0</span><span class="suf">${esc(cs.suffix||"%")}</span></div>
         <div class="lbl">${esc(cs.label)}</div>
-      </div></div>`);
+      </div></div>`,9);
       life(h,0.4,0.45);
       tlines.push(`tl.fromTo('${h.csel} .statc',{scale:0.85,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(statRel+0.05)});`);
       tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${cs.value},'${cs.fmt||"int"}',0.0,1.0,${A(statRel+0.2)});`);
@@ -587,7 +596,7 @@ export function buildChapter(ch){
         <div class="badge" data-el="b">${esc(csrc.badge||"DATA SOURCES")}</div>
         <div class="org" data-el="o">${esc(csrc.org)}</div>
         <div class="det" data-el="d">${esc(csrc.det)}</div>
-      </div></div>`);
+      </div></div>`,9);
       life(h,0.35,0.4);
       tlines.push(`tl.from('${h.csel} .srcc',{y:30,duration:0.4,ease:'power3.out'},${A(srcRel)});`);
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
@@ -598,12 +607,12 @@ export function buildChapter(ch){
     // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
     {const s=SPECIAL.promises;
      const promRows=(s.rows||[]).map((r,i)=>`<div class="row" data-el="r${i+1}"><span class="k">${esc(r.k)}</span><span>${esc(r.label)}</span></div>`).join('\n        ');
-     const h=host("prom", rel(s.start), Q(s.end-s.start), {l:60,t:590,w:700,h:350},
+     const h=host("prom", rel(s.start), Q(s.end-s.start), {l:60,t:590,w:700,h:320},
       `<div class="card" data-card-id="prom"><div class="prom">
         <div class="h" data-el="h">${esc(s.title)}</div>
         ${promRows}
         <div class="foot" data-el="f">${esc(s.foot)}</div>
-      </div></div>`);
+      </div></div>`,9);
       life(h);
       tlines.push(`tl.from('${h.csel} .prom',{y:30,opacity:0,duration:0.5,ease:'power3.out'},${A(h.e)});`);
       tlines.push(`tl.from('${h.csel} [data-el="h"]',{opacity:0,y:18,duration:0.45},${A(h.e+0.2)});`);

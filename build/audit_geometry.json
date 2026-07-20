@@ -7,7 +7,7 @@
     "chip": { "l": 60, "t": 650, "w": 520, "h": 80, "readable": false },
     "srcc": { "l": 0, "t": 800, "w": 1920, "h": 130, "readable": true },
     "hook": { "l": 60, "t": 730, "w": 700, "h": 200, "readable": true },
-    "prom": { "l": 60, "t": 590, "w": 700, "h": 350, "readable": true }
+    "prom": { "l": 60, "t": 590, "w": 700, "h": 320, "readable": true }
   },
   "textCaps": { "numc": 200, "phero": 300, "statc": 120, "chip": 80, "srcc": 200, "hook": 180, "prom": 220 },
   "idOverrides": {
