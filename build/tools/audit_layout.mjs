@@ -665,10 +665,39 @@ for (const ch of chapters) {
     if (/^(pbr|aibr|brvid)/.test(c.id)) continue;
     if (/^tko\d+$/.test(c.id) && c.dur > 5.5)
       fails.push(`GATE 2S TAKEOVER HOLD: ${c.id} full-frame for ${c.dur.toFixed(1)}s (>5s) — must release to overlay-free b-roll`);
+    // Floor half of production/BRAND_SYSTEM.md's documented 2-5s item-takeover range -- only the
+    // ceiling was previously checked, so an item authored with a very short hold (e.g. a future
+    // episode's it.hold below ~1.5s) would pass silently despite falling under the competitor-
+    // observed floor. 1.8s (not a strict 2.0s) leaves a small render-quantization margin.
+    else if (/^tko\d+$/.test(c.id) && c.dur < 1.8)
+      fails.push(`GATE 2S TAKEOVER HOLD: ${c.id} full-frame for only ${c.dur.toFixed(1)}s (<2s) — below the documented item-takeover floor`);
     else if (!/^tko\d+$/.test(c.id) && c.dur > 35)
       fails.push(`GATE 2S FULL-FRAME HOLD: ${c.id} full-frame for ${c.dur.toFixed(1)}s (>35s) — split the beat or release to b-roll`);
     else if (!/^tko\d+$/.test(c.id) && c.dur > 14)
       warns.push(`${c.id} full-frame for ${c.dur.toFixed(1)}s (>14s) — fine only if internally animated in sequenced beats (summary/recap walls); static content this long is a retention leak`);
+  }
+
+  // SAFE-MARGIN CHECK (2026-07-21, new): frame.md's spacing.safeHorizontal/safeVertical
+  // (192px/108px, the 10% competitor margin convention -- see production/BRAND_SYSTEM.md and
+  // frame.md's own provenance comment) was a design token honored only by hand in gen.mjs's
+  // literal CSS values, with nothing checking a card's actual rendered rect against it -- a
+  // future author placing a card at e.g. left:100px would pass every existing gate silently.
+  // Scoped to non-full-bleed cards with real text content (isFullFrame/isEdgeToEdge exemptions
+  // mirror GATE 2S and the existing collision-check exemptions: full-width lower-third bars like
+  // .srcc/.disc and pure-image treatment cards with no captured text are intentionally exempt --
+  // this only covers the same outer card-host rects every other gate here can see, not nested
+  // inner text elements the parser doesn't capture as separate cards). WARN, not FAIL: this is a
+  // heuristic over already-diverse card geometry, not an exhaustively-verified hard constraint.
+  const isEdgeToEdge = (c) => c.w >= 1900 || c.h >= 1000;
+  const SAFE_H = 192, SAFE_V = 108, TOL = 5;
+  for (const c of overlay) {
+    if (isFullFrame(c) || isEdgeToEdge(c) || !c.textLen) continue;
+    const violations = [];
+    if (c.l < SAFE_H - TOL) violations.push(`left ${c.l.toFixed(0)}px < ${SAFE_H}px`);
+    if (c.t < SAFE_V - TOL) violations.push(`top ${c.t.toFixed(0)}px < ${SAFE_V}px`);
+    if (1920 - (c.l + c.w) < SAFE_H - TOL) violations.push(`right ${(1920 - c.l - c.w).toFixed(0)}px < ${SAFE_H}px`);
+    if (1080 - (c.t + c.h) < SAFE_V - TOL) violations.push(`bottom ${(1080 - c.t - c.h).toFixed(0)}px < ${SAFE_V}px`);
+    if (violations.length) warns.push(`SAFE MARGIN: ${c.id} (${c.type}) — ${violations.join(", ")} (frame.md spacing.safeHorizontal/safeVertical)`);
   }
 
   const status = fails.length ? "FAIL" : "PASS";
