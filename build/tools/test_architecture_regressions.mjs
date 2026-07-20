@@ -25,8 +25,19 @@ const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|val
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);
 
+// SCOPED EXCEPTION (2026-07-20, audited both sites before allow-listing -- not a blanket carve-out):
+// spawnSync(exe,args,{shell:false}) throws EINVAL for .cmd/.bat shims on Windows, so npx.cmd
+// invocation genuinely needs shell:true. Both files gate it behind an isNpxShim check, collapse
+// args into a single manually-quoted command-line string (guards the one real risk left --
+// whitespace splitting a path like "TQP hyper" into two shell args), and only ever pass fixed CLI
+// flags plus internally-generated, already-validated episode/chapter paths (EP\d{3}, chN_role) --
+// never free-text/user-controlled content. Any NEW file added here must meet the same bar: narrow
+// isNpxShim-style guard, manual quoting, no free-text args -- or use shell:false and fix the real
+// caller instead. This allow-list is intentionally two exact filenames, not a pattern, so a new
+// unaudited shell:true anywhere else in build/tools/ still fails this test.
+const SHELL_TRUE_AUDITED = new Set(["build\\tools\\audit_all.mjs","build/tools/audit_all.mjs","build\\tools\\render_chapter.mjs","build/tools/render_chapter.mjs"]);
 const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
-const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/\/\/[^\n]*/g,"");if(/shell\s*:\s*true|shell\s*:\s*process\.platform/.test(source))dangerous.push(path.relative(ROOT,file));}}};walk(toolsRoot);
+const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/\/\/[^\n]*/g,"");if(/shell\s*:\s*true|shell\s*:\s*process\.platform/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);
 assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
 
 const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});
