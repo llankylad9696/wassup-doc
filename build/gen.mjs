@@ -415,6 +415,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 // ---------- helpers to emit a card-host + collect timeline JS ----------
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
 
+const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
+
 export function buildChapter(ch){
   const { id, start, end } = ch;
   const dur = Q(end - start);
@@ -835,7 +837,6 @@ export function buildChapter(ch){
   // "Evidence" scene family from production/DESIGN.md for a beat with no genuine sourced
   // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
   // real, attested reason, exactly like every other beat's media.rationale.
-  const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN
   function emitDesignedCardSegment({id, beatId, cursor, dur, cue}){
     const stageId = `${id}_stage`;
     hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
