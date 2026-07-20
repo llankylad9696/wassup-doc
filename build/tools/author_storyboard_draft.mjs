@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-// Storyboard draft generator (2026-07-19, replicable-workflow tool, NOT gate-tracked).
+// Storyboard draft generator (2026-07-19, replicable-workflow tool). GATE_FILES_HARDCODED
+// (registered 2026-07-20, see gate_integrity.mjs) -- but it is a direct/manual entry point, not
+// invoked through stage_runner.mjs, so it has no live STAGE_RUN_ID and cannot call
+// verifyGateIntegrity() itself (that would hard-fail on every direct run, defeating its own
+// purpose as a manually-invoked tool). Its hash pin still protects it: any edit is caught as
+// HARDCODED drift by the next gated tool that runs (e.g. storyboard_cycle.mjs's own gate check
+// on --submit-revision), the same one-run bootstrap exposure production_mode.mjs itself has.
 //
 // PROBLEM THIS SOLVES: S20 (storyboard revision cycles) requires a fully hand-authored beats[]
 // document satisfying build/tools/storyboard.mjs's ~840-line validateBeats() -- per-beat cue,

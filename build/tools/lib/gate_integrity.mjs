@@ -105,6 +105,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_owned_library_review.mjs",
   "build/tools/author_storyboard_draft.mjs",
+  "build/tools/author_stock_shortlist.mjs",
+  "build/tools/lib/production_ready.mjs",
   "build/tools/refresh_episode_cursor.mjs",
   "build/pipeline.contract.mjs",
   "build/tools/preflight_media_sources.mjs",
@@ -116,6 +118,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_provider_contracts.mjs",
   "build/tools/test_architecture_regressions.mjs",
   "build/tools/test_grocery_sourcing.mjs",
+  "build/tools/test_execution_blueprint.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",
@@ -194,6 +197,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/credentials_status.mjs",
   "build/tools/lib/twelvelabs_client.mjs",
   "build/tools/analyze_competitors_twelvelabs.mjs",
+  "build/tools/lib/ai33_client.mjs",
+  "build/tools/lib/s3_stage.mjs",
 ];
 
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).

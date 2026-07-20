@@ -2,6 +2,17 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
+
+// GATE-BOOTSTRAP NOTE (2026-07-21): this is the first stage in the documented flow, run before
+// `npm run mode` declares a baseline -- the ordinary verifyGateIntegrity() would hard-fail here on
+// the (correctly, at this point) missing build/production_mode.json, exactly like production_mode.mjs
+// itself can't gate-check its own bootstrap run. Use the same mode-aware variant production_mode.mjs
+// uses: it returns false (no-op) when no manifest is pinned yet (a brand-new project's very first
+// episode), but on every subsequent episode -- once a baseline exists from a prior `npm run mode` --
+// it DOES catch HARDCODED-tier drift in this file before intake proceeds, closing the previously
+// undocumented gap where an edited copy of this file could run once with zero detection.
+verifyGateIntegrityForMode("prepare_grocery_episode.mjs");
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
