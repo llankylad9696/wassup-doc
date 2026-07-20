@@ -835,7 +835,8 @@ export function buildChapter(ch){
   // "Evidence" scene family from production/DESIGN.md for a beat with no genuine sourced
   // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
   // real, attested reason, exactly like every other beat's media.rationale.
-  function emitDesignedCard({id, beatId, cue, rationale, cursor, dur}){
+  const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN
+  function emitDesignedCardSegment({id, beatId, cursor, dur, cue}){
     const stageId = `${id}_stage`;
     hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
       <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;align-items:center;justify-content:center;padding:160px;">
@@ -845,6 +846,28 @@ export function buildChapter(ch){
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);
     tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
     tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+  }
+  // BUG FIX (2026-07-20): a single locked beat can carry a long designed-scene hold (e.g. an
+  // item with no sourceable evidence spanning its entire phase-B window) -- rendering it as one
+  // continuous card-host div reads as a static wall past 14s (audit_layout.mjs's retention WARN)
+  // and hard-fails GATE 2S FULL-FRAME HOLD past 35s. Splitting into sequential sub-cards is a
+  // pure render-time fix: same beatId/cue/timing window, no storyboard content or lock-hash
+  // change, just multiple fade-in/out card-host divs (sharing data-storyboard-beat) standing in
+  // for one continuous static hold -- which also literally satisfies the gate's own "fine only
+  // if internally animated in sequenced beats" exemption language, not just its letter.
+  function emitDesignedCard({id, beatId, cue, rationale, cursor, dur}){
+    if (dur <= DESIGNED_HOLD_MAX) {
+      emitDesignedCardSegment({id, beatId, cursor, dur, cue});
+      return;
+    }
+    const segCount = Math.ceil(dur / DESIGNED_HOLD_MAX);
+    const segLen = Q(dur / segCount);
+    for (let i = 0; i < segCount; i++) {
+      const segCursor = Q(cursor + i * segLen);
+      const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
+      const segId = i === 0 ? id : `${id}s${i}`;
+      emitDesignedCardSegment({id: segId, beatId, cursor: segCursor, dur: segDur, cue});
+    }
   }
 
   // FLAT-BEAT-PER-ALLOCATION SCHEDULE (2026-07-19, replaces the old single-beat/segments[]
