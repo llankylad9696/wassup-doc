@@ -119,13 +119,26 @@ for (let i = 0; i < beats.length; i++) {
     if (it) { start = it.announce; end = it.end; }
   }
   if (start == null) start = findCueStart(b.cue);
+  // FALLBACK (2026-07-20): a locked storyboard beat already carries its own real, reviewed
+  // timelineStartSec/timelineEndSec -- the exact field gen.mjs renders from. Prefer it over
+  // guessing when cue-transcript matching can't resolve a window, which happens for legitimately
+  // short cues (e.g. "whole list.", 2 words) that findCueStart's 3-word minimum always rejects
+  // regardless of whether the words actually appear in the transcript (confirmed blocking
+  // safe03_shot020 after EP001's render finally passed).
+  if (start == null && Number.isFinite(Number(b.timelineStartSec))) start = Number(b.timelineStartSec);
   if (start != null && end == null) {
-    let next = null;
-    for (let j = i + 1; j < beats.length && next == null; j++) {
-      const nm = (beats[j].id || "").match(/^item(\d+)_/);
-      next = nm ? (items.find(x => x.n === +nm[1])?.announce ?? null) : findCueStart(beats[j].cue);
+    if (Number.isFinite(Number(b.timelineEndSec)) && Number(b.timelineEndSec) > start) {
+      // Real locked end beats the heuristic below whenever it's available -- not just a
+      // last-resort for short-cue beats, a strictly better source for any beat that reaches here.
+      end = Number(b.timelineEndSec);
+    } else {
+      let next = null;
+      for (let j = i + 1; j < beats.length && next == null; j++) {
+        const nm = (beats[j].id || "").match(/^item(\d+)_/);
+        next = nm ? (items.find(x => x.n === +nm[1])?.announce ?? null) : findCueStart(beats[j].cue);
+      }
+      end = next != null && next > start ? next : start + 10;
     }
-    end = next != null && next > start ? next : start + 10;
   }
   windows.push({ beat: b.id || `beat${i}`, start, end,
     intent: { viewer_takeaway: b.viewer_takeaway, must_show: b.must_show, avoid: b.avoid, visual_intent: b.visual_intent } });
