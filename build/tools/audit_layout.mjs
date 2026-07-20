@@ -180,7 +180,11 @@ function parseChapter(file) {
   // hostRe, which correctly captures every card-host div regardless of attribute order or
   // background styling) is the authoritative source; supplement brolls from it directly rather
   // than maintaining a second, narrower, staleness-prone id+background regex.
-  const brIdPattern = /^(?:tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)$/;
+  // The trailing `(?:s\d+)?` covers gen.mjs's designed-scene hold splitter (2026-07-20): a beat
+  // whose hold exceeds 12s renders as multiple sub-cards ("sbmedia9_0", "sbmedia9_0s1", "…s2"…)
+  // sharing one beatId -- without it only each beat's first sub-segment counted, silently
+  // dropping the rest of the split content from sbCov.
+  const brIdPattern = /^(?:tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)(?:s\d+)?$/;
   for (const c of cards) if (brIdPattern.test(c.id) && !brolls.some((b) => b.id === c.id)) brolls.push({ id: c.id, start: c.start, dur: c.dur });
   const assetRe = /(?:src|href)="((?:assets|fonts|vendor)\/[^"]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')]+)'?\)/g;
   while ((m = assetRe.exec(html))) assets.push(m[1] || m[2]);
@@ -362,7 +366,7 @@ for (const ch of chapters) {
   // CAP below exists for literal video b-roll (a single clip looping/frozen too long); applying
   // it to designed segments too (brolls[] is shared for sbCov's benefit, see the 2026-07-20
   // fix comment above) would double-regulate the same content under the wrong doctrine.
-  const isDesignedSegment = (id) => /^(?:sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)$/.test(id || "");
+  const isDesignedSegment = (id) => /^(?:sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)(?:s\d+)?$/.test(id || "");
   for (const b of brolls) {
     if (b.hasLoop) fails.push(`B-ROLL LOOP ATTR (${b.src || "?"}) — looping footage is a retention hard-fail`);
     // GATE 2O: HOLD CAP (PRODUCTION_MASTER §4, adaptive via audit_rules.json) — a single
@@ -386,7 +390,7 @@ for (const ch of chapters) {
   }
   // B-ROLL PRESENCE (PRODUCTION_MASTER §3.2): ≥1 real b-roll clip per chapter with content.
   // Short chapters (<30s) exempt — cold-open title cards don't require b-roll.
-  const hasDesignedStoryboard = brolls.some(c => /^(?:sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)$/.test(c.id || ""));
+  const hasDesignedStoryboard = brolls.some(c => isDesignedSegment(c.id));
   if (chapterDur >= 30 && normal.length > 0 && !hasDesignedStoryboard) {
     if (brolls.length === 0)
       fails.push(`B-ROLL ABSENT: ${normal.length} overlay cards but no b-roll clip — run "npm run stock" and wire ≥1 clip into data.mjs (PRODUCTION_MASTER §3.2)`);
