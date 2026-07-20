@@ -50,7 +50,8 @@ const isChrome = (c) => /rail|bug|grain|tint|cc-bar|cc_/i.test(c.id) || /rail|bu
 function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const cards = [];
-  const hostRe = /<div class="card-host clip"[^>]*data-card-id="([^"]*)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*style="([^"]*)"[^>]*>([\s\S]*?)(?=<div class="(?:card-host|cc-bar)|<audio|<\/div>\s*<script|$)/g;
+  // BUG FIX (2026-07-20): same defect as audit_layout.mjs -- see its identical fix comment.
+  const hostRe = /<div(?=[^>]*\bclass="card-host\b)(?=[^>]*\bdata-card-id="([^"]*)")(?=[^>]*\bdata-start="([\d.]+)")(?=[^>]*\bdata-duration="([\d.]+)")(?=[^>]*\bstyle="([^"]*)")[^>]*>([\s\S]*?)(?=<div(?=[^>]*\bclass="(?:card-host|cc-bar)\b)|<audio|<\/div>\s*<script|$)/g;
   let m;
   while ((m = hostRe.exec(html))) {
     const inner = m[5];

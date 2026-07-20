@@ -132,7 +132,12 @@ const timesOverlap = (a, b) => a.start < b.start + b.dur - 0.02 && b.start < a.s
 function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const cards = [], sfx = [], assets = [];
-  const hostRe = /<div class="card-host clip"[^>]*data-card-id="([^"]*)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*style="([^"]*)"[^>]*>([\s\S]*?)(?=<div class="(?:card-host|cc-bar)|<audio|<\/div>\s*<script|$)/g;
+  // BUG FIX (2026-07-20): the exact literal `class="card-host clip"` never matched a real
+  // storyboard-media card (gen.mjs emits `class="card-host clip storyboard-media"`, AND with
+  // `id="${id}"` before `class=`), making every designed-scene/storyboard-media card
+  // completely invisible to this scan -- not undercounted, absent. Rewritten with per-attribute
+  // lookaheads so match is independent of attribute order and tolerates extra classes.
+  const hostRe = /<div(?=[^>]*\bclass="card-host\b)(?=[^>]*\bdata-card-id="([^"]*)")(?=[^>]*\bdata-start="([\d.]+)")(?=[^>]*\bdata-duration="([\d.]+)")(?=[^>]*\bstyle="([^"]*)")[^>]*>([\s\S]*?)(?=<div(?=[^>]*\bclass="(?:card-host|cc-bar)\b)|<audio|<\/div>\s*<script|$)/g;
   let m;
   while ((m = hostRe.exec(html))) {
     const style = m[4];

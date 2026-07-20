@@ -124,7 +124,7 @@ export const SPECIAL = {
     "line": "10 ranked. 3 hold up."
   },
   "subscribeAsk": {
-    "start": 4.79,
+    "start": 4.05,
     "end": 7.58,
     "line": "It's free."
   },
@@ -145,7 +145,7 @@ export const SPECIAL = {
   },
   "promises": {
     "start": 43.52,
-    "end": 48.71,
+    "end": 48.50,
     "title": "Next: #2, #1.",
     "foot": "",
     "rows": [
