@@ -797,85 +797,20 @@ if (["validate","lock","verify"].includes(cmd)) {
 }
 if (cmd === "review") {
   die("single-review storyboard flow is retired; use npm run storyboard:cycle for at least three immutable revisions and independent reviews");
-  /* unreachable legacy documentation path */
-  const draft = load("draft.json");
-  validateBeats(draft, "draft");
-  console.log(`NEXT: critic pass — write review.json with per-beat verdicts and rejected_because entries
-(clash scan, cue coverage vs script, source-tier fit, profile compliance, improvement notes),
-then produce final.json and run: storyboard.mjs lock`);
-} else if (cmd === "lock") {
-  verifyCycleLock();
-  const review = load("review.json");
-  if (!Array.isArray(review.rejections) && !Array.isArray(review.notes)) die("review.json must contain rejections[]/notes[] — a review that rejected nothing and noted nothing is not a review");
-  // INDEPENDENT CRITIC (2026-07-13 architecture upgrade, doc §7): the same agent proposing and
-  // approving its own picks is confirmation bias — the critic pass MUST be run as a SEPARATE
-  // subagent (Task tool) given only beat intents + candidates + scorecards, never the director's
-  // reasoning or preferred pick (PRODUCTION_MASTER §0d). The artifact side is enforced here:
-  // review.json needs a critic block, and a review that challenged NOTHING across an entire
-  // episode is auto-suspect — either >=1 real rejection (substantive, naming a beat) or an
-  // explicit, substantive noRejectionsJustification. No third option.
-  {
-    const c = review.critic;
-    if (!c || c.model_session !== "independent")
-      die(`lock: review.json has no critic:{model_session:"independent", candidatesRejected[], overridesProposed[]} block — the critic pass must run as a separate subagent without access to the director's reasoning (PRODUCTION_MASTER §0d), and the artifact must attest it`);
-    if (!Array.isArray(c.candidatesRejected) || !Array.isArray(c.overridesProposed))
-      die("lock: review.critic must carry candidatesRejected[] and overridesProposed[] arrays (empty allowed only with noRejectionsJustification)");
-    const realRejections = c.candidatesRejected.filter(r => r && (r.beat || r.beatId) && hasSubstance(r.reason));
-    if (!realRejections.length && !hasSubstance(review.noRejectionsJustification, 40))
-      die("lock: critic rejected/challenged nothing and review.noRejectionsJustification is missing or thin (needs 40+ chars of real reasoning) — a zero-rejection review across a whole episode is auto-suspect; either the critic genuinely examined and passed everything (say WHY at length) or it didn't run");
-  }
-  const final = load("final.json");
-  validateBeats(final, "final");
-  // SEQUENCE OPTIMIZATION GATE (2026-07-13 architecture upgrade, doc §8): per-beat quality does
-  // not guarantee sequence quality — run the deterministic whole-timeline auditor; hard
-  // violations (identical-file adjacency without justification, 4+ consecutive stills) refuse
-  // the lock. Soft heuristics WARN there (promotion to hard per the warning-to-hard-gate doctrine
-  // after the first confirmed real-world defect — see audit_sequence.mjs header).
-  {
-    const { spawnSync } = await import("node:child_process");
-    const r = spawnSync(process.execPath, [path.join(ROOT, "build", "tools", "audit_sequence.mjs"), path.join(SB, "final.json")], { stdio: "inherit", cwd: ROOT });
-    if (r.status !== 0) die("lock refused: audit_sequence.mjs reported hard sequence violations — fix the timeline (vary sources/media types) and re-run lock");
-  }
-  const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(SB, "final.json"))).digest("hex").slice(0, 16);
-  // RE-LOCK INVALIDATION (2026-07-14 Codex-incident remediation): the incident agent mutated
-  // final.json (binding fabricated assets) and simply re-locked — the review that "approved"
-  // the plan predated the mutation. A re-lock where review.json is UNCHANGED but final.json
-  // CHANGED is a mutate-and-relock without re-review: refuse unless review.json demonstrably
-  // postdates the final.json change (fresh critic pass over the actual new plan).
-  const reviewHash = crypto.createHash("sha256").update(fs.readFileSync(path.join(SB, "review.json"))).digest("hex").slice(0, 16);
-  {
-    const lockP = path.join(ROOT, "build", "storyboard_lock.json");
-    if (fs.existsSync(lockP)) {
-      let prev = null; try { prev = JSON.parse(fs.readFileSync(lockP, "utf8")); } catch {}
-      if (prev && prev.reviewHash === reviewHash && prev.finalHash !== hash) {
-        const reviewM = fs.statSync(path.join(SB, "review.json")).mtimeMs;
-        const finalM = fs.statSync(path.join(SB, "final.json")).mtimeMs;
-        if (reviewM < finalM)
-          die(`lock refused: final.json changed since the previous lock (${prev.finalHash} → ${hash}) but review.json is byte-identical and OLDER than the change — mutate-and-relock without a fresh review is the materializer-incident signature. Run a fresh independent critic pass over the CURRENT final.json (updating review.json) before locking.`);
-      }
-    }
-  }
-  fs.writeFileSync(path.join(ROOT, "build", "storyboard_lock.json"), JSON.stringify({ episode: final.episode, styleProfile: final.styleProfile, finalHash: hash, reviewHash, lockedAt: new Date().toISOString(), beats: final.beats.length }, null, 2));
-  console.log(`✓ LOCKED ${final.episode} storyboard (${final.beats.length} beats, ${hash}) — now derive data.mjs FROM final.json; any later plan change goes draft→review→final→lock again`);
-} else if (cmd === "verify") {
-  verifyCycleLock();
-  const lockP = path.join(ROOT, "build", "storyboard_lock.json");
-  if (!fs.existsSync(lockP)) die("no storyboard_lock.json — run: storyboard.mjs lock");
-  const lock = JSON.parse(fs.readFileSync(lockP, "utf8"));
-  const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(SB, "final.json"))).digest("hex").slice(0, 16);
-  if (hash !== lock.finalHash) die(`final.json changed after lock (${hash} vs ${lock.finalHash}) — re-run review + lock`);
-  // STALE-EPISODE CROSS-CHECK (2026-07-13, user-directed, all projects): a hash match only
-  // proves final.json is internally self-consistent with its own lock — it says NOTHING about
-  // whether that lock is for the episode currently in flight. If reset_episode.mjs (or a manual
-  // reset) ever fails to clear build/storyboard/ + storyboard_lock.json between episodes, a
-  // fully intact, hash-valid PRIOR episode's storyboard would pass this check untouched and
-  // gen.mjs would silently build the wrong episode's video. The caller (guard_snap.mjs) already
-  // knows EPISODE_ID by the time it invokes this — check it via env, don't just trust the hash.
-  const expectedEp = (process.env.EPISODE_ID || "").toUpperCase();
-  if (expectedEp && lock.episode?.toUpperCase() !== expectedEp)
-    die(`storyboard_lock.json is for episode "${lock.episode}" but the current episode is "${expectedEp}" — this is stale data from a PRIOR episode that was never cleared (reset_episode.mjs gap, or a manual mistake). Re-run the full draft->review->final->lock sequence for ${expectedEp}; do not reuse another episode's lock.`);
-  console.log(`✓ storyboard lock intact (${lock.episode}, ${lock.beats} beats)`);
-} else {
-  console.error("usage: storyboard.mjs review|lock|verify");
+}
+// 2026-07-20 dead-code removal: this used to continue with a second `else if (cmd === "lock")` /
+// `else if (cmd === "verify")` dispatch (a legacy schemaVersion-1 lock flow, independent critic
+// check + mutate-and-relock guard). It was unreachable — the FIRST dispatch above
+// (`if (["validate","lock","verify"].includes(cmd))`) already intercepts and process.exit(0)s on
+// both "lock" and "verify" before control could ever reach here, so this file's live `lock` path
+// is exclusively the schemaVersion-2 flow at line 783. storyboard_cycle.mjs's `lock()` (the real
+// gate, HARDCODED-tier) already provides equivalent-or-stronger protection for both checks that
+// lived in the dead branch: independent review is enforced via a machine-issued, distinct
+// STAGE_RUN_ID per reviewer (stronger than an attestation field), and mutate-and-relock is
+// impossible by construction since `lock()` requires build/storyboard/final.json to hash-match
+// the last reviewed revision's beats exactly. Confirmed dead (never executed) before deletion —
+// zero behavior change; see this session's gate-cluster audit for the finding.
+{
+  console.error("usage: storyboard.mjs validate|lock|verify|review");
   process.exit(2);
 }

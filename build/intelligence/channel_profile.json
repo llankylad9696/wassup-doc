@@ -22,17 +22,8 @@
   },
   "confidence": 0.96,
   "evidence": [
-    {
-      "source": "scripts/EP001/script.md",
-      "finding": "The episode is a ranked ten-brand bread investigation followed by three recommendations, with repeated ingredient-label, ownership, certification, and testing claims."
-    },
-    {
-      "source": "production/FORMAT_DNA.json",
-      "finding": "Reference-led pacing requires a fast listicle hook, evidence-oriented product closeups, burned captions, proof holds, and frequent media changes."
-    },
-    {
-      "source": "research/reference_videos/REFERENCE_VIDEO_FORENSICS.md",
-      "finding": "Downloaded competitor references establish the visual rhythm, lower-third treatment, transition restraint, and proof-first editorial language."
-    }
+    "scripts/EP001/script.md: ranked ten-brand bread investigation plus three recommendations; repeated ingredient-label, ownership, certification, and testing claims.",
+    "production/FORMAT_DNA.json: fast listicle hook, evidence-oriented product closeups, burned captions, proof holds, and frequent media changes.",
+    "research/reference_videos/REFERENCE_VIDEO_FORENSICS.md: competitor references establish visual rhythm, lower-third treatment, transition restraint, and proof-first editorial language."
   ]
 }

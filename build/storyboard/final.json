@@ -392,7 +392,7 @@
         "pacingClass": "designed-takeover",
         "cutStrategy": "single-hold",
         "plannedShotSec": 2.4,
-        "rationale": "Single continuous hold for this designed-takeover beat; matches its census-verified 29.92s allocation with no sub-cuts needed."
+        "rationale": "Single continuous hold for this designed-takeover beat; matches its census-verified 43.49s allocation with no sub-cuts needed."
       },
       {
         "beatId": "item09_shot002",
@@ -400,7 +400,7 @@
         "pacingClass": "context-action",
         "cutStrategy": "single-hold",
         "plannedShotSec": 6.6,
-        "rationale": "Single continuous hold for this context-action beat; matches its census-verified 29.91s allocation with no sub-cuts needed."
+        "rationale": "Single continuous hold for this context-action beat; matches its census-verified 16.34s allocation with no sub-cuts needed."
       },
       {
         "beatId": "item09_shot003",
@@ -600,15 +600,15 @@
         "pacingClass": "designed-takeover",
         "cutStrategy": "single-hold",
         "plannedShotSec": 2.4,
-        "rationale": "Single continuous hold for this designed-takeover beat; matches its census-verified 25.01s allocation with no sub-cuts needed."
+        "rationale": "Single continuous hold for this designed-takeover beat; matches its census-verified 45.70s allocation with no sub-cuts needed."
       },
       {
         "beatId": "item06_shot002",
-        "informationDensity": "low",
+        "informationDensity": "medium",
         "pacingClass": "context-action",
         "cutStrategy": "single-hold",
-        "plannedShotSec": 6.6,
-        "rationale": "Single continuous hold for this context-action beat; matches its census-verified 25.00s allocation with no sub-cuts needed."
+        "plannedShotSec": 4.31,
+        "rationale": "Single continuous hold for this context-action beat; matches its census-verified 4.31s allocation with no sub-cuts needed."
       },
       {
         "beatId": "item05_shot001",
@@ -2434,13 +2434,13 @@
         "allocationId": "item09_shot001-primary",
         "mediaType": "designed",
         "timelineStartSec": 122.64,
-        "timelineEndSec": 152.56,
+        "timelineEndSec": 166.13,
         "rationale": "No genuine archival/document evidence exists for this beat's claim after a full historical-api search (verified: every candidate in the fetched batch was an unrelated archival false-positive on a stray keyword match, not a real match for the named brand/claim). Per the 2026-07-19 CLAUDE.md media-sourcing default, this beat is a native HyperFrames designed takeover (brand/claim card, no external asset) instead of a forced mismatched document.",
         "sourceType": "designed-scene",
         "designRationale": "No genuine archival/document evidence exists for this beat's claim after a full historical-api search (verified: every candidate in the fetched batch was an unrelated archival false-positive on a stray keyword match, not a real match for the named brand/claim). Per the 2026-07-19 CLAUDE.md media-sourcing default, this beat is a native HyperFrames designed takeover (brand/claim card, no external asset) instead of a forced mismatched document."
       },
       "timelineStartSec": 122.64,
-      "timelineEndSec": 152.56,
+      "timelineEndSec": 166.13,
       "heroMoment": false
     },
     {
@@ -2451,12 +2451,12 @@
         "source": "stock-api",
         "allocationId": "item09_shot002-primary",
         "mediaType": "video",
-        "timelineStartSec": 152.56,
+        "timelineStartSec": 166.13,
         "timelineEndSec": 182.47,
         "rationale": "Direct visual inspection confirms genuine bread/bakery content matching this beat's topic (shopper comparing front-of-pack claims with a bread ingredie...); the strongest truthful match in this allocation's candidate pool.",
         "file": "assets\\history\\item09_shot002_stock.mp4"
       },
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "heroMoment": false
     },
@@ -2920,13 +2920,13 @@
         "allocationId": "item06_shot001-primary",
         "mediaType": "designed",
         "timelineStartSec": 310.24,
-        "timelineEndSec": 335.25,
+        "timelineEndSec": 355.943,
         "rationale": "No genuine archival/document evidence exists for this beat's claim after a full historical-api search (verified: every candidate in the fetched batch was an unrelated archival false-positive on a stray keyword match, not a real match for the named brand/claim). Per the 2026-07-19 CLAUDE.md media-sourcing default, this beat is a native HyperFrames designed takeover (brand/claim card, no external asset) instead of a forced mismatched document.",
         "sourceType": "designed-scene",
         "designRationale": "No genuine archival/document evidence exists for this beat's claim after a full historical-api search (verified: every candidate in the fetched batch was an unrelated archival false-positive on a stray keyword match, not a real match for the named brand/claim). Per the 2026-07-19 CLAUDE.md media-sourcing default, this beat is a native HyperFrames designed takeover (brand/claim card, no external asset) instead of a forced mismatched document."
       },
       "timelineStartSec": 310.24,
-      "timelineEndSec": 335.25,
+      "timelineEndSec": 355.943,
       "heroMoment": false
     },
     {
@@ -2937,12 +2937,12 @@
         "source": "stock-api",
         "allocationId": "item06_shot002-primary",
         "mediaType": "video",
-        "timelineStartSec": 335.25,
+        "timelineStartSec": 355.943,
         "timelineEndSec": 360.25,
         "rationale": "Direct visual inspection confirms genuine bread/bakery content matching this beat's topic (English muffins at breakfast and packaged bakery shelf...); the strongest truthful match in this allocation's candidate pool.",
         "file": "assets\\history\\item06_shot002_stock.mp4"
       },
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "heroMoment": false
     },

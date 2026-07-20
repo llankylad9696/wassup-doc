@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { CHAPTERS } from "../data.mjs";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 
 verifyGateIntegrity("slice_episode.mjs");
 const handoff=requireHandoffOrDeclare("slice_episode.mjs", process.argv.slice(2));
@@ -22,23 +23,25 @@ const EPISODE_ID = process.argv[2] || process.env.EPISODE_ID
   || (readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data.mjs"), "utf8").match(/\b(EP\d{3})\b/) || [])[1];
 if (!EPISODE_ID) { console.error("ERROR: cannot resolve EPISODE_ID (arg/env/data.mjs header)"); process.exit(1); }
 if(!/^EP\d{3}$/i.test(EPISODE_ID)||handoff.episode!==EPISODE_ID.toUpperCase()){console.error(`ERROR: slice episode ${EPISODE_ID} does not match token-bound run ${handoff.episode}`);process.exit(1);}
-const TH = path.join(ROOT, "assets", "TH.mp4");
+const { mode, sourcePath: TH } = resolveEpisodeMode(ROOT);
+if (mode === "missing") { console.error(`ERROR: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)`); process.exit(1); }
+const sliceFile = sliceBasename(mode);
 const CHAPTERS_DIR = path.join(ROOT, "videos", EPISODE_ID, "chapters");
 const SLICE_MANIFEST=path.join(ROOT,"build",`chapter_slice_manifest_${EPISODE_ID.toUpperCase()}.json`);
 const sha256=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
-if (!fs.existsSync(TH)) { console.error(`ERROR: ${TH} not found`); process.exit(1); }
-
-// Guard: refuse to run if TH.mp4 is suspiciously small (corrupted/empty)
+// Guard: refuse to run if the source is suspiciously small (corrupted/empty) — the video
+// floor doesn't apply to an audio-only VO source, which is legitimately much smaller.
 const thStat = fs.statSync(TH);
-if (thStat.size < 10_000_000) {
+const MIN_SOURCE_BYTES = mode === "vo-only" ? 1_000_000 : 10_000_000;
+if (thStat.size < MIN_SOURCE_BYTES) {
   console.error(`ERROR: ${TH} is only ${thStat.size} bytes — file is corrupted or missing. Restore from original recording.`);
   process.exit(1);
 }
 
 if (!fs.existsSync(CHAPTERS_DIR)) { console.error(`ERROR: ${CHAPTERS_DIR} not found — run npm run gen first`); process.exit(1); }
 
-console.log(`=== Slicing ${TH} (${(thStat.size/1024/1024).toFixed(0)} MB) into chapters for ${EPISODE_ID} ===`);
+console.log(`=== Slicing ${TH} (${(thStat.size/1024/1024).toFixed(0)} MB, ${mode}) into chapters for ${EPISODE_ID} ===`);
 const sourceSha256=sha256(TH);
 let prior={};try{prior=JSON.parse(fs.readFileSync(SLICE_MANIFEST,"utf8"));}catch{}
 const records=[];
@@ -47,7 +50,7 @@ for (const c of CHAPTERS) {
   const dir = path.join(CHAPTERS_DIR, c.id);
   if (!fs.existsSync(dir)) { console.error(`HARD STOP: locked chapter directory is missing: ${dir}`); process.exit(1); }
   const dur = (c.end - c.start).toFixed(4);
-  const out = path.join(dir, "input-video.mp4");
+  const out = path.join(dir, sliceFile);
 
   // Safety: output must never equal input
   if (path.resolve(out) === path.resolve(TH)) {
@@ -69,14 +72,16 @@ for (const c of CHAPTERS) {
   }
   console.log(`Slicing ${c.id}: ss=${c.start} dur=${dur} → ${out}`);
   try {
-    execFileSync("ffmpeg", [
-      // -ss before -i = fast seek to keyframe (safe with re-encode; avoids decode-from-0 on late chapters)
-      "-y", "-ss", String(c.start), "-i", TH, "-t", dur,
-      "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-g", "48", "-keyint_min", "24",
-      "-c:a", "aac", "-b:a", "128k",
-      "-avoid_negative_ts", "make_zero",
-      out,
-    ], { stdio: "inherit" });
+    // -ss before -i = fast seek to keyframe (safe with re-encode; avoids decode-from-0 on late chapters)
+    const args = mode === "vo-only"
+      ? ["-y", "-ss", String(c.start), "-i", TH, "-t", dur,
+         "-vn", "-c:a", "libmp3lame", "-b:a", "128k",
+         "-avoid_negative_ts", "make_zero", out]
+      : ["-y", "-ss", String(c.start), "-i", TH, "-t", dur,
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-g", "48", "-keyint_min", "24",
+         "-c:a", "aac", "-b:a", "128k",
+         "-avoid_negative_ts", "make_zero", out];
+    execFileSync("ffmpeg", args, { stdio: "inherit" });
   } catch (e) {
     console.error(`ffmpeg failed for ${c.id} (exit ${e.status}) — aborting`);
     process.exit(1);
@@ -84,7 +89,7 @@ for (const c of CHAPTERS) {
 
   const stat = fs.statSync(out);
   if (stat.size < 100_000) {
-    console.error(`ERROR: ${out} is only ${stat.size} bytes — empty output. Check TH.mp4 and chapter timings.`);
+    console.error(`ERROR: ${out} is only ${stat.size} bytes — empty output. Check ${TH} and chapter timings.`);
     process.exit(1);
   }
   console.log(`  → done (${(stat.size / 1024 / 1024).toFixed(1)} MB)`);
@@ -94,7 +99,7 @@ for (const c of CHAPTERS) {
 }
 
 if(records.length!==CHAPTERS.length){console.error(`ERROR: slice evidence covers ${records.length}/${CHAPTERS.length} chapters`);process.exit(1);}
-const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,entries:records};
+const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
 const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});fs.renameSync(sliceTemp,SLICE_MANIFEST);
 
 console.log(`=== All slices done for ${EPISODE_ID} ===`);

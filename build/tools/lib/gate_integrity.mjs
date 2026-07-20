@@ -55,6 +55,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/review.mjs",
   "build/tools/lib/sourcing_policy.mjs",
   "build/tools/lib/render_fingerprint.mjs",
+  "build/tools/lib/episode_mode.mjs",
   "build/tools/state.mjs",
   "build/tools/final_acceptance.mjs",
   "build/tools/lib/handoff_guard.mjs",

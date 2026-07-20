@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -111,6 +112,9 @@ const BROLL_HOLD_MAX = 7.5; // Keep a safety margin below the 8s hard cap after 
 // hardcoded fallback (the stale "EP020" default was a confirmed desync vector).
 const EPISODE_ID = process.env.EPISODE_ID;
 if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
+const EPISODE_MODE = resolveEpisodeMode(ROOT).mode;
+if (EPISODE_MODE === "missing") { console.error("gen: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)"); process.exit(2); }
+const SLICE_BASENAME = sliceBasename(EPISODE_MODE);
 const OUT = path.join(ROOT, "videos", EPISODE_ID, "chapters");
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -1486,14 +1490,18 @@ export function buildChapter(ch){
   }).join("\n      ");
   SFX_CLIPS.length=0; // reset for next chapter
 
-  // voice audio (the slice's audio, separate from muted video)
-  const voice = `<audio id="voice" src="input-video.mp4" data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="0" data-volume="1"></audio>`;
+  // voice audio (the slice's audio, separate from muted video). VO-only episodes have no host
+  // footage to show — the storyboard's beat-driven visuals already give gap-free 0-dur coverage,
+  // so the bg-video element is simply omitted rather than pointed at a nonexistent file.
+  const voice = `<audio id="voice" src="${SLICE_BASENAME}" data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="0" data-volume="1"></audio>`;
+  const bgVideo = EPISODE_MODE === "vo-only" ? "" :
+    `<div class="video-wrapper" id="video-wrap">
+      <video id="bg-video" src="${SLICE_BASENAME}" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
+    </div>`;
 
   const html = `<!doctype html><html lang="en"><head>${HEAD}</head><body>
   <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="1920" data-height="1080">
-    <div class="video-wrapper" id="video-wrap">
-      <video id="bg-video" src="input-video.mp4" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
-    </div>
+    ${bgVideo}
     ${railHtml}
     <div class="stinger" id="stinger"></div>
     <div class="grain"></div>

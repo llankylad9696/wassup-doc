@@ -16,6 +16,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
@@ -364,30 +365,31 @@ if (epMatch) {
   // TH.mp4) and no gate caught it. slice_episode.mjs now auto-logs itself (see its tail) —
   // require that log entry, or per-chapter input-video.mp4 newer than assets/TH.mp4.
   const chaptersRoot = path.join(ROOT_DIR, "videos", ep, "chapters");
-  const thPath = path.join(ROOT_DIR, "assets", "TH.mp4");
-  if (fs.existsSync(chaptersRoot) && fs.existsSync(thPath)) {
+  const { mode: episodeMode, sourcePath: thPath } = resolveEpisodeMode(ROOT_DIR);
+  const sliceFile = sliceBasename(episodeMode);
+  if (fs.existsSync(chaptersRoot) && thPath && fs.existsSync(thPath)) {
     const thMtime = fs.statSync(thPath).mtimeMs;
     const chapterDirs = fs.readdirSync(chaptersRoot).filter(d => fs.statSync(path.join(chaptersRoot, d)).isDirectory());
     const missingOrStaleSlice = chapterDirs.filter(d => {
-      const iv = path.join(chaptersRoot, d, "input-video.mp4");
+      const iv = path.join(chaptersRoot, d, sliceFile);
       return !fs.existsSync(iv) || fs.statSync(iv).mtimeMs < thMtime;
     });
     // 2026-07-13 fix: this used to also require `!sliceLoggedInState` (a PIPELINE_STATE.md
     // "STEP DONE: slice" text match) before failing — meaning a slice logged done ONCE, ever,
-    // permanently silenced this check even after TH.mp4 changed and input-video.mp4 went
-    // genuinely stale. mtime comparison against the live TH.mp4 is already ground truth;
+    // permanently silenced this check even after the source changed and the slice went
+    // genuinely stale. mtime comparison against the live source is already ground truth;
     // a historical log line proves nothing about current freshness and must never override it.
     if (missingOrStaleSlice.length) {
       provenanceOk = false;
-      console.error(`\n✘ PROVENANCE FAIL [SLICE]: ${missingOrStaleSlice.join(", ")} missing/stale input-video.mp4 (older than assets/TH.mp4) — run: node build/tools/slice_episode.mjs ${ep} (§2 step 6.5, mandatory before audit)`);
+      console.error(`\n✘ PROVENANCE FAIL [SLICE]: ${missingOrStaleSlice.join(", ")} missing/stale ${sliceFile} (older than ${path.relative(ROOT_DIR, thPath)}) — run: node build/tools/slice_episode.mjs ${ep} (§2 step 6.5, mandatory before audit)`);
     }
   }
   {
     const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),manifestPath=path.join(ROOT_DIR,"build",`chapter_slice_manifest_${ep}.json`);
     let manifest=null;try{manifest=JSON.parse(fs.readFileSync(manifestPath,"utf8"));}catch{}
     const chapterIds=fs.existsSync(chaptersRoot)?fs.readdirSync(chaptersRoot).filter(id=>fs.existsSync(path.join(chaptersRoot,id,"index.html"))).sort():[];
-    if(!manifest||manifest.episode!==ep||!fs.existsSync(thPath)||manifest.sourceSha256!==sha(thPath)||!Array.isArray(manifest.entries)||manifest.entries.length!==chapterIds.length){provenanceOk=false;console.error(`\nPROVENANCE FAIL [SLICE HASH]: current source and every chapter slice must be bound by ${path.basename(manifestPath)}`);}
-    else for(const id of chapterIds){const file=path.join(chaptersRoot,id,"input-video.mp4"),entry=manifest.entries.find(item=>item.id===id);if(!entry||!fs.existsSync(file)||entry.outputSha256!==sha(file)){provenanceOk=false;console.error(`PROVENANCE FAIL [SLICE HASH]: ${id} is missing or differs from the exact slice manifest`);}}
+    if(!manifest||manifest.episode!==ep||!thPath||!fs.existsSync(thPath)||manifest.sourceSha256!==sha(thPath)||!Array.isArray(manifest.entries)||manifest.entries.length!==chapterIds.length){provenanceOk=false;console.error(`\nPROVENANCE FAIL [SLICE HASH]: current source and every chapter slice must be bound by ${path.basename(manifestPath)}`);}
+    else for(const id of chapterIds){const file=path.join(chaptersRoot,id,sliceFile),entry=manifest.entries.find(item=>item.id===id);if(!entry||!fs.existsSync(file)||entry.outputSha256!==sha(file)){provenanceOk=false;console.error(`PROVENANCE FAIL [SLICE HASH]: ${id} is missing or differs from the exact slice manifest`);}}
   }
   // Unified media evidence replaces the former stock-directory presence check. A folder can
   // exist while the current episode uses stale, irrelevant, or unreviewed files; the census

@@ -3,10 +3,10 @@
   "episode": "EP001",
   "durationSec": 878.419,
   "plan": "build\\media_plan.json",
-  "planSha256": "8af48e909614970783e384c9e315be4212151bdc64bf5d956586eefa7db8b6d8",
+  "planSha256": "bc96ac9c71f662c55c277cc189fdbcaee51562b4ff8de837e63467f3530ed9ef",
   "planContentSha256": "d65d70ee9ad51687891944a03a812384336567da3f92635566e1c6a316fe8b5a",
   "providerPreflight": "build\\media_preflight_pass.json",
-  "providerPreflightSha256": "dd22dc0ce0306b3eea6cbda9302b7787d5633e0369a7aa2b45719d62df139588",
+  "providerPreflightSha256": "d767cf8b1c4bdff76488f2b8c4dccb90540e03f7c3ba89c72eae313204cdec84",
   "registry": "build\\config\\provider_registry.json",
   "registrySha256": "e53daf43f39a9bdec61262ff2c8c65065e12542846ba7124cdb94df5637e3d0b",
   "contracts": "build\\config\\provider_contracts.json",
@@ -8705,7 +8705,7 @@
       "sourcingProfile": "documentary-evidence-first",
       "evidenceIntent": null,
       "timelineStartSec": 122.64,
-      "timelineEndSec": 152.56,
+      "timelineEndSec": 166.13,
       "fallbackLadder": [
         "designed-scene"
       ],
@@ -8841,7 +8841,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "fallbackLadder": [
         "owned-library",
@@ -8932,7 +8932,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "fallbackLadder": [
         "owned-library",
@@ -13196,7 +13196,7 @@
       "sourcingProfile": "documentary-evidence-first",
       "evidenceIntent": null,
       "timelineStartSec": 310.24,
-      "timelineEndSec": 335.25,
+      "timelineEndSec": 355.943,
       "fallbackLadder": [
         "designed-scene"
       ],
@@ -13332,7 +13332,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "fallbackLadder": [
         "owned-library",
@@ -13423,7 +13423,7 @@
       "lane": "visual-primary",
       "productionClass": "context-action",
       "sourcingProfile": "contextual-default",
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "fallbackLadder": [
         "owned-library",
@@ -35838,7 +35838,7 @@
       "lane": "visual-primary",
       "productionClass": "designed-takeover",
       "timelineStartSec": 122.64,
-      "timelineEndSec": 152.56,
+      "timelineEndSec": 166.13,
       "selectedMediaType": "designed",
       "selectedFile": null,
       "terminalItem": "item09_shot001_designed",
@@ -35862,7 +35862,7 @@
       "beatId": "item09_shot002",
       "lane": "visual-primary",
       "productionClass": "context-action",
-      "timelineStartSec": 152.56,
+      "timelineStartSec": 166.13,
       "timelineEndSec": 182.47,
       "selectedMediaType": "video",
       "selectedFile": "assets\\history\\item09_shot002_stock.mp4",
@@ -36640,7 +36640,7 @@
       "lane": "visual-primary",
       "productionClass": "designed-takeover",
       "timelineStartSec": 310.24,
-      "timelineEndSec": 335.25,
+      "timelineEndSec": 355.943,
       "selectedMediaType": "designed",
       "selectedFile": null,
       "terminalItem": "item06_shot001_designed",
@@ -36664,7 +36664,7 @@
       "beatId": "item06_shot002",
       "lane": "visual-primary",
       "productionClass": "context-action",
-      "timelineStartSec": 335.25,
+      "timelineStartSec": 355.943,
       "timelineEndSec": 360.25,
       "selectedMediaType": "video",
       "selectedFile": "assets\\history\\item06_shot002_stock.mp4",
@@ -40414,6 +40414,6 @@
     }
   ],
   "status": "ready",
-  "generatedAt": "2026-07-19T18:58:47.672Z",
-  "censusHash": "680450576f57b78b2f28785662d4ea5e5e11a083261c74c74676a207bd8242dd"
+  "generatedAt": "2026-07-19T20:37:13.670Z",
+  "censusHash": "604217263f8c5ca9d9a9ee37197a3cf321c73bc732a2b44cc1508bdc1cd2fe1f"
 }

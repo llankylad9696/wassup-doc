@@ -14,9 +14,11 @@ import { fileURLToPath } from "node:url";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
+const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const target = args.find(a => !a.startsWith("--"));
@@ -81,19 +83,19 @@ function renderOne(chDir) {
     state("render", key, "fail", "chapter manifest missing duration");
     process.exit(1);
   }
-  // GATE: verify input-video.mp4 exists and is not the full TH.mp4 (slice missing)
-  const inputVid = path.join(chDir, "input-video.mp4");
+  // GATE: verify the slice file exists and is not the full unsliced source (slice missing)
+  const inputVid = path.join(chDir, SLICE_BASENAME);
   if (!fs.existsSync(inputVid)) {
-    console.error(`HARD STOP: ${chId}/input-video.mp4 missing — run npm run slice first`);
-    state("render", key, "fail", "input-video.mp4 missing — slice step skipped");
+    console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} missing — run npm run slice first`);
+    state("render", key, "fail", `${SLICE_BASENAME} missing — slice step skipped`);
     process.exit(1);
   }
   if (expected != null) {
     const ivR = sh("ffprobe", ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
     const ivDur = parseFloat(ivR.stdout || "0");
-    if(ivR.status!==0||!Number.isFinite(ivDur)||ivDur<=0){console.error(`HARD STOP: ${chId}/input-video.mp4 cannot be probed`);state("render",key,"fail","input-video.mp4 unprobeable");process.exit(1);}
+    if(ivR.status!==0||!Number.isFinite(ivDur)||ivDur<=0){console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} cannot be probed`);state("render",key,"fail",`${SLICE_BASENAME} unprobeable`);process.exit(1);}
     if (Number.isFinite(ivDur) && ivDur > expected + 30) {
-      console.error(`HARD STOP: ${chId}/input-video.mp4 is ${ivDur.toFixed(0)}s but chapter is ${expected.toFixed(0)}s — full TH.mp4 in place; run npm run slice`);
+      console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} is ${ivDur.toFixed(0)}s but chapter is ${expected.toFixed(0)}s — full unsliced source in place; run npm run slice`);
       state("render", key, "fail", `SLICE MISSING: iv=${ivDur.toFixed(0)}s vs expected=${expected.toFixed(0)}s`);
       process.exit(1);
     }

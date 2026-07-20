@@ -48,21 +48,24 @@ function lock(){
   }
   const census=assertCensus(),policy=read(POLICY),rs=revisions(),vs=reviews(),errors=[];const min=policy.workflow.minimumDistinctRevisions;if(rs.length<min||vs.length<min)errors.push(`requires at least ${min} distinct revisions and reviews`);if(new Set(rs.map(r=>r.sceneGraphHash)).size!==rs.length)errors.push("scene graphs are not distinct");for(let i=0;i<rs.length;i++){const review=vs.find(v=>v.revisionHash===rs[i].revisionHash);if(!review)errors.push(`revision ${i+1} missing review`);if(i&&rs[i].parentRevisionHash!==rs[i-1].revisionHash)errors.push(`revision ${i+1} breaks parent chain`);
     if(i<rs.length-1&&review?.verdict!=="fail"){
-      // 2026-07-17/18 user-approved fix (widened): a revision following an already-CLEAN review
-      // is only legitimate if the NEXT revision provably changes real media bindings this
-      // revision didn't have -- a new census allocationId (new sourced/generated content), OR a
-      // changed file/mediaType/motionTreatment on an EXISTING allocation (e.g. fixing a real
-      // defect surfaced by a fuller check like audit_sequence, which storyboard.mjs verify alone
-      // doesn't run). Either is a genuine, machine-checkable change to what gets rendered -- not
-      // an agent padding the cycle with a cosmetic no-op (identical scene graphs are separately
-      // hard-blocked below by the scene-graph-uniqueness check, so this exception can never
-      // accept a true no-op). A change to prose fields alone (rationale text, cue wording) does
-      // NOT qualify -- only allocationId/file/mediaType/motionTreatment differences count.
+      // 2026-07-17/18 user-approved fix (widened); 2026-07-19 widened again (EP001
+      // video-duration-overflow incident): a revision following an already-CLEAN review is only
+      // legitimate if the NEXT revision provably changes real media bindings this revision didn't
+      // have -- a new census allocationId (new sourced/generated content), a changed
+      // file/mediaType/motionTreatment on an EXISTING allocation, OR a changed timelineStartSec/
+      // EndSec on an existing allocation (e.g. fixing a beat whose duration exceeded its real
+      // source-clip length -- a genuine, gen.mjs-render-blocking defect, not cosmetic). Any of
+      // these is a genuine, machine-checkable change to what gets rendered -- not an agent padding
+      // the cycle with a cosmetic no-op (identical scene graphs are separately hard-blocked below
+      // by the scene-graph-uniqueness check, so this exception can never accept a true no-op). A
+      // change to prose fields alone (rationale text, cue wording) does NOT qualify -- only
+      // allocationId/file/mediaType/motionTreatment/timelineStartSec/timelineEndSec differences
+      // count.
       const next=rs[i+1];
-      const refKey=r=>`${r.allocationId}|${r.file}|${r.mediaType}|${r.motionTreatment||""}`;
+      const refKey=r=>`${r.allocationId}|${r.file}|${r.mediaType}|${r.motionTreatment||""}|${r.timelineStartSec}|${r.timelineEndSec}`;
       const curRefs=next?new Set(collectRefs(rs[i].storyboard).map(refKey)):null,nextRefs=next?new Set(collectRefs(next.storyboard).map(refKey)):null;
       const changesRealMediaBinding=next&&([...nextRefs].some(k=>!curRefs.has(k))||[...curRefs].some(k=>!nextRefs.has(k)));
-      if(!changesRealMediaBinding)errors.push(`revision ${i+1} must expose findings that drive the next revision, or the next revision must provably change a real media binding (allocationId/file/mediaType/motionTreatment)`);
+      if(!changesRealMediaBinding)errors.push(`revision ${i+1} must expose findings that drive the next revision, or the next revision must provably change a real media binding (allocationId/file/mediaType/motionTreatment/timelineStartSec/timelineEndSec)`);
     }
   }const last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("final review must be clean PASS");if(!fs.existsSync(FINAL)||hash(read(FINAL).beats)!==hash(last?.storyboard?.beats))errors.push("final revision scene graph does not exactly match build/storyboard/final.json");if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
   const finalStoryboard=read(FINAL),references=collectRefs(finalStoryboard);if(hash({durationSec:finalStoryboard.durationSec,beats:finalStoryboard.beats,audioAllocations:finalStoryboard.audioAllocations,pacingPlan:finalStoryboard.pacingPlan})!==hash({durationSec:last.storyboard.durationSec,beats:last.storyboard.beats,audioAllocations:last.storyboard.audioAllocations,pacingPlan:last.storyboard.pacingPlan}))errors.push("final revision does not exactly match build/storyboard/final.json including duration, audio, and pacing plan");errors.push(...censusErrors(finalStoryboard,census));

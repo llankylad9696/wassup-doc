@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveEpisodeMode, sliceBasename } from "./episode_mode.mjs";
 
 export const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 export function chapterFingerprint(root,chDir){
-  root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,"input-video.mp4");
+  root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
   const html=fs.readFileSync(indexFile,"utf8"),refs=new Set([indexFile,inputFile,path.join(root,"package.json")]);
   for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']|url\(["']?([^"')]+)["']?\)/gi)){

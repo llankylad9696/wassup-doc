@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 verifyGateIntegrity("audit_layout.mjs");
 
 const probeCache = new Map();
@@ -47,6 +48,7 @@ const chaptersDir = argv.find(a => !a.startsWith("--"));
 const asJson = argv.includes("--json");
 if (!chaptersDir) { console.error("usage: audit_layout.mjs <chaptersDir>"); process.exit(2); }
 const ROOT = process.cwd();
+const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const FFPROBE_PATH = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
 const generatedPolicyFile=path.join(ROOT,"build","config","generated_image_policy.json"),generatedManifestFile=path.join(ROOT,"assets","illus","ai_manifest.json");
 const generatedPolicy=fs.existsSync(generatedPolicyFile)?JSON.parse(fs.readFileSync(generatedPolicyFile,"utf8")):null;
@@ -69,6 +71,9 @@ const generatedFiles=new Set(fs.existsSync(generatedManifestFile)?(JSON.parse(fs
 // the old 6-type floor would fail it by construction, not because it's actually thin.
 const FLOOR = { coverage: 0.60, maxGap: 15, takeovers: 1, cardTypes: 2,
   brollHoldMax: 8, illusHoldMax: 8, faceZone: true, thCeiling: 0.40 };
+// VO-only (faceless documentary, no host footage at all) makes the face-zone gate moot by
+// definition — seed it off, but a user-authored audit_rules.json below still wins if present.
+if (resolveEpisodeMode(ROOT).mode === "vo-only") FLOOR.faceZone = false;
 for (const rp of [path.join(ROOT, "build", "audit_rules.json"),
                   path.join(chaptersDir, "..", "audit_rules.json")]) {
   if (fs.existsSync(rp)) {
@@ -417,19 +422,20 @@ for (const ch of chapters) {
       fails.push(`MISSING ASSET ${a}`);
   }
 
-  // GATE 2J: slice duration — input-video.mp4 must be within ±3s of chapter duration
-  // If >30s over, the slice step was skipped and full TH.mp4 is being used → hard fail
-  const inputVid = path.join(chapterDirForBroll, "input-video.mp4");
+  // GATE 2J: slice duration — the per-chapter slice (input-video.mp4, or input-audio.mp3 for a
+  // VO-only episode with no host footage) must be within ±3s of chapter duration. If >30s over,
+  // the slice step was skipped and the full unsliced source is being used → hard fail.
+  const inputVid = path.join(chapterDirForBroll, SLICE_BASENAME);
   if (!fs.existsSync(inputVid)) {
-    fails.push(`SLICE MISSING: input-video.mp4 not found in ${ch.id} — run npm run slice first`);
+    fails.push(`SLICE MISSING: ${SLICE_BASENAME} not found in ${ch.id} — run npm run slice first`);
   } else {
     const ivDur = mediaDur(inputVid);
     if (ivDur == null) {
-      fails.push(`SLICE UNPROBEABLE: ${ch.id}/input-video.mp4 — ffprobe failed`);
+      fails.push(`SLICE UNPROBEABLE: ${ch.id}/${SLICE_BASENAME} — ffprobe failed`);
     } else if (ivDur > chapterDur + 30) {
-      fails.push(`SLICE MISSING: ${ch.id}/input-video.mp4 is ${ivDur.toFixed(0)}s but chapter is ${chapterDur.toFixed(0)}s — full TH.mp4 in place; run npm run slice`);
+      fails.push(`SLICE MISSING: ${ch.id}/${SLICE_BASENAME} is ${ivDur.toFixed(0)}s but chapter is ${chapterDur.toFixed(0)}s — full unsliced source in place; run npm run slice`);
     } else if (Math.abs(ivDur - chapterDur) > 3) {
-      warns.push(`SLICE DRIFT: ${ch.id}/input-video.mp4 is ${ivDur.toFixed(1)}s vs expected ${chapterDur.toFixed(1)}s`);
+      warns.push(`SLICE DRIFT: ${ch.id}/${SLICE_BASENAME} is ${ivDur.toFixed(1)}s vs expected ${chapterDur.toFixed(1)}s`);
     }
   }
 
