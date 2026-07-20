@@ -72,12 +72,28 @@ const CONTRAST_RE = /✗\s+(.+?)\s+([\d.]+):1\s+\(need\s+([\d.]+):1,\s*t=([\d.]+
 const timings = [];
 const run = (label, cmd, cmdArgs, opts = {}) => {
   console.log(`\n━━━ ${label} ━━━`);
-  // shell:true on Windows does not quote args — quote anything with spaces ("TQP hyper")
   const t0 = Date.now();
   // capture (not inherit) so validate's contrast lines can be scanned; still printed below so
   // the live terminal view is unchanged for the user watching this run locally.
-  const executable = cmd === "node" ? process.execPath : cmd === "npx" && process.platform === "win32" ? "npx.cmd" : cmd;
-  const r = spawnSync(executable, cmdArgs, { encoding: "utf8", shell: false, ...opts });
+  const isNpxShim = cmd === "npx" && process.platform === "win32";
+  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
+  // BUG FIX (2026-07-20): spawnSync(executable, args, {shell:false}) throws EINVAL for .cmd/.bat
+  // shims on Windows -- Node cannot exec a batch file directly without going through a shell --
+  // and this function never inspected `r.error`, only `r.status`. Every `hyperframes check
+  // <chapter>` gate call (the only caller using cmd==="npx") was spawn-failing instantly (0.0s,
+  // zero stdout/stderr) and counting as a bare FAIL with nothing printed to explain why; the
+  // gate has effectively never actually run since this wrapper was written. shell:true is
+  // required for the .cmd shim, but shell:true with an args array is itself unsafe/unquoted
+  // (Node's own DEP0190 warning: "arguments are not escaped, only concatenated") -- the original
+  // comment here rejected shell:true for exactly that reason (an unquoted path containing a
+  // space, e.g. "TQP hyper", would parse as two shell arguments). Build a single, manually-quoted
+  // command-line string instead so shell:true is safe for the .cmd case, and leave every other
+  // (node.exe) caller on the original shell:false path, unchanged.
+  const quote = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
+  const r = isNpxShim
+    ? spawnSync([executable, ...cmdArgs].map(quote).join(" "), { encoding: "utf8", shell: true, ...opts })
+    : spawnSync(executable, cmdArgs, { encoding: "utf8", shell: false, ...opts });
+  if (r.error) console.error(`✘ SPAWN FAIL [${label}]: ${r.error.message}`);
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   timings.push(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
