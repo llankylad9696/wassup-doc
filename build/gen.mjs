@@ -909,7 +909,11 @@ export function buildChapter(ch){
   // real, attested reason, exactly like every other beat's media.rationale.
   function emitDesignedCardSegment({id, beatId, cursor, dur, cue}){
     const stageId = `${id}_stage`;
-    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
+    // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
+    // multi-element designed card, not a plain single image/video beat that happens to share
+    // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
+    // kinds -- see the id-shape regex this replaces in audit_layout.mjs's isDesignedSegment).
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
       <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;align-items:center;justify-content:center;padding:160px;">
         <div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>
       </div>

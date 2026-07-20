@@ -154,7 +154,11 @@ function parseChapter(file) {
     const plainText = inner.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ").trim();
     cards.push({ id: m[1], start: parseFloat(m[2]), dur: parseFloat(m[3]), ...rect, type,
-      textLen: plainText.length, geoMapped: !!(idOv || GEO.types[type]) });
+      textLen: plainText.length, geoMapped: !!(idOv || GEO.types[type]),
+      // gen.mjs stamps data-designed-scene="true" only on emitDesignedCardSegment's own host
+      // div -- the one reliable, content-based signal that this is a genuine multi-element
+      // designed card, not a plain single image/video beat sharing the same id-prefix shape.
+      designedScene: /\bdata-designed-scene="true"/.test(m[0]) });
   }
   const audRe = /<audio[^>]*src="([^"]+)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*data-track-index="(\d+)"/g;
   while ((m = audRe.exec(html))) sfx.push({ src: m[1], start: parseFloat(m[2]), dur: parseFloat(m[3]), track: +m[4] });
@@ -185,7 +189,7 @@ function parseChapter(file) {
   // sharing one beatId -- without it only each beat's first sub-segment counted, silently
   // dropping the rest of the split content from sbCov.
   const brIdPattern = /^(?:tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)(?:s\d+)?$/;
-  for (const c of cards) if (brIdPattern.test(c.id) && !brolls.some((b) => b.id === c.id)) brolls.push({ id: c.id, start: c.start, dur: c.dur });
+  for (const c of cards) if (brIdPattern.test(c.id) && !brolls.some((b) => b.id === c.id)) brolls.push({ id: c.id, start: c.start, dur: c.dur, designedScene: c.designedScene });
   const assetRe = /(?:src|href)="((?:assets|fonts|vendor)\/[^"]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')]+)'?\)/g;
   while ((m = assetRe.exec(html))) assets.push(m[1] || m[2]);
   // Sub-element decomposition: a card like phero keeps its host window for the image zone,
@@ -360,18 +364,27 @@ for (const ch of chapters) {
   // all in the hook. FAIL on a `loop` attribute AND on any b-roll window longer than its
   // source clip.
   const chapterDirForBroll = path.dirname(ch.file);
-  // Designed-scene segments (sbmedia/hookmedia/closemedia) are multi-beat storyboard output,
-  // not a single literal clip parked on screen -- they're governed by their own dedicated
-  // 35s/14s cap (GATE 2S FULL-FRAME HOLD below, scoped over `cards`/`overlay`). The 8s HOLD
-  // CAP below exists for literal video b-roll (a single clip looping/frozen too long); applying
-  // it to designed segments too (brolls[] is shared for sbCov's benefit, see the 2026-07-20
-  // fix comment above) would double-regulate the same content under the wrong doctrine.
-  const isDesignedSegment = (id) => /^(?:sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)(?:s\d+)?$/.test(id || "");
+  // Designed-scene segments (sbmedia/hookmedia) are multi-beat storyboard output, not a single
+  // literal clip parked on screen -- they're governed by their own dedicated 35s/14s cap
+  // (GATE 2S FULL-FRAME HOLD below, scoped over `cards`/`overlay`). The 8s HOLD CAP below exists
+  // for literal video b-roll (a single clip looping/frozen too long); applying it to designed
+  // segments too would double-regulate the same content under the wrong doctrine.
+  //
+  // BUG FIX (2026-07-20): this used to be an id-SHAPE test (`/^sbmedia\d+_\d+.../`). gen.mjs's
+  // buildStoryboardSchedule assigns that identical id shape to a genuine multi-element designed
+  // card AND to a plain single image/video beat that merely reuses the same naming convention --
+  // the id shape cannot tell them apart, so a plain video beat with an sbmedia-shaped id was
+  // silently exempted from the 8s cap too and landed uncapped (it's a <video> element, not a
+  // card-host, so GATE 2S's looser 35s/14s cap never saw it either). Fixed at the source: gen.mjs
+  // now stamps data-designed-scene="true" only on emitDesignedCardSegment's own host div, and
+  // that marker (threaded onto each `brolls` entry above) is what this now checks -- a real
+  // content signal, not an inferred one.
+  const isDesignedSegment = (b) => b.designedScene === true;
   for (const b of brolls) {
     if (b.hasLoop) fails.push(`B-ROLL LOOP ATTR (${b.src || "?"}) — looping footage is a retention hard-fail`);
     // GATE 2O: HOLD CAP (PRODUCTION_MASTER §4, adaptive via audit_rules.json) — a single
     // clip parked too long reads as cheap and bleeds AVD; long VO windows use ≥2 clips.
-    if (!isDesignedSegment(b.id) && b.dur > FLOOR.brollHoldMax + 0.5)
+    if (!isDesignedSegment(b) && b.dur > FLOOR.brollHoldMax + 0.5)
       fails.push(`B-ROLL HOLD ${b.dur.toFixed(1)}s > ${FLOOR.brollHoldMax}s cap (${path.basename(b.src || "?")}) — split the window across ≥2 different clips (§4)`);
     if (b.src) {
       const rel = b.src.replace(/^(\.\.\/)+/, "");
@@ -390,7 +403,7 @@ for (const ch of chapters) {
   }
   // B-ROLL PRESENCE (PRODUCTION_MASTER §3.2): ≥1 real b-roll clip per chapter with content.
   // Short chapters (<30s) exempt — cold-open title cards don't require b-roll.
-  const hasDesignedStoryboard = brolls.some(c => isDesignedSegment(c.id));
+  const hasDesignedStoryboard = brolls.some(c => isDesignedSegment(c));
   if (chapterDur >= 30 && normal.length > 0 && !hasDesignedStoryboard) {
     if (brolls.length === 0)
       fails.push(`B-ROLL ABSENT: ${normal.length} overlay cards but no b-roll clip — run "npm run stock" and wire ≥1 clip into data.mjs (PRODUCTION_MASTER §3.2)`);
