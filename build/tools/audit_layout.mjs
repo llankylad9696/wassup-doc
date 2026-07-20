@@ -356,11 +356,18 @@ for (const ch of chapters) {
   // all in the hook. FAIL on a `loop` attribute AND on any b-roll window longer than its
   // source clip.
   const chapterDirForBroll = path.dirname(ch.file);
+  // Designed-scene segments (sbmedia/hookmedia/closemedia) are multi-beat storyboard output,
+  // not a single literal clip parked on screen -- they're governed by their own dedicated
+  // 35s/14s cap (GATE 2S FULL-FRAME HOLD below, scoped over `cards`/`overlay`). The 8s HOLD
+  // CAP below exists for literal video b-roll (a single clip looping/frozen too long); applying
+  // it to designed segments too (brolls[] is shared for sbCov's benefit, see the 2026-07-20
+  // fix comment above) would double-regulate the same content under the wrong doctrine.
+  const isDesignedSegment = (id) => /^(?:sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)$/.test(id || "");
   for (const b of brolls) {
     if (b.hasLoop) fails.push(`B-ROLL LOOP ATTR (${b.src || "?"}) — looping footage is a retention hard-fail`);
     // GATE 2O: HOLD CAP (PRODUCTION_MASTER §4, adaptive via audit_rules.json) — a single
     // clip parked too long reads as cheap and bleeds AVD; long VO windows use ≥2 clips.
-    if (b.dur > FLOOR.brollHoldMax + 0.5)
+    if (!isDesignedSegment(b.id) && b.dur > FLOOR.brollHoldMax + 0.5)
       fails.push(`B-ROLL HOLD ${b.dur.toFixed(1)}s > ${FLOOR.brollHoldMax}s cap (${path.basename(b.src || "?")}) — split the window across ≥2 different clips (§4)`);
     if (b.src) {
       const rel = b.src.replace(/^(\.\.\/)+/, "");
