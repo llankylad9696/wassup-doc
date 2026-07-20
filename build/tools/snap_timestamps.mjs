@@ -170,7 +170,11 @@ src = src.split("\n").map(line => {
 }).join("\n");
 // A2) chapter lines: rewrite start/end by chapter id
 src = src.split("\n").map(line => {
-  const cm = line.match(/\bid:\s*"(ch[^"]+)"/);
+  // QUOTE-STYLE FIX (2026-07-20, same bug as pipeline.contract.mjs's identical regex): data.mjs's
+  // CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded double-quotes
+  // only, so it silently never matched a chapter line and skipped rewriting its start/end -- no
+  // error, just a no-op. Accept either quote style.
+  const cm = line.match(/\bid:\s*['"](ch[^'"]+)['"]/);
   if (!cm) return line;
   const ch = chFinal.find(c => c.id === cm[1]);
   if (!ch) return line;

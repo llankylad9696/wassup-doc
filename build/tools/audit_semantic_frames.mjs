@@ -79,7 +79,10 @@ if (argv.includes("--verify")) {
 // ---------- extraction ----------
 const dataP = path.join(ROOT, "build", "data.mjs");
 const dataSrc = fs.existsSync(dataP) ? fs.readFileSync(dataP, "utf8") : "";
-const chapters = [...dataSrc.matchAll(/id:\s*"(ch[^"]+)",\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
+// QUOTE-STYLE FIX (2026-07-20, same bug and fix as pipeline.contract.mjs's identical regex):
+// data.mjs's CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded
+// double-quotes only and matched zero entries against a valid export. Accept either quote style.
+const chapters = [...dataSrc.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
   .map(m => ({ id: m[1], start: +m[2], end: +m[3] }));
 const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
   .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
