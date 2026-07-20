@@ -652,15 +652,19 @@ for (const ch of chapters) {
     if (!isHeadSting && !isTailSting && (s.start < 0.95 || s.start > chapterDur - 0.95))
       fails.push(`SFX STINGER KEEP-OUT: ${path.basename(s.src)} @${s.start.toFixed(2)}s inside transition window`);
   }
-  // GATE 2S: TAKEOVER RELEASE (overhaul 2026-07-12) — no full-frame takeover card may hold
-  // longer than 8s; the item window must release to clean b-roll/TH (three-phase pattern).
-  // Item takeovers: hard 8s cap. Other full-frame content cards (title/prom/recap wall…)
-  // carry internal animation beats and get a looser 14s ceiling — beyond that even an
-  // animated full-frame card reads as inert (same retention doctrine).
+  // GATE 2S: TAKEOVER RELEASE (overhaul 2026-07-12, cap tightened 2026-07-20) — no full-frame
+  // takeover card may hold longer than 5s; the item window must release to clean b-roll/TH
+  // (three-phase pattern). Item takeovers: hard 5s cap, down from the old 8s -- TwelveLabs
+  // Pegasus analysis of all 5 reference channels (build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md)
+  // found every observed item/section takeover runs 1.5-5s, clustering 2-3s; production/
+  // BRAND_SYSTEM.md's competitor contract documents this as a hard 2-5s ceiling gen.mjs's own
+  // holdA now targets. Other full-frame content cards (title/prom/recap wall…) carry internal
+  // animation beats and get a looser 14s ceiling — beyond that even an animated full-frame card
+  // reads as inert (same retention doctrine).
   for (const c of overlay.filter(isFullFrame)) {
     if (/^(pbr|aibr|brvid)/.test(c.id)) continue;
-    if (/^tko\d+$/.test(c.id) && c.dur > 8.5)
-      fails.push(`GATE 2S TAKEOVER HOLD: ${c.id} full-frame for ${c.dur.toFixed(1)}s (>8s) — must release to overlay-free b-roll`);
+    if (/^tko\d+$/.test(c.id) && c.dur > 5.5)
+      fails.push(`GATE 2S TAKEOVER HOLD: ${c.id} full-frame for ${c.dur.toFixed(1)}s (>5s) — must release to overlay-free b-roll`);
     else if (!/^tko\d+$/.test(c.id) && c.dur > 35)
       fails.push(`GATE 2S FULL-FRAME HOLD: ${c.id} full-frame for ${c.dur.toFixed(1)}s (>35s) — split the beat or release to b-roll`);
     else if (!/^tko\d+$/.test(c.id) && c.dur > 14)

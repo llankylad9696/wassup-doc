@@ -1117,13 +1117,21 @@ export function buildChapter(ch){
     // The old single-phase takeover held one full-frame card for the entire 60-90s item window
     // ("takeover or takeover-on-top-of-b-roll the entire time" — the exact viewer complaint).
     // Phase A [0, holdA]         — full branded takeover (product, name, stat/store, source).
-    //                              holdA capped at 8s (audit Gate 2S), default 6-7s.
+    //                              holdA capped at 5s (2026-07-20: was 8s/default 6-7s, but
+    //                              TwelveLabs Pegasus analysis of all 5 reference channels
+    //                              (build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md) puts every
+    //                              observed item/section takeover at 1.5-5s, clustering 2-3s --
+    //                              production/BRAND_SYSTEM.md's competitor contract documents
+    //                              this as a hard 2-5s ceiling. EP001's own data.mjs already sets
+    //                              an explicit hold:2.4 on every item (so this cap/default was
+    //                              dead code for EP001), but the old 8s/6-7s fallback would have
+    //                              exceeded the ceiling for any future episode that omits it.
     // Phase B [holdA, dur-thTail] — takeover RELEASES: clean full-frame b-roll, no overlay
     //                              except a small corner chip (item n + name) for orientation.
     // Phase C [dur-thTail, dur]  — b-roll ends early on long windows so the TH (host) is
     //                              visible again before the next item (keeps a human on screen
     //                              without breaching the TH ceiling — chip stays).
-    const holdA = Q(Math.min(it.hold ?? Math.max(5, Math.min(7, dur * 0.22)), 8, dur - 0.5));
+    const holdA = Q(Math.min(it.hold ?? Math.max(2.5, Math.min(5, dur * 0.15)), 5, dur - 0.5));
     const thTail = dur - holdA > 30 ? Q(Math.min(12, (dur - holdA) * 0.25)) : 0;
     // B-roll starts 0.5s before the card exits (crossfade under the fade-out) and stops at the
     // TH tail — during phase A the card owns the frame, so b-roll there would be wasted pixels.
