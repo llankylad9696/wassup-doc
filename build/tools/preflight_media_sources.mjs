@@ -72,7 +72,14 @@ for(const provider of enabled){
 if(failures){console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures}/${enabled.length} required provider routes failed live authentication/shape validation. No stale pass stamp remains.`);process.exitCode=1;}
 else if(keysOnly)console.log(`\nMEDIA SOURCE KEY DIAGNOSTIC PASS: ${enabled.length}/${enabled.length} configured. This did not create a production stamp.`);
 else{
-  const payload={schemaVersion:2,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+30*60*1000).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),providers:results};
+  // 2026-07-20: TTL was 30 minutes -- far shorter than a real media-sourcing session (preflight
+  // -> plan -> library -> library-review -> candidates -> previews/strips/waveforms ->
+  // history:review -> apply -> census, per the mandated media-first order), so it routinely
+  // expired mid-pipeline and forced a full live re-auth across every required provider just to
+  // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
+  // single-episode sourcing session while still forcing re-validation across a genuine break.
+  const TTL_MS=4*60*60*1000;
+  const payload={schemaVersion:2,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),providers:results};
   const temp=`${STAMP}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
-  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${enabled.length}/${enabled.length} routes authenticated with expected response shapes. Stamp expires in 30 minutes.`);
+  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${enabled.length}/${enabled.length} routes authenticated with expected response shapes. Stamp expires in 4 hours.`);
 }

@@ -103,15 +103,21 @@ function requireRealWork(subject, status, evidence, commit, auto) {
   }
   const stateTxt = fs.readFileSync(STATE, "utf8");
   const escSubject = subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const startRe = new RegExp(`\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})\\] (?:STEP|RENDER) START \\[.+?\\]: ${escSubject}\\b`);
-  const m = stateTxt.match(startRe);
-  if (m) {
-    const startTs = new Date(m[1].replace(" ", "T") + ":00Z").getTime();
-    const mtime = fs.statSync(evidencePath).mtime.getTime();
-    if (mtime < startTs) {
-      console.error(`✘ REFUSED: evidence file's mtime predates this subject's STEP/RENDER START — it is not new work from this step.`);
-      process.exit(4);
-    }
+  // `g` flag: a subject retried after a failed/interrupted attempt logs multiple START lines.
+  // Anchoring to the FIRST (oldest) match — the original bug here — lets stale evidence from an
+  // abandoned earlier attempt satisfy the freshness check for a "done" claimed much later.
+  // Anchor to the MOST RECENT START instead, matching what "this step" actually means on retry.
+  const startRe = new RegExp(`\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})\\] (?:STEP|RENDER) START \\[.+?\\]: ${escSubject}\\b`, "g");
+  const starts = [...stateTxt.matchAll(startRe)].map(m => new Date(m[1].replace(" ", "T") + ":00Z").getTime());
+  if (!starts.length) {
+    console.error(`✘ REFUSED: no STEP/RENDER START logged for "${subject}" — a "done" claim requires a real START entry to check evidence freshness against. Hard gate, no exceptions.`);
+    process.exit(4);
+  }
+  const startTs = Math.max(...starts);
+  const mtime = fs.statSync(evidencePath).mtime.getTime();
+  if (mtime < startTs) {
+    console.error(`✘ REFUSED: evidence file's mtime predates this subject's most recent STEP/RENDER START — it is not new work from this step.`);
+    process.exit(4);
   }
 }
 

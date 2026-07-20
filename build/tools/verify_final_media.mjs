@@ -8,9 +8,16 @@ import {requireHandoffOrDeclare} from "./lib/handoff_guard.mjs";
 
 verifyGateIntegrity("verify_final_media.mjs");
 const ROOT=process.cwd(),EP=(process.argv.find(value=>/^EP\d{3}$/i.test(value))||"").toUpperCase();
+// final_concat.sh legitimately calls this script TWICE in one CONCAT stage: once against the
+// temp candidate file (--candidate) before the atomic mv, once against the real final file
+// after it. A bare "verify_final_media.mjs" handoff-guard consumption would let the FIRST call
+// consume the one-time authorization and unconditionally block the second, real call -- not a
+// retry, a legitimate second use baked into the design. Discriminate by purpose so each is its
+// own one-time consumption (see build/tools/run_episode.mjs's handoffScopes.CONCAT).
 if(!EP){console.error("usage: verify_final_media.mjs EPxxx");process.exit(2);}
-const grant=requireHandoffOrDeclare("verify_final_media.mjs");if(grant.episode!==EP)throw new Error(`handoff grant episode mismatch: ${grant.episode} != ${EP}`);
-const candidate=process.argv.includes("--candidate"),finalFile=path.join(ROOT,"videos",EP,candidate?"_tmp_final.mp4":`${EP}_FINAL.mp4`),manifestFile=path.join(ROOT,"build",`concat_manifest_${EP}.json`);
+const candidate=process.argv.includes("--candidate");
+const grant=requireHandoffOrDeclare(candidate?"verify_final_media.mjs:candidate":"verify_final_media.mjs:final");if(grant.episode!==EP)throw new Error(`handoff grant episode mismatch: ${grant.episode} != ${EP}`);
+const finalFile=path.join(ROOT,"videos",EP,candidate?"_tmp_final.mp4":`${EP}_FINAL.mp4`),manifestFile=path.join(ROOT,"build",`concat_manifest_${EP}.json`);
 if(!fs.existsSync(finalFile)||!fs.existsSync(manifestFile))throw new Error("final MP4 or concat manifest is missing");
 const manifest=JSON.parse(fs.readFileSync(manifestFile,"utf8"));
 if(manifest.episode!==EP||manifest.runId!==grant.runId)throw new Error("concat manifest is stale or belongs to another run");

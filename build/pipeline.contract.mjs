@@ -154,7 +154,7 @@ export const STEPS = [
   },
   {
     id: "slice",
-    desc: "per-chapter input-video.mp4 durations match data.mjs CHAPTERS (content-verified)",
+    desc: "per-chapter slice (input-video.mp4, or input-audio.mp3 for a VO-only episode) durations match data.mjs CHAPTERS (content-verified)",
     check: () => {
       const e = ep(); if (!e) return "no EPISODE_ID";
       const chRoot = R(`videos/${e}/chapters`);
@@ -162,8 +162,9 @@ export const STEPS = [
       const sliceManifest=R(`build/chapter_slice_manifest_${e}.json`);
       if(!fs.existsSync(sliceManifest))return `no hash-bound chapter slice manifest for ${e} — rerun the mandatory wrapper slice stage`;
       let sliceEvidence;try{sliceEvidence=JSON.parse(fs.readFileSync(sliceManifest,"utf8"));}catch{return "chapter slice manifest unreadable";}
-      const source=R("assets/TH.mp4");
-      if(sliceEvidence.episode!==e||!fs.existsSync(source)||sliceEvidence.sourceSha256!==sha256(source))return "chapter slice manifest is stale for the current source video";
+      const { mode: episodeMode, sourcePath: source } = resolveEpisodeMode(process.cwd());
+      const sliceFile = sliceBasename(episodeMode);
+      if(sliceEvidence.episode!==e||!source||!fs.existsSync(source)||sliceEvidence.sourceSha256!==sha256(source))return "chapter slice manifest is stale for the current source";
       // content-based: probe each slice's real duration against the chapter window. This is
       // the property that actually matters (mtime proxies false-positive on no-op rewrites).
       const { execFileSync } = require_child();
@@ -173,7 +174,7 @@ export const STEPS = [
       if (!chMatches.length) return "cannot parse CHAPTERS from data.mjs";
       const bad = [];
       for (const c of chMatches) {
-        const iv = path.join(chRoot, c.id, "input-video.mp4");
+        const iv = path.join(chRoot, c.id, sliceFile);
         if (!fs.existsSync(iv)) { bad.push(`${c.id} (missing)`); continue; }
         const evidence=(sliceEvidence.entries||[]).find(entry=>entry.id===c.id);
         if(!evidence||evidence.start!==c.start||evidence.end!==c.end||evidence.outputSha256!==sha256(iv)){bad.push(`${c.id} (hash/bounds not bound to slice manifest)`);continue;}
@@ -263,6 +264,7 @@ export const STEPS = [
 ];
 
 import { verifyGateIntegrity } from "./tools/lib/gate_integrity.mjs";
+import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 
 export function verify(upTo) {
   verifyGateIntegrity("pipeline.contract verify");

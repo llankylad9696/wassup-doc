@@ -37,7 +37,10 @@ const orchestratorSha256=crypto.createHash("sha256").update(JSON.stringify([proc
 const handoffScopes={
   SLICE:["slice_episode.mjs"],
   RENDER:["render_chapter.mjs --all"],
-  CONCAT:["final_concat.sh","prepare_concat.mjs","verify_final_media.mjs"],
+  // verify_final_media.mjs runs twice in CONCAT (once --candidate against the temp file, once
+  // final against the real output) — two distinct legitimate one-time uses, so each needs its
+  // own consumable grant entry or the first call blocks the second (see verify_final_media.mjs).
+  CONCAT:["final_concat.sh","prepare_concat.mjs","verify_final_media.mjs:candidate","verify_final_media.mjs:final"],
 };
 function writeHandoffGrant(token,stageRunId,allowedTools){
   const grant={
