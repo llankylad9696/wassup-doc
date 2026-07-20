@@ -1,0 +1,85 @@
+{
+  "totalMinutesUsed": 121.58168299999997,
+  "events": [
+    {
+      "at": "2026-07-20T15:00:25.750Z",
+      "minutes": 0.7352888833333334,
+      "label": "EP001_ch7_outro",
+      "file": "videos/EP001/chapters/ch7_outro/render.mp4",
+      "videoId": "6a5e37f49a1690139dc8b62f",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T18:54:49.169Z",
+      "minutes": 30.636189716666667,
+      "label": "11 UK YOGURT Brands You MUST AVOID - Protect Our Plates (1080p, h264, youtube)",
+      "file": "research/reference_videos/11 UK YOGURT Brands You MUST AVOID - Protect Our Plates (1080p, h264, youtube).mp4",
+      "videoId": "6a5e6ce99a1690139dc8c318",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T19:10:27.686Z",
+      "minutes": 32.75578458333333,
+      "label": "12 US Fast Food Restaurants You MUST Avoid (And 4 That Are Family Safe) - In Plain Bite (1080p, h264, youtube)",
+      "file": "research/reference_videos/12 US Fast Food Restaurants You MUST Avoid (And 4 That Are Family Safe) - In Plain Bite (1080p, h264, youtube).mp4",
+      "videoId": "6a5e6f5ca51eb9c9b9c7f939",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T19:53:53.472Z",
+      "minutes": 44.36073091666666,
+      "label": "DON'T Buy These 15 FAKE Honey Brands (And 5 That Are Actually Real Honey) - Hidden Elder (1080p, h264, youtube)",
+      "file": "research/reference_videos/DON'T Buy These 15 FAKE Honey Brands (And 5 That Are Actually Real Honey) - Hidden Elder (1080p, h264, youtube).mp4",
+      "videoId": "6a5e773ba51eb9c9b9c7fb4e",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T19:56:37.292Z",
+      "minutes": 2.4359111166666665,
+      "label": "EP001_ch1_items_10_9",
+      "file": "videos/EP001/chapters/ch1_items_10_9/render.mp4",
+      "videoId": "6a5e7d4d9a1690139dc8c81f",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T19:58:00.675Z",
+      "minutes": 2.7537777833333332,
+      "label": "EP001_ch2_items_8_7_6",
+      "file": "videos/EP001/chapters/ch2_items_8_7_6/render.mp4",
+      "videoId": "6a5e7da09a1690139dc8c84a",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T19:59:32.942Z",
+      "minutes": 2.8231111166666665,
+      "label": "EP001_ch3_items_5_4_3",
+      "file": "videos/EP001/chapters/ch3_items_5_4_3/render.mp4",
+      "videoId": "6a5e7defc0e10f1551cf666c",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T20:01:11.564Z",
+      "minutes": 1.25795555,
+      "label": "EP001_ch4_item_2",
+      "file": "videos/EP001/chapters/ch4_item_2/render.mp4",
+      "videoId": "6a5e7e52090ce5abee809fea",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T20:02:25.855Z",
+      "minutes": 1.3777777833333333,
+      "label": "EP001_ch5_item_1",
+      "file": "videos/EP001/chapters/ch5_item_1/render.mp4",
+      "videoId": "6a5e7ead090ce5abee80a03b",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    },
+    {
+      "at": "2026-07-20T20:03:57.548Z",
+      "minutes": 2.44515555,
+      "label": "EP001_ch6_safe_picks",
+      "file": "videos/EP001/chapters/ch6_safe_picks/render.mp4",
+      "videoId": "6a5e7ef873d98e8a6ca425b8",
+      "indexId": "6a5e3738c0e10f1551cf53ac"
+    }
+  ]
+}

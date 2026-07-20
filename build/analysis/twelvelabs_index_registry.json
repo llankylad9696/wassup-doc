@@ -1,0 +1,121 @@
+{
+  "videos": {
+    "videos/EP001/chapters/ch7_outro/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e37f49a1690139dc8b62f",
+      "durationSec": 44.117333,
+      "label": "EP001_ch7_outro",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T15:00:25.754Z"
+    },
+    "videos/EP001/chapters/ch0_intro/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e66d76cea01490fc83fc4",
+      "durationSec": 48.96,
+      "label": "EP001_ch0_intro",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T18:20:45.061Z"
+    },
+    "research/reference_videos/10 US Bread Brands to AVOID and 3 That Are Actually Safe - Consumer Exposed (1080p, h264, youtube).mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e66f9c0e10f1551cf5f5d",
+      "durationSec": 1867.451782,
+      "label": "10 US Bread Brands to AVOID and 3 That Are Actually Safe - Consumer Exposed (1080p, h264, youtube)",
+      "group": "competitor",
+      "status": "ready",
+      "indexedAt": "2026-07-20T18:37:49.063Z"
+    },
+    "research/reference_videos/10 coffee Brands You Should NEVER Drink (And Few That Are Clean to Use) - Dishclosure (1080p, h264, youtube).mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e64656cea01490fc83f54",
+      "durationSec": 1438.463135,
+      "label": "10 coffee Brands You Should NEVER Drink (And Few That Are Clean to Use) - Dishclosure (1080p, h264, youtube)",
+      "group": "competitor",
+      "status": "ready",
+      "indexedAt": "2026-07-20T18:23:34.058Z"
+    },
+    "research/reference_videos/11 UK YOGURT Brands You MUST AVOID - Protect Our Plates (1080p, h264, youtube).mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e6ce99a1690139dc8c318",
+      "durationSec": 1838.171383,
+      "label": "11 UK YOGURT Brands You MUST AVOID - Protect Our Plates (1080p, h264, youtube)",
+      "group": "competitor",
+      "status": "ready",
+      "indexedAt": "2026-07-20T18:54:49.172Z"
+    },
+    "research/reference_videos/12 US Fast Food Restaurants You MUST Avoid (And 4 That Are Family Safe) - In Plain Bite (1080p, h264, youtube).mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e6f5ca51eb9c9b9c7f939",
+      "durationSec": 1965.347075,
+      "label": "12 US Fast Food Restaurants You MUST Avoid (And 4 That Are Family Safe) - In Plain Bite (1080p, h264, youtube)",
+      "group": "competitor",
+      "status": "ready",
+      "indexedAt": "2026-07-20T19:10:27.689Z"
+    },
+    "research/reference_videos/DON'T Buy These 15 FAKE Honey Brands (And 5 That Are Actually Real Honey) - Hidden Elder (1080p, h264, youtube).mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e773ba51eb9c9b9c7fb4e",
+      "durationSec": 2661.643855,
+      "label": "DON'T Buy These 15 FAKE Honey Brands (And 5 That Are Actually Real Honey) - Hidden Elder (1080p, h264, youtube)",
+      "group": "competitor",
+      "status": "ready",
+      "indexedAt": "2026-07-20T19:53:53.475Z"
+    },
+    "videos/EP001/chapters/ch1_items_10_9/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7d4d9a1690139dc8c81f",
+      "durationSec": 146.154667,
+      "label": "EP001_ch1_items_10_9",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T19:56:37.294Z"
+    },
+    "videos/EP001/chapters/ch2_items_8_7_6/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7da09a1690139dc8c84a",
+      "durationSec": 165.226667,
+      "label": "EP001_ch2_items_8_7_6",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T19:58:00.678Z"
+    },
+    "videos/EP001/chapters/ch3_items_5_4_3/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7defc0e10f1551cf666c",
+      "durationSec": 169.386667,
+      "label": "EP001_ch3_items_5_4_3",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T19:59:32.942Z"
+    },
+    "videos/EP001/chapters/ch4_item_2/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7e52090ce5abee809fea",
+      "durationSec": 75.477333,
+      "label": "EP001_ch4_item_2",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T20:01:11.566Z"
+    },
+    "videos/EP001/chapters/ch5_item_1/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7ead090ce5abee80a03b",
+      "durationSec": 82.666667,
+      "label": "EP001_ch5_item_1",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T20:02:25.858Z"
+    },
+    "videos/EP001/chapters/ch6_safe_picks/render.mp4": {
+      "indexId": "6a5e3738c0e10f1551cf53ac",
+      "videoId": "6a5e7ef873d98e8a6ca425b8",
+      "durationSec": 146.709333,
+      "label": "EP001_ch6_safe_picks",
+      "group": "own",
+      "status": "ready",
+      "indexedAt": "2026-07-20T20:03:57.550Z"
+    }
+  }
+}
