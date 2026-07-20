@@ -836,7 +836,30 @@ export function buildChapter(ch){
   // This replaced the EP021 `sbseg` metadata-card path, which visually rendered
   // phrases such as WHY IT BELONGS / GUIDANCE rather than the promised diagram,
   // source capture, image, chart, or b-roll.  Do not add a text-card fallback.
+  // BUG FIX (2026-07-20): plain image beats had NO hold-cap splitting at all -- unlike
+  // emitDesignedCard's auto-split, a single locked beat authored (or re-planned) at >8.5s
+  // duration rendered as one continuous card-host div and hard-failed audit_layout.mjs's
+  // B-ROLL HOLD gate with no structural remediation path. Same fix shape as
+  // emitDesignedCard/emitDesignedCardSegment above: split into sequential sub-cards sharing
+  // one beatId, each re-running the SAME locked treatment/asset/motion choreography over its
+  // own shorter window -- no storyboard content or lock-hash change, and audit_layout.mjs's
+  // brIdPattern already tolerates the `${id}s${i}` suffix shape (added for the designed-card
+  // splitter and written generally enough to cover this id shape too).
   function emitStillShowcase({id, beatId, media, asset, cursor, dur, track=2}) {
+    if (dur <= BROLL_HOLD_MAX) {
+      emitStillShowcaseSegment({id, beatId, media, asset, cursor, dur, track});
+      return;
+    }
+    const segCount = Math.ceil(dur / BROLL_HOLD_MAX);
+    const segLen = Q(dur / segCount);
+    for (let i = 0; i < segCount; i++) {
+      const segCursor = Q(cursor + i * segLen);
+      const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
+      const segId = i === 0 ? id : `${id}s${i}`;
+      emitStillShowcaseSegment({id: segId, beatId, media, asset, cursor: segCursor, dur: segDur, track});
+    }
+  }
+  function emitStillShowcaseSegment({id, beatId, media, asset, cursor, dur, track=2}) {
     const treatment = media.motionTreatment || "slow-push";
     const modifiers = Array.isArray(media.motionModifiers) ? media.motionModifiers.join(",") : "";
     const stageId = `${id}_stage`;
