@@ -1,11 +1,11 @@
 ---
 colors:
   ink: "#0E1626"
-  danger: "#E5484D"
-  safe: "#30A46C"
+  danger: "#A13036"
+  safe: "#227A50"
   paper: "#FFFFFF"
   signal: "#FFC53D"
-  muted: "#AAB4C3"
+  muted: "#5B6472"
   surface2: "#F1F3F6"
 typography:
   display:
@@ -75,3 +75,15 @@ reintroduce Fraunces, or any Quiet-Pantry-specific token, into this project.
   not two competing sans-serifs.
 - Don't use Space Mono for anything except kickers/badges/citation-style metadata (source,
   date, price, lot/test values) — never as a second body or headline face.
+- Do stroke headline/numeral/label text that floats over video or a wash (not a solid card
+  plate) with a dark outline — white fill, `--ink`-colored stroke — matching the universal
+  caption treatment confirmed across all 5 reference channels (2026-07-20 TwelveLabs
+  analysis; see `production/BRAND_SYSTEM.md`'s "Competitor-derived contract"). Don't stroke
+  text that already sits on a solid card/plate background — it already has full contrast and
+  a stroke there is redundant decoration.
+- Do limit transition accents to exactly four idioms — radial blur (scene-type shift), light
+  leak (mood/reveal shift), glitch (brand/number reveal only), whip pan (between two related
+  shots) — each used sparingly, a handful of times per episode, never as the default cut.
+  Hard cut stays the default for everything else. Don't introduce any other accent (dissolve,
+  digital wipe, zoom-transition) — those appear at most once across all 5 reference channels
+  combined and aren't part of the standard palette.

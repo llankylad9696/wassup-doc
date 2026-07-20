@@ -257,8 +257,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 .numc{position:absolute;left:60px;top:80px;}
 .numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--green);}
-.numc .big{font-family:'Space Grotesk';font-weight:900;font-size:200px;line-height:0.9;color:var(--terra);
-  font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(200,64,42,0.25);}
+.numc .big{font-family:'Space Grotesk';font-weight:900;font-size:200px;line-height:0.9;color:var(--white);
+  -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;
+  font-variant-numeric:tabular-nums;text-shadow:0 10px 40px rgba(0,0,0,0.35);}
 .numc .rule{height:7px;width:260px;background:var(--terra);border-radius:4px;margin-top:6px;transform-origin:left center;transform:scaleX(0);}
 
 /* product hero — image top-left, plate in bottom strip */
@@ -401,14 +402,18 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
    item's own B-roll (its own <video> host sits directly behind, see tkobr in gen.mjs). */
 .itemtko{position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.82) 100%);}
 .itemtko .tko-wash{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 45%,rgba(44,24,16,0.55) 0%,rgba(44,24,16,0.92) 75%);}
-.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Space Grotesk';font-weight:900;font-size:64px;color:var(--butter);text-shadow:0 4px 20px rgba(0,0,0,0.4);}
+.itemtko .tko-pno{position:absolute;top:56px;left:70px;font-family:'Space Grotesk';font-weight:900;font-size:64px;color:var(--white);
+  -webkit-text-stroke:3px var(--brown);paint-order:stroke fill;text-shadow:0 4px 20px rgba(0,0,0,0.4);}
 .itemtko .tko-img{position:absolute;right:120px;top:140px;width:640px;height:640px;background-position:center;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 30px 50px rgba(0,0,0,0.5));}
 .itemtko .tko-name{position:absolute;left:70px;top:200px;max-width:900px;}
 .itemtko .tko-logo{height:64px;max-width:220px;object-fit:contain;display:block;margin-bottom:14px;background:var(--cream);border-radius:10px;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,0.35);}
-.itemtko .tko-title{font-family:'Space Grotesk';font-weight:900;font-size:76px;color:var(--cream);line-height:1.02;}
-.itemtko .tko-sub{font-family:'DM Sans';font-weight:500;font-size:32px;color:var(--butter);margin-top:16px;}
+.itemtko .tko-title{font-family:'Space Grotesk';font-weight:900;font-size:76px;color:var(--white);line-height:1.02;
+  -webkit-text-stroke:2.5px var(--brown);paint-order:stroke fill;}
+.itemtko .tko-sub{font-family:'DM Sans';font-weight:700;font-size:32px;color:var(--white);margin-top:16px;
+  -webkit-text-stroke:1.5px var(--brown);paint-order:stroke fill;}
 .itemtko .tko-stat{position:absolute;left:70px;bottom:200px;max-width:900px;}
-.itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--butter);font-variant-numeric:tabular-nums;}
+.itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--white);
+  -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;font-variant-numeric:tabular-nums;}
 .itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
 .itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
 .itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
@@ -850,9 +855,20 @@ export function buildChapter(ch){
         sfx(tlines, at, "soft-whoosh", 1);
       });
       tlines.push(`tl.fromTo('#${stageId}',{scale:1,x:0},{scale:1.025,x:-10,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    } else if (treatment === "lateral-drift") {
+      // Genuine horizontal camera-drift: full-bleed cover crop (not contain) so there is real
+      // off-frame image to pan across, sliding left<->right instead of a pure scale push. Before
+      // this fix "lateral-drift" and "detail-push" both fell into the old shared else-branch
+      // below and rendered byte-identical output -- the two labels carried zero real visual
+      // difference despite author_storyboard_draft.mjs rotating between them for "variety".
+      body = `<div id="${fgId}" style="position:absolute;inset:-60px;background:url('${esc(asset)}') center/cover no-repeat;will-change:transform;"></div>`;
+      const dir = (Math.round(cursor * 10) % 2 === 0) ? 1 : -1; // deterministic alternation by cursor time, not per-render random
+      tlines.push(`tl.fromTo('#${fgId}',{x:${(-38*dir).toFixed(1)},scale:1.05},{x:${(38*dir).toFixed(1)},scale:1.08,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
     } else {
+      // detail-push: tighter contain-fit zoom-in, distinct from lateral-drift's cover-crop pan --
+      // reads as "moving in to inspect a detail" rather than a lateral camera move.
       body = `<div id="${fgId}" style="position:absolute;inset:0;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);will-change:transform;"></div>`;
-      tlines.push(`tl.fromTo('#${fgId}',{scale:1},{scale:1.045,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+      tlines.push(`tl.fromTo('#${fgId}',{scale:1},{scale:1.08,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
     }
 
     const textureId = `${id}_texture`;

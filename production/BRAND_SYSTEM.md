@@ -42,5 +42,38 @@ only carriers of meaning.
 - Hard cut is the default.
 - Rank cards use a 6-10 frame scale/opacity reveal and settle fully.
 - Evidence cards use a restrained slide or focus pull; highlights animate once.
-- Takeovers may use a single short whoosh. Avoid glitch, neon HUD, film-burn spam,
+- Takeovers may use a single short whoosh. Avoid neon HUD, film-burn spam,
   rubbery bounce, or decorative motion unrelated to meaning.
+
+## Competitor-derived contract (2026-07-20, TwelveLabs Pegasus analysis of 5 reference
+channels: Dishclosure/coffee, Consumer Exposed/bread, Protect Our Plates/yogurt, In Plain
+Bite/fast food, Hidden Elder/honey) — this section is a ceiling, not a floor: nothing
+listed here may be exceeded in frequency or elaborateness, and nothing outside it may be
+introduced. Match, don't add.
+
+- **On-screen text**: bold sans-serif, white fill with a black stroke outline, on every
+  caption/label/headline without exception — this is universal across all 5 channels, no
+  deviation observed. Entrance is a slide-in or fade-in only. No other caption treatment
+  (no drop shadow glow, no gradient fill, no outline-free text) appears in any reference
+  video.
+- **Item takeover**: one full-screen numbered brand-reveal card per item, 2-5 seconds,
+  entrance is a simple fade or a fade+slight-zoom — never more elaborate than that. This is
+  the only full-screen takeover style observed; do not introduce a second takeover style.
+- **Micro-transition accent palette** — exactly four idioms, used sparingly (a handful of
+  times per episode total, at structurally meaningful moments, never as a default/constant
+  cut idiom):
+  - radial blur, at a scene-type shift (e.g. lab-to-retail, kitchen-to-lab)
+  - light leak, at a mood/reveal shift (e.g. into a "clean brand" or "worst brand" reveal)
+  - glitch, at a brand/number-reveal moment only
+  - whip pan, between two related consecutive shots
+  No other transition accent (dissolve, digital wipe, zoom-transition) appears more than
+  once across all 5 channels combined — treat those as non-repeatable one-offs, not part of
+  the standard palette.
+- **Motion graphics**: flat 2D vector only — animated arrows, pulsing highlight circles,
+  bar/counter graphs, checkmark/X icons. No 3D renders, no neon/glitch-HUD chrome, matching
+  the existing ban list above.
+- **Lower thirds**: product name + one-line reason, semi-transparent background strip,
+  matches this doc's existing "Product lower third" component — already correct, keep as-is.
+- **Cut pacing**: hard-cut median shot length in the observed body sections (excluding the
+  cold open) clusters 1.8-4.2s; cold opens run faster (down to 1.2s) but never below it.
+  No held static shot exceeds the observed ceiling of ~8.7s anywhere in any reference video.
