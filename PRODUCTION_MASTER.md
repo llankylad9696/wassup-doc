@@ -1429,13 +1429,27 @@ per card type explicitly — "solid background" is no longer a valid frame.md en
   get registered in `build/tools/sync_suite.mjs` SIBLINGS.
 
 ## 13. HYGIENE BETWEEN EPISODES — build our OWN stock library while cleaning
-**MECHANIZED: `npm run reset -- EpXXX [--dry] [--purge-final]`** (build/tools/reset_episode.mjs,
-shared) performs the clear pass below deterministically — episode inputs, script, prompts file,
-render intermediates (final MP4 + YOUTUBE.md/SRT kept by default), transcription artifacts,
-assets/nano staging, loose logs — then resets PIPELINE_STATE to idle and prints the intake
-expectations. PROMOTE before running it (persistent libraries are never touched).
+**CORRECTED 2026-07-21: `--purge-final`/`--keep-input` do not exist.** `build/tools/
+reset_episode.mjs`'s own header comment is explicit: "There are no purge-final or keep-input
+modes" -- `KEEP_INPUTS`/`PURGE_FINAL` are hardcoded `false` constants, not CLI flags, and passing
+`--purge-final` hits the script's unknown-argument usage error, not a purge. There is also no
+standalone "just clean up and move on" destructive path: `reset_episode.mjs` refuses any
+non-`--dry` run without a current, hash-bound, single-use grant written by `final_acceptance.mjs`
+after BOTH of the two required user confirmations (see `CLAUDE.md`'s acceptance gate). `npm run
+reset` (there was also a byte-identical local `reset:preview` alias; removed as redundant --
+`reset` is the canonical shared-suite script name per `sync_suite.mjs`'s SHARED_SCRIPTS parity
+list, kept as-is) only ever PREVIEWS what the real, acceptance-gated reset would remove -- it
+cannot itself delete anything. Treat this section's "MECHANIZED" framing below as describing that
+preview plus the acceptance-flow-triggered clear pass together, not a separate ad hoc command a
+session can run on its own initiative.
+**MECHANIZED: `npm run reset`** (build/tools/reset_episode.mjs, shared) dry-previews the
+clear pass below — episode inputs, script, prompts file, render intermediates (final MP4 kept),
+transcription artifacts, assets/nano staging, loose logs. The actual removal only executes as
+part of the two-message final-acceptance flow. PROMOTE before accepting (persistent libraries are
+never touched).
 **NEXT-EPISODE INTAKE (automatic doctrine).** When the user confirms the episode is uploaded /
-"moving on": (1) run the cleanup pass (`npm run reset`); (2) reset PIPELINE_STATE.md to
+"moving on": (1) the cleanup pass already ran as part of accepted-final reset (or preview it first
+with `npm run reset` if unsure what remains); (2) reset PIPELINE_STATE.md to
 "idle — awaiting next episode" (keep LESSONS.md forever — it never resets); (3) look for the
 next episode's inputs in the project root: a new script `.md`, a new `TH.mp4`, and
 `TH_Converted.mp3` (audio-only twin for transcription). If all three are present, set the
