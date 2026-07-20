@@ -30,10 +30,18 @@ const errs = [];
 // ---------- 1. collect production-side text corpora ----------
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 const productionStrings = new Set(); // >=8-word strings from final.json/review.json
+// A beat's own `cue` is the REAL narration passage it anchors to — legitimately supposed to
+// appear on screen as a caption. Auto-authored fields like heroMoment.rationale routinely embed
+// that same cue verbatim for traceability ("Anchors window N (X-Ys): <cue>") — that is not a
+// leaked internal-metadata string, it's the rationale responsibly quoting real narration. Strip
+// every known cue substring out of a candidate string before deciding whether what's LEFT still
+// reads as genuine internal-only commentary (>=8 words of it).
+const knownCues = [];
 const collectFrom = (v) => {
   if (typeof v !== "string") return;
-  const n = norm(v);
-  if (n.split(" ").length >= 8) productionStrings.add(n);
+  let n = norm(v);
+  for (const cue of knownCues) if (cue && n.includes(cue)) n = n.split(cue).join(" ");
+  if (n.split(" ").filter(Boolean).length >= 8) productionStrings.add(norm(v));
 };
 const walkDoc = (obj, keys) => {
   if (!obj || typeof obj !== "object") return;
@@ -45,7 +53,11 @@ const walkDoc = (obj, keys) => {
 const finalP = path.join(ROOT, "build", "storyboard", "final.json");
 const reviewP = path.join(ROOT, "build", "storyboard", "review.json");
 if (fs.existsSync(finalP)) {
-  try { walkDoc(JSON.parse(fs.readFileSync(finalP, "utf8")), ["rationale", "spoken_summary", "reuseRationale", "thematicReason", "query", "visual_intent"]); }
+  try {
+    const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
+    for (const b of finalDoc.beats || []) if (typeof b.cue === "string" && b.cue.trim()) knownCues.push(norm(b.cue));
+    walkDoc(finalDoc, ["rationale", "spoken_summary", "reuseRationale", "thematicReason", "query", "visual_intent"]);
+  }
   catch { errs.push("build/storyboard/final.json unreadable — prose cross-match cannot run (fail-closed)"); }
 }
 if (fs.existsSync(reviewP)) {

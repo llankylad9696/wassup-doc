@@ -489,7 +489,15 @@ export function buildChapter(ch){
         continue;
       }
       if (!media.file) throw new Error(`hook storyboard beat ${b.id} has no media.file and is not a designed-scene beat — metadata cannot be rendered as a card`);
-      const asset = media.file.replaceAll("\\\\", "/");
+      // BUG FIX (2026-07-20): "\\\\" is a JS string of TWO backslash chars -- Windows paths use
+      // ONE, so this replaceAll was a silent no-op and media.file's native backslashes leaked
+      // into rendered `url(...)` refs unnormalized. The SAME still ends up referenced elsewhere
+      // (e.g. the item's own hero card) via a forward-slash path, so the two literal strings for
+      // one identical file registered as "two different images" to the NEAR-DUPE gate, which then
+      // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
+      // every chapter that hit this path (confirmed correct usage already exists two lines below
+      // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
+      const asset = media.file.replaceAll("\\", "/");
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`hook storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -862,7 +870,15 @@ export function buildChapter(ch){
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat — unresolved query cannot be rendered`);
-      const asset = media.file.replaceAll("\\\\", "/");
+      // BUG FIX (2026-07-20): "\\\\" is a JS string of TWO backslash chars -- Windows paths use
+      // ONE, so this replaceAll was a silent no-op and media.file's native backslashes leaked
+      // into rendered `url(...)` refs unnormalized. The SAME still ends up referenced elsewhere
+      // (e.g. the item's own hero card) via a forward-slash path, so the two literal strings for
+      // one identical file registered as "two different images" to the NEAR-DUPE gate, which then
+      // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
+      // every chapter that hit this path (confirmed correct usage already exists two lines below
+      // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
+      const asset = media.file.replaceAll("\\", "/");
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -899,7 +915,15 @@ export function buildChapter(ch){
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat`);
-      const asset = media.file.replaceAll("\\\\", "/");
+      // BUG FIX (2026-07-20): "\\\\" is a JS string of TWO backslash chars -- Windows paths use
+      // ONE, so this replaceAll was a silent no-op and media.file's native backslashes leaked
+      // into rendered `url(...)` refs unnormalized. The SAME still ends up referenced elsewhere
+      // (e.g. the item's own hero card) via a forward-slash path, so the two literal strings for
+      // one identical file registered as "two different images" to the NEAR-DUPE gate, which then
+      // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
+      // every chapter that hit this path (confirmed correct usage already exists two lines below
+      // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
+      const asset = media.file.replaceAll("\\", "/");
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -1452,7 +1476,14 @@ export function buildChapter(ch){
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
   sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
-  sfx(tlines, dur-0.45, "soft-whoosh", 3); // chapter stinger tail
+  // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
+  // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
+  // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
+  // 0/8 chapters, first EP001 run to reach this gate). End it just inside the chapter instead.
+  {
+    const tailSfxDur = sfxDur("soft-whoosh") ?? 0.45;
+    sfx(tlines, Math.max(0.02, dur - tailSfxDur - 0.05), "soft-whoosh", 3); // chapter stinger tail
+  }
 
   // ===== SFX SCHEDULER (overhaul 2026-07-12, replaces the 0.18s nudge) ==================
   // EP021 shipped audible SFX pileups and stings smearing into the chapter stingers. Rules,

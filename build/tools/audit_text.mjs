@@ -48,7 +48,13 @@ for (const ch of chapters) {
   // words ≥3 letters, letters incl. German umlauts; skip tokens with digits (units, stats)
   // Use lookbehind/ahead instead of \b — \b doesn’t treat umlauts (äöüÄÖÜ) as word chars,
   // so "übersehene" tokenises as "bersehene" (the ü is \W, b is \w → false boundary at b).
-  for (const m of text.matchAll(/(?<![A-Za-zÄÖÜäöüß])[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß’’-]{2,}(?![A-Za-zÄÖÜäöüß])/g)) {
+  // BUG FIX (2026-07-20): the mid-word charset only listed the curly apostrophe (’, U+2019)
+  // TWICE, never the plain ASCII apostrophe (', U+0027) that authored/rendered text actually
+  // uses ("aren't" in the real HTML is a straight quote) — every contraction tokenized as two
+  // pieces at the apostrophe, and the pre-apostrophe fragment ("aren", "doesn", "isn", ...)
+  // false-failed as an unknown word. Confirmed via EP001's own rendered chapters. Added ' to the
+  // charset; the possessive-strip below already handled both quote styles.
+  for (const m of text.matchAll(/(?<![A-Za-zÄÖÜäöüß])[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß’'-]{2,}(?![A-Za-zÄÖÜäöüß])/g)) {
     const w = m[0].replace(/[’']s$/, "").replace(/-$/, "");
     if (/\d/.test(w)) continue;
     if (/^[A-ZÄÖÜ]{2,4}$/.test(w)) continue;              // short acronyms (BLS, YOY, USDA);

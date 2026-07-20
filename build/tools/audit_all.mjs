@@ -492,16 +492,30 @@ if (epMatch) {
           }
         }
         // same-track overlap check
+        // tolerance = ONE FRAME at this episode's REAL render fps, not the 0.10s a mid-run agent
+        // widened it to (2026-07-14 incident) and not a hardcoded 29.97fps assumption either
+        // (2026-07-20 fix: this project renders at 25fps -- data-fps="25" in every chapter's own
+        // HTML -- so a genuine, harmless single-frame quantization artifact at a chapter/segment
+        // boundary is 0.04s, which the old hardcoded 0.034s literal was too tight to absorb,
+        // false-failing every such artifact across the whole episode as if it were a real overlap
+        // three frames deep. Same inherited-from-a-different-fps-project bug class as the sibling
+        // channel's other hardcoded assumptions found this session. Derive from the actual
+        // rendered fps so this stays correct regardless of what fps any future episode uses.)
+        let renderFps = 25;
+        try {
+          const firstChapterDir = fs.readdirSync(chaptersRoot).find(d => fs.existsSync(path.join(chaptersRoot, d, "index.html")));
+          if (firstChapterDir) {
+            const m = fs.readFileSync(path.join(chaptersRoot, firstChapterDir, "index.html"), "utf8").match(/data-fps="(\d+(?:\.\d+)?)"/);
+            if (m) renderFps = parseFloat(m[1]);
+          }
+        } catch {}
+        const overlapTolerance = 1 / renderFps + 0.001;
         const byTrack = {};
         for (const e of els) if (typeof e.track === "number") (byTrack[e.track] ??= []).push(e);
         for (const [trk, arr] of Object.entries(byTrack)) {
           arr.sort((a, b) => a.timeline_start - b.timeline_start);
           for (let i = 1; i < arr.length; i++)
-            // tolerance = ONE FRAME at 29.97fps (0.034s), not the 0.10s a mid-run agent widened
-            // it to (2026-07-14 incident). Frame quantization at chapter boundaries is a real
-            // false-positive class, but its principled bound is a single frame — anything wider
-            // hides genuine overlaps three frames deep.
-            if (arr[i].timeline_start < arr[i - 1].timeline_end - 0.034) {
+            if (arr[i].timeline_start < arr[i - 1].timeline_end - overlapTolerance) {
               provenanceOk = false;
               console.error(`✘ RENDER-PLAN FAIL: track ${trk} overlap — ${arr[i - 1].element_id} [${arr[i - 1].timeline_start}-${arr[i - 1].timeline_end}] vs ${arr[i].element_id} [${arr[i].timeline_start}-${arr[i].timeline_end}]`);
             }

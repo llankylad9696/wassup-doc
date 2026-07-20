@@ -29,11 +29,19 @@ function extractNumbers(text) {
   return out;
 }
 
-const scriptCandidates = fs.readdirSync(ROOT)
-  .filter(f => new RegExp(`${EP}.*script|script.*${EP}`, "i").test(f) && /\.(md|txt)$/i.test(f));
+// BUG FIX (2026-07-20): a flat readdirSync(ROOT) never finds anything, because the codebase's
+// OWN canonical script path is scripts/<EP>/script.md (see validate_script_package.mjs's
+// `required` list) -- a subdirectory, not the project root. Check the canonical path first,
+// then fall back to the flat-root glob for any episode that predates that convention.
+const scriptCandidates = [];
+const canonicalScript = path.join(ROOT, "scripts", EP, "script.md");
+if (fs.existsSync(canonicalScript)) scriptCandidates.push(canonicalScript);
+else scriptCandidates.push(...fs.readdirSync(ROOT)
+  .filter(f => new RegExp(`${EP}.*script|script.*${EP}`, "i").test(f) && /\.(md|txt)$/i.test(f))
+  .map(f => path.join(ROOT, f)));
 let scriptText = "";
-for (const f of scriptCandidates) scriptText += "\n" + fs.readFileSync(path.join(ROOT, f), "utf8");
-if (!scriptCandidates.length) { console.error(`FAIL: no script file found for ${EP} (pattern *${EP}*script*.md) — script provenance is mandatory`); process.exit(2); }
+for (const f of scriptCandidates) scriptText += "\n" + fs.readFileSync(f, "utf8");
+if (!scriptCandidates.length) { console.error(`FAIL: no script file found for ${EP} (checked scripts/${EP}/script.md and *${EP}*script*.md in the project root) — script provenance is mandatory`); process.exit(2); }
 
 const transcriptPaths = [
   path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"),
