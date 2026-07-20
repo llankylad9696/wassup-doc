@@ -67,26 +67,54 @@ function rationaleFor(item, manifestEntry) {
   return item?.visualIntent || "Selected per the independently reviewed media plan for this allocation.";
 }
 
-// VARIETY-AWARE MOTION TREATMENT (2026-07-19, revision-2 fix): a fixed "always layered-blur for
-// product-proof" rule is faithful to the profile's PRIMARY recommendation but ignores its own
-// "restrained alternates" clause (lateral-drift/detail-push) -- and this channel's honest,
-// evidence-first sourcing produces long same-productionClass image runs (up to 6 consecutive
-// stills, see storyboard_intelligence.json's recalibrated ceiling), where a single unvarying
-// treatment reads as monotonous. Track a per-productionClass run counter across CONSECUTIVE
-// image beats of that class (reset when the class changes or a non-image beat interrupts the
-// run) and rotate in a restrained alternate every third still, instead of a global beat-index
-// modulo that has no relationship to actual same-kind adjacency.
+// REAL SELECTION-ORDER MOTION TREATMENT (2026-07-20 fix, replaces the 2026-07-19 revision-2
+// rotation): the previous version only ever rotated between two treatments (layered-blur and a
+// 2-item MOTION_ALT_IMAGE alternate pool) regardless of what image_treatment_policy.json's own
+// selectionOrder actually calls for -- 0 of EP001's 147 real-media beats ever received
+// parallax-2.5d/contextual-evidence/collage-build, even where the underlying asset genuinely
+// supported one. This version checks REAL signals before falling through to the restrained
+// push/blur family, and never fabricates a treatment the asset can't honestly support:
+//   1. parallax-2.5d -- only if a real cutout foregroundFile already exists for this exact
+//      allocation (checked against assets/cutouts/<allocationId>.png). None exist yet for EP001
+//      (assets/cutouts/ is empty); this stays correctly gated off until cutout.mjs actually runs
+//      on a hero beat, not forced.
+//   2. contextual-evidence -- only if the manifest's own relevance.reason for this asset
+//      describes a genuine literal label/document match (readable/legible label or ingredient
+//      list text), NOT this pipeline's honest thematic/category-level substitute language
+//      ("truthfully carries ... context", "without impersonating a named brand" -- the sanctioned
+//      fallback when no literal shot was found). Spot-checked against EP001's real manifest:
+//      only 1 of 147 beats currently clears this bar, because almost none of the sourced stock
+//      is an actual label/document photo -- that's a media-sourcing gap, not something this
+//      selection function can or should paper over by mislabeling a lifestyle photo as archival
+//      evidence.
+//   3. collage-build -- only if collageCandidates (3-5 distinct already-reviewed real image
+//      descriptors for a genuine recap/re-hook moment) was explicitly passed in; never invented.
+//   4. Otherwise: the restrained push/blur family, rotated so consecutive same-kind stills don't
+//      read as one unvarying treatment. detail-push and lateral-drift now render as genuinely
+//      different camera motion in gen.mjs (2026-07-20 fix) -- previously both fell into gen.mjs's
+//      shared else-branch and were visually identical despite the rotation here.
+const THEMATIC_FALLBACK_RE = /truthfully carries|category-?level|category context|without impersonating|thematic/i;
+const LITERAL_EVIDENCE_RE = /label (?:is |reads?|shows?|visible)|ingredient (?:list|panel)|nutrition facts|legible|readable text|reads clearly/i;
+function isLiteralEvidence(manifestEntry) {
+  const reason = manifestEntry?.relevance?.reason || "";
+  if (!reason || THEMATIC_FALLBACK_RE.test(reason)) return false;
+  return LITERAL_EVIDENCE_RE.test(reason);
+}
 const MOTION_ALT_IMAGE = ["detail-push", "lateral-drift"];
 // Counts CONSECUTIVE IMAGE beats regardless of productionClass -- resets only when a video or
 // designed-scene beat interrupts the run. This targets the actual same-VISUAL-KIND runs the
 // pattern-fatigue check measures (up to 6 consecutive image beats on EP001's real census), not
 // same-productionClass runs, which are frequently shorter and under-trigger the rotation.
 const _runState = { count: 0 };
-function motionTreatmentFor(isImage) {
+function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates} = {}) {
   if (!isImage) { _runState.count = 0; return undefined; }
   _runState.count += 1;
-  if (_runState.count % 3 === 0) return MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length];
-  return "layered-blur";
+  const cutoutFile = path.join("assets", "cutouts", `${allocationId}.png`);
+  if (allocationId && fs.existsSync(path.resolve(ROOT, cutoutFile))) return {treatment: "parallax-2.5d", foregroundFile: cutoutFile};
+  if (isLiteralEvidence(manifestEntry)) return {treatment: "contextual-evidence"};
+  if (Array.isArray(collageCandidates) && collageCandidates.length >= 3 && collageCandidates.length <= 5) return {treatment: "collage-build", collageFiles: collageCandidates};
+  if (_runState.count % 3 === 0) return {treatment: MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length]};
+  return {treatment: "layered-blur"};
 }
 
 const shotRanges = intel.shotRangesSec;
@@ -132,12 +160,20 @@ const beats = allocations.map((allocation, index) => {
     media.designRationale = item?.designNote || rationale;
   } else {
     media.file = allocation.selectedFile;
-    const treatment = motionTreatmentFor(allocation.selectedMediaType === "image");
     if (allocation.selectedMediaType === "image") {
-      media.motionTreatment = treatment;
-      media.motionRationale = treatment === "layered-blur"
+      const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates});
+      media.motionTreatment = pick.treatment;
+      if (pick.foregroundFile) media.foregroundFile = pick.foregroundFile;
+      if (pick.collageFiles) media.collageFiles = pick.collageFiles;
+      media.motionRationale = pick.treatment === "parallax-2.5d"
+        ? `Verified cutout foreground exists for this allocation; isolated-subject hero treatment per image_treatment_policy.json's selectionOrder.`
+        : pick.treatment === "contextual-evidence"
+        ? `Manifest evidence confirms a genuine legible label/document match (not a thematic substitute) for this beat -- archival-evidence treatment per image_treatment_policy.json's selectionOrder: ${manifestEntry?.relevance?.reason || rationale}`
+        : pick.treatment === "collage-build"
+        ? `3-5 distinct already-reviewed real images support a genuine collage moment for this recap/re-hook beat per image_treatment_policy.json's selectionOrder.`
+        : pick.treatment === "layered-blur"
         ? `${style.motionGrammar.rules["product/food still"]} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
-        : `Restrained alternate (${treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
+        : `Restrained alternate (${pick.treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
     }
   }
 
