@@ -465,6 +465,12 @@ export function buildChapter(ch){
   // 45, putting late cards above captions and causing text_occluded failures (ch9 root cause).
   function nextZ(){ const v = 10 + ((z - 10) % 30); z++; return v; }
   const isItemsChapter = end > ITEMS_SPAN.start && start < ITEMS_SPAN.end;
+  // Chapter-role detection by ID PATTERN, not literal EP001 chapter numbers -- every Grocery
+  // Verdict episode has an intro and a safe-picks chapter by channel format, but the number
+  // (ch0/ch6 here) shifts with item count episode to episode. See memory "adaptive-not-
+  // hardcoded": adapt to each script's own chapter numbering, never hardcode to EP001.
+  const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
+  const isSafePicksChapter = /safe.?picks/i.test(id);
 
   // host helper: visible window [enter, enter+vis]; fades handled in tl
   function host(cid, enter, vis, bounds, inner, trackOverride){
@@ -508,7 +514,7 @@ export function buildChapter(ch){
   const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
 
   // ===== INTRO chapter =====
-  if(id==="ch0_intro"){
+  if(isIntroChapter){
     // Hook delivery follows the same asset-only contract as item delivery.  The
     // retired introseg path converted storyboard notes into a sequence of cards;
     // an opening must show its actual evidence, map, source capture, chart, image,
@@ -1608,15 +1614,11 @@ export function buildChapter(ch){
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
   sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
   // Transition-accent at the chapter head only (never the tail -- keeps frequency "a handful
-  // per episode", not doubled). Matched by chapter-id PATTERN, not a literal episode-specific
-  // id -- every Grocery Verdict episode has an intro and a safe-picks chapter by format, but
-  // the chapter number (ch0/ch6 here) shifts with item count episode to episode (see memory
-  // "adaptive-not-hardcoded": adapt to each script's own structure, never hardcode to EP001).
+  // per episode", not doubled). isIntroChapter/isSafePicksChapter declared once near the top
+  // of buildChapter and reused everywhere a chapter's role matters, incl. the INTRO block above.
   // The intro is the episode's own start, not a scene-type shift, so it gets neither accent.
   // The safe-picks chapter is the one competitor-confirmed "mood/reveal shift" (avoid-list ->
   // safe-picks turn) and gets light-leak instead of the default radial-blur.
-  const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
-  const isSafePicksChapter = /safe.?picks/i.test(id);
   if (isSafePicksChapter) accentLightLeak(tlines, 0.05);
   else if (!isIntroChapter) accentRadialBlur(tlines, 0.05);
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
