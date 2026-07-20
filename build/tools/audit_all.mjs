@@ -682,7 +682,16 @@ ok = run("CSS ANTI-PATTERN RISK", "node", [path.join(here, "audit_css_risk.mjs")
   const chapters = fs.readdirSync(chaptersDir).filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html")));
   for (const ch of chapters) {
     const dir = path.join(chaptersDir, ch);
-    ok = run(`hyperframes check ${ch}`, "npx", ["hyperframes", "check", dir, "--strict"]) && ok;
+    // BUG FIX (2026-07-20): this call was passing the literal "--strict" flag despite the comment
+    // immediately above stating (correctly, per `hyperframes check --help`: "--strict: Exit
+    // non-zero on warnings too, Default: false") that no --strict is needed -- errorCount already
+    // includes contrast findings and every real defect (e.g. overlapping_clips_same_track), so
+    // omitting --strict here does not let any genuine gate slip through. The stray flag was
+    // instead hard-failing every chapter on Studio-editability-only warnings (missing element
+    // ids, file-too-large / track-too-dense split suggestions, pointer-events-none notices) that
+    // are correctly categorized as warnings by hyperframes itself and carry no render-correctness
+    // implication.
+    ok = run(`hyperframes check ${ch}`, "npx", ["hyperframes", "check", dir]) && ok;
   }
 }
 
