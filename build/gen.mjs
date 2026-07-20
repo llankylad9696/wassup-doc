@@ -1233,7 +1233,11 @@ export function buildChapter(ch){
     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
     animFn(h);
-    sfx(tlines, h.e+0.1, sfxName);
+    // Skip the card-entry whoosh when it would land inside the mandatory chapter-stinger
+    // keep-out (first/last 0.95s) -- the chapter's own stinger (prio 3, "never moves") already
+    // provides the audio hit at this exact moment, so a second whoosh on top would be both
+    // illegal (SFX keep-out gate) and redundant. Same doctrine as the item-takeover entry guard.
+    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, sfxName);
   }
 
   // comment-question interlude (full-frame, wherever it falls chapter-wise)
