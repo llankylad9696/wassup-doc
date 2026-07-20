@@ -205,8 +205,15 @@ const HEAD = `
      for real margin (>=3:1 against the butter wash, >=4.5:1 against white/cream -- verified via
      WCAG relative-luminance contrast-ratio math, not eyeballed) rather than picking new hues;
      BRAND_SYSTEM.md's Tokens table is updated to match so this stays the single source of truth
-     for every future episode. */
-  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#C13B41; --terra:#C13B41;
+     for every future episode.
+     FOLLOW-UP (2026-07-20): the first darkening pass (danger -> #C13B41, ~5.3:1 vs white at rest)
+     still measured 2.93-2.97:1 (just under the 3:1 floor) on the recap-item rank badges, which
+     fade in individually -- a default contrast-check sample timestamp can land mid-transition on
+     whichever item is currently animating, and the settled-state margin wasn't enough to survive
+     that partial-opacity moment. Darkened danger further to give real headroom under a partial-
+     opacity sample, not just at rest; the recap-item fade duration was also shortened (see
+     RECAP.forEach below) to reduce how much of any future reveal is spent partially transparent. */
+  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#A13036; --terra:#A13036;
   --brown:#0E1626; --brownmid:#5B6472; --green:#227A50; --white:#FFFFFF;
   --glass:rgb(255,255,255);
 }
@@ -1484,7 +1491,10 @@ export function buildChapter(ch){
      tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
      RECAP.forEach((r,i)=>{ const at=rel(r.t);
-       tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.35,ease:'back.out(1.4)'},${A(at)});`);
+       // Shortened from 0.35s (2026-07-20): a default-sampled contrast check timestamp can land
+       // mid-fade on whichever recap-item is currently animating in; a shorter window reduces how
+       // much of the reveal is spent at partial opacity for any future episode's sample points.
+       tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.22,ease:'back.out(1.4)'},${A(at)});`);
        sfx(tlines, at, "evidence-tick");
      });
      const out=Q(h.e+h.d-0.45);

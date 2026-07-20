@@ -3,9 +3,11 @@
 ## Tokens
 
 - `ink`: `#0E1626`
-- `danger`: `#C13B41` (darkened 2026-07-20 from `#E5484D` — the original measured under WCAG AA,
-  as low as 1.28:1, against this show's light card surfaces; see gen.mjs `:root` comment for the
-  full contrast-ratio math. Same red hue family, real margin now.)
+- `danger`: `#A13036` (darkened 2026-07-20 from `#E5484D`, in two passes — the original measured
+  under WCAG AA, as low as 1.28:1, against this show's light card surfaces; a first pass to
+  `#C13B41` still measured 2.93-2.97:1 on recap-item rank badges caught mid-fade by a default
+  contrast-check sample. See gen.mjs `:root` comment for the full contrast-ratio math. Same red
+  hue family, real margin now even under a partial-opacity sample.)
 - `safe`: `#227A50` (darkened 2026-07-20 from `#30A46C`, same rationale as `danger`.)
 - `paper`: `#FFFFFF`
 - `signal`: `#FFC53D`
