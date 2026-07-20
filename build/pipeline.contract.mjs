@@ -92,10 +92,32 @@ export const STEPS = [
   },
   {
     id: "stock",
-    desc: "stock fetched with agent-vision relevance records (no keyword-only picks)",
+    desc: "media sourced with agent-vision relevance records (schema-v3 media census, or legacy stock manifest)",
     check: () => {
+      // SCHEMA-V3 RECOGNITION (2026-07-20): PRODUCTION_MASTER.md's schema-v3 media-first contract
+      // (media:preflight -> media:plan -> media:library -> ... -> media:census -> lock/compile/
+      // gen/audit) supersedes the legacy stock-only flow this check originally required. A
+      // schema-v3 episode never writes assets/stock/stock_manifest.json (confirmed for EP001: the
+      // storyboard's 194 beats were sourced entirely via assets/history/_review/*, never
+      // assets/stock/), so this check hard-blocked every schema-v3 render with a stale
+      // instruction to run the retired `npm run stock` command. Prefer real schema-v3 completion
+      // evidence (build/storyboard/media_census.json, written by media_census.mjs) when present;
+      // fall back to the original legacy stock_manifest.json check unchanged for any episode that
+      // genuinely never migrated. Not a weaker check — media_census.json's own `status` and
+      // per-allocation `status` fields are validated here exactly like the scorecard bar above.
+      const e = ep();
+      const censusP = R("build/storyboard/media_census.json");
+      if (fs.existsSync(censusP)) {
+        let census; try { census = JSON.parse(fs.readFileSync(censusP, "utf8")); } catch { return "media_census.json unreadable"; }
+        if (census.schemaVersion !== 3) return `media_census.json schemaVersion ${census.schemaVersion} unsupported (expected 3)`;
+        if (e && census.episode?.toUpperCase() !== e.toUpperCase()) return `media_census.json is for episode "${census.episode}" but current episode is "${e}"`;
+        if (census.status !== "ready") return `media_census.json status "${census.status}" is not ready`;
+        const notReady = (census.allocations || []).filter(a => a.status !== "ready");
+        if (notReady.length) return `${notReady.length} media_census allocation(s) not ready: ${notReady.slice(0, 5).map(a => a.id || a.beatId || "?").join(", ")}`;
+        return null;
+      }
       const p = R("assets/stock/stock_manifest.json");
-      if (!fs.existsSync(p)) return "no stock_manifest.json — run npm run stock -- --candidates";
+      if (!fs.existsSync(p)) return "no stock_manifest.json and no schema-v3 media_census.json — run npm run stock -- --candidates, or the schema-v3 media pipeline (media:preflight -> media:plan -> ... -> media:census)";
       try {
         const man = JSON.parse(fs.readFileSync(p, "utf8"));
         // 2026-07-13 architecture upgrade: multidimensional scorecard, NO grandfathering —
@@ -168,8 +190,13 @@ export const STEPS = [
       // content-based: probe each slice's real duration against the chapter window. This is
       // the property that actually matters (mtime proxies false-positive on no-op rewrites).
       const { execFileSync } = require_child();
+      // QUOTE-STYLE FIX (2026-07-20): data.mjs's CHAPTERS array is authored single-quoted
+      // (id: 'ch0_intro') but this regex hardcoded double-quotes only, so it silently matched
+      // zero entries against a perfectly valid CHAPTERS export -- gen.mjs and every other
+      // consumer import data.mjs as real JS and parse it fine; only this text-scraping check
+      // failed. Accept either quote style; the captured id/start/end values are unchanged.
       const chMatches = [...fs.readFileSync(R("build/data.mjs"), "utf8")
-        .matchAll(/id:\s*"(ch[^"]+)",\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
+        .matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
         .map(m => ({ id: m[1], start:+m[2], end:+m[3], want: +m[3] - +m[2] }));
       if (!chMatches.length) return "cannot parse CHAPTERS from data.mjs";
       const bad = [];
