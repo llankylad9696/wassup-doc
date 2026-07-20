@@ -53,9 +53,23 @@ if (all && !fs.existsSync(target)) { console.error(`usage error: ${target} not f
   }
 }
 
+// BUG FIX (2026-07-20, same root cause and fix as audit_all.mjs's run()): spawnSync(executable,
+// args, {shell:false}) throws EINVAL for .cmd/.bat shims on Windows -- Node cannot exec a batch
+// file directly without a shell. Every `hyperframes check <chapter>` call here (cmd==="npx", the
+// only caller) was spawn-failing instantly with r.status===null and zero stdout, which this
+// function's caller then reported as a bare unexplained "HARD STOP: hyperframes check FAILED"
+// with no diagnostic output -- confirmed via EP001's RUN_LOG (0.8s, no check output at all,
+// despite the SAME chapters passing this exact check cleanly seconds earlier inside AUDIT).
+// shell:true is required for the .cmd shim, but shell:true with an args array is itself unsafe/
+// unquoted (Node's own DEP0190 warning) -- build a single, manually-quoted command-line string
+// instead so a path containing a space (e.g. "TQP hyper") still parses as one argument.
+const quoteShellArg = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
 const sh = (cmd, cmdArgs, opts = {}) => {
-  const executable = cmd === "node" ? process.execPath : cmd === "npx" && process.platform === "win32" ? "npx.cmd" : cmd;
-  return spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
+  const isNpxShim = cmd === "npx" && process.platform === "win32";
+  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
+  return isNpxShim
+    ? spawnSync([executable, ...cmdArgs].map(quoteShellArg).join(" "), { shell: true, encoding: "utf8", ...opts })
+    : spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
 };
 const state = (kind, subject, status, note = "") =>
   sh("node", [path.join(here, "state.mjs"), kind, subject, "--status", status,
@@ -133,9 +147,11 @@ function renderOne(chDir) {
   const encTimeout = process.env.FFMPEG_ENCODE_TIMEOUT_MS ||
     String(Math.max(900000, Math.round((expected || 600) * 5000)));
   console.log(`\n━━━ render ${chId} (--quality ${quality}, ${fps}fps, encTimeout=${encTimeout}ms) ━━━`);
-  const r = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", ["hyperframes", "render", chDir,
+  // Uses the same sh() helper as the check step above (same EINVAL fix) rather than a second
+  // inline spawnSync -- this call would otherwise hit the identical Windows .cmd-shim crash.
+  const r = sh("npx", ["hyperframes", "render", chDir,
     "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
-    { shell: false, stdio: "inherit", cwd: ROOT,
+    { stdio: "inherit", cwd: ROOT,
       env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
   if (r.status !== 0 || !fs.existsSync(out)) {
     state("render", key, "fail", `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
