@@ -91,7 +91,16 @@ function countChapters() {
 function runStep(label, cmd, args, opts = {}) {
   return new Promise((resolve) => {
     const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=crypto.createHash("sha256").update(internalToken).digest("hex");
-    const tracker = beginStage(`assembly-${label.toLowerCase()}`,{episode:ep,next:`continue mandatory assembly after ${label}`,command:[cmd,...args],details:{parentRunId:parentTracker.runId,internalTokenHash,allowDescendants:label==="CONCAT"}});
+    // allowDescendants must be true for every stage, not just CONCAT: SLICE (slice_episode.mjs),
+    // AUDIT (audit_all.mjs), and YTMETA (youtube_meta.mjs) all self-log completion via a
+    // grandchild `state.mjs step ... --auto` spawn (see the producers set in state.mjs's
+    // validInternalAuto()), the exact same grandchild-of-run_episode.mjs pattern CONCAT needed
+    // this for. Restricting it to CONCAT only was an oversight -- stage_runner.mjs's own normal
+    // wrapper path (npm run <script>) already always sets allowDescendants:true unconditionally;
+    // PIPELINE_STAGE_OWNER_PID (set below on every childEnv, not just CONCAT's) is what actually
+    // scopes delegation to this run_episode.mjs process's own real descendant tree, so widening
+    // this to every stage is not a security regression, it's completing an incomplete fix.
+    const tracker = beginStage(`assembly-${label.toLowerCase()}`,{episode:ep,next:`continue mandatory assembly after ${label}`,command:[cmd,...args],details:{parentRunId:parentTracker.runId,internalTokenHash,allowDescendants:true}});
     const allowedTools=handoffScopes[label]||[],handoffToken=allowedTools.length?crypto.randomBytes(32).toString("hex"):"";
     if(allowedTools.length)writeHandoffGrant(handoffToken,tracker.runId,allowedTools);
     else fs.rmSync(HANDOFF_GRANT,{force:true});
