@@ -69,6 +69,15 @@ introduced. Match, don't add.
   No other transition accent (dissolve, digital wipe, zoom-transition) appears more than
   once across all 5 channels combined — treat those as non-repeatable one-offs, not part of
   the standard palette.
+  **Call-site scope decision (2026-07-21):** gen.mjs wires these at exactly 2 points —
+  chapter-head stingers (radial blur at the one real scene-type shift, light leak at the
+  safe-picks mood shift) and item-takeover cuts (glitch, whip pan; capped at 2 each per
+  episode). Deliberately NOT wired into designed-card entrances or hook cuts: neither maps
+  cleanly to any of the 4 documented triggers above (a designed-card entrance is not a
+  scene-type/mood shift or a brand reveal; a hook cut is many rapid cuts, not "between two
+  related consecutive shots"), and adding accents there would be elaboration beyond what
+  was actually observed, not matching it. Revisit only if a future TwelveLabs pass finds a
+  genuine competitor pattern at one of those two moments specifically.
 - **Motion graphics**: flat 2D vector only — animated arrows, pulsing highlight circles,
   bar/counter graphs, checkmark/X icons. No 3D renders, no neon/glitch-HUD chrome, matching
   the existing ban list above.
