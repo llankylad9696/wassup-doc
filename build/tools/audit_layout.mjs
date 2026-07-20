@@ -172,6 +172,16 @@ function parseChapter(file) {
   }
   const brImgRe = /<div id="((?:tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+))"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*(?:background-image|background:)/g;
   while ((m = brImgRe.exec(html))) brolls.push({ id: m[1], start: parseFloat(m[2]), dur: parseFloat(m[3]) });
+  // BUG FIX (2026-07-20): brImgRe requires an inline background-image/background: property in
+  // the SAME div tag -- true for emitStillShowcase's bg/fg divs, but emitDesignedCard's wrapper
+  // (id="sbmedia9_0" etc) carries no inline background at all, its visual content lives in
+  // nested children. brImgRe silently never matched those, undercounting every item's
+  // designed-scene b-roll segments down to 0s. `cards` (built above from the already-fixed
+  // hostRe, which correctly captures every card-host div regardless of attribute order or
+  // background styling) is the authoritative source; supplement brolls from it directly rather
+  // than maintaining a second, narrower, staleness-prone id+background regex.
+  const brIdPattern = /^(?:tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)$/;
+  for (const c of cards) if (brIdPattern.test(c.id) && !brolls.some((b) => b.id === c.id)) brolls.push({ id: c.id, start: c.start, dur: c.dur });
   const assetRe = /(?:src|href)="((?:assets|fonts|vendor)\/[^"]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')]+)'?\)/g;
   while ((m = assetRe.exec(html))) assets.push(m[1] || m[2]);
   // Sub-element decomposition: a card like phero keeps its host window for the image zone,
@@ -312,6 +322,12 @@ for (const ch of chapters) {
     const winEnd = Math.max(chip ? chip.start + chip.dur : 0, ...storySegments.map(c => c.start + c.dur), it.start + it.dur);
     const phaseBEnd = winEnd, phaseBStart = it.start + it.dur; // after the card exits
     const phaseBLen = Math.max(0, phaseBEnd - phaseBStart);
+    // NOTE: brCov intentionally stays scoped to the legacy tkobr{n}_* chain only. Items
+    // authored through the current storyboard architecture use sbmedia{n}_* ids instead, and
+    // those are already fully represented in sbCov below (storySegments covers every
+    // sbmedia{n}_* entry, video or designed, via the brolls-population fix above) --
+    // widening brCov to also match sbmedia{n}_* would double-count the same real <video>
+    // entries in both brCov and sbCov, since scheduled = brCov + sbCov sums them.
     const brCov = brolls
       .filter(b => b.id && new RegExp(`^tkobr${n}_\\d+$`).test(b.id))
       .reduce((sum, b) => sum + Math.max(0, Math.min(b.start + b.dur, winEnd) - Math.max(b.start, winStart)), 0);

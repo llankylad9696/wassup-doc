@@ -137,15 +137,15 @@ export const SPECIAL = {
     "label": "companies own the shelf"
   },
   "ch0Src": {
-    "start": 39.89,
+    "start": 27.10,
     "dur": 3.59,
     "badge": "SOURCE",
     "org": "Package labels",
     "det": "Verified"
   },
   "promises": {
-    "start": 43.52,
-    "end": 48.50,
+    "start": 40.15,
+    "end": 45.13,
     "title": "Next: #2, #1.",
     "foot": "",
     "rows": [
