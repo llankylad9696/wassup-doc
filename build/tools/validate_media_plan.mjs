@@ -133,7 +133,7 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
       const nextAnnounce = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1].announce : it.end;
       const rawWindow = Math.max(3, (it.exit ?? nextAnnounce) - it.announce);
       const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
-      const itemPrefix = `item${n}_`;
+      const itemPrefix = `item${String(n).padStart(2, "0")}_`;
       // 2026-07-21 (incident remediation): this used to also require
       // item.productionClass === "sourced-b-roll", a value author_grocery_media_plan.mjs never
       // actually produces (real values are product-proof/context-action/source-document/
