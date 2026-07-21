@@ -114,6 +114,45 @@ export const STEPS = [
         if (census.status !== "ready") return `media_census.json status "${census.status}" is not ready`;
         const notReady = (census.allocations || []).filter(a => a.status !== "ready");
         if (notReady.length) return `${notReady.length} media_census allocation(s) not ready: ${notReady.slice(0, 5).map(a => a.id || a.beatId || "?").join(", ")}`;
+        // STAGE-ORDER ATTESTATION (2026-07-21, Phase 5 hardening): census.*Sha256 already proves
+        // byte-identity with the bound plan/preflight/registry/contracts files (audit_all.mjs's
+        // MEDIA CENSUS gate), which transitively covers media:plan and the individual per-
+        // allocation media:library-review evidence files (each one lands in census.manifestBindings
+        // once verify_library_review.mjs explodes it — confirmed by inspection, not assumed). Two
+        // real gaps survive that hash-identity check because neither is expressed as "still valid
+        // at render time", only as "byte-identical to what census recorded at compile time":
+        // (a) media:preflight is a time-boxed reachability probe (build/media_preflight_pass.json
+        //     expiresAt) — a census compiled just after a fresh preflight, then rendered hours
+        //     later, would carry a now-expired preflight pass forward unnoticed, since sha-equality
+        //     says nothing about the TTL the file itself declares.
+        // (b) media:library-review's AGGREGATE attestation (library_review.json) is never itself
+        //     bound into the census (only its per-item exploded evidence files are) — so if it were
+        //     re-read to author a NEW batch without a fresh owned-library inventory underneath it,
+        //     nothing downstream of verify_library_review.mjs would catch the stale binding. Mirror
+        //     that tool's own check here as an independent second read, same pattern as the "gen"
+        //     step's storyboard-lock re-verification above.
+        {
+          const preflightP = path.resolve(process.cwd(), census.providerPreflight || "");
+          if (fs.existsSync(preflightP)) {
+            try {
+              const preflight = JSON.parse(fs.readFileSync(preflightP, "utf8"));
+              if (preflight.status !== "PASS") return "media:preflight is not PASS";
+              const expires = Date.parse(preflight.expiresAt);
+              if (Number.isFinite(expires) && Date.now() > expires) return `media:preflight expired at ${preflight.expiresAt} — re-run npm run media:preflight before render`;
+            } catch { return "media_preflight_pass.json unreadable"; }
+          }
+        }
+        {
+          const reviewP = R("assets/history/_review/library_review.json");
+          const inventoryP = R("assets/history/_review/library_inventory.json");
+          if (fs.existsSync(reviewP) && fs.existsSync(inventoryP)) {
+            try {
+              const review = JSON.parse(fs.readFileSync(reviewP, "utf8"));
+              const inventory = JSON.parse(fs.readFileSync(inventoryP, "utf8"));
+              if (review.batchHash !== inventory.batchHash) return "media:library-review's library_review.json batchHash does not match the current owned-library inventory — re-run npm run media:library-review";
+            } catch { return "library_review.json / library_inventory.json unreadable"; }
+          }
+        }
         return null;
       }
       const p = R("assets/stock/stock_manifest.json");
