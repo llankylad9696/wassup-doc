@@ -124,7 +124,15 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
       const nextAnnounce = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1].announce : it.end;
       const rawWindow = Math.max(3, (it.exit ?? nextAnnounce) - it.announce);
       const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
-      const allocIds = new Set((plan.items || []).filter(item => item.beatId === beatId && item.productionClass === "sourced-b-roll" && API_TIERS.has(item.tier)).map(item => item.allocationId));
+      // 2026-07-21 (incident remediation): this used to also require
+      // item.productionClass === "sourced-b-roll", a value author_grocery_media_plan.mjs never
+      // actually produces (real values are product-proof/context-action/source-document/
+      // designed-takeover) -- the literal could never match, so this always evaluated to 0
+      // distinct allocations and every beat needing multiple segments failed unconditionally,
+      // making `npm run media:plan` permanently unusable. API_TIERS.has(item.tier) alone already
+      // correctly excludes designed-takeover items (always tier:"designed-scene", never an API
+      // tier), so it was already doing the real filtering work on its own.
+      const allocIds = new Set((plan.items || []).filter(item => item.beatId === beatId && API_TIERS.has(item.tier)).map(item => item.allocationId));
       // generated-last items (item8/item6: AI-generated stills) never have a sourced-b-roll
       // display chain at all -- their whole coverage is the designed/generated still, exempt.
       const hasGeneratedTerminal = (plan.items || []).some(item => item.beatId === beatId && item.outcome === "generated-selected");
