@@ -617,7 +617,16 @@ async function applySelections() {
       catch (error) { if (fs.existsSync(backup)) fs.renameSync(backup,job.dest); throw error; }
       committed.push({dest:job.dest,backup});
     }
-    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
+    // 2026-07-21 (incident remediation): apply used to keep every prior manifest entry whose
+    // name wasn't in *this* batch, so a plan revision that renamed/reclassified beats (e.g.
+    // "hook_1" -> "hook_shot001_stock", or a beat downgraded to designed-takeover) left dead
+    // entries in history_manifest.json forever -- silently, since validate_storyboard.mjs looks
+    // entries up by name and never notices orphans, but audit_all.mjs's PROVENANCE ledger
+    // cross-check walks every entry and can fail on old ones with no matching ledger record.
+    // Prune against the CURRENT plan's full name set (not just this batch) so every apply run
+    // self-cleans instead of accumulating orphans across plan revisions.
+    const currentPlanNames = new Set(plan.items.map(entry => entry.name));
+    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => currentPlanNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
     writeJson(manifestFile,nextManifest);
     for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
     for (const job of prepared) {
