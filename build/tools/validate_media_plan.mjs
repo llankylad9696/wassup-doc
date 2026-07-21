@@ -115,15 +115,25 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
     const ITEMS = dataModule.ITEMS || [];
     const byN = new Map(ITEMS.map(it => [it.n, it]));
     const sorted = [...ITEMS].sort((a, b) => a.announce - b.announce);
-    const itemBeatIds = new Set((plan.items || []).filter(item => /^item\d+_/.test(item.beatId || "")).map(item => item.beatId));
-    for (const beatId of itemBeatIds) {
-      const n = Number((beatId.match(/^item(\d+)_/) || [])[1]);
+    // 2026-07-22 (granularity-mismatch remediation): this used to iterate per-SHOT beatId
+    // (e.g. "item01_shot002") and compare that ONE shot's allocation count against a floor
+    // computed from the WHOLE ITEM's phase-B window (~50-80s) -- comparing item-level need
+    // against shot-level supply. author_grocery_media_plan.mjs gives every shot its own single
+    // allocationId by design (one shot = one primary visual slot), so no individual shot could
+    // ever reach 4 distinct allocations; this made the gate fail on nearly every real API-sourced
+    // shot regardless of actual content sufficiency. The gate's own comment above is explicit
+    // that it measures "each ITEM's...segment chain...cover a large share of THAT ITEM's
+    // phase-B window" -- an item-level aggregate, not a per-shot count. Fixed to aggregate
+    // allocations across every shot sharing an item's number prefix, matching that stated intent.
+    const itemNumbers = new Set([...(plan.items || [])].filter(item => /^item\d+_/.test(item.beatId || "")).map(item => Number(item.beatId.match(/^item(\d+)_/)[1])));
+    for (const n of itemNumbers) {
       const it = byN.get(n);
       if (!it) continue;
       const idx = sorted.findIndex(x => x.n === n);
       const nextAnnounce = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1].announce : it.end;
       const rawWindow = Math.max(3, (it.exit ?? nextAnnounce) - it.announce);
       const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
+      const itemPrefix = `item${n}_`;
       // 2026-07-21 (incident remediation): this used to also require
       // item.productionClass === "sourced-b-roll", a value author_grocery_media_plan.mjs never
       // actually produces (real values are product-proof/context-action/source-document/
@@ -132,15 +142,19 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
       // making `npm run media:plan` permanently unusable. API_TIERS.has(item.tier) alone already
       // correctly excludes designed-takeover items (always tier:"designed-scene", never an API
       // tier), so it was already doing the real filtering work on its own.
-      const allocIds = new Set((plan.items || []).filter(item => item.beatId === beatId && API_TIERS.has(item.tier)).map(item => item.allocationId));
+      const allocIds = new Set((plan.items || []).filter(item => item.beatId?.startsWith(itemPrefix) && API_TIERS.has(item.tier)).map(item => item.allocationId));
       // generated-last and designed-scene items never have a sourced-b-roll display chain at
       // all -- their whole coverage is the designed/generated still, exempt. (2026-07-22: added
       // designed-selected alongside the existing generated-selected exemption -- a designed
       // motion-graphics card is not b-roll by definition and was never going to accumulate
       // distinct sourced allocations; this gate only ever meant to measure real sourced footage.)
-      const hasNonBrollTerminal = (plan.items || []).some(item => item.beatId === beatId && (item.outcome === "generated-selected" || item.outcome === "designed-selected"));
-      if (!hasNonBrollTerminal && allocIds.size < needSegments) {
-        errors.push(`beat ${beatId} has only ${allocIds.size} distinct sourced-b-roll allocation(s) but needs an estimated ${needSegments} to safely clear audit_layout.mjs's ITEM B-ROLL FLOOR gate for its ~${rawWindow.toFixed(1)}s item window -- add ${needSegments - allocIds.size} more distinct allocation(s) for this beat before sourcing`);
+      // Counted per-item now too: a handful of designed/generated shots within an item don't
+      // exempt the whole item, they just don't count toward or against its real b-roll variety.
+      const nonBrollCount = (plan.items || []).filter(item => item.beatId?.startsWith(itemPrefix) && (item.outcome === "generated-selected" || item.outcome === "designed-selected")).length;
+      const shotCount = new Set((plan.items || []).filter(item => item.beatId?.startsWith(itemPrefix)).map(item => item.beatId)).size;
+      const allBrollExempt = shotCount > 0 && nonBrollCount === shotCount;
+      if (!allBrollExempt && allocIds.size < needSegments) {
+        errors.push(`item${n} has only ${allocIds.size} distinct sourced-b-roll allocation(s) across its shots but needs an estimated ${needSegments} to safely clear audit_layout.mjs's ITEM B-ROLL FLOOR gate for its ~${rawWindow.toFixed(1)}s item window -- add ${needSegments - allocIds.size} more distinct allocation(s) somewhere within item${n} before sourcing`);
       }
     }
   }
