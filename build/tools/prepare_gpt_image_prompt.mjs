@@ -18,7 +18,7 @@ if(!Array.isArray(brief.priorMissEvidence)||brief.priorMissEvidence.length<2) th
 const profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
 const agent=process.env.PRODUCTION_AGENT||"unknown";
 const route=value("--route")||(agent==="claude"?"ai33-api":agent==="codex"?"codex-in-house":"");
-if(!profile.routes[route]) throw new Error("Image route is unresolved. Set PRODUCTION_AGENT=claude|codex or pass --route ai33-api|codex-in-house.");
+if(!profile.routes[route]) throw new Error("Image route is unresolved. Set PRODUCTION_AGENT=claude|codex or pass --route ai33-api|pollinations-api|codex-in-house.");
 for(const [index,evidence] of brief.priorMissEvidence.entries()) {
   if(!evidence||typeof evidence!=="object") throw new Error(`priorMissEvidence[${index}] must be an evidence object, not a claim string`);
   if(!evidence.provider||!["searched-zero-candidates","candidates-rejected","designed-scene-rejected"].includes(evidence.outcome)) throw new Error(`priorMissEvidence[${index}] requires provider and an audited outcome`);
@@ -52,4 +52,4 @@ const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${s
 writeJson(out,packet);
 fs.writeFileSync(out.replace(/\.json$/, ".txt"),`${prompt}\n`);
 console.log(`Prompt packet: ${path.relative(ROOT,out)}`);
-console.log(route==="codex-in-house"?"NEXT: Codex invokes the in-house GPT Image 2 generator with this packet, then runs image:register.":"NEXT: run npm run image:generate:ai33 -- --packet <packet path>, then image:register.");
+console.log(route==="codex-in-house"?"NEXT: Codex invokes the in-house GPT Image 2 generator with this packet, then runs image:register.":route==="pollinations-api"?"NEXT: run npm run image:generate:pollinations -- --packet <packet path>, then image:register.":"NEXT: run npm run image:generate:ai33 -- --packet <packet path>, then image:register.");

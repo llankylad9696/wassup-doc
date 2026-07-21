@@ -190,6 +190,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/fetch_history_media.mjs",
   "build/tools/media_library.mjs",
   "build/tools/generate_image_ai33.mjs",
+  "build/tools/generate_image_pollinations.mjs",
   "build/tools/generate_music_ai33.mjs",
   "build/tools/generate_sfx_ai33.mjs",
   "build/tools/prepare_gpt_image_prompt.mjs",

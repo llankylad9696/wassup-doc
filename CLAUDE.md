@@ -43,11 +43,19 @@ generic filler capped near 3%. Applies to every future Grocery Verdict episode:
    `CAPABILITIES_FOR_CLAUDE.md`'s motion-graphics section, not a fallback of last resort.
 4. AI-generated stills remain the existing last-resort route (`image:generate:ai33`, S16) for
    genuine gaps only, after real sourcing rungs are exhausted per the unified media-first contract.
-5. No ad hoc third-party generation APIs (e.g. Pollinations, local LTX video). Claude's generation
-   route stays AI33-only per the unified media-first contract §6. LTX-video is Mac/MLX-only and is
-   not installable on this machine's Windows/Intel+NVIDIA stack; if real AI video generation is
-   wanted later, it must be added as a properly gated provider (contract + credentials + verify_*
-   gate coverage), not called directly from a production stage.
+5. Pollinations is now a real, gated last-resort still-image provider (2026-07-21, user-directed
+   change; supersedes the prior blanket ban) for small generation batches only: when a single
+   episode needs fewer than 10 AI-generated stills total, prefer Pollinations
+   (`build/tools/generate_image_pollinations.mjs`, `POLLINATIONS_API_KEY`) over AI33 for speed. At
+   10 or more generated stills in one episode, use AI33 (`image:generate:ai33`) as before. Either
+   route requires the same `media:generated-register` + separate `media:generated-review` stages —
+   a Pollinations image is never registered/reviewed less rigorously than an AI33 one, and both
+   follow `build/config/generated_image_profile.json`'s prompt/accuracy requirements identically.
+   Local LTX video remains banned: it is Mac/MLX-only and not installable on this machine's
+   Windows/Intel+NVIDIA stack; if real AI video generation is wanted later, it must be added as its
+   own properly gated provider (contract + credentials + verify_* gate coverage), not called
+   directly from a production stage. No OTHER ad hoc third-party generation API may be called
+   without the same treatment (documented here, credentialed, gated, review-covered) first.
 6. When a candidate's title/description keyword-matches the query but the actual media (verified
    by opening the real preview/strip/waveform, never metadata alone) is off-topic — e.g. generic
    industrial-packaging footage surfacing for a bread-packaging query — treat it as a hard
