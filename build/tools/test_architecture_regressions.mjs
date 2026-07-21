@@ -63,10 +63,10 @@ assert(/PLACEHOLDER/.test(sourcingPolicy)&&/validateSearchPasses/.test(planGate)
 assert(/for \(const pass of searchPasses\) for \(const query of pass\.queries\)/.test(history)&&!/queryFamilies\.slice\(0,4\)/.test(history),"provider engine does not execute every required contextual pass/query");
 assert(/validateExhaustionAttestation/.test(reviewGate)&&/validateExhaustionAttestation/.test(censusGate),"documented misses can descend without contextual provider exhaustion attestation");
 
-const generatedPolicy=JSON.parse(read("build/config/generated_image_policy.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
-assert(generatedPolicy.acceptedEngines.includes("codex-imagegen"),"Codex-connected image generation is not an approved engine");
-assert(!generatedPolicy.acceptedEngines.includes("gpt-image-2"),"ambiguous bare/direct OpenAI image API route reappeared");
-assert.equal(generatedPolicy.engineAccess["codex-imagegen"],"codex-connected");assert.equal(generatedPolicy.engineAccess["ai33-gpt-image-2"],"ai33-proxy");
+const generatedPolicy=JSON.parse(read("build/config/generated_image_profile.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
+assert.equal(generatedPolicy.routes["codex-in-house"]?.owner,"codex","Codex-connected image generation is not an approved route");
+assert(!Object.keys(generatedPolicy.routes).some(key=>/^openai/i.test(key))&&!Object.values(generatedPolicy.routes).some(route=>route.provider==="openai"),"ambiguous bare/direct OpenAI image API route reappeared");
+assert.equal(generatedPolicy.routes["ai33-api"]?.owner,"claude-or-codex");assert.equal(generatedPolicy.routes["pollinations-api"]?.owner,"claude-or-codex");
 assert.equal(generatedPolicy.minimumLandscapeWidth,1600);assert.equal(generatedPolicy.minimumLandscapeHeight,900);
 for(const source of [registerGenerated,reviewGenerated,storyboard,censusGate])assert(!/below (?:the )?4K|<3840/.test(source),"retired native-4K generated-image requirement reappeared");
 for(const field of ["clearSubject","artifactFree","textReadable","usableAt1080p"])assert(reviewGenerated.includes(field)||JSON.stringify(generatedPolicy).includes(field),`generated visual review lost ${field}`);

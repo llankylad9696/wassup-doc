@@ -151,10 +151,11 @@ for (const [index, scene] of (doc.scenes || []).entries()) {
     }
     validateTreatment(label, media);
     if (media.sourceType === "ai-reconstruction") {
-      if (scene.aiDisclosure !== "Recreated with AI") errors.push(`${label}: generated reconstruction must declare exact Recreated with AI disclosure`);
+      if (generatedImageProfile.disclosure?.required && scene.aiDisclosure !== "Recreated with AI") errors.push(`${label}: generated reconstruction must declare exact Recreated with AI disclosure`);
       if (media.modelFamily !== "gpt-image-2") errors.push(`${label}: generated reconstruction must declare modelFamily gpt-image-2`);
-      if (!['gpt-image-2-codex', 'ai33'].includes(media.provider)) errors.push(`${label}: generated reconstruction provider is not an approved GPT Image 2 route`);
-      if (!['codex-in-house', 'ai33-api'].includes(media.generationRoute)) errors.push(`${label}: generated reconstruction generationRoute is invalid`);
+      const approvedProviders = Object.values(generatedImageProfile.routes || {}).map(route => route.provider);
+      if (!approvedProviders.includes(media.provider)) errors.push(`${label}: generated reconstruction provider is not an approved GPT Image 2 route`);
+      if (!generatedImageProfile.routes?.[media.generationRoute]) errors.push(`${label}: generated reconstruction generationRoute is invalid`);
       if (!exists(media.promptPacket)) errors.push(`${label}: generated reconstruction promptPacket is missing`);
       const registered = generatedManifest.assets.find(asset =>
         asset.episode === doc.episode &&
@@ -172,7 +173,7 @@ for (const [index, scene] of (doc.scenes || []).entries()) {
           const minimumLongEdge = Number(generatedImageProfile.target?.minimumLongEdge || 1600);
           if (!["png", "jpeg", "webp"].includes(metadata.format) || Math.max(metadata.width || 0, metadata.height || 0) < minimumLongEdge || Math.abs((metadata.width || 0) / (metadata.height || 1) - 16 / 9) > 0.03) errors.push(`${label}: generated reconstruction is not a valid high-quality 16:9 raster at the configured visibility floor`);
         } catch (error) { errors.push(`${label}: generated reconstruction cannot be decoded (${error.message})`); }
-        if (registered.disclosure !== "Recreated with AI" || registered.disclosureDuration !== "entire beat") errors.push(`${label}: generated-image manifest lacks exact full-beat disclosure`);
+        if (generatedImageProfile.disclosure?.required && (registered.disclosure !== "Recreated with AI" || registered.disclosureDuration !== "entire beat")) errors.push(`${label}: generated-image manifest lacks exact full-beat disclosure`);
         if (registered.status !== "approved" || !registered.producerRunId || !registered.reviewerRunId || registered.producerRunId === registered.reviewerRunId) errors.push(`${label}: generated reconstruction lacks the separate registration/review stage attestation`);
         const generatedScores=registered.relevance?.scorecard;
         for (const [dimension,floor] of [["semantic",8],["audienceFit",7],["editability",7],["quality",7]]) { const score=Number(generatedScores?.[dimension]); if (!Number.isFinite(score) || score < floor || score > 10) errors.push(`${label}: generated reconstruction ${dimension} must be ${floor}-10`); }

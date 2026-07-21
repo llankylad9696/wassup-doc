@@ -282,7 +282,7 @@ function validateBeats(doc, stage) {
   // die(): it's a nudge to double-check, not a gate that can be wrong and still block a render.
   {
     const libFiles = [];
-    for (const dir of ["assets/stock", "assets/cutouts", "assets/illus"]) {
+    for (const dir of ["assets/stock", "assets/cutouts", "assets/generated"]) {
       const p = path.join(ROOT, dir);
       if (fs.existsSync(p)) for (const f of fs.readdirSync(p)) if (fs.statSync(path.join(p, f)).isFile()) libFiles.push(f);
     }
@@ -672,7 +672,7 @@ function validateBeats(doc, stage) {
     // ASSET PROVENANCE AT LOCK (2026-07-14 Codex-incident remediation — kills the materializer
     // class structurally). Every media.file (and extraFiles[]) must trace to exactly one of:
     //   (a) a fetch-manifest entry (stock/openmedia/archive/logos) — cross-checked to exist;
-    //   (b) assets/cutouts/ | assets/illus/ (rgba-verified persistent library);
+    //   (b) assets/cutouts/ (rgba-verified persistent library);
     //   (c) build/approved_designed_assets.json — a USER-ONLY allowlist ({approvedBy:"user"});
     //       the file is in the gate-integrity manifest, so an agent appending to it trips the
     //       integrity gate;
@@ -697,34 +697,6 @@ function validateBeats(doc, stage) {
           return Array.isArray(rows) && rows.some(m => path.basename(String(m.file || m.name || "")) === base);
         } catch { return false; }
       };
-      const aiManifestPath = path.join(ROOT, "assets", "illus", "ai_manifest.json");
-      let aiManifest = [];
-      if (fs.existsSync(aiManifestPath)) {
-        try { aiManifest = JSON.parse(fs.readFileSync(aiManifestPath, "utf8")).assets || []; }
-        catch { errs.push("assets/illus/ai_manifest.json is unreadable"); }
-      }
-      const checkAiFullFrame = (f, label) => {
-        const entry = aiManifest.find(a => path.basename(String(a.file || "")) === path.basename(f));
-        if (!entry) {
-          errs.push(`${label}: AI full-frame "${f}" has no assets/illus/ai_manifest.json entry with prompt, verifiedContent, scorecard, dimensions, and hash.`);
-          return;
-        }
-        if (entry.status !== "approved") errs.push(`${label}: AI full-frame "${f}" is ${entry.status || "unapproved"} in ai_manifest.json — unresolved candidates cannot lock.`);
-        if (String(entry.prompt || "").trim().length < 80) errs.push(`${label}: AI full-frame "${f}" needs the exact substantive generation prompt in its manifest.`);
-        if (!hasSubstance(entry.verifiedContent)) errs.push(`${label}: AI full-frame "${f}" needs substantive verifiedContent describing what is actually visible.`);
-        const sc = entry.relevance?.scorecard;
-        if (!sc || typeof sc !== "object") errs.push(`${label}: AI full-frame "${f}" has no multidimensional scorecard.`);
-        else {
-          for (const [dim, floor] of [["semantic",8],["audienceFit",7],["editability",7],["quality",7]])
-            if (!(sc[dim] >= floor)) errs.push(`${label}: AI full-frame "${f}" scorecard.${dim}=${sc[dim] ?? "missing"} below ${floor}/10.`);
-          const total = (["semantic","tone","audienceFit","editability","quality"].reduce((sum, dim) => sum + Number(sc[dim] || 0) * ({semantic:.30,tone:.10,audienceFit:.10,editability:.15,quality:.15}[dim]) * 10, 0) / .8);
-          if (!(total >= 75)) errs.push(`${label}: AI full-frame "${f}" weighted scorecard total ${total.toFixed(1)} < 75/100.`);
-        }
-        if (!/^gpt-image-2/i.test(String(entry.engine || entry.model || "")) || String(entry.quality || "").toLowerCase() !== "high") errs.push(`${label}: AI full-frame "${f}" must use GPT Image 2 at high quality.`);
-        const w=Number(entry.width||0),h=Number(entry.height||0),landscape=w>=h;if((landscape&&(w<1600||h<900))||(!landscape&&(w<900||h<1600)))errs.push(`${label}: AI full-frame "${f}" manifest dimensions ${w||"?"}x${h||"?"} below the clear production visibility floor.`);
-        const actualHash = crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex");
-        if (!entry.fileSha256 || entry.fileSha256 !== actualHash) errs.push(`${label}: AI full-frame "${f}" fileSha256 does not match ai_manifest.json — regenerate/review and update the evidence.`);
-      };
       const checkFileProvenance = (media, label) => {
         if (!media?.file) return;
         const f = String(media.file).replace(/\\/g, "/");
@@ -743,8 +715,12 @@ function validateBeats(doc, stage) {
           if (!manifestHas(["assets", "library", "library_manifest.json"], f)) errs.push(`${label}: media.file "${f}" has no independently reviewed owned-library manifest entry`);
           return;
         }
-        if (media.source === "ai-gen" || /^assets\/(ai|nano|illus)\//i.test(f)) {
-          if (/^assets\/illus\//i.test(f)) checkAiFullFrame(f, label);
+        // assets/illus/ (full-frame illustrative b-roll, gen.mjs GATE 2N) is deliberately excluded
+        // from the ai-gen bypass below: its old assets/illus/ai_manifest.json approval registry
+        // was never actually built out (dead end-to-end), so until it gets a real registration
+        // flow, such files must clear the category (c) user-only allowlist like any other
+        // undocumented designed asset -- no silent bypass via media.source alone.
+        if (!/^assets\/illus\//i.test(f) && (media.source === "ai-gen" || /^assets\/(ai|nano)\//i.test(f))) {
           return;
         }
         if (/^assets\/cutouts\//i.test(f)) return; // category (b): verified persistent library

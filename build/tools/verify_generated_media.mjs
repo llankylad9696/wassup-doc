@@ -7,7 +7,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const index=args.indexOf(flag);return index>=0?args[index+1]:"";};
-const PLAN=path.resolve(ROOT,value("--plan")||"build/media_plan.json"),MANIFEST=path.join(ROOT,"assets","illus","ai_manifest.json"),POLICY=path.join(ROOT,"build","config","generated_image_policy.json"),OUT=path.join(ROOT,"assets","illus","_review","generated_review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
+const PLAN=path.resolve(ROOT,value("--plan")||"build/media_plan.json"),MANIFEST=path.join(ROOT,"assets","generated","generated_image_manifest.json"),POLICY=path.join(ROOT,"build","config","generated_image_profile.json"),OUT=path.join(ROOT,"assets","generated","_review","generated_review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
 const read=file=>JSON.parse(fs.readFileSync(file,"utf8")),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),sub=(input,length)=>typeof input==="string"&&input.trim().length>=length;
 
 verifyGateIntegrity("verify_generated_media.mjs");

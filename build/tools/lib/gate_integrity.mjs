@@ -126,7 +126,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/media_library_roots.json",
   "build/config/storyboard_intelligence.json",
   "build/config/provider_registry.json",
-  "build/config/generated_image_policy.json",
+  "build/config/generated_image_profile.json",
   "build/config/documentary_sourcing_policy.json",
   "build/config/provider_docs_audit.json",
   "build/config/provider_contracts.json",

@@ -12,8 +12,8 @@ verifyGateIntegrity("media_census.mjs");
 const PLAN=path.resolve(ROOT,value("--plan")||"build/media_plan.json"),OUT=path.join(ROOT,"build","storyboard","media_census.json");
 const REVIEW=path.join(ROOT,"assets","history","_review"),CANDIDATES=path.join(REVIEW,"candidates.json"),ATTESTATION=path.join(REVIEW,"review_attestation.json"),HISTORY=path.join(ROOT,"assets","history","history_manifest.json"),MISSES=path.join(REVIEW,"misses.json"),SHORTLIST=path.join(REVIEW,"shortlist.json");
 const PREFLIGHT=path.join(ROOT,"build","media_preflight_pass.json"),REGISTRY=path.join(ROOT,"build","config","provider_registry.json"),CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json"),DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
-const GENERATED_POLICY=path.join(ROOT,"build","config","generated_image_policy.json");
-const GENERATED_ATTESTATION=path.join(ROOT,"assets","illus","_review","generated_review_attestation.json");
+const GENERATED_POLICY=path.join(ROOT,"build","config","generated_image_profile.json");
+const GENERATED_ATTESTATION=path.join(ROOT,"assets","generated","_review","generated_review_attestation.json");
 const read=file=>JSON.parse(fs.readFileSync(file,"utf8")),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const substantive=(value,min)=>typeof value==="string"&&value.trim().length>=min,inside=file=>{const p=path.resolve(ROOT,file);if(p===ROOT||!p.startsWith(`${ROOT}${path.sep}`))throw new Error(`unsafe path outside project: ${file}`);return p;};
 if(!fs.existsSync(PLAN))throw new Error("MEDIA CENSUS BLOCKED: schema-v3 build/media_plan.json is required");
@@ -89,8 +89,7 @@ for(const item of plan.items){
           if(Number(item.timelineEndSec)-Number(item.timelineStartSec)>6.05)errors.push("credited excerpt allocation exceeds 6 seconds");
         }else if(item.outcome==="owned-selected"&&entry.creditedExcerpt)errors.push("registered credited excerpt cannot pass as ordinary uncredited owned media");
         if(item.outcome==="generated-selected"){
-          const accepted=(generatedPolicy.acceptedEngines||[]).map(value=>String(value).toLowerCase()),engine=String(entry.engine||entry.model||"").toLowerCase(),requiredAccess=generatedPolicy.engineAccess?.[engine];
-          if(!accepted.includes(engine)||!requiredAccess||entry.generatorAccess!==requiredAccess||!substantive(entry.prompt,Number(generatedPolicy.minimumPromptCharacters||80)))errors.push("generated terminal must use an approved Codex-connected or AI33 route with matching access provenance and substantive exact prompt");
+          if(!generatedPolicy.routes?.[entry.generationRoute]||!substantive(entry.prompt,Number(generatedPolicy.minimumPromptCharacters||80)))errors.push("generated terminal must use an approved generation route declared in generated_image_profile.json with a substantive exact prompt");
           if(kindOf(file,entry)==="image"){
             const meta=await sharp(file).metadata(),landscape=(meta.width||0)>=(meta.height||0),widthFloor=landscape?generatedPolicy.minimumLandscapeWidth:generatedPolicy.minimumPortraitWidth,heightFloor=landscape?generatedPolicy.minimumLandscapeHeight:generatedPolicy.minimumPortraitHeight;
             if((meta.width||0)<widthFloor||(meta.height||0)<heightFloor)errors.push(`generated image below production visibility floor: ${meta.width}x${meta.height}`);

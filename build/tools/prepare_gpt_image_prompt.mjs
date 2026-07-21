@@ -45,7 +45,7 @@ const prompt=[
   brief.weatherOrLighting?`Weather and lighting: ${brief.weatherOrLighting}.`:"",
   realism.join(". "),
   negatives.concat(brief.prohibitedElements||[]).join(". "),
-  "Compose full-frame 16:9 at high quality for a 1920x1080 production master. Leave the bottom-right safe area visually calm for a separate Recreated with AI disclosure overlay."
+  "Compose full-frame 16:9 at high quality for a 1920x1080 production master."
 ].filter(Boolean).join(" ");
 const packet={schemaVersion:1,modelFamily:profile.modelFamily,generationRoute:route,routeProvider:profile.routes[route].provider,quality:profile.quality,target:profile.target,episode:brief.episode,beatId:brief.beatId,intendedUse:brief.intendedUse,sourceType:"ai-reconstruction",historicalConstraints:brief.factualConstraints,sourceNotes:brief.sourceNotes,priorMissEvidence:brief.priorMissEvidence,prompt,disclosure:profile.disclosure,preparedAt:timestamp(),preparedBy:agent,status:"ready-for-generation"};
 const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${safeName(brief.beatId)}.json`);

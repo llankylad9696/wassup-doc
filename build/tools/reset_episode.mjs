@@ -24,7 +24,7 @@ if(!DRY){
   fs.rmSync(authFile,{force:true});
 }
 const finalFile=path.join(ROOT,"videos",EP,`${EP}_FINAL.mp4`),removed=[],epKey=EP.toLowerCase();
-const manifestRelatives=["assets/stock/stock_manifest.json","assets/archive/archive_manifest.json","assets/history/history_manifest.json","assets/library/library_manifest.json","assets/openmedia/openmedia_manifest.json","assets/sfx/sfx_manifest.json","assets/illus/ai_manifest.json"];
+const manifestRelatives=["assets/stock/stock_manifest.json","assets/archive/archive_manifest.json","assets/history/history_manifest.json","assets/library/library_manifest.json","assets/openmedia/openmedia_manifest.json","assets/sfx/sfx_manifest.json","assets/generated/generated_image_manifest.json"];
 for(const relative of manifestRelatives){const file=path.join(ROOT,relative);if(!fs.existsSync(file))continue;let doc;try{doc=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){throw new Error(`reset preflight: unreadable manifest ${relative}: ${error.message}`);}if(!Array.isArray(doc)&&!Array.isArray(doc.assets))throw new Error(`reset preflight: unsupported manifest shape ${relative}`);}
 const inside=target=>{const value=path.resolve(target);if(value===path.resolve(ROOT)||!value.startsWith(`${path.resolve(ROOT)}${path.sep}`))throw new Error(`unsafe reset target: ${target}`);return value;};
 const rm=(target,reason)=>{const value=inside(target);if(!fs.existsSync(value))return;if(!PURGE_FINAL&&path.resolve(value)===path.resolve(finalFile))throw new Error("reset attempted to remove the protected accepted final");const stat=fs.statSync(value);removed.push({path:path.relative(ROOT,value),reason,bytes:stat.isFile()?stat.size:0});if(!DRY)fs.rmSync(value,{recursive:true,force:true});};
@@ -58,11 +58,11 @@ if(fs.existsSync(epDir))for(const entry of fs.readdirSync(epDir,{withFileTypes:t
 }
 
 // Review staging is per-current-episode and never survives reset.
-for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/illus"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name))rm(path.join(dir,entry.name),"episode candidate/review staging");}
+for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/generated"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name))rm(path.join(dir,entry.name),"episode candidate/review staging");}
 rm(path.join(ROOT,"assets","nano"),"episode candidate/review staging");
 
 // Remove all episode-fetched/generated media, including selected API outputs.
-const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/illus","assets/cutouts","assets/sfx","assets/bgm"];
+const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/generated","assets/cutouts","assets/sfx","assets/bgm"];
 const deletedMediaNames=new Set();
 for(const relative of mediaRoots){
   const dir=path.join(ROOT,relative);

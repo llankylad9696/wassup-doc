@@ -50,7 +50,7 @@ if (!chaptersDir) { console.error("usage: audit_layout.mjs <chaptersDir>"); proc
 const ROOT = process.cwd();
 const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const FFPROBE_PATH = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
-const generatedPolicyFile=path.join(ROOT,"build","config","generated_image_policy.json"),generatedManifestFile=path.join(ROOT,"assets","illus","ai_manifest.json");
+const generatedPolicyFile=path.join(ROOT,"build","config","generated_image_profile.json"),generatedManifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
 const generatedPolicy=fs.existsSync(generatedPolicyFile)?JSON.parse(fs.readFileSync(generatedPolicyFile,"utf8")):null;
 const generatedFiles=new Set(fs.existsSync(generatedManifestFile)?(JSON.parse(fs.readFileSync(generatedManifestFile,"utf8")).assets||[]).map(row=>path.resolve(ROOT,row.file||"")):[]);
 

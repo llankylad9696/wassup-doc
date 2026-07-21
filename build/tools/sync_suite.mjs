@@ -37,10 +37,13 @@ export const SHARED = [
   "build/tools/slice_source.mjs", "build/tools/storyboard_advisor.mjs",
   "build/tools/lib/invocation_log.mjs", "build/tools/fetch_history_media.mjs",
   "build/tools/lib/http.mjs", "build/tools/media_library.mjs",
-  "build/tools/lib/sourcing_policy.mjs", "build/tools/lib/provider_clients.mjs", "build/config/generated_image_policy.json", "build/config/documentary_sourcing_policy.json",
+  "build/tools/lib/sourcing_policy.mjs", "build/tools/lib/provider_clients.mjs", "build/config/documentary_sourcing_policy.json",
+  // generated_image_policy.json / register_generated_media.mjs / verify_generated_media.mjs removed
+  // from SHARED 2026-07-21: Wassup Doc's real-brand-depiction generation policy
+  // (generated_image_profile.json) has genuinely diverged from TQP hyper's historical-documentary
+  // anti-hallucination disclosure rules -- these are channel-specific now, not shared canon.
   "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs",
   "build/tools/verify_library_review.mjs", "build/tools/verify_media_review.mjs",
-  "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs",
   "build/tools/media_census.mjs", "build/tools/storyboard_cycle.mjs",
   "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs",
   "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs",

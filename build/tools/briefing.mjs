@@ -89,7 +89,7 @@ H("ASSET LIBRARIES (reuse FIRST — never re-fetch what we own)");
 for (const [dir, label] of [
   ["assets/history", "unified API selections/review evidence"], ["assets/library", "reviewed user-owned reusable media"], ["assets/cutouts", "verified rgba cutouts"],
   ["assets/cutouts/logos", "brand logos"], ["assets/nano", "episode AI cutouts"],
-  ["assets/illus", "AI illustrative full-frame plates (tier 5b)"], ["assets/openmedia", "open-license web media (tier 4b)"],
+  ["assets/generated", "AI-generated images, last-resort tier (generated_image_profile.json)"], ["assets/openmedia", "open-license web media (tier 4b)"],
   ["assets/bgm", "BGM tracks"], ["assets/sfx", "SFX"], ["assets/fonts", "fonts"], ["fonts", "fonts (root)"],
 ]) {
   const items = list(dir, [".mp4", ".jpg", ".png", ".mp3", ".wav", ".ttf", ".woff2"]);
