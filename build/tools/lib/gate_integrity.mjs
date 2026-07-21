@@ -97,6 +97,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/audit_prose.mjs",
   "build/tools/audit_semantic_frames.mjs",
   "build/tools/audit_gate_security.mjs",
+  "build/tools/audit_render_signature.mjs",
   "build/tools/guard_snap.mjs",
   "build/tools/verify_transcript_sync.mjs",
   "build/tools/lib/transcript_cue.mjs",

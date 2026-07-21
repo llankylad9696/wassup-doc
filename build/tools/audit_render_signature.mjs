@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Render-signature audit — Phase 4 (2026-07-21, TwelveLabs competitor-parity gate). Measures
+// what audit_layout.mjs's per-clip static-hold cap cannot see: episode-wide cut rhythm
+// (median shot length, cut frequency, cold-open pacing) and transition-accent firing volume,
+// against the real, TwelveLabs-measured competitor ceilings in production/BRAND_SYSTEM.md's
+// "Competitor-derived contract" and this session's fixed accent-budget redesign in gen.mjs
+// (see build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md for the source numbers). These are
+// ceilings, not floors or targets — they check that generated output does not exceed what the
+// 5 reference channels were measured doing, never that it hits some ideal number.
+// Usage: node build/tools/audit_render_signature.mjs videos/EPxxx/chapters
+import fs from "node:fs";
+import path from "node:path";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("audit_render_signature.mjs");
+
+const args = process.argv.slice(2);
+const chaptersDir = args.find((a) => !a.startsWith("--"));
+if (!chaptersDir) { console.error("usage: audit_render_signature.mjs <chaptersDir>"); process.exit(2); }
+const ROOT = process.cwd();
+
+// Competitor-derived ceilings (production/BRAND_SYSTEM.md "Competitor-derived contract",
+// 2026-07-20 TwelveLabs Pegasus analysis of 5 reference channels). Ceilings, not floors/targets.
+const CUT_PACING = {
+  bodyMedianMaxSec: 4.2,   // measured range 1.8-4.2s; the upper bound is the ceiling to enforce
+  coldOpenFloorSec: 1.2,   // fastest observed reference cold-open median; nothing may cut faster
+  staticHoldMaxSec: 8.7,   // "no held static shot exceeds ~8.7s anywhere in any reference video"
+};
+// Fixed per-episode transition-accent budget (gen.mjs, 2026-07-21 redesign): 2 chapter-stinger-
+// class firings (radial blur + light leak, each capped at 1) + 4 item-class firings (glitch +
+// whip pan via ACCENT_ITEM_PICKS, capped at 2 each) = 6 total, regardless of episode length —
+// matches BRAND_SYSTEM.md's qualitative "a handful of times per episode total" ceiling without
+// claiming a false numeric precision the capped-at-10 TwelveLabs search-hit counts can't support.
+const ACCENT_BUDGET = { radialblur: 1, lightleak: 1, glitch: 2, whippan: 2, total: 6 };
+
+let ok = true;
+const fail = (msg) => { ok = false; console.error(`✘ RENDER SIGNATURE FAIL: ${msg}`); };
+
+// ---- 1. Cut pacing / cold-open pacing, from the locked, compiled scene graph — the same
+// authoritative per-beat timing storyboard.mjs/validate_storyboard.mjs already trust. Not
+// re-derived from rendered HTML, which has no reliable declarative per-shot boundary of its own.
+const compiledPath = path.join(ROOT, "build", "storyboard_compiled.json");
+if (!fs.existsSync(compiledPath)) {
+  fail(`build/storyboard_compiled.json is missing — cannot measure cut pacing without the compiled scene graph`);
+} else {
+  const compiled = JSON.parse(fs.readFileSync(compiledPath, "utf8"));
+  const rows = Array.isArray(compiled.mediaRows) ? compiled.mediaRows : [];
+  if (!rows.length) {
+    fail(`build/storyboard_compiled.json has no mediaRows — cannot measure cut pacing`);
+  } else {
+    const durOf = (r) => r.timelineEndSec - r.timelineStartSec;
+    const coldOpen = rows.filter((r) => /^hook/i.test(r.beatId || ""));
+    const body = rows.filter((r) => !/^hook/i.test(r.beatId || ""));
+    const median = (arr) => {
+      const s = arr.slice().sort((a, b) => a - b), n = s.length;
+      return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+    };
+    const bodyMedian = median(body.map(durOf));
+    if (bodyMedian != null && bodyMedian > CUT_PACING.bodyMedianMaxSec) {
+      fail(`body-section median shot length ${bodyMedian.toFixed(2)}s exceeds the competitor ceiling ${CUT_PACING.bodyMedianMaxSec}s (production/BRAND_SYSTEM.md cut pacing) — the episode holds shots noticeably longer than any of the 5 reference channels`);
+    }
+    const coldOpenMedian = median(coldOpen.map(durOf));
+    if (coldOpenMedian != null && coldOpenMedian < CUT_PACING.coldOpenFloorSec) {
+      fail(`cold-open median shot length ${coldOpenMedian.toFixed(2)}s is faster than the fastest observed reference cold open (${CUT_PACING.coldOpenFloorSec}s) — cuts are firing faster than any measured competitor, likely a pacing/authoring bug rather than a deliberate choice`);
+    }
+    for (const r of rows) {
+      const d = durOf(r);
+      if (d > CUT_PACING.staticHoldMaxSec) {
+        fail(`beat "${r.beatId}" (${r.file || "designed"}) holds for ${d.toFixed(2)}s, exceeding the ${CUT_PACING.staticHoldMaxSec}s ceiling observed across all 5 reference channels combined`);
+      }
+    }
+    console.log(`  cut pacing: body median ${bodyMedian?.toFixed(2) ?? "n/a"}s (ceiling ${CUT_PACING.bodyMedianMaxSec}s), cold-open median ${coldOpenMedian?.toFixed(2) ?? "n/a"}s (floor ${CUT_PACING.coldOpenFloorSec}s), longest hold ${Math.max(...rows.map(durOf)).toFixed(2)}s (ceiling ${CUT_PACING.staticHoldMaxSec}s)`);
+  }
+}
+
+// ---- 2. Transition-accent firing volume, from the actual rendered chapter markup. Accents are
+// imperative GSAP timeline pushes in gen.mjs, not declarative .clip elements, so they never
+// appear in build/render_plan.json's data-start/data-duration element scan — this is the one
+// place in the suite where scanning generated HTML directly is the correct source, not a
+// fallback.
+if (fs.existsSync(chaptersDir)) {
+  const counts = { radialblur: 0, lightleak: 0, glitch: 0, whippan: 0 };
+  for (const ch of fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")))) {
+    const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
+    counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
+    counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;
+    // glitch fires 6 tweens per call; only the first step is uniquely {opacity:0,x:0,duration:0.001}
+    counts.glitch += (html.match(/tl\.to\('#accent-glitch',\{opacity:0,x:0,duration:0\.001\}/g) || []).length;
+    counts.whippan += (html.match(/tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/g) || []).length;
+  }
+  const total = counts.radialblur + counts.lightleak + counts.glitch + counts.whippan;
+  for (const [kind, cap] of Object.entries(ACCENT_BUDGET)) {
+    if (kind === "total") continue;
+    if (counts[kind] > cap) fail(`${kind} transition accent fired ${counts[kind]} times across the episode, exceeding the fixed per-episode budget of ${cap} (gen.mjs's ACCENT_ITEM_PICKS / chapter-stinger design)`);
+  }
+  if (total > ACCENT_BUDGET.total) {
+    fail(`${total} total transition-accent firings across the episode exceeds the fixed budget of ${ACCENT_BUDGET.total} — production/BRAND_SYSTEM.md's "a handful of times per episode total, never a default/constant cut idiom"`);
+  }
+  console.log(`  transition accents: radial-blur ${counts.radialblur}/${ACCENT_BUDGET.radialblur}, light-leak ${counts.lightleak}/${ACCENT_BUDGET.lightleak}, glitch ${counts.glitch}/${ACCENT_BUDGET.glitch}, whip-pan ${counts.whippan}/${ACCENT_BUDGET.whippan}, total ${total}/${ACCENT_BUDGET.total}`);
+} else {
+  fail(`chaptersDir "${chaptersDir}" does not exist — cannot count rendered transition-accent firings`);
+}
+
+console.log(ok ? "\n✔ RENDER SIGNATURE PASS" : "\n✘ RENDER SIGNATURE FAILURES — see above");
+process.exit(ok ? 0 : 1);
