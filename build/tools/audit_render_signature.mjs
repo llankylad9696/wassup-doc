@@ -62,13 +62,27 @@ if (!fs.existsSync(compiledPath)) {
     if (coldOpenMedian != null && coldOpenMedian < CUT_PACING.coldOpenFloorSec) {
       fail(`cold-open median shot length ${coldOpenMedian.toFixed(2)}s is faster than the fastest observed reference cold open (${CUT_PACING.coldOpenFloorSec}s) — cuts are firing faster than any measured competitor, likely a pacing/authoring bug rather than a deliberate choice`);
     }
-    for (const r of rows) {
+    // "no held STATIC shot" — a playing video clip is not static regardless of its allocation
+    // window, so this ceiling only applies to image/designed rows. It also intentionally checks
+    // the PRE-split compiled-storyboard window, not the post-render element list: gen.mjs's
+    // emitStillShowcase already auto-splits any image/designed hold above BROLL_HOLD_MAX(7.5s)/
+    // DESIGNED_HOLD_MAX(12s) into sequenced sub-cards on the same source asset (no re-sourcing
+    // needed), so a long allocation here is a signal that the split path is doing real work, not
+    // necessarily a defect on its own — but it's still worth surfacing so authors know which
+    // beats depend on it, and it stays a hard FAIL because BROLL_HOLD_MAX/DESIGNED_HOLD_MAX were
+    // never derived from this specific 8.7s competitor number and shouldn't be assumed to satisfy
+    // it without a real post-render check (audit_layout.mjs's GATE 2O/2S already verify the
+    // rendered chapter HTML directly for the segment-level cap; this is a second, independent
+    // pre-render signal at the authoring layer, same defense-in-depth pattern as the rest of the
+    // suite).
+    for (const r of rows.filter((row) => row.mediaType !== "video")) {
       const d = durOf(r);
       if (d > CUT_PACING.staticHoldMaxSec) {
-        fail(`beat "${r.beatId}" (${r.file || "designed"}) holds for ${d.toFixed(2)}s, exceeding the ${CUT_PACING.staticHoldMaxSec}s ceiling observed across all 5 reference channels combined`);
+        fail(`beat "${r.beatId}" (${r.file || "designed"}, ${r.mediaType}) holds for ${d.toFixed(2)}s, exceeding the ${CUT_PACING.staticHoldMaxSec}s static-hold ceiling observed across all 5 reference channels combined — confirm gen.mjs's auto-split (emitStillShowcase) actually applies to this beat post-render`);
       }
     }
-    console.log(`  cut pacing: body median ${bodyMedian?.toFixed(2) ?? "n/a"}s (ceiling ${CUT_PACING.bodyMedianMaxSec}s), cold-open median ${coldOpenMedian?.toFixed(2) ?? "n/a"}s (floor ${CUT_PACING.coldOpenFloorSec}s), longest hold ${Math.max(...rows.map(durOf)).toFixed(2)}s (ceiling ${CUT_PACING.staticHoldMaxSec}s)`);
+    const staticDurs = rows.filter((row) => row.mediaType !== "video").map(durOf);
+    console.log(`  cut pacing: body median ${bodyMedian?.toFixed(2) ?? "n/a"}s (ceiling ${CUT_PACING.bodyMedianMaxSec}s), cold-open median ${coldOpenMedian?.toFixed(2) ?? "n/a"}s (floor ${CUT_PACING.coldOpenFloorSec}s), longest static hold ${staticDurs.length ? Math.max(...staticDurs).toFixed(2) : "n/a"}s (ceiling ${CUT_PACING.staticHoldMaxSec}s)`);
   }
 }
 
