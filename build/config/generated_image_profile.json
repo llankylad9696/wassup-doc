@@ -8,32 +8,25 @@
   "routeSelection": "The agent that owns storyboard fulfillment writes the prompt. Codex normally uses codex-in-house; Claude normally uses ai33-api. Either may use ai33-api when that is the declared run route.",
   "quality": "high",
   "target": {"aspectRatio":"16:9","width":1920,"height":1080,"minimumLongEdge":1600},
-  "style": "photoreal non-evidentiary grocery context or clearly designed explanatory illustration",
+  "style": "photoreal branded-product shot, matching this channel's real-recognizable-brand house style, or clearly designed explanatory illustration",
+  "policyNote": "2026-07-21 (user-directed policy change, EP001): for beats where real per-shot stock/archival coverage of a specific named product is confirmed exhausted (all real sourcing rungs tried and failed), this channel's standing brand-realism rule (root CLAUDE.md 'NanoBanana' branding rule -- use real, audience-recognizable brand/product labels, no generic placeholders) now also applies to this automated last-resort AI-generation route, not only the manual prompt-handoff workflow. Generated product-proof images may depict a real, named brand's recognizable packaging/label design and are not required to carry a visible 'Recreated with AI' disclosure. This is a deliberate, informed reversal of this file's prior anti-hallucination default, made explicitly by the user after being shown the prior policy and its misinformation/false-endorsement rationale. The factual-accuracy safeguard below (requiredFactualAccuracy) stays in force precisely because disclosure no longer does: any ingredient/label text made visible must still be actually true and already established by this episode's cited research, never invented.",
+  "requiredFactualAccuracy": "Any visible ingredient, nutrition, or label text in a generated image must match a fact already sourced and cited elsewhere in this episode's script/research (SCRIPT_RESEARCH_CONTRACT.md) -- never invent a number, ingredient, or claim to fill a label. If the exact real label text isn't already a cited fact, keep that text non-legible/stylized rather than fabricate it.",
   "disclosure": {
-    "required": true,
-    "text": "Recreated with AI",
-    "placement": "bottom-right safe area",
-    "minimumRenderedFontPxAt1080p": 18,
-    "maximumRenderedFontPxAt1080p": 24,
-    "contrastRatioMin": 4.5,
-    "background": "subtle dark translucent pill or local shadow",
-    "duration": "entire generated reconstruction beat"
+    "required": false,
+    "note": "Disclosure requirement lifted 2026-07-21 per explicit user decision -- see policyNote above."
   },
   "promptRequirements": [
-    "State the exact explanatory purpose and make clear that the image is contextual, not evidence of a named product claim.",
-    "Never generate a real brand package, nutrition label, ingredient panel, certification mark, recall notice, lawsuit document, laboratory result, or readable source text.",
-    "Use generic category objects only when exact sourced media is unavailable and the beat does not require product identity.",
+    "Depict the real, named brand's recognizable packaging/label design (logo, color scheme, typography) the same way this channel's real sourced product shots do -- this is a real branded-product shot, not a generic-category stand-in.",
+    "Any legible ingredient/nutrition/label text must match requiredFactualAccuracy above; keep unsupported text stylized/non-legible rather than inventing it.",
     "Use candid documentary photography language: plausible lens, exposure, depth of field, framing, natural posture, asymmetry, and imperfect lived-in detail.",
     "Request physically coherent hands, faces, object geometry, reflections, shadows, scale, wear, and material texture.",
     "Exclude glossy concept art, cinematic fantasy grading, excessive haze, plastic skin, perfect symmetry, cluttered props, floating objects, garbled text, and anachronisms.",
-    "Do not reproduce a real copyrighted photograph or imply the reconstruction is authentic archival evidence.",
-    "Do not ask the image model to render disclosure text; the composition adds the exact readable overlay."
+    "Do not reproduce a real copyrighted photograph pixel-for-pixel; this is an original generated image, not a copy of an existing photo."
   ],
   "acceptance": [
-    "Human visual review confirms no invented brand, label, evidence, or misleading product identity and no obvious AI artifacts.",
+    "Human visual review confirms the depicted brand/product is the one actually named in the beat's intendedUse, and any legible label/ingredient text is factually accurate per requiredFactualAccuracy -- not just 'no obvious AI artifacts'.",
     "A source note identifies which facts constrained the reconstruction.",
     "The file meets the resolution target and is full-frame without synthetic borders.",
-    "The storyboard marks sourceType as ai-reconstruction and disclosure as Recreated with AI.",
-    "The final semantic-frame audit confirms the disclosure is visible for the entire beat."
+    "The storyboard marks sourceType as ai-reconstruction for provenance/audit tracking, even though no disclosure overlay is rendered."
   ]
 }
