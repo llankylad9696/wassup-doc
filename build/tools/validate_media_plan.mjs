@@ -133,10 +133,13 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
       // correctly excludes designed-takeover items (always tier:"designed-scene", never an API
       // tier), so it was already doing the real filtering work on its own.
       const allocIds = new Set((plan.items || []).filter(item => item.beatId === beatId && API_TIERS.has(item.tier)).map(item => item.allocationId));
-      // generated-last items (item8/item6: AI-generated stills) never have a sourced-b-roll
-      // display chain at all -- their whole coverage is the designed/generated still, exempt.
-      const hasGeneratedTerminal = (plan.items || []).some(item => item.beatId === beatId && item.outcome === "generated-selected");
-      if (!hasGeneratedTerminal && allocIds.size < needSegments) {
+      // generated-last and designed-scene items never have a sourced-b-roll display chain at
+      // all -- their whole coverage is the designed/generated still, exempt. (2026-07-22: added
+      // designed-selected alongside the existing generated-selected exemption -- a designed
+      // motion-graphics card is not b-roll by definition and was never going to accumulate
+      // distinct sourced allocations; this gate only ever meant to measure real sourced footage.)
+      const hasNonBrollTerminal = (plan.items || []).some(item => item.beatId === beatId && (item.outcome === "generated-selected" || item.outcome === "designed-selected"));
+      if (!hasNonBrollTerminal && allocIds.size < needSegments) {
         errors.push(`beat ${beatId} has only ${allocIds.size} distinct sourced-b-roll allocation(s) but needs an estimated ${needSegments} to safely clear audit_layout.mjs's ITEM B-ROLL FLOOR gate for its ~${rawWindow.toFixed(1)}s item window -- add ${needSegments - allocIds.size} more distinct allocation(s) for this beat before sourcing`);
       }
     }
