@@ -151,7 +151,7 @@ function assertBatch(sheet) {
 if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. Start from build/media_plan.example.json.`);
 const plan = readJson(planFile);
 if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
-const API_TIERS=new Set(["historical-api","open-media-api","stock-api","logo-api"]),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
+const API_TIERS=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative"]),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 fs.mkdirSync(REVIEW, {recursive:true});
 

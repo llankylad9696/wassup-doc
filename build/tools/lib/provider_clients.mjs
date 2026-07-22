@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {asUrl, requestJson} from "./http.mjs";
+import os from "node:os";
+import {spawnSync} from "node:child_process";
+import {asUrl, requestJson, download} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
+import {checkFaces} from "./face_check.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -526,7 +529,86 @@ async function klipy(query,{limit,mediaType,env}){
   return providerResult(candidates,{totalAvailable:candidates.length,next:data.next||null,responseShape:"results[] + next + media_formats"});
 }
 
-const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy};
+// yt-dlp is a pip package, not always on PATH as a standalone binary (confirmed on this
+// machine: available only via `python -m yt_dlp`). Same fallback resolution study_competitor.mjs
+// already uses.
+function resolveYtDlp() {
+  const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
+  if (bare.status === 0) return {cmd:"yt-dlp", pre:[]};
+  return {cmd:"python", pre:["-m", "yt_dlp"]};
+}
+
+function ytDlpJson(args) {
+  const {cmd, pre} = resolveYtDlp();
+  const result = spawnSync(cmd, [...pre, ...args, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", maxBuffer:64e6});
+  if (result.status !== 0) throw new Error(`yt-dlp failed (status=${result.status}): ${result.stderr || result.error?.message || "unknown error"}`);
+  return result.stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+}
+
+async function youtube(query, {limit, mediaType, env, item}) {
+  if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
+  const maxDurationSec = Number(item?.youtubeMaxDurationSec || 300);
+  const searchCount = Math.max(limit * 3, 15); // over-fetch, most will be filtered by duration/face
+  const flat = ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"]);
+  const durationEligible = flat.filter(row => Number(row.duration || 0) > 0 && Number(row.duration) <= maxDurationSec).slice(0, Math.min(limit * 2, 20));
+  if (durationEligible.length === 0) return providerResult([],{totalAvailable:flat.length,responseShape:"ytsearchN flat-playlist, none under maximumSourceDurationSec"});
+
+  // Thumbnail face pre-check: cheap, before any full extraction or download. Reject up front.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-thumb-"));
+  const thumbPaths = new Map();
+  try {
+    await Promise.all(durationEligible.map(async row => {
+      const thumbUrl = (row.thumbnails || []).sort((a,b) => Number(b.width||0) - Number(a.width||0))[0]?.url;
+      if (!thumbUrl) return;
+      const dest = path.join(tmpDir, `${row.id}.jpg`);
+      try { await download(thumbUrl, dest, {maxBytes:8_000_000}); thumbPaths.set(row.id, dest); } catch { /* skip unreachable thumbnail */ }
+    }));
+    const faceResults = thumbPaths.size ? checkFaces([...thumbPaths.values()]) : new Map();
+    const faceFreeRows = durationEligible.filter(row => {
+      const thumbPath = thumbPaths.get(row.id);
+      if (!thumbPath) return true; // no thumbnail to check -- clip-window check downstream is the real gate
+      const result = faceResults.get(thumbPath);
+      return !result?.hasFace;
+    });
+
+    // Full per-video extraction (upload date, subscriber count) only for face-free, duration-eligible rows.
+    const detailed = [];
+    for (const row of faceFreeRows.slice(0, Math.min(limit * 2, 12))) {
+      try {
+        const [full] = ytDlpJson([row.url || `https://www.youtube.com/watch?v=${row.id}`, "--dump-json", "--skip-download"]);
+        detailed.push(full);
+      } catch { /* video removed/unavailable between search and detail fetch -- skip */ }
+    }
+
+    // Preference ranking only (not a hard filter): older upload first, then smaller channel first.
+    detailed.sort((a,b) =>
+      (Number(a.upload_date || 99999999) - Number(b.upload_date || 99999999)) ||
+      (Number(a.channel_follower_count || 0) - Number(b.channel_follower_count || 0))
+    );
+
+    const candidates = detailed.slice(0, limit).map(video => candidate("youtube", query, {
+      providerId: video.id,
+      title: video.title,
+      description: video.description || video.title,
+      mediaType: "video",
+      previewUrl: (video.thumbnails || []).sort((a,b) => Number(b.width||0) - Number(a.width||0))[0]?.url || "",
+      downloadUrl: video.webpage_url || `https://www.youtube.com/watch?v=${video.id}`,
+      recordUrl: video.webpage_url || `https://www.youtube.com/watch?v=${video.id}`,
+      creator: video.channel || video.uploader || "Unknown channel",
+      date: video.upload_date ? `${video.upload_date.slice(0,4)}-${video.upload_date.slice(4,6)}-${video.upload_date.slice(6,8)}` : "",
+      duration: Number(video.duration || 0) || null,
+      rawRights: "Transformative commentary use over a short YouTube excerpt; own script/edit/analysis layered over the source, credited on-screen throughout.",
+      license: "transformative-commentary-use",
+      rightsStatus: "review-required",
+      attribution: `Source: ${video.channel || video.uploader || "YouTube"}`,
+    }));
+    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"ytsearchN flat-playlist -> duration filter -> thumbnail face-check -> per-video dump-json"});
+  } finally {
+    fs.rmSync(tmpDir, {recursive:true, force:true});
+  }
+}
+
+const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy, youtube};
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
 export async function searchProvider(providerId, query, options) {

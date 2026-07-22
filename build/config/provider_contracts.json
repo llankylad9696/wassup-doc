@@ -179,6 +179,16 @@
       "directMedia": "selected media_formats URL after contact-strip review; retain KLIPY attribution",
       "rightsPolicy": "provider terms and content attribution apply; editorial suitability and recognizable third-party material require review"
     },
+    "youtube": {
+      "endpoint": "yt-dlp ytsearchN: query, then per-video --dump-json",
+      "officialDocs": ["https://github.com/yt-dlp/yt-dlp", "https://developers.google.com/youtube/terms/developer-policies"],
+      "auth": "none (no API key; local yt-dlp extraction)",
+      "mediaTypes": ["video"],
+      "responseShape": "flat-playlist search entries -> duration filter -> thumbnail face-check -> per-video dump-json detail",
+      "pagination": "not applicable; searchCount over-fetch then filter",
+      "directMedia": "webpage_url resolved and trimmed via yt-dlp + extractVideoSegments at strip time; never the raw full video",
+      "rightsPolicy": "transformative-commentary-use only; requires face-check pass (thumbnail and clip window), narration commentary, and the on-screen credit overlay per build/config/youtube_transformative_policy.json"
+    },
     "gpt-image-2-codex": {
       "endpoint": "agent-integrated",
       "officialDocs": ["project imagegen skill contract"],

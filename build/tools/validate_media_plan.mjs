@@ -10,7 +10,7 @@ const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
-const API_TIERS = new Set(["historical-api", "open-media-api", "stock-api", "logo-api"]);
+const API_TIERS = new Set(["historical-api", "open-media-api", "stock-api", "logo-api", "youtube-transformative"]);
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
