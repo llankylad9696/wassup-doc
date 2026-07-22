@@ -1,20 +1,24 @@
-// SHARED CROSS-PROJECT MEDIA REUSE LIBRARY (2026-07-17, user-directed).
+// EPISODE-TO-EPISODE MEDIA REUSE LIBRARY (2026-07-17, user-directed; repointed self-contained
+// 2026-07-22 per user directive -- Wassup Doc no longer references a parent/sibling project).
 //
 // After a candidate is genuinely independently reviewed and applied to an episode, remember it
-// here so a future beat with the same subject -- in THIS project or a sibling -- can reuse the
-// exact same file instead of re-searching, re-stripping, and re-reviewing external providers
-// from scratch. This does not bypass review: a library match is offered back into the normal
-// candidate pool (see fetch_history_media.mjs) and still goes through the same selection
-// schema. It only removes the redundant *search* when a verified answer already exists.
+// here so a future beat with the same subject can reuse the exact same file instead of
+// re-searching, re-stripping, and re-reviewing external providers from scratch. This does not
+// bypass review: a library match is offered back into the normal candidate pool (see
+// fetch_history_media.mjs) and still goes through the same selection schema. It only removes
+// the redundant *search* when a verified answer already exists.
 //
-// Canonical, absolute path by design (same pattern as sync_suite.mjs's CANONICAL/SIBLINGS):
-// TQP hyper and Wassup Doc both read/write the SAME physical location, so a match verified in
-// one project is immediately available in the other.
+// CANONICAL_ROOT was previously the shared TQP hyper parent path (cross-project reuse with
+// sibling channels). Those siblings are retired and Wassup Doc is now a standalone project
+// with its own git repo -- this library is now self-contained inside it. Durability is
+// preserved by reset_episode.mjs's own explicit mediaRoots allowlist (assets/stock, archive,
+// history, openmedia, generated, cutouts, sfx, bgm) -- build/media_library was never on that
+// list and still isn't, so reset never touches it, regardless of which ROOT it lives under.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-export const CANONICAL_ROOT = "C:\\Users\\munya\\Desktop\\TQP hyper";
+export const CANONICAL_ROOT = process.cwd();
 export const LIBRARY_ROOT = path.join(CANONICAL_ROOT, "build", "media_library");
 export const MEDIA_DIR = path.join(LIBRARY_ROOT, "media");
 export const INDEX_FILE = path.join(LIBRARY_ROOT, "index.json");

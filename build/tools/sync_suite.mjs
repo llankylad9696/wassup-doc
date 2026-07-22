@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// UPGRADE PROPAGATION — PRODUCTION_MASTER.md §12. Run after ANY suite upgrade
-// (tool edit, hyperframes pin bump, new gate/config) to push the canonical suite
-// from TQP hyper to every sibling project. Preflight enforces parity, so an
-// unsynced sibling FAILS its preflight until this has run.
-// Usage: npm run sync   (from any project — source is always the canonical TQP)
+// RETIRED (2026-07-22, user directive): Wassup Doc is now a standalone project with its own
+// self-contained git repo (see build/tools/media_library.mjs's CANONICAL_ROOT for the matching
+// fix on the media-reuse side). Webber/Herzchild were already retired earlier; SIBLINGS had
+// shrunk to just Wassup Doc itself -- syncing a project to itself was already meaningless, and
+// the user explicitly does not want any remaining parent/sibling reference or cross-project
+// syncing. CANONICAL/SIBLINGS/SHARED constants are kept (still imported by preflight.mjs) but
+// SIBLINGS is now empty, so the sync-execution path below and preflight's parity check are both
+// permanently no-ops rather than pointing at TQP hyper.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +14,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("sync_suite.mjs");
 
 export const CANONICAL = "C:\\Users\\munya\\Desktop\\TQP hyper";
-// Webber/Herzchild remain retired by user direction. Wassup Doc is active and must receive
-// shared gate/engine fixes; its project-local credentials are intentionally excluded below.
-export const SIBLINGS = ["C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc"];
+export const SIBLINGS = [];
 // Files identical across all projects (channel-specific configs are NOT in this list:
 // spell_config.json, audit_geometry.json, gen.mjs, final_concat.sh stay per-project).
 export const SHARED = [
@@ -79,6 +80,10 @@ export const SHARED = [
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  if (SIBLINGS.length === 0) {
+    console.log("✔ sync_suite.mjs is retired -- SIBLINGS is empty (no parent/sibling project to sync with). Nothing to do.");
+    process.exit(0);
+  }
   let copied = 0, warns = 0;
   const srcPkg = JSON.parse(fs.readFileSync(path.join(CANONICAL, "package.json"), "utf8"));
   for (const proj of SIBLINGS) {
