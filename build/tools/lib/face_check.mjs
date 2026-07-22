@@ -40,3 +40,15 @@ export function anyHasFace(imagePaths) {
   for (const row of results.values()) if (row.hasFace) return true;
   return false;
 }
+
+/**
+ * The youtube-transformative rule is NOT "reject any face" -- it's "reject a presenter/
+ * reviewer framed close to camera" (see build/config/youtube_transformative_policy.json
+ * faceCheck.note). A face is only disqualifying if its bounding-box area exceeds the
+ * given fraction of the total frame area (default matches the policy's 0.10).
+ */
+export function anyPresenterStyleFace(imagePaths, maxFaceAreaFraction = 0.10) {
+  const results = checkFaces(imagePaths);
+  for (const row of results.values()) if ((row.maxFaceAreaFraction || 0) > maxFaceAreaFraction) return true;
+  return false;
+}

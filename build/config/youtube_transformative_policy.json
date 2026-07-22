@@ -17,8 +17,8 @@
     "checkThumbnail": true,
     "checkClipWindow": true,
     "detector": "build/tools/lib/face_check.mjs",
-    "coversIllustratedBrandingFaces": true,
-    "note": "Rejects a candidate if a face is detected on the thumbnail (cheap, before download) OR on frames sampled from the actual trimmed clip window (after trim, in case the thumbnail was clean but the clip isn't). Covers real photographed/filmed faces AND illustrated faces on branding/packaging/mascot artwork -- both count as a face for this rule. Zero tolerance: a detected face on either check disqualifies the candidate."
+    "maxFaceAreaFraction": 0.10,
+    "note": "This is NOT a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or an illustrated packaging mascot is fine. What's disallowed is specifically a YouTuber/reviewer presenting to camera (a talking-head/vlog shot). maxFaceAreaFraction (largest detected face's bbox area / frame area) is the proxy: above 0.10 reads as a close presenter framing and rejects the candidate; at or below it is treated as an incidental face in a wider shot and allowed. Checked on the thumbnail (cheap, before download) AND on frames sampled from the downloaded clip (after download, in case the thumbnail alone was clean but the clip isn't). 2026-07-22 user directive superseding the initial zero-tolerance draft."
   },
   "channelPreference": {
     "preferOlderUpload": true,

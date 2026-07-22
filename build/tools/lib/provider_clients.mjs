@@ -564,11 +564,14 @@ async function youtube(query, {limit, mediaType, env, item}) {
       try { await download(thumbUrl, dest, {maxBytes:8_000_000}); thumbPaths.set(row.id, dest); } catch { /* skip unreachable thumbnail */ }
     }));
     const faceResults = thumbPaths.size ? checkFaces([...thumbPaths.values()]) : new Map();
+    // Reject only a presenter-style close framing (a YouTuber/reviewer talking to camera),
+    // not any incidental face -- a person in a commercial/ad/article is fine. See
+    // youtube_transformative_policy.json faceCheck.maxFaceAreaFraction.
     const faceFreeRows = durationEligible.filter(row => {
       const thumbPath = thumbPaths.get(row.id);
       if (!thumbPath) return true; // no thumbnail to check -- clip-window check downstream is the real gate
       const result = faceResults.get(thumbPath);
-      return !result?.hasFace;
+      return !((result?.maxFaceAreaFraction || 0) > 0.10);
     });
 
     // Full per-video extraction (upload date, subscriber count) only for face-free, duration-eligible rows.

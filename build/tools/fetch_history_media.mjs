@@ -51,11 +51,14 @@ async function materializeYoutubeSource(url, dest, {maxDurationSec = 300} = {}) 
   return {bytes, contentType:"video/mp4", detectedKind:"video"};
 }
 
-// Zero-tolerance no-faces rule: sample frames across the whole downloaded clip (not just the
-// eventual chosen window, which isn't decided until the reviewer writes selections.json) and
-// reject the candidate outright if any face is detected anywhere in it -- covers both real
-// photographed faces and illustrated/branding faces per youtube_transformative_policy.json.
+// Not a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or
+// a branding mascot is fine. What's disallowed is specifically a YouTuber/reviewer presenting
+// to camera (close talking-head framing). Sample frames across the whole downloaded clip (not
+// just the eventual chosen window, which isn't decided until the reviewer writes
+// selections.json) and reject if any sampled frame's largest detected face exceeds
+// youtube_transformative_policy.json's faceCheck.maxFaceAreaFraction (0.10).
 function rejectIfClipHasFace(mediaFile) {
+  const MAX_FACE_AREA_FRACTION = 0.10;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-facecheck-"));
   try {
     const pattern = path.join(tmpDir, "frame_%02d.jpg");
@@ -64,8 +67,8 @@ function rejectIfClipHasFace(mediaFile) {
     const frames = fs.readdirSync(tmpDir).filter(name => name.endsWith(".jpg")).map(name => path.join(tmpDir, name));
     if (!frames.length) return {checked:0, hasFace:false};
     const results = checkFaces(frames);
-    const hasFace = [...results.values()].some(row => row.hasFace);
-    return {checked:frames.length, hasFace};
+    const maxFraction = Math.max(0, ...[...results.values()].map(row => row.maxFaceAreaFraction || 0));
+    return {checked:frames.length, hasFace:maxFraction > MAX_FACE_AREA_FRACTION, maxFaceAreaFraction:maxFraction};
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }
@@ -511,8 +514,8 @@ async function materializeStrips() {
           }
           if (selected.provider === "youtube") {
             const faceCheck = rejectIfClipHasFace(mediaFile);
-            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: face detected in downloaded clip (checked ${faceCheck.checked} sampled frames) -- mandatory no-faces rule`);
-            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, hasFace=false`;
+            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${faceCheck.maxFaceAreaFraction.toFixed(3)} exceeds 0.10) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
+            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold 0.10)`;
           }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
           makeStrip(mediaFile, stripFile);
@@ -626,7 +629,9 @@ async function applySelections() {
         const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
-      const transfer = await materializeSource(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
+      const transfer = job.selected.provider === "youtube"
+        ? await materializeYoutubeSource(job.selected.downloadUrl, staged, {maxDurationSec:300})
+        : await materializeSource(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
       if (transfer.detectedKind === "document" && !/\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.[^.]+$/, ".pdf");
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
