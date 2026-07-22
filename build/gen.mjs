@@ -1291,6 +1291,11 @@ export function buildChapter(ch){
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
       sfx(tlines, brE+0.1, "soft-whoosh");
+      // youtube-transformative source: persistent on-screen credit, required for the entire
+      // window the excerpt is visible (build/config/youtube_transformative_policy.json
+      // creditOverlay.requiredForEntireExcerpt). `it.stockCredit` is undefined for every
+      // non-youtube b-roll pick, so this is a no-op until a beat is explicitly wired to one.
+      if (it.stockCredit) emitSourceCreditChip(hosts, tlines, `srccredit${it.n}`, brE, brD, it.stockCredit);
     }
     // === ZONE-SCHEDULED ITEM CARDS ===
     // Zone A (top-left, y:60-480): product image + number ghost — always safe, image only
@@ -1793,6 +1798,22 @@ const SFX_CLIPS=[];
 // prio: 3 = chapter stinger (fixed), 2 = card-entry hit, 1 = secondary accent. Callers may
 // override (stinger call sites pass 3 explicitly); default derives from the sound's role.
 const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,"soft-whoosh":2,"evidence-tick":1,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
+// youtube-transformative source-takeover credit: a small, persistent top-left chip
+// ("Source: @Channel") that stays visible for the ENTIRE window the excerpt is on screen
+// (build/config/youtube_transformative_policy.json creditOverlay.requiredForEntireExcerpt) --
+// unlike the item-label chip above, this one does not fade mid-window; it only enters at the
+// excerpt's start and exits at its end. Anchored at the same 192/108 brand safe-margin the
+// item-label chip uses (safely clears the caption bar and face-zone), single line, well above
+// the policy's minimumFontPxAt1080p:24 floor.
+function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText){
+  const start = Q(startSec), dur = Q(durSec);
+  if (dur <= 0.6) return; // too short for the credit to be legibly present -- caller should not have called this
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:56px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:8px 20px;width:max-content;max-width:640px;"><span style="font-family:'DM Sans';font-weight:700;font-size:26px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
+  tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:1,duration:0.35,ease:'power2.out'},${start.toFixed(4)});`);
+  tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:0.3,ease:'power2.in'},${Q(start+dur-0.3).toFixed(4)});`);
+  tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${Q(start+dur).toFixed(4)});`);
+}
+
 function sfx(tlines, absRel, name, prio){
   const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4,"soft-whoosh":0.4,"evidence-tick":0.45})[name]||0.45;
   SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
