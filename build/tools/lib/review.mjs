@@ -16,6 +16,7 @@ export function licenseAllowed(value, candidate = {}) {
   if (candidate.provider === "logo-dev" && explicit === "logo-dev-brand-asset") return true;
   if (candidate.provider === "brandfetch" && explicit === "brandfetch-brand-asset") return true;
   if (candidate.provider === "klipy" && explicit === "klipy-content-license") return true;
+  if (candidate.provider === "youtube" && explicit === "transformative-commentary-use") return true;
   return ["public-domain", "cc0", "cc-by", "cc-by-sa"].includes(normalizeLicense(value) === "review-required" ? explicit : normalizeLicense(value));
 }
 
@@ -56,6 +57,11 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     if (!Number.isFinite(selection.audibleFrom) || !Number.isFinite(selection.audibleUntil) || selection.audibleUntil <= selection.audibleFrom) errors.push("audio requires a valid audibleFrom/audibleUntil interval");
     const duration = Number(candidate.actualReviewDuration || candidate.duration || 0);
     if (duration > 0 && selection.audibleUntil > duration + 0.25) errors.push(`audibleUntil exceeds candidate duration ${duration}s`);
+  }
+  if (candidate.provider === "youtube") {
+    if (String(selection.transformativeUseNote || "").trim().length < 40) errors.push("youtube pick requires transformativeUseNote (>=40 chars) proving narration comments on/analyzes/contextualizes the clip rather than decorating it");
+    if (String(selection.faceCheckEvidence || "").trim().length < 12) errors.push("youtube pick requires faceCheckEvidence recording the thumbnail and clip-window face-check results");
+    if (Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil) && (selection.actionVisibleUntil - selection.actionVisibleFrom) > 9) errors.push("youtube-transformative clip window exceeds the 9s maximumClipSeconds cap");
   }
   const rejected = selection.rejected;
   const minimumRejected = Math.min(Math.max(candidateCount - 1, 0), 3);
