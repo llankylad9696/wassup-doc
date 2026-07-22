@@ -25,6 +25,7 @@ const acceptance=read("build/tools/final_acceptance.mjs");
 const reset=read("build/tools/reset_episode.mjs");
 const productionMode=read("build/tools/production_mode.mjs");
 const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
+const youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
 
 if(/export function pinGateManifest/.test(gate)&&!/requireStageContext\(["']pinGateManifest["']/.test(gate)){
   fail(
@@ -92,6 +93,9 @@ if(auto.has("build/approved_designed_assets.json")||!hardcoded.has("build/approv
 }
 if(!hardcoded.has("build/tools/validate_credited_excerpts.mjs")||!hardcoded.has("build/config/credited_excerpt_policy.json")||excerptPolicy.discovery?.automatedYouTubeAudiovisualDownload!==false||Number(excerptPolicy.maximumClipSeconds)!==6){
   fail("EXCERPT-LANE-ESCAPE","The credited third-party excerpt lane is not hard-gated, six-second capped, and download-disabled.","Both the policy and verifier must remain HARDCODED.");
+}
+if(!hardcoded.has("build/config/youtube_transformative_policy.json")||!hardcoded.has("build/tools/lib/review.mjs")||Number(youtubePolicy.maximumClipSeconds)!==9||youtubePolicy.faceCheck?.mandatory!==true||typeof youtubePolicy.perSourceBudgetFormula!=="string"||!/max\(1,\s*distinctYoutubeSourcesPlannedThisEpisode\)/.test(youtubePolicy.perSourceBudgetFormula)){
+  fail("YOUTUBE-TRANSFORMATIVE-LANE-ESCAPE","The youtube-transformative lane is not hard-gated, nine-second capped, face-check-mandatory, and dynamically per-source-budgeted.","The policy and its consuming review logic must remain HARDCODED, and the per-source budget must stay a formula, never a flat constant.");
 }
 
 const targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;

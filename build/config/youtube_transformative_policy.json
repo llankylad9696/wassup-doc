@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "purpose": "A second, separate, more permissive lane for center-stage source-takeover use of older/small-channel YouTube uploads (including commercials) as transformative b-roll when API-tier sourcing is exhausted for a beat, per the user's explicit 2026-07-22 directive. This is intentionally separate from credited_excerpt_policy.json (6s proof-insert excerpts) -- that policy, its consuming tools, and its two gate assertions in audit_gate_security.mjs / test_architecture_regressions.mjs remain byte-for-byte unchanged.",
+  "discovery": {
+    "youtubeDataApiMetadataOnly": false,
+    "automatedYouTubeAudiovisualDownload": true,
+    "downloadTool": "yt-dlp",
+    "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies"
+  },
+  "maximumClipSeconds": 9,
+  "maximumSourceDurationSec": 300,
+  "maximumEpisodeRuntimeShare": 0.05,
+  "perSourceBudgetFormula": "episodeDurationSec * maximumEpisodeRuntimeShare / max(1, distinctYoutubeSourcesPlannedThisEpisode), flooredAtOneClip: maximumClipSeconds -- always computed per-episode from the real planned source count, never a flat constant.",
+  "sourceAudioDefault": "muted",
+  "faceCheck": {
+    "mandatory": true,
+    "checkThumbnail": true,
+    "checkClipWindow": true,
+    "detector": "build/tools/lib/face_check.mjs",
+    "coversIllustratedBrandingFaces": true,
+    "note": "Rejects a candidate if a face is detected on the thumbnail (cheap, before download) OR on frames sampled from the actual trimmed clip window (after trim, in case the thumbnail was clean but the clip isn't). Covers real photographed/filmed faces AND illustrated faces on branding/packaging/mascot artwork -- both count as a face for this rule. Zero tolerance: a detected face on either check disqualifies the candidate."
+  },
+  "channelPreference": {
+    "preferOlderUpload": true,
+    "preferSmallerChannel": true,
+    "hardFilter": false,
+    "note": "Preference only, ranks candidates -- older uploads and smaller/unmonetized channels rank higher, but real duration (<=300s) and face-freeness are the only hard filters."
+  },
+  "allowedRightsBasis": [
+    "transformative-commentary-use"
+  ],
+  "requiredFields": [
+    "episode",
+    "id",
+    "file",
+    "fileSha256",
+    "sourceUrl",
+    "sourceVideoId",
+    "sourceTitle",
+    "sourceChannel",
+    "sourceChannelHandle",
+    "sourceUploadDate",
+    "sourceChannelSubscriberApprox",
+    "sourceStartSec",
+    "sourceEndSec",
+    "commentaryPurpose",
+    "claimSupported",
+    "rightsBasis",
+    "rightsEvidence",
+    "creditText",
+    "faceCheckEvidence",
+    "transformativeUseNote"
+  ],
+  "creditOverlay": {
+    "requiredForEntireExcerpt": true,
+    "defaultPosition": "top-left",
+    "alternatePosition": "top-right",
+    "safeInsetPx": 48,
+    "minimumFontPxAt1080p": 24,
+    "maximumLines": 1,
+    "format": "Source: @Channel"
+  },
+  "editorialRules": [
+    "The excerpt must demonstrate or evidence the narrated point, not decorate it.",
+    "The narration must comment on, analyze, compare, or contextualize the excerpt -- never leave it playing with no commentary.",
+    "It is our own script, our own editing, our own analysis layered over the excerpt.",
+    "A visible credit is attribution, not permission or an automated fair-use determination.",
+    "If no compliant candidate exists (duration, face-check, or genuine on-topic relevance fails), skip this lane and fall through to the AI-generated last-resort lane."
+  ]
+}

@@ -1,0 +1,42 @@
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DETECT_SCRIPT = path.join(__dirname, "detect_faces.py");
+
+function runPython(args) {
+  const bare = spawnSync("python", args, { shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 32e6 });
+  if (bare.status === 0) return bare;
+  const py3 = spawnSync("python3", args, { shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 32e6 });
+  return py3;
+}
+
+/**
+ * Runs the YuNet face detector against one or more image paths.
+ * Returns a Map<imagePath, {faceCount:number, hasFace:boolean, error?:string}>.
+ */
+export function checkFaces(imagePaths) {
+  const paths = Array.isArray(imagePaths) ? imagePaths : [imagePaths];
+  if (paths.length === 0) return new Map();
+  const result = runPython([DETECT_SCRIPT, ...paths]);
+  if (result.status !== 0) {
+    throw new Error(`face_check: detect_faces.py failed (status=${result.status}): ${result.stderr || result.error?.message || "unknown error"}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(result.stdout);
+  } catch (err) {
+    throw new Error(`face_check: could not parse detect_faces.py output: ${err.message}\nstdout: ${result.stdout}`);
+  }
+  const map = new Map();
+  for (const row of parsed.results) map.set(row.file, row);
+  return map;
+}
+
+/** Convenience: true if ANY of the given images has a detected face. */
+export function anyHasFace(imagePaths) {
+  const results = checkFaces(imagePaths);
+  for (const row of results.values()) if (row.hasFace) return true;
+  return false;
+}

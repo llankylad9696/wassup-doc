@@ -79,7 +79,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
@@ -101,6 +101,13 @@ const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json")
 assert.equal(excerptPolicy.maximumClipSeconds,6);assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
 assert(excerptPolicy.allowedRightsBasis.includes("legal-reviewed-editorial-excerpt")&&excerptPolicy.rightsBasisRequiringLegalReviewId.includes("legal-reviewed-editorial-excerpt"),"editorial excerpt can bypass an external legal-review record");
 for(const source of [excerptRegister,excerptGate,libraryReview,storyboardGate])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
+
+const youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
+assert.equal(youtubePolicy.maximumClipSeconds,9);
+assert.equal(youtubePolicy.faceCheck.mandatory,true);
+assert.equal(youtubePolicy.discovery.automatedYouTubeAudiovisualDownload,true,"youtube-transformative lane is the intentional, audited exception -- scoped to this file only");
+assert(typeof youtubePolicy.perSourceBudgetFormula==="string"&&/max\(1,\s*distinctYoutubeSourcesPlannedThisEpisode\)/.test(youtubePolicy.perSourceBudgetFormula),"per-source youtube budget must stay a dynamic formula, never a flat constant");
+assert.equal(excerptPolicy.maximumClipSeconds,6,"the original 6s credited-excerpt lane must stay unchanged by the new youtube-transformative lane");
 assert(/owned-selected/.test(storyboardGate)&&/libraryManifest/.test(storyboardGate),"storyboard validator still rejects census-approved owned-library selections");
 const sceneSchema=JSON.parse(read("production/SCENES.schema.json")),chapterSchema=JSON.parse(read("production/CHAPTERS.schema.json"));
 assert.equal(sceneSchema.properties.episode.pattern,"^EP[0-9]{3}$");assert.equal(chapterSchema.properties.episode.pattern,"^EP[0-9]{3}$");
