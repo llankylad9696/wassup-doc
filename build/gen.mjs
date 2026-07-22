@@ -24,6 +24,26 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   process.exit(2);
 }
 const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+// youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
+// fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
+// that carries real provider identity per file -- beat.media.source in the locked storyboard
+// is just a coarse "own"/"stock-api" binary, not a specific provider. Looked up by normalized
+// file path so any beat whose applied media traces to a youtube pick gets a real, automatic
+// credit chip with zero manual per-beat authoring step (see emitSourceCreditChip below).
+const HISTORY_MANIFEST_FILE = path.join(ROOT, "assets", "history", "history_manifest.json");
+const HISTORY_MANIFEST_BY_FILE = new Map();
+if (fs.existsSync(HISTORY_MANIFEST_FILE)) {
+  const manifestAssets = JSON.parse(fs.readFileSync(HISTORY_MANIFEST_FILE, "utf8")).assets || [];
+  for (const entry of manifestAssets) {
+    const key = String(entry.file || "").replaceAll("\\", "/");
+    if (key) HISTORY_MANIFEST_BY_FILE.set(key, entry);
+  }
+}
+function youtubeCreditFor(assetPath) {
+  const entry = HISTORY_MANIFEST_BY_FILE.get(String(assetPath).replaceAll("\\", "/"));
+  if (!entry || entry.source !== "youtube") return null;
+  return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
+}
 // FLAT-BEAT-PER-ALLOCATION MODEL (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S22
 // beat-consumption mismatch"). The current S12-S21 pipeline (media_census.mjs, storyboard_cycle.mjs,
 // storyboard.mjs) natively produces ONE beat per census allocation — an item's narration window is
@@ -1064,6 +1084,8 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+        const ytCredit = youtubeCreditFor(asset);
+        if (ytCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, ytCredit);
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -1118,6 +1140,8 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+        const ytCredit = youtubeCreditFor(asset);
+        if (ytCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, ytCredit);
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -1291,11 +1315,10 @@ export function buildChapter(ch){
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
       sfx(tlines, brE+0.1, "soft-whoosh");
-      // youtube-transformative source: persistent on-screen credit, required for the entire
-      // window the excerpt is visible (build/config/youtube_transformative_policy.json
-      // creditOverlay.requiredForEntireExcerpt). `it.stockCredit` is undefined for every
-      // non-youtube b-roll pick, so this is a no-op until a beat is explicitly wired to one.
-      if (it.stockCredit) emitSourceCreditChip(hosts, tlines, `srccredit${it.n}`, brE, brD, it.stockCredit);
+      // it.stock is legacy/currently-unused (every ITEMS entry's stock:[] pool is empty in the
+      // current architecture -- the live schema-v3 video path is buildStoryboardSchedule/
+      // renderBeatSequence's beat.media rendering above, which is where the real
+      // youtube-transformative credit chip is wired via youtubeCreditFor()).
     }
     // === ZONE-SCHEDULED ITEM CARDS ===
     // Zone A (top-left, y:60-480): product image + number ghost — always safe, image only
