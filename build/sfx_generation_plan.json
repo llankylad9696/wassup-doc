@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "cues": [
+    {"name":"soft-whoosh","beatId":"hook_1","durationSeconds":2,"text":"Soft editorial whoosh for a grocery investigation title reveal, clean and restrained, no impact boom.","priorMissEvidence":["assets/sfx owned-library miss documented","Freesound search exhausted with no approved match"]},
+    {"name":"evidence-tick","beatId":"item01_evidence","durationSeconds":1,"text":"Subtle documentary evidence tick for a label detail callout, dry, quiet, precise, no melody.","priorMissEvidence":["assets/sfx owned-library miss documented","Freesound search exhausted with no approved match"]}
+  ]
+}

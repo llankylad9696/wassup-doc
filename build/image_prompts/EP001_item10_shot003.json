@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "modelFamily": "gpt-image-2",
+  "generationRoute": "ai33-api",
+  "routeProvider": "ai33",
+  "quality": "high",
+  "target": {
+    "aspectRatio": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "minimumLongEdge": 1600
+  },
+  "episode": "EP001",
+  "beatId": "item10_shot003",
+  "intendedUse": "Grocery Verdict EP001 product-proof/context-action b-roll beat: item10_shot003",
+  "sourceType": "ai-reconstruction",
+  "historicalConstraints": [
+    "The product is Wonder Bread Classic White, a real Bimbo Bakeries USA brand sold in United States grocery stores",
+    "Keep any ingredient/nutrition panel text stylized/non-legible rather than inventing specific ingredient wording"
+  ],
+  "sourceNotes": "Real, currently-sold United States packaged bread brand; branding depicted from general public product-recognition knowledge, not a copy of any single specific photograph.",
+  "priorMissEvidence": [
+    {
+      "provider": "owned-library",
+      "outcome": "searched-zero-candidates",
+      "evidenceFile": "assets/history/_review/library_miss_item10_shot003_owned_miss.json"
+    },
+    {
+      "provider": "stock-api-multi",
+      "outcome": "candidates-rejected",
+      "evidenceFile": "assets/history/_review/generated_gap_evidence_item10_shot003.json"
+    }
+  ],
+  "prompt": "A close, well-lit product-proof shot of a real Wonder Bread Classic White loaf package sitting on a modern American grocery store shelf, the recognizable Wonder Bread red/yellow/blue polka-dot balloon logo and packaging design clearly visible and legible, angled so the brand identity reads clearly at a glance. Historical setting: 2026, present day, United States, contemporary grocery retail / kitchen context. Required factual constraints: The product is Wonder Bread Classic White, a real Bimbo Bakeries USA brand sold in United States grocery stores; Keep any ingredient/nutrition panel text stylized/non-legible rather than inventing specific ingredient wording. Required visible elements: legible real brand logo and packaging color scheme; no other competing brand visible in frame. Camera direction: clean product/editorial framing, shallow depth of field, single subject centered or rule-of-thirds. Weather and lighting: even bright commercial retail lighting or soft kitchen daylight. photoreal documentary reconstruction, candid observational photography, natural asymmetry and unposed body language. physically coherent faces, hands, object geometry, shadows, reflections, scale, wear, and material texture. plausible period camera lens and exposure, restrained depth of field, natural practical lighting, restrained color response. lived-in detail and historically plausible imperfection; no glamour retouching no glossy concept art, illustration, fantasy cinema grading, excessive haze, teal-orange look, plastic skin, perfect symmetry. no floating objects, duplicated people, malformed hands, garbled writing, fake insignia, generic prop clutter, or anachronisms. do not imitate a specific copyrighted photograph and do not render captions, labels, watermarks, or disclosure text. no invented specific ingredient percentages or nutrition numbers rendered as legible text. no watermark or caption text. no other real brand name or logo anywhere in frame Compose full-frame 16:9 at high quality for a 1920x1080 production master. Leave the bottom-right safe area visually calm for a separate Recreated with AI disclosure overlay.",
+  "disclosure": {
+    "required": false,
+    "note": "Disclosure requirement lifted 2026-07-21 per explicit user decision -- see policyNote above."
+  },
+  "preparedAt": "2026-07-21T19:44:45.398Z",
+  "preparedBy": "unknown",
+  "status": "ready-for-generation"
+}

@@ -3,8 +3,8 @@ node_modules/
 .npm-cache/
 videos/*/renders/
 videos/*/build/
-assets/history/_review/previews/
-assets/history/_review/strips/
+videos/*/chapters/
+assets/history/_review/
 assets/audio/narration/*.mp3
 assets/audio/music/*.mp3
 assets/audio/music/_review/candidates/

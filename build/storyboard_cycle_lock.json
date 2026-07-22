@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "censusHash": "bf1d61884ba3774846224149408c218bff455dca6680d2581783cb275e2d61d6",
+  "censusFile": "build\\storyboard\\media_census.json",
+  "censusFileSha256": "2c902dd4bcc2d8a323f8a1b330ed1f274f58b092dee92bb3e870acc066b7f280",
+  "policyFile": "build\\config\\storyboard_intelligence.json",
+  "policyFileSha256": "dc29a434a41b06d0e5d0438e5d74fa3680ea4d974269cb0c6337fcb26517d67b",
+  "revisions": [
+    {
+      "file": "build\\storyboard\\revisions\\001.json",
+      "fileSha256": "d7bcabc902569d2cc6ddcdff825958b8d1ba9d03609be5acea9a2e8b8398e421",
+      "revisionHash": "fcb38a9bbb5b80b9b9246641d846cdcf44b59623e0dc13bdede0f38ec70520f2",
+      "sceneGraphHash": "8bdb601741928207e7c40ecf6447a286c7b20b33fa47d98e8bb085fb56166208"
+    },
+    {
+      "file": "build\\storyboard\\revisions\\002.json",
+      "fileSha256": "e402e4108a6fe0c247422a8873bce1396a68d8f2415638d4efa3c8e406a3395d",
+      "revisionHash": "2c98fa3f5eb3c74d0c5b18910be5d38f105bc100f364af32dece080ba974d015",
+      "sceneGraphHash": "78fee9280fca6b741ae555a4a5f18bfdfe4d4531d529b95da436f740663ea8a6"
+    },
+    {
+      "file": "build\\storyboard\\revisions\\003.json",
+      "fileSha256": "ca7bcbddcdb06b26f6ff526fa33590b7d3c986ee3547e5fe2a3aca7b16e43537",
+      "revisionHash": "12ab3d20416fae79f9e6ce3dbb877edba1c77d20a198f7a090ba7d4a4dc4c777",
+      "sceneGraphHash": "f9d7301776daeb8619ff52111c5a845844d48438c4b51760fa1ed39a0b8f2f52"
+    }
+  ],
+  "reviews": [
+    {
+      "file": "build\\storyboard\\reviews\\001.json",
+      "fileSha256": "38107850536b2086c955eaab8fb30636ed46d5d922456b6c08ac0df070d63c7e",
+      "reviewHash": "d351570b473a44b5535aa97a58e2df42d4045c7eb632716ea48cbb499bc39316",
+      "revisionHash": "fcb38a9bbb5b80b9b9246641d846cdcf44b59623e0dc13bdede0f38ec70520f2"
+    },
+    {
+      "file": "build\\storyboard\\reviews\\002.json",
+      "fileSha256": "da8d5717791b58f37a2f0e5f8b44771a43ea7af2c43d3ec169b605fecd14d915",
+      "reviewHash": "4c91538958c4f0473a458f33d53d62d58ca7cfed3f9e3de5a3170e0b91e4c3d5",
+      "revisionHash": "2c98fa3f5eb3c74d0c5b18910be5d38f105bc100f364af32dece080ba974d015"
+    },
+    {
+      "file": "build\\storyboard\\reviews\\003.json",
+      "fileSha256": "ff1106faab524417d6b5d62755888e70a4ddb47187b36649688a94f58ad07555",
+      "reviewHash": "7100dc174c8af0f579add1f51207507a0e39af0f7b24eaa9a4fd242f63723281",
+      "revisionHash": "12ab3d20416fae79f9e6ce3dbb877edba1c77d20a198f7a090ba7d4a4dc4c777"
+    }
+  ],
+  "finalFile": "build\\storyboard\\final.json",
+  "finalFileSha256": "c1b1bcac1dae6d949da2f265b84033d006a920beff2b4eef9a9cd907427de71c",
+  "lockedAt": "2026-07-21T18:52:04.354Z"
+}

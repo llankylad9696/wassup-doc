@@ -1,0 +1,26 @@
+{
+  "_template": "AGENT: complete every field from REAL evidence, rename to channel_profile.json. storyboard.mjs refuses drafts without it (confidence>=0.6, evidence[] substantive). Schema: build/schemas/channel_profile.schema.json",
+  "primary_niche": null,
+  "format": null,
+  "profile_mix": {
+    "explainer": null,
+    "documentary": null,
+    "listicle_senior": null
+  },
+  "audience": {
+    "age_range": null,
+    "knowledge_level": null,
+    "region": null,
+    "language": null,
+    "reading_speed": null,
+    "visual_sensitivity": null
+  },
+  "editorial": {
+    "authority_level": null,
+    "evidence_burden": null,
+    "sensationalism": null,
+    "visual_density": null
+  },
+  "confidence": null,
+  "evidence": []
+}
