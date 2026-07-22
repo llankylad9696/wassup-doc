@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 import sharp from "sharp";
 import {spawnSync} from "node:child_process";
@@ -14,6 +15,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses} from "./lib/sourcing_policy.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
+import {checkFaces} from "./lib/face_check.mjs";
 
 // Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
 // Everywhere the pipeline would otherwise fetch a URL, route through this so a verified reuse
@@ -29,6 +31,44 @@ async function materializeSource(url, dest, opts = {}) {
   fs.copyFileSync(url, dest);
   const bytes = fs.statSync(dest).size;
   return {bytes, contentType: "", detectedKind: opts.expectedKind || ""};
+}
+
+// youtube-transformative candidates carry a watch URL, not a direct file -- yt-dlp resolves and
+// downloads it. Same fallback resolution as study_competitor.mjs / provider_clients.mjs's youtube
+// adapter (yt-dlp may only be reachable via `python -m yt_dlp` on this machine).
+function resolveYtDlpBin() {
+  const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
+  if (bare.status === 0) return {cmd:"yt-dlp", pre:[]};
+  return {cmd:"python", pre:["-m", "yt_dlp"]};
+}
+
+async function materializeYoutubeSource(url, dest, {maxDurationSec = 300} = {}) {
+  const {cmd, pre} = resolveYtDlpBin();
+  fs.mkdirSync(path.dirname(dest), {recursive:true});
+  const result = spawnSync(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
+  if (result.status !== 0 || !fs.existsSync(dest)) throw new Error(`yt-dlp download failed: ${(result.stderr || result.error?.message || "unknown error").slice(-800)}`);
+  const bytes = fs.statSync(dest).size;
+  return {bytes, contentType:"video/mp4", detectedKind:"video"};
+}
+
+// Zero-tolerance no-faces rule: sample frames across the whole downloaded clip (not just the
+// eventual chosen window, which isn't decided until the reviewer writes selections.json) and
+// reject the candidate outright if any face is detected anywhere in it -- covers both real
+// photographed faces and illustrated/branding faces per youtube_transformative_policy.json.
+function rejectIfClipHasFace(mediaFile) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-facecheck-"));
+  try {
+    const pattern = path.join(tmpDir, "frame_%02d.jpg");
+    const result = spawnSync("ffmpeg", ["-y","-i",mediaFile,"-vf","fps=1/2","-frames:v","6",pattern], {encoding:"utf8"});
+    if (result.status !== 0) throw new Error(`ffmpeg clip-window frame sampling failed: ${result.stderr.slice(-800)}`);
+    const frames = fs.readdirSync(tmpDir).filter(name => name.endsWith(".jpg")).map(name => path.join(tmpDir, name));
+    if (!frames.length) return {checked:0, hasFace:false};
+    const results = checkFaces(frames);
+    const hasFace = [...results.values()].some(row => row.hasFace);
+    return {checked:frames.length, hasFace};
+  } finally {
+    fs.rmSync(tmpDir, {recursive:true, force:true});
+  }
 }
 
 function libraryCandidate(entry) {
@@ -465,7 +505,15 @@ async function materializeStrips() {
           // master (a full TV episode, not a clip) is never going to win review anyway, so cap
           // review downloads well below the 4GB production ceiling and skip it fast instead of
           // spending many minutes fully downloading something that was never going to be picked.
-          if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:150_000_000, timeoutMs:120000, expectedKind:"video"});
+          if (!fs.existsSync(mediaFile)) {
+            if (selected.provider === "youtube") await materializeYoutubeSource(selected.downloadUrl, mediaFile, {maxDurationSec:300});
+            else await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:150_000_000, timeoutMs:120000, expectedKind:"video"});
+          }
+          if (selected.provider === "youtube") {
+            const faceCheck = rejectIfClipHasFace(mediaFile);
+            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: face detected in downloaded clip (checked ${faceCheck.checked} sampled frames) -- mandatory no-faces rule`);
+            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, hasFace=false`;
+          }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
           makeStrip(mediaFile, stripFile);
           selected.localReviewMedia = path.relative(ROOT, mediaFile);
