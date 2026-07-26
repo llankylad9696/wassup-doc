@@ -2,178 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-07-26T17:06:06.375Z",
+  "updatedAt": "2026-07-26T23:46:49.633Z",
   "lastCompleted": {
-    "runId": "b8def167-d40d-4ae7-8ec6-a156c9c39147",
-    "stage": "production-preflight",
+    "runId": "ba2ca485-ad8f-4ddf-be65-1179db9e325f",
+    "stage": "production-mode",
     "status": "completed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP001",
-    "pid": 16664,
+    "pid": 14376,
     "parentRunId": null,
-    "startedAt": "2026-07-26T17:02:27.580Z",
-    "updatedAt": "2026-07-26T17:02:55.119Z",
-    "next": "continue from the first incomplete pipeline contract step",
+    "startedAt": "2026-07-26T22:39:04.001Z",
+    "updatedAt": "2026-07-26T22:39:10.240Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/preflight.mjs"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "Shared llm_limits/freshness lib + weekly refresh for provider docs and skills"
     ],
     "details": {
-      "internalTokenHash": "feb81ba9b87064dc30760d387d4fbaedfb5b12ea96a653177d722f219eaaf4e3",
-      "approvedScript": "preflight",
+      "internalTokenHash": "4539bc39be3a3d96265d5ac3c6fda22621512f025c0adab8bb4ddcafc603a227",
+      "approvedScript": "mode",
       "allowDescendants": true
     },
-    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-07-26T17:02:55.119Z"
+    "completedAt": "2026-07-26T22:39:10.240Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:40:52.304Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:41:07.311Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:41:22.323Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:41:37.326Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:41:52.342Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:42:07.346Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
       "stage": "history-candidates",
@@ -12014,30 +11872,187 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "f0bb4add-363c-44be-805a-1b4ec72e2cdb",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 19244,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T22:27:23.539Z",
+      "updatedAt": "2026-07-26T22:27:23.540Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Three-provider LLM architecture: DeepSeek text + Gemini vision/audio, routing allowlist, spend ceiling, 4 anti-rubber-stamp controls, capability refresh, D6 enforcement assertions, D7 S24 removal"
+      ],
+      "details": {
+        "internalTokenHash": "5c31cc332d94cee06a6ad5446d3501ab6cf642f4f77e2e9810e90d6c12f605b4",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "f0bb4add-363c-44be-805a-1b4ec72e2cdb",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 19244,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T22:27:23.539Z",
+      "updatedAt": "2026-07-26T22:27:29.339Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Three-provider LLM architecture: DeepSeek text + Gemini vision/audio, routing allowlist, spend ceiling, 4 anti-rubber-stamp controls, capability refresh, D6 enforcement assertions, D7 S24 removal"
+      ],
+      "details": {
+        "internalTokenHash": "5c31cc332d94cee06a6ad5446d3501ab6cf642f4f77e2e9810e90d6c12f605b4",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "ba2ca485-ad8f-4ddf-be65-1179db9e325f",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 14376,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T22:39:04.001Z",
+      "updatedAt": "2026-07-26T22:39:04.002Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Shared llm_limits/freshness lib + weekly refresh for provider docs and skills"
+      ],
+      "details": {
+        "internalTokenHash": "4539bc39be3a3d96265d5ac3c6fda22621512f025c0adab8bb4ddcafc603a227",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ba2ca485-ad8f-4ddf-be65-1179db9e325f",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 14376,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T22:39:04.001Z",
+      "updatedAt": "2026-07-26T22:39:10.240Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Shared llm_limits/freshness lib + weekly refresh for provider docs and skills"
+      ],
+      "details": {
+        "internalTokenHash": "4539bc39be3a3d96265d5ac3c6fda22621512f025c0adab8bb4ddcafc603a227",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "545bda54-1e30-4bab-bc93-eca52f1119d9",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 4964,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T23:46:49.437Z",
+      "updatedAt": "2026-07-26T23:46:49.437Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Corrected Gemini rate-limit doc entry: verified per-project (not per-key) quota from official docs, and distinguished transient-burst vs genuine-exhaustion 429 patterns"
+      ],
+      "details": {
+        "internalTokenHash": "16be003c914f1789a59bf9050ed207c4c8ee6b842bfdcd0fea523b2a65b3b3b0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "545bda54-1e30-4bab-bc93-eca52f1119d9",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 4964,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T23:46:49.437Z",
+      "updatedAt": "2026-07-26T23:46:49.633Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Corrected Gemini rate-limit doc entry: verified per-project (not per-key) quota from official docs, and distinguished transient-burst vs genuine-exhaustion 429 patterns"
+      ],
+      "details": {
+        "internalTokenHash": "16be003c914f1789a59bf9050ed207c4c8ee6b842bfdcd0fea523b2a65b3b3b0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "c1fd3323-5cc5-4487-a5fe-c27d34b83a47",
-    "stage": "layout-audit",
+    "runId": "545bda54-1e30-4bab-bc93-eca52f1119d9",
+    "stage": "production-mode",
     "status": "failed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP001",
-    "pid": 21212,
+    "pid": 4964,
     "parentRunId": null,
-    "startedAt": "2026-07-26T17:06:05.367Z",
-    "updatedAt": "2026-07-26T17:06:06.375Z",
-    "next": "fix output or continue the audit suite",
+    "startedAt": "2026-07-26T23:46:49.437Z",
+    "updatedAt": "2026-07-26T23:46:49.633Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/audit_layout.mjs",
-      "videos/EP001/chapters"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "Corrected Gemini rate-limit doc entry: verified per-project (not per-key) quota from official docs, and distinguished transient-burst vs genuine-exhaustion 429 patterns"
     ],
     "details": {
-      "internalTokenHash": "c5b70f2059d5d619d147b0cff36cd1d6b2061ed3fc1d8bcc107c5eb431f79fe8",
-      "approvedScript": "audit:layout",
+      "internalTokenHash": "16be003c914f1789a59bf9050ed207c4c8ee6b842bfdcd0fea523b2a65b3b3b0",
+      "approvedScript": "mode",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-07-26T17:06:06.375Z"
+    "failedAt": "2026-07-26T23:46:49.633Z"
   }
 }
