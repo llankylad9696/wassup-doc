@@ -16,3 +16,8 @@ build/task_cache/
 build/*.log
 build/production_mode.json
 build/gate_manifest.json
+
+# Tool-managed skill installs: updated out-of-band by the skills tooling, not by this project.
+# Tracking them produced ~440 files of churn in every diff. Routing is governed by
+# build/config/skill_routing.json (gate-validated), which is what actually matters here.
+.agents/skills/
