@@ -110,6 +110,17 @@
       "completionTokens": 1034,
       "cachedTokens": 0,
       "costUsd": 0.001594275
+    },
+    {
+      "at": "2026-07-26T22:43:46.424Z",
+      "task": "sfx-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 5,
+      "completionTokens": 1,
+      "cachedTokens": 0,
+      "costUsd": 0
     }
   ]
 }

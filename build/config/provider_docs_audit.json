@@ -340,7 +340,8 @@
         "auth via x-goog-api-key header or ?key=, NOT Authorization: Bearer (401)",
         "gemini-3.6-flash supports image, audio AND native video inline_data parts",
         "model listing != model usability -- gemini-2.5-flash appears in ListModels but 404s (\"no longer available to new users\")",
-        "free-tier RPM/TPM/RPD are not published in docs -- discover adaptively from 429 responses"
+        "free-tier RPM/TPM/RPD are not published in docs -- discover adaptively from 429 responses",
+        "RATE LIMIT (2026-07-27, corrected after live verification): a burst of ~12 rapid-fire gemini-3.6-flash calls hit 429 (\"generate_content_free_tier_requests, limit: 20\") with short retry-after hints (2-58s) -- this is a PER-MINUTE-SCALE burst quota, NOT a daily cap. A single call made ~1-2 hours later succeeded instantly, proving the quota had already recovered well within the same day. User-supplied doc figures for this tier: 15 RPM, 250,000 TPM, 1,500 RPD (resets midnight PT), video cap 8h/day cumulative + max 10 videos/request. The production path (llm_client.mjs -> lib/http.mjs requestJson) ALREADY has proper 429/Retry-After backoff (up to 60s, multiple attempts, shared across every provider) -- the burst failures happened in a one-off research script that called the Gemini REST API directly with raw fetch(), bypassing that shared retry logic. Any future ad hoc Gemini call outside the gated task-routing system must go through requestJson, never raw fetch, or it loses this protection."
       ]
     }
   },

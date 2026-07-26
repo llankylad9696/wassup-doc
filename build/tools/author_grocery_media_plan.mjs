@@ -23,12 +23,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
-const TRANSCRIPT = path.join(ROOT, "videos", "EP001", "build", "transcript", "TH_Converted.json");
+const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
+if (!EPISODE) throw new Error("author_grocery_media_plan: could not resolve an active episode id (declare build/production_mode.json, or pass EPxxx / set EPISODE_ID) -- this tool must never fall back to a hardcoded episode");
+const TRANSCRIPT = path.join(ROOT, "videos", EPISODE, "build", "transcript", "TH_Converted.json");
 const { words, durationSec } = loadWords(TRANSCRIPT);
-if (!(durationSec > 0)) throw new Error("EP001 transcript is incomplete");
+if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
 
 const TOPICS = [
   { section: "hook", cue: null, domain: "flowersfoods.com", subject: "major American packaged bread brands", exact: "Wonder Bread Nature's Own Dave's Killer Bread Pepperidge Farm Thomas English Muffins packages", context: "American shopper comparing bread packages and ingredient labels in a grocery aisle" },
@@ -242,7 +245,7 @@ for (const [globalIndex, shot] of shots.entries()) {
 
 const plan = {
   schemaVersion: 3,
-  episode: "EP001",
+  episode: EPISODE,
   profile: "grocery-verdict-consumer-expose",
   durationSec: round(durationSec),
   styleProfile: "listicle_senior",
