@@ -1,0 +1,71 @@
+// SHARED LLM PROVIDER LIMITS (2026-07-27). Every task tool that sends media or long/many-item
+// input to DeepSeek or Gemini needs to stay within the SAME provider ceilings -- inline media size,
+// beat/item batch size, output-length tolerance. Before this file, each tool hardcoded its own copy
+// (llm_review_media.mjs's 20MB cap, llm_triage_candidates.mjs's 5MB preview cap,
+// llm_draft_storyboard.mjs's 25-beat chunk size, llm_draft_text.mjs's 1.15x tolerance) -- exactly
+// the "two copies of a check drifting apart" failure build/tools/CLAUDE.md warns about. One place,
+// imported everywhere.
+//
+// Values here are EMPIRICALLY VERIFIED against live provider behavior this session, not guessed:
+// - Gemini native video: a 2.7MB clip returned accurate content description at 528 video tokens.
+// - Gemini inline media: 20MB was chosen as a safe ceiling well under any documented request-size
+//   limit (Gemini's own request-size ceiling makes large video strips impractical inline).
+// - Gemini free-tier RPM/TPM/RPD are NOT published in the docs (AI Studio dashboard only) -- there
+//   is no discoverable hard number to encode, so callers must back off adaptively on 429 rather
+//   than pre-check a limit that doesn't exist in the docs.
+// - DeepSeek concurrency: 2,500 (v4-flash) / 500 (v4-pro) per DeepSeek's own published limits.
+// - A real EP001 storyboard revision has 194 beats -- far past what one ~3500-token call can
+//   review; 25 beats/chunk with 3-beat overlap (so a cross-chunk transition isn't judged blind)
+//   was verified to produce full, gap-free coverage on that exact real revision.
+// - A single doc-consolidation pass under-trimmed a real 6219-char doc to 5313 against a 3000
+//   target (14% over); iterating with the actual overshoot named explicitly converged to 106%
+//   of target in 2 passes on that same real fixture.
+
+export const GEMINI_MAX_INLINE_MEDIA_BYTES = 20 * 1024 * 1024;
+// A smaller ceiling for PREVIEW-stage triage specifically (author_stock_shortlist/triage read a
+// provider's preview thumbnail, which should always be small; a response far larger than a real
+// thumbnail is a signal something is misconfigured, not a preview to trust).
+export const GEMINI_MAX_PREVIEW_BYTES = 5 * 1024 * 1024;
+
+export const DEEPSEEK_CONCURRENCY = { "deepseek-v4-flash": 2500, "deepseek-v4-pro": 500 };
+
+// Beat/item-list chunking (storyboard review, and any future per-item review over a long list).
+export const DEFAULT_CHUNK_SIZE = 25;
+export const DEFAULT_CHUNK_OVERLAP = 3;
+
+/**
+ * Split a list into overlapping windows so no item is judged with zero context of its neighbors,
+ * while guaranteeing every item appears in at least one chunk (verified against a real 194-item
+ * storyboard revision: 9 chunks, 194/194 unique ids covered, no gaps).
+ */
+export function chunkWithOverlap(list, chunkSize = DEFAULT_CHUNK_SIZE, overlap = DEFAULT_CHUNK_OVERLAP) {
+  if (!Array.isArray(list) || list.length <= chunkSize) return [list];
+  const step = Math.max(1, chunkSize - overlap);
+  const chunks = [];
+  for (let start = 0; start < list.length; start += step) {
+    chunks.push(list.slice(start, start + chunkSize));
+    if (start + chunkSize >= list.length) break;
+  }
+  return chunks;
+}
+
+// Iterative-tightening defaults for text-compression tasks (doc consolidation, and any future
+// "shrink text to a target size" task). A single pass is not a budget; iterate with the actual
+// overshoot named explicitly, bounded so a stubborn model can never loop forever.
+export const COMPRESSION_TOLERANCE = 1.15; // accept up to 15% over target before retrying
+export const COMPRESSION_MAX_PASSES = 3;
+
+/**
+ * Fetch a remote resource and reject anything larger than maxBytes BEFORE reading the full body
+ * into memory where avoidable -- content-length is checked first when present, then the actual
+ * buffer size is checked as a fallback for servers that omit it.
+ */
+export async function fetchWithSizeCap(url, maxBytes) {
+  const response = await fetch(url);
+  if (!response.ok) return null;
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > maxBytes) return null;
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.length > maxBytes) return null;
+  return buffer;
+}

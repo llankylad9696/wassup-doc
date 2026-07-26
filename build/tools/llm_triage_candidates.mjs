@@ -18,6 +18,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -56,10 +57,8 @@ const fetchPreviewBase64 = async (row) => {
     return fs.readFileSync(path.resolve(ROOT, row.localPreview)).toString("base64");
   }
   if (!row.previewUrl) return null;
-  const response = await fetch(row.previewUrl);
-  if (!response.ok) return null;
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.length > 5 * 1024 * 1024) return null; // preview should be small; a huge response means it isn't a thumbnail
+  const buffer = await fetchWithSizeCap(row.previewUrl, GEMINI_MAX_PREVIEW_BYTES);
+  if (!buffer) return null; // missing, failed, or larger than a real thumbnail should ever be
   return buffer.toString("base64");
 };
 

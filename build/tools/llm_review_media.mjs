@@ -19,6 +19,7 @@ import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import { GEMINI_MAX_INLINE_MEDIA_BYTES } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -63,8 +64,7 @@ const mimeType = mimeMap[candidate.mediaType] || "application/octet-stream";
 // Gemini's own request-size ceiling makes large video strips impractical inline; the plan's
 // native-video win (528 tokens / 2.7MB) holds for small strips, but fail loud on an oversized one
 // rather than silently truncating or sending garbage.
-const MAX_INLINE_BYTES = 20 * 1024 * 1024;
-if (artifactBytes > MAX_INLINE_BYTES) { console.error(`"${NAME}" artifact is ${(artifactBytes / 1e6).toFixed(1)}MB, over the ${MAX_INLINE_BYTES / 1e6}MB inline limit -- use a shorter strip`); process.exit(1); }
+if (artifactBytes > GEMINI_MAX_INLINE_MEDIA_BYTES) { console.error(`"${NAME}" artifact is ${(artifactBytes / 1e6).toFixed(1)}MB, over the ${GEMINI_MAX_INLINE_MEDIA_BYTES / 1e6}MB inline limit -- use a shorter strip`); process.exit(1); }
 
 const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
 const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];

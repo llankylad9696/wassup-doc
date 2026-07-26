@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {checkFreshness} from "./refresh_capabilities.mjs";
+import {checkStampFreshness} from "./lib/freshness.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
@@ -100,6 +101,18 @@ const driftedSkills = REQUIRED_SKILLS.filter(skill => {
 check("Claude/Codex production skill instructions are byte-identical", driftedSkills.length === 0, driftedSkills.length ? `drifted: ${driftedSkills.join(",")}` : "");
 const sk = run("npx", ["hyperframes", "skills", "check", "--json"]);
 check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing — run: npx hyperframes skills update");
+// D9-adjacent (2026-07-27, user-directed): `npx hyperframes skills check` above is the real,
+// live currency check (against GitHub) -- but it only tells you about THIS run. Stamp a weekly
+// freshness marker alongside it so staleness is caught even on a run where the check was skipped
+// or silently degraded, mirroring the exact same warn/fail cadence as the LLM and provider-docs
+// checks below. On a passing check, the stamp refreshes; on a failing/stale check, the STALE stamp
+// itself starts aging until fixed.
+const SKILLS_STAMP = path.join(ROOT, "build", "config", "skill_freshness.json");
+if (sk.status === 0) { try { fs.mkdirSync(path.dirname(SKILLS_STAMP), { recursive: true }); fs.writeFileSync(SKILLS_STAMP, `${JSON.stringify({ checkedAt: new Date().toISOString().slice(0, 10) }, null, 2)}\n`); } catch {} }
+const skillsFreshness = checkStampFreshness(SKILLS_STAMP, { dateField: "checkedAt" });
+check("skill currency checked within the last 7 days", skillsFreshness.status !== "fail",
+  skillsFreshness.status === "missing" ? "never stamped — this preflight run will stamp it on next PASS"
+    : skillsFreshness.status === "fail" ? `${Math.round(skillsFreshness.ageDays)}d since last successful skills check` : "");
 // animate-text (Pixel Point) — named text-effect catalog, installed per project or globally
 const hasAnimateText = fs.existsSync(path.join(ROOT, ".agents", "skills", "animate-text")) ||
   skillRoots.some(root => fs.existsSync(path.join(root, "animate-text")));
@@ -148,6 +161,19 @@ const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools
 check("full media provider suite reachable", mediaPreflight.status === 0,
   mediaPreflight.status === 0 ? `${providerRegistry.providers.filter(p => p.required).length} routes ready`
     : ((mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).slice(-1)[0]));
+
+// 6c'. Provider-docs audit freshness (2026-07-27, user-directed): the live probe above proves
+// every provider still WORKS today; it does not prove provider_docs_audit.json's recorded rules[]
+// (rate limits, auth shape, pagination) were re-checked against the provider's actual documentation
+// recently. Same warn/fail cadence as every other freshness check here -- run npm run
+// docs:refresh:providers weekly to re-verify and re-stamp.
+{
+  const docsFreshness = checkStampFreshness(path.join(ROOT, "build", "config", "provider_docs_audit.json"), { dateField: "reviewedAt" });
+  check("provider docs audit reviewed within the last 30 days (run: npm run docs:refresh:providers)", docsFreshness.status !== "fail",
+    docsFreshness.status === "missing" ? "no reviewedAt on provider_docs_audit.json"
+      : docsFreshness.status === "fail" ? `${Math.round(docsFreshness.ageDays)}d old, past the 30-day fail threshold` : "");
+  if (docsFreshness.status === "warn") console.log(`i  provider docs audit is ${Math.round(docsFreshness.ageDays)}d old — past the 7-day warn threshold, run npm run docs:refresh:providers soon`);
+}
 
 // 6c. LLM capability freshness (D5) — a routed model can go from usable to retired without
 // warning (gemini-2.5-flash 404'd despite still being listed), so a stale or missing

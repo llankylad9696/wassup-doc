@@ -201,6 +201,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/llm_draft_storyboard.mjs",
   "build/tools/llm_draft_text.mjs",
   "build/tools/refresh_capabilities.mjs",
+  "build/tools/lib/llm_limits.mjs",
+  "build/tools/lib/freshness.mjs",
+  "build/tools/refresh_provider_docs.mjs",
 ];
 
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).

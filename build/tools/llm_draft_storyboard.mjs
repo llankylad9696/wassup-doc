@@ -18,6 +18,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_storyboard.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import { chunkWithOverlap } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -47,22 +48,11 @@ const beatSummaries = beats.map((b) => ({
 }));
 
 // A real EP001 revision has 194 beats -- far past what one call fits inside
-// storyboard-review-draft's 3500-token cap. Chunk beats into windows (with a small overlap so
-// cross-chunk transitions aren't judged blind), collect per-chunk beatVerdicts/findings, then a
-// final lightweight synthesis call reads only the aggregated chunk output (not full beat data
-// again) to produce the whole-episode sequence/coverage/pacing verdicts.
-const CHUNK_SIZE = 25;
-const CHUNK_OVERLAP = 3;
-
-const chunkBeats = (list) => {
-  if (list.length <= CHUNK_SIZE) return [list];
-  const chunks = [];
-  for (let start = 0; start < list.length; start += CHUNK_SIZE - CHUNK_OVERLAP) {
-    chunks.push(list.slice(start, start + CHUNK_SIZE));
-    if (start + CHUNK_SIZE >= list.length) break;
-  }
-  return chunks;
-};
+// storyboard-review-draft's 3500-token cap. chunkWithOverlap (lib/llm_limits.mjs) windows beats
+// with a small overlap so cross-chunk transitions aren't judged blind; collect per-chunk
+// beatVerdicts/findings, then a final lightweight synthesis call reads only the aggregated chunk
+// output (not full beat data again) to produce the whole-episode sequence/coverage/pacing verdicts.
+const chunkBeats = (list) => chunkWithOverlap(list);
 
 const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? " HERO" : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.mediaFile || "(none)"}`;
 

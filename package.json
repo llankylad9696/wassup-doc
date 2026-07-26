@@ -52,6 +52,7 @@
     "metadata:draft:llm": "node build/tools/stage_runner.mjs llm-youtube-metadata-draft --next \"Claude picks/revises and authors the final YouTube metadata\" -- node build/tools/llm_draft_text.mjs --type youtube-metadata",
     "docs:consolidate:llm": "node build/tools/stage_runner.mjs llm-doc-consolidation-draft --next \"Claude reviews the consolidated draft before replacing the source doc\" -- node build/tools/llm_draft_text.mjs --type doc-consolidation",
     "llm:refresh": "node build/tools/stage_runner.mjs llm-capability-refresh --next \"resume normal production once every routed model is confirmed usable\" -- node build/tools/refresh_capabilities.mjs",
+    "docs:refresh:providers": "node build/tools/stage_runner.mjs provider-docs-refresh --next \"resume normal production once every registered provider is confirmed live\" -- node build/tools/refresh_provider_docs.mjs",
     "storyboard:validate": "node build/tools/stage_runner.mjs storyboard-validation --next \"author HyperFrames only after lock passes\" -- node build/tools/validate_storyboard.mjs",
     "storyboard:cycle": "node build/tools/stage_runner.mjs storyboard-revision-cycle --next \"submit an independent review or the next resolved revision\" -- node build/tools/storyboard_cycle.mjs",
     "audit": "node build/tools/stage_runner.mjs structural-audit --next \"complete semantic preflight before render\" -- node build/tools/audit_all.mjs",

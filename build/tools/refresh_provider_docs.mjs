@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// WEEKLY PROVIDER-DOCS REFRESH (2026-07-27). Runs the SAME live probes preflight_media_sources.mjs
+// already uses for every registered media/API provider (Pexels, Wikimedia, NARA, YouTube, etc.) --
+// not a new guess at what the docs say, the actual documented endpoint/auth/response-shape check
+// that already exists and is proven live. On a full pass, stamps provider_docs_audit.json's
+// reviewedAt to today, so the doc audit's own staleness (checked by preflight.mjs) tracks real
+// verified-live state, not a manually-remembered date.
+//
+// This does NOT re-read every provider's actual documentation page content -- that is a much
+// larger, ongoing task (22 providers' docs URLs, actually fetched and diffed against the rules[]
+// this file already records) that this tool intentionally does not attempt. What it DOES prove:
+// every provider's auth/endpoint/response-envelope still matches what provider_contracts.json
+// and provider_docs_audit.json's rules[] claim, checked against the real live API today.
+//
+// Usage: node build/tools/refresh_provider_docs.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { stampFreshness } from "./lib/freshness.mjs";
+
+const ROOT = process.cwd();
+const DOCS_AUDIT = path.join(ROOT, "build", "config", "provider_docs_audit.json");
+const PROBE_SCRIPT = path.join(ROOT, "build", "tools", "preflight_media_sources.mjs");
+
+const run = () => {
+  const result = spawnSync(process.execPath, [PROBE_SCRIPT], { shell: false, encoding: "utf8", timeout: 180000 });
+  if (result.status !== 0) {
+    console.error((result.stdout || "") + (result.stderr || ""));
+    throw new Error("REFRESH FAILED CLOSED -- one or more registered providers did not live-probe successfully; provider_docs_audit.json's reviewedAt was NOT bumped. Fix the failing provider before trusting the doc audit again.");
+  }
+  console.log(result.stdout || "");
+  stampFreshness(DOCS_AUDIT, { dateField: "reviewedAt" });
+  console.log(`refresh_provider_docs: all registered providers live-probed successfully -- provider_docs_audit.json reviewedAt stamped to today.`);
+};
+
+if (import.meta.url === `file://${process.argv[1]}`.replace(/\\/g, "/") || process.argv[1]?.endsWith("refresh_provider_docs.mjs")) {
+  verifyGateIntegrity("refresh_provider_docs.mjs");
+  try { run(); } catch (error) { console.error(`refresh_provider_docs: ${error.message}`); process.exit(1); }
+}
