@@ -1,22 +1,25 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "policy": {
     "mandatory": true,
     "stageArtifactMustRecordInvocation": true,
     "missingSkillBlocksStage": true,
     "agentNeutral": true
   },
-  "ownership": {
-    "script": "claude",
-    "youtube-metadata": "claude",
-    "generated-image": "agent-owning-storyboard-or-media-fulfillment",
-    "all-other-stages": "claude-or-codex"
+  "models": {
+    "productionCeiling": "sonnet-low",
+    "opusAllowedInProduction": false,
+    "rationale": "Reliability on this pipeline comes from rigid gates and evidence contracts, not from model capability. Opus is reserved for architecture/finalization work on the pipeline itself; no production stage may declare it. test_architecture_regressions.mjs asserts this ceiling so it cannot drift back up.",
+    "tiers": {
+      "haiku": "Mechanical, fully-specified work with a machine-checkable result: preflight, census, slice, audit, render, concat, metrics, verification reruns, deletions and config edits from an exact spec.",
+      "sonnet-low": "Work requiring judgment against a bound contract: media candidate review, storyboard cycles, semantic QA verdicts, script authoring, YouTube metadata."
+    }
   },
   "stages": {
-    "architecture": ["premium-video-production", "hyperframes", "general-video"],
+    "architecture": ["premium-video-production"],
     "research": ["premium-video-production", "hyperframes-creative"],
     "script": ["premium-video-production", "hyperframes-creative:story-spine", "hyperframes-creative:narration"],
-    "media-plan": ["media-use", "general-video"],
+    "media-plan": ["media-use"],
     "storyboard": ["hyperframes-creative:house-style", "hyperframes-creative:video-composition", "hyperframes-creative:beat-direction", "hyperframes-creative:story-spine", "media-use"],
     "composition": ["hyperframes-core", "hyperframes-animation", "hyperframes-keyframes"],
     "motion-graphics": ["motion-graphics", "animate-text", "hyperframes-animation"],
@@ -24,11 +27,68 @@
     "generated-image": ["media-use"],
     "audio": ["media-use", "premium-video-production"]
   },
+  "stageExecution": {
+    "_note": "Parallel to stages[] so validate_architecture.mjs's skill-existence loop keeps working unchanged. model = cheapest tier that can do the stage reliably; agent = the .claude/agents worker to dispatch; contextFiles = the minimum read set, so a worker never loads the full doctrine.",
+    "architecture": {"model": "sonnet-low", "agent": null, "contextFiles": ["CONTINUE_HERE.md", "PRODUCTION_EXECUTION_BLUEPRINT.md"]},
+    "research": {"model": "sonnet-low", "agent": "gv-scribe", "contextFiles": ["SCRIPT_RESEARCH_CONTRACT.md", "CAPABILITIES_FOR_CLAUDE.md"]},
+    "script": {"model": "sonnet-low", "agent": "gv-scribe", "contextFiles": ["SCRIPT_RESEARCH_CONTRACT.md", "CAPABILITIES_FOR_CLAUDE.md", "BRIEF.md"]},
+    "media-plan": {"model": "haiku", "agent": "gv-verifier", "contextFiles": ["build/config/provider_registry.json"]},
+    "media-review": {"model": "sonnet-low", "agent": "gv-sourcing-reviewer", "contextFiles": ["LESSONS.md", "build/config/provider_registry.json"]},
+    "storyboard": {"model": "sonnet-low", "agent": null, "contextFiles": ["production/BRAND_SYSTEM.md", "production/FORMAT_DNA.json", "build/config/storyboard_intelligence.json"]},
+    "composition": {"model": "sonnet-low", "agent": null, "contextFiles": ["frame.md", "production/BRAND_SYSTEM.md"]},
+    "motion-graphics": {"model": "sonnet-low", "agent": null, "contextFiles": ["frame.md", "production/BRAND_SYSTEM.md"]},
+    "render-review": {"model": "haiku", "agent": "gv-verifier", "contextFiles": ["RUN_FAILURE_PLAYBOOK.md"]},
+    "semantic-qa": {"model": "sonnet-low", "agent": "gv-frame-judge", "contextFiles": []},
+    "generated-image": {"model": "sonnet-low", "agent": null, "contextFiles": ["build/config/generated_image_profile.json"]},
+    "audio": {"model": "sonnet-low", "agent": null, "contextFiles": ["build/config/music_scoring_policy.json"]},
+    "mechanical": {"model": "haiku", "agent": "gv-worker", "contextFiles": []}
+  },
+  "always": {
+    "caveman": {
+      "intensity": "ultra for status and progress; full for defect analysis",
+      "constraint": "NEVER compress evidence text. audit_semantic_frames.mjs rejects verdict notes under 25 substantive characters and storyboard_cycle.mjs requires 30+ character verdicts; compressed notes fail these gates. Code, commands and paths are never compressed."
+    },
+    "superpowers:verification-before-completion": {
+      "when": "before marking any stage or task complete, and before claiming any gate passes",
+      "constraint": "A static self-test passing is NOT verification. Only a real gated `npm run <stage>` proves live behavior. A gate that has never been observed failing is not a proven gate."
+    },
+    "superpowers:systematic-debugging": {
+      "when": "any gate FAIL or stage failure",
+      "constraint": "Root-cause before patching. No blind retries; no weakening a threshold to make a run pass."
+    },
+    "superpowers:dispatching-parallel-agents": {
+      "when": "independent work can proceed concurrently",
+      "constraint": "Background by default. Dispatch to the cheapest agent in stageExecution that can do the job."
+    }
+  },
+  "userInvokedOnly": {
+    "grill-me": "Declared disable-model-invocation: true — cannot be auto-triggered. Prompt the user to run /grill-me before the storyboard plan is locked and before final acceptance."
+  },
   "conditional": {
     "imagegen": "required only for the codex-in-house GPT Image 2 route; the AI33 API route is available to Claude or Codex",
     "gsap": "required when GSAP is selected",
     "three": "required only for justified 3D/WebGL scenes",
     "lottie": "required only when a Lottie asset is selected",
-    "remotion-video-production": "required only if a reusable React orchestration or variant system is deliberately added"
+    "firecrawl-search": "script evidence sourcing only, alongside research_grocery_evidence.mjs",
+    "firecrawl-scrape": "script evidence sourcing only; the other firecrawl variants are denied",
+    "vidiq-research": "titles, description, chapters, thumbnail copy, tags and competitor tracking only"
+  },
+  "constrained": {
+    "media-use": "READ-ONLY REFERENCE. Its ledger and provenance patterns are useful, but its resolve/generate verbs must never be used for production sourcing — they acquire assets outside this project's gate-locked provider registry and independent-review evidence system.",
+    "vidiq": "Research and analytics tools only. vidiq_generate_* and vidiq_edit_media are DENIED: they emit media outside the provider registry, bypassing rights evidence and independent review."
+  },
+  "deny": {
+    "_reason": "Each of these owns a DELIVERABLE and would run its own intent interview, BRIEF.md and workflow, bypassing this project's stage graph, gate integrity and review-evidence system. They are not bad skills; they are the wrong shape for a pipeline that is already its own workflow.",
+    "workflowRouters": ["hyperframes", "general-video", "faceless-explainer", "product-launch-video", "music-to-video", "slideshow", "talking-head-recut", "graphic-overlays", "embedded-captions", "pr-to-video", "changelog-video", "figma", "motion-doctrine", "premium-video-production:workflow"],
+    "wrongFramework": ["remotion-to-hyperframes", "remotion-best-practices", "remotion-captions", "remotion-create", "remotion-docs", "remotion-interactivity", "remotion-maps", "remotion-markup", "remotion-render", "remotion-saas", "remotion-upgrade", "remotion-production", "remotion-video-creation", "manim-video", "mediabunny", "videodb", "youtube-clipper", "video-editing"],
+    "duplicateNamespace": ["anthropic-skills:*"],
+    "_duplicateReason": "Two live copies of hyperframes-core / general-video / motion-graphics etc. is itself a routing hazard — the model cannot tell which contract is authoritative.",
+    "unrelated": ["design:*", "dataviz", "frontend-design", "karpathy-guidelines", "seam-craft", "cut-the-curve", "oversized-cursor", "context-mode", "prompt-lookup", "hyperframes-registry"]
+  },
+  "ownership": {
+    "script": "claude",
+    "youtube-metadata": "claude",
+    "generated-image": "agent-owning-storyboard-or-media-fulfillment",
+    "all-other-stages": "claude-or-codex"
   }
 }

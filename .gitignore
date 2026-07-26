@@ -21,3 +21,9 @@ build/gate_manifest.json
 # Tracking them produced ~440 files of churn in every diff. Routing is governed by
 # build/config/skill_routing.json (gate-validated), which is what actually matters here.
 .agents/skills/
+
+# Local Claude Code state: machine-specific, not project infrastructure.
+# .claude/agents/ IS tracked -- the worker definitions are part of the pipeline contract.
+.claude/settings.local.json
+.claude/skills/
+.claude/scheduled_tasks.lock

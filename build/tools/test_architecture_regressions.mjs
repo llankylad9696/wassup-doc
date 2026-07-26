@@ -114,4 +114,21 @@ assert.equal(sceneSchema.properties.episode.pattern,"^EP[0-9]{3}$");assert.equal
 assert.equal(chapterSchema.properties.width.const,1920);assert.equal(chapterSchema.properties.height.const,1080);
 assert(sceneSchema.properties.scenes.items.properties.narrativeFunction.enum.includes("credited-commentary-excerpt"),"credited excerpt scene family is absent from the locked scene schema");
 
-console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, and retired local transcription verified.`);
+// MODEL-TIER CEILING (2026-07-26, user-directed cost architecture). Production stages run on the
+// cheapest tier that can execute them reliably -- reliability here comes from the gates and evidence
+// contracts, not from model capability. Opus is reserved for work ON the pipeline, never for running it.
+// Without this assertion the ceiling is a comment, and comments drift.
+const routing=JSON.parse(read("build/config/skill_routing.json"));
+assert.equal(routing.models?.opusAllowedInProduction,false,"production model ceiling was removed from skill_routing.json");
+assert.equal(routing.models?.productionCeiling,"sonnet-low","production model ceiling drifted above sonnet-low");
+const ALLOWED_TIERS=new Set(["haiku","sonnet-low"]);
+const overTier=Object.entries(routing.stageExecution||{}).filter(([stage,spec])=>stage!=="_note"&&!ALLOWED_TIERS.has(spec?.model));
+assert.deepEqual(overTier.map(([stage])=>stage),[],`production stages declare a model above the ceiling: ${overTier.map(([s,v])=>`${s}=${v?.model}`).join(", ")}`);
+// Every stage that names a worker must name one that actually exists, or the dispatch silently falls back
+// to the (expensive) default agent -- the exact "gate DATA missing while gate CODE looks fine" failure.
+for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
+  if (stage==="_note"||!spec?.agent) continue;
+  assert(fs.existsSync(path.join(ROOT,".claude","agents",`${spec.agent}.md`)),`stageExecution.${stage} routes to missing agent ${spec.agent}`);
+}
+
+console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
