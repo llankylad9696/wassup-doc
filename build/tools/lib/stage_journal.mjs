@@ -50,7 +50,11 @@ function hashPath(target) {
   return hash.digest("hex");
 }
 
-function episodeFrom(root,explicit="") {
+// Exported as the single episode resolver (2026-07-26): tools that need "which episode is declared"
+// must call this rather than hardcoding a literal or re-implementing the lookup. Two independent
+// copies of a check drifting apart is this project's recurring failure mode (see episode_mode.mjs's
+// header for the last two instances).
+export function episodeFrom(root,explicit="") {
   if (/^EP\d{3}$/i.test(explicit)) return explicit.toUpperCase();
   for (const relative of ["build/production_mode.json","build/storyboard/final.json"]) {
     const file=path.join(root,relative);

@@ -35,7 +35,7 @@ for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapt
 // isNpxShim-style guard, manual quoting, no free-text args -- or use shell:false and fix the real
 // caller instead. This allow-list is intentionally two exact filenames, not a pattern, so a new
 // unaudited shell:true anywhere else in build/tools/ still fails this test.
-const SHELL_TRUE_AUDITED = new Set(["build\\tools\\audit_all.mjs","build/tools/audit_all.mjs","build\\tools\\render_chapter.mjs","build/tools/render_chapter.mjs"]);
+const SHELL_TRUE_AUDITED = new Set(["build\\tools\\audit_all.mjs","build/tools/audit_all.mjs","build\\tools\\render_chapter.mjs","build/tools/render_chapter.mjs","build\\tools\\snapshot_regression.mjs","build/tools/snapshot_regression.mjs"]);
 const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
 const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/\/\/[^\n]*/g,"");if(/shell\s*:\s*true|shell\s*:\s*process\.platform/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);
 assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);

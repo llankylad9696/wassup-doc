@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-20T22:07:44.009Z",
+  "generatedAt": "2026-07-26T16:00:31.274Z",
   "episode": "EP001",
-  "executionMapSha256": "cd008d3dbcdebe9d21ab72aeb2a46316d8a89d6ad70375e17cde4d0c06a365e5",
-  "planSha256": "c7a9b2243b2d337b3dff2e95ce822b1751d495a5c4bf8a827958dd0c37f87798",
+  "executionMapSha256": "8427289babbe2a1428809908eab1420e3789d931ed958a2f58e9ec2241a2ee51",
+  "planSha256": "a52243e258575ce28c74c654586103cedb8f00da18de9d625b241d140fcb0509",
   "stage": {
     "id": "S01",
     "name": "production-mode",
     "status": "PASS",
     "actor": "user",
-    "runId": "c239d67c-b751-4252-b031-c1742c711490",
-    "heartbeat": "2026-07-20T10:28:51.064Z",
+    "runId": "ff9143f4-f143-4ab1-b940-77b14e45742c",
+    "heartbeat": "2026-07-22T10:05:24.515Z",
     "exactCommand": "npm.cmd run preflight",
     "nextStageId": "S02"
   },
@@ -42,12 +42,12 @@
     "episodeDurationSec": 878.419,
     "visualPrimaryRequiredSec": 878.419,
     "plannedSecondsByMediaType": {
-      "image": 325.41,
-      "video": 345.594,
-      "document": 207.415
+      "image": 496.24,
+      "video": 79.077,
+      "designed": 303.103
     },
-    "videoUsableRequiredSec": 345.594,
-    "videoDownloadTargetSec": 397.433,
+    "videoUsableRequiredSec": 79.077,
+    "videoDownloadTargetSec": 90.939,
     "videoHandleReservePercent": 15,
     "allocationCount": 194,
     "comparisonTargetPerAllocation": 4,

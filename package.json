@@ -12,6 +12,9 @@
     "providers": "node build/tools/stage_runner.mjs provider-preflight --next \"start the media-first plan only after required routes pass\" -- node build/tools/preflight_media_sources.mjs",
     "media:preflight": "node build/tools/stage_runner.mjs media-provider-preflight --next \"start media census only after all required routes pass\" -- node build/tools/preflight_media_sources.mjs",
     "voices": "node build/tools/tts_ai33.mjs --list-voices",
+    "metrics": "node build/tools/stage_runner.mjs episode-metrics --next \"observational only -- no next pipeline step\" -- node build/tools/episode_metrics.mjs",
+    "snapshot:check": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs",
+    "snapshot:accept": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs --accept",
     "history": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs",
     "history:candidates": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs --candidates",
     "history:strips": "node build/tools/stage_runner.mjs history-review-artifacts --next \"inspect every preview strip and waveform\" -- node build/tools/fetch_history_media.mjs --strips",
@@ -95,5 +98,11 @@
   },
   "overrides": {
     "adm-zip": "0.6.0"
+  },
+  "dependencies": {
+    "@remotion/three": "^4.0.499",
+    "@remotion/transitions": "^4.0.499",
+    "@types/d3": "^7.4.3",
+    "d3": "^7.9.0"
   }
 }
