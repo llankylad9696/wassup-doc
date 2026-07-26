@@ -27,3 +27,7 @@ build/gate_manifest.json
 .claude/settings.local.json
 .claude/skills/
 .claude/scheduled_tasks.lock
+
+# Tool-managed skill lockfile and agent skill mirror (same rationale as .agents/skills/).
+skills-lock.json
+agent/
