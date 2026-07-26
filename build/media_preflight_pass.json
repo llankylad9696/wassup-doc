@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
   "status": "PASS",
-  "at": "2026-07-19T20:36:19.678Z",
-  "expiresAt": "2026-07-19T21:06:19.678Z",
+  "at": "2026-07-22T10:10:17.960Z",
+  "expiresAt": "2026-07-22T14:10:17.960Z",
   "registry": "build\\config\\provider_registry.json",
-  "registrySha256": "e53daf43f39a9bdec61262ff2c8c65065e12542846ba7124cdb94df5637e3d0b",
+  "registrySha256": "411b364ff48cebb884911f4b0b059528b9c881b52af5d556aefbccad2c2b6fe2",
   "contracts": "build\\config\\provider_contracts.json",
-  "contractsSha256": "c45e77e271a089b1b4ef82ffcd7b33ce8d2dc25b0ac24d084269ab9a8a6bda92",
+  "contractsSha256": "88fb0c391b2b64f7de9c9496feb05aa4c1369a4010edf43889577f8b322fdc89",
   "providerDocsAudit": "build\\config\\provider_docs_audit.json",
-  "providerDocsAuditSha256": "e5061631a6fd74d4e99ed6392eb96b029d2b6b6875a2ab1e4f3e4e1cd8c0f0bd",
+  "providerDocsAuditSha256": "f9dad2b66230781adeb2bd4d379f8f7e490ebde4d24b27322fda7c1ca9782b81",
   "providers": [
     {
       "id": "wikimedia",

@@ -1,22 +1,44 @@
 {
-  "_note": "True Grocery Verdict card geometry derived from build/gen.mjs CSS. Text caps are conservative visible-character ceilings for the layout audit.",
+  "_note": "Rebuilt 2026-07-26 from real evidence: parsed every rendered card-host in videos/EP001/chapters/*/index.html (all 8 chapters) plus build/gen.mjs CSS. Ghost types inherited from a different channel (numc, phero, chip) removed -- they match nothing this renderer emits. See build/CLAUDE.md task notes for full derivation.",
   "types": {
-    "numc": { "l": 60, "t": 80, "w": 500, "h": 300, "readable": false },
-    "phero": { "l": 0, "t": 60, "w": 540, "h": 960, "readable": true },
-    "statc": { "l": 60, "t": 500, "w": 560, "h": 340, "readable": true },
-    "chip": { "l": 60, "t": 650, "w": 520, "h": 80, "readable": false },
+    "hook": { "l": 60, "t": 670, "w": 700, "h": 260, "readable": true },
+    "statc": { "l": 192, "t": 500, "w": 480, "h": 260, "readable": true },
     "srcc": { "l": 0, "t": 800, "w": 1920, "h": 130, "readable": true },
-    "hook": { "l": 60, "t": 730, "w": 700, "h": 200, "readable": true },
-    "prom": { "l": 60, "t": 590, "w": 700, "h": 320, "readable": true }
+    "prom": { "l": 60, "t": 590, "w": 700, "h": 320, "readable": true },
+    "title-bg": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "sec-summ": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "sec-presc": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "poll-bg": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "recap-bg": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "outro-bg": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "disc": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "itemtko": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "hookmedia": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "sbmedia": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false },
+    "broll-tint": { "l": 0, "t": 0, "w": 1920, "h": 1080, "readable": false }
   },
-  "textCaps": { "numc": 200, "phero": 300, "statc": 120, "chip": 80, "srcc": 200, "hook": 180, "prom": 220 },
+  "textCaps": {
+    "hook": 110,
+    "statc": 50,
+    "srcc": 50,
+    "prom": 70,
+    "title-bg": 130,
+    "sec-summ": 260,
+    "sec-presc": 320,
+    "poll-bg": 170,
+    "recap-bg": 480,
+    "outro-bg": 80,
+    "disc": 150,
+    "itemtko": 380,
+    "hookmedia": 120,
+    "sbmedia": 130,
+    "broll-tint": 20
+  },
   "idOverrides": {
-    "hook": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
-    "intro_teaser": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
-    "subscribe_ask": { "l": 0, "t": 0, "w": 1920, "h": 1080 },
-    "ch0_src": { "l": 0, "t": 800, "w": 1920, "h": 130 },
-    "stat2_": { "l": 60, "t": 420, "w": 560, "h": 340 }
+    "intro_teaser": { "l": 60, "t": 780, "w": 700, "h": 160 },
+    "subscribe_ask": { "l": 60, "t": 780, "w": 700, "h": 160 },
+    "stat2_": { "l": 192, "t": 640, "w": 480, "h": 260 }
   },
   "subElements": {},
-  "fullFrame": ["full", "title-bg", "sec-bg", "sec-wash", "sec-summ", "sec-presc", "poll-bg", "poll-q", "like-cta", "recap-bg", "outro-bg", "stinger", "broll-tint", "broll-card", "statc-full"]
+  "fullFrame": ["title-bg", "sec-summ", "sec-presc", "poll-bg", "recap-bg", "outro-bg", "disc", "itemtko", "hookmedia", "sbmedia", "broll-tint"]
 }

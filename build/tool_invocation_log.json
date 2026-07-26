@@ -2678,5 +2678,85 @@
     "outputSummary": "",
     "prevHash": "56004a106ca7149e48078ff164a59bbdc8cb95641e8b26822da2bf453390cb9b",
     "entryHash": "48c5208356bb4e474f848603b13a191ef52c32aa47ed9b9d49228d61df4fd941"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--status",
+    "startedAt": "2026-07-22T10:01:32.665Z",
+    "finishedAt": "2026-07-22T10:01:32.676Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "48c5208356bb4e474f848603b13a191ef52c32aa47ed9b9d49228d61df4fd941",
+    "entryHash": "448704369ab59a1b410d92a4fad63cc0a53563a6720481545c19f220d38eed67"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason youtube-transformative sourcing lane (policy, gate lock, provider adapter, face-check, review.mjs, gen.mjs credit chip), self-contained repo migration, and retirement of cross-project sync/media-library dependency",
+    "startedAt": "2026-07-22T10:05:15.317Z",
+    "finishedAt": "2026-07-22T10:05:24.439Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: youtube-transformative sourcing lane (policy, gate lock, provider adapter, face-check, review.mjs, gen.mjs credit chip), self-contained repo migration, and retirement of cross-project sync/media-library dependency",
+    "prevHash": "448704369ab59a1b410d92a4fad63cc0a53563a6720481545c19f220d38eed67",
+    "entryHash": "aa157d5b8405a3f817fc167503ed2d9fd40b7fbcbda86f647faa4a66ad5fc1b4"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason youtube-transformative sourcing lane (policy, gate lock, provider adapter, face-check, review.mjs, gen.mjs credit chip), self-contained repo migration, and retirement of cross-project sync/media-library dependency",
+    "startedAt": "2026-07-22T10:05:15.317Z",
+    "finishedAt": "2026-07-22T10:05:24.465Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "aa157d5b8405a3f817fc167503ed2d9fd40b7fbcbda86f647faa4a66ad5fc1b4",
+    "entryHash": "ba59335205586d338f0db80810af9149b9c78c973e46cc079eb8088325c67057"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-22T10:07:02.660Z",
+    "finishedAt": "2026-07-22T10:07:24.564Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ba59335205586d338f0db80810af9149b9c78c973e46cc079eb8088325c67057",
+    "entryHash": "47d781ee283caf267fb498e4c7681d0eb4bae4ddaebb35917bf70e17532f7cc6"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-22T10:07:56.250Z",
+    "finishedAt": "2026-07-22T10:08:08.772Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "47d781ee283caf267fb498e4c7681d0eb4bae4ddaebb35917bf70e17532f7cc6",
+    "entryHash": "923e5430a51b4ab63c0064c933e386939691d287ce4daabfbae3da4a66f9f6a6"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-22T10:10:05.241Z",
+    "finishedAt": "2026-07-22T10:10:17.977Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "923e5430a51b4ab63c0064c933e386939691d287ce4daabfbae3da4a66f9f6a6",
+    "entryHash": "f9b0feb8837ac4bddc0e82fa5a516bcab3f5e414c13878b59bc1f3340d5d7946"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--help",
+    "startedAt": "2026-07-26T11:11:24.002Z",
+    "finishedAt": "2026-07-26T11:11:24.010Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "f9b0feb8837ac4bddc0e82fa5a516bcab3f5e414c13878b59bc1f3340d5d7946",
+    "entryHash": "a02477c3b673d915b25554bca83cb1b0446a886d67970ffd33241e10fcd3aa02"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--help",
+    "startedAt": "2026-07-26T11:11:37.563Z",
+    "finishedAt": "2026-07-26T11:11:37.570Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "a02477c3b673d915b25554bca83cb1b0446a886d67970ffd33241e10fcd3aa02",
+    "entryHash": "3de5233bde3577d03a7f4d1eba0c6614c36cdc32d37a356ab4d8838e09961456"
   }
 ]

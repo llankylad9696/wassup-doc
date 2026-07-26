@@ -68,9 +68,14 @@ function parseFullFrameUnknowns(html) {
   return unknowns;
 }
 
+// Returns {cards, total, unmapped}: `cards` are the ones this gate can actually check, `total` is every
+// card-host found, and `unmapped` names the types skipped for want of an audit_contrast.json entry.
+// Reporting the skipped set is what makes a silently-empty run detectable (see the FAIL CLOSED note below).
 function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const cards = [];
+  const unmapped = new Set();
+  let total = 0;
   const hostRe = /<div class="card-host clip"[^>]*data-card-id="([^"]*)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*style="([^"]*)"[^>]*>([\s\S]*?)(?=<div class="card-host|<audio|<\/div>\s*<script|$)/g;
   let m;
   while ((m = hostRe.exec(html))) {
@@ -80,7 +85,8 @@ function parseChapter(file) {
     const typeM = inner.match(/<div class="card(?: [\w-]+)?"[^>]*>\s*<div class="([a-z][\w-]*)/) ||
                   inner.match(/<div class="(?!card")([a-z][\w-]*)/);
     const type = typeM ? typeM[1] : m[1].replace(/[\d_]+$/, "");
-    if (!CONTRAST.types[type]) continue; // only check types we have an expected fg/bg color for
+    total++;
+    if (!CONTRAST.types[type]) { unmapped.add(type); continue; } // no expected fg/bg for this type
     let rect = { l: px("left"), t: px("top"), w: px("width"), h: px("height") };
     // broll-caption's card-host is intentionally full-frame (1920x1080, so the B-roll <video>
     // underneath it can render) — the ACTUAL visible caption text sits in a small band at
@@ -94,7 +100,7 @@ function parseChapter(file) {
     if (rect.w < 50 || rect.h < 50) continue;
     cards.push({ id: m[1], type, start: parseFloat(m[2]), dur: parseFloat(m[3]), ...rect });
   }
-  return cards;
+  return { cards, total, unmapped: [...unmapped].sort() };
 }
 
 const chapters = fs.readdirSync(chaptersDir)
@@ -105,7 +111,7 @@ if (!chapters.length) { console.error(`no chapters with both index.html + render
 let anyFail = false;
 const results = [];
 for (const ch of chapters) {
-  const cards = parseChapter(ch.html);
+  const { cards, total: totalCards, unmapped } = parseChapter(ch.html);
   const fails = [], warns = [];
   // unknown full-frame timed elements = FAIL (not skip) — skipping unknown types is the hole
   for (const u of parseFullFrameUnknowns(fs.readFileSync(ch.html, "utf8")))
@@ -142,13 +148,26 @@ for (const ch of chapters) {
       if (fs.existsSync(framePath)) fs.unlinkSync(framePath);
     }
   }
+  // FAIL CLOSED (2026-07-26). This gate previously reported PASS having sampled zero frames:
+  // build/audit_contrast.json did not exist, so CONTRAST.types was {}, so the loop above skipped
+  // every card via `if (!cc) continue`, so fails stayed empty. EP001's whole run recorded
+  // "8/8 chapters pass visual QA ... sampled=0 frame(s)" while this gate -- the one written for the
+  // EP021 illegible-frame incident -- checked nothing at all. A gate that cannot evaluate its input
+  // must say so; silence that looks like success is worse than no gate.
+  if (!Object.keys(CONTRAST.types || {}).length)
+    fails.push(`no contrast map: build/audit_contrast.json is missing or has no types{} — this gate cannot evaluate anything (author it; build/audit_geometry.json lists the real card types)`);
+  else if (totalCards && !cards.length)
+    fails.push(`sampled 0 of ${totalCards} card(s): every card type present is absent from build/audit_contrast.json (${unmapped.join(", ")}) — add them rather than leaving them silently unchecked`);
   const status = fails.length ? "FAIL" : "PASS";
   if (fails.length) anyFail = true;
-  results.push({ chapter: ch.id, status, sampled: cards.length, fails, warns });
+  results.push({ chapter: ch.id, status, sampled: cards.length, cards: totalCards, unmapped, fails, warns });
 }
 
 for (const r of results) {
-  console.log(`\n${r.status}  ${r.chapter}  sampled=${r.sampled} frame(s)`);
+  // Report coverage, not just a count: "sampled=0 frame(s)" next to PASS is exactly how this gate
+  // hid for weeks. Showing sampled/total plus the unchecked types makes a hollow pass self-evident.
+  const unchecked = r.unmapped?.length ? `  unchecked types: ${r.unmapped.join(", ")}` : "";
+  console.log(`\n${r.status}  ${r.chapter}  sampled=${r.sampled}/${r.cards} card(s)${unchecked}`);
   for (const f of r.fails) console.log(`   ✗ ${f}`);
   for (const w of r.warns) console.log(`   ! ${w}`);
 }

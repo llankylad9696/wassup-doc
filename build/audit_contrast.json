@@ -1,0 +1,18 @@
+{
+  "_note": "New 2026-07-26. fg/bg/threshold read by audit_layout.mjs GATE 2D (~line 548, cc.fg/cc.bg/cc.threshold ?? 4.5) and audit_visual.mjs pixel-sampling gate (~line 128, same fields). Colors sourced from build/gen.mjs's :root token block and each card type's CSS rule; solid-plate types (rgba alpha >=0.96) treated as opaque. threshold 3 applied only where the type's own worst-case (lowest-contrast) text is genuinely WCAG 'large text' (>=24px, or >=18.66px bold) -- see per-entry comments below for the exact class/size that drove each fg pick. itemtko and broll-tint are intentionally omitted -- see bottom note.",
+  "types": {
+    "hook": { "fg": "#227A50", "bg": "#FFFFFF", "threshold": 4.5 },
+    "srcc": { "fg": "#227A50", "bg": "#FFFFFF", "threshold": 4.5 },
+    "prom": { "fg": "#227A50", "bg": "#FFFFFF", "threshold": 4.5 },
+    "statc": { "fg": "#0E1626", "bg": "#F4C56C", "threshold": 4.5 },
+    "title-bg": { "fg": "#5B6472", "bg": "#FFC53D", "threshold": 3 },
+    "sec-summ": { "fg": "#227A50", "bg": "#979590", "threshold": 3 },
+    "sec-presc": { "fg": "#227A50", "bg": "#979590", "threshold": 3 },
+    "poll-bg": { "fg": "#5B6472", "bg": "#979590", "threshold": 3 },
+    "recap-bg": { "fg": "#A13036", "bg": "#F1F3F6", "threshold": 4.5 },
+    "outro-bg": { "fg": "#FFC53D", "bg": "#0E1626", "threshold": 4.5 },
+    "disc": { "fg": "#FFFFFF", "bg": "#24140D", "threshold": 4.5 },
+    "hookmedia": { "fg": "#FFFFFF", "bg": "#16243A", "threshold": 4.5 },
+    "sbmedia": { "fg": "#FFFFFF", "bg": "#16243A", "threshold": 4.5 }
+  }
+}

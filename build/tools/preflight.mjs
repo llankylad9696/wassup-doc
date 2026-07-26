@@ -118,6 +118,16 @@ for (const f of ["hyperframes.json", ".env", "CLAUDE.md", "AGENTS.md", "PIPELINE
   check(f, fs.existsSync(path.join(ROOT, f)));
 check("build/audit_geometry.json (true card rects)", fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")),
   fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")) ? "" : "derive from frame.md before auditing");
+// GATE DATA (2026-07-26): audit_contrast.json had no preflight check and did not exist, which silently
+// turned GATE 2D (audit_layout.mjs) and the whole pixel-contrast pass (audit_visual.mjs) into no-ops --
+// both reported PASS having evaluated nothing. Gate CODE without gate DATA is a decorative gate, so the
+// data file gets the same existence check its sibling already had. Also assert it is non-empty: a file
+// containing {} would satisfy existsSync while leaving both gates exactly as dead as before.
+const contrastPath = path.join(ROOT, "build", "audit_contrast.json");
+let contrastTypes = 0;
+try { contrastTypes = Object.keys(JSON.parse(fs.readFileSync(contrastPath, "utf8")).types || {}).length; } catch {}
+check("build/audit_contrast.json (per-card fg/bg for the contrast gates)", contrastTypes > 0,
+  contrastTypes > 0 ? `${contrastTypes} card types mapped` : "missing or empty types{} — GATE 2D and visual contrast cannot evaluate anything without it");
 
 // 6. ALL sourcing keys resolvable (env or .env) — the full hierarchy is mandatory (§7)
 let envTxt = "";
