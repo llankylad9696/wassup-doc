@@ -51,7 +51,11 @@ const probes={
   "logo-dev":async()=>{const body=await j(asUrl("https://api.logo.dev/search",{q:"OpenAI"}),{headers:bearer(credential(env,"LOGODEV_SECRET_KEY"))});assert(Array.isArray(body)&&(body.length===0||body[0]?.domain||body[0]?.name),"expected search result array");return "brand search array";},
   brandfetch:async()=>{const body=await j("https://api.brandfetch.io/v2/brands/domain/brandfetch.com",{headers:bearer(credential(env,"BRANDFETCH_API_KEY"))});assert(body&&typeof body==="object"&&body.domain&&Array.isArray(body.logos),"missing domain or logos[]");return "brand object+logos[]";},
   klipy:async()=>{const body=await j(asUrl("https://api.klipy.com/v2/search",{q:"history",key:credential(env,"KLIPY_API_KEY"),client_key:"tqp-hyper",limit:1,contentfilter:"high"}));assert(Array.isArray(body.results)&&("next" in body),"missing Tenor-compatible results[] or next");return "results[]+next";},
-  ai33:async()=>{const body=await j("https://api.ai33.pro/v1/health-check",{headers:{"xi-api-key":credential(env,"AI33_API_KEY"),accept:"application/json"}});assert(body&&typeof body==="object"&&(body.success===true||body.status||body.message),"unexpected health-check object");return "health object";}
+  ai33:async()=>{const body=await j("https://api.ai33.pro/v1/health-check",{headers:{"xi-api-key":credential(env,"AI33_API_KEY"),accept:"application/json"}});assert(body&&typeof body==="object"&&(body.success===true||body.status||body.message),"unexpected health-check object");return "health object";},
+  // Cheap probes -- both list available models rather than making a billed completion call.
+  deepseek:async()=>{const body=await j("https://api.deepseek.com/models",{headers:{authorization:`Bearer ${credential(env,"DEEPSEEK_API_KEY")}`,accept:"application/json"}});assert(Array.isArray(body?.data)&&body.data.some(m=>m.id==="deepseek-v4-flash"),"deepseek-v4-flash missing from /models list");return "models list";},
+  // x-goog-api-key, NOT Authorization: Bearer -- verified live 2026-07-26 (Bearer returns 401).
+  gemini:async()=>{const body=await j("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":credential(env,"GEMINI_API_KEY"),accept:"application/json"}});assert(Array.isArray(body?.models)&&body.models.length>0,"gemini models list empty or missing");return "models list";}
 };
 
 const enabled=registry.providers.filter(p=>p.enabled===true&&p.required===true);

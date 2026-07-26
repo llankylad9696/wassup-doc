@@ -148,6 +148,7 @@ export const GATE_FILES_HARDCODED = [
   "build/style_profiles/documentary.json",
   "build/style_profiles/true_crime.json",
   "build/style_profiles/explainer.json",
+  "build/config/llm_routing.json",
 ];
 
 // AUTO: everything else that is still gate-class (judges output, enforces sequencing, or is
@@ -192,6 +193,14 @@ export const GATE_FILES_AUTO = [
   "build/tools/tts_ai33.mjs",
   "build/tools/credentials_status.mjs",
   "build/tools/lib/ai33_client.mjs",
+  "build/tools/lib/llm_client.mjs",
+  "build/tools/llm_review_media.mjs",
+  "build/tools/llm_review_frames.mjs",
+  "build/tools/llm_review_audio.mjs",
+  "build/tools/llm_triage_candidates.mjs",
+  "build/tools/llm_draft_storyboard.mjs",
+  "build/tools/llm_draft_text.mjs",
+  "build/tools/refresh_capabilities.mjs",
 ];
 
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "at": "2026-07-26T21:59:25.060Z",
+      "task": "sfx-review",
+      "episode": "EP001",
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 204,
+      "completionTokens": 136,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-26T21:59:41.322Z",
+      "task": "sfx-review",
+      "episode": "EP001",
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 94,
+      "completionTokens": 32,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-26T22:02:57.383Z",
+      "task": "sfx-review",
+      "episode": "EP001",
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 224,
+      "completionTokens": 140,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-26T22:03:01.779Z",
+      "task": "sfx-review",
+      "episode": "EP001",
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 224,
+      "completionTokens": 139,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-26T22:04:44.824Z",
+      "task": "media-triage-metadata",
+      "episode": "EP001",
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "promptTokens": 4442,
+      "completionTokens": 1200,
+      "cachedTokens": 0,
+      "costUsd": 0.0009578800000000001
+    },
+    {
+      "at": "2026-07-26T22:06:39.469Z",
+      "task": "storyboard-review-draft",
+      "episode": "EP001",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "promptTokens": 257,
+      "completionTokens": 545,
+      "cachedTokens": 0,
+      "costUsd": 0.0005859449999999999
+    },
+    {
+      "at": "2026-07-26T22:08:53.926Z",
+      "task": "doc-consolidation-draft",
+      "episode": null,
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "promptTokens": 1515,
+      "completionTokens": 1203,
+      "cachedTokens": 0,
+      "costUsd": 0.00054894
+    },
+    {
+      "at": "2026-07-26T22:14:50.353Z",
+      "task": "doc-consolidation-draft",
+      "episode": null,
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "promptTokens": 1535,
+      "completionTokens": 1296,
+      "cachedTokens": 0,
+      "costUsd": 0.0005777800000000001
+    },
+    {
+      "at": "2026-07-26T22:14:56.746Z",
+      "task": "doc-consolidation-draft",
+      "episode": null,
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "promptTokens": 1353,
+      "completionTokens": 777,
+      "cachedTokens": 0,
+      "costUsd": 0.00040698000000000004
+    },
+    {
+      "at": "2026-07-26T22:16:23.067Z",
+      "task": "storyboard-review-draft",
+      "episode": "EP001",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "promptTokens": 1597,
+      "completionTokens": 1034,
+      "cachedTokens": 0,
+      "costUsd": 0.001594275
+    }
+  ]
+}

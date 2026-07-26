@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// LLM CANDIDATE TRIAGE (2026-07-27). Two-pass narrowing over assets/history/_review/candidates.json:
+// (1) DeepSeek reads only metadata (title/description/query text, no media) to reject obviously
+// off-topic candidates for free; (2) Gemini opens the real preview image for the metadata survivors
+// and narrows again on visual grounds. NEITHER pass selects -- this writes a narrowed ordering that
+// a human/Claude still shortlists and reviews through the existing author_stock_shortlist.mjs +
+// llm_review_media.mjs / verify_media_review.mjs path. mayAccept:false is enforced by llm_client.mjs
+// reading llm_routing.json; this tool does not additionally check it, but never treats triage output
+// as a pick.
+//
+// This is the metadata+visual triage half of the D8 sourcing-acceleration plan (judge before you
+// download): it deliberately works off previewUrl/localPreview (small, already-fetched images) so it
+// can run BEFORE the expensive --strips download+ffmpeg materialization step, not after.
+//
+// Usage: node build/tools/llm_triage_candidates.mjs [--name <allocationName>] [--episode EPxxx]
+import fs from "node:fs";
+import path from "node:path";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("llm_triage_candidates.mjs");
+import { runLlmTask } from "./lib/llm_client.mjs";
+
+const ROOT = process.cwd();
+const argv = process.argv.slice(2);
+const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
+const ONLY_NAME = arg("--name");
+const EP = (arg("--episode") || process.env.EPISODE_ID || "").toUpperCase();
+
+const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
+const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
+const OUT = path.join(REVIEW_DIR, "llm_triage.json");
+if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
+const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+
+const metadataPrompt = (name, record, rows) => `You are triaging b-roll/image candidates for a documentary beat by METADATA ONLY -- you have not
+seen the media yet. Beat: "${name}". Context: ${record.intendedUse || record.narrativeContext || "(none recorded)"}.
+Requirements it must show: ${JSON.stringify(record.mustShow || [])}
+Requirements it must NOT show: ${JSON.stringify(record.mustAvoid || [])}
+
+Candidates (id, query used, title/description):
+${rows.map((r, i) => `${i + 1}. id="${r.id}" query="${r.query || ""}" title="${r.title || r.description || ""}"`).join("\n")}
+
+Reply with ONLY a JSON object: {"keep": ["<id>", ...ordered most-to-least promising], "reject": [{"id":"<id>", "reason":"<why the metadata alone rules it out, min 15 chars>"}]}
+Only reject when the metadata itself is clearly off-topic or violates a must-avoid; when unsure, keep it for visual triage.`;
+
+const visualPrompt = (name, record, row) => `You are visually triaging ONE candidate image for a documentary beat, before any expensive
+download/processing. Beat: "${name}". Context: ${record.intendedUse || record.narrativeContext || "(none recorded)"}.
+Requirements it must show: ${JSON.stringify(record.mustShow || [])}
+Requirements it must NOT show: ${JSON.stringify(record.mustAvoid || [])}
+Candidate title: "${row.title || row.description || ""}"
+
+Look at the attached image. Reply with ONLY a JSON object:
+{"onTopic": true|false, "observed": "<what is actually visible, concrete, min 20 chars>", "reason": "<min 15 chars>"}`;
+
+const fetchPreviewBase64 = async (row) => {
+  if (row.localPreview && fs.existsSync(path.resolve(ROOT, row.localPreview))) {
+    return fs.readFileSync(path.resolve(ROOT, row.localPreview)).toString("base64");
+  }
+  if (!row.previewUrl) return null;
+  const response = await fetch(row.previewUrl);
+  if (!response.ok) return null;
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.length > 5 * 1024 * 1024) return null; // preview should be small; a huge response means it isn't a thumbnail
+  return buffer.toString("base64");
+};
+
+const run = async () => {
+  const out = { batchHash: sheet.batchHash, at: new Date().toISOString(), items: {} };
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    if (ONLY_NAME && name !== ONLY_NAME) continue;
+    const rows = (Array.isArray(record.candidates) ? record.candidates : []).filter((r) => r.mediaType === "image" && r.id);
+    if (!rows.length) continue;
+
+    const metaResult = await runLlmTask(ROOT, "media-triage-metadata", {
+      userText: metadataPrompt(name, record, rows), jsonMode: true, episode: EP || record.episode || "",
+    });
+    if (metaResult.fallback) { console.error(`llm_triage_candidates: ${name}: ${metaResult.reason} -- skipping metadata triage for this item, keeping all candidates`); continue; }
+    let metaParsed;
+    try { metaParsed = JSON.parse(metaResult.text); }
+    catch (error) { console.error(`llm_triage_candidates: ${name}: metadata triage returned invalid JSON: ${error.message}`); continue; }
+    const keptIds = new Set((metaParsed.keep || []).length ? metaParsed.keep : rows.map((r) => r.id));
+    const survivors = rows.filter((r) => keptIds.has(r.id));
+
+    const visual = [];
+    for (const row of survivors) {
+      const b64 = await fetchPreviewBase64(row);
+      if (!b64) { visual.push({ id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null }); continue; }
+      const visResult = await runLlmTask(ROOT, "media-triage-visual", {
+        userText: visualPrompt(name, record, row), media: [{ mimeType: "image/jpeg", base64: b64 }], jsonMode: true, episode: EP || record.episode || "",
+      });
+      if (visResult.fallback) { visual.push({ id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null }); continue; }
+      let visParsed;
+      try { visParsed = JSON.parse(visResult.text); }
+      catch { visual.push({ id: row.id, onTopic: true, observed: "(invalid triage response, kept by default)", reason: "parse error", authoredBy: null }); continue; }
+      visual.push({ id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy });
+    }
+
+    out.items[name] = {
+      metadataKept: [...keptIds],
+      metadataRejected: metaParsed.reject || [],
+      visualTriage: visual,
+      recommendedOrder: visual.filter((v) => v.onTopic).map((v) => v.id).concat(visual.filter((v) => !v.onTopic).map((v) => v.id)),
+      authoredByMetadata: metaResult.authoredBy,
+    };
+    console.log(`  ${name}: ${rows.length} -> ${survivors.length} metadata survivors -> ${visual.filter((v) => v.onTopic).length} visually on-topic`);
+  }
+  fs.writeFileSync(OUT, `${JSON.stringify(out, null, 2)}\n`);
+  console.log(`llm_triage_candidates: wrote ${path.relative(ROOT, OUT)}. This is a narrowing, not a selection -- run author_stock_shortlist.mjs and the normal review path next.`);
+};
+
+run().catch((error) => { console.error(`llm_triage_candidates: ${error.message}`); process.exit(1); });

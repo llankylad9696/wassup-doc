@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// LLM STORYBOARD REVIEW DRAFT (2026-07-27). DeepSeek critiques the LATEST submitted storyboard
+// revision against its bound media census and writes a review_draft.json in the exact shape
+// storyboard_cycle.mjs --submit-review expects. This tool never authors a revision itself --
+// scene-graph authorship (beats/media/timing) must exactly match build/storyboard/media_census.json
+// or storyboard_cycle.mjs's censusErrors() check refuses it, and an LLM inventing or reshuffling
+// media bindings risks a plausible-looking but non-matching scene graph. Critique is text-only and
+// carries no such invention risk, so that is the safe half to automate here.
+//
+// Output is a DRAFT: a human/Claude still runs
+//   npm run storyboard:cycle -- --submit-review <review_draft.json>
+// as its own stage (a different STAGE_RUN_ID from the revision's authorRunId), which is what
+// actually enforces reviewer independence, beat coverage, and verdict/findings substance.
+//
+// Usage: node build/tools/llm_draft_storyboard.mjs [--out <path>]
+import fs from "node:fs";
+import path from "node:path";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+verifyGateIntegrity("llm_draft_storyboard.mjs");
+import { runLlmTask } from "./lib/llm_client.mjs";
+
+const ROOT = process.cwd();
+const argv = process.argv.slice(2);
+const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
+const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+
+const SB = path.join(ROOT, "build", "storyboard");
+const REV = path.join(SB, "revisions");
+const CENSUS = path.join(SB, "media_census.json");
+const POLICY = path.join(ROOT, "build", "config", "storyboard_intelligence.json");
+const OUT = path.resolve(ROOT, arg("--out") || path.join(SB, "llm_review_draft.json"));
+
+if (!fs.existsSync(CENSUS)) { console.error(`missing ${path.relative(ROOT, CENSUS)} -- run the census stage first`); process.exit(1); }
+const numbered = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /^\d{3}\.json$/.test(n)).sort() : []);
+const revisionFiles = numbered(REV);
+if (!revisionFiles.length) { console.error("no storyboard revisions submitted yet"); process.exit(1); }
+const latestFile = path.join(REV, revisionFiles.at(-1));
+const rev = read(latestFile);
+const census = read(CENSUS);
+const requiredSkills = (fs.existsSync(POLICY) ? read(POLICY).workflow?.requiredReviewSkills : []) || [];
+
+const beats = rev.storyboard.beats || [];
+const beatSummaries = beats.map((b) => ({
+  id: b.id, type: b.type, timelineStartSec: b.timelineStartSec, timelineEndSec: b.timelineEndSec,
+  heroMoment: b.heroMoment || false, treatment: b.treatment, transition: b.transition,
+  mediaFile: b.media?.file, mediaType: b.media?.mediaType,
+}));
+
+// A real EP001 revision has 194 beats -- far past what one call fits inside
+// storyboard-review-draft's 3500-token cap. Chunk beats into windows (with a small overlap so
+// cross-chunk transitions aren't judged blind), collect per-chunk beatVerdicts/findings, then a
+// final lightweight synthesis call reads only the aggregated chunk output (not full beat data
+// again) to produce the whole-episode sequence/coverage/pacing verdicts.
+const CHUNK_SIZE = 25;
+const CHUNK_OVERLAP = 3;
+
+const chunkBeats = (list) => {
+  if (list.length <= CHUNK_SIZE) return [list];
+  const chunks = [];
+  for (let start = 0; start < list.length; start += CHUNK_SIZE - CHUNK_OVERLAP) {
+    chunks.push(list.slice(start, start + CHUNK_SIZE));
+    if (start + CHUNK_SIZE >= list.length) break;
+  }
+  return chunks;
+};
+
+const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? " HERO" : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.mediaFile || "(none)"}`;
+
+const chunkPrompt = (chunk, chunkIndex, totalChunks) => `You are an independent storyboard critic reviewing PART ${chunkIndex + 1} of ${totalChunks} of a
+documentary episode (${rev.episode}), revision ${rev.revisionHash.slice(0, 12)}. You do NOT propose new media
+or timing -- only judge what is here: pacing and whether each beat's treatment/transition genuinely serves
+its narrative role. You are seeing only this slice of the full beat sequence, so do NOT judge overall
+episode-level sequencing here -- that happens in a separate synthesis pass. Judge only per-beat fit.
+
+Beats in this slice (in episode order):
+${chunk.map(beatLine).join("\n")}
+
+Reply with ONLY a JSON object, no prose outside it:
+{
+  "beatVerdicts": [${chunk.map((b) => `{"beatId": "${b.id}", "status": "pass"|"fail", "notes": "<substantive note on this beat's pacing/treatment fit, min 20 chars>"}`).join(", ")}],
+  "findings": [{"id": "<short-id>", "beatId": "<beatId>", "problem": "<min 24 chars>", "requiredChange": "<min 24 chars>"}]
+}`;
+
+const synthesisPrompt = (summary) => `You are synthesizing a whole-episode storyboard review from ${summary.chunkCount} already-completed
+per-beat review passes for documentary episode (${rev.episode}), revision ${rev.revisionHash.slice(0, 12)}
+(${summary.totalBeats} beats total, duration ${census.durationSec}s, ${(census.allocations || []).length} media
+allocations). Per-beat results: ${summary.passCount} pass, ${summary.failCount} fail, ${summary.findingCount} finding(s) raised.
+
+Revision summary: ${rev.revisionSummary}
+
+Based on this aggregate, reply with ONLY a JSON object:
+{
+  "sequenceVerdict": "<does the beat order build tension/momentum correctly across the whole episode, min 30 chars>",
+  "coverageVerdict": "<does the episode as a whole have media/treatment that serves every beat, min 30 chars>",
+  "pacingVerdict": "<is the overall pacing plan (hold times, transitions, hero-moment placement) sound, min 30 chars>"
+}`;
+
+const run = async () => {
+  const chunks = chunkBeats(beatSummaries);
+  const beatVerdictsById = new Map();
+  const allFindings = [];
+  let authoredBySample = null;
+
+  for (let i = 0; i < chunks.length; i += 1) {
+    const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: chunkPrompt(chunks[i], i, chunks.length), jsonMode: true, episode: rev.episode });
+    if (result.fallback) { console.error(`llm_draft_storyboard: chunk ${i + 1}/${chunks.length}: ${result.reason} -- falling back to Claude/manual review`); process.exit(3); }
+    let parsed;
+    try { parsed = JSON.parse(result.text); }
+    catch (error) { console.error(`llm_draft_storyboard: chunk ${i + 1}/${chunks.length}: model did not return valid JSON: ${error.message}\n${result.text.slice(0, 400)}`); process.exit(1); }
+    for (const v of parsed.beatVerdicts || []) if (!beatVerdictsById.has(v.beatId)) beatVerdictsById.set(v.beatId, v); // overlap: first chunk's verdict wins for a beat seen twice
+    for (const f of parsed.findings || []) allFindings.push(f);
+    authoredBySample = result.authoredBy;
+    console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
+  }
+
+  const beatVerdicts = beatSummaries.map((b) => beatVerdictsById.get(b.id)).filter(Boolean);
+  const passCount = beatVerdicts.filter((v) => v.status === "pass").length;
+  const failCount = beatVerdicts.filter((v) => v.status === "fail").length;
+
+  const synthResult = await runLlmTask(ROOT, "storyboard-review-draft", {
+    userText: synthesisPrompt({ chunkCount: chunks.length, totalBeats: beatSummaries.length, passCount, failCount, findingCount: allFindings.length }),
+    jsonMode: true, episode: rev.episode,
+  });
+  if (synthResult.fallback) { console.error(`llm_draft_storyboard: synthesis: ${synthResult.reason} -- falling back to Claude/manual review`); process.exit(3); }
+  let synthParsed;
+  try { synthParsed = JSON.parse(synthResult.text); }
+  catch (error) { console.error(`llm_draft_storyboard: synthesis: model did not return valid JSON: ${error.message}\n${synthResult.text.slice(0, 400)}`); process.exit(1); }
+
+  const verdict = failCount === 0 && allFindings.length === 0 ? "pass" : "fail";
+  const draft = {
+    revisionHash: rev.revisionHash,
+    reviewerRole: "independent-storyboard-critic",
+    skillsInvoked: requiredSkills,
+    verdict,
+    beatVerdicts,
+    sequenceVerdict: synthParsed.sequenceVerdict,
+    coverageVerdict: synthParsed.coverageVerdict,
+    pacingVerdict: synthParsed.pacingVerdict,
+    findings: allFindings,
+    authoredBy: authoredBySample,
+    chunked: chunks.length > 1,
+    chunkCount: chunks.length,
+  };
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, `${JSON.stringify(draft, null, 2)}\n`);
+  console.log(`llm_draft_storyboard: wrote ${path.relative(ROOT, OUT)} (verdict=${draft.verdict}, ${draft.findings.length} finding(s), ${chunks.length} chunk(s)). This is a DRAFT -- run as a separate stage:\n  npm run storyboard:cycle -- --submit-review ${path.relative(ROOT, OUT)}`);
+};
+
+run().catch((error) => { console.error(`llm_draft_storyboard: ${error.message}`); process.exit(1); });

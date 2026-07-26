@@ -1,9 +1,33 @@
 import fs from 'node:fs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
+const triageFile='assets/history/_review/llm_triage.json';
+// D8 sourcing acceleration: when llm_triage_candidates.mjs has narrowed+visually-triaged this batch
+// (same batchHash), prefer its recommendedOrder over raw fetch order -- it already rejected
+// off-topic candidates by metadata AND by opening the real preview image, cheaper and earlier than
+// this shortlist otherwise finding out at full review time. Triage only narrows; it never
+// overrides relevanceWarning-based exclusion below, and a missing/stale triage file is not an
+// error -- this stage works exactly as before without one.
+let triageByName={};
+if(fs.existsSync(triageFile)){
+  try{
+    const triage=JSON.parse(fs.readFileSync(triageFile,'utf8'));
+    const data0=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(triage.batchHash===data0.batchHash)triageByName=triage.items||{};
+  }catch{/* ignore unreadable/stale triage file, fall back to untriaged ordering */}
+}
 const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={}; const usedPrimary=new Set();
 for(const [name,record] of Object.entries(data.items)){
-  const candidates=Array.isArray(record.candidates)?record.candidates:[];
+  let candidates=Array.isArray(record.candidates)?record.candidates:[];
+  const triageOrder=triageByName[name]?.recommendedOrder;
+  if(Array.isArray(triageOrder)&&triageOrder.length){
+    const rank=new Map(triageOrder.map((id,i)=>[id,i]));
+    candidates=[...candidates].sort((a,b)=>{
+      const ra=rank.has(a.id)?rank.get(a.id):triageOrder.length;
+      const rb=rank.has(b.id)?rank.get(b.id):triageOrder.length;
+      return ra-rb;
+    });
+  }
   const clean=candidates.filter(candidate=>!candidate.relevanceWarning);
   // Shortlisting is allocation-local. Cross-allocation uniqueness belongs at selection/census,
   // not here: suppressing an ID because another beat is comparing it can leave a valid

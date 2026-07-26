@@ -36,6 +36,31 @@ const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "
 const hasSubstance = (s, minLen = 25) => typeof s === "string" && s.trim().length >= minLen && !GENERIC_FILLER.has(s.trim().toLowerCase());
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
+// ANTI-RUBBER-STAMP CONTROL #1 (2026-07-26): a machine reviewer (DeepSeek/Gemini via llm_client.mjs)
+// can satisfy the 25-char + filler check with fluent-sounding but unobserved prose. Require the note
+// to name concrete on-screen content, the bound intent, and the reasoning connecting them -- a model
+// that did not actually look at the frame cannot produce a plausible "shows:" clause under scrutiny.
+const OBSERVATION_FORMAT = /^shows:\s*(.+?)\s*\|\s*intent:\s*(.+?)\s*\|\s*verdict because:\s*(.+)$/i;
+function hasObservationFormat(note) {
+  const m = OBSERVATION_FORMAT.exec(String(note || "").trim());
+  if (!m) return false;
+  return [m[1], m[2], m[3]].every(part => part.trim().length >= 8);
+}
+
+// ANTI-RUBBER-STAMP CONTROL #3 (2026-07-26): this stage REQUIRES VISION (it exists because "does the
+// frame match intent" cannot be judged from metadata). A verdict's authoredBy.model must be in
+// llm_routing.json's multimodalModels[], or be Claude itself (Claude is presumed to have actually
+// looked -- it is also the spot-audit control, so it cannot rubber-stamp its own audit). This makes
+// "a text-only model signed off on a picture" structurally impossible, not just against convention.
+function loadMultimodalModels() {
+  try {
+    const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+    return new Set(routing.multimodalModels || []);
+  } catch {
+    return new Set();
+  }
+}
+
 const finalP = path.join(ROOT, "build", "storyboard", "final.json");
 if (!fs.existsSync(finalP)) { console.error("no build/storyboard/final.json — semantic QA needs the locked plan"); process.exit(1); }
 const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
@@ -53,6 +78,13 @@ if (argv.includes("--verify")) {
   const errs = [];
   if (sheet.episode !== EP) errs.push(`review sheet belongs to ${sheet.episode || "unknown"}, not ${EP}`);
   if (pass.reviewSheetSha256 !== sha256(SHEET)) errs.push("semantic pass is not bound to the exact current review_sheet.json hash");
+  // ANTI-RUBBER-STAMP CONTROL #4 (producer != reviewer, 2026-07-26): this was the one review stage
+  // in the whole pipeline with no code-enforced independence check -- it relied on procedural
+  // instruction only. Now matches the other seven independent-review gates exactly.
+  const reviewerRunId = String(pass.reviewerRunId || "");
+  if (!reviewerRunId) errs.push("semantic_qa_pass.json is missing reviewerRunId -- review must run through stage_runner, not be hand-authored outside a stage");
+  else if (sheet.producerRunId && reviewerRunId === sheet.producerRunId) errs.push("semantic QA review must be a separate machine-issued stage from frame extraction (producerRunId === reviewerRunId)");
+  const multimodalModels = loadMultimodalModels();
   if (verdicts.length !== (sheet.frames || []).length || byBeat.size !== verdicts.length) errs.push("verdict list must contain exactly one unique entry for every review-sheet frame");
   for (const [relative, expected] of Object.entries(sheet.sourceHashes || {})) {
     const file = path.join(ROOT, relative);
@@ -67,6 +99,10 @@ if (argv.includes("--verify")) {
     if (v.verdict !== "PASS" && v.verdict !== "FAIL") errs.push(`beat ${row.beat}: verdict "${v.verdict}" invalid`);
     if (v.verdict === "FAIL") errs.push(`beat ${row.beat}: verdict FAIL — "${v.note || ""}" (fix the visual, re-render, re-review)`);
     if (!hasSubstance(v.note)) errs.push(`beat ${row.beat}: verdict note missing/too thin ("${v.note || ""}") — say WHAT is on the frame and WHY it satisfies viewer_takeaway/must_show/avoid, >=25 chars of real observation`);
+    if (!hasObservationFormat(v.note)) errs.push(`beat ${row.beat}: verdict note must follow "shows: <concrete elements visible> | intent: <bound intent> | verdict because: <reasoning>" — a model that did not look cannot produce this format`);
+    // CONTROL #2: provenance required on every verdict.
+    if (!v.authoredBy || typeof v.authoredBy !== "object") errs.push(`beat ${row.beat}: verdict missing authoredBy provenance {provider, model, ...}`);
+    else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
   }
   // freshness: verdicts must postdate the frames they judge
   if (fs.existsSync(PASS) && fs.existsSync(SHEET) && fs.statSync(PASS).mtimeMs < fs.statSync(SHEET).mtimeMs)
@@ -167,8 +203,11 @@ for (const w of windows) {
 if (fails) { console.error(`\n✘ ${fails} frame(s) could not be extracted — coverage must be 100%`); process.exit(1); }
 const sourceHashes = {};
 for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json")]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
-fs.writeFileSync(SHEET, JSON.stringify({ schemaVersion: 2, episode: EP, generatedAt: new Date().toISOString(), sourceHashes, frames }, null, 2));
+// producerRunId (CONTROL #4): this is the extraction/producer half's stage identity. --verify below
+// refuses if the reviewer's STAGE_RUN_ID matches this one.
+const producerRunId = String(process.env.STAGE_RUN_ID || "");
+fs.writeFileSync(SHEET, JSON.stringify({ schemaVersion: 2, episode: EP, generatedAt: new Date().toISOString(), producerRunId, sourceHashes, frames }, null, 2));
 console.log(`\n✓ ${frames.length} beat frames → ${path.relative(ROOT, QA_DIR)}; review sheet written.`);
-console.log(`NEXT (agent-judgment half): view EACH frame against its intent and write build/semantic_qa_pass.json:`);
-console.log(`  { "episode": "${EP}", "at": "<iso>", "reviewSheetSha256": "${sha256(SHEET)}", "verdicts": [{ "beat": "...", "frame": "<exact row.frame>", "frameSha256": "<exact row.frameSha256>", "verdict": "PASS"|"FAIL", "note": "<what is actually on the frame and why it satisfies/violates the intent>" }] }`);
+console.log(`NEXT (agent-judgment half, a SEPARATE stage run from this one): view EACH frame against its intent and write build/semantic_qa_pass.json:`);
+console.log(`  { "episode": "${EP}", "at": "<iso>", "reviewerRunId": "<current STAGE_RUN_ID, must differ from producerRunId ${producerRunId}>", "reviewSheetSha256": "${sha256(SHEET)}", "verdicts": [{ "beat": "...", "frame": "<exact row.frame>", "frameSha256": "<exact row.frameSha256>", "verdict": "PASS"|"FAIL", "note": "shows: <concrete elements actually visible> | intent: <bound intent> | verdict because: <reasoning>", "authoredBy": {"provider": "claude"|"gemini", "model": "...", ...} }] }`);
 console.log(`then: node build/tools/audit_semantic_frames.mjs ${EP} --verify`);

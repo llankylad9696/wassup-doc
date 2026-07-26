@@ -1,0 +1,27 @@
+{
+  "_note": "New 2026-07-26. Read by build/tools/lib/llm_client.mjs. HARDCODED tier -- a caller passes a TASK NAME, never a model id, so a task not listed in tasks{} cannot run and cannot silently escalate to a pricier model. requiresVision/requiresAudio tasks are mechanically rejected if routed to a model absent from multimodalModels[] -- this makes 'DeepSeek signed off on a picture' structurally impossible, not just forbidden by convention. mayAccept:false means the task may only NARROW/DRAFT a shortlist, never make the final selection -- verify_media_review.mjs and friends still require a human/Claude-authored selections.json regardless of what this task produced.",
+  "schemaVersion": 1,
+  "multimodalModels": ["gemini-3.6-flash"],
+  "ceilings": {
+    "perEpisodeUsd": 2.0,
+    "perCallMaxTokens": 4000
+  },
+  "tasks": {
+    "narration-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
+    "owned-library-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
+    "media-triage-metadata": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 1200, "mayAccept": false},
+    "media-triage-visual": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
+    "media-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 2000, "mayAccept": false},
+    "generated-image-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
+    "image-prompt-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 1200, "mayAccept": false},
+    "music-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
+    "sfx-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1000, "mayAccept": false},
+    "storyboard-revision-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
+    "storyboard-review-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
+    "semantic-frame-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
+    "snapshot-smoke-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
+    "script-section-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 4000, "mayAccept": false},
+    "youtube-metadata-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 2000, "mayAccept": false},
+    "doc-consolidation-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 4000, "mayAccept": false}
+  }
+}

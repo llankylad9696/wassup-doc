@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
+import {checkFreshness} from "./refresh_capabilities.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
@@ -147,6 +148,21 @@ const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools
 check("full media provider suite reachable", mediaPreflight.status === 0,
   mediaPreflight.status === 0 ? `${providerRegistry.providers.filter(p => p.required).length} routes ready`
     : ((mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).slice(-1)[0]));
+
+// 6c. LLM capability freshness (D5) — a routed model can go from usable to retired without
+// warning (gemini-2.5-flash 404'd despite still being listed), so a stale or missing
+// provider_capabilities.json is a real risk, not decoration. FAIL past 30 days or if it was
+// never generated; WARN (INFO only) past 7 days -- matches refresh_capabilities.mjs's own
+// maxAgeWarnDays/maxAgeFailDays so the two never drift apart.
+{
+  const freshness = checkFreshness(ROOT);
+  const failStates = new Set(["missing", "fail"]);
+  check("LLM provider capabilities probed recently (run: npm run llm:refresh)", !failStates.has(freshness.status),
+    freshness.status === "missing" ? "never probed — run npm run llm:refresh before any LLM-routed stage"
+      : freshness.status === "fail" ? `${Math.round(freshness.ageDays)}d old, past the 30-day fail threshold`
+      : "");
+  if (freshness.status === "warn") console.log(`i  LLM capability probe is ${Math.round(freshness.ageDays)}d old — past the 7-day warn threshold, run npm run llm:refresh soon`);
+}
 // 6b. lambda cloud rendering — OPTIONAL availability-gated first choice for >130s/4K (§2.9).
 // INFO only, never a FAIL: local render remains the accepted path when unconfigured.
 {

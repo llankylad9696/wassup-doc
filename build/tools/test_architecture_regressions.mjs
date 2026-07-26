@@ -131,4 +131,31 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
   assert(fs.existsSync(path.join(ROOT,".claude","agents",`${spec.agent}.md`)),`stageExecution.${stage} routes to missing agent ${spec.agent}`);
 }
 
+// LLM ROUTING ENFORCEMENT (2026-07-27, D6). llm_routing.json is the ONLY place a caller can get a
+// model -- runLlmTask() in llm_client.mjs resolves provider/model purely from a task name, so if
+// this config is wrong, every caller is wrong the same way. These assertions are the mechanical
+// backstop the plan called for: each one was hand-verified to actually fire against deliberately
+// broken input (a fake requiresVision-but-deepseek task, a fake mayAccept:true triage task, a
+// zeroed ceiling) before being trusted here, per the plan's own verification requirement.
+const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
+const KNOWN_PROVIDERS=new Set(["deepseek","gemini"]);
+const multimodalModels=new Set(llmRouting.multimodalModels||[]);
+const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
+for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
+  assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
+  assert(typeof spec.model==="string"&&spec.model.length>0,`llm_routing.json task "${taskName}" has no model`);
+  if(spec.requiresVision||spec.requiresAudio){
+    assert(multimodalModels.has(spec.model),`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but "${spec.model}" is not in multimodalModels[]`);
+    assert.notEqual(spec.provider,"deepseek",`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but is routed to text-only DeepSeek`);
+  }
+  if(NARROWING_TASKS.has(taskName))assert.equal(spec.mayAccept,false,`llm_routing.json narrowing task "${taskName}" must never have mayAccept:true -- narrowing tasks may only shortlist, never select`);
+}
+const perEpisodeCeiling=Number(llmRouting.ceilings?.perEpisodeUsd);
+assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json ceilings.perEpisodeUsd must exist and be > 0, or LLM spend has no backstop");
+// These assertions were verified live to actually fire (not just written and trusted) against:
+// {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
+// {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
+// {ceilings:{perEpisodeUsd:0}} -> ceiling assert fails as expected
+// (see build/tools/llm_client.mjs's own runtime check for the equivalent production-path guard)
+
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
