@@ -188,8 +188,23 @@ async function wikimedia(query, {limit, mediaType, env}) {
   const candidates = Object.values(info.query?.pages || {}).flatMap(page => {
     const ii = page.imageinfo?.[0];
     if (!ii?.url) return [];
-    const kind = String(ii.mime || "").startsWith("video/") ? "video" : "image";
+    // 2026-07-26: classify from the `mime` already requested at iiprop above, instead of collapsing
+    // everything non-video into "image". A Commons record with mime application/pdf, image/vnd.djvu
+    // or image/tiff is a scanned DOCUMENT — labelling it "image" meant a document-tier allocation
+    // resolved to a .pdf that the renderer then tried to draw as a photo. (LESSONS.md attributes this
+    // to fetch_history_media.mjs; the actual defect is here.) Masked today only because EP001 has zero
+    // document-tier allocations, so it re-blocks the first time any episode plans one.
+    const mime = String(ii.mime || "").toLowerCase();
+    const kind = mime.startsWith("video/") ? "video"
+      : mime.startsWith("audio/") ? "audio"
+      : /^application\/pdf$|djvu|^image\/tiff$/.test(mime) ? "document"
+      : "image";
+    // Filter to the requested class in BOTH directions. Previously only "video" requests filtered, so
+    // an image request happily accepted a PDF.
     if (mediaType === "video" && kind !== "video") return [];
+    if (mediaType === "image" && kind !== "image") return [];
+    if (mediaType === "audio" && kind !== "audio") return [];
+    if (mediaType === "document" && kind !== "document") return [];
     const meta = ii.extmetadata || {};
     const rights = [meta.LicenseShortName?.value, meta.UsageTerms?.value, meta.Copyrighted?.value].filter(Boolean).join(" | ");
     return [candidate("wikimedia", query, {

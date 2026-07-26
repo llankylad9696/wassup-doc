@@ -397,3 +397,4 @@ npm run mode -- --reapprove-gates --reason "add missing gen npm script (S22 was 
 
 ## Live log (machine-appended)
 - [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
+- [2026-07-26 17:05] STEP FAIL [claude]: audit videos/EP001/chapters — one or more audit gates failed

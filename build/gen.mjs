@@ -420,10 +420,21 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
    raw TH video showing through undimmed behind dark-brown text (confirmed via ground-truth
    hyperframes snapshot on ch9 t=123.5s/150.94s — the exact "text_occluded" gate failures).
    Every fullWash cls now gets a real cream wash matching .sec-wash/.recap-bg. */
-.sec-summ{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
-.sec-presc{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
-.commentq-wash{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
-.poll-bg{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.90) 45%,rgba(244,240,232,0.62) 100%);}
+/* CONTRAST FIX (2026-07-26, revived GATE 2D). The 0.62 far stop was the defect. These cards centre
+   wide text (padding 0 180px => glyphs span ~9%-91% of frame width), so text DOES sit in the far
+   stop. Over dark footage 0.62 cream blends to #979590, and the measured failures were exactly that:
+   summary/rx #227A50 at 1.77:1 and poll #5B6472 at 2.00:1, against a 3:1 large-text floor. The
+   colours were never wrong -- the wash was too transparent where text lands, so the background was
+   nondeterministic (it depended on the b-roll underneath).
+   Floor raised 0.62 -> 0.90. Worst case (over pure black) is now #DCD8D1, giving green 3.72:1,
+   brownmid 4.21:1, brown 12.72:1, terra 3.19:1 -- every brand colour clears 3:1 over ANY footage.
+   A directional falloff is retained (0.97 -> 0.90) so the wash still reads as a wash. These three are
+   stop-and-read cards; legibility outranks decorative media bleed here. Media remains fully visible
+   on the no-text full-frame types (hookmedia, sbmedia, broll-tint), which is where it belongs. */
+.sec-summ{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.93) 45%,rgba(244,240,232,0.90) 100%);}
+.sec-presc{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.93) 45%,rgba(244,240,232,0.90) 100%);}
+.commentq-wash{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.93) 45%,rgba(244,240,232,0.90) 100%);}
+.poll-bg{background:linear-gradient(120deg,rgba(244,240,232,0.97) 0%,rgba(244,240,232,0.93) 45%,rgba(244,240,232,0.90) 100%);}
 .like-cta{}
 
 /* full-frame stat takeover (fullStat items) — host hidden, dark bg, massive number */

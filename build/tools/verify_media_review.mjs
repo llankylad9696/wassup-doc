@@ -40,6 +40,33 @@ const errors = [];
 // side-by-side review).
 const SELECTED_SHORTLIST_MAX = 5;
 const selectedCandidateOwners = new Map();
+const selectedContentOwners = new Map();
+// CROSS-BATCH UNIQUENESS (2026-07-26). These two maps used to start EMPTY on every invocation and be
+// filled only from the current selections.json, which is bound to a single batchHash. A pick made in an
+// EARLIER batch was therefore invisible here, and LESSONS.md:23's "diff the picks before finalizing"
+// stayed procedural advice that was never enforced in code. It recurred: EP001 shipped 18 duplicate
+// assets, including the #1 and #10 hero cards displaying the identical photograph. Seed both maps from
+// the durable manifest so a later batch cannot re-pick an earlier batch's asset.
+//   - id map catches the same candidate chosen twice.
+//   - content map catches byte-identical files saved under DIFFERENT names, which is what blinded the
+//     scene-repeat gate (it keys on media.file, so two names looked like two distinct shots).
+// Rows for allocations being re-reviewed in THIS batch are skipped: re-sourcing an allocation must not
+// collide with the row it is replacing.
+const HISTORY_MANIFEST = path.join(ROOT, "assets", "history", "history_manifest.json");
+if (fs.existsSync(HISTORY_MANIFEST)) {
+  let manifestDoc;
+  try { manifestDoc = read(HISTORY_MANIFEST); }
+  catch (error) { throw new Error(`cross-batch uniqueness cannot be checked: unreadable assets/history/history_manifest.json (${error.message}); fix or remove it rather than sourcing without the duplicate check`); }
+  const rows = Array.isArray(manifestDoc) ? manifestDoc : Array.isArray(manifestDoc.assets) ? manifestDoc.assets : null;
+  if (!rows) throw new Error("cross-batch uniqueness cannot be checked: unsupported history_manifest.json shape (expected an array or {assets:[]})");
+  const beingReplaced = new Set(Object.keys(selectionDoc.items || {}));
+  for (const row of rows) {
+    const owner = String(row?.name || "");
+    if (!owner || beingReplaced.has(owner)) continue;
+    if (row.candidateId && !selectedCandidateOwners.has(row.candidateId)) selectedCandidateOwners.set(row.candidateId, `${owner} (earlier batch)`);
+    if (row.fileSha256 && !selectedContentOwners.has(row.fileSha256)) selectedContentOwners.set(row.fileSha256, `${owner} (earlier batch)`);
+  }
+}
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const record = sheet.items?.[name], candidate = record?.candidates?.find(row => row.id === selection.pick);
   if (!record || record.outcome !== "selected" || !candidate) { errors.push(`${name}: pick is not a selected rung candidate in the current batch`); continue; }
@@ -48,6 +75,18 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
     errors.push(`${name}: pick ${selection.pick} is already selected by ${priorOwner}; Grocery Verdict forbids cross-allocation asset reuse`);
   } else {
     selectedCandidateOwners.set(selection.pick, name);
+  }
+  // Content-identity check, independent of id and filename. Two different candidate ids can resolve to
+  // the same underlying photograph; the review artifact's sha256 is the cheapest honest fingerprint we
+  // already compute below, so reuse it here.
+  const contentSha = candidate.reviewEvidence?.artifactSha256;
+  if (contentSha) {
+    const contentOwner = selectedContentOwners.get(contentSha);
+    if (contentOwner && contentOwner !== name) {
+      errors.push(`${name}: pick ${selection.pick} is byte-identical to the asset already used by ${contentOwner} (sha256 ${String(contentSha).slice(0, 12)}...); a different candidate id pointing at the same image is still a duplicate on screen`);
+    } else if (!contentOwner) {
+      selectedContentOwners.set(contentSha, name);
+    }
   }
   const shortlistForName = shortlistDoc.items?.[name];
   if (Array.isArray(shortlistForName) && shortlistForName.length > SELECTED_SHORTLIST_MAX) errors.push(`${name}: shortlist has ${shortlistForName.length} candidate(s), exceeding the ${SELECTED_SHORTLIST_MAX} cap -- --strips materializes every listed ID; trim to the pick plus a few genuine comparison candidates, never the full rejected/audit-trail set`);

@@ -31,11 +31,21 @@ const rm=(target,reason)=>{const value=inside(target);if(!fs.existsSync(value))r
 const walkFiles=(dir,visit)=>{if(!fs.existsSync(dir))return;for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const target=path.join(dir,entry.name);if(entry.isDirectory())walkFiles(target,visit);else if(entry.isFile())visit(target,entry);}};
 
 // Capture current fetch-plan names before deleting build plans.
+// FAIL-CLOSED (2026-07-26): episode media is NOT uniformly episode-prefixed — assets/history holds
+// names like hook_1_stock.jpg / item01_shot003_stock.jpg, so the epKey prefix test below misses them
+// and the plan is the ONLY enumeration of what to delete. Losing the plan first therefore used to let
+// hundreds of files survive a "clean" reset and contaminate the next episode. A reset that cannot
+// enumerate what it must delete must refuse, not silently under-delete.
 const pulledNames=new Set();
+let planFileCount=0;
 for(const file of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build")):[]){
-  if(!/^(?:(?:stock|archive|openmedia|nasa|sfx)_plan.*|media_plan)\.json$/i.test(file))continue;
+  if(!/^(?:(?:stock|archive|openmedia|nasa|sfx)_plan.*|media_plan|music_plan|sfx_generation_plan)\.json$/i.test(file))continue;
+  planFileCount++;
   let plan;try{plan=JSON.parse(fs.readFileSync(path.join(ROOT,"build",file),"utf8"));}catch(error){throw new Error(`reset preflight: unreadable media plan build/${file}: ${error.message}`);}
   for(const item of plan.items||[])if(item.name)pulledNames.add(String(item.name).toLowerCase());
+  // Audio plans name their outputs differently: sfx cues by `name` (soft-whoosh.mp3), music cues by
+  // `id` (ep001_main.mp3). Without these, generated cues survived every reset.
+  for(const cue of plan.cues||[])for(const key of [cue.name,cue.id])if(key)pulledNames.add(String(key).toLowerCase());
 }
 
 // Root/source inputs.
@@ -58,15 +68,31 @@ if(fs.existsSync(epDir))for(const entry of fs.readdirSync(epDir,{withFileTypes:t
 }
 
 // Review staging is per-current-episode and never survives reset.
-for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/generated"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name))rm(path.join(dir,entry.name),"episode candidate/review staging");}
+// assets/audio/** (music, sfx, narration) added 2026-07-26: it was absent from BOTH this purge and
+// mediaRoots, so an episode's music/sfx review_attestation.json survived reset and could satisfy the
+// NEXT episode's verify_music_review / verify_sfx_review gates. That is the exact leak
+// EXECUTION_MAP.json's episodeIsolation.mustResetBetweenEpisodes names as forbidden.
+for(const mediaRoot of ["assets/stock","assets/archive","assets/history","assets/openmedia","assets/nasa","assets/sfx","assets/generated","assets/audio","assets/audio/music","assets/audio/sfx","assets/audio/narration"]){const dir=path.join(ROOT,mediaRoot);if(fs.existsSync(dir))for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&/^_review/i.test(entry.name))rm(path.join(dir,entry.name),"episode candidate/review staging");}
 rm(path.join(ROOT,"assets","nano"),"episode candidate/review staging");
+// Reviewed-audio artifacts are per-episode evidence, never cross-episode library content.
+for(const relative of ["assets/audio/music/music_manifest.json","assets/audio/sfx/generated_sfx_manifest.json","assets/audio/sfx/generated_sfx_review_attestation.json"])rm(path.join(ROOT,relative),"episode audio manifest/attestation");
 
 // Remove all episode-fetched/generated media, including selected API outputs.
-const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/generated","assets/cutouts","assets/sfx","assets/bgm"];
+const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/generated","assets/cutouts","assets/sfx","assets/bgm","assets/audio"];
 const deletedMediaNames=new Set();
+// FAIL-CLOSED: with no plan on disk the sweep below can only match the epKey prefix, which misses the
+// majority of episode media (assets/history uses hook_*/item*_shot* names). Refuse rather than report a
+// clean reset that silently left the next episode contaminated.
+if(!planFileCount){
+  const stranded=[];
+  for(const relative of mediaRoots)walkFiles(path.join(ROOT,relative),target=>{const base=path.basename(target).toLowerCase();if(!base.startsWith(epKey)&&!/^\.gitkeep$/.test(base))stranded.push(path.relative(ROOT,target));});
+  if(stranded.length)throw new Error(`RESET REFUSED: no media/audio plan remains in build/, so ${stranded.length} non-episode-prefixed media file(s) cannot be enumerated for deletion (e.g. ${stranded.slice(0,3).join(", ")}). Restore the episode's media_plan.json/music_plan.json/sfx_generation_plan.json before resetting, or the next episode inherits this media.`);
+}
 for(const relative of mediaRoots){
   const dir=path.join(ROOT,relative);
-  walkFiles(dir,target=>{const base=path.basename(target).toLowerCase(),stem=path.parse(base).name;if(base.startsWith(epKey)||pulledNames.has(stem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
+  // `.task.json` sidecars sit beside each generated cue (soft-whoosh.mp3.task.json); match on the cue
+  // name so provenance sidecars never outlive the media they describe.
+  walkFiles(dir,target=>{const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
 }
 
 // Prune shared manifests/attribution rows that pointed at removed episode media.
@@ -83,7 +109,14 @@ if(!DRY){
 }
 
 // Per-episode build products. Tools/config and cross-episode lessons/ledger remain.
-  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","audit_contrast.json","audit_geometry.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe"];
+// NOTE (2026-07-26): audit_contrast.json and audit_geometry.json were REMOVED from this list. They are
+// project-level gate DATA describing the card types gen.mjs emits — not episode state. Deleting them on
+// reset re-created the exact failure they were authored to fix: preflight hard-fails on their absence,
+// and an empty/regenerated stub makes five gates (readability, dwell, max-one-readable, TEXT OVERFLOW,
+// contrast) silently skip every card and report PASS. They change only when gen.mjs's card set changes.
+  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe",
+  // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
+  "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","approved_designed_assets.json","analytics/episode_metrics.json"];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){

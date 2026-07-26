@@ -2,828 +2,34 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-07-26T16:31:11.998Z",
+  "updatedAt": "2026-07-26T17:06:06.375Z",
   "lastCompleted": {
-    "runId": "187d279f-3d31-41dd-ac4d-ad05baf57355",
-    "stage": "production-mode",
+    "runId": "b8def167-d40d-4ae7-8ec6-a156c9c39147",
+    "stage": "production-preflight",
     "status": "completed",
-    "agent": "user",
+    "agent": "claude",
     "episode": "EP001",
-    "pid": 21208,
+    "pid": 16664,
     "parentRunId": null,
-    "startedAt": "2026-07-22T10:05:15.260Z",
-    "updatedAt": "2026-07-22T10:05:24.515Z",
-    "next": "run production preflight",
+    "startedAt": "2026-07-26T17:02:27.580Z",
+    "updatedAt": "2026-07-26T17:02:55.119Z",
+    "next": "continue from the first incomplete pipeline contract step",
     "command": [
       "node",
-      "build/tools/production_mode.mjs",
-      "--reapprove-gates",
-      "--reason",
-      "youtube-transformative sourcing lane (policy, gate lock, provider adapter, face-check, review.mjs, gen.mjs credit chip), self-contained repo migration, and retirement of cross-project sync/media-library dependency"
+      "build/tools/preflight.mjs"
     ],
     "details": {
-      "internalTokenHash": "808918f1fdbdc52439a4b77b59ceb1ec7589aa91d76fad564398a54bc1fcf6c9",
-      "approvedScript": "mode",
+      "internalTokenHash": "feb81ba9b87064dc30760d387d4fbaedfb5b12ea96a653177d722f219eaaf4e3",
+      "approvedScript": "preflight",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-07-22T10:05:24.515Z"
+    "completedAt": "2026-07-26T17:02:55.119Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:32:37.085Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:32:52.100Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:33:07.104Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:33:22.113Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:33:37.121Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:33:52.120Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:34:07.128Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:34:22.131Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:34:37.137Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:34:52.155Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:35:07.158Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:35:22.190Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:35:37.172Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:35:52.165Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:36:07.165Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:36:22.188Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:36:37.192Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:36:52.196Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:37:07.195Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:37:22.212Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:37:37.207Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:37:52.221Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:38:07.222Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:38:22.242Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:38:37.238Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:38:52.254Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:39:07.262Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:39:22.284Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:39:37.272Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:39:52.273Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:40:07.278Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:40:22.291Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:40:37.295Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
       "stage": "history-candidates",
@@ -12011,30 +11217,827 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "cadcb928-7310-4719-bcbd-9f62a98a51b4",
+      "stage": "production-preflight",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 14220,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:49:39.905Z",
+      "updatedAt": "2026-07-26T16:49:39.905Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "51ee2ddddefd1e9cbf359628126ba02c9b9cae8fcf1bd6bac56d3835b71c9a5e",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "cadcb928-7310-4719-bcbd-9f62a98a51b4",
+      "stage": "production-preflight",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 14220,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:49:39.905Z",
+      "updatedAt": "2026-07-26T16:49:40.145Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "51ee2ddddefd1e9cbf359628126ba02c9b9cae8fcf1bd6bac56d3835b71c9a5e",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "50914590-32e8-4608-9ab5-bbd4e9b695eb",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user-shell",
+      "episode": "EP001",
+      "pid": 23636,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:51:34.167Z",
+      "updatedAt": "2026-07-26T16:51:34.168Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry/colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling, and make snapshot regression episode-neutral"
+      ],
+      "details": {
+        "internalTokenHash": "66b7bf5394c2dae3d4bc314e4fa29444fc0ed74317ceb8316c9dca21794e3d79",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "50914590-32e8-4608-9ab5-bbd4e9b695eb",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user-shell",
+      "episode": "EP001",
+      "pid": 23636,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:51:34.167Z",
+      "updatedAt": "2026-07-26T16:51:34.260Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry/colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling, and make snapshot regression episode-neutral"
+      ],
+      "details": {
+        "internalTokenHash": "66b7bf5394c2dae3d4bc314e4fa29444fc0ed74317ceb8316c9dca21794e3d79",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "47629e19-f177-43e3-ad49-5103fc960376",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user-shell",
+      "episode": "EP001",
+      "pid": 22456,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:52:01.695Z",
+      "updatedAt": "2026-07-26T16:52:01.696Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry/colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling, and make snapshot regression episode-neutral",
+        "production_agent=user"
+      ],
+      "details": {
+        "internalTokenHash": "a6050d82a461d70445ac2f680f898a6106ed2e371d9ae9ce655a5d3c74120f7b",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "47629e19-f177-43e3-ad49-5103fc960376",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user-shell",
+      "episode": "EP001",
+      "pid": 22456,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:52:01.695Z",
+      "updatedAt": "2026-07-26T16:52:01.778Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry/colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling, and make snapshot regression episode-neutral",
+        "production_agent=user"
+      ],
+      "details": {
+        "internalTokenHash": "a6050d82a461d70445ac2f680f898a6106ed2e371d9ae9ce655a5d3c74120f7b",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "32af2736-ed7e-433c-976e-827062702093",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 20576,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:53:23.925Z",
+      "updatedAt": "2026-07-26T16:53:23.925Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "136ba84d1c8906cced56d64b6ebd3754417b5e4f4fc8707b663925b9e7ce6e85",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "32af2736-ed7e-433c-976e-827062702093",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 20576,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:53:23.925Z",
+      "updatedAt": "2026-07-26T16:53:24.068Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "136ba84d1c8906cced56d64b6ebd3754417b5e4f4fc8707b663925b9e7ce6e85",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "ff4c2072-8868-4397-954f-f00f1753b745",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 9568,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:53:44.860Z",
+      "updatedAt": "2026-07-26T16:53:44.861Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "5a468e79f3cfb09301d4059b26f5e76049cc5848f382d6af5f89a8b31c6c01f7",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ff4c2072-8868-4397-954f-f00f1753b745",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 9568,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:53:44.860Z",
+      "updatedAt": "2026-07-26T16:53:45.007Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "5a468e79f3cfb09301d4059b26f5e76049cc5848f382d6af5f89a8b31c6c01f7",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "9471e39e-7edd-4e62-bcc7-75db462292ec",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 3772,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:55:22.335Z",
+      "updatedAt": "2026-07-26T16:55:22.336Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "af34c0ba11d185c799b8415758c09d97534f971aa2948c15cdcd3b86b916c517",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "9471e39e-7edd-4e62-bcc7-75db462292ec",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 3772,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:55:22.335Z",
+      "updatedAt": "2026-07-26T16:55:28.047Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Finalization: revive dead contrast gates with real per-card geometry and colour data and make them fail closed, delete 14 dead tool files, add worker subagents with an enforced sonnet-low production model ceiling"
+      ],
+      "details": {
+        "internalTokenHash": "af34c0ba11d185c799b8415758c09d97534f971aa2948c15cdcd3b86b916c517",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "da44fdd4-1cd2-4bc8-9e68-6a13151d9c49",
+      "stage": "production-preflight",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 20388,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:57:08.875Z",
+      "updatedAt": "2026-07-26T16:57:08.876Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8127652126b1f90e666418297fd3c5e7edf88c486f787165ea2b80b581a44683",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "da44fdd4-1cd2-4bc8-9e68-6a13151d9c49",
+      "stage": "production-preflight",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 20388,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:57:08.875Z",
+      "updatedAt": "2026-07-26T16:57:23.914Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8127652126b1f90e666418297fd3c5e7edf88c486f787165ea2b80b581a44683",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "da44fdd4-1cd2-4bc8-9e68-6a13151d9c49",
+      "stage": "production-preflight",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 20388,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:57:08.875Z",
+      "updatedAt": "2026-07-26T16:57:38.915Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8127652126b1f90e666418297fd3c5e7edf88c486f787165ea2b80b581a44683",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "da44fdd4-1cd2-4bc8-9e68-6a13151d9c49",
+      "stage": "production-preflight",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 20388,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:57:08.875Z",
+      "updatedAt": "2026-07-26T16:57:49.436Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8127652126b1f90e666418297fd3c5e7edf88c486f787165ea2b80b581a44683",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "c2cad2ce-493d-4026-94c2-5a6674d14e50",
+      "stage": "production-preflight",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 21364,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:58:20.722Z",
+      "updatedAt": "2026-07-26T16:58:20.723Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "baf87193fc9828b128e5789d60de7fbaefc52768ab11eb2b363a41750006c9a6",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c2cad2ce-493d-4026-94c2-5a6674d14e50",
+      "stage": "production-preflight",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 21364,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:58:20.722Z",
+      "updatedAt": "2026-07-26T16:58:35.758Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "baf87193fc9828b128e5789d60de7fbaefc52768ab11eb2b363a41750006c9a6",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "c2cad2ce-493d-4026-94c2-5a6674d14e50",
+      "stage": "production-preflight",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 21364,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T16:58:20.722Z",
+      "updatedAt": "2026-07-26T16:58:46.892Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "baf87193fc9828b128e5789d60de7fbaefc52768ab11eb2b363a41750006c9a6",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "b8def167-d40d-4ae7-8ec6-a156c9c39147",
+      "stage": "production-preflight",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 16664,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:02:27.580Z",
+      "updatedAt": "2026-07-26T17:02:27.581Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "feb81ba9b87064dc30760d387d4fbaedfb5b12ea96a653177d722f219eaaf4e3",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "b8def167-d40d-4ae7-8ec6-a156c9c39147",
+      "stage": "production-preflight",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 16664,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:02:27.580Z",
+      "updatedAt": "2026-07-26T17:02:42.610Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "feb81ba9b87064dc30760d387d4fbaedfb5b12ea96a653177d722f219eaaf4e3",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b8def167-d40d-4ae7-8ec6-a156c9c39147",
+      "stage": "production-preflight",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 16664,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:02:27.580Z",
+      "updatedAt": "2026-07-26T17:02:55.119Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "feb81ba9b87064dc30760d387d4fbaedfb5b12ea96a653177d722f219eaaf4e3",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:03:33.227Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:03:48.250Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:04:03.264Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:04:18.276Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:04:33.283Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:04:48.296Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:05:03.306Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:05:18.308Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "ac59aa57-50c1-47e6-a154-d782d0a40be3",
+      "stage": "structural-audit",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4732,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:03:33.226Z",
+      "updatedAt": "2026-07-26T17:05:29.144Z",
+      "next": "complete semantic preflight before render",
+      "command": [
+        "node",
+        "build/tools/audit_all.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "8f48156fcab6fe5ac0d343817b65fdcf0be908f89cce66e541a3c6dfc83ddfcb",
+        "approvedScript": "audit",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "c1fd3323-5cc5-4487-a5fe-c27d34b83a47",
+      "stage": "layout-audit",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 21212,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:06:05.367Z",
+      "updatedAt": "2026-07-26T17:06:05.368Z",
+      "next": "fix output or continue the audit suite",
+      "command": [
+        "node",
+        "build/tools/audit_layout.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "c5b70f2059d5d619d147b0cff36cd1d6b2061ed3fc1d8bcc107c5eb431f79fe8",
+        "approvedScript": "audit:layout",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c1fd3323-5cc5-4487-a5fe-c27d34b83a47",
+      "stage": "layout-audit",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 21212,
+      "parentRunId": null,
+      "startedAt": "2026-07-26T17:06:05.367Z",
+      "updatedAt": "2026-07-26T17:06:06.375Z",
+      "next": "fix output or continue the audit suite",
+      "command": [
+        "node",
+        "build/tools/audit_layout.mjs",
+        "videos/EP001/chapters"
+      ],
+      "details": {
+        "internalTokenHash": "c5b70f2059d5d619d147b0cff36cd1d6b2061ed3fc1d8bcc107c5eb431f79fe8",
+        "approvedScript": "audit:layout",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "fa2e4748-c00c-429d-9389-6fd08225300c",
-    "stage": "structural-audit",
+    "runId": "c1fd3323-5cc5-4487-a5fe-c27d34b83a47",
+    "stage": "layout-audit",
     "status": "failed",
     "agent": "claude",
     "episode": "EP001",
-    "pid": 21448,
+    "pid": 21212,
     "parentRunId": null,
-    "startedAt": "2026-07-26T16:31:11.897Z",
-    "updatedAt": "2026-07-26T16:31:11.997Z",
-    "next": "complete semantic preflight before render",
+    "startedAt": "2026-07-26T17:06:05.367Z",
+    "updatedAt": "2026-07-26T17:06:06.375Z",
+    "next": "fix output or continue the audit suite",
     "command": [
       "node",
-      "build/tools/audit_all.mjs",
+      "build/tools/audit_layout.mjs",
       "videos/EP001/chapters"
     ],
     "details": {
-      "internalTokenHash": "d8457e3d71edb5070c35782cf145adc9a03c7f1361bf0987ae5e82aefcb3c318",
-      "approvedScript": "audit",
+      "internalTokenHash": "c5b70f2059d5d619d147b0cff36cd1d6b2061ed3fc1d8bcc107c5eb431f79fe8",
+      "approvedScript": "audit:layout",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-07-26T16:31:11.997Z"
+    "failedAt": "2026-07-26T17:06:06.375Z"
   }
 }
