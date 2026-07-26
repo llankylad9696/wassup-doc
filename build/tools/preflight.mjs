@@ -107,8 +107,7 @@ check("animate-text skill installed", hasAnimateText, hasAnimateText ? "" : "run
 // 5. mandatory project files
 for (const f of ["hyperframes.json", ".env", "CLAUDE.md", "AGENTS.md", "PIPELINE_STATE.md",
   "build/spell_config.json", "build/tools/audit_all.mjs", "build/tools/audit_layout.mjs",
-  "build/tools/audit_text.mjs", "build/tools/cutout.mjs", "build/tools/fetch_stock.mjs",
-  "build/tools/fetch_logos.mjs", "build/tools/fetch_openmedia.mjs", "build/tools/youtube_meta.mjs",
+  "build/tools/audit_text.mjs", "build/tools/cutout.mjs", "build/tools/youtube_meta.mjs",
   "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/provider_docs_audit.json", "build/config/image_treatment_policy.json", "build/config/generated_image_profile.json", "build/config/documentary_sourcing_policy.json", "build/config/media_library_roots.json",
   "build/style_profiles/listicle_senior.json", "build/style_profiles/documentary.json",
   "build/style_profiles/true_crime.json", "build/style_profiles/explainer.json",

@@ -867,7 +867,13 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
         for (const f of orphanedLogos)
           console.log(`   ✗ LOGO NOT WIRED: assets/cutouts/logos/${f} exists on disk but is never referenced (it.logo or raw HTML) in any chapter — either wire a logo-image slot into gen.mjs or stop fetching it`);
         for (const f of unverifiedLogos)
-          console.log(`   ✗ LOGO NOT VERIFIED: assets/cutouts/logos/${f} is used in a composition but was never visually confirmed as the right brand — run: node build/tools/fetch_logos.mjs --mark-verified ${f}`);
+          // Remediation is manual by design: no tool writes this flag. fetch_logos.mjs --mark-verified
+          // was the original writer, but that file had already been reduced to a throw-only tombstone
+          // (retired in favour of the unified fetch_history_media.mjs engine) long before it was
+          // deleted 2026-07-26, so the flag has had no automated writer for some time. Confirming a
+          // logo is the right brand is a human visual judgement anyway — point at the field, not a
+          // command that does not exist.
+          console.log(`   ✗ LOGO NOT VERIFIED: assets/cutouts/logos/${f} is used in a composition but was never visually confirmed as the right brand — open the file, confirm it is the correct brand, then set "verified": true on its entry in assets/cutouts/logos/logo_manifest.json`);
       } else {
         console.log(`\nPASS  ASSET UTILIZATION (Gate 2C) — ${planned.length} planned assets all placed`);
       }
