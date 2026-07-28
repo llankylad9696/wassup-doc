@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-07-28T14:20:36.304Z",
+  "updatedAt": "2026-07-28T14:31:56.804Z",
   "lastCompleted": {
-    "runId": "a0d32ff3-1734-491f-ad34-5cf4f087134d",
-    "stage": "owned-library-inventory",
+    "runId": "71c7b6cd-1daf-4a32-b07e-61292bb9f9d1",
+    "stage": "episode-cursor-refresh",
     "status": "completed",
     "agent": "claude",
     "episode": "EP001",
-    "pid": 11368,
+    "pid": 2084,
     "parentRunId": null,
-    "startedAt": "2026-07-28T14:17:40.836Z",
-    "updatedAt": "2026-07-28T14:17:42.068Z",
-    "next": "independently review every applicable local candidate or attest the hash-bound miss",
+    "startedAt": "2026-07-28T14:31:56.701Z",
+    "updatedAt": "2026-07-28T14:31:56.804Z",
+    "next": "observational only -- no next pipeline step",
     "command": [
       "node",
-      "build/tools/media_library_census.mjs"
+      "build/tools/refresh_episode_cursor.mjs"
     ],
     "details": {
-      "internalTokenHash": "31049ffbfcb752b056d5ba8927f2b19209fd39d4d597c89b80b936eccee425c5",
-      "approvedScript": "media:library",
+      "internalTokenHash": "25343016792c86f0cff1604a1769eb180ed00823308fae3b3abb45e5fbf22d40",
+      "approvedScript": "cursor:refresh",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-07-28T14:17:42.068Z"
+    "completedAt": "2026-07-28T14:31:56.804Z"
   },
   "active": {},
   "history": [
@@ -1710,6 +1710,131 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "091ba424-2cae-4d70-929a-b7dffdb52bba",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 2084,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T14:22:21.055Z",
+      "updatedAt": "2026-07-28T14:22:21.056Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "New author_library_review.mjs: mechanical documented-miss verdict authoring for owned-library review when inventory shows zero local candidates (real gap closed during EP001 restart, same class as author_storyboard_draft.mjs/author_grocery_media_plan.mjs)"
+      ],
+      "details": {
+        "internalTokenHash": "d70473ab1ffb596c711a99fc591cacea09b7879ef68cfd6d0729e3112d7c6b8a",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "091ba424-2cae-4d70-929a-b7dffdb52bba",
+      "stage": "production-mode",
+      "status": "running",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 2084,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T14:22:21.055Z",
+      "updatedAt": "2026-07-28T14:22:36.128Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "New author_library_review.mjs: mechanical documented-miss verdict authoring for owned-library review when inventory shows zero local candidates (real gap closed during EP001 restart, same class as author_storyboard_draft.mjs/author_grocery_media_plan.mjs)"
+      ],
+      "details": {
+        "internalTokenHash": "d70473ab1ffb596c711a99fc591cacea09b7879ef68cfd6d0729e3112d7c6b8a",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "091ba424-2cae-4d70-929a-b7dffdb52bba",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 2084,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T14:22:21.055Z",
+      "updatedAt": "2026-07-28T14:22:46.673Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "New author_library_review.mjs: mechanical documented-miss verdict authoring for owned-library review when inventory shows zero local candidates (real gap closed during EP001 restart, same class as author_storyboard_draft.mjs/author_grocery_media_plan.mjs)"
+      ],
+      "details": {
+        "internalTokenHash": "d70473ab1ffb596c711a99fc591cacea09b7879ef68cfd6d0729e3112d7c6b8a",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "71c7b6cd-1daf-4a32-b07e-61292bb9f9d1",
+      "stage": "episode-cursor-refresh",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 2084,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T14:31:56.701Z",
+      "updatedAt": "2026-07-28T14:31:56.702Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "25343016792c86f0cff1604a1769eb180ed00823308fae3b3abb45e5fbf22d40",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "71c7b6cd-1daf-4a32-b07e-61292bb9f9d1",
+      "stage": "episode-cursor-refresh",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 2084,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T14:31:56.701Z",
+      "updatedAt": "2026-07-28T14:31:56.804Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "25343016792c86f0cff1604a1769eb180ed00823308fae3b3abb45e5fbf22d40",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {

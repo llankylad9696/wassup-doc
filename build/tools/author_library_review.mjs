@@ -20,7 +20,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 
 const ROOT = process.cwd();
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
-if (!EPISODE) { console.error("usage: node build/tools/author_library_review.mjs EP001"); process.exit(2); }
+if (!EPISODE) { console.error("usage: node build/tools/author_library_review.mjs EPxxx"); process.exit(2); }
 
 const REVIEW_ROOT = path.join(ROOT, "assets", "history", "_review");
 const PLAN = path.join(ROOT, "build", "media_plan.json");

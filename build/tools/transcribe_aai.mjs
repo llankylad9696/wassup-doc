@@ -38,7 +38,7 @@ if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audi
 const language = flag("language");
 // FAIL-CLOSED (2026-07-28): without --output_dir this used to default to "." (repo root),
 // silently misplacing the transcript instead of videos/<EP>/build/transcript/ -- caught during
-// the EP001 restart when the transcript landed at the repo root and had to be moved by hand.
+// an episode restart when the transcript landed at the repo root and had to be moved by hand.
 // Derive the destination from the declared episode instead of trusting the caller to remember
 // the exact flag every time.
 const explicitOutputDir = flag("output_dir", null);
