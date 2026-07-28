@@ -113,23 +113,45 @@ Listen to the attached audio in full. Reply with ONLY a JSON object, no prose ou
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, outFile)}. Run: npm run narration:review -- --manifest ${path.relative(ROOT, manifestFile)} --review ${path.relative(ROOT, outFile)}`);
 };
 
+// CONCURRENCY + INCREMENTAL FLUSH (2026-07-28, same fix as llm_triage_candidates.mjs): cues are
+// independent, and the prior plain serial loop left the 7-key/5-model capacity idle. Flush after
+// every completed cue so a mid-run kill loses only in-flight work, not the whole review.
+const CONCURRENCY = 8;
+async function runWithConcurrency(items, worker, limit) {
+  let cursor = 0;
+  const results = new Array(items.length);
+  async function lane() {
+    while (cursor < items.length) {
+      const i = cursor++;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
 const runSfx = async () => {
   const manifestFile = path.resolve(ROOT, arg("--manifest") || "assets/audio/sfx/generated_sfx_manifest.json");
   const outFile = path.resolve(ROOT, arg("--out") || path.join(path.dirname(manifestFile), "generated_sfx_llm_review.json"));
   if (!fs.existsSync(manifestFile)) { console.error(`missing ${path.relative(ROOT, manifestFile)}`); process.exit(1); }
   const manifest = read(manifestFile);
-  const cues = [];
-  for (const cue of manifest.cues || []) {
+  const cueList = manifest.cues || [];
+  const cues = new Array(cueList.length);
+  const flush = () => fs.writeFileSync(outFile, `${JSON.stringify({ cues: cues.filter(Boolean) }, null, 2)}\n`);
+
+  await runWithConcurrency(cueList, async (cue, i) => {
     const audioFile = path.resolve(ROOT, cue.file);
     if (!fs.existsSync(audioFile)) { console.error(`sfx cue ${cue.name}: audio missing at ${cue.file}`); process.exit(1); }
     const prompt = `You are an independent SFX reviewer. Cue name: "${cue.name}". Intended use: ${cue.intendedUse || cue.description || cue.prompt || "(none recorded)"}.
 Listen to the attached sound. Reply with ONLY a JSON object:
 {"auditioned": true, "observedSound": "<what you actually hear, concrete and literal, min 30 chars>", "reason": "<why it fits or fails the intended use, min 24 chars>", "scorecard": {"semanticFit": 0-10, "timingFit": 0-10, "toneFit": 0-10, "editability": 0-10, "quality": 0-10}}`;
     const { parsed, authoredBy } = await callAudio("sfx-review", prompt, audioFile, manifest.episode, "observedSound");
-    cues.push({ name: cue.name, auditioned: parsed.auditioned === true, observedSound: parsed.observedSound, reason: parsed.reason, scorecard: parsed.scorecard, authoredBy });
+    cues[i] = { name: cue.name, auditioned: parsed.auditioned === true, observedSound: parsed.observedSound, reason: parsed.reason, scorecard: parsed.scorecard, authoredBy };
     console.log(`  ${cue.name}: ${String(parsed.observedSound || "").slice(0, 80)}`);
-  }
-  fs.writeFileSync(outFile, `${JSON.stringify({ cues }, null, 2)}\n`);
+    flush();
+  }, CONCURRENCY);
+
+  flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, outFile)}. Run: npm run sfx:review -- --manifest ${path.relative(ROOT, manifestFile)} --review ${path.relative(ROOT, outFile)}`);
 };
 
@@ -146,7 +168,10 @@ const runMusic = async () => {
   if (fs.existsSync(selectionsFile)) { try { selectionDoc = read(selectionsFile); } catch { /* start fresh */ } }
   const selections = selectionDoc.selections || selectionDoc;
   const fields = ["narrativeFit", "emotionalArc", "motifContinuity", "transitionFit", "narrationCompatibility", "editability", "quality"];
-  for (const cue of plan.cues?.filter((row) => row.mode === "suno-generated") || []) {
+  const flush = () => { selectionDoc.selections = selections; fs.mkdirSync(reviewDir, { recursive: true }); fs.writeFileSync(selectionsFile, `${JSON.stringify(selectionDoc, null, 2)}\n`); };
+  const cueList = plan.cues?.filter((row) => row.mode === "suno-generated") || [];
+
+  await runWithConcurrency(cueList, async (cue) => {
     const group = candidates.candidates?.find((row) => row.cueId === cue.id);
     const rows = group?.candidates || [];
     if (!rows.length) { console.error(`music cue ${cue.id}: no candidates found`); process.exit(1); }
@@ -165,10 +190,10 @@ Listen to the attached track in full. Reply with ONLY a JSON object:
       observedMusic: parsed.observedMusic, reason: parsed.reason, scorecard: parsed.scorecard, rejected, authoredBy,
     };
     console.log(`  ${cue.id}: pick ${pick.candidateId}, ${String(parsed.observedMusic || "").slice(0, 70)}`);
-  }
-  selectionDoc.selections = selections;
-  fs.mkdirSync(reviewDir, { recursive: true });
-  fs.writeFileSync(selectionsFile, `${JSON.stringify(selectionDoc, null, 2)}\n`);
+    flush();
+  }, CONCURRENCY);
+
+  flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, selectionsFile)}. Run: npm run music:review -- --plan ${path.relative(ROOT, planFile)}`);
 };
 
