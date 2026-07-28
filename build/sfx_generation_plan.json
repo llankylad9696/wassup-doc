@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "episode": "EP001",
-  "cues": [
-    {"name":"soft-whoosh","beatId":"hook_1","durationSeconds":2,"text":"Soft editorial whoosh for a grocery investigation title reveal, clean and restrained, no impact boom.","priorMissEvidence":["assets/sfx owned-library miss documented","Freesound search exhausted with no approved match"]},
-    {"name":"evidence-tick","beatId":"item01_evidence","durationSeconds":1,"text":"Subtle documentary evidence tick for a label detail callout, dry, quiet, precise, no melody.","priorMissEvidence":["assets/sfx owned-library miss documented","Freesound search exhausted with no approved match"]},
-    {"name":"impact-bass-1","beatId":"rank_reveal","durationSeconds":1,"text":"Low, restrained bass impact for a rank-number reveal card, no melody, no boom-heavy trailer sound, quick decay.","priorMissEvidence":["assets/sfx/impact-bass-1.mp3 exists on disk with no plan/manifest/review record anywhere in the repo -- P2b fix (2026-07-27): gen.mjs used it in every rank-reveal beat with zero provenance until the new assertSfxApproved() gate closed that hole"]}
-  ]
-}

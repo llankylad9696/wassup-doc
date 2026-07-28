@@ -2988,5 +2988,85 @@
     "outputSummary": "",
     "prevHash": "7c24a929cf085b08eb7f2a42012401fd7daec31962a7b76772dc839d73f05e04",
     "entryHash": "bc7354b66bb1748ddc8a73c6f1c447a5d2d1fd2fbf63644b96a253486c10b010"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason P1b docs consolidation (484K->389K, genuine dedup verified) + fix dead storyboardGate reference in test_architecture_regressions.mjs + add missing cursor:refresh npm script for refresh_episode_cursor.mjs",
+    "startedAt": "2026-07-28T13:44:05.694Z",
+    "finishedAt": "2026-07-28T13:44:09.995Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: P1b docs consolidation (484K->389K, genuine dedup verified) + fix dead storyboardGate reference in test_architecture_regressions.mjs + add missing cursor:refresh npm script for refresh_episode_cursor.mjs",
+    "prevHash": "bc7354b66bb1748ddc8a73c6f1c447a5d2d1fd2fbf63644b96a253486c10b010",
+    "entryHash": "0734d897552b2af510580b8b4357b3cb0c84d2a15be24ce52250fe4295d9cfa7"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason P1b docs consolidation (484K->389K, genuine dedup verified) + fix dead storyboardGate reference in test_architecture_regressions.mjs + add missing cursor:refresh npm script for refresh_episode_cursor.mjs",
+    "startedAt": "2026-07-28T13:44:05.694Z",
+    "finishedAt": "2026-07-28T13:44:10.002Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0734d897552b2af510580b8b4357b3cb0c84d2a15be24ce52250fe4295d9cfa7",
+    "entryHash": "33f9a4870f5a49b128aa0bb51dbcd240871b900972630bdcff1bac6d3cebb01a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T13:44:35.536Z",
+    "finishedAt": "2026-07-28T13:44:48.154Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "33f9a4870f5a49b128aa0bb51dbcd240871b900972630bdcff1bac6d3cebb01a",
+    "entryHash": "c07d44e35445022d154b4847582dad9ee965e565308026d0ca3771efb9020ca8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T13:45:04.311Z",
+    "finishedAt": "2026-07-28T13:45:06.745Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c07d44e35445022d154b4847582dad9ee965e565308026d0ca3771efb9020ca8",
+    "entryHash": "02975119448313fffb00faee5beab135686951797766aa4da1b113fb9e857571"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T13:46:20.254Z",
+    "finishedAt": "2026-07-28T13:46:23.042Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "02975119448313fffb00faee5beab135686951797766aa4da1b113fb9e857571",
+    "entryHash": "c7ef7245a068c6df858bb220c74ea57ed9e6dbe73901373979b9f65e2df80028"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--help",
+    "startedAt": "2026-07-28T13:50:34.732Z",
+    "finishedAt": "2026-07-28T13:50:34.738Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "c7ef7245a068c6df858bb220c74ea57ed9e6dbe73901373979b9f65e2df80028",
+    "entryHash": "e1d425bebf88401b65518620449a9aca35a941d10a5b385250abb45724ee8f40"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "claude+codex --episode EP001",
+    "startedAt": "2026-07-28T13:50:39.370Z",
+    "finishedAt": "2026-07-28T13:50:39.402Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "e1d425bebf88401b65518620449a9aca35a941d10a5b385250abb45724ee8f40",
+    "entryHash": "03e7fcab3dcdf889a09d5f4a7ac9b7cbf4df7bd27242bc8c635a939c368d002e"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json cleared as part of episode reset, will be re-authored fresh for this run",
+    "startedAt": "2026-07-28T13:51:21.309Z",
+    "finishedAt": "2026-07-28T13:51:21.386Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nD build/approved_designed_assets.json",
+    "prevHash": "03e7fcab3dcdf889a09d5f4a7ac9b7cbf4df7bd27242bc8c635a939c368d002e",
+    "entryHash": "da6c0a92d7ab6ef6511cbd381bb803e2d186cfb78f7021561027c368e1f1e811"
   }
 ]
