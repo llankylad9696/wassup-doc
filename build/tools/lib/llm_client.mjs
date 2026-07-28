@@ -136,7 +136,7 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
 // failing an episode run just because the first key's daily allowance ran out mid-run.
 function geminiKeys(env) {
   const keys = [];
-  for (const name of ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEY_5", "GEMINI_API_KEY_6"]) {
+  for (const name of ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEY_5", "GEMINI_API_KEY_6", "GEMINI_API_KEY_7"]) {
     const key = credential(env, name);
     if (key) keys.push(key);
   }
