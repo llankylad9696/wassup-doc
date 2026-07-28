@@ -72,10 +72,24 @@ const run = async () => {
     const metaResult = await runLlmTask(ROOT, "media-triage-metadata", {
       userText: metadataPrompt(name, record, rows), jsonMode: true, episode: EP || record.episode || "",
     });
-    if (metaResult.fallback) { console.error(`llm_triage_candidates: ${name}: ${metaResult.reason} -- skipping metadata triage for this item, keeping all candidates`); continue; }
+    // FAIL OPEN, NEVER DROP THE ITEM (2026-07-28): both branches below used to `continue` past the
+    // item entirely -- meaning it got NO entry in llm_triage.json at all, not even a "kept everything"
+    // fallback. Confirmed live: with maxTokens=1200 (too low for an item with many candidates to
+    // verbosely reject), 57/119 items with image candidates silently vanished from the output on one
+    // real run. This is strictly worse than the intended fallback behavior (keep all, let visual
+    // triage or the human/Claude review path sort it out) -- a narrowing pass must never be the
+    // reason a real candidate never gets considered.
     let metaParsed;
-    try { metaParsed = JSON.parse(metaResult.text); }
-    catch (error) { console.error(`llm_triage_candidates: ${name}: metadata triage returned invalid JSON: ${error.message}`); continue; }
+    if (metaResult.fallback) {
+      console.error(`llm_triage_candidates: ${name}: ${metaResult.reason} -- metadata triage unavailable, keeping all candidates`);
+      metaParsed = { keep: rows.map((r) => r.id), reject: [] };
+    } else {
+      try { metaParsed = JSON.parse(metaResult.text); }
+      catch (error) {
+        console.error(`llm_triage_candidates: ${name}: metadata triage returned invalid JSON: ${error.message} -- keeping all candidates`);
+        metaParsed = { keep: rows.map((r) => r.id), reject: [] };
+      }
+    }
     const keptOrder = (metaParsed.keep || []).length ? metaParsed.keep : rows.map((r) => r.id);
     const keptIds = new Set(keptOrder);
     const byId = new Map(rows.filter((r) => keptIds.has(r.id)).map((r) => [r.id, r]));
