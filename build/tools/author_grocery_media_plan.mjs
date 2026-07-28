@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import { IMAGE_SIMULTANEOUS_TIER_GROUP } from "./lib/sourcing_policy.mjs";
 const REGISTRY_POLICY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8")).policy;
 
 const ROOT = process.cwd();
@@ -213,8 +214,15 @@ for (const [globalIndex, shot] of shots.entries()) {
     { pass: 3, role: "contextual-substitute", rationale: "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.", queries: terms.context }
   ];
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
+  // Tiers actually queried at the primary rung, even though only one is the "official" ladder
+  // tier -- see lib/sourcing_policy.mjs's IMAGE_SIMULTANEOUS_TIER_GROUP (user-directed 2026-07-29:
+  // don't pre-exclude a compatible provider because it might not hit; fetch it and let ranking
+  // decide). These must NOT get an "excluded" rationale below -- they are not excluded, they are
+  // genuinely searched every run; providersAttempted on the resulting candidate record is the real
+  // evidence of that, not this plan-time documentation.
+  const alsoSearched = cls.mediaType === "image" && IMAGE_SIMULTANEOUS_TIER_GROUP.includes(cls.tier) ? IMAGE_SIMULTANEOUS_TIER_GROUP : [];
   const excludedTierRationales = {};
-  for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value))) {
+  for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value) && !alsoSearched.includes(value))) {
     excludedTierRationales[tier] = tier === "generated-last"
       ? "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
       : `The ${tier} route is not the correct evidence class for this ${cls.productionClass} shot; the planned ${cls.tier} route is materially better matched and earlier applicable routes are recorded explicitly.`;

@@ -278,7 +278,8 @@
       "auth": "secret key as Bearer for search; publishable key only for image delivery",
       "mediaTypes": [
         "brand-logo",
-        "brand-assets"
+        "brand-assets",
+        "image"
       ],
       "responseShape": "search returns an array of brand/domain matches",
       "pagination": "search result list; project review cap applies",
@@ -294,7 +295,8 @@
       "auth": "Authorization Bearer API key",
       "mediaTypes": [
         "brand-logo",
-        "brand-assets"
+        "brand-assets",
+        "image"
       ],
       "responseShape": "brand object with domain and logos[].formats[]",
       "pagination": "not applicable to exact-domain lookup",
