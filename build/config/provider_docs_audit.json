@@ -338,7 +338,7 @@
       ],
       "rules": [
         "auth via x-goog-api-key header or ?key=, NOT Authorization: Bearer (401)",
-        "gemini-3.6-flash supports image, audio AND native video inline_data parts",
+        "gemini-3.6-flash supports image, audio AND native video inline_data parts -- reconfirmed 2026-07-27 across 15 real competitor-clip analyses (research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md), no image-frame fallback ever needed",
         "model listing != model usability -- gemini-2.5-flash appears in ListModels but 404s (\"no longer available to new users\")",
         "free-tier RPM/TPM/RPD are not published in docs -- discover adaptively from 429 responses",
         "RATE LIMITS ARE APPLIED PER-PROJECT, NOT PER API KEY (per https://ai.google.dev/gemini-api/docs/rate-limits: 'Rate limits are applied per project, not per API key'). AI Studio issues keys against one shared 'Default Gemini Project' unless the user explicitly creates and links a separate GCP project -- two keys generated from the same AI Studio account will typically share the SAME quota pool. Confirmed 2026-07-27: two different API keys both hit identical 429 exhaustion at the same moment, and the account's own rate-limit dashboard (aistudio.google.com/rate-limit) showed only one project, 'Default Gemini Project'.",

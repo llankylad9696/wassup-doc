@@ -977,7 +977,16 @@ export function buildChapter(ch){
     const textureId = `${id}_texture`;
     const texture = Array.isArray(media.motionModifiers) && media.motionModifiers.includes("texture-overlay")
       ? `<div id="${textureId}" style="position:absolute;inset:-24px;background-image:radial-gradient(rgba(244,240,232,.42) .7px,transparent .8px);background-size:7px 7px;opacity:.12;mix-blend-mode:soft-light;pointer-events:none;will-change:transform;"></div>` : "";
-    hosts.push(`<div id="${id}" ${common} style="${clipStyle}"><div id="${stageId}" style="position:absolute;inset:0;opacity:0;">${body}<div class="broll-tint" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,.05),rgba(44,24,16,.18));pointer-events:none;"></div>${texture}</div></div>`);
+    // PROVENANCE-FRAME MODIFIER (2026-07-27, image_treatment_policy.json addition per
+    // research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md finding #4): a shared soft
+    // vignette plus a thin unifying border, applied on top of whatever primary treatment already
+    // rendered this beat's asset(s), so mismatched-resolution/provenance sources read as one
+    // coherent package rather than a visible seam. Static (no timeline tween) by design -- the
+    // reference clips use this as a constant framing device, not an animated effect.
+    const provenanceFrameId = `${id}_provframe`;
+    const provenanceFrame = Array.isArray(media.motionModifiers) && media.motionModifiers.includes("provenance-frame")
+      ? `<div id="${provenanceFrameId}" style="position:absolute;inset:0;box-shadow:inset 0 0 0 6px rgba(244,240,232,.85),inset 0 0 140px 60px rgba(20,12,8,.55);pointer-events:none;"></div>` : "";
+    hosts.push(`<div id="${id}" ${common} style="${clipStyle}"><div id="${stageId}" style="position:absolute;inset:0;opacity:0;">${body}<div class="broll-tint" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(44,24,16,.05),rgba(44,24,16,.18));pointer-events:none;"></div>${texture}${provenanceFrame}</div></div>`);
     if (texture) tlines.push(`tl.fromTo('#${textureId}',{x:-12,y:8},{x:12,y:-8,duration:${dur.toFixed(4)},ease:'steps(8)'},${cursor.toFixed(4)});`);
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
     tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);

@@ -62,6 +62,11 @@ Repeated across the contact sheets:
   small `YouTube:` or `@channel` label in a top corner. This is a genuine reference
   pattern, so Grocery Verdict supports it through the registered credited-excerpt
   policy, not through automatic YouTube downloading.
+- **Punch-text overlay** (Gemini deep-dive, 15-clip cross-video finding, 2026-07-27):
+  large bold-caps text, 1-2 words, no transition animation, reserved for the single
+  sharpest claim in a segment and timed to one specific word in the VO, then gone on
+  the next cut. Distinct from running captions — never used as continuous
+  transcription, only as a punctuation mark on the clip's most damning fact.
 
 ## Transitions, motion, and SFX
 
@@ -76,6 +81,16 @@ Repeated across the contact sheets:
 - Audio transients do not support an effect on every cut. Use a short low impact for
   ranks, subtle whooshes for takeovers, an optional paper/marker tick for document
   highlights, and music ducking for proof. Target 0.5-1.5 designed cues per minute.
+- **Provenance-blending frame treatment** (Gemini deep-dive, 2026-07-27): several
+  competitors apply a shared blur-vignette or bordered-frame treatment specifically to
+  make mismatched-resolution sourced clips (BTS footage, promo stock, third-party UGC)
+  read as one coherent package rather than a visible seam. Candidate addition to
+  `image_treatment_policy.json`'s push/blur/parallax menu as a "unify mixed-provenance
+  sources" preset — not yet implemented in config, flagged here as the doctrine basis.
+- **Mixed lighting/grade across intercut sources is tolerated, and often reads as
+  investigative/authentic rather than a continuity flaw** (Gemini deep-dive, confirmed
+  across 3 of 5 competitor channels, 2026-07-27) — locked studio grading is a stylistic
+  choice, not a correctness requirement Grocery Verdict must match shot-to-shot.
 
 ## Credited excerpt decision
 
@@ -107,3 +122,14 @@ owned, licensed, open, stock, documentary, or designed evidence.
 - Every rank item follows: reveal, exact product, proof/demo, evidence or consequence,
   buying implication, transition.
 - Re-hooks near 40% and 75% change music, visual density, and editorial promise.
+- **Cite a precise number wherever the script has one** (Gemini deep-dive, 2026-07-27):
+  every one of 15 independent clip-level comparative judgments flagged concrete
+  numbers (dosages, prices, sodium mg, protein grams, dates) as the strongest
+  recurring persuasion device across all five competitor channels. Elevated from a
+  nice-to-have to a scripting requirement — a claim with an available exact figure
+  must state that figure, not a vague qualifier.
+- **Caption/title-overlay collision check**: verify no on-screen title or lower-third
+  ever overlaps a running auto-caption line at the same screen position and time
+  window (observed as a real legibility bug in one competitor's closing segment,
+  Gemini deep-dive 2026-07-27). Any layout QA pass over caption/title placement must
+  explicitly test for this collision.

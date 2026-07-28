@@ -118,7 +118,12 @@ function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandid
   const cutoutFile = path.join("assets", "cutouts", `${allocationId}.png`);
   if (allocationId && fs.existsSync(path.resolve(ROOT, cutoutFile))) return {treatment: "parallax-2.5d", foregroundFile: cutoutFile};
   if (isLiteralEvidence(manifestEntry)) return {treatment: "contextual-evidence"};
-  if (Array.isArray(collageCandidates) && collageCandidates.length >= 3 && collageCandidates.length <= 5) return {treatment: "collage-build", collageFiles: collageCandidates};
+  // provenance-frame modifier (2026-07-27, image_treatment_policy.json addition): collage-build
+  // beats genuinely stitch 3-5 distinct real images that were sourced independently -- exactly the
+  // mismatched-provenance/resolution case research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md
+  // finding #4 documented a shared vignette/border frame unifying. Auto-attach it here rather than
+  // leaving it as an unused config entry, since every collage-build beat genuinely qualifies.
+  if (Array.isArray(collageCandidates) && collageCandidates.length >= 3 && collageCandidates.length <= 5) return {treatment: "collage-build", collageFiles: collageCandidates, motionModifiers: ["provenance-frame"]};
   if (_runState.count % 3 === 0) return {treatment: MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length]};
   return {treatment: "layered-blur"};
 }
@@ -171,12 +176,13 @@ const beats = allocations.map((allocation, index) => {
       media.motionTreatment = pick.treatment;
       if (pick.foregroundFile) media.foregroundFile = pick.foregroundFile;
       if (pick.collageFiles) media.collageFiles = pick.collageFiles;
+      if (pick.motionModifiers) media.motionModifiers = pick.motionModifiers;
       media.motionRationale = pick.treatment === "parallax-2.5d"
         ? `Verified cutout foreground exists for this allocation; isolated-subject hero treatment per image_treatment_policy.json's selectionOrder.`
         : pick.treatment === "contextual-evidence"
         ? `Manifest evidence confirms a genuine legible label/document match (not a thematic substitute) for this beat -- archival-evidence treatment per image_treatment_policy.json's selectionOrder: ${manifestEntry?.relevance?.reason || rationale}`
         : pick.treatment === "collage-build"
-        ? `3-5 distinct already-reviewed real images support a genuine collage moment for this recap/re-hook beat per image_treatment_policy.json's selectionOrder.`
+        ? `3-5 distinct already-reviewed real images support a genuine collage moment for this recap/re-hook beat per image_treatment_policy.json's selectionOrder; provenance-frame modifier applied since these are independently-sourced images of mixed native resolution (image_treatment_policy.json modifiers.provenance-frame).`
         : pick.treatment === "layered-blur"
         ? `${style.motionGrammar.rules["product/food still"]} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
         : `Restrained alternate (${pick.treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;

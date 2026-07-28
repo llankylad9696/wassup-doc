@@ -37,6 +37,11 @@
       "rule": "optional modifier only; never satisfies the image-motion requirement by itself",
       "choices": ["film-grain", "dust", "light-leak"],
       "avoidFor": ["clean medical diagrams", "UI screenshots", "evidence where texture could obscure details"]
+    },
+    "provenance-frame": {
+      "rule": "optional modifier only; never satisfies the image-motion requirement by itself. Applies a shared soft vignette plus a thin unifying border across a beat's rendered asset(s) so mismatched-resolution or mismatched-provenance sources read as one coherent package rather than a visible seam. Doctrine basis: research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md cross-video finding #4 (Fast Food and Honey competitor clips), formalized in research/reference_videos/REFERENCE_VIDEO_FORENSICS.md's transitions/motion section.",
+      "bestFor": ["collage-build beats stitching distinct real images of different native resolution/provenance", "any beat whose manifest evidence explicitly notes mixed owned/stock/third-party sourcing"],
+      "avoidFor": ["single-source stills with no provenance mismatch to unify", "evidence/document treatments where a vignette could read as obscuring the document"]
     }
   },
   "selectionOrder": [
