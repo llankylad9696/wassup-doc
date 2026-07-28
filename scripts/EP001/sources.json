@@ -1,0 +1,106 @@
+{
+  "sources": [
+    {
+      "id": "s01_flowersfoods_brands",
+      "url": "https://flowersfoods.com/brands/",
+      "title": "Brands - Flowers Foods",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s02_flowersfoods_dkb_acquisition",
+      "url": "https://www.prnewswire.com/news-releases/flowers-foods-completes-acquisition-of-daves-killer-bread-300142109.html",
+      "title": "Flowers Foods Completes Acquisition Of Dave's Killer Bread",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s03_bimbobakeriesusa_about",
+      "url": "https://bimbobakeriesusa.com/about-us",
+      "title": "About Us | Bimbo Bakeries USA",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s04_wikipedia_bimbo_bakeries_usa",
+      "url": "https://en.wikipedia.org/wiki/Bimbo_Bakeries_USA",
+      "title": "Bimbo Bakeries USA - Wikipedia",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s05_wikipedia_grupo_bimbo",
+      "url": "https://en.wikipedia.org/wiki/Grupo_Bimbo",
+      "title": "Grupo Bimbo - Wikipedia",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s06_grupobimbo_about",
+      "url": "https://www.grupobimbo.com/en/investors/about-us",
+      "title": "About us | Grupo Bimbo",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s07_dengate_2002_study",
+      "url": "https://onlinelibrary.wiley.com/doi/abs/10.1046/j.1440-1754.2002.00009.x",
+      "title": "Dengate & Ruben (2002), \"Controlled trial of cumulative behavioural effects of a common bread preservative\", Journal of Paediatrics and Child Health",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s08_nongmoproject_verification_faq",
+      "url": "https://www.nongmoproject.org/verification-faq/",
+      "title": "Non-GMO Project Verification FAQ - The Non-GMO Project",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s09_detoxproject_glyphosate_residue_free",
+      "url": "https://detoxproject.org/certification/glyphosate-residue-free/",
+      "title": "Glyphosate Residue Free | The Detox Project",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s10_iarc_glyphosate_qa",
+      "url": "https://www.iarc.who.int/wp-content/uploads/2017/03/QA_Glyphosate.pdf",
+      "title": "IARC Monographs Q&A on Glyphosate (International Agency for Research on Cancer, WHO)",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s11_campbells_pepperidgefarm_50th",
+      "url": "https://www.thecampbellscompany.com/newsroom/press-releases/campbell-celebrates-50th-anniversary-of-acquisition-of-pepperidge-farm/",
+      "title": "Campbell Celebrates 50th Anniversary of Acquisition of Pepperidge Farm - The Campbell's Company",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s12_foodforlife_our_story",
+      "url": "https://www.foodforlife.com/about_us/our-story",
+      "title": "Our Story | Food For Life | Organic, Non-GMO, Sprouted Whole Grain Bread",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s13_onedegree_testing_transparency",
+      "url": "https://onedegreeorganics.com/testing-transparency/",
+      "title": "Transparency: How We Ensure Quality and Safety of Our Oats - One Degree Organics",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s14_newhope_onedegree_glyphosate",
+      "url": "https://www.newhope.com/brands/why-non-glyphosate-certification-is-the-next-step-in-transparency-for-one-degree-organics",
+      "title": "Why One Degree Organic Foods sought glyphosate-free certification - New Hope Network",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s15_silverhills_biochecked",
+      "url": "https://silverhillsbakery.ca/?certification=biochecked-non-glyphosate-certified",
+      "title": "BioChecked Non Glyphosate Certified - Silver Hills Bakery",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s16_prnewswire_naturesown_lifewheat",
+      "url": "https://www.prnewswire.com/news-releases/natures-own-launches-life-wheat--protein-bread-302659118.html",
+      "title": "Nature's Own Launches Life Wheat + Protein Bread (press release stating Nature's Own is \"the nation's No. 1 selling bread brand\")",
+      "accessedAt": "2026-07-28"
+    },
+    {
+      "id": "s17_wikipedia_thomas",
+      "url": "https://en.wikipedia.org/wiki/Thomas%27",
+      "title": "Thomas' - Wikipedia",
+      "accessedAt": "2026-07-28"
+    }
+  ]
+}

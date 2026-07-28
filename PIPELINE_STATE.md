@@ -345,3 +345,4 @@ npm run mode -- --reapprove-gates --reason "add missing gen npm script (S22 was 
 - [2026-07-18 20:02] STEP DONE [codex]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
 - [2026-07-26 17:05] STEP FAIL [claude]: audit videos/EP001/chapters — one or more audit gates failed
 - [2026-07-28 13:50] RESET [claude]: EP001 cleared (manual, mirroring reset_episode.mjs scope: 216 items, ~0.34GB -- episode inputs, fetched/generated media, review staging, build state, logs); no local archive retained; no accepted final existed to preserve. Full P1-P8 hardening backlog closed and gate-reapproved beforehand. Restart clean under the new architecture (29-stage graph, H1 semantic-review yield, three-provider LLM routing, consolidated docs).
+- [2026-07-28 14:02] STEP DONE [claude]: transcribe TH_Converted.mp3 (assemblyai-v2) — 23 segments (auto: tool-verified)

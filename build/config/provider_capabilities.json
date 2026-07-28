@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-07-28T13:46:03.936Z",
+  "checkedAt": "2026-07-28T14:08:19.224Z",
   "maxAgeWarnDays": 7,
   "maxAgeFailDays": 30,
   "models": {
     "gemini": {
       "gemini-3.6-flash": {
         "usable": true,
-        "checkedAt": "2026-07-28T13:46:01.330Z",
+        "checkedAt": "2026-07-28T14:08:16.107Z",
         "pricing": {
           "inputCacheMiss": 0,
           "inputCacheHit": 0,
@@ -18,7 +18,7 @@
     "deepseek": {
       "deepseek-v4-flash": {
         "usable": true,
-        "checkedAt": "2026-07-28T13:46:02.370Z",
+        "checkedAt": "2026-07-28T14:08:17.759Z",
         "pricing": {
           "inputCacheMiss": 0.14,
           "inputCacheHit": 0.0028,
@@ -27,7 +27,7 @@
       },
       "deepseek-v4-pro": {
         "usable": true,
-        "checkedAt": "2026-07-28T13:46:03.936Z",
+        "checkedAt": "2026-07-28T14:08:19.224Z",
         "pricing": {
           "inputCacheMiss": 0.435,
           "inputCacheHit": 0.003625,

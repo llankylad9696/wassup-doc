@@ -105,6 +105,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/census_integrity.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_storyboard_draft.mjs",
+  "build/tools/author_library_review.mjs",
   "build/tools/author_stock_shortlist.mjs",
   "build/tools/lib/production_ready.mjs",
   "build/tools/refresh_episode_cursor.mjs",

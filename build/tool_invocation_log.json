@@ -3068,5 +3068,105 @@
     "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nD build/approved_designed_assets.json",
     "prevHash": "03e7fcab3dcdf889a09d5f4a7ac9b7cbf4df7bd27242bc8c635a939c368d002e",
     "entryHash": "da6c0a92d7ab6ef6511cbd381bb803e2d186cfb78f7021561027c368e1f1e811"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json cleared as part of episode reset, will be re-authored fresh for this run",
+    "startedAt": "2026-07-28T13:52:30.829Z",
+    "finishedAt": "2026-07-28T13:52:31.422Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: git ls-files --error-unmatch -- build/approved_designed_assets.json failed: error: pathspec 'build/approved_designed_assets.json' did not match any file(s) known to git\nDid you forget to 'git add'?",
+    "prevHash": "da6c0a92d7ab6ef6511cbd381bb803e2d186cfb78f7021561027c368e1f1e811",
+    "entryHash": "c2470bb0375be3e06e358711f750cf823ae30cc9e1bd29ccffe8da2278d94ff2"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json cleared as part of episode reset, will be re-authored fresh for this run",
+    "startedAt": "2026-07-28T13:52:35.303Z",
+    "finishedAt": "2026-07-28T13:52:35.889Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: git ls-files --error-unmatch -- build/approved_designed_assets.json failed: error: pathspec 'build/approved_designed_assets.json' did not match any file(s) known to git\nDid you forget to 'git add'?",
+    "prevHash": "c2470bb0375be3e06e358711f750cf823ae30cc9e1bd29ccffe8da2278d94ff2",
+    "entryHash": "23ec2a6eb347288610ad37e47a56c30e7db300be214500b187b64243ad772802"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json recreated as empty placeholder",
+    "startedAt": "2026-07-28T13:53:28.729Z",
+    "finishedAt": "2026-07-28T13:53:33.089Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json recreated as empty placeholder",
+    "prevHash": "23ec2a6eb347288610ad37e47a56c30e7db300be214500b187b64243ad772802",
+    "entryHash": "e6984671a0aaeb8349e8e2d33a1ef1e3daffd6363ffee3b7c7ceba71ad9062b8"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason EP001 manual full reset for new architecture restart (216 items cleared, mirroring reset_episode.mjs scope); approved_designed_assets.json recreated as empty placeholder",
+    "startedAt": "2026-07-28T13:53:28.729Z",
+    "finishedAt": "2026-07-28T13:53:33.095Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e6984671a0aaeb8349e8e2d33a1ef1e3daffd6363ffee3b7c7ceba71ad9062b8",
+    "entryHash": "f3241130d3c74f6ee81798201920a13947c95c55ed8b53bda40cbc6bf96189fe"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "claude+codex --episode EP001",
+    "startedAt": "2026-07-28T13:53:48.119Z",
+    "finishedAt": "2026-07-28T13:53:48.154Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f3241130d3c74f6ee81798201920a13947c95c55ed8b53bda40cbc6bf96189fe",
+    "entryHash": "12990cd4688017f4b2ddbb2144840ea6fe25612237529870a87630e1477ccb57"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T13:54:06.445Z",
+    "finishedAt": "2026-07-28T13:54:09.274Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "12990cd4688017f4b2ddbb2144840ea6fe25612237529870a87630e1477ccb57",
+    "entryHash": "78adc281665e77d9193fd7094935ef2494128bbf5364db19510d24515e181add"
+  },
+  {
+    "tool": "transcribe_aai.mjs",
+    "args_summary": "EP001",
+    "startedAt": "2026-07-28T13:57:09.606Z",
+    "finishedAt": "2026-07-28T13:57:09.613Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "78adc281665e77d9193fd7094935ef2494128bbf5364db19510d24515e181add",
+    "entryHash": "5c63a78806f02c42de0c256acff8a5b14bc57d78c1bb197a165e74c085274ccc"
+  },
+  {
+    "tool": "transcribe_aai.mjs",
+    "args_summary": "assets/TH_Converted.mp3",
+    "startedAt": "2026-07-28T13:57:21.756Z",
+    "finishedAt": "2026-07-28T14:02:44.296Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5c63a78806f02c42de0c256acff8a5b14bc57d78c1bb197a165e74c085274ccc",
+    "entryHash": "e5702a20d8c929040983f4547db9cbe4a16ce551248d09c8a4546b5acd73dfbd"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/transcribe_aai.mjs build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-28T14:08:14.117Z",
+    "finishedAt": "2026-07-28T14:08:14.117Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for refresh_capabilities.mjs: build/tools/transcribe_aai.mjs, build/tools/lib/llm_client.mjs",
+    "prevHash": "e5702a20d8c929040983f4547db9cbe4a16ce551248d09c8a4546b5acd73dfbd",
+    "entryHash": "0c7470c9877bbc73b2ae4497eb3363fe65f5640dd1f73d1dceb1c79254ef5add"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T14:14:42.365Z",
+    "finishedAt": "2026-07-28T14:14:45.246Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0c7470c9877bbc73b2ae4497eb3363fe65f5640dd1f73d1dceb1c79254ef5add",
+    "entryHash": "53fc5d1c72649bcb4159e7ec59c24c2a07930765b3460bf5f786be5b3cc47e4b"
   }
 ]
