@@ -33,8 +33,15 @@ function resolveTask(root, taskName) {
   return { routing, spec };
 }
 
-function cacheFile(root, task, model, promptText, schemaVersion) {
-  const key = JSON.stringify({ task, model, promptText, schemaVersion: schemaVersion || 1 });
+// maxTokens is part of the cache key (2026-07-29 fix): a truncated response from an old, lower
+// maxTokens ceiling was being served forever from cache even after bumping the ceiling in
+// llm_routing.json to fix exactly that truncation -- confirmed live, media-review's maxTokens
+// 2000->4000 fix had zero effect on the 2 items that were already cache-poisoned with truncated
+// JSON. maxTokens genuinely changes what response the model can produce, so it belongs in the key
+// alongside task/model/promptText/schemaVersion, not just schemaVersion (which nothing bumps
+// automatically when only maxTokens changes).
+function cacheFile(root, task, model, promptText, schemaVersion, maxTokens) {
+  const key = JSON.stringify({ task, model, promptText, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0 });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(root, "build", "task_cache", "llm", `${task}-${hash}.json`);
 }
@@ -291,7 +298,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
-  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1);
+  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens);
   const cached = readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 
