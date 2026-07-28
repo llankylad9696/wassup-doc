@@ -3,7 +3,7 @@ import {spawn} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {beginStage,readStageJournal} from "./lib/stage_journal.mjs";
+import {beginStage,readStageJournal,REVIEW_YIELD_EXIT_CODE} from "./lib/stage_journal.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -86,4 +86,8 @@ const heartbeat=setInterval(()=>tracker.heartbeat("child process still running")
 const stop=signal=>{ try { child.kill(signal); } catch {} tracker.interrupt(`received ${signal}`); };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
 child.once("error",error=>{ clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
-child.once("close",code=>{ clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}if (code===0){tracker.complete({evidence,summary:`command exited 0`});} else {tracker.fail(`command exited ${code}`);} process.exitCode=code ?? 1; });
+child.once("close",code=>{ clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+  // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
+  // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
+  if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
+  else if (code===0){tracker.complete({evidence,summary:`command exited 0`});} else {tracker.fail(`command exited ${code}`);} process.exitCode=code ?? 1; });

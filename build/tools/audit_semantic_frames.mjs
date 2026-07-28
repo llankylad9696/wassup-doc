@@ -125,7 +125,11 @@ const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[
 if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
 
 // word-level transcript for non-item beat anchoring
-const trP = path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json");
+// P2e-class fix (2026-07-27): transcribe_aai.mjs always writes audio.json regardless of the
+// source audio file's own name -- TH_Converted.json is never produced (same bug as
+// pipeline.contract.mjs's transcribe check, fixed the same day). This degraded silently to the
+// timelineStartSec/timelineEndSec fallback below rather than crashing, so it went undetected.
+const trP = path.join(ROOT, "videos", EP, "build", "transcript", "audio.json");
 let words = [];
 if (fs.existsSync(trP)) {
   try {

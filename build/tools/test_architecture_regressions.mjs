@@ -158,4 +158,31 @@ assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json
 // {ceilings:{perEpisodeUsd:0}} -> ceiling assert fails as expected
 // (see build/tools/llm_client.mjs's own runtime check for the equivalent production-path guard)
 
+// H1 REGRESSION EVIDENCE (2026-07-27, GATE_HARDENING_AUDIT.md H1, approved by user before
+// implementation). Static source-content assertions matching this file's own established style
+// (e.g. the youtube/storyboard-gate assertions above) -- a full live episode run is too expensive
+// to exercise here, so these check that the required behavior is actually wired into the source,
+// not merely described in a comment.
+const runEpisodeSrc=read("build/tools/run_episode.mjs"),stageJournalSrc=read("build/tools/lib/stage_journal.mjs"),stageRunnerSrc=read("build/tools/stage_runner.mjs");
+// 1. first guarded run with no semantic pass extracts the current sheet and yields the exact SEMANTIC_REVIEW classification
+assert(/SEMANTIC_EXTRACT/.test(runEpisodeSrc)&&/producer=SEMANTIC_REVIEW/.test(runEpisodeSrc),"run_episode.mjs must extract frames and yield the exact SEMANTIC_REVIEW classification on a first guarded run with no semantic pass");
+// 2. current PASS evidence continues without re-extraction
+assert(/SEMANTIC_VERIFY/.test(runEpisodeSrc)&&/if\s*\(!semanticOk\)/.test(runEpisodeSrc),"run_episode.mjs must check existing semantic evidence (SEMANTIC_VERIFY) and skip extraction when it already verifies");
+// 3. stale/mismatched evidence yields review again (audit_semantic_frames.mjs's own --verify freshness check, invoked by SEMANTIC_VERIFY)
+const semanticFramesSrc=read("build/tools/audit_semantic_frames.mjs");
+assert(/OLDER than review_sheet\.json/.test(semanticFramesSrc),"audit_semantic_frames.mjs --verify must refuse stale semantic evidence (verdicts older than the frames they judge), which run_episode.mjs's SEMANTIC_VERIFY step relies on to yield review again");
+// 4. any FAIL verdict blocks visual QA and concat (yield happens before the VISUALQA runStep call)
+assert(runEpisodeSrc.indexOf("SEMANTIC_VERIFY")<runEpisodeSrc.indexOf('"VISUALQA"'),"run_episode.mjs must gate on semantic evidence BEFORE calling VISUALQA/CONCAT, not after");
+// 5. rerun reuses unchanged chapter render fingerprints (render_chapter.mjs's own idempotent skip, untouched by this change)
+const renderChapterSrc=read("build/tools/render_chapter.mjs");
+assert(/chapterFingerprint/.test(renderChapterSrc)&&/already rendered/.test(renderChapterSrc),"render_chapter.mjs must still skip unchanged chapters via its fingerprint check on a semantic-review rerun");
+// 6. direct render/concat remains refused (unchanged invocation guards -- render_chapter.mjs via
+// verifyGateIntegrity+stage-context's STAGE_RUN_ID/parent-pid binding, final_concat.sh via its own
+// explicit HYPERFRAMES_RUN_EPISODE marker check)
+assert(/verifyGateIntegrity\("render_chapter\.mjs"\)/.test(renderChapterSrc),"render_chapter.mjs must still refuse direct invocation outside run_episode.mjs's stage context after the H1 change");
+assert(/HYPERFRAMES_RUN_EPISODE/.test(read("build/final_concat.sh")),"final_concat.sh must still refuse direct invocation outside run_episode.mjs after the H1 change");
+// PARKED status plumbing (the review-yield must not be misfiled as a failure in the stage journal)
+assert(/REVIEW_YIELD_EXIT_CODE/.test(stageJournalSrc)&&/park\(/.test(stageJournalSrc),"stage_journal.mjs must export REVIEW_YIELD_EXIT_CODE and a park() tracker verb for the H1 review yield");
+assert(/REVIEW_YIELD_EXIT_CODE/.test(stageRunnerSrc)&&/tracker\.park\(/.test(stageRunnerSrc),"stage_runner.mjs must call tracker.park() (not tracker.fail()) when a child exits with REVIEW_YIELD_EXIT_CODE");
+
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);

@@ -1,3 +1,17 @@
+import fs from "node:fs";
+import path from "node:path";
+
+// API_TIERS (2026-07-27, P5b fix): previously hand-duplicated as an identical literal Set in 3
+// files (validate_media_plan.mjs, media_census.mjs, fetch_history_media.mjs) -- real drift risk,
+// since nothing kept them in sync if one changed (this project's most repeated failure mode; see
+// lib/episode_mode.mjs's header). Derived instead from provider_registry.json's own tier values,
+// excluding "generated-last" (the AI-generation fallback, never an API tier) -- a new API tier
+// registered there is picked up everywhere this import is used, with nothing to hand-sync.
+export function apiTiers(root = process.cwd()) {
+  const registry = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "provider_registry.json"), "utf8"));
+  return new Set(registry.providers.map(p => p.tier).filter(tier => tier && tier !== "generated-last"));
+}
+
 export const REQUIRED_SEARCH_ROLES = Object.freeze(["literal-subject", "visible-action", "contextual-substitute"]);
 export const DOCUMENTARY_SEARCH_ROLES = Object.freeze(["literal-subject", "named-entity", "date-era", "location", "primary-source-artifact", "archival-audiovisual", "contextual-substitute"]);
 export const MIN_QUERIES_PER_PASS = 2;

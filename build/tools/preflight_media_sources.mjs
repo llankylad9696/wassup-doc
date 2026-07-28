@@ -16,12 +16,38 @@ autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
 
 const keysOnly=process.argv.includes("--keys-only");
 if(process.argv.slice(2).some(arg=>arg!=="--keys-only"))throw new Error("Usage: npm run media:preflight [-- --keys-only]");
-if(!keysOnly)fs.rmSync(STAMP,{force:true}); // a failed/restarted run may never leave a stale PASS
 for(const file of [REGISTRY,CONTRACTS,DOCS_AUDIT])if(!fs.existsSync(file))throw new Error(`Required provider contract missing: ${file}`);
 const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
 const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
+if(!keysOnly){
+  // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
+  // all required providers LIVE on every single invocation, even seconds after a clean PASS --
+  // the "biggest win" flagged in the P5 audit. Honor the existing 4h TTL: if a stamp already
+  // covers the exact current registry/contracts/docs-audit content, the exact current set of
+  // required-enabled providers, and every one of them passed, reuse it instead of re-probing.
+  // The validity predicate deliberately mirrors fetch_history_media.mjs's own consumer-side check
+  // exactly, so a stamp this tool considers reusable is provably the same one that check accepts.
+  let reuse=false, existing=null;
+  try{
+    if(fs.existsSync(STAMP)){
+      existing=JSON.parse(fs.readFileSync(STAMP,"utf8"));
+      const enabledIdsNow=registry.providers.filter(p=>p.enabled===true&&p.required===true).map(p=>p.id).sort();
+      const stampedIds=(existing.providers||[]).map(p=>p.id).sort();
+      reuse = existing.schemaVersion===2 && existing.status==="PASS"
+        && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
+        && Date.now()<Date.parse(existing.expiresAt)
+        && JSON.stringify(enabledIdsNow)===JSON.stringify(stampedIds)
+        && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass");
+    }
+  }catch{reuse=false;}
+  if(reuse){
+    console.log(`MEDIA SOURCE PREFLIGHT: reusing valid stamp (expires ${existing.expiresAt}) -- registry/contracts/docs-audit unchanged and every required provider already passed live. Delete build/media_preflight_pass.json to force a fresh re-probe.`);
+    process.exit(0);
+  }
+  fs.rmSync(STAMP,{force:true}); // no valid reusable stamp -- a failed/restarted/expired run may never leave a stale PASS
+}
 const env={...loadEnv(ROOT),...process.env};
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -60,8 +86,12 @@ const probes={
 
 const enabled=registry.providers.filter(p=>p.enabled===true&&p.required===true);
 for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing until explicitly enabled after key/live validation`);
-const results=[];let failures=0;
-for(const provider of enabled){
+// P5 EFFICIENCY FIX (2026-07-27): these are independent live network probes against different
+// providers with no shared state -- running them serially with await in a for-loop meant the
+// total wait was the SUM of every provider's round-trip. Run them all concurrently instead; each
+// still resolves to the exact same {ok,shape,error} shape as before, so downstream logic and the
+// written stamp are unchanged.
+const probeOne=async(provider)=>{
   const missing=(provider.keys||[]).filter(key=>!present(key));
   let probe={ok:false,shape:null,error:null};
   if(!contracts.providers[provider.id]&&!['logo-dev','brandfetch','klipy'].includes(provider.id))probe.error="missing provider_contracts entry";
@@ -69,6 +99,11 @@ for(const provider of enabled){
   else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
   else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";
   else try{probe={ok:true,shape:await probes[provider.id](),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
+  return {provider,missing,probe};
+};
+const probed=await Promise.all(enabled.map(probeOne));
+const results=[];let failures=0;
+for(const {provider,missing,probe} of probed){
   if(!probe.ok)failures++;
   results.push({id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,route:provider.route,status:probe.ok?"pass":"fail"});
   console.log(`${probe.ok?"PASS":"FAIL"} ${provider.name.padEnd(30)} ${probe.ok?`shape=${probe.shape}`:probe.error}`);

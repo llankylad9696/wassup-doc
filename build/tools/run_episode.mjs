@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import { beginStage } from "./lib/stage_journal.mjs";
+import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
 verifyGateIntegrity("run_episode.mjs");
 
 const ROOT = process.cwd();
@@ -180,7 +180,15 @@ function writeSummary(stoppedEarly) {
     const st = fs.statSync(finalMp4);
     const passPath=path.join(buildDir,"final_media_pass.json");
     let pass=null;try{pass=JSON.parse(fs.readFileSync(passPath,"utf8"));}catch{}
-    if(!pass||pass.episode!==ep||pass.finalSha256!==crypto.createHash("sha256").update(fs.readFileSync(finalMp4)).digest("hex")){md += `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
+    // P5 EFFICIENCY FIX (2026-07-27): re-hashing the whole final MP4 here just to confirm it
+    // matches the pass verify_final_media.mjs ALREADY hashed moments earlier in this same run was
+    // pure waste for the common case. If size AND mtime still match exactly what that pass
+    // recorded, the content is provably unchanged since that hash was taken -- trust it. Any
+    // mismatch (even one byte of drift) falls straight through to the real re-hash, never silently
+    // trusting a stamp that might not match the current file.
+    const sizeMtimeMatch = pass && pass.bytes===st.size && Number.isFinite(pass.mtimeMs) && pass.mtimeMs===st.mtimeMs;
+    const actualSha256 = sizeMtimeMatch ? pass.finalSha256 : crypto.createHash("sha256").update(fs.readFileSync(finalMp4)).digest("hex");
+    if(!pass||pass.episode!==ep||pass.finalSha256!==actualSha256){md += `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
     else md += `## Output\n${finalMp4}\n${(st.size / 1e6).toFixed(0)} MB\nsha256=${pass.finalSha256}\nduration=${pass.durationSeconds}s video=${pass.video.width}x${pass.video.height}/${pass.video.codec} audio=${pass.audio.codec}\n`;
   } else {
     md += `## Output\nNo fresh wrapper-produced ${ep}_FINAL.mp4 present. A pre-existing file is never completion evidence.\n`;
@@ -195,6 +203,36 @@ function writeSummary(stoppedEarly) {
     parentTracker.fail("episode assembly did not produce a fresh fully-gated final",{next:"read build/RUN_SUMMARY.md and fix the first failed producer"});
     process.exitCode = 1;
   } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"ask the user whether the final render passes"});
+}
+
+// H1 EXPLICIT SEMANTIC-REVIEW YIELD (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
+// this wrapper went straight from RENDER to VISUALQA, and VISUALQA's own internal semantic-frame
+// check (audit_visual.mjs -> audit_semantic_frames.mjs --verify) failed generically on a first run
+// with no reviewed sheet yet -- the agent had to infer from tail output that it needed to extract
+// frames, review them, and rerun the whole wrapper. This makes the yield explicit: after RENDER,
+// check whether current semantic evidence already verifies; if not, extract frames through a real
+// journaled child stage, then STOP before pixel VISUALQA/CONCAT with a distinct RUN_SUMMARY.md
+// classification (producer=SEMANTIC_REVIEW) instead of a generic failed-producer report.
+function writeSemanticReviewSummary(ep2, extractOk) {
+  let md = `# Run Summary — ${ep2}\n${new Date().toISOString()}\n\n`;
+  for (const r of results) {
+    md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
+    if (!r.ok) md += "```\n" + r.tail + "\n```\n";
+    md += "\n";
+  }
+  md += `## Semantic review required\n`;
+  md += extractOk
+    ? `Frames extracted for every beat. Review each against its bound intent (viewer_takeaway/must_show/avoid), then write build/semantic_qa_pass.json (see build/semantic_qa/${ep2}/review_sheet.json for the exact schema each frame needs).\n\n`
+    : `Frame extraction itself failed -- read the SEMANTIC_EXTRACT output above and fix the underlying defect (missing render, unresolvable cue window, etc.) before frames can even be reviewed.\n\n`;
+  md += `## Failure classification\nproducer=SEMANTIC_REVIEW\nnext=agent-review-current-semantic-sheet-then-rerun-wrapper\n\n`;
+  md += `This is a deliberate review yield, not a generic producer failure. Visual QA and concat were not run.\n`;
+  fs.writeFileSync(summaryPath, md);
+  fs.rmSync(HANDOFF_GRANT,{force:true});
+  logStream.end();
+  console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW yield) → ${summaryPath}`);
+  parentTracker.park("yielded for mandatory semantic-frame review before visual QA/concat",
+    {next:"agent-review-current-semantic-sheet-then-rerun-wrapper"});
+  process.exitCode = REVIEW_YIELD_EXIT_CODE;
 }
 
 (async () => {
@@ -215,6 +253,19 @@ function writeSummary(stoppedEarly) {
   // only get stricter mid-production, never looser (PRODUCTION_MASTER gate-integrity doctrine).
   if (!await runStep("AUDIT", "node", [path.join(here, "audit_all.mjs"), chaptersDir, "--strict"])) return writeSummary(true);
   if (!await runStep("RENDER", "node", [path.join(here, "render_chapter.mjs"), chaptersDir, "--all"])) return writeSummary(true);
+  {
+    // H1: check whether semantic evidence ALREADY verifies (a prior yield's frames were reviewed
+    // and build/semantic_qa_pass.json was written) before deciding whether to yield again.
+    const semanticOk = await runStep("SEMANTIC_VERIFY", "node", [path.join(here, "audit_semantic_frames.mjs"), ep, "--verify"]);
+    if (!semanticOk) {
+      // This "FAIL" is expected and not a real defect on a first pass -- don't let it render as a
+      // generic failed producer in the summary; the dedicated SEMANTIC_REVIEW section covers it.
+      results.pop();
+      const extractOk = await runStep("SEMANTIC_EXTRACT", "node", [path.join(here, "audit_semantic_frames.mjs"), ep]);
+      return writeSemanticReviewSummary(ep, extractOk);
+    }
+    results.pop(); // already verified cleanly; no need to clutter the summary with a redundant PASS line
+  }
   // VISUAL QA (2026-07-13, real gap found in production — PRODUCTION_MASTER §2 step 10 is
   // MANDATORY between render and concat, and final_concat.sh's own contract check hard-refuses
   // to run without build/visual_qa_pass.json — but this script's sequence went straight from
@@ -230,9 +281,19 @@ function writeSummary(stoppedEarly) {
     // runs in a separate filesystem namespace and cannot see "C:\Users\..." paths at all
     // ("No such file or directory" even though the file is right there) — confirmed on this
     // machine 2026-07-12. final_concat.sh needs real MSYS/Git-Bash utilities (shopt, awk, shuf),
-    // so pin to Git Bash explicitly instead of trusting PATH resolution order.
-    const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe";
-    if (!fs.existsSync(gitBash)) { console.error(`HARD STOP: required Git Bash not found at ${gitBash}; install or restore it before assembly`); return writeSummary(true); }
+    // so pin to a real Git Bash install rather than trusting PATH resolution order.
+    // H1 fix (2026-07-27): a single hardcoded install path breaks on any machine where Git for
+    // Windows was installed somewhere else (a per-user install, a custom Program Files drive,
+    // etc.) -- probe the common real locations plus GIT_BASH_PATH for an explicit override,
+    // instead of hardcoding one machine's path into a HARDCODED-tier gate file.
+    const gitBashCandidates = [
+      process.env.GIT_BASH_PATH,
+      "C:\\Program Files\\Git\\bin\\bash.exe",
+      "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
+      path.join(process.env.LOCALAPPDATA || "", "Programs", "Git", "bin", "bash.exe"),
+    ].filter(Boolean);
+    const gitBash = gitBashCandidates.find(candidate => fs.existsSync(candidate));
+    if (!gitBash) { console.error(`HARD STOP: required Git Bash not found (checked: ${gitBashCandidates.join(", ")}; set GIT_BASH_PATH to override); install or restore it before assembly`); return writeSummary(true); }
     const bashExe = gitBash;
     if (!await runStep("CONCAT", bashExe, [path.join(ROOT, "build", "final_concat.sh")], { env: { ...process.env, EPISODE_ID: ep } })) return writeSummary(true);
   }

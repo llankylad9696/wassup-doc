@@ -75,7 +75,10 @@ function renderStatus(root,journal) {
   if (!active.length) lines.push("- none");
   for (const item of active) {
     const age=Date.now()-Date.parse(item.updatedAt || item.startedAt || 0);
-    const stale=(age > 120000 || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
+    // PARKED (2026-07-27, H1/GATE_HARDENING_AUDIT.md): a deliberate review-yield exit (e.g. the
+    // semantic-QA yield) has no more heartbeats coming on purpose -- it is not stale/interrupted,
+    // it is correctly waiting on a human. Never apply the staleness heuristic to it.
+    const stale=item.status==="parked" ? "PARKED" : (age > 120000 || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
     lines.push(`- ${item.stage} — ${stale} — ${item.agent} — run ${item.runId} — heartbeat ${item.updatedAt}`);
     if (item.next) lines.push(`  - Intended next: ${item.next}`);
     if (item.command?.length) lines.push(`  - Command: ${item.command.join(" ")}`);
@@ -119,6 +122,14 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     journal.active ||= {};
     for (const [activeRunId, active] of Object.entries(journal.active)) {
       if (active.stage !== base.stage) continue;
+      // PARKED entries were deliberately left waiting on a human (H1 semantic-review yield) --
+      // superseding one with a fresh rerun is the intended recovery path, not a stale/dead-run
+      // recovery. Clear it plainly rather than fabricating an "interrupted" event that never happened.
+      if (active.status === "parked") {
+        journal.history.push({...active,event:"superseded",supersededAt:now()});
+        delete journal.active[activeRunId];
+        continue;
+      }
       const age = Date.now() - Date.parse(active.updatedAt || active.startedAt || 0);
       const pidDead = !isAlive(active.pid);
       if (age <= 120000 && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
@@ -150,9 +161,19 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       update("completed",{summary:String(summary || ""),next:String(nextOverride || next || ""),evidence:proof,details:{...details,...more}});
     },
     fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:String(nextOverride || next || ""),details:{...details,...more}}); },
-    interrupt(reason="process interrupted") { if (finished) return; finished=true; update("interrupted",{error:redact(reason)}); }
+    interrupt(reason="process interrupted") { if (finished) return; finished=true; update("interrupted",{error:redact(reason)}); },
+    // PARKED (2026-07-27, H1/GATE_HARDENING_AUDIT.md): a deliberate review-yield -- distinct from
+    // complete (nothing to review yet) and fail (this is not a defect). No more heartbeats are
+    // coming on purpose; renderStatus()/beginStage()'s duplicate-guard both special-case this status
+    // so it reads as PARKED, not STALE/INTERRUPTED, and a rerun supersedes it cleanly.
+    park(reason="awaiting human review",{next:nextOverride=""}={}) { if (finished) return; finished=true; update("parked",{note:redact(reason),next:String(nextOverride || next || "")}); }
   };
 }
+
+// Shared exit-code contract (2026-07-27, H1): a stage that yields for mandatory human review
+// (not a defect, not completion) exits with this code so stage_runner.mjs can call tracker.park()
+// instead of tracker.fail() -- one source of truth so the two sides can never drift apart.
+export const REVIEW_YIELD_EXIT_CODE = 42;
 
 export function readStageJournal(root=process.cwd()) {
   const file=path.join(root,"build","stage_journal.json");
