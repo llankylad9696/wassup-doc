@@ -18,7 +18,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap } from "./lib/llm_limits.mjs";
+import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap, VISUAL_TRIAGE_MAX_CANDIDATES } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -76,10 +76,17 @@ const run = async () => {
     let metaParsed;
     try { metaParsed = JSON.parse(metaResult.text); }
     catch (error) { console.error(`llm_triage_candidates: ${name}: metadata triage returned invalid JSON: ${error.message}`); continue; }
-    const keptIds = new Set((metaParsed.keep || []).length ? metaParsed.keep : rows.map((r) => r.id));
-    const survivors = rows.filter((r) => keptIds.has(r.id));
+    const keptOrder = (metaParsed.keep || []).length ? metaParsed.keep : rows.map((r) => r.id);
+    const keptIds = new Set(keptOrder);
+    const byId = new Map(rows.filter((r) => keptIds.has(r.id)).map((r) => [r.id, r]));
+    const orderedSurvivors = keptOrder.map((id) => byId.get(id)).filter(Boolean);
+    const survivors = orderedSurvivors.slice(0, VISUAL_TRIAGE_MAX_CANDIDATES);
+    const skippedByCap = orderedSurvivors.slice(VISUAL_TRIAGE_MAX_CANDIDATES);
 
     const visual = [];
+    for (const row of skippedByCap) {
+      visual.push({ id: row.id, onTopic: true, observed: "(not visually triaged -- past the top-N metadata-ranked cap)", reason: "volume cap, kept by default for full review", authoredBy: null });
+    }
     for (const row of survivors) {
       const b64 = await fetchPreviewBase64(row);
       if (!b64) { visual.push({ id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null }); continue; }

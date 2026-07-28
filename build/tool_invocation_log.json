@@ -3188,5 +3188,85 @@
     "outputSummary": "",
     "prevHash": "cf4df0713d68c034dc3467f778aac68571124d1acdbef8d14421f365b2fef8e7",
     "entryHash": "668261103e1ef2ab83b60e3ee7a43ce19d6063309ef20a203312af2a9bbcc93f"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Batch scan S12-S29 for restart hazards (no new hazards found, all clean); genericized EP001-literal usage-string text in author_library_review.mjs and transcribe_aai.mjs to fix test:blueprint's episode-neutrality scanner",
+    "startedAt": "2026-07-28T14:34:52.190Z",
+    "finishedAt": "2026-07-28T14:34:57.283Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Batch scan S12-S29 for restart hazards (no new hazards found, all clean); genericized EP001-literal usage-string text in author_library_review.mjs and transcribe_aai.mjs to fix test:blueprint's episode-neutrality scanner",
+    "prevHash": "668261103e1ef2ab83b60e3ee7a43ce19d6063309ef20a203312af2a9bbcc93f",
+    "entryHash": "38b46eaff82340d1292a68c291b59e3f2c6357d2f3abb61dac2c1d2e6f6ad0bd"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Batch scan S12-S29 for restart hazards (no new hazards found, all clean); genericized EP001-literal usage-string text in author_library_review.mjs and transcribe_aai.mjs to fix test:blueprint's episode-neutrality scanner",
+    "startedAt": "2026-07-28T14:34:52.190Z",
+    "finishedAt": "2026-07-28T14:34:57.290Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "38b46eaff82340d1292a68c291b59e3f2c6357d2f3abb61dac2c1d2e6f6ad0bd",
+    "entryHash": "289d4361a49db6eaa35671997e29bef6e75d87ea5b466d8d550f31babe6e2b66"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-28T14:35:19.646Z",
+    "finishedAt": "2026-07-28T14:35:22.326Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "289d4361a49db6eaa35671997e29bef6e75d87ea5b466d8d550f31babe6e2b66",
+    "entryHash": "47b1710f8038103ddafe6979a446a51b73340903d057ebdabe1b139ea593ff48"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-28T14:35:45.705Z",
+    "finishedAt": "2026-07-28T15:23:35.935Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "47b1710f8038103ddafe6979a446a51b73340903d057ebdabe1b139ea593ff48",
+    "entryHash": "eafa30aa838861c26d03fdd122790d57f425d6efb7ba5cffef512eb4dd94cf6c"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_limits.mjs",
+    "startedAt": "2026-07-28T15:29:55.898Z",
+    "finishedAt": "2026-07-28T15:29:55.898Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_triage_candidates.mjs: build/tools/lib/llm_limits.mjs",
+    "prevHash": "eafa30aa838861c26d03fdd122790d57f425d6efb7ba5cffef512eb4dd94cf6c",
+    "entryHash": "5e56fce8bf598656ed6cc4f7753fe83f4238b44cfc22127be2fc34d086fffd01"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Gemini key-rotation efficiency fix: skip already-exhausted keys instead of re-running full retry backoff on every call (was making S13 triage look hung)",
+    "startedAt": "2026-07-28T17:31:56.965Z",
+    "finishedAt": "2026-07-28T17:32:01.992Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Gemini key-rotation efficiency fix: skip already-exhausted keys instead of re-running full retry backoff on every call (was making S13 triage look hung)",
+    "prevHash": "5e56fce8bf598656ed6cc4f7753fe83f4238b44cfc22127be2fc34d086fffd01",
+    "entryHash": "efc63499b629deca54acfbf54d0f354795e625902b87f21bebee45f1b1a872ee"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Gemini key-rotation efficiency fix: skip already-exhausted keys instead of re-running full retry backoff on every call (was making S13 triage look hung)",
+    "startedAt": "2026-07-28T17:31:56.965Z",
+    "finishedAt": "2026-07-28T17:32:02.004Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "efc63499b629deca54acfbf54d0f354795e625902b87f21bebee45f1b1a872ee",
+    "entryHash": "2edb898be0e03254c5ca6c1fd587f2702eb95cc069d60f35fef98b7643321f56"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Gemini multi-model fallback (5 verified models x 3 keys) + candidate visual-triage volume cap (51->10 per item) to fix free-tier RPD exhaustion found via user's AI Studio dashboard",
+    "startedAt": "2026-07-28T17:47:04.904Z",
+    "finishedAt": "2026-07-28T17:47:04.968Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/config/llm_routing.json",
+    "prevHash": "2edb898be0e03254c5ca6c1fd587f2702eb95cc069d60f35fef98b7643321f56",
+    "entryHash": "4d9d7af60adaa511ca875284def4944bb7c06e0a84b68e4c23f8c0592c5301cd"
   }
 ]

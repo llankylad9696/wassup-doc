@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "status": "PASS",
-  "at": "2026-07-28T14:14:45.228Z",
-  "expiresAt": "2026-07-28T18:14:45.228Z",
+  "at": "2026-07-28T14:35:22.321Z",
+  "expiresAt": "2026-07-28T18:35:22.321Z",
   "registry": "build\\config\\provider_registry.json",
   "registrySha256": "4eca7f733d2ee9f1879f003c37ad114452c0161dd8f732c1d54262973d9de679",
   "contracts": "build\\config\\provider_contracts.json",

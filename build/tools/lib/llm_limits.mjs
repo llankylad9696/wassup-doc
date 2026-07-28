@@ -21,6 +21,14 @@
 //   target (14% over); iterating with the actual overshoot named explicitly converged to 106%
 //   of target in 2 passes on that same real fixture.
 
+// Visual-triage volume cap (2026-07-28): a real EP001 media plan averaged ~51 image candidates
+// per allocation (6,055 total across 119 items) -- far more than a narrowing pass needs, and more
+// than the Gemini free tier's combined daily budget across every fallback model+key can cover in
+// one day (see llm_routing.json's geminiModelFallback note). Metadata triage already orders
+// survivors most-to-least promising; visual triage only needs to look at the front of that order,
+// same "keep shortlist minimal" principle --strips already applies to materialization.
+export const VISUAL_TRIAGE_MAX_CANDIDATES = 10;
+
 export const GEMINI_MAX_INLINE_MEDIA_BYTES = 20 * 1024 * 1024;
 // A smaller ceiling for PREVIEW-stage triage specifically (author_stock_shortlist/triage read a
 // provider's preview thumbnail, which should always be small; a response far larger than a real

@@ -97,7 +97,7 @@ export async function request(url, options = {}, timeoutMs = 20000) {
   }
 }
 
-export async function requestJson(url, options = {}, timeoutMs = 20000) {
+export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttemptsOverride = 0) {
   let lastError;
   const hardMaxAttempts = 5; // upper bound; the 403-rate-limit path uses this, others cap lower below
   for (let attempt = 1; attempt <= hardMaxAttempts; attempt++) {
@@ -127,7 +127,11 @@ export async function requestJson(url, options = {}, timeoutMs = 20000) {
       // that discards real completed work) is far more expensive than waiting longer here.
       const rateLimited = error?.status === 429 || rateLimited403;
       const transient = error?.name === "AbortError" || rateLimited || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|^5\d\d\b/i.test(message);
-      const maxAttempts = rateLimited ? 5 : 3;
+      // A caller juggling multiple credentials (e.g. llm_client.mjs's Gemini key rotation) can pass
+      // maxAttemptsOverride to cap retries on ONE credential short -- full 5x/60s backoff makes sense
+      // when there is nowhere else to go, but burns minutes re-hammering a credential the caller is
+      // about to abandon anyway. 0 means "no override", keep the existing per-error-class default.
+      const maxAttempts = maxAttemptsOverride > 0 ? maxAttemptsOverride : (rateLimited ? 5 : 3);
       if (!transient || attempt === maxAttempts) break;
       const backoffMs = rateLimited ? Math.max(error?.retryAfterMs || 0, Math.min(attempt * 15000, 60000)) : Math.max(error?.retryAfterMs || 0, attempt * 1200);
       await new Promise(resolve => setTimeout(resolve, backoffMs));

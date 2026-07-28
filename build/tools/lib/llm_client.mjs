@@ -144,27 +144,55 @@ function geminiKeys(env) {
   return keys;
 }
 
-async function callGemini({ env, model, userText, media, maxTokens }) {
+// STICKY EXHAUSTION (2026-07-28): a free-tier key/model combo that's out of daily quota returns
+// 429/403 on EVERY call, not just the first. Without memory of that, each of the ~190 candidate-
+// triage calls in one process re-ran requestJson's full 5x/up-to-60s backoff against the dead
+// combo before ever reaching a working one -- confirmed live: a run looked hung (0 network conns
+// in a snapshot, no spend-ledger growth for 45min) but was actually stuck re-exhausting one
+// combo's retry budget on every single call. Remember which (model,key) pairs failed with a
+// rotatable status THIS process run and skip them outright; only untried pairs get requestJson's
+// real retry budget. Keyed by "model::keyIndex" since RPD/RPM ceilings are per-model, not shared.
+const exhaustedGeminiCombos = new Set();
+
+// MODEL FALLBACK (2026-07-28, user-directed from their AI Studio free-tier dashboard):
+// gemini-3.6-flash alone is RPD=20/RPM=5 -- nowhere near enough for a real triage/review volume.
+// Iterate model-major, key-minor: exhaust every key on the most capable model before dropping to
+// the next model in build/config/llm_routing.json's geminiModelFallback[] (all live-probed for
+// real callability + vision response on 2026-07-28 -- the API's model catalog lists several dead
+// ones, e.g. gemini-2.5-flash 404s "no longer available to new users" despite being listed).
+async function callGemini({ env, models, userText, media, maxTokens }) {
   const keys = geminiKeys(env);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
   const body = { contents: [{ parts }], generationConfig: { maxOutputTokens: maxTokens || 2000 } };
-  let json, lastError;
-  for (let i = 0; i < keys.length; i++) {
+
+  const allCombos = [];
+  for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
+  const fresh = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
+  const combos = fresh.length ? fresh : allCombos; // every combo marked exhausted: try anyway, quota may have reset (new day)
+
+  let json, lastError, modelUsed;
+  for (let n = 0; n < combos.length; n++) {
+    const { model, keyIndex } = combos[n];
+    const comboKey = `${model}::${keyIndex}`;
+    const isLastCombo = n === combos.length - 1;
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
-        headers: { "x-goog-api-key": keys[i], "content-type": "application/json" },
+        headers: { "x-goog-api-key": keys[keyIndex], "content-type": "application/json" },
         body: JSON.stringify(body),
-      }, 120000);
+      }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       lastError = null;
+      modelUsed = model;
+      exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
       lastError = error;
-      const rotatable = error.status === 429 || error.status === 403;
-      if (!rotatable || i === keys.length - 1) throw error;
-      console.error(`llm_client: Gemini key ${i + 1}/${keys.length} failed (${error.status}); rotating to next key`);
+      const rotatable = error.status === 429 || error.status === 403 || error.status === 503;
+      if (rotatable) exhaustedGeminiCombos.add(comboKey);
+      if (!rotatable || isLastCombo) throw error;
+      console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
   if (lastError) throw lastError;
@@ -174,6 +202,7 @@ async function callGemini({ env, model, userText, media, maxTokens }) {
   const usage = json.usageMetadata || {};
   return {
     text,
+    modelUsed,
     finishReason: candidate?.finishReason || "",
     usage: {
       promptTokens: usage.promptTokenCount || 0,
@@ -200,6 +229,10 @@ function estimateCostUsd(root, provider, model, usage) {
     },
     gemini: {
       "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 }, // free tier
+      "gemini-3.5-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+      "gemini-3-flash-preview": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+      "gemini-3.1-flash-lite": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+      "gemini-3.5-flash-lite": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
     },
   };
   const rates = rate || fallback[provider]?.[model];
@@ -250,8 +283,13 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else {
+      // Task's own configured model is tried first, then the shared quota-ordered fallback list
+      // (deduped) -- see build/config/llm_routing.json's geminiModelFallback for why one model
+      // alone (RPD=20/RPM=5 on the free tier) can't carry any real per-episode call volume.
+      const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
+      const models = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
       result = await callGemini({
-        env, model: spec.model,
+        env, models,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
       });
     }
@@ -259,10 +297,11 @@ export async function runLlmTask(root, taskName, input = {}) {
     return { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, text: "", usage: {}, costUsd: 0 };
   }
 
-  const costUsd = estimateCostUsd(root, spec.provider, spec.model, result.usage);
+  const modelUsed = result.modelUsed || spec.model;
+  const costUsd = estimateCostUsd(root, spec.provider, modelUsed, result.usage);
   const authoredBy = {
     provider: spec.provider,
-    model: spec.model,
+    model: modelUsed,
     thinking: !!spec.thinking,
     promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
     requestId: result.requestId || "",
