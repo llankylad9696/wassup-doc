@@ -18,7 +18,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap, VISUAL_TRIAGE_MAX_CANDIDATES } from "./lib/llm_limits.mjs";
+import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap, VISUAL_TRIAGE_MAX_CANDIDATES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -72,20 +72,6 @@ const fetchPreviewBase64 = async (row) => {
 // burst of simultaneous calls doesn't itself trip a model's RPM ceiling before key/model rotation
 // has a chance to spread the load (llm_client.mjs's sticky-exhaustion tracking is a shared module-
 // level Set, so it stays correct across concurrent callers).
-const CONCURRENCY = 8;
-async function runWithConcurrency(items, worker, limit) {
-  let cursor = 0;
-  const results = new Array(items.length);
-  async function lane() {
-    while (cursor < items.length) {
-      const i = cursor++;
-      results[i] = await worker(items[i], i);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
-  return results;
-}
-
 const run = async () => {
   const out = { batchHash: sheet.batchHash, at: new Date().toISOString(), items: {} };
   // INCREMENTAL FLUSH (2026-07-28): fs.writeFileSync used to happen only once, after the entire
@@ -154,7 +140,7 @@ const run = async () => {
     };
     console.log(`  ${name}: ${rows.length} -> ${survivors.length} metadata survivors -> ${visual.filter((v) => v.onTopic).length} visually on-topic`);
     flush();
-  }, CONCURRENCY);
+  }, REVIEW_CONCURRENCY);
   flush();
   console.log(`llm_triage_candidates: wrote ${path.relative(ROOT, OUT)}. This is a narrowing, not a selection -- run author_stock_shortlist.mjs and the normal review path next.`);
 };

@@ -12,6 +12,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import { REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -46,20 +47,6 @@ The note MUST follow that exact three-part "shows: ... | intent: ... | verdict b
 // independent of each other, and a plain serial loop leaves the same idle 7-key/5-model capacity on
 // the table. Flush after every completed frame so killing the process mid-run loses only the
 // handful of frames in flight, not every verdict written before the kill.
-const CONCURRENCY = 8;
-async function runWithConcurrency(items, worker, limit) {
-  let cursor = 0;
-  const results = new Array(items.length);
-  async function lane() {
-    while (cursor < items.length) {
-      const i = cursor++;
-      results[i] = await worker(items[i], i);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
-  return results;
-}
-
 const run = async () => {
   const reviewSheetSha256 = (await import("node:crypto")).createHash("sha256").update(fs.readFileSync(SHEET)).digest("hex");
   const verdicts = new Array((sheet.frames || []).length);
@@ -79,7 +66,7 @@ const run = async () => {
     verdicts[i] = { beat: frame.beat, frame: frame.frame, frameSha256: frame.frameSha256, verdict: parsed.verdict, note: parsed.note, authoredBy: result.authoredBy };
     console.log(`  ${parsed.verdict === "PASS" ? "✓" : "✘"} ${frame.beat}: ${String(parsed.note || "").slice(0, 90)}...`);
     flush();
-  }, CONCURRENCY);
+  }, REVIEW_CONCURRENCY);
 
   flush();
   console.log(`\nllm_review_frames: wrote ${verdicts.filter(Boolean).length} verdict(s) to ${path.relative(ROOT, PASS)}. Run: node build/tools/audit_semantic_frames.mjs ${EP} --verify`);

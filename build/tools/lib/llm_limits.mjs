@@ -68,6 +68,27 @@ export const COMPRESSION_MAX_PASSES = 3;
  * into memory where avoidable -- content-length is checked first when present, then the actual
  * buffer size is checked as a fallback for servers that omit it.
  */
+// SHARED CONCURRENCY POOL (2026-07-28): llm_triage_candidates.mjs, llm_review_frames.mjs, and
+// llm_review_audio.mjs each grew their own copy of this exact loop -- the "two copies of a check
+// drifting apart" failure this file exists to prevent. One place, imported everywhere. 8 is a
+// deliberately modest pool size: high enough to cut wall-clock by roughly that factor, low enough
+// that a burst of simultaneous calls doesn't itself trip a model's RPM ceiling before key/model
+// rotation has a chance to spread the load (llm_client.mjs's sticky-exhaustion tracking is a shared
+// module-level Set, so it stays correct across concurrent callers).
+export const REVIEW_CONCURRENCY = 8;
+export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
+  let cursor = 0;
+  const results = new Array(items.length);
+  async function lane() {
+    while (cursor < items.length) {
+      const i = cursor++;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
 export async function fetchWithSizeCap(url, maxBytes) {
   // Callers treat a null return as "no usable preview, keep the candidate for full review"
   // (never a rejection) -- a network failure fetching a third-party preview host is the same

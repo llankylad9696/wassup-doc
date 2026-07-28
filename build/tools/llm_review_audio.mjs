@@ -20,6 +20,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import { REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -116,20 +117,6 @@ Listen to the attached audio in full. Reply with ONLY a JSON object, no prose ou
 // CONCURRENCY + INCREMENTAL FLUSH (2026-07-28, same fix as llm_triage_candidates.mjs): cues are
 // independent, and the prior plain serial loop left the 7-key/5-model capacity idle. Flush after
 // every completed cue so a mid-run kill loses only in-flight work, not the whole review.
-const CONCURRENCY = 8;
-async function runWithConcurrency(items, worker, limit) {
-  let cursor = 0;
-  const results = new Array(items.length);
-  async function lane() {
-    while (cursor < items.length) {
-      const i = cursor++;
-      results[i] = await worker(items[i], i);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
-  return results;
-}
-
 const runSfx = async () => {
   const manifestFile = path.resolve(ROOT, arg("--manifest") || "assets/audio/sfx/generated_sfx_manifest.json");
   const outFile = path.resolve(ROOT, arg("--out") || path.join(path.dirname(manifestFile), "generated_sfx_llm_review.json"));
@@ -149,7 +136,7 @@ Listen to the attached sound. Reply with ONLY a JSON object:
     cues[i] = { name: cue.name, auditioned: parsed.auditioned === true, observedSound: parsed.observedSound, reason: parsed.reason, scorecard: parsed.scorecard, authoredBy };
     console.log(`  ${cue.name}: ${String(parsed.observedSound || "").slice(0, 80)}`);
     flush();
-  }, CONCURRENCY);
+  }, REVIEW_CONCURRENCY);
 
   flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, outFile)}. Run: npm run sfx:review -- --manifest ${path.relative(ROOT, manifestFile)} --review ${path.relative(ROOT, outFile)}`);
@@ -191,7 +178,7 @@ Listen to the attached track in full. Reply with ONLY a JSON object:
     };
     console.log(`  ${cue.id}: pick ${pick.candidateId}, ${String(parsed.observedMusic || "").slice(0, 70)}`);
     flush();
-  }, CONCURRENCY);
+  }, REVIEW_CONCURRENCY);
 
   flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, selectionsFile)}. Run: npm run music:review -- --plan ${path.relative(ROOT, planFile)}`);
