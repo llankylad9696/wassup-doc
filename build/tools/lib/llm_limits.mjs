@@ -61,11 +61,21 @@ export const COMPRESSION_MAX_PASSES = 3;
  * buffer size is checked as a fallback for servers that omit it.
  */
 export async function fetchWithSizeCap(url, maxBytes) {
-  const response = await fetch(url);
+  // Callers treat a null return as "no usable preview, keep the candidate for full review"
+  // (never a rejection) -- a network failure fetching a third-party preview host is the same
+  // "couldn't triage this one" case as a missing/oversized preview, not a fatal error. Without
+  // this try/catch, one CDN hiccup on any of the 193 items threw uncaught and aborted the whole
+  // triage batch (confirmed live: identical "fetch failed" abort on two consecutive runs at the
+  // same candidate, 2026-07-28).
+  let response;
+  try { response = await fetch(url, { signal: AbortSignal.timeout(15000) }); }
+  catch { return null; }
   if (!response.ok) return null;
   const declared = Number(response.headers.get("content-length") || 0);
   if (declared > maxBytes) return null;
-  const buffer = Buffer.from(await response.arrayBuffer());
+  let buffer;
+  try { buffer = Buffer.from(await response.arrayBuffer()); }
+  catch { return null; }
   if (buffer.length > maxBytes) return null;
   return buffer;
 }
