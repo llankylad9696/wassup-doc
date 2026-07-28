@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+const REGISTRY_POLICY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8")).policy;
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -125,7 +126,15 @@ function shotClass(shot, globalIndex) {
     return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
   }
   if (globalIndex % 2 === 0) {
-    return { mediaType: "image", productionClass: "product-proof", tier: "stock-api" };
+    // FIX (2026-07-29): every image beat used to route to stock-api unconditionally -- Openverse
+    // (tier open-media-api, capabilities image+audio+open-photo+open-audio), a fully credentialed
+    // registered provider, was never assigned as a primary tier by this generator at all.
+    // Interleave it for real provider diversity instead of leaving a working provider dark; the
+    // %4 split (half of image beats, since image beats already fall on even globalIndex) is
+    // arbitrary but even -- no bias toward either provider.
+    return globalIndex % 4 === 0
+      ? { mediaType: "image", productionClass: "product-proof", tier: "open-media-api" }
+      : { mediaType: "image", productionClass: "product-proof", tier: "stock-api" };
   }
   return { mediaType: "video", productionClass: "context-action", tier: "stock-api" };
 }
@@ -173,11 +182,23 @@ function documentaryPasses(shot) {
   ];
 }
 
-const registryOrder = ["owned-library", "historical-api", "open-media-api", "stock-api", "logo-api", "generated-last"];
-function ladderFor(tier) {
-  return tier === "historical-api" ? ["owned-library", "historical-api"]
-    : tier === "logo-api" ? ["owned-library", "logo-api"]
-      : ["owned-library", "stock-api"];
+// Derived from provider_registry.json's policy.fallbackOrder (single source of truth -- see
+// build/config/CLAUDE.md) rather than a hand-restated list. FIX (2026-07-29): the prior hardcoded
+// list omitted "youtube-transformative" and "designed-scene" entirely, so every media-plan item's
+// fallbackLadder had a hard ceiling of 2 rungs (owned-library + one API tier) and NEVER included
+// YouTube-transformative as a fallback -- confirmed live on the real EP001 plan: 0/193 items had
+// it in their ladder, despite the tier being fully built (policy, adapter, review licensing, fetch
+// wiring, watermark/credit treatment) since earlier this session. That silently starved video beats
+// of a real fallback rung and pushed generic/off-topic stock candidates through as the only option.
+const registryOrder = REGISTRY_POLICY.fallbackOrder;
+function ladderFor(tier, mediaType) {
+  const primary = ["historical-api", "logo-api", "open-media-api"].includes(tier) ? tier : "stock-api";
+  const ladder = ["owned-library", primary];
+  // youtube-transformative only supplies VIDEO (provider_registry.json's youtube.capabilities);
+  // adding it for a still/document beat would be a dead rung that's never callable. Positioned
+  // after the primary API tier, matching its place in policy.fallbackOrder.
+  if (mediaType === "video") ladder.push("youtube-transformative");
+  return ladder;
 }
 
 const items = [];
@@ -191,7 +212,7 @@ for (const [globalIndex, shot] of shots.entries()) {
     { pass: 2, role: "visible-action", rationale: "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.", queries: terms.action },
     { pass: 3, role: "contextual-substitute", rationale: "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.", queries: terms.context }
   ];
-  const fallbackLadder = ladderFor(cls.tier);
+  const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
   const excludedTierRationales = {};
   for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value))) {
     excludedTierRationales[tier] = tier === "generated-last"
