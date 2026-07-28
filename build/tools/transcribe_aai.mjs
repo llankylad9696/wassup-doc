@@ -9,6 +9,7 @@ import path from "node:path";
 import https from "node:https";
 import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {episodeFrom} from "./lib/stage_journal.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
 const ROOT = process.cwd();
@@ -35,7 +36,18 @@ const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); retur
 if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir]"); process.exit(2); }
 if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audioPath}`); process.exit(2); }
 const language = flag("language");
-const outputDir = flag("output_dir", ".");
+// FAIL-CLOSED (2026-07-28): without --output_dir this used to default to "." (repo root),
+// silently misplacing the transcript instead of videos/<EP>/build/transcript/ -- caught during
+// the EP001 restart when the transcript landed at the repo root and had to be moved by hand.
+// Derive the destination from the declared episode instead of trusting the caller to remember
+// the exact flag every time.
+const explicitOutputDir = flag("output_dir", null);
+let outputDir = explicitOutputDir;
+if (!outputDir) {
+  const episode = episodeFrom(ROOT);
+  if (!episode) { console.error("✘ no --output_dir given and no episode declared (build/production_mode.json) to derive one from"); process.exit(2); }
+  outputDir = path.join("videos", episode, "build", "transcript");
+}
 fs.mkdirSync(outputDir, { recursive: true });
 
 // STOP-AND-TELL rule: 401/402/403/429 = key problem. No fallback, no silence.

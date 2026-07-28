@@ -129,18 +129,45 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
 // --- Gemini adapter ---------------------------------------------------------------------------
 // Vision + audio + native video. Auth is x-goog-api-key header, NOT Authorization: Bearer (401 --
 // verified live 2026-07-26). media is an optional array of {mimeType, base64} inline parts.
+// Key rotation (2026-07-28, user-provided second key): Gemini's free tier is quota-limited
+// per key. Collect every GEMINI_API_KEY / GEMINI_API_KEY_2 / GEMINI_API_KEY_3 ... present and
+// non-PENDING, and on a 429 (rate) or 403 (quota-exhausted) response from one key, retry the
+// same request against the next before giving up -- keeps a stage moving instead of hard-
+// failing an episode run just because the first key's daily allowance ran out mid-run.
+function geminiKeys(env) {
+  const keys = [];
+  for (const name of ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"]) {
+    const key = credential(env, name);
+    if (key) keys.push(key);
+  }
+  if (!keys.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+  return keys;
+}
+
 async function callGemini({ env, model, userText, media, maxTokens }) {
-  const key = credential(env, "GEMINI_API_KEY");
-  if (!key) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+  const keys = geminiKeys(env);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
   const body = { contents: [{ parts }], generationConfig: { maxOutputTokens: maxTokens || 2000 } };
-  const json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": key, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }, 120000);
+  let json, lastError;
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": keys[i], "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }, 120000);
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      const rotatable = error.status === 429 || error.status === 403;
+      if (!rotatable || i === keys.length - 1) throw error;
+      console.error(`llm_client: Gemini key ${i + 1}/${keys.length} failed (${error.status}); rotating to next key`);
+    }
+  }
+  if (lastError) throw lastError;
   if (json.error) throw new Error(`llm_client: Gemini ${json.error.code || ""} ${json.error.message || "request failed"}`);
   const candidate = json.candidates?.[0];
   const text = (candidate?.content?.parts || []).map(p => p.text || "").join("").trim();
