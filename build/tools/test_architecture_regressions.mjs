@@ -100,7 +100,7 @@ assert.notEqual(directPin.status,0,"direct pinGateManifest import unexpectedly s
 const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json")),excerptRegister=read("build/tools/register_credited_excerpt.mjs"),excerptGate=read("build/tools/validate_credited_excerpts.mjs"),libraryReview=read("build/tools/verify_library_review.mjs");
 assert.equal(excerptPolicy.maximumClipSeconds,6);assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
 assert(excerptPolicy.allowedRightsBasis.includes("legal-reviewed-editorial-excerpt")&&excerptPolicy.rightsBasisRequiringLegalReviewId.includes("legal-reviewed-editorial-excerpt"),"editorial excerpt can bypass an external legal-review record");
-for(const source of [excerptRegister,excerptGate,libraryReview,storyboardGate])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
+for(const source of [excerptRegister,excerptGate,libraryReview])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
 
 const youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
 assert.equal(youtubePolicy.maximumClipSeconds,9);

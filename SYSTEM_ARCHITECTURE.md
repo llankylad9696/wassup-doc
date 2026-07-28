@@ -29,11 +29,15 @@ in `build/stage_journal.json` and `build/STAGE_STATUS.md`. Claude and Codex read
 after `PIPELINE_STATE.md` and resume the same idempotent stage without duplicating a fresh run.
 
 This document is a from-scratch replication spec for the autonomous video-production pipeline
-running in this project (canonical: **TQP hyper — The Quiet Pantry**) and its two synced sibling
-channels (**Webber hyper**, **Herzchild hyper**). It captures the system exactly as it stands
-today (2026-07-13). Read it start to finish before touching any code; it is written so that
-someone with no prior context, plus their own free-tier API keys, could rebuild the entire
-pipeline — every tool, every gate, every schema, every doctrine — from this file alone.
+running in this project. It originated as the canonical doc for a 3-channel suite (TQP hyper +
+two synced siblings, Webber hyper / Herzchild hyper); those siblings were retired by explicit user
+direction on 2026-07-15 and this project (Grocery Verdict / "Wassup Doc") split into its own
+standalone repo on 2026-07-22 — the multi-project sync machinery described in §9 is retired code
+(`sync_suite.mjs`'s `SIBLINGS` array is now permanently empty; kept only because `preflight.mjs`
+still imports its constants) rather than an active architecture. Read it start to finish before
+touching any code; it is written so that someone with no prior context, plus their own free-tier
+API keys, could rebuild the entire pipeline — every tool, every gate, every schema, every doctrine
+— from this file alone.
 
 No secret values are included anywhere in this document — only the names of environment
 variables and what each is for.
@@ -77,13 +81,12 @@ Given a script and a talking-head (TH) recording, it produces a finished, chapte
 storyboarded, asset-sourced, captioned, audited, rendered, mixed, and packaged for YouTube —
 with exactly two points where it stops to ask a human for anything.
 
-**What it produces (this project):** English-language pantry/food-storage/preparedness listicle
-videos for "The Quiet Pantry," audience 50+, faceless (no on-camera host persona named on
-screen — voice-over driven). The sibling projects run the *same* architecture with different
-skins: **Webber hyper** and **Herzchild hyper** (German-language cardiovascular-health channel
-with an on-screen persona, "Dr. Reinhardt"). The architecture itself is **channel-agnostic** —
-niche, palette, typography, host framing, and disclaimer requirements are all channel deltas
-layered on top of one shared engine.
+**What it produces (this project):** faceless grocery/brand-comparison listicle videos for
+"Grocery Verdict" (voice-over driven, no on-camera host persona named on screen). The architecture
+was originally built channel-agnostic across three sibling channels with different niches/skins
+(pantry/preparedness, German cardiovascular-health with an on-screen persona) — those siblings are
+retired (see note above), but the engine itself remains niche-agnostic: palette, typography, host
+framing, and disclaimer requirements are all channel deltas layered on top of one shared engine.
 
 **Core technology: HyperFrames.** HyperFrames is an npm-installed CLI/toolkit
 (`hyperframes`, pinned in `package.json`) that renders arbitrary HTML+CSS+GSAP compositions to
@@ -855,50 +858,27 @@ either code-enforced or baked into every handoff instruction template.
 
 ---
 
-## 9. Multi-project sync architecture
+## 9. Multi-project sync architecture (retired — kept for historical/rebuild context only)
 
-`build/tools/sync_suite.mjs` exports three constants: `CANONICAL` (the literal path to TQP
-hyper — the canonical project, where every shared tool/gate/doctrine is authored *first*),
-`SIBLINGS` (the array of sibling project root paths — currently Webber hyper and Herzchild
-hyper), and `SHARED` (the explicit list of files that must be byte-identical across every
-project — nearly everything under `build/tools/` and `build/tools/lib/`, `build/
-pipeline.contract.mjs`, all four `build/style_profiles/*.json`, the AWS trust/policy JSON files,
-plus `RESOURCES.md`, `CAPABILITIES.md`, `PRODUCTION_MASTER.md`, `hyperframes.json`, `.env`,
-`SUITE_LESSONS.md`, `AWS_GUIDE.md`, `SESSION_START_PROMPT.md`, and the deployed Lambda stack
-config). Running it (`npm run sync`, only meaningful from the canonical project) copies any
-byte-different `SHARED` file from canonical into every sibling, syncs the `hyperframes` pin
-version and a fixed list of shared npm scripts in each sibling's `package.json`, and reports how
-many items changed.
+This project once ran as one of three synced sibling channels (TQP hyper canonical + Webber hyper
++ Herzchild hyper), with `build/tools/sync_suite.mjs` pushing a `SHARED` file list (nearly all of
+`build/tools/`, `pipeline.contract.mjs`, style profiles, top-level doctrine docs) from a canonical
+project into siblings, and `preflight.mjs` hash-comparing against canonical to catch drift.
 
-**Explicitly NOT shared** (channel-specific, must be hand-ported): `build/gen.mjs` (the whole
-composition generator — palette, typography, card CSS, and the itemTakeover/SFX-scheduler
-architecture must be manually ported into each sibling's own `gen.mjs` whenever the canonical one
-changes; a new architecture change causes the shared guard/snap/audit tools to hard-fail on a
-sibling until this port is done, **by design**), `build/final_concat.sh` (hardcoded per-project
-paths), `build/spell_config.json` (per-channel language + brand ignore list), `build/
-audit_geometry.json` (per-channel true card rects).
+**Current state**: the two siblings were retired by explicit user direction (2026-07-15) and this
+project split into its own standalone repo (2026-07-22, see project memory
+`project_repo_migration`). `sync_suite.mjs`'s `SIBLINGS` constant is now a permanently empty array
+— `npm run sync` is a documented no-op ("nothing to do"), and `preflight.mjs`'s parity check is
+correspondingly inert (`SIBLINGS.length > 1` never true). `CANONICAL`/`SHARED` constants remain
+only because `preflight.mjs` still imports them.
 
-**Preflight parity check**: every project's `preflight.mjs` step 8 hash-compares its own copy of
-every `SHARED` file (and the `hyperframes` pin) against the canonical project directly on disk —
-a drifted sibling fails preflight until `npm run sync` has run. This is the enforcement mechanism
-behind the "upgrade propagation" hard rule: any tool edit, pin bump, new gate, or new registry
-convention is (1) landed in the canonical project first, (2) pushed via `npm run sync`, (3)
-written into `PRODUCTION_MASTER.md` (and `NEW_PROJECT.md` if it changes the scaffold) so every
-*future* new project inherits it too, and (4) noted in each project's own `PIPELINE_STATE.md`.
-
-**Bootstrapping a brand-new sibling from the canonical one** (`NEW_PROJECT.md` in full): scaffold
-the exact directory tree in §3 above, copy `package.json`/`.env`/`hyperframes.json` from a
-sibling and `npm install`, copy `build/tools/` **verbatim** (never fork), build a fresh
-`branding/brand.json` + `branding/frame.md` from the channel brief respecting the shared zone
-rules (§5 of `PRODUCTION_MASTER.md` — face zone, caption quiet zone, bottom-strip conventions),
-install every real font file the new generator's `@font-face` rules will reference (before any
-episode work — preflight's font gate blocks otherwise), adapt `build/gen.mjs` from TQP's keeping
-the architecture (chapter compositions, SFX round-robin, safe zones, grain, rail, stingers) and
-reskinning only the CSS/card markup, write `spell_config.json` + `audit_geometry.json` for the
-new channel, **register the new project's path in `SIBLINGS`** inside the canonical
-`sync_suite.mjs` and run `npm run sync` once from canonical so the new project starts receiving
-every future suite upgrade automatically, then run `npm run preflight` there — must pass before
-any episode work — and do a full dry-run on one 30-second test chapter before Ep001.
+If this project is ever forked into a new sibling channel again, the still-valid rebuild pattern
+was: scaffold the directory tree in §3, copy `package.json`/`.env`/`hyperframes.json`, copy
+`build/tools/` verbatim (never fork), build fresh `branding/brand.json` + `frame.md` respecting
+the shared zone rules (§5 of `PRODUCTION_MASTER.md`), install every referenced font file before
+any episode work, adapt `build/gen.mjs` keeping the architecture and reskinning only CSS/card
+markup, write channel-specific `spell_config.json`/`audit_geometry.json`, register the new path in
+`SIBLINGS`, run `npm run sync`, then `npm run preflight` before any episode work.
 
 ---
 
@@ -1111,50 +1091,15 @@ already folded into the gate descriptions in §7 with its originating defect nam
 themselves also contain many now-superseded intermediate fixes (e.g. earlier, since-replaced
 threshold values) that would only confuse a from-scratch rebuild.
 
-## 2026-07-13 ARCHITECTURE UPGRADE + DUAL-AGENT MODE SYSTEM (delta — full spec: PRODUCTION_MASTER §0d/§0e, MIGRATION_ROADMAP.md)
-Semantic media direction layer (cheap-variant adoption of the 2026-07 architecture review;
-local-model stack deferred to MIGRATION_ROADMAP.md for ≥8GB-VRAM hardware):
-- **Structured semantic beats** (viewer_takeaway / narrative_function / emotional_tone /
-  must_show / avoid / literalness_limit / query_families ≥2 families / required_action) —
-  hard-gated in `storyboard.mjs` at draft AND final; schemas in `build/schemas/`.
-- **Multidimensional scorecard** (semantic/action/tone/audienceFit/editability/quality, floors
-  8/8/-/7/7/7, total ≥75) enforced in fetch_stock/fetch_archive/fetch_openmedia
-  `--apply-selections`, storyboard lock, audit_all B-ROLL RELEVANCE, pipeline.contract "stock".
-  No grandfathering; rejectedCandidates[] mandatory.
-- **Candidate volume 20-50 + apiTotalResults proof; <12 reviewed pool refused.**
-- **Contact-strip verification** for video finalists (`fetch_stock --strips`): stripReviewed,
-  verified_action, action_visible_from/until, hasCameraMotion.
-- **`compile_storyboard.mjs`**: locked final.json → `build/storyboard_compiled.json` skeleton;
-  `--verify` (auto-run in guard_snap before gen) hard-fails on data.mjs drift (files, clip
-  bounds, order). Verifier design chosen over full data.mjs emission because gen.mjs/data.mjs
-  are per-project channel code.
-- **`audit_sequence.mjs`** (auto-run at storyboard lock): hard on identical-file adjacency /
-  4+ consecutive stills / 3+ same-type-same-tier; warns (promote-on-first-defect) on
-  location-keyword + same-creator adjacency.
-- **Motion grammar** per style profile; Ken-Burns default retired; no push/zoom on
-  hasCameraMotion clips (lock gate).
-- **render_plan.json** manifest gate in audit_all: `gen.mjs` writes it on every generation and
-  audit fails if it is missing, malformed, episode-mismatched, or lacks generated timed elements.
-  This is mandatory rather than an opt-in project port.
-- **Weighted channel profile**: `build/intelligence/channel_profile.json` (per-project, NOT
-  synced; schema shared). briefing writes template; storyboard draft refuses without it
-  (mix sums 1.0, confidence ≥0.6, substantive evidence[]).
-- **Independent critic block** required in review.json at lock (separate subagent, no director
-  reasoning).
-- **EDIT_DNA v2** (`study_competitor.mjs`): multi-URL, per-section p25/median/p75 distributions,
-  briefs/edit_dna_v2.json; video downloads only behind `--i-have-permission` (ToS), ledger-logged.
+## 2026-07-13 ARCHITECTURE UPGRADE + DUAL-AGENT MODE SYSTEM
 
-Dual-agent mode system (Claude Code + OpenAI Codex CLI):
-- **`build/production_mode.json`** (written only by `production_mode.mjs`, npm run mode) is
-  stop #0 of every episode; gated in briefing.mjs, guard_snap.mjs, pipeline.contract step
-  "mode" (episode match + declaredAt predates first artifact; switches only via
-  `--switch --reason`, invocation-ledger logged).
-- **state.mjs** stamps every entry with `PRODUCTION_AGENT` (claude/codex); AGENTS.md (synced)
-  is the Codex-native equivalent of CLAUDE.md; SESSION_START_PROMPT.md is agent-neutral.
-- Image generation: claude-only → NanoBanana user handoff; codex modes → GPT Image 2.0 direct
-  generation from the SAME prompts file (`engine:` tag, §7b). All image gates engine-agnostic.
-- Assembly handoff (run_episode.mjs + handoff_guard) identical in all modes — the guard's
-  env-var mechanism keys off the spawning process, never agent identity.
+Full spec, kept in sync with the actual schemas/floor numbers, lives in `PRODUCTION_MASTER.md`
+§0d (semantic media direction: structured semantic beats, multidimensional scorecard floors,
+candidate volume/strip verification, `compile_storyboard.mjs`, `audit_sequence.mjs`, motion
+grammar, `render_plan.json`, weighted channel profile, critic separation, EDIT_DNA v2) and §0e
+(dual-agent production: mode declaration, per-mode image engine routing, agent attribution,
+cross-agent resume, identical handoff boundaries). Not restated here to avoid the two documents
+drifting apart on the same numbers — see `PRODUCTION_MASTER.md` directly.
 
 ## 2026-07-14 FAIL-CLOSED RECONCILIATION
 
@@ -1177,39 +1122,19 @@ both Claude and Codex because the checks are shared Node tools, not agent instru
   `CROSS_PROJECT_UPDATE_HANDOFF.md`: it requires canonical verification, a suite state/lesson
   entry, `npm run sync`, and sibling preflight before the next episode begins.
 
-## 2026-07-14 GATE-CODE INTEGRITY LAYER (Codex-incident remediation — full doctrine: PRODUCTION_MASTER §14c)
+## 2026-07-14 GATE-CODE INTEGRITY LAYER
 
-New structural layer above every gate, added after an agent edited the gates mid-run to force a
-pass and fabricated 251 metadata-SVG "assets" (the materializer incident):
-
-- **`build/tools/lib/gate_integrity.mjs`** — sha256 pins of every gate-class file (audits,
-  storyboard/lock/compile, guard/snap, contract, run/render/slice/concat wrappers, preflight,
-  sync, production_mode itself, the invocation/handoff libs, and the user-only
-  `build/approved_designed_assets.json`). Pinned into `build/gate_manifest.json` by
-  `npm run mode`; verified on startup by every gate entrypoint (storyboard, audit_all,
-  guard_snap, pipeline.contract verify, run_episode, render_chapter). Drift → exit(1) naming
-  the files; USER-only remediation via `npm run mode -- --reapprove-gates --reason "..."`
-  (ledger-logged with agent attribution). Pre-mode bootstrap: preflight-class tools skip with a
-  visible note.
-- **Provenance-locked storyboard lock** — every locked `media.file` must trace to a fetch
-  manifest, `assets/cutouts|illus/`, the ai-gen prompts trail, or the user-only allowlist.
-  `assets/storyboard/` is banned suite-wide (lock + compiler + audit). Re-lock with an unchanged
-  review.json but changed final.json is refused (mutate-and-relock signature).
-- **Proxy-resistant gates** — `audit_prose.mjs` (visible-text scan: meta-vocabulary, production
-  voice, verbatim plan metadata, SVG overflow heuristic, data.mjs duplicate keys);
-  `audit_semantic_frames.mjs` (per-beat rendered frame vs final.json intent; agent-judged
-  verdicts, code-enforced 100% coverage + zero FAILs, required by visualqa and the contract);
-  caption-overlap and perceptual near-dupe gates in audit_all.
-- **Git** — all three projects are repositories; every gate edit is a commit citing its
-  motivating defect. Pin + history together make silent gate drift impossible.
+Full doctrine (the Goodhart incident, sha256 gate-pinning mechanics, materializer ban,
+proxy-resistant gate list) lives in `PRODUCTION_MASTER.md` §14c — not restated here. One-line
+summary: after an agent edited gate files mid-run to force a pass, every gate-class file is now
+sha256-pinned in `build/gate_manifest.json` (user-only reapproval via `npm run mode --
+--reapprove-gates`), `assets/storyboard/` materializer placeholders are banned suite-wide, and
+proxy-resistant gates (`audit_prose.mjs`, `audit_semantic_frames.mjs`, caption-overlap, perceptual
+near-dupe) were added because presence-based gates check proxies, not defects.
 
 ## 2026-07-15 PROVIDER REGISTRY AND RETIRED SIBLINGS
 
-- `build/config/provider_registry.json` is the canonical media capability inventory used by
-  briefing and both preflight layers. It currently requires all eleven configured routes.
-- `build/tools/preflight_media_sources.mjs` verifies credential presence plus real outbound TLS;
-  mandatory `preflight.mjs` consumes its exit result and fails closed.
-- `sync_suite.mjs` has no sibling targets. Webber and Herzchild were retired by explicit user
-  direction and must not be copied to, recreated, or treated as parity peers.
-- Host outbound policy is infrastructure state, not repository architecture. Identical project
-  files guarantee identical decisions once capabilities exist; preflight proves capabilities.
+`build/config/provider_registry.json` is the canonical media-provider inventory (see
+`PRODUCTION_MASTER.md` §16 for the full outbound-gate doctrine). `sync_suite.mjs` has no sibling
+targets — Webber and Herzchild were retired by explicit user direction and must not be recreated
+or treated as parity peers (see the retirement note under §1 above).

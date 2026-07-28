@@ -588,111 +588,51 @@ writes `<name>.wav.json` in whisper.cpp format — ytmeta adapts it automaticall
                        footage of the actual thing being discussed is the strongest possible
                        visual for that beat — it does not compete with a generic stock/AI fill
                        for the same moment, it replaces the need for one.
-                   MULTI-INTERVAL SOURCE REUSE (2026-07-13, opportunistic, not mandatory): when
-                       PASS 0 finds one long-form source with multiple usable moments — e.g. a
-                       30-min archival video of an arrest that shows the perp walk at 2:10 AND a
-                       press-conference cutaway at 18:40 — the storyboard may place BOTH moments
-                       from that ONE source at different beats/intervals rather than fetching two
-                       separate sources, if each interval is genuinely the strongest visual for
-                       its beat. This is not a rule to apply every episode; it's an option to
-                       reach for when a single rich source plausibly covers more than one moment
-                       the script needs. Declare it via `media.file` (same source both beats),
-                       `media.clipIn`/`media.clipOut` (seconds into that source), and
-                       `media.reuseRationale` (why THIS interval at THIS beat, same rigor as
-                       media.rationale) — storyboard.mjs hard-fails on missing rationale, on
-                       clipOut<=clipIn, and on two beats claiming an OVERLAPPING interval of the
-                       same file (that's accidental duplication, not reuse). Actual slicing runs
-                       via `node build/tools/slice_source.mjs --src <file> --in <sec> --out <sec>
-                       --dest <outfile>`, which hard-verifies the sliced output (exists, nonzero
-                       duration, duration within ±0.5s of requested) before logging it to
-                       `build/slice_manifest.json` — audit_all.mjs cross-checks every beat's
-                       clipIn/clipOut against that manifest before render.
-                   SCENE REPEAT (2026-07-13, user-directed — a SEPARATE, STRICTER rule from the
-                       one directly above; read both together, they are easy to conflate):
-                       "no repeated scenes unless being used for the hook for example or to
-                       better illustrate the story point etc — that is the last thing" (user's
-                       exact words). MULTI-INTERVAL SOURCE REUSE above is "same SOURCE FILE,
-                       DIFFERENT footage shown" (different clipIn/clipOut intervals of one long
-                       source) — that is always fine with a reuseRationale, it's opportunistic
-                       full-utilization. SCENE REPEAT is the opposite case: the LITERAL SAME SHOT
-                       — identical `media.file` (or, before a file is fetched, the identical
-                       `media.query`+chosen candidate) — placed at two beats with NO clipIn/
-                       clipOut differentiation. Showing the viewer the exact same footage twice
-                       reads as cheap/repetitive by default and is a hard FAIL, unless the beat
-                       carries `media.repeatJustification: { reason: "hook"|"story-callback"|
-                       "illustrative-anchor", detail }`: `"hook"` — the same shot deliberately
-                       bookends the video (opens and closes on it); `"story-callback"` — a later
-                       beat intentionally re-shows an earlier shot to invoke it (e.g. the verdict
-                       beat re-shows the same mugshot from the arrest beat); `"illustrative-
-                       anchor"` — one strong image is deliberately reused as the fixed visual for
-                       a recurring motif. This is the LAST resort, not a default pattern to reach
-                       for — storyboard.mjs hard-fails any exact-identity repeat with a missing,
-                       empty, or off-list `repeatJustification`. No exemption.
-                   SUB-BEAT SEGMENTS / NO-SILENT-LOOP / THEMATIC FALLBACK (2026-07-13, user-
-                       directed, EP021 real-world confirmed defects — a THIRD rule, distinct from
-                       both above; read all three together): the finished EP021 render showed (1)
-                       a single short b-roll clip visibly looping/repeating for an entire ~100s
-                       item window, and (2) a beat's visual bleeding into an adjacent item's spoken
-                       window (a spaghetti clip playing during the bouillon item's narration).
-                       — SEGMENTS: a beat whose narration spans multiple concrete visual concepts
-                       ("white rice... lentils... canned vegetables... [then] impossible to force
-                       down") may carry `beat.segments: [{cue, startWord, endWord, media, holdSec?,
-                       thematicFallback?, thematicReason?}]` — each segment cue-anchored (word-
-                       level, reusing the same cue-snap infrastructure as top-level beats, never
-                       arbitrary time splits), non-overlapping/monotonic, and validated with the
-                       same rigor as a top-level beat (substantive `media.rationale`, scene-repeat
-                       via `repeatJustification` if a segment's exact shot repeats elsewhere).
-                       — NO-SILENT-LOOP: a beat or segment whose declared hold exceeds its source's
-                       known duration by more than 1.5x, with no `clipIn`/`clipOut` pointing
-                       elsewhere, must declare `media.loopAccepted: {reason}` (substantive, same
-                       bar as `reuseRationale`) — a silent default loop is a hard FAIL. Prefer
-                       stitching in a second source or shortening the hold over accepting a loop.
-                       `audit_all.mjs` independently cross-checks the RENDERED item timings in
-                       `data.mjs` for this: an item's `stock[]` pool's total ffprobed duration must
-                       cover its b-roll window within 1.5x, or the item needs its own
-                       `loopAccepted`.
-                       — PACING-FIT, NOT MANDATORY GRANULARITY (2026-07-13, user clarification —
-                       read before authoring segments): "it is not a must that it changes at every
-                       beat or word level but it must determine that — would a sequence look
-                       better with more visual beats (which it would during a hook) or should I
-                       use one b-roll/image/stock and its sufficient to cover the section" (user's
-                       exact words). Segmentation is a DELIBERATE PACING DECISION, optimized for
-                       pacing FIT, never maximized for its own sake — there is no minimum segment
-                       count anywhere in this pipeline, and a beat is always allowed ZERO segments
-                       (one visual covering its whole span) when that's the right call for a calm/
-                       explanatory beat. The only code-enforced consequence: if a beat has no
-                       segments AND its holdSec exceeds the style profile's own
-                       `pacing.brollSegmentMax` (already defined per niche in
-                       `build/style_profiles/*.json` — reused here, not a new number), it must
-                       carry `media.pacingRationale` (substantive, same bar as every other
-                       reasoning field) explaining why one visual sufficiently covers that much
-                       runtime. Hook sections want MORE visual beats (§4 HOOK RULES); explanatory
-                       sections can justifiably hold one visual longer — decide per beat, don't
-                       force needless segmentation on a calm section just to hit a granularity
-                       target that doesn't exist.
-                       — THEMATIC FALLBACK: a segment whose line is emotional/conceptual rather
-                       than literal (no exact-match footage exists) may set `thematicFallback:true`
-                       + `thematicReason` naming the THEME (a meal, family hardship, etc.) and why
-                       the broader visual chosen fits it. This is agent judgment made at authoring
-                       time — the code only validates that the reasoning was actually recorded; it
-                       does not and cannot auto-classify themes (deliberately no ML/embeddings,
-                       per this suite's simple/deterministic/laptop-friendly philosophy).
-                       — BLEED PREVENTION: `audit_all.mjs` cross-checks every `SPECIAL.primaryBroll`
-                       entry's `stock` file against the `ITEMS` entry whose `announce`/`end` window
-                       actually contains that entry's start time — a keyword mismatch (the wrong
-                       item's b-roll bleeding into this item's window) is a hard FAIL. No exemption.
+                   MULTI-INTERVAL SOURCE REUSE, SCENE REPEAT, SUB-BEAT SEGMENTS, NO-SILENT-LOOP,
+                       THEMATIC FALLBACK, and BLEED PREVENTION (2026-07-13, EP021 real-world
+                       confirmed defects) are four separate, easy-to-conflate rules governing how a
+                       beat's visual may repeat, split, or hold across time. **Exact JSON field
+                       names, validation thresholds (1.5x loop tolerance, hasSubstance 15-char
+                       floor, `pacing.brollSegmentMax`), and the real defect behind each rule are
+                       owned by `SYSTEM_ARCHITECTURE.md` §5 "Field-by-field validation" — do not
+                       re-derive the schema here.** The doctrine distinction worth stating in this
+                       master doc, in the authoring agent's own words:
+                       - MULTI-INTERVAL SOURCE REUSE is "same SOURCE FILE, DIFFERENT footage shown"
+                         (different clipIn/clipOut intervals of one long source) — always fine with
+                         a reuseRationale, opportunistic full-utilization, not mandatory.
+                       - SCENE REPEAT is the opposite and stricter case — the user's exact words:
+                         "no repeated scenes unless being used for the hook for example or to
+                         better illustrate the story point etc — that is the last thing." The
+                         LITERAL SAME SHOT at two beats with no interval differentiation is a hard
+                         FAIL unless justified as a deliberate hook/story-callback/illustrative-
+                         anchor — last resort, not a default pattern to reach for.
+                       - SUB-BEAT SEGMENTS are PACING-FIT, NOT MANDATORY GRANULARITY — the user's
+                         exact words: "it is not a must that it changes at every beat or word level
+                         but it must determine that — would a sequence look better with more visual
+                         beats (which it would during a hook) or should I use one b-roll/image/stock
+                         and its sufficient to cover the section." There is no minimum segment
+                         count anywhere in this pipeline; a beat with zero segments is always
+                         allowed when one visual is the right call for a calm/explanatory beat. Hook
+                         sections want MORE visual beats (§4 HOOK RULES); explanatory sections can
+                         justifiably hold one visual longer — decide per beat, never force
+                         segmentation just to hit a granularity target that doesn't exist.
+                       - NO-SILENT-LOOP and THEMATIC FALLBACK exist because a real EP021 render
+                         shipped (1) one short b-roll clip visibly looping for an entire ~100s item
+                         window and (2) a beat's visual bleeding into the adjacent item's spoken
+                         window (a spaghetti clip during the bouillon item's narration) — BLEED
+                         PREVENTION is the direct fix for the second defect. All three are hard
+                         FAILs with no silent default; the reasoning must be recorded, never
+                         auto-classified (deliberately no ML/embeddings, per this suite's simple/
+                         deterministic philosophy).
                    ⚠ STORYBOARD ADVISOR (2026-07-13, recommended step before writing draft.json
                    beats): `node build/tools/storyboard_advisor.mjs [draft.json]` — an ADVISORY
-                   planning aid, NOT a hard gate, that suggests a visual type per beat from four
-                   signals: remaining TH budget vs. the §4 thCeiling, running card-type usage vs.
-                   the §10 catalog (flags over-leaning on 2-3 favorites), pacing fit from the style
-                   profile (hook wants more visual beats, calm sections can hold one), and a cheap
-                   zone/overlap heuristic. It prints suggestions for the agent to apply or override
-                   with its own reasoning — it never writes draft.json itself, same precedent as
-                   thematicFallback staying agent judgment. Run it iteratively as the draft
-                   develops, not just once. The real enforcement layer stays storyboard.mjs's hard
-                   gates below and audit_all.mjs — this tool exists to need fewer review→revise
-                   iterations getting there, not to replace them.
+                   planning aid, NOT a hard gate. **The four signal classes it checks (TH budget,
+                   card variety, pacing fit, zone feasibility) are detailed in
+                   `SYSTEM_ARCHITECTURE.md` §5 "The storyboard advisor" — not restated here.** It
+                   never writes draft.json itself, same precedent as thematicFallback staying agent
+                   judgment. Run it iteratively as the draft develops, not just once — the real
+                   enforcement layer stays storyboard.mjs's hard gates below and audit_all.mjs; this
+                   tool exists to need fewer review→revise iterations getting there, not replace them.
                    PASS A — DRAFT: after PASS 0 (specific real footage already found and placed
                    where it exists), and after reading the script + this episode's audience/
                    niche context (channel CLAUDE.md + brand.json/frame.md) and the briefing.mjs
@@ -759,107 +699,31 @@ writes `<name>.wav.json` in whisper.cpp format — ytmeta adapts it automaticall
                    ⚠ STYLE PROFILE (cue-plan header, HeyGen phase-1): per-episode STYLE PROMPT —
                    pacing target (sec/beat), tone, overlay-density lean, palette lean within
                    brand — channel defaults live in frame.md; §10a episode identity references it.
-2. TRANSCRIPT    — DEFAULT (2026-07-07, revised): node build/tools/transcribe_aai.mjs
-                   TH_Converted.mp3 --language de --output_dir videos/EpXXX/build/transcript/
-                   (prefer the audio-only twin when present). Cloud STT via AssemblyAI
-                   (universal-3-5-pro, falls back to universal-2) — not CPU-bound, so it
-                   sidesteps this machine's whisper bottleneck entirely: validated on
-                   Herzchild Ep008's ~18min episode at 4.5min wall-clock (vs ~46min for
-                   faster-whisper, vs openai-whisper dying after ~1h40m with no output on the
-                   same file). Emits the same segments[]/words[] JSON shape (seconds,
-                   AssemblyAI's ms timestamps converted) existing tooling reads — no downstream
-                   changes needed. Requires ASSEMBLYAI_API_KEY in .env (present in all 3
-                   projects' .env, synced like the other API keys).
-                   ⚠ ALWAYS pass --language: an unset/wrong language can mistranslate — German
-                   channels must pass --language de. No estimated timing when a transcript
-                   exists. CURRENT OVERRIDE: AssemblyAI is mandatory. A key/quota response
-                   stops the run and is reported to the user; no local transcription route may
-                   start without that explicit user decision. The fallback notes below are
-                   historical diagnostics, not standing authorization.
-                   Historical local transcription experiments are retained in LESSONS.md for
-                   diagnosis only. They are not an executable fallback ladder. If AssemblyAI
-                   returns a key/quota error, STOP and report it to the user.
-3. ASSET FETCH   — execute the schema-v3 media plan. Search the owned library first, then every
-                   enabled provider whose declared capabilities match each allocation's required
-                   media type and narrative function. Stock-image allocations compare Pexels,
-                   Pixabay, and Unsplash; open/historical, archive, logo, SFX, map, and specialist
-                   allocations invoke their complete relevant provider sets. Use at least three
-                   context-derived query families. Independent review selects from the immutable
-                   combined batch; no first-result, provider-first, silent skip, or metadata-only
-                   selection is valid. Generation is last and only after a hash-bound terminal miss.
-4. PROMPTS       — write nanobanana_prompts_EpXXX.md for RESIDUAL assets only (what tiers
-                   1–4b could not cover) → STOP #1, hand to user. Keep the batch small.
-                   TWO mandatory sections: `## CUTOUT SUBJECTS` (chroma rules §6a) and
-                   `## FULL-FRAME ILLUSTRATIVE` (tier 5b — 16:9, ≥2048×1152, no baked-in
-                   text; delivered images go to assets/illus/, QA = Gate 2N). See §7b.
-5. npm run cutout -- <dir> — every delivered image through the meticulous cutout pipeline
-                   (§6). No raw image is ever composited.
-6. npm run gen   — EPISODE_ID=EpXXX node build/gen.mjs emits chapter compositions.
-6.5 SLICE       — MANDATORY after gen, before audit: node build/tools/slice_episode.mjs EpXXX
-                   Cuts assets/TH.mp4 into per-chapter input-video.mp4 files using accurate
-                   seek + re-encode (-g 48 -keyint_min 24 for renderer seek-ability).
-                   ⚠ SKIPPING THIS STEP causes ALL chapters to replay intro audio (data-start="0"
-                   on the full TH.mp4 → every chapter plays from second 0). Root cause of EP020
-                   failure. Gate 2J (audit) catches it immediately post-gen — run audit after
-                   slice to confirm durations match expected chapter lengths (±3s).
-7. npm run audit -- <chapters dir> — automated gates (§8). Fix every FAIL before rendering.
-8. SNAPSHOT SMOKE— npx hyperframes snapshot --at <midpoints> per chapter (seconds, not a full
-                   render) and EYEBALL the frames — catches CSS-not-applied / missing-hero /
-                   unstyled-corner failures the static gates cannot see. Delete snapshots/ after.
-9. RENDER        — EC2 SPOT FIRST, local fallback (flipped 2026-07-10, user directive):
-                   node build/tools/ec2_render.mjs videos/EpXXX/chapters --all
-                   Not Lambda (architectural ENOSPC ceiling — @hyperframes/aws-lambda's planner
-                   extracts the WHOLE composition's frames into a single invocation's /tmp,
-                   hard-capped by AWS at 10GiB, before any chunking starts; not tunable). Not
-                   Fargate (too expensive for sustained render workloads). EC2 Spot: tar the
-                   chapter's REFERENCED assets only (chapters/<ch>/assets+fonts are symlinks to
-                   a 1.3GB project-root tree — never tar the raw symlinked dir) → upload to S3 →
-                   launch one self-terminating c6i.2xlarge Spot instance (account's
-                   eu-north-1 Spot vCPU quota is 8; a 32-vCPU increase is pending with AWS
-                   support — retest instance sizing once approved) → poll for the result →
-                   download → DELETE the S3 job prefix immediately (mandatory: S3 stays empty
-                   between jobs, cost mitigation). On ANY Spot failure (capacity, timeout, boot
-                   error) or exception, falls back to a local render automatically — never
-                   leaves a chapter unrendered. Validated end-to-end 2026-07-10 after 6 live
-                   test iterations (see SUITE_LESSONS.md for every fix that took: tar path
-                   quoting, symlink staging, ffmpeg/Node/Chrome-lib bootstrap on Amazon Linux
-                   2023, npm ci→install, and a cleanup-on-every-exit-path bug).
-                   Local fallback — via the wrapper (never bare hyperframes render for chapters):
-                   npm run render:ch -- videos/EpXXX/chapters --all
-                   Quality is auto-selected: ≤130s chapters → high; >130s → medium (this
-                   machine's HyperFrames 10-min encode timeout kills >130s at high — proven
-                   across 7 failures; medium's streaming encode avoids it and is delivery-
-                   grade). This is the machine's FIRST CHOICE, not a fallback; RENDER_QUALITY
-                   env overrides. UNVALIDATED OPTIMIZATION (2026-07-07, not yet default): this
-                   machine's NVIDIA GPU supports NVENC (`ffmpeg -encoders` lists h264_nvenc/
-                   hevc_nvenc) and `hyperframes render` exposes `--gpu` for GPU encoding —
-                   worth an A/B test (render one chapter with RENDER_GPU=1 wired into
-                   render_chapter.mjs's spawnSync args vs without) before making it the
-                   default; encode-time win is plausible but unverified end-to-end (output
-                   correctness, quality-vs-CRF behavior on NVENC not yet confirmed on this
-                   suite). Once validated, land in canonical + sync.
-                   Wrapper VERIFIES output (size + ffprobe duration vs manifest
-                   ±0.5s) and auto-updates the render checklist — a killed run resumes at the
-                   next unrendered chapter on any instance. Background, 2 concurrent max.
-                   Our two-stop contract (§0) supersedes the CLI skill's ask-before-render
-                   convention — episode renders proceed autonomously.
-                   LAMBDA — SUPERSEDED 2026-07-10 by EC2 Spot (see step 9 above). Lambda's
-                   architectural ENOSPC ceiling makes it non-viable for any talking-head chapter
-                   regardless of cost tuning; do not route chapters there. AWS_GUIDE.md's Lambda
-                   setup notes are kept for historical/troubleshooting reference only.
-10. VISUAL QA    — npm run audit:visual -- videos/EpXXX/chapters (MANDATORY, post-render,
-                   before concat). Samples an ACTUAL frame from each rendered chapter's
-                   render.mp4 at every text-bearing card's midpoint and measures real pixel
-                   luminance under the text — catches what the structural/CSS-declared gates
-                   (2D, contrast) can't: a card composited over a brighter-than-expected B-roll
-                   frame, a busted image render, or a wash that didn't apply. This is the gate
-                   that would have caught the EP021 14:36 failure. Any FAIL is a hard stop —
-                   fix the composition (retime the card, strengthen the wash) and re-render.
-11. CONCAT+MIX   — EPISODE_ID=EpXXX ./build/final_concat.sh (shuffle BGM, duck, loudnorm).
-12. npm run ytmeta -- EpXXX — YouTube description w/ chapter timestamps, SRT captions,
-                   Pexels attribution block. After the verified final render, optionally
-                   npx hyperframes feedback --rating <1-5> --comment "..." (once per episode).
-                   → STOP #2: report final MP4 + audit summary.
+2-12. TRANSCRIPT → ASSET FETCH → PROMPTS (STOP #1) → CUTOUT → GEN → SLICE → AUDIT →
+                   SNAPSHOT SMOKE → RENDER → VISUAL QA → CONCAT+MIX → YOUTUBE PACKAGING
+                   (STOP #2). Full technical detail (exact commands, tool internals, gate
+                   names, env vars, EC2-Spot/local render architecture, ffmpeg flags) lives in
+                   SYSTEM_ARCHITECTURE.md §4 — that is the owning reference; do not re-derive
+                   it here. The hard mandates that make these steps non-negotiable (state here
+                   because they are doctrine, not mechanics):
+                   - Transcription: AssemblyAI is mandatory; a key/quota failure STOPS the run
+                     and is reported to the user — no silent local-whisper fallback route may
+                     start on its own authority (§0b no-silent-fallback doctrine).
+                   - Asset fetch: independent review selects from the immutable combined
+                     batch; first-result, provider-first, silent-skip, or metadata-only
+                     selection is never valid. Generation is last, only after a hash-bound
+                     terminal miss (§7).
+                   - SLICE is mandatory between GEN and AUDIT — skipping it is the root cause
+                     of the EP020 failure (every chapter replays intro audio from second 0).
+                   - AUDIT gates are unconditional — no `--full`/opt-in flag (removed 2026-07-11
+                     after an opt-in gate got silently skipped on a real episode).
+                   - RENDER: EC2 Spot first, local fallback automatic on any Spot failure —
+                     never Lambda (architectural ENOSPC ceiling, non-tunable) or bare
+                     `npx hyperframes render`. Two-stop contract (§0) supersedes the CLI
+                     skill's ask-before-render convention — renders proceed autonomously.
+                   - VISUAL QA (post-render, pre-concat) is mandatory — it is the gate that
+                     would have caught the EP021 14:36 real-frame-luminance failure that every
+                     structural/CSS gate passed. Any FAIL is a hard stop.
 ```
 
 ## 3. PRODUCTION STANDARD — every episode, no exceptions
@@ -1036,71 +900,26 @@ branding" negatives.
 brand ≠ rendered brand. Missing/illegible → flag + regenerate; never silently ship generic.
 
 ## 7. ASSET SOURCING — mandatory multi-tier, planned at storyboard time
-Every beat that needs a visual asset gets its source assigned IN THE STORYBOARD CUE PLAN,
-not discovered mid-build. All applicable tiers are used simultaneously — they are not a
-waterfall. Run (a)+(b)+(c) in parallel in step 3 of the pipeline:
+Every beat that needs a visual asset gets its source assigned IN THE STORYBOARD CUE PLAN, not
+discovered mid-build. All applicable tiers are used simultaneously — they are not a waterfall —
+run in parallel in step 3 of the pipeline. **The full tier table (own libraries → stock →
+brand logos → free PNG → open-license web → archive/LoC → AI generation; exact tools, npm
+commands, existing-asset skip-if-exists behavior, license gating, and the §7c fallback-ladder
+mechanics) is owned by `SYSTEM_ARCHITECTURE.md` §6 — do not re-derive tier tools or thresholds
+here.** That is the single source of truth for which provider serves which tier and the exact
+fallback rung order.
 
-**Tier 1 — Own libraries** (zero latency): `assets/stock/`, `assets/cutouts/` (incl.
-   `cutouts/logos/`), `assets/illus/`, `assets/sfx/`, `assets/openmedia/`. Check these first;
-   never re-fetch what's already local. **Code-enforced (2026-07-13, all projects)**, not just
-   a doc rule: `fetch_stock.mjs`, `fetch_openmedia.mjs`, `fetch_logos.mjs`, and `fetch_sfx.mjs`
-   all skip the fetch by default when a matching asset already exists on disk with a clean
-   manifest record (`--refetch` forces a fresh fetch when you genuinely want one). **NanoBanana
-   (Tier 5) has no automated fetch tool — prompts are hand-authored — so this check is the
-   agent's job before writing a single prompt line**: grep/list `assets/cutouts/` and
-   `assets/illus/` for an existing asset covering the same subject before adding it to
-   `nanobanana_prompts_EpXXX.md`. This was previously skipped in practice (2026-07-13,
-   user-reported) — treat it as a mandatory pre-write step, not an optional nicety.
-
-**Tier 2 — complete relevant stock suite** (b-roll video + photos): the schema-v3 provider engine
-   searches Pexels, Pixabay, Unsplash, and every enabled capability-matching stock provider across
-   at least three context-derived query families. A separate critic compares the immutable combined
-   batch on semantic fit, visible action, tone, audience fit, editability, and quality. Provider
-   order never decides the winner; no provider is used only after another returns empty, and a
-   first API result is never production evidence.
-
-**Tier 3 — Brand logos** (Logo.dev + Brandfetch): `npm run logos -- <domain-or-name>...`
-   — logo.dev CDN by domain (primary, fast), Brandfetch full brand API (fallback).
-   Use for: brand badge overlays on product cards, org/citation marks, source badges.
-   ⚠ MANDATORY visual verify: name-search can resolve to the wrong company (proven:
-   "Log Cabin" → Log Cabin Homes, not the syrup brand) — prefer domains; eyeball every
-   result; no-alpha logos go through `npm run cutout`.
-
-**Tier 4 — Free PNG libraries** (cleanpng/stickpng/pngwing): manual grab for real branded
-   product shots at specific angles APIs cannot give you. Verify license, run cutout QA.
-
-**Tier 4b — Open-license web harvest (keyless)**: `npm run openmedia -- "<query>"` —
-   Openverse (aggregated CC/PD) + Wikimedia Commons (PD/CC anatomy diagrams, historical
-   photos, maps). ONLY permissive licenses accepted (PD/CC0/CC-BY/CC-BY-SA — NC/ND rejected
-   at fetch); license+author+source auto-captured in openmedia_manifest.json and emitted in
-   the ytmeta attribution block. First choice over AI for anything that exists as a real
-   diagram/photo — a real anatomical illustration beats a generated one.
-
-**Tier 5 — AI generation (NanoBananaPro/ChatGPT) — RESIDUAL ONLY**: only for assets that
-   tiers 1–4b genuinely cannot provide. Minimize this batch. This is the ONLY tier that
-   pauses the pipeline (STOP #1). Delivered as `nanobanana_prompts_EpXXX.md`. Two classes:
-   **5a — Cutout subjects** (products, props, portraits): chroma-green prompt rules §6(a),
-   delivered to assets/nano/, MUST pass the cutout pipeline (§6).
-   **5b — Full-frame illustrative plates** (mechanism/anatomy/disease-sign visualization —
-   "show what the doctor is describing"): 16:9 full-bleed, ≥2048×1152, NO chroma background,
-   NO baked-in text (spellcheck can't reach pixels — captions come from the composition).
-   Delivered to persistent `assets/illus/`; composed as b-roll with MANDATORY Ken Burns push
-   + brand `.broll-tint` (+ optional composition-side caption). QA = audit Gate 2N. Winners
-   persist across episodes like cutouts.
-
-**§7c FALLBACK LADDER (when an asset step fails — never silent, §3.12):**
-   (a) relaxed re-query, same tier — `npm run stock` runs one automatic RELAX pass
-       (2-word queries, halved min-width, minDur−2) and flags the manifest `relaxed:true`;
-       a final miss is recorded `UNRESOLVED` in the manifest, never dropped;
-   (b) lateral tier swap — own library ↔ Pexels/Pixabay ↔ open-license web (4b) ↔ free PNG ↔
-       logo APIs, whichever neighbors the need;
-   (c) AI full-frame illustrative (5b) with Ken Burns + tint — joins the STOP #1 batch;
-   (d) written waiver in the cue plan + PIPELINE_STATE (§0) — rare enough to feel like an event.
-   Invariants: the beat's DURATION never changes (only the asset type); every rung taken is
-   logged (`state.mjs log`); silent substitution stays a hard FAIL.
-
-Everything from ANY tier: verify correct subject, brand mark legible, alpha where needed
-(cutout QA §6), duration/resolution for clips. No silent substitution (§3.12).
+Doctrine unique to this master doc (the judgment calls a mechanical tier table can't express):
+- AI generation (tier 5 there, both cutout subjects and full-frame illustrative) is genuinely
+  **residual only** — minimize the batch; it is the ONLY tier that pauses the pipeline (STOP #1).
+  Full spec for what goes in that prompts file (two mandatory sections, engine tagging, real
+  brand-name requirement) is §7b below — do not restate the tier-5 mechanics here either.
+- Real, recognizable brand/product identity is preferred over generic at every tier, not just
+  the AI-generation one — ask "what's the real version of this?" before defaulting to generic.
+- Everything from ANY tier still needs: verified correct subject, brand mark legible, alpha
+  where needed (cutout QA §6), correct duration/resolution for clips. No silent substitution,
+  ever (§3.12) — a degraded pick requires a written waiver in the cue plan + PIPELINE_STATE
+  before it ships, not after.
 **KEY-QUOTA ALERTS:** every keyed fetch tool (stock, logos, transcribe) detects 401/402/403/429
 and prints a loud "API KEY ALERT — TELL THE USER" banner naming the service and whether the key
 is exhausted vs invalid. An agent seeing that banner reports it to the user in its next message
@@ -1129,118 +948,29 @@ is exhausted vs invalid. An agent seeing that banner reports it to the user in i
 - Persistent winners get promoted to `assets/cutouts/` for reuse across episodes.
 
 ## 8. AUTOMATED AUDIT GATES — `npm run audit -- <chaptersDir> [--full]` before every render
-One command, all gates (build/tools/audit_all.mjs). Parses generated chapter HTML + the GSAP
-timeline and reports PASS/FAIL per chapter. GATE THRESHOLDS ARE ADAPTIVE per channel/niche/
-episode via `build/audit_rules.json` + `videos/EpXXX/audit_rules.json` (see §4) — the gates
-themselves never turn off, only their numbers move, and every override is a named cue-plan
-decision:
-- **PIPELINE PROVENANCE** (audit_all.mjs, runs first): checks that mandatory upstream steps
-  were completed before render. FAIL if no transcript file found on disk (§2.2). FAIL if
-  assets/stock/ is empty AND no stock step in PIPELINE_STATE.md (§3). Catches the
-  resume-mid-pipeline failure mode (Ep006: stock+briefing skipped → thin episode shipped).
-- **Spellcheck** (audit_text.mjs): every visible on-screen word against hunspell dictionaries
-  (langs per project `build/spell_config.json` — en for TQP, de+en for German channels). Real
-  brand/proper names go in the config's ignore list; a flagged typo or wrong-locale spelling
-  (e.g. "FAVOUR" on a US channel) is a FAIL. One typo on screen kills premium.
+One command, all gates (`build/tools/audit_all.mjs`). Parses generated chapter HTML + the GSAP
+timeline and reports PASS/FAIL per chapter. **Full per-gate catalog (every gate ID, exact
+threshold number, and the defect each one was built to catch) is owned by
+`SYSTEM_ARCHITECTURE.md` §7** — do not re-derive or restate individual gate thresholds here;
+that is the single source of truth for gate IDs 2A–2S, provenance/timing/layout/audio/
+readability/spellcheck gates, and the `hyperframes check` gate. The contrast hard-fail-no-waiver
+doctrine and the alpha-transparency upstream-checker history are owned by
+`SYSTEM_ARCHITECTURE.md` §8 (warning-to-hard-gate doctrine).
+GATE THRESHOLDS ARE ADAPTIVE per channel/niche/episode via `build/audit_rules.json` +
+`videos/EpXXX/audit_rules.json` (see §4) — the gates themselves never turn off, only their
+numbers move, and every override is a named cue-plan decision.
+Doctrine/checklist items unique to this master doc, not covered by the gate catalog:
 - **Choreography** (optional, deep): `node <skills>/hyperframes-animation/scripts/animation-map.mjs
   <chapter-dir>` — dead zones, stagger consistency, lifecycle warnings on the real timeline.
-- **Contrast — HARD FAIL, no waiver (upgraded 2026-07-12, all projects, user-directed)**:
-  `hyperframes validate` reports WCAG AA contrast as a non-fatal warning on its own, but
-  `audit_all.mjs` and `render_chapter.mjs` now scan its output for contrast lines and force a
-  hard stop — a chapter with any sub-3:1 (sub-4.5:1 for non-large text) on-screen text cannot
-  pass audit or reach render. Unskippable, no waiver entry accepted. **Historical gotcha, FIXED
-  UPSTREAM (2026-07-13)**: on hyperframes ≤0.7.43, the checker only accepted a background as
-  real if its alpha was `>=0.999` — a semi-transparent pill/wash fell back to sampling raw
-  pixels *around* the text box, reporting false-low ratios regardless of true darkness (root
-  cause + fix: SUITE_LESSONS.md 2026-07-12, EP021 ch7-9). **As of hyperframes 0.7.55** (pin
-  bumped 2026-07-13, all projects) the checker was rewritten upstream: it now hides the text's
-  own paint (`color:transparent`) and samples the REAL composited screenshot underneath
-  directly — alpha/gradient backgrounds are no longer a blind spot. The opaque-background fixes
-  already applied (`.cc-text`, `--glass`, `.broll-caption`, etc.) are harmless to keep and still
-  good practice, but are no longer a hard requirement for this check to pass. If a future
-  hyperframes upgrade ever reports contrast failures that don't visibly correspond to a real
-  readability problem, re-read `node_modules/hyperframes/dist/commands/contrast-audit.browser.js`
-  before assuming the old alpha rule again — it may have changed again.
-- **Design adherence** (post-authoring): verify colors/type/corners/spacing against the
-  channel's frame.md per /hyperframes-creative `design-adherence.md` — a card in the wrong
-  brown or off-brand radius is a FAIL even when every functional gate passes.
-- **Collision**: no two visible card rects intersect in space AND time (b-roll tint + rail +
-  bug exempt as designed background layers).
-- **Face zone**: no card wider than 540px intersecting x:580–1340 in the top half.
-- **Coverage + Card Variety**: % runtime with ≥1 overlay, longest bare gap, takeover count,
-  distinct card types — ALL against §4 floors. Card variety < 6 is a HARD FAIL (was WARN
-  until Ep006 audit — soft gate shipped thin episodes silently).
-- **B-ROLL PRESENCE**: every chapter with overlay cards AND duration ≥30s must have ≥1 b-roll
-  clip with a real file on disk. Zero b-roll = HARD FAIL (PRODUCTION_MASTER §3.2). Catches
-  `brollFile: null` in data.mjs before render — not after shipping.
-- **SFX**: no two `<audio>` on the same track overlapping in time; all referenced files exist.
-- **FONTS (first-choice enforcement)**: every font family used must have a declared
-  @font-face whose file EXISTS — a missing face or file means Chrome silently substitutes a
-  system font, which is exactly the silent-fallback class §14 bans. Both modes are FAILs.
-- **Assets**: every src/background-image resolves; every image is rgba where alpha expected.
-
-NEW MANDATORY GATES (added 2026-07-05, EP020 post-mortem — all in audit_layout.mjs):
-- **2J SLICE DURATION**: input-video.mp4 per chapter must be within ±3s of expected chapter
-  duration. If >30s over → FAIL "SLICE MISSING" — full TH.mp4 in place, run slice step.
-  Root cause of EP020: all chapters replayed intro. Gate catches it instantly post-gen.
-- **2K CUTOUT ALPHA** (strengthened 2026-07-10): all cutout PNGs referenced in HTML must be
-  rgba (not rgb24) — FAIL if pix_fmt ≠ rgba. AND the alpha channel must show real transparency,
-  not just a valid format: FAIL "CUTOUT NOT KEYED" if the alpha-as-luma average is >250/255
-  (background wasn't actually removed — e.g. a white product box like baking-soda silently
-  surviving a green/magenta chroma key). `chroma_key.mjs` also self-verifies at key-time now
-  (≥3% of pixels must key out or it exits non-zero) — this is the second line of defense.
-- **2M STALE CONTENT**: rendered HTML scanned for known prior-episode narrative strings.
-  FAIL if found — means gen.mjs has hardcoded episode-specific text; make it data-driven.
-- **2A PHERO BLEED**: consecutive phero cards must end ≥0.4s before next card starts.
-  FAIL if gap <0.4s — adjust phero duration formula (buffer `-0.5` minimum).
-- **2B BROLL TINT OPACITY**: `.broll-tint` gradient stops must be ≥0.55. FAIL if <0.40,
-  WARN if <0.55. Floor: TQP uses 0.62/0.68; below 0.55 = text illegible over bright footage.
-
-NEW MANDATORY GATES (added 2026-07-08, HeyGen-architecture adoption — all in audit_layout.mjs):
-- **2N ILLUS QA**: every `assets/illus/` image must exist and be 16:9 (±0.02). Sourced plates
-  must be at least 1920x1080; registered generated plates use the protected generated-image
-  floor (1600x900 landscape / 900x1600 portrait) plus independent clarity/artifact review.
-  Every plate sits under `.broll-tint` and carries its locked motion treatment; static fails.
-- **2O 8-SECOND HOLD CAP**: any b-roll window or illus plate >8.5s = FAIL (§4).
-- **2P PLACEHOLDER LEAKS**: raw `{{…}}` anywhere, or visible `${…}` / `undefined` / `NaN` /
-  `[object Object]` / `[EST]` = FAIL. (Bare "null" = WARN on en-only channels only — it is
-  the German word for zero.)
-- **2Q TEMPORAL INTEGRITY**: chapter duration must be anchored by the track-1 slice (else
-  FAIL); negative starts, non-positive durations, and any card/b-roll/SFX overrunning the
-  chapter end = FAIL. Non-stinger overlays inside the 0.4s head/tail brand-wash = WARN.
-
-NEW MANDATORY GATES (added 2026-07-10, production overhaul post-EP021 — all in audit_layout.mjs):
-- **2C ASSET UTILIZATION**: every `img`/`stock`/`story`/`logo` field the storyboard (`data.mjs`)
-  declares, and every `SPECIAL.primaryBroll[].stock`, must appear referenced in at least one
-  generated chapter's HTML. FAIL "FETCHED BUT UNUSED" per missing entry — planning + fetching an
-  asset that never gets placed is the same severity as a PROVENANCE FAIL, not a shippable gap.
-- **2D TEXT CONTRAST**: real WCAG luminance-contrast ratio (fg vs bg per card type, configured
-  in `build/audit_contrast.json`) — FAIL if below the type's threshold (default 4.5:1, 3.0:1 for
-  large/display text). Replaces relying on 2B's tint-opacity proxy alone for readability.
-- **TH-DOMINANT / raised COVERAGE floor**: coverage floor raised 45%→60%, maxGap 20s→15s,
-  explicit `thCeiling` (default 0.40) tracks bare-talking-head time — FAIL if a chapter leans on
-  TH instead of B-roll/takeovers (§4).
-- **CAPTION QUIET ZONE**: no separately-tracked card-host type (srcc, tko-src, broll-caption,
-  hook, prom, disc, etc.) may have its rect's bottom edge below y:930 (150px floor above the
-  burned-in caption strip, §5) — FAIL if it does, even without literal overlap with the caption
-  strip itself. Full-frame takeover internals are exempt from this gate (enforced by real CSS
-  instead, see §5).
-- **VISUAL QA** (`build/tools/audit_visual.mjs`, separate command, POST-render only — needs
-  render.mp4 to exist, see §2 step 10): pixel-level check, not structural. Extracts a real frame
-  at each text-bearing card's midpoint and measures actual composited luminance under the text
-  region against the card type's declared fg color (`build/audit_contrast.json`) — catches a
-  card sitting over a brighter/darker-than-expected B-roll frame or a wash that silently failed
-  to apply, which the CSS-declared Gate 2D cannot see (2D checks what the stylesheet SAYS the
-  background is, this checks what it actually rendered as).
-
-STAT CARD CONTRAST FLOOR (§10c): stat hero number must achieve ≥7:1 (WCAG AAA) on its card
-  background. TQP: use `var(--brown)` on butter (not `var(--terra)` — terra on butter is ~4.5:1).
-  Webber: confirm teal-on-cream ≥4.9:1. Herzchild: use darkest available palette tone.
-
-Also run per chapter: `npx hyperframes lint -c <ch>`, `validate`, `inspect` (text overflow /
-off-canvas / contrast). Known false positive: multi-file projects misclassify non-root
-index.html as sub-compositions and flag their `<audio>/<video>` — verify against the render
-trace / ffprobe instead of trusting `--strict`.
+- **Design adherence** (post-authoring, editorial not code-enforced): verify colors/type/corners/
+  spacing against the channel's frame.md per /hyperframes-creative `design-adherence.md` — a card
+  in the wrong brown or off-brand radius is a FAIL even when every functional gate passes.
+- **STAT CARD CONTRAST FLOOR** (§10c): stat hero number must achieve ≥7:1 (WCAG AAA) on its card
+  background — this channel: use the darkest available palette tone.
+- Also run per chapter: `npx hyperframes lint -c <ch>`, `validate`, `inspect` (text overflow /
+  off-canvas / contrast). Known false positive: multi-file projects misclassify non-root
+  index.html as sub-compositions and flag their `<audio>/<video>` — verify against the render
+  trace / ffprobe instead of trusting `--strict`.
 
 ## 9. YOUTUBE PACKAGING — `npm run ytmeta`
 - Description block with chapter timestamps (from chapters manifest + rendered durations).
@@ -1382,10 +1112,13 @@ per card type explicitly — "solid background" is no longer a valid frame.md en
 - Final mix: §3.6. Never skip loudnorm.
 
 ## 12. KNOWN ENVIRONMENT BUGS (don't rediscover)
+Full catalog of environment quirks (HyperFrames pin history, the contrast-checker upstream
+rewrite gotcha, the silent-render-bugs list lint/validate/inspect/check don't catch,
+`registerTimeline()`'s contract, the multi-file lint `--strict` false positive, and the
+Pexels/Pixabay sparse-keyframe fix) is owned by `SYSTEM_ARCHITECTURE.md` §12 — read it there,
+do not re-derive it here. Items unique to this master doc:
 - `render --format webm` (likely `mov` too) silently drops alpha (yuv420p) regardless of flags;
   `png-sequence` preserves alpha. The chapter-embedded architecture avoids the class entirely.
-- `registerTimeline()` must key `window.__timelines["<composition-id>"] = tl` — never push to
-  an array.
 - **Render layout doctrine (verified 0.7.26):** the render DIR must itself contain index.html
   (`-c` does NOT waive it) — so each chapter dir is its own render root. `npm run render:ch`
   auto-creates idempotent junctions (assets/fonts/vendor → project root) inside the chapter
@@ -1395,26 +1128,8 @@ per card type explicitly — "solid background" is no longer a valid frame.md en
 - **Chapter-ID contract (Webber-family generators):** SPECIAL intro/outro cards gate on the
   exact ids `ch0_intro` and `ch5_outro` — keep those names in data.mjs CHAPTERS or the cold
   open/outro silently won't emit (audit coverage will catch it, but name them right).
-- Multi-file lint/`--strict` false positive on non-root index.html (§8).
-- **Silent render bugs lint/validate/inspect DON'T catch** (from /hyperframes-core; generators
-  must respect these):
-  - A full-screen fill goes on a full-bleed CHILD (`position:absolute;inset:0`), NEVER on the
-    composition root — the producer can drop the root's own `background` and render BLACK
-    frames even though preview/snapshot look correct.
-  - The standalone root needs an explicit sized box (px width/height) with resolved ancestor
-    heights, or content collapses into the top-left corner.
-  - Every `id` unique across the assembled page — duplicate `<video>`/`<img>` ids render BLANK
-    (frames injected by getElementById).
-  - Finite repeat counts only (no `repeat:-1`); no `<br>` in body text; media elements are
-    direct children of the composition root (framework owns playback — avoid `loop` on
-    framework-owned `<video>`, window the clip or use a longer file instead).
-  - Cue plans may adopt the formal STORYBOARD.md format (/hyperframes-core
-    `references/storyboard-format.md`) — it parses to a manifest the tools can consume.
-- Pinned toolchain: `hyperframes@0.7.43` (bumped 2026-07-09 with regression render; render
-  doctrine re-verified on this version) + `sharp` + `nspell`/dictionaries local per project
-  (`npm install` once; npm scripts use the local binary — no floating npx versions). Before a
-  new episode: `npx hyperframes skills check` + `npm view hyperframes version`; update pin +
-  `npx hyperframes skills update` when stale (skills set incl. `/hyperframes-keyframes`).
+- Cue plans may adopt the formal STORYBOARD.md format (/hyperframes-core
+  `references/storyboard-format.md`) — it parses to a manifest the tools can consume.
 - **UPGRADE PROPAGATION (hard rule).** ANY upgrade — pin bump, skills update, a new/edited
   shared tool or gate, a new registry block worth suite-wide use, a new config convention —
   is applied EVERYWHERE the moment it lands, never in one project only:

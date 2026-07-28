@@ -2968,5 +2968,25 @@
     "outputSummary": "",
     "prevHash": "a2b08c48427ce4a1d1deee46d86b65396e3a94beb2babfdd20b049127adeb977",
     "entryHash": "3ec23a808a90bc70ee08c2e68c2dd9116933fcca9e7cb0b62491a9fad8d78d8e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason P2b-P5b hardening backlog: audio provenance gate, config pinning, dead-code/stage-graph pruning, H1 explicit semantic-review yield (user-approved), preflight TTL/hashing efficiency, API_TIERS dedup",
+    "startedAt": "2026-07-28T13:04:56.208Z",
+    "finishedAt": "2026-07-28T13:05:00.642Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: P2b-P5b hardening backlog: audio provenance gate, config pinning, dead-code/stage-graph pruning, H1 explicit semantic-review yield (user-approved), preflight TTL/hashing efficiency, API_TIERS dedup",
+    "prevHash": "3ec23a808a90bc70ee08c2e68c2dd9116933fcca9e7cb0b62491a9fad8d78d8e",
+    "entryHash": "7c24a929cf085b08eb7f2a42012401fd7daec31962a7b76772dc839d73f05e04"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason P2b-P5b hardening backlog: audio provenance gate, config pinning, dead-code/stage-graph pruning, H1 explicit semantic-review yield (user-approved), preflight TTL/hashing efficiency, API_TIERS dedup",
+    "startedAt": "2026-07-28T13:04:56.208Z",
+    "finishedAt": "2026-07-28T13:05:00.648Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7c24a929cf085b08eb7f2a42012401fd7daec31962a7b76772dc839d73f05e04",
+    "entryHash": "bc7354b66bb1748ddc8a73c6f1c447a5d2d1fd2fbf63644b96a253486c10b010"
   }
 ]

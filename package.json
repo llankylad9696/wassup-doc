@@ -47,6 +47,7 @@
     "music:review:llm": "node build/tools/stage_runner.mjs llm-music-review-draft --next \"run music:review as a separate stage to independently verify this evidence\" -- node build/tools/llm_review_audio.mjs --type music",
     "sfx:review:llm": "node build/tools/stage_runner.mjs llm-sfx-review-draft --next \"run sfx:review as a separate stage to independently verify this evidence\" -- node build/tools/llm_review_audio.mjs --type sfx",
     "history:triage:llm": "node build/tools/stage_runner.mjs llm-candidate-triage --next \"run history:shortlist to author the shortlist from narrowed candidates\" -- node build/tools/llm_triage_candidates.mjs",
+    "cursor:refresh": "node build/tools/stage_runner.mjs episode-cursor-refresh --next \"observational only -- no next pipeline step\" -- node build/tools/refresh_episode_cursor.mjs",
     "storyboard:review:llm": "node build/tools/stage_runner.mjs llm-storyboard-review-draft --next \"run storyboard:cycle -- --submit-review as a separate stage to independently verify this evidence\" -- node build/tools/llm_draft_storyboard.mjs",
     "script:draft:llm": "node build/tools/stage_runner.mjs llm-script-section-draft --next \"Claude verifies sourcing and authors the final script section\" -- node build/tools/llm_draft_text.mjs --type script-section",
     "metadata:draft:llm": "node build/tools/stage_runner.mjs llm-youtube-metadata-draft --next \"Claude picks/revises and authors the final YouTube metadata\" -- node build/tools/llm_draft_text.mjs --type youtube-metadata",

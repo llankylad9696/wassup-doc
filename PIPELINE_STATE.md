@@ -52,62 +52,24 @@ for future HARDCODED edits.
 
 ## Exact next steps
 
-1. **DO NOT start another candidate process while run
-   `92ca7789-860f-48b8-8279-b9e865a1a311` is fresh/alive.** It is rebuilding all 194
-   allocations with candidate-ranking/cache version 3. Read
-   `assets/history/_review/candidate_progress.json` for its exact `completedItems/194`,
-   `lastCompletedItem`, failure count, plan hash, and heartbeat. The prior immutable
-   `candidates.json` is stale until this run atomically replaces it at 194/194.
-2. This rebuild is intentional. The prior batch had only 16 distinct top candidates:
-   `pixabay:74507` topped 75 allocations and `pexels:6097883` topped 67. S13 strip run
-   `f80953c0-4dcc-41dc-804f-b150290d908a` was deliberately stopped at comparison 199/801
-   rather than materializing repeated filler. Do not resume that old shortlist/strip run.
-3. Fixes already committed:
-   - `1e9cfeb`: `CONTINUE_HERE.md`, exact execution map, resumable per-candidate strip
-     checkpoint, safe shortlist author, and removal of metadata-fabricated selections.
-   - `18da6d5`: subject-anchor relevance v3, invalid LoC ALTO pseudo-image rejection,
-     allocation-unique intended shortlist primaries, exact stage-runner mappings, and
-     media type/duration/relevance enforcement.
-   - `963d2f0`: restored HARDCODED integrity after moving coverage enforcement into the
-     AUTO-tier apply producer.
-4. After the current batch reaches 194/194, run
-   `node build/tools/author_stock_shortlist.mjs`. Confirm 194 entries, zero empty entries,
-   and 194 unique intended primaries when the batch permits it. Then refresh provider
-   preflight if its 30-minute stamp expired and run `npm.cmd run history:strips`.
-   `assets/history/_review/strip_progress.json` checkpoints every comparison and is the
-   authoritative 17/18-style resume cursor.
-5. Inspect actual previews/strips in an independent stage; never recreate the deleted
-   metadata-only selection helper. Write current selections/misses/attestation, run
-   `history:review`, `history:apply`, then `media:census`. Any deficient allocation follows
-   the autonomous segment recovery ladder in `PRODUCTION_EXECUTION_BLUEPRINT.md`.
-6. Rebuild all three storyboard revision/review stages from the new census. The retired
-   18-still storyboard is structurally invalid and must not be repaired or locked.
-7. Compile, generate, audit, and hand the guarded assembly command to the user. Verify only
-   `build/RUN_SUMMARY.md` after user-owned assembly.
-8. Non-blocking HARDCODED follow-up before final accepted reset: `build/tools/reset_episode.mjs`
-   does not yet delete `build/episode_cursor.json`. The cursor itself refuses cross-episode
-   mode/plan/progress mismatches, so stale evidence cannot pass, but the accepted reset should
-   explicitly add that file to `buildTargets`. This requires user-reviewed HARDCODED
-   reapproval; do not edit or self-reapprove it silently.
+Superseded by the S14/S15/S18-S22 sections below (the S13 candidate-rebuild run
+`92ca7789-860f-48b8-8279-b9e865a1a311` this list tracked completed at 194/194 and S14 passed).
+Historical note only: that rebuild was needed because the prior batch had just 16 distinct top
+candidates (`pixabay:74507` topped 75 allocations, `pexels:6097883` topped 67); commits `1e9cfeb`,
+`18da6d5`, `963d2f0` fixed the shortlist/strip/coverage-enforcement pipeline that produced it.
+Item 8 (non-blocking HARDCODED follow-up: `reset_episode.mjs` still doesn't delete
+`build/episode_cursor.json` on accepted reset) remains open — needs user-reviewed HARDCODED
+reapproval before the next accepted-episode reset.
 
-## 2026-07-19 quota-safe Claude pickup
+## 2026-07-19 quota-safe Claude pickup (superseded — see S14/S15 PASSED below)
 
-- Front door: `CONTINUE_HERE.md`.
-- Run `npm.cmd run resume`, then `node build/tools/refresh_episode_cursor.mjs EP001`.
-- Active producer: history-candidates run `92ca7789-860f-48b8-8279-b9e865a1a311`.
-- Exact item cursor: `assets/history/_review/candidate_progress.json`.
-- Latest committed cursor refresh reached 46/194 with zero reported failures. Always trust the
-  live progress file over this snapshot; do not duplicate a fresh worker.
-- Current provider preflight passed 15/15 at `2026-07-19T00:02:05Z`; refresh it only if
-  expired before a network stage.
-- No user input is required for the active sourcing/review/storyboard path.
-- The exact assembly semantic-review loop is now represented in
-  `production/EXECUTION_MAP.json` and `PRODUCTION_EXECUTION_BLUEPRINT.md`: S25 yields to
-  S26/S27 when semantic evidence is needed, then returns to S25; a fresh final goes directly
-  to S28 and metadata is not run twice.
-- `GATE_HARDENING_AUDIT.md` records two non-blocking HARDCODED follow-ups for explicit user
-  approval: a first-class semantic-review wrapper yield and accepted-reset cursor cleanup.
-  Neither is authorization to edit or self-reapprove those gate files.
+Historical: front door is `CONTINUE_HERE.md`; resume via `npm.cmd run resume` +
+`refresh_episode_cursor.mjs EP001`. Durable facts still true: the S25/S26/S27 semantic-review
+yield-and-return loop is wired in `production/EXECUTION_MAP.json` /
+`PRODUCTION_EXECUTION_BLUEPRINT.md` (metadata is not run twice on a fresh final).
+`GATE_HARDENING_AUDIT.md` still records two non-blocking HARDCODED follow-ups needing explicit
+user approval (semantic-review wrapper yield, accepted-reset cursor cleanup) — not
+self-authorizing.
 
 ## Handoff
 
@@ -148,29 +110,13 @@ complete without real evidence and a real commit.
   (same candidate id picked by two different allocations) — `verify_media_review.mjs` hard-
   forbids this; each loser was reassigned a genuinely different candidate from its own pool
   and re-verified visually.
-- `outro_shot001_historical` (the one confirmed genuine historical-tier hit, a real 1920s Ward
-  Baking Company "Bread Facts" pamphlet, wikimedia:93046979) could NOT be applied: it required
-  `mediaType: "document"` but `fetch_history_media.mjs`'s own fetch/classification logic
-  stamps this Wikimedia PDF-backed record as `mediaType: "image"` (from its preview thumbnail),
-  and `candidates.json` is an immutable per-batch artifact that cannot be hand-corrected
-  without invalidating the batch hash. Converted this allocation to `designed-takeover`
-  (single rung, `outro_shot001_designed`) matching the other 46/47 historical allocations,
-  with an honest `designNote` documenting the real reason (tooling defect, not absence of
-  evidence) so a future session can revisit fixing the classifier if desired. This is a
-  legitimate scoped plan revision, not a silent patch — see `build/media_plan.json`.
-- S15 (`history:apply`) is BLOCKED on a genuine external rate limit: Unsplash's
-  download-tracking endpoint (`api.unsplash.com/photos/:id/download`) returned
-  `403 Forbidden: Rate Limit Exceeded` partway through this 147-item batch, which includes
-  35 Unsplash picks. This is not a code bug — it is Unsplash's real hourly quota. Nothing was
-  downloaded/changed by the failed run (atomic). **Next agent: refresh
-  `npm.cmd run media:preflight` (30-min stamp) and retry `npm.cmd run history:apply` once the
-  Unsplash quota window has reset (roughly top of the next hour from when the 403 was hit,
-  ~2026-07-19T11:40Z).** Do not swap away real, already-verified Unsplash picks to dodge the
-  rate limit — wait for it instead.
-- After S15 succeeds: run `media:census`, then storyboard revision cycles (S20, >=3 real
-  cycles), lock/compile, `build/gen.mjs`, slice+audit, snapshot smoke, then hand the user the
-  `run:episode` command. No further user input is required for this path per standing
-  autonomous-cascade approval.
+- `outro_shot001_historical` (the sole genuine historical-tier hit) could not be applied as a
+  document allocation due to a `fetch_history_media.mjs` classifier mistagging; converted to
+  `designed-takeover` instead. Full root-cause detail: `LESSONS.md` (2026-07-19 11:00 entry) —
+  not restated here to avoid duplicating the same incident in two files.
+- S15 (`history:apply`) hit a transient Unsplash rate limit (403) partway through this batch;
+  resolved after the quota window reset (confirmed by S18+ progress below completing normally) —
+  no code fix was needed, just a retry after the hourly reset.
 
 ## 2026-07-19 S18/S19 complete; S20 genuine architecture blocker found (Claude)
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-26T16:00:31.274Z",
+  "generatedAt": "2026-07-28T13:42:59.701Z",
   "episode": "EP001",
-  "executionMapSha256": "8427289babbe2a1428809908eab1420e3789d931ed958a2f58e9ec2241a2ee51",
+  "executionMapSha256": "aeb9060f7e97ee6bc2d45d3d06ef0032fcf599686b199a32cb1cc33a9b283d07",
   "planSha256": "a52243e258575ce28c74c654586103cedb8f00da18de9d625b241d140fcb0509",
   "stage": {
     "id": "S01",
@@ -10,7 +10,7 @@
     "status": "PASS",
     "actor": "user",
     "runId": "ff9143f4-f143-4ab1-b940-77b14e45742c",
-    "heartbeat": "2026-07-22T10:05:24.515Z",
+    "heartbeat": "2026-07-28T13:05:00.648Z",
     "exactCommand": "npm.cmd run preflight",
     "nextStageId": "S02"
   },
