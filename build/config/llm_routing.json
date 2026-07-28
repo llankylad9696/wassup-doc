@@ -21,7 +21,7 @@
     "owned-library-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
     "media-triage-metadata": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 4000, "mayAccept": false},
     "media-triage-visual": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
-    "media-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 2000, "mayAccept": false},
+    "media-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 4000, "mayAccept": false},
     "generated-image-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
     "image-prompt-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 1200, "mayAccept": false},
     "music-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
