@@ -36,12 +36,29 @@ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SELECTIONS = path.join(REVIEW_DIR, "selections.json");
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 
+const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
+
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = read(CANDIDATES);
+
+// shortlist.json is what author_stock_shortlist.mjs authored and --strips actually materialized --
+// candidates.json's own per-candidate reviewIndex field is a SEPARATE, earlier ordering that can
+// point at an id --strips never touched. Confirmed live (2026-07-28): falling back to reviewIndex
+// picked a never-materialized candidate for 76/193 items on the first real run of this tool,
+// erroring "no materialized review artifact" for every one. shortlist[name][0] is the id --strips
+// actually processed, so it is the only correct default pick when no prior selections.json entry
+// exists.
+let shortlistByName = {};
+if (fs.existsSync(SHORTLIST)) {
+  try { const doc = read(SHORTLIST); if (doc.batchHash === sheet.batchHash) shortlistByName = doc.items || {}; } catch { /* fall back to reviewIndex if unreadable/stale */ }
+}
 
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
+
+const EXT_MIME = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
+const mimeFromExt = (file) => EXT_MIME[path.extname(file).toLowerCase()] || null;
 
 // Resolve which candidate is under review for one named item, and build its prompt+media payload.
 // Returns {error} for a condition that should skip rather than hard-fail the whole --all batch;
@@ -52,31 +69,46 @@ function resolveReviewable(name) {
   if (record.outcome !== "selected") return { error: `candidate "${name}" outcome is "${record.outcome}", not "selected" -- this tool only reviews an already-picked rung, it does not choose one` };
 
   const existingPick = selectionDoc.items?.[name]?.pick;
+  const shortlistIds = shortlistByName[name];
   const candidate = existingPick
     ? record.candidates?.find((c) => c.id === existingPick)
-    : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99))[0];
+    : (Array.isArray(shortlistIds) && shortlistIds.length
+        ? record.candidates?.find((c) => c.id === shortlistIds[0])
+        : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99))[0]);
   if (!candidate) return { error: `no reviewable candidate found for "${name}"` };
 
-  const artifactPath = candidate.mediaType === "video" ? candidate.localStrip
-    : candidate.mediaType === "audio" ? candidate.localWaveform
-    : candidate.localPreview;
-  if (!artifactPath || !fs.existsSync(path.resolve(ROOT, artifactPath))) {
-    return { error: `"${name}" candidate ${candidate.id}: no materialized review artifact at ${artifactPath || "(none)"} -- run history:strips first` };
+  // localStrip/localWaveform/localPreview are ALWAYS review-artifact IMAGES (a filmstrip contact
+  // sheet .jpg for video, a waveform .png for audio, a thumbnail .jpg otherwise) -- never the raw
+  // media itself, regardless of candidate.mediaType. Declaring "video/mp4" or "audio/mpeg" while
+  // sending those image bytes is what caused Gemini's server-side 500s (it isn't a client-side
+  // validation failure, so it surfaces as an opaque "Internal error"). localReviewMedia (2026-07-28
+  // fix) is the actual downloaded video/audio file fetch_history_media.mjs already keeps on disk --
+  // prefer it when present and within the inline size cap (the plan's native-video win: 528 tokens
+  // for a 2.7MB clip, strictly better evidence than a static contact sheet), falling back to the
+  // strip/waveform image otherwise so review coverage never depends on file size.
+  const isVideo = candidate.mediaType === "video";
+  const isAudio = candidate.mediaType === "audio";
+  let resolvedArtifact = null, mimeType = null;
+  const realMediaPath = candidate.localReviewMedia && path.resolve(ROOT, candidate.localReviewMedia);
+  if ((isVideo || isAudio) && realMediaPath && fs.existsSync(realMediaPath) && fs.statSync(realMediaPath).size <= GEMINI_MAX_INLINE_MEDIA_BYTES) {
+    resolvedArtifact = realMediaPath;
+    mimeType = mimeFromExt(realMediaPath) || (isVideo ? "video/mp4" : "audio/mpeg");
+  } else {
+    const artifactPath = isVideo ? candidate.localStrip : isAudio ? candidate.localWaveform : candidate.localPreview;
+    if (artifactPath && fs.existsSync(path.resolve(ROOT, artifactPath))) {
+      resolvedArtifact = path.resolve(ROOT, artifactPath);
+      mimeType = mimeFromExt(resolvedArtifact) || "image/jpeg";
+    }
   }
-  const resolvedArtifact = path.resolve(ROOT, artifactPath);
+  if (!resolvedArtifact) {
+    return { error: `"${name}" candidate ${candidate.id}: no materialized review artifact found -- run history:strips first` };
+  }
   const artifactBytes = fs.statSync(resolvedArtifact).size;
-  // Gemini's own request-size ceiling makes large video strips impractical inline; the plan's
-  // native-video win (528 tokens / 2.7MB) holds for small strips, but fail loud on an oversized one
-  // rather than silently truncating or sending garbage.
   if (artifactBytes > GEMINI_MAX_INLINE_MEDIA_BYTES) {
     return { error: `"${name}" artifact is ${(artifactBytes / 1e6).toFixed(1)}MB, over the ${GEMINI_MAX_INLINE_MEDIA_BYTES / 1e6}MB inline limit -- use a shorter strip` };
   }
-  const mimeMap = { image: "image/jpeg", video: "video/mp4", audio: "audio/mpeg" };
-  const mimeType = mimeMap[candidate.mediaType] || "application/octet-stream";
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
-  const isVideo = candidate.mediaType === "video";
-  const isAudio = candidate.mediaType === "audio";
 
   const prompt = `You are an independent media critic reviewing ONE candidate asset for a documentary beat.
 Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}
