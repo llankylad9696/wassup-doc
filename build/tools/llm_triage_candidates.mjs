@@ -62,12 +62,43 @@ const fetchPreviewBase64 = async (row) => {
   return buffer.toString("base64");
 };
 
+// CONCURRENCY (2026-07-28): items are independent of each other -- one item's metadata+visual
+// calls don't depend on any other item's result. Before this, the outer loop was a plain
+// sequential `for` over all 193 items despite the project having 7 Gemini keys x 5 models (35
+// usable combos, each with its own RPM/RPD budget) sitting idle. Confirmed live: a fully serial
+// pass at ~15-25s/visual-call was on pace for ~3 hours; running items concurrently spends the
+// already-approved multi-key/model capacity instead of leaving it unused. 8 is a deliberately
+// modest pool size -- high enough to cut wall-clock by roughly that factor, low enough that a
+// burst of simultaneous calls doesn't itself trip a model's RPM ceiling before key/model rotation
+// has a chance to spread the load (llm_client.mjs's sticky-exhaustion tracking is a shared module-
+// level Set, so it stays correct across concurrent callers).
+const CONCURRENCY = 8;
+async function runWithConcurrency(items, worker, limit) {
+  let cursor = 0;
+  const results = new Array(items.length);
+  async function lane() {
+    while (cursor < items.length) {
+      const i = cursor++;
+      results[i] = await worker(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
 const run = async () => {
   const out = { batchHash: sheet.batchHash, at: new Date().toISOString(), items: {} };
-  for (const [name, record] of Object.entries(sheet.items || {})) {
-    if (ONLY_NAME && name !== ONLY_NAME) continue;
+  // INCREMENTAL FLUSH (2026-07-28): fs.writeFileSync used to happen only once, after the entire
+  // loop finished -- confirmed live that killing the process mid-run (e.g. to apply a fix) loses
+  // every item's work, even ones that completed minutes earlier, because nothing had been written
+  // to disk yet. Flush after every completed item instead; a kill now loses at most the handful of
+  // items mid-flight in the concurrency pool, not the whole run.
+  const flush = () => fs.writeFileSync(OUT, `${JSON.stringify({ ...out, at: new Date().toISOString() }, null, 2)}\n`);
+
+  const entries = Object.entries(sheet.items || {}).filter(([name]) => !ONLY_NAME || name === ONLY_NAME);
+  await runWithConcurrency(entries, async ([name, record]) => {
     const rows = (Array.isArray(record.candidates) ? record.candidates : []).filter((r) => r.mediaType === "image" && r.id);
-    if (!rows.length) continue;
+    if (!rows.length) return;
 
     const metaResult = await runLlmTask(ROOT, "media-triage-metadata", {
       userText: metadataPrompt(name, record, rows), jsonMode: true, episode: EP || record.episode || "",
@@ -122,8 +153,9 @@ const run = async () => {
       authoredByMetadata: metaResult.authoredBy,
     };
     console.log(`  ${name}: ${rows.length} -> ${survivors.length} metadata survivors -> ${visual.filter((v) => v.onTopic).length} visually on-topic`);
-  }
-  fs.writeFileSync(OUT, `${JSON.stringify(out, null, 2)}\n`);
+    flush();
+  }, CONCURRENCY);
+  flush();
   console.log(`llm_triage_candidates: wrote ${path.relative(ROOT, OUT)}. This is a narrowing, not a selection -- run author_stock_shortlist.mjs and the normal review path next.`);
 };
 
