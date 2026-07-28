@@ -13,7 +13,8 @@ import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons} from "./lib/sourcing_policy.mjs";
+import {loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 
@@ -120,7 +121,7 @@ const env = loadEnv(ROOT);
 // self-identify; reuse the already-configured DOCUMENTARY_USER_AGENT for every provider call,
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
-if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==2||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
+if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 const hashJson = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const SEARCH_CONCURRENCY = 6;
 async function runBounded(jobs, worker) {
@@ -200,7 +201,12 @@ fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
 const configured = provider => provider.keys.every(key => credential(env, key));
-const intersects = (a, b) => a.some(value => b.includes(value));
+// Providers preflight already confirmed down-and-non-essential THIS run (see
+// lib/provider_essentiality.mjs) are excluded here too, so --candidates doesn't spend real
+// network timeouts retrying a provider preflight already proved unreachable moments ago. This is
+// purely an efficiency skip -- the per-item candidate-floor check below remains the actual
+// correctness gate regardless of what this set contains.
+const degradedProviderIds = loadDegradedProviderIds(ROOT);
 
 function balancedCandidates(entries, cap) {
   const groups = new Map();
@@ -230,15 +236,7 @@ function balancedCandidates(entries, cap) {
 }
 
 function relevantProviders(item) {
-  const capabilities = [...new Set([item.mediaType, ...(item.capabilities || [])])];
-  const preferred = item.preferredProviders || [];
-  return registry.providers
-    .filter(provider => provider.enabled && provider.tier === item.tier && intersects(provider.capabilities || [], capabilities))
-    .sort((a,b) => {
-      const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
-      if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
-      return (a.priority || 50) - (b.priority || 50);
-    });
+  return sharedRelevantProviders(item, registry).filter(provider => !degradedProviderIds.has(provider.id));
 }
 
 async function buildCandidates() {
@@ -349,7 +347,7 @@ async function buildCandidates() {
     // comparative two-provider result impossible to select, even though validateSelection
     // correctly requires every available alternative to be rejected. Other media classes retain
     // the broader four-candidate floor.
-    const minimumComparisons=item.tier==="logo-api"?2:4;
+    const minimumComparisons=sharedMinimumComparisons(item);
     if (outcome === "selected" && record.candidates.length < minimumComparisons) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least ${minimumComparisons} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
     record.__sourcingKey = sourcingKeyOf(item);
     sheet.items[item.name] = record;

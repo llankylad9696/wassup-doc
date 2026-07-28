@@ -29,6 +29,34 @@ function meaningfulTerms(value) {
   return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !QUERY_STOPWORDS.has(term)))];
 }
 
+// Extracted from fetch_history_media.mjs (2026-07-28): preflight_media_sources.mjs's new
+// essentiality check (lib/provider_essentiality.mjs) needs to know EXACTLY which providers a plan
+// item would query, using the identical matching rule fetch_history_media.mjs uses to actually
+// query them -- two independent copies of "which providers does this item use" drifting apart
+// would silently make the essentiality check wrong (CLAUDE.md's most-repeated failure mode).
+export const intersects = (a, b) => a.some(value => b.includes(value));
+
+export function relevantProviders(item, registry) {
+  const capabilities = [...new Set([item.mediaType, ...(item.capabilities || [])])];
+  const preferred = item.preferredProviders || [];
+  return registry.providers
+    .filter(provider => provider.enabled && provider.tier === item.tier && intersects(provider.capabilities || [], capabilities))
+    .sort((a, b) => {
+      const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
+      if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      return (a.priority || 50) - (b.priority || 50);
+    });
+}
+
+// Exact-domain logo routes normally yield one current identity from each of the two configured
+// brand providers -- a 4-candidate floor made a fully exhausted, genuinely comparative 2-provider
+// result impossible to select. Every other media class keeps the broader floor. Shared so
+// provider_essentiality.mjs's "does this item already have enough candidates without provider X"
+// check uses the exact same threshold fetch_history_media.mjs enforces at selection time.
+export function minimumComparisons(item = {}) {
+  return item.tier === "logo-api" ? 2 : 4;
+}
+
 export function requiredSearchRoles(item = {}) {
   return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
 }

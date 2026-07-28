@@ -6,11 +6,15 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
+import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");
 const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
 const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
 const DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
+const PLAN=path.join(ROOT,"build","media_plan.json");
+const PRIOR_CANDIDATES=path.join(ROOT,"assets","history","_review","candidates.json");
+const readJsonSafe=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return null;}};
 verifyGateIntegrity("preflight_media_sources.mjs");
 autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
 
@@ -21,36 +25,49 @@ const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
 const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
+const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const shaOfJson=value=>value===null?null:crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+// DYNAMIC ESSENTIALITY (2026-07-28, see lib/provider_essentiality.mjs header for the full rationale):
+// a required provider only has to live-probe PASS if it is actually load-bearing for the current
+// plan's remaining coverage -- computed fresh every run from the plan + any already-fetched
+// candidates, never a static per-provider flag. plan/priorCandidates are both optional; their
+// absence is exactly the fail-closed bootstrap case the essentiality function handles itself.
+const plan=readJsonSafe(PLAN);
+const priorCandidates=readJsonSafe(PRIOR_CANDIDATES);
+const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates});
+const planSha256=shaOfJson(plan), priorCandidatesSha256=shaOfJson(priorCandidates);
 if(!keysOnly){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
   // all required providers LIVE on every single invocation, even seconds after a clean PASS --
   // the "biggest win" flagged in the P5 audit. Honor the existing 4h TTL: if a stamp already
-  // covers the exact current registry/contracts/docs-audit content, the exact current set of
-  // required-enabled providers, and every one of them passed, reuse it instead of re-probing.
-  // The validity predicate deliberately mirrors fetch_history_media.mjs's own consumer-side check
-  // exactly, so a stamp this tool considers reusable is provably the same one that check accepts.
+  // covers the exact current registry/contracts/docs-audit content, the exact current essential-
+  // provider set (plan/candidates unchanged too, since those drive essentiality), and every
+  // essential provider passed, reuse it instead of re-probing. The validity predicate deliberately
+  // mirrors fetch_history_media.mjs's own consumer-side check exactly, so a stamp this tool
+  // considers reusable is provably the same one that check accepts.
   let reuse=false, existing=null;
   try{
     if(fs.existsSync(STAMP)){
       existing=JSON.parse(fs.readFileSync(STAMP,"utf8"));
-      const enabledIdsNow=registry.providers.filter(p=>p.enabled===true&&p.required===true).map(p=>p.id).sort();
-      const stampedIds=(existing.providers||[]).map(p=>p.id).sort();
-      reuse = existing.schemaVersion===2 && existing.status==="PASS"
+      const essentialIdsNow=[...essentialIds].sort();
+      const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
+      reuse = existing.schemaVersion===3 && existing.status==="PASS"
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
+        && existing.planSha256===planSha256 && existing.priorCandidatesSha256===priorCandidatesSha256
         && Date.now()<Date.parse(existing.expiresAt)
-        && JSON.stringify(enabledIdsNow)===JSON.stringify(stampedIds)
-        && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass");
+        && JSON.stringify(essentialIdsNow)===JSON.stringify(stampedEssentialIds)
+        && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass")
+        && essentialIdsNow.every(id=>(existing.providers||[]).some(p=>p.id===id));
     }
   }catch{reuse=false;}
   if(reuse){
-    console.log(`MEDIA SOURCE PREFLIGHT: reusing valid stamp (expires ${existing.expiresAt}) -- registry/contracts/docs-audit unchanged and every required provider already passed live. Delete build/media_preflight_pass.json to force a fresh re-probe.`);
+    console.log(`MEDIA SOURCE PREFLIGHT: reusing valid stamp (expires ${existing.expiresAt}) -- registry/contracts/docs-audit/plan/candidates unchanged and every essential provider already passed live. Delete build/media_preflight_pass.json to force a fresh re-probe.`);
     process.exit(0);
   }
   fs.rmSync(STAMP,{force:true}); // no valid reusable stamp -- a failed/restarted/expired run may never leave a stale PASS
 }
 const env={...loadEnv(ROOT),...process.env};
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
-const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const present=name=>credential(env,name).length>0;
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const j=(url,options)=>requestJson(url,options,15000);
@@ -102,13 +119,24 @@ const probeOne=async(provider)=>{
   return {provider,missing,probe};
 };
 const probed=await Promise.all(enabled.map(probeOne));
-const results=[];let failures=0;
+const results=[];const degraded=[];let failures=0;
 for(const {provider,missing,probe} of probed){
-  if(!probe.ok)failures++;
-  results.push({id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,route:provider.route,status:probe.ok?"pass":"fail"});
-  console.log(`${probe.ok?"PASS":"FAIL"} ${provider.name.padEnd(30)} ${probe.ok?`shape=${probe.shape}`:probe.error}`);
+  const isEssential=essentialIds.has(provider.id);
+  if(!probe.ok&&isEssential)failures++;
+  const entry={id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,route:provider.route,status:probe.ok?"pass":"fail"};
+  if(probe.ok){
+    results.push(entry);
+    console.log(`PASS ${provider.name.padEnd(30)} shape=${probe.shape}`);
+  }else if(isEssential){
+    results.push(entry);
+    const blockedItems=(blockedBy.get(provider.id)||[]).slice(0,5);
+    console.log(`FAIL ${provider.name.padEnd(30)} ${probe.error} -- ESSENTIAL: blocks ${(blockedBy.get(provider.id)||[]).length} item(s) with no other coverage (e.g. ${blockedItems.join(", ")})`);
+  }else{
+    degraded.push({...entry,essential:false});
+    console.log(`DEGRADED ${provider.name.padEnd(27)} ${probe.error} -- not currently essential (other providers cover every plan item that would use it); excluded from this run, continuing`);
+  }
 }
-if(failures){console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures}/${enabled.length} required provider routes failed live authentication/shape validation. No stale pass stamp remains.`);process.exitCode=1;}
+if(failures){console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures} essential provider route(s) failed live authentication/shape validation with no other coverage for the item(s) that need them. No stale pass stamp remains.`);process.exitCode=1;}
 else if(keysOnly)console.log(`\nMEDIA SOURCE KEY DIAGNOSTIC PASS: ${enabled.length}/${enabled.length} configured. This did not create a production stamp.`);
 else{
   // 2026-07-20: TTL was 30 minutes -- far shorter than a real media-sourcing session (preflight
@@ -118,7 +146,7 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:2,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),providers:results};
+  const payload={schemaVersion:3,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded};
   const temp=`${STAMP}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
-  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${enabled.length}/${enabled.length} routes authenticated with expected response shapes. Stamp expires in 4 hours.`);
+  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${results.length}/${enabled.length} routes authenticated with expected response shapes${degraded.length?`, ${degraded.length} degraded-and-non-essential provider(s) excluded (see DEGRADED lines above)`:""}. Stamp expires in 4 hours.`);
 }
