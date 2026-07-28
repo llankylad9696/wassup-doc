@@ -5,7 +5,7 @@ import {readJson,writeJson,sha256File,timestamp} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";},planFile=path.resolve(ROOT,value("--plan")||"build/music_plan.json"),reviewDir=path.join(ROOT,"assets","audio","music","_review"),candidatesFile=path.join(reviewDir,"candidates.json"),selectionsFile=path.join(reviewDir,"selections.json"),out=path.join(reviewDir,"review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
-verifyGateIntegrity(ROOT);if(!runId)throw new Error("music review requires a machine-issued stage run");for(const file of [planFile,candidatesFile,selectionsFile])if(!fs.existsSync(file))throw new Error(`missing ${path.relative(ROOT,file)}`);
+verifyGateIntegrity("verify_music_review.mjs");if(!runId)throw new Error("music review requires a machine-issued stage run");for(const file of [planFile,candidatesFile,selectionsFile])if(!fs.existsSync(file))throw new Error(`missing ${path.relative(ROOT,file)}`);
 const plan=readJson(planFile),candidates=readJson(candidatesFile),selectionDoc=readJson(selectionsFile),selections=selectionDoc.selections||selectionDoc,errors=[];
 if(candidates.schemaVersion!==2||candidates.episode!==plan.episode||candidates.planSha256!==sha256File(planFile)||!candidates.producerRunId||candidates.producerRunId===runId)errors.push("candidate batch is stale or review is not separate from generation");
 const fields=["narrativeFit","emotionalArc","motifContinuity","transitionFit","narrationCompatibility","editability","quality"];

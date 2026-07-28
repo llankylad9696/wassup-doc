@@ -124,7 +124,10 @@ console.log("  odometer rolls, timeline ribbon, map pins, karaoke keyword (trans
 console.log("  photos, parallax cutouts, comparison bars/donuts, ticker. Registry (npx hyperframes add):");
 console.log("  news-ticker, lt-* lower thirds, motion-blur, vignette, shimmer-sweep, morph-text,");
 console.log("  texture-mask-text, data-chart, us-map*/world-map, flowchart, logo-outro, 15+ caption styles.");
-console.log("  Transitions library: C:\\Users\\munya\\Desktop\\Project Files\\compositions\\ (reskin, don't rebuild)");
+// P2e fix (2026-07-27): this used to hardcode an absolute machine-specific path outside this
+// repo, breaking on any other machine/user. TRANSITIONS_LIBRARY_PATH env var makes it configurable
+// per-environment; the hint degrades gracefully instead of asserting a path that may not exist.
+console.log(`  Transitions library: ${process.env.TRANSITIONS_LIBRARY_PATH || "(set TRANSITIONS_LIBRARY_PATH to surface this hint)"} (reskin, don't rebuild)`);
 
 H("HARD RULES CHECKPOINTS (full text: PRODUCTION_MASTER.md)");
 console.log("  §4 RETENTION/AVD #1: NO looping b-roll (audit-enforced) · hook ≤30s strictest (each visual");
@@ -145,3 +148,11 @@ for (const [file, label] of [["SUITE_LESSONS.md", "suite-wide"], ["LESSONS.md", 
 
 console.log("\n✔ Briefing complete. Storyboard may begin — cue plan must open with the episode-identity");
 console.log("  decision (§10a) and the hook sign-off (§4).");
+
+// P2f fix (2026-07-27): S07's EXECUTION_MAP evidence was "stdout-read-by-agent" -- unverifiable,
+// since nothing captures whether the agent actually ran (and read) this stage versus merely
+// claiming to have. A real stamp file gives S08+ something checkable.
+try {
+  fs.writeFileSync(path.join(ROOT, "build", "briefing_ack.json"),
+    `${JSON.stringify({ ranAt: new Date().toISOString() }, null, 2)}\n`);
+} catch {}

@@ -153,10 +153,13 @@ if (cmd === "step") {
   const level = flag("level", "info");
   appendSection(STATE, "Live log (machine-appended)", `- [${ts()}] ${level.toUpperCase()} [${AGENT}]: ${subject}`);
   if (rest.includes("--suite")) {
-    // suite-relevant lesson → canonical SUITE_LESSONS.md; `npm run sync` distributes it to
-    // every sibling. A lesson that could bite another channel NEVER stays only local (§0/§12).
-    let target = path.join(ROOT, "SUITE_LESSONS.md");
-    try { const { CANONICAL } = await import("./sync_suite.mjs"); target = path.join(CANONICAL, "SUITE_LESSONS.md"); } catch {}
+    // suite-relevant lesson → this repo's own SUITE_LESSONS.md; `npm run sync` distributes it to
+    // every sibling from here. A lesson that could bite another channel NEVER stays only local
+    // (§0/§12), but the WRITE itself must stay inside this repo -- P2d fix (2026-07-27): this
+    // used to import sync_suite.mjs's CANONICAL and write straight into the retired parent
+    // project outside ROOT (this repo split off to its own .git on 2026-07-22), which put
+    // evidence somewhere this repo's own git history and gate hashing could never see it.
+    const target = path.join(ROOT, "SUITE_LESSONS.md");
     ensure(target, `# SUITE_LESSONS — shared across ALL channels (synced from canonical TQP hyper)\n# Suite-relevant lessons: tooling, render environment, pipeline classes.\n\n## Errors\n\n## Fixes\n`);
     appendSection(target, level === "fix" ? "Fixes" : "Errors", `- [${ts()}] ${subject} (from ${path.basename(ROOT)})`);
   } else {

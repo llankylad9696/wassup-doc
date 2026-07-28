@@ -24,7 +24,14 @@ function mutate(fn){
   try{
     let log=[];if(fs.existsSync(file))log=JSON.parse(fs.readFileSync(file,"utf8"));let state=validateChain(log);
     if(state.legacy){const start=seal({tool:"__ledger_chain_start__",prefixSha256:digest(JSON.stringify(log)),startedAt:new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:0,prevHash:null,outputSummary:"Legacy ledger prefix sealed; all subsequent entries are hash chained."});log.push(start);state={legacy:false,start:log.length-1,lastHash:start.entryHash};}
-    log=fn(log,state)||log;validateChain(log);const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
+    const beforeLen=log.length;log=fn(log,state)||log;
+    // P2e fix (2026-07-27): re-running the full O(n) validateChain() here on every single
+    // invocation made one episode's worth of tool calls O(n^2) overall (log grows to hundreds of
+    // entries during a real run). fn() only ever appends -- verify just the newly appended tail
+    // entries link correctly to the already-validated prefix, instead of re-walking everything.
+    let previous=state.lastHash;
+    for(let i=beforeLen;i<log.length;i++){const entry=log[i];if(entry.prevHash!==previous||entry.entryHash!==digest(payload(entry)))throw new Error(`tool invocation ledger hash chain is invalid at entry ${i}`);previous=entry.entryHash;}
+    const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
   }finally{try{fs.closeSync(fd);}catch{}fs.rmSync(lock,{force:true});}
 }
 

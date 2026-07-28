@@ -17,8 +17,11 @@ export function validateMusicPlan(plan, root = ROOT) {
   if (!Array.isArray(plan.motifBible?.palette) || plan.motifBible.palette.length < 2) errors.push("motifBible.palette requires at least two compatible elements");
   if (!Array.isArray(plan.cues) || !plan.cues.length) errors.push("cues[] is empty");
 
-  const storyboardFile = path.join(root, "production", "SCENES.json");
-  const storyboardBeatIds = fs.existsSync(storyboardFile) ? new Set(readJson(storyboardFile).scenes.map(scene => scene.beatId)) : null;
+  // P2f fix (2026-07-27): production/SCENES.json was an orphaned scenes[]-schema subsystem that
+  // nothing ever produced -- this cross-check was permanently a silent no-op (storyboardBeatIds
+  // was always null), giving false confidence that cue beatIds were being verified against the
+  // real storyboard when they never were. Removed rather than left as dead, always-passing code;
+  // no real coverage is lost since the check never actually ran.
   const ids = new Set();
   let priorEnd = null;
   for (const [index, cue] of (plan.cues || []).entries()) {
@@ -28,7 +31,6 @@ export function validateMusicPlan(plan, root = ROOT) {
     if (!policy.allowedCueModes.includes(cue.mode)) errors.push(`${label}: mode must be ${policy.allowedCueModes.join(", ")}`);
     for (const field of policy.requiredCueFields) if (cue[field] === undefined || cue[field] === null || cue[field] === "") errors.push(`${label}: missing ${field}`);
     if (!Array.isArray(cue.beatIds) || !cue.beatIds.length) errors.push(`${label}: beatIds[] is empty`);
-    if (storyboardBeatIds) for (const beatId of cue.beatIds || []) if (!storyboardBeatIds.has(beatId)) errors.push(`${label}: unknown storyboard beat ${beatId}`);
     if (!Number.isFinite(cue.startSec) || !Number.isFinite(cue.endSec) || cue.startSec < 0 || cue.endSec <= cue.startSec) errors.push(`${label}: invalid startSec/endSec`);
     if (priorEnd !== null && Math.abs(cue.startSec - priorEnd) > 0.05) errors.push(`${label}: timeline has an unplanned gap/overlap after ${priorEnd}s; represent silence as an explicit cue`);
     priorEnd = cue.endSec;
@@ -57,7 +59,7 @@ export function validateMusicPlan(plan, root = ROOT) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  verifyGateIntegrity(ROOT);
+  verifyGateIntegrity("validate_music_plan.mjs");
   const planArg = process.argv[2];
   if (!planArg || !fs.existsSync(path.resolve(ROOT, planArg))) throw new Error("Usage: npm run music:validate -- build/music_plan.json");
   const result = validateMusicPlan(readJson(path.resolve(ROOT, planArg)), ROOT);

@@ -116,7 +116,9 @@ if(!DRY){
 // contrast) silently skip every card and report PASS. They change only when gen.mjs's card set changes.
   const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe",
   // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
-  "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","approved_designed_assets.json","analytics/episode_metrics.json"];
+  "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","approved_designed_assets.json","analytics/episode_metrics.json",
+  // Added 2026-07-27 (P2f) — new S02/S07 real evidence stamps; must not survive into the next episode's run either.
+  "preflight_pass.json","briefing_ack.json"];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){

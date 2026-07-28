@@ -61,7 +61,13 @@ export const STEPS = [
     desc: "AssemblyAI word-level transcript with engine attestation",
     check: () => {
       const e = ep(); if (!e) return "no EPISODE_ID resolvable";
-      const p = R(`videos/${e}/build/transcript/TH_Converted.json`);
+      // P2e fix (2026-07-27): transcribe_aai.mjs deliberately always writes audio.json (its own
+      // header: "regardless of the source audio file's own name... always emit audio.json") --
+      // this check was looking for TH_Converted.json, a file the producer never writes, which
+      // matched neither the real output nor EXECUTION_MAP.json S05's own declared evidence path
+      // (videos/EP###/build/transcript/audio.json). This check was dead: it either always failed
+      // or was never actually reached in a real run.
+      const p = R(`videos/${e}/build/transcript/audio.json`);
       if (!fs.existsSync(p)) return `missing ${p}`;
       // freshness (2026-07-13, same fix class as gen/slice/render): a transcript that predates
       // a re-recorded/replaced TH_Converted.mp3 is stale, not just "present". Existence alone

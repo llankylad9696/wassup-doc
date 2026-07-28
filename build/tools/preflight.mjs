@@ -239,4 +239,13 @@ let fail = 0;
 for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘"}  ${r.name}${r.detail ? "  — " + r.detail : ""}`); }
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");
+// P2f fix (2026-07-27): S02's EXECUTION_MAP evidence used to be build/stage_journal.json, a
+// generic file every stage mutates -- not a real S02-specific pass stamp. Write one so the stage
+// graph has genuine, checkable evidence this stage actually ran and actually passed.
+if (!fail) {
+  try {
+    fs.writeFileSync(path.join(ROOT, "build", "preflight_pass.json"),
+      `${JSON.stringify({ passedAt: new Date().toISOString(), checks: results.length }, null, 2)}\n`);
+  } catch {}
+}
 process.exit(fail ? 1 : 0);

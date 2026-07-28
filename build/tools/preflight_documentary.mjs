@@ -7,7 +7,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {validateArchitecture} from "./validate_architecture.mjs";
 
 const ROOT=process.cwd(),providersOnly=process.argv.includes("--providers-only"),diagnostic=process.argv.includes("--diagnostic");
-if(!diagnostic)verifyGateIntegrity(ROOT);
+if(!diagnostic)verifyGateIntegrity("preflight_documentary.mjs");
 const architecture=validateArchitecture(ROOT);
 if(diagnostic){console.error(`DIAGNOSTIC ONLY: architecture=${architecture.files}; connectivity and gate integrity were deliberately not proven. This mode can never authorize production.`);process.exitCode=2;}
 else{

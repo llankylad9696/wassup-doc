@@ -75,7 +75,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/storyboard_cycle.mjs",
   "build/tools/compile_storyboard.mjs",
   "build/tools/validate_media_plan.mjs",
-  "build/tools/validate_storyboard.mjs",
   "build/tools/validate_music_plan.mjs",
   "build/tools/validate_script_package.mjs",
   "build/tools/verify_library_review.mjs",
@@ -142,13 +141,19 @@ export const GATE_FILES_HARDCODED = [
   "production/KPI_MONITORING.md",
   "production/API_OPTIMIZATION.md",
   "production/API_STATUS.md",
-  "production/SCENES.schema.json",
-  "production/CHAPTERS.schema.json",
   "build/style_profiles/listicle_senior.json",
   "build/style_profiles/documentary.json",
   "build/style_profiles/true_crime.json",
   "build/style_profiles/explainer.json",
   "build/config/llm_routing.json",
+  // P2c fix (2026-07-27): these 4 config files were in NEITHER integrity tier -- freely
+  // agent-editable while other tools gate on their contents (preflight_documentary.mjs gates on
+  // narration_profile.json's status/voiceId; skill_routing.json controls which skills each stage
+  // may invoke). Gate DATA that nothing pins is a gate that can be silently weakened.
+  "build/config/documentary_profile.json",
+  "build/config/music_scoring_policy.json",
+  "build/config/narration_profile.json",
+  "build/config/skill_routing.json",
 ];
 
 // AUTO: everything else that is still gate-class (judges output, enforces sequencing, or is

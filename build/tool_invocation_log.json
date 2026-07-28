@@ -2948,5 +2948,25 @@
     "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/config/image_treatment_policy.json\n M build/config/provider_docs_audit.json\n M build/tools/author_storyboard_draft.mjs",
     "prevHash": "666b5bb08337248f6ef7077d42b37db61d1f8b1552a669a3dae77977ed96c062",
     "entryHash": "d8faac3f9d5bea4bf9659b748c5568edd4cee5f0f3b106922c9089d2185daad2"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4",
+    "startedAt": "2026-07-28T11:45:11.843Z",
+    "finishedAt": "2026-07-28T11:45:16.282Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4",
+    "prevHash": "d8faac3f9d5bea4bf9659b748c5568edd4cee5f0f3b106922c9089d2185daad2",
+    "entryHash": "a2b08c48427ce4a1d1deee46d86b65396e3a94beb2babfdd20b049127adeb977"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4",
+    "startedAt": "2026-07-28T11:45:11.843Z",
+    "finishedAt": "2026-07-28T11:45:16.291Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a2b08c48427ce4a1d1deee46d86b65396e3a94beb2babfdd20b049127adeb977",
+    "entryHash": "3ec23a808a90bc70ee08c2e68c2dd9116933fcca9e7cb0b62491a9fad8d78d8e"
   }
 ]

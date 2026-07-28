@@ -31,7 +31,7 @@ Start only from a `ready` census.
 2. A separate critic run reviews every scene using `REVIEW_INPUT.example.json`, then runs `npm run storyboard:cycle -- --submit-review <file>`.
 3. Revise the actual scene graph, resolve every finding ID, and submit again.
 4. Repeat until at least three distinct scene-graph hashes and three bound reviews exist. The final review must be a clean PASS with every scene covered exactly once and zero findings.
-5. Run `npm run storyboard:cycle -- --lock`. This compiles `production/SCENES.json`, writes an immutable hash chain, and runs the full storyboard validator. A failed validation rolls the lock and compiled file back.
+5. Run `npm run storyboard:cycle -- --lock`. This validates and locks `build/storyboard/final.json` (the real beats[] artifact — the legacy `production/SCENES.json` scenes[] subsystem was deleted 2026-07-27, see PIPELINE_STATE.md P2f), writes an immutable hash chain, and runs `npm run storyboard -- lock` + `storyboard:compile`. A failed validation rolls the lock and compiled file back.
 
 Changing only summaries, timestamps, author IDs, or review prose does not count as a revision. The scene graph itself must change.
 

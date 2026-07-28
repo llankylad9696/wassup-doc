@@ -2,84 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-07-28T11:44:03.998Z",
+  "updatedAt": "2026-07-28T11:45:16.316Z",
   "lastCompleted": {
-    "runId": "d73435cb-3cda-4a79-8aad-c1b030977ca1",
+    "runId": "dfc556a1-00a1-4244-9815-2546f181b060",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP001",
-    "pid": 21464,
+    "pid": 18520,
     "parentRunId": null,
-    "startedAt": "2026-07-26T23:49:15.894Z",
-    "updatedAt": "2026-07-26T23:49:21.980Z",
+    "startedAt": "2026-07-28T11:45:11.795Z",
+    "updatedAt": "2026-07-28T11:45:16.316Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "Corrected Gemini rate-limit doc entry with verified account-dashboard figures: gemini-3.6-flash free tier is RPD 20/RPM 5/TPM 250K, a genuine daily cap not a per-minute burst"
+      "Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4"
     ],
     "details": {
-      "internalTokenHash": "632dee82ab1204e8be74037474ce5d9987e88d3f84d946d9329019a94b81490c",
+      "internalTokenHash": "594cf4194b5eacc0b7c18facc011fbb72ab4ee7ca446bd721875ff883f92c7ef",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-07-26T23:49:21.980Z"
+    "completedAt": "2026-07-28T11:45:16.316Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:43:22.395Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
-      "stage": "history-candidates",
-      "status": "running",
-      "agent": "codex",
-      "episode": "EP001",
-      "pid": 28828,
-      "parentRunId": null,
-      "startedAt": "2026-07-19T00:15:51.595Z",
-      "updatedAt": "2026-07-19T00:43:37.390Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "13fc6400172a59c149f00f1d12d1939ffc17a07c47aa072c0e53ad11b2c531f2",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "92ca7789-860f-48b8-8279-b9e865a1a311",
       "stage": "history-candidates",
@@ -12034,6 +11986,58 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "dfc556a1-00a1-4244-9815-2546f181b060",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 18520,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T11:45:11.795Z",
+      "updatedAt": "2026-07-28T11:45:11.796Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4"
+      ],
+      "details": {
+        "internalTokenHash": "594cf4194b5eacc0b7c18facc011fbb72ab4ee7ca446bd721875ff883f92c7ef",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "dfc556a1-00a1-4244-9815-2546f181b060",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 18520,
+      "parentRunId": null,
+      "startedAt": "2026-07-28T11:45:11.795Z",
+      "updatedAt": "2026-07-28T11:45:16.316Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Add provenance-frame modifier (image_treatment_policy.json + gen.mjs render + author_storyboard_draft.mjs auto-selection for collage-build beats) per Gemini deep-dive finding #4"
+      ],
+      "details": {
+        "internalTokenHash": "594cf4194b5eacc0b7c18facc011fbb72ab4ee7ca446bd721875ff883f92c7ef",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {

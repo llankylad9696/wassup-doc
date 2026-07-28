@@ -101,6 +101,36 @@ function sfxDur(file){
   }
   return _durCache.get(f);
 }
+// APPROVED-SFX GATE (2026-07-27, P2b fix): gen.mjs previously read assets/sfx/<name>.mp3 off the
+// filesystem with zero cross-check against the reviewed manifest -- "impact-bass-1" plays in
+// every rank-reveal despite never being planned, generated, or reviewed anywhere in the repo
+// (absent from build/sfx_generation_plan.json, assets/audio/sfx/generated_sfx_manifest.json, and
+// its review attestation). Fail closed: a cue name must be in the manifest's "approved" cues AND
+// independently confirmed present in the review attestation's reviewedCueNames -- matching this
+// repo's producer!=reviewer pattern rather than trusting the manifest's own status field alone.
+let _approvedSfxNames = null;
+function approvedSfxNames(){
+  if (_approvedSfxNames) return _approvedSfxNames;
+  const manifestPath = path.join(ROOT, "assets", "audio", "sfx", "generated_sfx_manifest.json");
+  const set = new Set();
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const attestation = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifest.reviewAttestation), "utf8"));
+    const reviewed = new Set(attestation.reviewedCueNames || []);
+    for (const cue of manifest.cues || []) {
+      if (cue.status === "approved" && reviewed.has(cue.name)) set.add(cue.name);
+    }
+  } catch (e) {
+    throw new Error(`gen: cannot load reviewed SFX manifest/attestation (${manifestPath}): ${e.message} -- refusing to play any SFX without verified provenance`);
+  }
+  _approvedSfxNames = set;
+  return set;
+}
+function assertSfxApproved(name){
+  if (!approvedSfxNames().has(name)) {
+    throw new Error(`gen: SFX cue "${name}" is not in the reviewed+attested manifest (assets/audio/sfx/generated_sfx_manifest.json) -- generate and review it via generate_sfx_ai33.mjs before it can be used in a render.`);
+  }
+}
 function mediaDur(relativeFile){
   const normalized = String(relativeFile || "").replaceAll("\\", "/");
   const f = path.resolve(ROOT, normalized);
@@ -1778,6 +1808,7 @@ export function buildChapter(ch){
   }
   accepted.sort((a,b)=>a.t-b.t);
   const sfxAudio = accepted.map((c,i)=>{
+    assertSfxApproved(c.name);
     const actual = sfxDur(c.name);
     if (actual == null) throw new Error(`gen: cannot probe mandatory assets/sfx/${c.name}.mp3`);
     // Keep the authored interval strictly inside the verified media duration so the
