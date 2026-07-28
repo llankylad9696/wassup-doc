@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
+import {recordCall, checkAvailability, earliestAvailableAt} from "./llm_rate_tracker.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -160,7 +161,7 @@ const exhaustedGeminiCombos = new Set();
 // the next model in build/config/llm_routing.json's geminiModelFallback[] (all live-probed for
 // real callability + vision response on 2026-07-28 -- the API's model catalog lists several dead
 // ones, e.g. gemini-2.5-flash 404s "no longer available to new users" despite being listed).
-async function callGemini({ env, models, userText, media, maxTokens }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits }) {
   const keys = geminiKeys(env);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const parts = [{ text: userText }];
@@ -172,22 +173,35 @@ async function callGemini({ env, models, userText, media, maxTokens }) {
   const fresh = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
   const combos = fresh.length ? fresh : allCombos; // every combo marked exhausted: try anyway, quota may have reset (new day)
 
+  // PREDICTED EXHAUSTION (2026-07-29): before spending a real request, check the persisted
+  // call-timestamp ledger against the real per-model RPM/RPD ceilings the user read off their AI
+  // Studio dashboard (llm_routing.json's geminiModelLimits). A combo predicted exhausted is
+  // skipped WITHOUT a network call -- but only when another combo is available to try instead; a
+  // combo that's the only option left still gets a real attempt (the local ledger can undercount
+  // if multiple processes ran concurrently, or the daily window rolled over since the last record).
+  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model]).available);
+  const attemptOrder = predictedAvailable.length ? predictedAvailable : combos;
+
   let json, lastError, modelUsed;
-  for (let n = 0; n < combos.length; n++) {
-    const { model, keyIndex } = combos[n];
+  for (let n = 0; n < attemptOrder.length; n++) {
+    const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
-    const isLastCombo = n === combos.length - 1;
+    const isLastCombo = n === attemptOrder.length - 1;
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": keys[keyIndex], "content-type": "application/json" },
         body: JSON.stringify(body),
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
+      // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
+      // Tokens are known only on success (a failed request never returned usageMetadata).
+      recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
       lastError = null;
       modelUsed = model;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
+      recordCall(root, model, keyIndex, 0);
       lastError = error;
       const rotatable = error.status === 429 || error.status === 403 || error.status === 503;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
@@ -195,7 +209,14 @@ async function callGemini({ env, models, userText, media, maxTokens }) {
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
-  if (lastError) throw lastError;
+  if (lastError) {
+    if (predictedAvailable.length === 0) {
+      const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+      lastError.retryAfterMs = retryAfterMs;
+      lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
+    }
+    throw lastError;
+  }
   if (json.error) throw new Error(`llm_client: Gemini ${json.error.code || ""} ${json.error.message || "request failed"}`);
   const candidate = json.candidates?.[0];
   const text = (candidate?.content?.parts || []).map(p => p.text || "").join("").trim();
@@ -289,12 +310,15 @@ export async function runLlmTask(root, taskName, input = {}) {
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
       const models = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
       result = await callGemini({
-        env, models,
+        root, env, models,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
+        geminiModelLimits: routing.geminiModelLimits,
       });
     }
   } catch (error) {
-    return { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, text: "", usage: {}, costUsd: 0 };
+    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, text: "", usage: {}, costUsd: 0 };
+    if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
+    return out;
   }
 
   const modelUsed = result.modelUsed || spec.model;

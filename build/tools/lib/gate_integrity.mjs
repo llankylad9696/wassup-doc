@@ -201,6 +201,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/credentials_status.mjs",
   "build/tools/lib/ai33_client.mjs",
   "build/tools/lib/llm_client.mjs",
+  "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/llm_review_media.mjs",
   "build/tools/llm_review_frames.mjs",
   "build/tools/llm_review_audio.mjs",
