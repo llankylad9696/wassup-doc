@@ -38,7 +38,14 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   }
   weighted = activeWeight ? weighted / activeWeight : 0;
   if ((score?.semantic ?? 0) < 8) errors.push("scorecard.semantic must be at least 8/10");
-  if (candidate.mediaType === "video" && (score?.action ?? 0) < 8) errors.push("scorecard.action must be at least 8/10 for video");
+  // action was previously a hard >=8/10 FLOOR on every video candidate, independent of whether the
+  // beat's mustShow ever asked for real action footage (2026-07-29, user-directed removal): most
+  // Grocery Verdict video beats are treated category b-roll or push/blur/parallax stills-as-video,
+  // matching documented competitor grammar (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md)
+  // -- they were never meant to show real human/production action, so a universal action floor was
+  // structurally unpassable for them regardless of candidate quality. action stays a scored,
+  // WEIGHTED dimension (20% of the composite) so a genuinely action-heavy pick still scores higher
+  // than a static one, it's just no longer an absolute pass/fail gate on its own.
   if (weighted < 75) errors.push(`weighted score ${weighted.toFixed(1)} is below 75/100`);
   if (String(selection.reason || "").trim().length < 30) errors.push("reason must substantively explain why this candidate fits the beat");
   if (String(selection.verifiedContent || "").trim().length < 20) errors.push("verifiedContent must describe what is actually visible/audible");

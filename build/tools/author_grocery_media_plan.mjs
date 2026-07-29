@@ -230,8 +230,20 @@ for (const [globalIndex, shot] of shots.entries()) {
       : `The ${tier} route is not the correct evidence class for this ${cls.productionClass} shot; the planned ${cls.tier} route is materially better matched and earlier applicable routes are recorded explicitly.`;
   }
   const cue = wordsFor(shot.start, shot.end);
+  // 2026-07-29 (user-directed): the video branch used to hard-require "a clearly visible human or
+  // production action" as a literal mustShow item on EVERY video beat. CLAUDE.md's 2026-07-19
+  // media-sourcing note already documented that phrase as per-topic TEMPLATE BOILERPLATE, "not a
+  // literal per-shot requirement" -- but nothing downstream ever honored that: llm_review_media.mjs
+  // hands mustShow to Gemini as a literal per-item checklist, and lib/review.mjs hard-fails any
+  // candidate that doesn't evidence every mustShow item. The result was structural, not a sourcing
+  // gap: competitors run treated stills and category b-roll for the large majority of coverage
+  // (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md), so a literal action requirement on
+  // every video beat was failing genuinely good, on-topic candidates regardless of how wide the
+  // candidate pool was. Video mustShow is now category-level, matching how image mustShow was
+  // already phrased -- truthful category context is enough; real action footage is reserved for
+  // the beats where it is genuinely available and worth the higher bar, not demanded universally.
   const mustShow = cls.mediaType === "video"
-    ? [shot.topic.context, "a clearly visible human or production action", "bread or packaged bakery context"]
+    ? [shot.topic.context, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
     : cls.mediaType === "brand-logo"
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
       : cls.mediaType === "document"
