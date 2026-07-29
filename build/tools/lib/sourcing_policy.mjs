@@ -29,6 +29,34 @@ function meaningfulTerms(value) {
   return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !QUERY_STOPWORDS.has(term)))];
 }
 
+// Provider search terms that don't carry visual meaning -- these survive QUERY_STOPWORDS (each is
+// >=4 chars and not a workflow/placeholder token) but add nothing a stock search engine can match
+// on. Kept separate from QUERY_STOPWORDS because that set also gates query-quality VALIDATION
+// (validateSearchPasses below); conflating the two would let a query pass validation with fewer
+// real terms than intended.
+const QUERY_FILLER = new Set([
+  "and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing",
+  "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful",
+  "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category",
+]);
+
+// Condense a long narrative/descriptive phrase (authored for narration or mustShow context, e.g.
+// "American shopper comparing bread packages and ingredient labels in a grocery aisle") into a
+// short, real keyword-style query a stock/archival search engine can actually match on. FIX
+// (2026-07-29, user-directed): every provider query in this project was interpolating these
+// narrative phrases VERBATIM -- a 10-12 word compound sentence -- into literal keyword-search APIs
+// (Pexels/Pixabay/Unsplash/Wikimedia/etc are not semantic search; they token-match a handful of
+// words). Confirmed live: this was the single largest cause of the pipeline's near-total
+// media-review failure rate, more fundamental than candidate breadth or scoring floors -- a human
+// editor searching stock libraries types "woman reading bread label grocery", not a full scene
+// description. Order-preserving (keeps the most contextually load-bearing words first, since they
+// appeared first in the authored phrase) and capped short, matching how real stock queries read.
+export function shortQuery(text, maxTerms = 5) {
+  const words = String(text || "").split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  const kept = words.filter(word => word.length >= 3 && !QUERY_FILLER.has(word.toLowerCase()));
+  return (kept.length ? kept : words).slice(0, maxTerms).join(" ");
+}
+
 // Extracted from fetch_history_media.mjs (2026-07-28): preflight_media_sources.mjs's new
 // essentiality check (lib/provider_essentiality.mjs) needs to know EXACTLY which providers a plan
 // item would query, using the identical matching rule fetch_history_media.mjs uses to actually

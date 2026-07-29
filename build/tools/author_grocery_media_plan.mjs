@@ -24,7 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { applicableTiersFor } from "./lib/sourcing_policy.mjs";
+import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -141,45 +141,55 @@ function shotClass(shot, globalIndex) {
   return { mediaType: "video", productionClass: "context-action", tier: "stock-api" };
 }
 
+// FIX (2026-07-29, user-directed): every query below used to interpolate topic.subject/context --
+// long narrative phrases authored for narration/mustShow, e.g. "American shopper comparing bread
+// packages and ingredient labels in a grocery aisle" -- VERBATIM into these provider search
+// queries. Confirmed live as the single largest cause of the near-total media-review failure rate:
+// Pexels/Pixabay/Unsplash/Wikimedia are literal keyword matchers, not semantic search, so a 10-12
+// word compound sentence returns near-random results. subj/ctx below are the same topic fields run
+// through shortQuery() first -- real keyword-shaped terms, matching how a human editor actually
+// searches a stock library.
 function searchTerms(shot, cls) {
   const { topic } = shot;
+  const subj = shortQuery(topic.subject), ctx = shortQuery(topic.context);
   if (cls.mediaType === "video") {
     return {
-      literal: [`${topic.subject} grocery shelf video`, `${topic.context} close up video`],
-      action: [`shopper reading bread ingredient label close up`, `hands compare packaged bread in grocery aisle`],
-      context: [`industrial bakery bread packaging conveyor`, `${topic.context} cinematic b roll`]
+      literal: [`${subj} grocery shelf video`, `${ctx} close up video`],
+      action: [`shopper reading bread label close up`, `hands compare packaged bread grocery`],
+      context: [`industrial bakery bread packaging conveyor`, `${ctx} cinematic b roll`]
     };
   }
   if (cls.mediaType === "brand-logo") {
     return {
-      literal: [`${topic.subject} official brand logo`, `${topic.subject} official company mark`],
-      action: [`${topic.subject} brand identity transparent logo`, `${topic.subject} current logo asset`],
-      context: [`${topic.subject} corporate brand mark`, `${topic.subject} grocery brand identity`]
+      literal: [`${subj} brand logo`, `${subj} company mark`],
+      action: [`${subj} brand identity logo`, `${subj} logo asset`],
+      context: [`${subj} corporate brand mark`, `${subj} grocery brand identity`]
     };
   }
   if (cls.mediaType === "document") {
     return {
-      literal: [`${topic.subject} ingredient label source document`, `${topic.subject} product evidence document`],
-      action: [`bread additive calcium propionate source diagram`, `packaged bread ownership company source document`],
+      literal: [`${subj} ingredient label document`, `${subj} product evidence document`],
+      action: [`bread additive calcium propionate diagram`, `packaged bread ownership company document`],
       context: [`bread ingredients archival diagram`, `industrial bread supply chain document`]
     };
   }
   return {
-    literal: [`${topic.context} editorial still`, `${topic.subject} grocery category context`],
-    action: [`shopper reading bread package label still photo`, `${topic.context} consumer inspection photo`],
-    context: [`${topic.context} editorial photo`, `packaged bread aisle evidence close detail`]
+    literal: [`${ctx} editorial still`, `${subj} grocery category`],
+    action: [`shopper reading bread label photo`, `${ctx} consumer inspection photo`],
+    context: [`${ctx} editorial photo`, `packaged bread aisle evidence detail`]
   };
 }
 
 function documentaryPasses(shot) {
   const { topic } = shot;
+  const subj = shortQuery(topic.subject);
   return [
-    { pass: 1, role: "literal-subject", rationale: `Search the exact evidence subject for ${topic.subject} before any contextual substitution.`, queries: [`${topic.subject} ingredient source document`, `${topic.subject} package label evidence`] },
-    { pass: 2, role: "named-entity", rationale: "Use the named brand, parent company, or additive to retrieve attributable records rather than generic bread imagery.", queries: [`${topic.subject} company record`, `${topic.subject} manufacturer product record`] },
-    { pass: 3, role: "date-era", rationale: "Current packaging and claims require contemporary or clearly dated records so obsolete evidence is not presented as current.", queries: [`${topic.subject} 2025 product label`, `${topic.subject} current packaging record`] },
-    { pass: 4, role: "location", rationale: "The narration concerns products sold in the United States, so the evidence search names the relevant market.", queries: [`${topic.subject} United States grocery label`, `${topic.subject} American bread market`] },
-    { pass: 5, role: "primary-source-artifact", rationale: "Prefer a legible label, filing, company artifact, or scientific diagram that directly supports the spoken claim.", queries: [`${topic.subject} official ingredient label document`, `${topic.subject} corporate ownership filing`] },
-    { pass: 6, role: "archival-audiovisual", rationale: "Check attributable audiovisual and photographic records before using a generic contextual replacement.", queries: [`${topic.subject} archival product photograph`, `${topic.subject} historical advertising footage`] },
+    { pass: 1, role: "literal-subject", rationale: `Search the exact evidence subject for ${topic.subject} before any contextual substitution.`, queries: [`${subj} ingredient source document`, `${subj} package label evidence`] },
+    { pass: 2, role: "named-entity", rationale: "Use the named brand, parent company, or additive to retrieve attributable records rather than generic bread imagery.", queries: [`${subj} company record`, `${subj} manufacturer record`] },
+    { pass: 3, role: "date-era", rationale: "Current packaging and claims require contemporary or clearly dated records so obsolete evidence is not presented as current.", queries: [`${subj} 2025 product label`, `${subj} current packaging record`] },
+    { pass: 4, role: "location", rationale: "The narration concerns products sold in the United States, so the evidence search names the relevant market.", queries: [`${subj} United States label`, `${subj} American bread market`] },
+    { pass: 5, role: "primary-source-artifact", rationale: "Prefer a legible label, filing, company artifact, or scientific diagram that directly supports the spoken claim.", queries: [`${subj} ingredient label document`, `${subj} corporate ownership filing`] },
+    { pass: 6, role: "archival-audiovisual", rationale: "Check attributable audiovisual and photographic records before using a generic contextual replacement.", queries: [`${subj} archival product photograph`, `${subj} historical advertising footage`] },
     { pass: 7, role: "contextual-substitute", rationale: "Only after the evidence passes are exhausted, allow a truthful source artifact explaining the same ingredient or ownership mechanism.", queries: [`packaged bread additive source diagram`, `American bread company ownership document`] }
   ];
 }
