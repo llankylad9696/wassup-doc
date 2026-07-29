@@ -22,6 +22,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { scoreCandidate } from "./lib/review.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -60,38 +61,39 @@ selectionDoc.items = selectionDoc.items || {};
 const EXT_MIME = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 const mimeFromExt = (file) => EXT_MIME[path.extname(file).toLowerCase()] || null;
 
-// Resolve which candidate is under review for one named item, and build its prompt+media payload.
-// Returns {error} for a condition that should skip rather than hard-fail the whole --all batch;
-// a --name single-item call still hard-fails on the same conditions in run() below.
-function resolveReviewable(name) {
+const hasArtifact = (c) => {
+  if (!c) return false;
+  const p = c.mediaType === "video" ? c.localStrip : c.mediaType === "audio" ? c.localWaveform : c.localPreview;
+  return !!p && fs.existsSync(path.resolve(ROOT, p));
+};
+
+// Every genuinely reviewable candidate for a named item, in shortlist order. FIX (2026-07-29,
+// user-directed): this tool used to resolve to exactly ONE candidate (shortlist[0], or the prior
+// pick) and review only that one -- whatever score it got became the final "pick", and every OTHER
+// shortlisted candidate was marked rejected[] WITHOUT ever being opened or scored. Confirmed live:
+// beats kept picking flatly unrelated candidates (a legislative-trade-policy transcript for a
+// bread beat) while genuinely better alternates sat unreviewed at shortlist position 2-4. This is
+// why the pooled-sourcing fix and the mustShow/action floor fix (both landed earlier the same
+// session) never moved the failure rate -- neither touched the real bug, which is that the tool
+// was never actually comparative despite review.mjs's schema demanding real comparative rejected[]
+// evidence. Every materialized shortlisted candidate is now genuinely reviewed and scored; the
+// best-scoring one that clears review.mjs's floor wins, or the best-scoring one overall if none
+// does (an honest "nothing in the pool is good enough" is a real miss, not a bug to paper over).
+function reviewableCandidates(name) {
   const record = sheet.items?.[name];
   if (!record) return { error: `no candidate record for "${name}" in candidates.json` };
   if (record.outcome !== "selected") return { error: `candidate "${name}" outcome is "${record.outcome}", not "selected" -- this tool only reviews an already-picked rung, it does not choose one` };
-
-  // A shortlisted candidate can fail to materialize for reasons unrelated to relevance (a
-  // malformed provider URL, a transient download failure) -- confirmed live: a DPLA candidate
-  // with a relative isShownBy path was shortlist[0] and never got a strip, hard-blocking the
-  // whole item even though 4 other shortlisted alternates for the SAME item materialized fine.
-  // Fall through the shortlist in order to the first candidate that actually has a materialized
-  // artifact, instead of hard-failing on shortlist[0] specifically.
-  const hasArtifact = (c) => {
-    if (!c) return false;
-    const p = c.mediaType === "video" ? c.localStrip : c.mediaType === "audio" ? c.localWaveform : c.localPreview;
-    return !!p && fs.existsSync(path.resolve(ROOT, p));
-  };
-  const existingPick = selectionDoc.items?.[name]?.pick;
   const shortlistIds = shortlistByName[name];
-  let candidate;
-  if (existingPick) {
-    candidate = record.candidates?.find((c) => c.id === existingPick);
-  } else if (Array.isArray(shortlistIds) && shortlistIds.length) {
-    const byId = new Map((record.candidates || []).map((c) => [c.id, c]));
-    candidate = shortlistIds.map((id) => byId.get(id)).find(hasArtifact) || byId.get(shortlistIds[0]);
-  } else {
-    candidate = [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99))[0];
-  }
-  if (!candidate) return { error: `no reviewable candidate found for "${name}"` };
+  const byId = new Map((record.candidates || []).map((c) => [c.id, c]));
+  let candidates;
+  if (Array.isArray(shortlistIds) && shortlistIds.length) candidates = shortlistIds.map((id) => byId.get(id)).filter(hasArtifact);
+  else candidates = [...(record.candidates || [])].filter(hasArtifact).sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
+  if (!candidates.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
+  return { record, candidates };
+}
 
+// Build the prompt+media payload for reviewing ONE specific candidate against a beat's requirements.
+function buildReview(record, candidate) {
   // localStrip/localWaveform/localPreview are ALWAYS review-artifact IMAGES (a filmstrip contact
   // sheet .jpg for video, a waveform .png for audio, a thumbnail .jpg otherwise) -- never the raw
   // media itself, regardless of candidate.mediaType. Declaring "video/mp4" or "audio/mpeg" while
@@ -116,11 +118,11 @@ function resolveReviewable(name) {
     }
   }
   if (!resolvedArtifact) {
-    return { error: `"${name}" candidate ${candidate.id}: no materialized review artifact found -- run history:strips first` };
+    return { error: `candidate ${candidate.id}: no materialized review artifact found -- run history:strips first` };
   }
   const artifactBytes = fs.statSync(resolvedArtifact).size;
   if (artifactBytes > GEMINI_MAX_INLINE_MEDIA_BYTES) {
-    return { error: `"${name}" artifact is ${(artifactBytes / 1e6).toFixed(1)}MB, over the ${GEMINI_MAX_INLINE_MEDIA_BYTES / 1e6}MB inline limit -- use a shorter strip` };
+    return { error: `candidate ${candidate.id}: artifact is ${(artifactBytes / 1e6).toFixed(1)}MB, over the ${GEMINI_MAX_INLINE_MEDIA_BYTES / 1e6}MB inline limit -- use a shorter strip` };
   }
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
@@ -145,19 +147,20 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}
 }`;
 
-  return { record, candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
+  return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
 }
 
-async function reviewOne(name) {
-  const ctx = resolveReviewable(name);
-  if (ctx.error) { console.error(`llm_review_media: ${ctx.error}`); return { ok: false, name, error: ctx.error }; }
-  const { record, candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt } = ctx;
+// Review exactly ONE candidate and return its scored result -- never picks, just reports.
+async function reviewCandidate(name, record, candidate) {
+  const built = buildReview(record, candidate);
+  if (built.error) return { ok: false, candidate, error: built.error };
+  const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
   const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
   const result = await runLlmTask(ROOT, "media-review", { userText: prompt, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
-  if (result.fallback) { console.error(`llm_review_media: ${result.reason} -- falling back to Claude/manual review for "${name}"`); return { ok: false, name, fallback: result.reason }; }
+  if (result.fallback) return { ok: false, candidate, fallback: result.reason };
   let parsed;
   try { parsed = JSON.parse(result.text); }
-  catch (error) { console.error(`llm_review_media: "${name}" model did not return valid JSON: ${error.message}`); return { ok: false, name, error: error.message }; }
+  catch (error) { return { ok: false, candidate, error: `model did not return valid JSON: ${error.message}` }; }
 
   const selection = {
     pick: candidate.id,
@@ -168,10 +171,6 @@ async function reviewOne(name) {
     mustAvoidEvidence: parsed.mustAvoidEvidence,
     rightsVerdict: candidate.license,
     rightsEvidence: `${candidate.rawRights || candidate.license || "unknown"} recorded on the source candidate record (${candidate.provider}:${candidate.providerId})`,
-    rejected: [...(record.candidates || [])].filter((c) => c.id !== candidate.id).slice(0, 3).map((c) => ({
-      id: c.id, failedDimension: "semantic", note: `not the reviewed pick for ${name}; ${c.title || c.description || "no description"}`.slice(0, 200),
-    })),
-    // Provenance -- required by the anti-rubber-stamp control now enforced in every review gate.
     authoredBy: result.authoredBy,
   };
   if (isVideo) { selection.actionVisibleFrom = parsed.actionVisibleFrom; selection.actionVisibleUntil = parsed.actionVisibleUntil; selection.hasCameraMotion = parsed.hasCameraMotion; }
@@ -184,7 +183,41 @@ async function reviewOne(name) {
   // from the model.
   if (candidate.provider === "youtube") { selection.transformativeUseNote = parsed.transformativeUseNote; selection.faceCheckEvidence = candidate.faceCheckEvidence; }
 
-  return { ok: true, name, pickId: candidate.id, selection, costUsd: result.costUsd, cacheHit: result.cacheHit };
+  const { weighted, passesFloor } = scoreCandidate(parsed.scorecard, candidate.mediaType);
+  return { ok: true, candidate, selection, weighted, passesFloor, costUsd: result.costUsd, cacheHit: result.cacheHit };
+}
+
+// Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
+// clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
+// rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
+async function reviewItem(name) {
+  const resolved = reviewableCandidates(name);
+  if (resolved.error) return { ok: false, name, error: resolved.error };
+  const { record, candidates } = resolved;
+
+  const results = [];
+  let totalCostUsd = 0;
+  for (const candidate of candidates) {
+    const result = await reviewCandidate(name, record, candidate);
+    totalCostUsd += result.costUsd || 0;
+    results.push(result);
+  }
+  const scored = results.filter((r) => r.ok);
+  if (!scored.length) {
+    const first = results[0];
+    return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
+  }
+  const passing = scored.filter((r) => r.passesFloor);
+  const pool = passing.length ? passing : scored;
+  const winner = pool.reduce((best, r) => (r.weighted > best.weighted ? r : best), pool[0]);
+  const losers = scored.filter((r) => r !== winner);
+  winner.selection.rejected = losers.map((r) => {
+    const dims = Object.entries(r.selection.scorecard || {});
+    const failedDimension = dims.length ? dims.reduce((worst, [k, v]) => (v < worst[1] ? [k, v] : worst), dims[0])[0] : "semantic";
+    return { id: r.candidate.id, failedDimension, note: `weighted ${r.weighted.toFixed(1)}/100 vs winner ${winner.weighted.toFixed(1)}/100: ${(r.selection.reason || "").slice(0, 160)}` };
+  });
+
+  return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
 
 const flush = () => {
@@ -198,7 +231,7 @@ const flush = () => {
 
 const run = async () => {
   if (!ALL) {
-    const result = await reviewOne(NAME);
+    const result = await reviewItem(NAME);
     if (!result.ok) process.exit(result.fallback ? 3 : 1);
     selectionDoc.items[NAME] = result.selection;
     flush();
@@ -210,7 +243,7 @@ const run = async () => {
   const failures = [];
   let totalCostUsd = 0;
   await runWithConcurrency(names, async (name) => {
-    const result = await reviewOne(name);
+    const result = await reviewItem(name);
     if (!result.ok) { failures.push(result); return; }
     selectionDoc.items[name] = result.selection;
     totalCostUsd += result.costUsd || 0;

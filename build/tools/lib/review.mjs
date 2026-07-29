@@ -1,6 +1,26 @@
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
 
+// Shared with llm_review_media.mjs (the producer) so it can rank multiple reviewed candidates by
+// the EXACT same math this verifier will later grade them by -- two independently-drifting copies
+// of "how do we score a scorecard" is this repo's most repeated failure mode (build/CLAUDE.md).
+// Returns {weighted, passesFloor} so the producer can pick the best-scoring candidate the same way
+// this verifier will accept or refuse it, without duplicating the floor logic.
+export function scoreCandidate(scorecard, mediaType) {
+  let weighted = 0, activeWeight = 0, valid = true;
+  for (const dimension of DIMENSIONS) {
+    if (mediaType !== "video" && dimension === "action") continue;
+    activeWeight += WEIGHTS[dimension];
+    const value = scorecard?.[dimension];
+    if (typeof value !== "number" || value < 0 || value > 10) { valid = false; continue; }
+    weighted += value * WEIGHTS[dimension] * 10;
+  }
+  weighted = activeWeight ? weighted / activeWeight : 0;
+  const semantic = Number(scorecard?.semantic ?? 0);
+  const passesFloor = valid && semantic >= 8 && weighted >= 75;
+  return { weighted, passesFloor };
+}
+
 export function normalizeLicense(text = "") {
   const value = String(text).toLowerCase();
   if (/public[ -]?domain|publicdomain|\bpd\b|pdm|no known copyright/.test(value)) return "public-domain";
