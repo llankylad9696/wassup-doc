@@ -291,7 +291,13 @@ for (const [globalIndex, shot] of shots.entries()) {
   const claim = claimClass(shot);
   const mustShow = cls.mediaType === "video"
     ? claim.processAbstract
-      ? [`generic, thematically relevant grocery/food-industry process or supply-chain b-roll -- not required to depict ${shot.topic.subject} specifically`, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
+      // FIX (2026-07-29, same-session correction): the first version of this phrase read as a
+      // NEW specific requirement ("must show generic process b-roll"), not the permissive range
+      // it was meant to be -- confirmed live, it rejected a genuinely good literal-brand match
+      // for not being generic enough. The point of loosening this for process/abstract claims is
+      // that MULTIPLE kinds of content should satisfy it, not that one narrower kind replaces
+      // another.
+      ? [`bread/grocery-category content plausibly connected to ${shot.topic.subject} -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, or general bread-category context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
       : [shot.topic.context, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
     : cls.mediaType === "brand-logo"
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
