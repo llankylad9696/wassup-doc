@@ -6,7 +6,16 @@ export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  const tmp = `${file}.${process.pid}.tmp`;
+  // FIX (2026-07-29): the tmp path used to be `${file}.${process.pid}.tmp` -- unique per PROCESS,
+  // not per CALL. Any caller that writes the same file repeatedly from one process (e.g.
+  // materializeStrips' concurrency pool flushing a shared progress checkpoint after every
+  // candidate) reused the identical tmp path on every write. Confirmed live: 3 consecutive
+  // EPERM-on-rename failures on the exact same file, the third only ~30 candidates into a run --
+  // too fast and too repeatable to be the documented one-off AV/indexer lock. Reusing the same
+  // path on every write invites exactly that kind of transient external lock (AV scanning the
+  // just-written tmp file right as the next call tries to reuse the same name); a random suffix
+  // per call means no two writes ever contend for the same path, regardless of timing.
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(tmp, file);
 }
