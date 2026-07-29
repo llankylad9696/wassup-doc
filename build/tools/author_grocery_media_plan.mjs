@@ -24,8 +24,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { IMAGE_SIMULTANEOUS_TIER_GROUP } from "./lib/sourcing_policy.mjs";
-const REGISTRY_POLICY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8")).policy;
+import { applicableTiersFor } from "./lib/sourcing_policy.mjs";
+const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
+const REGISTRY_POLICY = REGISTRY.policy;
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -215,12 +216,13 @@ for (const [globalIndex, shot] of shots.entries()) {
   ];
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
   // Tiers actually queried at the primary rung, even though only one is the "official" ladder
-  // tier -- see lib/sourcing_policy.mjs's IMAGE_SIMULTANEOUS_TIER_GROUP (user-directed 2026-07-29:
-  // don't pre-exclude a compatible provider because it might not hit; fetch it and let ranking
-  // decide). These must NOT get an "excluded" rationale below -- they are not excluded, they are
+  // tier -- see lib/sourcing_policy.mjs's applicableTiersFor / relevantProviders (user-directed
+  // 2026-07-29: don't pre-exclude a compatible provider because it might not hit; fetch it and let
+  // ranking decide, pooled across every tier that can supply this mediaType, not just the image
+  // group). These must NOT get an "excluded" rationale below -- they are not excluded, they are
   // genuinely searched every run; providersAttempted on the resulting candidate record is the real
   // evidence of that, not this plan-time documentation.
-  const alsoSearched = cls.mediaType === "image" && IMAGE_SIMULTANEOUS_TIER_GROUP.includes(cls.tier) ? IMAGE_SIMULTANEOUS_TIER_GROUP : [];
+  const alsoSearched = applicableTiersFor(cls.mediaType, REGISTRY);
   const excludedTierRationales = {};
   for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value) && !alsoSearched.includes(value))) {
     excludedTierRationales[tier] = tier === "generated-last"

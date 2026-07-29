@@ -266,14 +266,15 @@ async function buildCandidates() {
       return value.status==="interrupted-not-usable"?value:null;
     } catch { return null; }
   })() : null;
-  // candidateRankingVersion 3->4 (2026-07-29): relevantProviders()'s matching logic changed
-  // (IMAGE_SIMULTANEOUS_TIER_GROUP widening) without any change to a stock-api image beat's own
-  // tier/fallbackLadder fields -- confirmed live, a reused-unchanged item silently kept its stale
-  // pre-fix 2-provider candidate set (missing unsplash and the whole widened group) because nothing
-  // in sourcingKeyOf reflected that the PROVIDER-SELECTION CODE, not just the plan data, had
-  // changed. Bumping this version is the documented escape hatch for exactly this case -- it forces
-  // every item to re-search once, then incremental reuse resumes being valid again.
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:4,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // candidateRankingVersion 4->5 (2026-07-29, user-directed pooled sourcing): relevantProviders()
+  // now pools EVERY enabled provider whose capabilities match an item's mediaType in one pass,
+  // regardless of item.tier -- not just the 3-tier image group from the prior version bump. A
+  // reused-unchanged item would otherwise silently keep its stale, narrow candidate set (e.g. a
+  // video beat missing every historical-api/youtube-transformative candidate it should now see)
+  // because nothing in sourcingKeyOf reflects that the PROVIDER-SELECTION CODE changed. Bumping
+  // this version forces every item to re-search once under the new pooled logic, then incremental
+  // reuse resumes being valid again. See candidateRankingVersion 3->4's comment for the precedent.
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:5,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};

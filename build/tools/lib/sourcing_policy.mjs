@@ -36,26 +36,29 @@ function meaningfulTerms(value) {
 // would silently make the essentiality check wrong (CLAUDE.md's most-repeated failure mode).
 export const intersects = (a, b) => a.some(value => b.includes(value));
 
-// SIMULTANEOUS-TIER IMAGE SEARCH GROUP (2026-07-29, user-directed): "some brands might show up,
-// others might not -- we shouldn't skip fetches because of that, all APIs should fetch the media
-// then [be] ranked and placed". Before this, an image beat's item.tier picked exactly ONE API tier
-// (e.g. stock-api) and logo-api/open-media-api were only reached via a slower, sequential
-// documented-miss fallback -- meaning a beat that DID have a genuine logo/brand-mark candidate
-// available never got a chance to surface it unless the primary tier failed outright. These three
-// tiers all supply still images and are directly rankable against each other by the existing
-// relevanceScore/coverage logic, so for an image beat they're queried together in one pass instead
-// of gated behind a single pre-chosen tier -- the best real match wins regardless of which API
-// produced it. Video/document beats are unaffected: video's fallback (youtube-transformative) and
-// document's (historical-api) are genuinely different evidence classes, not interchangeable stills.
-export const IMAGE_SIMULTANEOUS_TIER_GROUP = ["stock-api", "open-media-api", "logo-api"];
+// POOLED SOURCING (2026-07-29, user-directed): "It isn't supposed to be fallback -- pull from all
+// sources and use ranked allocations until the storyboard is satisfied. Each source is treated
+// equally, then review ranks them." Before this, an item's single item.tier picked exactly ONE API
+// tier and every other tier that could supply the same mediaType was only reached through a
+// slower, sequential documented-miss descent -- meaning a beat with a genuine on-topic candidate
+// sitting in a different tier (youtube-transformative, open-media-api, logo-api, historical-api)
+// almost never saw it, because a cheap tier returning ANY result (even off-topic) counted as
+// "success" and the ladder never descended. Every enabled, capability-matching provider for an
+// item's mediaType is now queried together in one pass, regardless of tier -- the best real match
+// wins by the existing relevanceScore/review ranking, not by which tier happened to be first.
+// generated-last is excluded here on principle (it is never a live-API search route); apiTiers()
+// already excludes it from the schema-v3 item.tier value, this is belt-and-suspenders.
+export function applicableTiersFor(mediaType, registry) {
+  return [...new Set(registry.providers
+    .filter(provider => provider.enabled && provider.tier !== "generated-last" && intersects(provider.capabilities || [], [mediaType]))
+    .map(provider => provider.tier))];
+}
 
 export function relevantProviders(item, registry) {
   const capabilities = [...new Set([item.mediaType, ...(item.capabilities || [])])];
   const preferred = item.preferredProviders || [];
-  const tierMatches = (providerTier) => providerTier === item.tier
-    || (item.mediaType === "image" && IMAGE_SIMULTANEOUS_TIER_GROUP.includes(item.tier) && IMAGE_SIMULTANEOUS_TIER_GROUP.includes(providerTier));
   return registry.providers
-    .filter(provider => provider.enabled && tierMatches(provider.tier) && intersects(provider.capabilities || [], capabilities))
+    .filter(provider => provider.enabled && provider.tier !== "generated-last" && intersects(provider.capabilities || [], capabilities))
     .sort((a, b) => {
       const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
       if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
