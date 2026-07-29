@@ -185,7 +185,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
   "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}
-}`;
+}${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source: the window you report IS the exact segment that gets trimmed and used, and it is capped at 9 seconds (youtube_transformative_policy.json maximumClipSeconds). If the relevant action/evidence spans longer than 9s in the source, do NOT report the full span -- pick the single strongest, most self-contained 9-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
 }
@@ -268,7 +268,19 @@ async function reviewItem(name) {
   // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
   // time, when a genuinely passing, uncollided alternate may already be sitting in the same pool.
   const uncollided = pool.filter((r) => !collides(r.candidate));
-  const rankPool = uncollided.length ? uncollided : pool;
+  // FIX (2026-07-29, user-directed convergence fix): when EVERY scored candidate in this beat's
+  // pool is already claimed by another beat, forcing a reuse anyway just relocates the failure to
+  // verify_media_review.mjs's cross-allocation-uniqueness check downstream -- the item still fails,
+  // but now silently, after already spending the review call, and with a confusing "duplicate
+  // asset" error instead of the real problem: this beat's shortlist never had a genuinely distinct
+  // candidate to begin with (the shortlist/query stage converged several beats onto the same narrow
+  // pool of generic stock results). Surface that honestly here instead -- an explicit sourcing gap
+  // that names the collision, not a doomed pick.
+  if (!uncollided.length) {
+    const claimedBy = pool.map((r) => `${r.candidate.id} (claimed by ${claimedCandidateIds.get(r.candidate.id) || "content-hash match"})`).join(", ");
+    return { ok: false, name, error: `every reviewed candidate for "${name}" is already claimed by another beat -- shortlist needs a genuinely distinct query/source, not a reused asset: ${claimedBy}`, costUsd: totalCostUsd };
+  }
+  const rankPool = uncollided;
   const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
   claim(name, winner.candidate);
   const losers = scored.filter((r) => r !== winner);
