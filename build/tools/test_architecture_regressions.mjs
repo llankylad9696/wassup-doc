@@ -96,7 +96,8 @@ assert.equal(providerRegistry.providers.find(provider=>provider.id==="nara")?.en
 assert(/availableOnline/.test(providerClients)&&/typeOfMaterials/.test(providerClients),"NARA documentary search filters are missing");
 assert(/X-Api-Key/.test(providerClients)&&!/wskey:key/.test(providerClients),"Europeana must use the documented X-Api-Key header, not deprecated URL credentials");
 assert(/PLACEHOLDER/.test(sourcingPolicy)&&/validateSearchPasses/.test(planGate),"placeholder query families are not machine-refused at plan validation");
-assert(/for \(const pass of searchPasses\) for \(const query of pass\.queries\)/.test(history)&&!/queryFamilies\.slice\(0,4\)/.test(history),"provider engine does not execute every required contextual pass/query");
+assert(/providerQueryJobs\(provider,record,searchPasses\)/.test(history)&&!/queryFamilies\.slice\(0,4\)/.test(history),"provider engine does not execute every required contextual pass/query");
+assert(/searchPasses\.flatMap\(pass => pass\.queries\.map\(query => \(\{ query, queryPass: pass\.pass, queryRole: pass\.role \}\)\)\)/.test(sourcingPolicy),"providerQueryJobs no longer executes every searchPasses query for the default (non-youtube) provider path");
 assert(/validateExhaustionAttestation/.test(reviewGate)&&/validateExhaustionAttestation/.test(censusGate),"documented misses can descend without contextual provider exhaustion attestation");
 
 const generatedPolicy=JSON.parse(read("build/config/generated_image_profile.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");

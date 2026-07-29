@@ -13,7 +13,7 @@ import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs} from "./lib/sourcing_policy.mjs";
 import {loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
@@ -296,7 +296,7 @@ async function buildCandidates() {
     const providers = relevantProviders(item);
     const outcome = item.outcome || "selected";
     if (!["selected","documented-miss"].includes(outcome)) throw new Error(`${item.name}: outcome must be selected or documented-miss`);
-    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries, expectedProviders:providers.map(provider => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
+    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries,youtubeQueries:item.youtubeQueries||[], expectedProviders:providers.map(provider => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
     // Offer previously-verified library reuse candidates alongside fresh provider results.
     // This never skips review -- it only skips redundant search/strip work for a subject the
     // library already has a genuinely reviewed answer for.
@@ -311,7 +311,7 @@ async function buildCandidates() {
         hardFailures++;
         continue;
       }
-      for (const pass of searchPasses) for (const query of pass.queries) jobs.push({provider,query,queryPass:pass.pass,queryRole:pass.role});
+      for (const {query,queryPass,queryRole} of providerQueryJobs(provider,record,searchPasses)) jobs.push({provider,query,queryPass,queryRole});
     }
     const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit,mediaType:item.mediaType,env,item})}));
     for(let index=0;index<jobs.length;index++){

@@ -284,6 +284,13 @@ for (const [globalIndex, shot] of shots.entries()) {
     domain: cls.mediaType === "brand-logo" ? shot.topic.domain : undefined,
     searchPasses,
     queryFamilies: searchPasses.flatMap(pass => pass.queries),
+    // YouTube-only query set (2026-07-29, user-directed): "wonderbread review, wonderbread ad" --
+    // literal brand + content-type terms, deliberately NOT the brand-stripped category terms every
+    // other provider gets. YouTube is a rich brand-aware search engine indexed for exactly this
+    // content (reviews, ads, unboxings); stock APIs are literal keyword matchers that never index
+    // brand names and whose licensing forbids implying brand impersonation. See providerQueryJobs()
+    // in lib/sourcing_policy.mjs for where this routes to youtube specifically.
+    youtubeQueries: cls.mediaType === "video" ? [`${shot.topic.subject} review`, `${shot.topic.subject} ad`, shot.topic.subject] : undefined,
     requiredAction: cls.mediaType === "video" ? "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread." : undefined,
     evidenceIntent: cls.mediaType === "document" ? {
       factToSupport: `The source artifact must directly support this narrated statement about ${shot.topic.subject}: ${cue || shot.topic.exact}.`,

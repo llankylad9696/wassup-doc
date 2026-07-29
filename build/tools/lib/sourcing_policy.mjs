@@ -120,6 +120,26 @@ export function flattenedQueries(item = {}) {
   return normalizeSearchPasses(item).flatMap(pass => pass.queries);
 }
 
+// PER-PROVIDER QUERY SHAPING (2026-07-29, user-directed): "for youtube it should search properly
+// ... wonderbread review, wonderbread ad, wonderbread ... but that wouldn't be good for pixabay --
+// each source should be searched with optimal searching as is best for each platform." The 3
+// authored searchPasses (literal-subject/visible-action/contextual-substitute) are already the
+// right shape for stock/open-media/historical APIs -- literal keyword matchers that should never
+// see a brand name they can't index and stock policy forbids implying brand impersonation for.
+// YouTube is the opposite case: it is a rich, tolerant, brand-aware search engine, and its own
+// whole tier exists specifically to find real brand review/ad/commentary content (see
+// build/config/youtube_transformative_policy.json) -- searching it with the same brand-stripped
+// category terms as Pexels wastes the one provider actually indexed for exactly this content.
+// item.youtubeQueries (authored once, video items only, in author_grocery_media_plan.mjs) carries
+// literal brand + content-type terms ("Wonder Bread Classic White review") for this provider only;
+// every other provider keeps the existing searchPasses-derived queries unchanged.
+export function providerQueryJobs(provider, item, searchPasses) {
+  if (provider.id === "youtube" && Array.isArray(item.youtubeQueries) && item.youtubeQueries.length) {
+    return item.youtubeQueries.map((query, index) => ({ query, queryPass: index + 1, queryRole: "youtube-brand-search" }));
+  }
+  return searchPasses.flatMap(pass => pass.queries.map(query => ({ query, queryPass: pass.pass, queryRole: pass.role })));
+}
+
 export function validateSearchPasses(item = {}, label = item.name || "media item") {
   const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];
   if (passes.length !== roles.length) errors.push(`${label}: searchPasses must contain exactly ${roles.length} passes required by ${item.sourcingProfile || "contextual-default"}`);
