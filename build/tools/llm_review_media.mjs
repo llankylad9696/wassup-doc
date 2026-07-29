@@ -58,6 +58,37 @@ let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole:
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
 
+// Cross-allocation collision awareness (2026-07-29): genuinely comparing every candidate surfaced a
+// new problem -- several beats' honestly-best real candidate is the SAME asset (overlapping stock
+// pools for similar queries), and verify_media_review.mjs's dedup check then hard-rejects every
+// picker after the first. Rather than let the gate catch this after the fact every run, seed the
+// same claim maps it uses (assets/history/history_manifest.json, id + content-sha256) and prefer an
+// uncollided candidate when picking a winner below -- best-effort under --all's concurrency, verify
+// stays the authoritative final check regardless.
+const HISTORY_MANIFEST = path.join(ROOT, "assets", "history", "history_manifest.json");
+const claimedCandidateIds = new Map();
+const claimedContentShas = new Map();
+if (fs.existsSync(HISTORY_MANIFEST)) {
+  try {
+    const manifestDoc = read(HISTORY_MANIFEST);
+    const rows = Array.isArray(manifestDoc) ? manifestDoc : Array.isArray(manifestDoc.assets) ? manifestDoc.assets : [];
+    for (const row of rows) {
+      const owner = String(row?.name || "");
+      if (!owner) continue;
+      if (row.candidateId && !claimedCandidateIds.has(row.candidateId)) claimedCandidateIds.set(row.candidateId, owner);
+      if (row.fileSha256 && !claimedContentShas.has(row.fileSha256)) claimedContentShas.set(row.fileSha256, owner);
+    }
+  } catch { /* fail open here -- verify_media_review.mjs is the hard-failing authoritative check */ }
+}
+for (const [name, selection] of Object.entries(selectionDoc.items)) {
+  if (selection?.pick && !claimedCandidateIds.has(selection.pick)) claimedCandidateIds.set(selection.pick, name);
+}
+const collides = (candidate) => claimedCandidateIds.has(candidate.id) || (candidate.reviewEvidence?.artifactSha256 && claimedContentShas.has(candidate.reviewEvidence.artifactSha256));
+const claim = (name, candidate) => {
+  claimedCandidateIds.set(candidate.id, name);
+  if (candidate.reviewEvidence?.artifactSha256) claimedContentShas.set(candidate.reviewEvidence.artifactSha256, name);
+};
+
 const EXT_MIME = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 const mimeFromExt = (file) => EXT_MIME[path.extname(file).toLowerCase()] || null;
 
@@ -84,7 +115,15 @@ function reviewableCandidates(name) {
   if (!record) return { error: `no candidate record for "${name}" in candidates.json` };
   if (record.outcome !== "selected") return { error: `candidate "${name}" outcome is "${record.outcome}", not "selected" -- this tool only reviews an already-picked rung, it does not choose one` };
   const shortlistIds = shortlistByName[name];
-  const byId = new Map((record.candidates || []).map((c) => [c.id, c]));
+  // record.candidates can contain multiple entries sharing the same id (the same result surfacing
+  // from more than one query pass) -- only one of them may have actually been materialized by
+  // --strips. A plain `new Map(candidates.map(c=>[c.id,c]))` keeps whichever entry comes LAST,
+  // which can silently be the non-materialized duplicate even when an earlier occurrence of the
+  // same id genuinely has a real artifact on disk (confirmed live: hook_shot001_open-media had 4
+  // materialized shortlisted candidates but only 2 were actually reviewed because of this).
+  // Prefer whichever occurrence has a real artifact when duplicates exist.
+  const byId = new Map();
+  for (const c of record.candidates || []) { if (!byId.has(c.id) || (!hasArtifact(byId.get(c.id)) && hasArtifact(c))) byId.set(c.id, c); }
   let candidates;
   if (Array.isArray(shortlistIds) && shortlistIds.length) candidates = shortlistIds.map((id) => byId.get(id)).filter(hasArtifact);
   else candidates = [...(record.candidates || [])].filter(hasArtifact).sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
@@ -209,7 +248,13 @@ async function reviewItem(name) {
   }
   const passing = scored.filter((r) => r.passesFloor);
   const pool = passing.length ? passing : scored;
-  const winner = pool.reduce((best, r) => (r.weighted > best.weighted ? r : best), pool[0]);
+  // Prefer an uncollided candidate over a higher-scoring but already-claimed one -- picking the
+  // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
+  // time, when a genuinely passing, uncollided alternate may already be sitting in the same pool.
+  const uncollided = pool.filter((r) => !collides(r.candidate));
+  const rankPool = uncollided.length ? uncollided : pool;
+  const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
+  claim(name, winner.candidate);
   const losers = scored.filter((r) => r !== winner);
   winner.selection.rejected = losers.map((r) => {
     const dims = Object.entries(r.selection.scorecard || {});
