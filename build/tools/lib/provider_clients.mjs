@@ -383,10 +383,16 @@ async function dpla(query, {limit, env}) {
     const source = item.sourceResource || {};
     const preview = item.object || first(item.hasView)?.object;
     const shown = first(item.hasView)?.isShownBy || preview;
-    if (!shown) return [];
+    // Some DPLA-contributing institutions' isShownBy/object fields are a bare relative CGI path
+    // (e.g. "/cgi-bin/thumbnail.exe?CISOROOT=...") rather than an absolute URL -- confirmed live,
+    // one such candidate silently became a shortlisted primary, then failed materialization at
+    // --strips ("library media file missing on disk", since materializeSource treats any non-http
+    // string as a local file path) and only surfaced as a review gap hundreds of steps later.
+    // Filter it out here instead, before it ever enters the candidate pool.
+    if (!shown || !/^https?:\/\//i.test(shown)) return [];
     return [candidate("dpla", query, {
       providerId:item.id, title:first(source.title), description:first(source.description), mediaType:"image",
-      previewUrl:preview || shown, downloadUrl:shown, recordUrl:item.isShownAt,
+      previewUrl:(preview && /^https?:\/\//i.test(preview)) ? preview : shown, downloadUrl:shown, recordUrl:item.isShownAt,
       creator:first(source.creator), date:first(source.date)?.displayDate || first(source.date)?.begin,
       rawRights:item.rights || source.rights || "", rightsStatus:"review-required"
     })];
