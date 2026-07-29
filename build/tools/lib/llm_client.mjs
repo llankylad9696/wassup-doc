@@ -347,7 +347,15 @@ export async function runLlmTask(root, taskName, input = {}) {
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
   });
-  writeCache(file, out);
+  // Never cache an unparseable jsonMode response (2026-07-29): confirmed live -- a single
+  // malformed-JSON reply from Gemini (a trailing comma before an array close) got cached
+  // unconditionally, then replayed byte-for-byte on every retry, so re-running --all to "retry"
+  // the gap kept failing identically forever instead of ever reaching the API for a fresh
+  // response. writeCache exists to save real, valid API output for reuse -- caching a response
+  // the caller cannot even parse defeats the retry path's entire purpose.
+  const cacheable = !input.jsonMode || (() => { try { JSON.parse(outText); return true; } catch { return false; } })();
+  if (cacheable) writeCache(file, out);
+  else console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
   return out;
 }
 
