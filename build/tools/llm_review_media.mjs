@@ -23,6 +23,7 @@ verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { scoreCandidate } from "./lib/review.mjs";
+import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -191,6 +192,14 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
 async function reviewCandidate(name, record, candidate) {
+  const contentSha256 = candidate.reviewEvidence?.artifactSha256 || null;
+  const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, record });
+  if (ledgerHit) {
+    markLedgerReused(ROOT, ledgerHit.ledgerKey);
+    const v = ledgerHit.verdict;
+    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, costUsd: 0, cacheHit: "ledger" };
+  }
+
   const built = buildReview(record, candidate);
   if (built.error) return { ok: false, candidate, error: built.error };
   const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
@@ -223,6 +232,13 @@ async function reviewCandidate(name, record, candidate) {
   if (candidate.provider === "youtube") { selection.transformativeUseNote = parsed.transformativeUseNote; selection.faceCheckEvidence = candidate.faceCheckEvidence; }
 
   const { weighted, passesFloor } = scoreCandidate(parsed.scorecard, candidate.mediaType);
+  // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
+  // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
+  // never blocks or fails this review if the write itself has trouble.
+  recordLedgerVerdict(ROOT, {
+    provider: candidate.provider, providerId: candidate.providerId, contentSha256, record,
+    verdict: { selection, weighted, passesFloor }, episodeId: EP || null,
+  });
   return { ok: true, candidate, selection, weighted, passesFloor, costUsd: result.costUsd, cacheHit: result.cacheHit };
 }
 

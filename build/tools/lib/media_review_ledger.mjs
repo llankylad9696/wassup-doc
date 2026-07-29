@@ -1,0 +1,121 @@
+// Cross-episode, cross-run media review ledger (2026-07-29, user-directed): "everytime we do
+// fetches we basically 'map' the api's locally so that we know what each media we did pull is...
+// even when another project searches it knows to immediately use those candidates as they already
+// match perfectly or to skip them because they don't... intelligently checks our own 'media log'
+// and compares -- saving on time and quotas". We do not keep the media file itself (episode-scoped
+// media is deleted on reset) -- only the review VERDICT, keyed so a future beat with materially the
+// SAME requirements against the SAME candidate can reuse it instead of spending a fresh Gemini call.
+//
+// Storage: assets/history/media_review_ledger.json, alongside history_manifest.json -- outside
+// build/ (wiped every reset_episode.mjs run) and not in reset_episode.mjs's manifestRelatives
+// prune list, so it is purely additive and survives every reset untouched.
+//
+// Reuse is intentionally conservative: the lookup key binds provider+providerId (or, as a fallback,
+// the artifact's content sha256) to a normalized signature of the REQUIREMENTS the candidate was
+// judged against (mediaType + sorted mustShow + sorted mustAvoid), not just the candidate identity
+// alone. The same stock clip can legitimately pass one beat's requirements and fail another's --
+// reusing a verdict is only safe when the requirements it was judged against are the same. A beat
+// with even slightly different mustShow/mustAvoid text gets a fresh, real review.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+export function ledgerPath(root) {
+  return path.join(root, "assets", "history", "media_review_ledger.json");
+}
+
+function normalizedList(list) {
+  return [...new Set((Array.isArray(list) ? list : []).map((s) => String(s).trim().toLowerCase()).filter(Boolean))].sort();
+}
+
+// Deterministic across runs/episodes -- same requirements text always yields the same signature,
+// regardless of insertion order or which beat/episode authored them.
+export function intentSignature(record) {
+  const payload = JSON.stringify({
+    mediaType: String(record?.mediaType || "").trim().toLowerCase(),
+    mustShow: normalizedList(record?.mustShow),
+    mustAvoid: normalizedList(record?.mustAvoid),
+  });
+  return crypto.createHash("sha256").update(payload).digest("hex");
+}
+
+function ledgerKey({ provider, providerId, contentSha256, signature }) {
+  const identity = providerId ? `id:${provider}:${providerId}` : `sha:${contentSha256}`;
+  return crypto.createHash("sha256").update(`${identity}|${signature}`).digest("hex");
+}
+
+function readLedger(root) {
+  const file = ledgerPath(root);
+  if (!fs.existsSync(file)) return { schemaVersion: 1, entries: {} };
+  try {
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!doc || typeof doc !== "object" || typeof doc.entries !== "object") return { schemaVersion: 1, entries: {} };
+    return doc;
+  } catch {
+    return { schemaVersion: 1, entries: {} };
+  }
+}
+
+// Look up a prior verdict for this exact candidate identity + requirement signature. Returns null
+// on any miss (never throws) -- a ledger miss must always fall through to a real review, never fail
+// the run.
+export function lookupLedgerVerdict(root, { provider, providerId, contentSha256, record }) {
+  if (!provider || (!providerId && !contentSha256)) return null;
+  const signature = intentSignature(record);
+  const doc = readLedger(root);
+  const key = ledgerKey({ provider, providerId, contentSha256, signature });
+  const entry = doc.entries[key];
+  if (!entry) return null;
+  return { ...entry, ledgerKey: key };
+}
+
+// Append/overwrite this candidate+requirement verdict. Best-effort: a write failure here must never
+// fail the review it is recording -- callers should call this after the real work is already done
+// and already flushed to selections.json.
+export function recordLedgerVerdict(root, { provider, providerId, contentSha256, record, verdict, episodeId }) {
+  if (!provider || (!providerId && !contentSha256)) return;
+  const signature = intentSignature(record);
+  const key = ledgerKey({ provider, providerId, contentSha256, signature });
+  const file = ledgerPath(root);
+  try {
+    const doc = readLedger(root);
+    const prior = doc.entries[key];
+    doc.entries[key] = {
+      provider,
+      providerId: providerId || null,
+      contentSha256: contentSha256 || null,
+      signature,
+      mediaType: record?.mediaType || null,
+      verdict,
+      firstRecordedAt: prior?.firstRecordedAt || new Date().toISOString(),
+      lastRecordedAt: new Date().toISOString(),
+      episodeIds: [...new Set([...(prior?.episodeIds || []), episodeId].filter(Boolean))],
+      reuseCount: prior?.reuseCount || 0,
+    };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
+    fs.renameSync(temp, file);
+  } catch {
+    /* ledger is a time/quota optimization, not a correctness gate -- never throw from here */
+  }
+}
+
+// Bump the reuse counter when a ledger hit is actually used, so the ledger file itself shows real
+// savings over time (auditable via `reuseCount` per entry) rather than being a write-only log.
+export function markLedgerReused(root, ledgerKey) {
+  if (!ledgerKey) return;
+  const file = ledgerPath(root);
+  try {
+    const doc = readLedger(root);
+    if (!doc.entries[ledgerKey]) return;
+    doc.entries[ledgerKey].reuseCount = (doc.entries[ledgerKey].reuseCount || 0) + 1;
+    doc.entries[ledgerKey].lastReusedAt = new Date().toISOString();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
+    fs.renameSync(temp, file);
+  } catch {
+    /* best-effort counter, never throw */
+  }
+}
