@@ -3978,5 +3978,275 @@
     "outputSummary": "",
     "prevHash": "d4a9660d0fbb166d1e71956aa9ef11010df6d5316c5e7d450cf806528249730a",
     "entryHash": "d3c99c3e0c845107ccf005498824e560cb61e64dd9780f2580d0dd29486d265c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Pooled multi-provider sourcing: every enabled provider matching an item's mediaType is now searched together instead of gated behind a single fallback tier, fixing youtube-transformative/open-media-api/logo-api being structurally unreachable",
+    "startedAt": "2026-07-29T08:52:52.038Z",
+    "finishedAt": "2026-07-29T08:52:57.987Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Pooled multi-provider sourcing: every enabled provider matching an item's mediaType is now searched together instead of gated behind a single fallback tier, fixing youtube-transformative/open-media-api/logo-api being structurally unreachable",
+    "prevHash": "d3c99c3e0c845107ccf005498824e560cb61e64dd9780f2580d0dd29486d265c",
+    "entryHash": "7bf8a87eb3ccd41d23f40776a507bd597c65fab819ffca6ed2145b27441137d2"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Pooled multi-provider sourcing: every enabled provider matching an item's mediaType is now searched together instead of gated behind a single fallback tier, fixing youtube-transformative/open-media-api/logo-api being structurally unreachable",
+    "startedAt": "2026-07-29T08:52:52.038Z",
+    "finishedAt": "2026-07-29T08:52:58.000Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7bf8a87eb3ccd41d23f40776a507bd597c65fab819ffca6ed2145b27441137d2",
+    "entryHash": "9306e27fe090766a1cd3a73beed0dc7299f74dd53aab774c29d9d79e29c5e724"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T08:53:24.109Z",
+    "finishedAt": "2026-07-29T08:53:24.361Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9306e27fe090766a1cd3a73beed0dc7299f74dd53aab774c29d9d79e29c5e724",
+    "entryHash": "8df103178e019245de37c1a9e2c712c9a3aec64165af6ee5a586042f8c7a2738"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T08:53:34.113Z",
+    "finishedAt": "2026-07-29T09:18:28.742Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "8df103178e019245de37c1a9e2c712c9a3aec64165af6ee5a586042f8c7a2738",
+    "entryHash": "827ecfa577ef2d120c9fa5cb4f2a3d6c20543ff61b80811509aadb1703560132"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T10:20:19.675Z",
+    "finishedAt": "2026-07-29T10:20:19.965Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Missing C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\shortlist.json. Format: {\"item_name\":[\"provider:id\", ...]}",
+    "prevHash": "827ecfa577ef2d120c9fa5cb4f2a3d6c20543ff61b80811509aadb1703560132",
+    "entryHash": "fb8d2a2285397079d9e618e8f896467f5d2c7abfb523cc1ec180685fe30364ae"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T10:22:46.449Z",
+    "finishedAt": "2026-07-29T11:14:11.744Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fb8d2a2285397079d9e618e8f896467f5d2c7abfb523cc1ec180685fe30364ae",
+    "entryHash": "10ab220cf65d4d2a08f5168daee83a041f8e6e6f491a81a844336b49fb7bd0a2"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Stop requiring literal human/production action on every video b-roll pick -- mustShow now category-level (matches image beats and CLAUDE.md's existing doctrine), removed the blanket action>=8 floor, fixed youtube picks always failing review from missing evidence fields",
+    "startedAt": "2026-07-29T11:36:31.872Z",
+    "finishedAt": "2026-07-29T11:36:38.063Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Stop requiring literal human/production action on every video b-roll pick -- mustShow now category-level (matches image beats and CLAUDE.md's existing doctrine), removed the blanket action>=8 floor, fixed youtube picks always failing review from missing evidence fields",
+    "prevHash": "10ab220cf65d4d2a08f5168daee83a041f8e6e6f491a81a844336b49fb7bd0a2",
+    "entryHash": "a76cabf4a3c7a7d9dcc14f5c4b98912cd93862fe64ef1013a068e89aa7ada484"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Stop requiring literal human/production action on every video b-roll pick -- mustShow now category-level (matches image beats and CLAUDE.md's existing doctrine), removed the blanket action>=8 floor, fixed youtube picks always failing review from missing evidence fields",
+    "startedAt": "2026-07-29T11:36:31.872Z",
+    "finishedAt": "2026-07-29T11:36:38.078Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a76cabf4a3c7a7d9dcc14f5c4b98912cd93862fe64ef1013a068e89aa7ada484",
+    "entryHash": "6794ac7a6da65cc295934f191e3008acbc4484ba1ff61b2202afffdddd0ea2dd"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T11:37:36.620Z",
+    "finishedAt": "2026-07-29T11:37:41.323Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6794ac7a6da65cc295934f191e3008acbc4484ba1ff61b2202afffdddd0ea2dd",
+    "entryHash": "182a1d625392bea3a1b95fde0ea9b1749e0bf73421695aac3384b82a86c3f9b8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T11:38:04.386Z",
+    "finishedAt": "2026-07-29T11:38:04.776Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "182a1d625392bea3a1b95fde0ea9b1749e0bf73421695aac3384b82a86c3f9b8",
+    "entryHash": "d4dc381f363f4f5912774f126d66ee32bebd1da7775e16d72e1858c18ed42c3f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T12:04:30.589Z",
+    "finishedAt": "2026-07-29T12:04:30.928Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d4dc381f363f4f5912774f126d66ee32bebd1da7775e16d72e1858c18ed42c3f",
+    "entryHash": "2a03d158de1a06a6de8d9e88df71b5f1e97bc0f007f85fbad1cded155a48cc0c"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T12:04:40.092Z",
+    "finishedAt": "2026-07-29T12:04:54.579Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2a03d158de1a06a6de8d9e88df71b5f1e97bc0f007f85fbad1cded155a48cc0c",
+    "entryHash": "d4b9a714beb4c7ed7a493f8c9159ee4e35abccdedd6936ac92bc2410f0bab6ca"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T12:08:39.170Z",
+    "finishedAt": "2026-07-29T12:15:38.208Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: EPERM: operation not permitted, rename 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json.21356.tmp' -> 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json'",
+    "prevHash": "d4b9a714beb4c7ed7a493f8c9159ee4e35abccdedd6936ac92bc2410f0bab6ca",
+    "entryHash": "9f0d548301833ba20ab76f66b93067289827e7953c19ac2dfc70f5f65ca28022"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T12:16:04.795Z",
+    "finishedAt": "2026-07-29T12:37:01.512Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9f0d548301833ba20ab76f66b93067289827e7953c19ac2dfc70f5f65ca28022",
+    "entryHash": "1343f94be1f050b5cd290dcee060d4835a43750bc30e00d537185a683bf70990"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Make media review genuinely comparative -- review every shortlisted candidate per beat and pick the best-scoring one instead of reviewing only one candidate and fabricating rejection notes for the rest",
+    "startedAt": "2026-07-29T13:19:55.895Z",
+    "finishedAt": "2026-07-29T13:20:02.748Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Make media review genuinely comparative -- review every shortlisted candidate per beat and pick the best-scoring one instead of reviewing only one candidate and fabricating rejection notes for the rest",
+    "prevHash": "1343f94be1f050b5cd290dcee060d4835a43750bc30e00d537185a683bf70990",
+    "entryHash": "91228e8cac8aef8a962b9f0ab2533669f6794408e69895299d7acd8291531296"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Make media review genuinely comparative -- review every shortlisted candidate per beat and pick the best-scoring one instead of reviewing only one candidate and fabricating rejection notes for the rest",
+    "startedAt": "2026-07-29T13:19:55.895Z",
+    "finishedAt": "2026-07-29T13:20:02.770Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "91228e8cac8aef8a962b9f0ab2533669f6794408e69895299d7acd8291531296",
+    "entryHash": "53852560e8b3682217e1d3512e39260bf9c2baf6124033c5d75abe6de424b710"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T13:20:31.573Z",
+    "finishedAt": "2026-07-29T13:20:34.743Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "53852560e8b3682217e1d3512e39260bf9c2baf6124033c5d75abe6de424b710",
+    "entryHash": "f3e4dd1b30905e89e111f3c5717f16b6f02c27ce387575496ead541b5d1fbc30"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Fix duplicate-id Map bug undercounting materialized candidates in comparative review, and make the winner-picker prefer uncollided candidates over higher-scoring but already-claimed ones across beats",
+    "startedAt": "2026-07-29T13:46:03.327Z",
+    "finishedAt": "2026-07-29T13:46:09.289Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Fix duplicate-id Map bug undercounting materialized candidates in comparative review, and make the winner-picker prefer uncollided candidates over higher-scoring but already-claimed ones across beats",
+    "prevHash": "f3e4dd1b30905e89e111f3c5717f16b6f02c27ce387575496ead541b5d1fbc30",
+    "entryHash": "4dbfb535895d826fdd93db5fa1572cb85ada0d56a7ce6828115cfbeb56021734"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Fix duplicate-id Map bug undercounting materialized candidates in comparative review, and make the winner-picker prefer uncollided candidates over higher-scoring but already-claimed ones across beats",
+    "startedAt": "2026-07-29T13:46:03.327Z",
+    "finishedAt": "2026-07-29T13:46:09.298Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4dbfb535895d826fdd93db5fa1572cb85ada0d56a7ce6828115cfbeb56021734",
+    "entryHash": "47f9ad3666d6ff786825294c7d57b26ccb8744bded4efb318f65369f1c346ce9"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T13:46:33.576Z",
+    "finishedAt": "2026-07-29T13:46:33.885Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "47f9ad3666d6ff786825294c7d57b26ccb8744bded4efb318f65369f1c346ce9",
+    "entryHash": "2902166ea465b7f95fda2edcc29a88233e50f57f6cbaeaa54263d72c230b3590"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Stop sending full narrative sentences as provider search queries (root cause of the 100% media-review failure rate); add per-provider query shaping so YouTube gets literal brand+review/ad terms while stock/archival APIs keep brand-stripped category terms",
+    "startedAt": "2026-07-29T14:20:22.846Z",
+    "finishedAt": "2026-07-29T14:20:29.092Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Stop sending full narrative sentences as provider search queries (root cause of the 100% media-review failure rate); add per-provider query shaping so YouTube gets literal brand+review/ad terms while stock/archival APIs keep brand-stripped category terms",
+    "prevHash": "2902166ea465b7f95fda2edcc29a88233e50f57f6cbaeaa54263d72c230b3590",
+    "entryHash": "2fec40935e8da58106fdfe8f436f63a23492dd746ff1fcb7a55cf5923ca2e752"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Stop sending full narrative sentences as provider search queries (root cause of the 100% media-review failure rate); add per-provider query shaping so YouTube gets literal brand+review/ad terms while stock/archival APIs keep brand-stripped category terms",
+    "startedAt": "2026-07-29T14:20:22.846Z",
+    "finishedAt": "2026-07-29T14:20:29.102Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2fec40935e8da58106fdfe8f436f63a23492dd746ff1fcb7a55cf5923ca2e752",
+    "entryHash": "56f5be56f1343df6b18a7d9a1b92037039c3265d85360585db3b07ec77d697f9"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Query-optimization audit across all 16 active providers: stop sending narrative sentences as search queries (root cause of 100% media-review failures), per-provider query shaping (YouTube literal brand+review/ad terms, logo.dev bare brand-name prefix search), verified othe",
+    "startedAt": "2026-07-29T14:30:46.649Z",
+    "finishedAt": "2026-07-29T14:30:52.697Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Query-optimization audit across all 16 active providers: stop sending narrative sentences as search queries (root cause of 100% media-review failures), per-provider query shaping (YouTube literal brand+review/ad terms, logo.dev bare brand-name prefix search), verified other providers already match their documented search model",
+    "prevHash": "56f5be56f1343df6b18a7d9a1b92037039c3265d85360585db3b07ec77d697f9",
+    "entryHash": "9dd68a937b2a03fa7a809b0bee45ea5afcfe1ae9b5179e6a473cb9cdcce2e21b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Query-optimization audit across all 16 active providers: stop sending narrative sentences as search queries (root cause of 100% media-review failures), per-provider query shaping (YouTube literal brand+review/ad terms, logo.dev bare brand-name prefix search), verified othe",
+    "startedAt": "2026-07-29T14:30:46.649Z",
+    "finishedAt": "2026-07-29T14:30:52.707Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9dd68a937b2a03fa7a809b0bee45ea5afcfe1ae9b5179e6a473cb9cdcce2e21b",
+    "entryHash": "25238ebca7f84b23832151b3f7b95244b96a2b9a51571c2273f7f0282e18df3a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T14:31:15.419Z",
+    "finishedAt": "2026-07-29T14:31:18.588Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "25238ebca7f84b23832151b3f7b95244b96a2b9a51571c2273f7f0282e18df3a",
+    "entryHash": "7757213b37a49883c1b02a05bc4beec5aec90c5251cfba4ef071b58b070b6428"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Persistent cross-episode media-review verdict ledger: caches Gemini review verdicts keyed to provider+candidate-id/content-hash plus a requirements signature, checked before spending a fresh review call, survives reset_episode.mjs",
+    "startedAt": "2026-07-29T15:03:17.116Z",
+    "finishedAt": "2026-07-29T15:03:23.379Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Persistent cross-episode media-review verdict ledger: caches Gemini review verdicts keyed to provider+candidate-id/content-hash plus a requirements signature, checked before spending a fresh review call, survives reset_episode.mjs",
+    "prevHash": "7757213b37a49883c1b02a05bc4beec5aec90c5251cfba4ef071b58b070b6428",
+    "entryHash": "a18013eef7f5fb6a1d7768b0e003fae3c95606f8e81ecb318f44fa0eeb245bd9"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Persistent cross-episode media-review verdict ledger: caches Gemini review verdicts keyed to provider+candidate-id/content-hash plus a requirements signature, checked before spending a fresh review call, survives reset_episode.mjs",
+    "startedAt": "2026-07-29T15:03:17.116Z",
+    "finishedAt": "2026-07-29T15:03:23.389Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a18013eef7f5fb6a1d7768b0e003fae3c95606f8e81ecb318f44fa0eeb245bd9",
+    "entryHash": "9ef836ed2413fd77a9973b32c36a64e26459c5949bf0bbd5c2b11409a19e81a6"
   }
 ]

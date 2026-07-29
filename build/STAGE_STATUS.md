@@ -1,14 +1,16 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-07-29T08:15:43.630Z
+Updated: 2026-07-29T15:09:42.771Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- llm-media-review-draft by claude at 2026-07-29T07:54:23.589Z
-- Next: run history:review as a separate stage to independently verify this evidence
+- production-mode by user at 2026-07-29T15:03:23.415Z
+- Next: run production preflight
 
 ## Active or interrupted work
-- none
+- history-candidates — RUNNING — claude — run 5535ecc7-b423-402e-b6ac-d99367146359 — heartbeat 2026-07-29T15:09:42.771Z
+  - Intended next: shortlist current immutable batch
+  - Command: node build/tools/fetch_history_media.mjs --candidates
 
 ## Recovery rule
 1. If an active record is fresh, do not duplicate it.
