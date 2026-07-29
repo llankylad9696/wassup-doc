@@ -274,7 +274,11 @@ async function buildCandidates() {
   // because nothing in sourcingKeyOf reflects that the PROVIDER-SELECTION CODE changed. Bumping
   // this version forces every item to re-search once under the new pooled logic, then incremental
   // reuse resumes being valid again. See candidateRankingVersion 3->4's comment for the precedent.
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:5,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // candidateRankingVersion 5->6 (2026-07-29, user-directed youtube ranking overhaul): a reused-
+  // unchanged item would otherwise keep its stale YouTube candidate set, ranked/filtered by the old
+  // shorts-URL+duration-floor exclusion, instead of the new aspect-ratio/channel-size/age/duration/
+  // face preference ranking -- same precedent as the 4->5 bump above.
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:6,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
