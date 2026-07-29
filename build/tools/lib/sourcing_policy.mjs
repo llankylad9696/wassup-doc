@@ -133,9 +133,20 @@ export function flattenedQueries(item = {}) {
 // item.youtubeQueries (authored once, video items only, in author_grocery_media_plan.mjs) carries
 // literal brand + content-type terms ("Wonder Bread Classic White review") for this provider only;
 // every other provider keeps the existing searchPasses-derived queries unchanged.
+//
+// logo-dev is a third special case (2026-07-29, doc audit): api.logo.dev/search does company-name
+// PREFIX matching, not keyword search -- confirmed against docs.logo.dev. The searchPasses queries
+// for brand-logo items append "brand logo"/"company mark" suffixes (right for image-tag search,
+// wrong here -- they break prefix matching against a company-name index). item.brandName (authored
+// once, brand-logo items only) carries the bare, unsuffixed brand name for this provider only.
+// brandfetch is unaffected: its client resolves via item.domain directly and ignores query entirely
+// when a domain is present, so no query-shaping is needed there.
 export function providerQueryJobs(provider, item, searchPasses) {
   if (provider.id === "youtube" && Array.isArray(item.youtubeQueries) && item.youtubeQueries.length) {
     return item.youtubeQueries.map((query, index) => ({ query, queryPass: index + 1, queryRole: "youtube-brand-search" }));
+  }
+  if (provider.id === "logo-dev" && item.brandName) {
+    return [{ query: item.brandName, queryPass: 1, queryRole: "brand-name-prefix-search" }];
   }
   return searchPasses.flatMap(pass => pass.queries.map(query => ({ query, queryPass: pass.pass, queryRole: pass.role })));
 }

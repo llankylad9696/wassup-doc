@@ -291,6 +291,10 @@ for (const [globalIndex, shot] of shots.entries()) {
     // brand names and whose licensing forbids implying brand impersonation. See providerQueryJobs()
     // in lib/sourcing_policy.mjs for where this routes to youtube specifically.
     youtubeQueries: cls.mediaType === "video" ? [`${shot.topic.subject} review`, `${shot.topic.subject} ad`, shot.topic.subject] : undefined,
+    // logo-dev's /search does company-name PREFIX matching (docs.logo.dev, verified 2026-07-29) --
+    // the bare brand name, not the "brand logo"/"company mark"-suffixed searchPasses queries. See
+    // providerQueryJobs() in lib/sourcing_policy.mjs.
+    brandName: cls.mediaType === "brand-logo" ? shot.topic.subject : undefined,
     requiredAction: cls.mediaType === "video" ? "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread." : undefined,
     evidenceIntent: cls.mediaType === "document" ? {
       factToSupport: `The source artifact must directly support this narrated statement about ${shot.topic.subject}: ${cue || shot.topic.exact}.`,
