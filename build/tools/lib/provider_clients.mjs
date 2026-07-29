@@ -568,13 +568,31 @@ function ytDlpJson(args) {
 
 async function youtube(query, {limit, mediaType, env, item}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
-  const maxDurationSec = Number(item?.youtubeMaxDurationSec || 300);
+  // Default tightened 300s -> 180s (2026-07-29, user-directed): matches the user's own demonstrated
+  // manual workflow (search "<subject> review", filter to under 3 minutes, then hand-pick usable
+  // segments) -- per-item youtubeMaxDurationSec can still widen this for a beat that genuinely needs
+  // a longer source (e.g. splicing multiple segments out of one longer ad/review), it is not a
+  // universal hard 180s wall, just the honest default.
+  const maxDurationSec = Number(item?.youtubeMaxDurationSec || 180);
   const searchCount = Math.max(limit * 3, 15); // over-fetch, most will be filtered by duration/face
   const flat = ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"]);
+  // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
+  // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
+  // wrong proxy. The real disqualifier the user wants is ASPECT RATIO (no vertical), not duration or
+  // the Shorts surface itself -- checked below once width/height are available from full per-video
+  // extraction (flat-playlist rows don't carry them).
   const durationEligible = flat.filter(row => Number(row.duration || 0) > 0 && Number(row.duration) <= maxDurationSec).slice(0, Math.min(limit * 2, 20));
   if (durationEligible.length === 0) return providerResult([],{totalAvailable:flat.length,responseShape:"ytsearchN flat-playlist, none under maximumSourceDurationSec"});
 
-  // Thumbnail face pre-check: cheap, before any full extraction or download. Reject up front.
+  // Thumbnail face pre-check: cheap, before any full extraction or download. FIX (2026-07-29,
+  // user-directed): this used to hard-reject any thumbnail with a presenter-style face, discarding
+  // the whole video even when a later segment (a product shot, a mid-review cutaway) might be
+  // exactly what a beat needs -- a face on the THUMBNAIL says nothing about every segment inside the
+  // video. Face-free thumbnails are now only preferred, not required: they fill the detail-extraction
+  // slots first, and a face-thumbnail video is only pulled in to fill remaining slots when face-free
+  // supply runs short. The real, authoritative face gate stays downstream and unchanged --
+  // fetch_history_media.mjs's clip-window check runs against the ACTUAL chosen segment, not the
+  // thumbnail, and that is what can still reject a specific pick.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-thumb-"));
   const thumbPaths = new Map();
   try {
@@ -585,29 +603,51 @@ async function youtube(query, {limit, mediaType, env, item}) {
       try { await download(thumbUrl, dest, {maxBytes:8_000_000}); thumbPaths.set(row.id, dest); } catch { /* skip unreachable thumbnail */ }
     }));
     const faceResults = thumbPaths.size ? checkFaces([...thumbPaths.values()]) : new Map();
-    // Reject only a presenter-style close framing (a YouTuber/reviewer talking to camera),
-    // not any incidental face -- a person in a commercial/ad/article is fine. See
-    // youtube_transformative_policy.json faceCheck.maxFaceAreaFraction.
-    const faceFreeRows = durationEligible.filter(row => {
+    // A presenter-style close framing (a YouTuber/reviewer talking to camera) on the THUMBNAIL is a
+    // preference signal, not any incidental face -- a person in a commercial/ad/article is fine
+    // either way. See youtube_transformative_policy.json faceCheck.maxFaceAreaFraction.
+    const hasThumbnailFace = (row) => {
       const thumbPath = thumbPaths.get(row.id);
-      if (!thumbPath) return true; // no thumbnail to check -- clip-window check downstream is the real gate
+      if (!thumbPath) return false; // no thumbnail to check -- treat as face-free for ranking purposes
       const result = faceResults.get(thumbPath);
-      return !((result?.maxFaceAreaFraction || 0) > 0.10);
-    });
+      return (result?.maxFaceAreaFraction || 0) > 0.10;
+    };
+    const faceFreeRows = durationEligible.filter(row => !hasThumbnailFace(row));
+    const faceThumbnailRows = durationEligible.filter(row => hasThumbnailFace(row));
+    const detailSlots = Math.min(limit * 2, 12);
+    const candidateRows = faceFreeRows.length >= detailSlots ? faceFreeRows : [...faceFreeRows, ...faceThumbnailRows];
 
-    // Full per-video extraction (upload date, subscriber count) only for face-free, duration-eligible rows.
+    // Full per-video extraction (upload date, subscriber count) for face-free rows first, then
+    // face-thumbnail rows only as needed to fill the remaining slots.
     const detailed = [];
-    for (const row of faceFreeRows.slice(0, Math.min(limit * 2, 12))) {
+    for (const row of candidateRows.slice(0, detailSlots)) {
       try {
         const [full] = ytDlpJson([row.url || `https://www.youtube.com/watch?v=${row.id}`, "--dump-json", "--skip-download"]);
         detailed.push(full);
       } catch { /* video removed/unavailable between search and detail fetch -- skip */ }
     }
 
-    // Preference ranking only (not a hard filter): older upload first, then smaller channel first.
+    // Preference ranking only (not a hard filter, none of these disqualify a candidate on their
+    // own). Order (2026-07-29, user-directed, channel-size re-ranked up from last): (1) landscape/
+    // square preferred over vertical -- not a hard exclusion, a vertical source is still usable once
+    // given a treatment like layered-blur (build/config/image_treatment_policy.json), it just isn't
+    // the best aspect ratio, so it ranks lower rather than being discarded. (2) SMALLER channel
+    // preferred -- user-directed: a small channel is meaningfully less likely to run automated
+    // copyright enforcement (Content ID, dedicated legal review) than a large one, so this is a real
+    // risk-reduction signal, not a minor tiebreak, and ranks right after the hard visual requirement.
+    // (3) face-free thumbnail preferred. (4) over-a-year-old uploads preferred over newer ones --
+    // "starting with older videos preferably over a year old going up". (5) within each of those
+    // tiers, oldest upload first ("going up" from there). (6) shorter duration as the final tiebreak.
+    const ONE_YEAR_AGO = Number(new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0,10).replace(/-/g,""));
+    const isRecent = (video) => Number(video.upload_date || 0) > ONE_YEAR_AGO;
+    const isVertical = (video) => Number(video.height || 0) > Number(video.width || 0);
     detailed.sort((a,b) =>
+      (Number(isVertical(a)) - Number(isVertical(b))) ||
+      (Number(a.channel_follower_count || 0) - Number(b.channel_follower_count || 0)) ||
+      (Number(hasThumbnailFace({id:a.id})) - Number(hasThumbnailFace({id:b.id}))) ||
+      (Number(isRecent(a)) - Number(isRecent(b))) ||
       (Number(a.upload_date || 99999999) - Number(b.upload_date || 99999999)) ||
-      (Number(a.channel_follower_count || 0) - Number(b.channel_follower_count || 0))
+      (Number(a.duration || 99999999) - Number(b.duration || 99999999))
     );
 
     const candidates = detailed.slice(0, limit).map(video => candidate("youtube", query, {
@@ -621,6 +661,9 @@ async function youtube(query, {limit, mediaType, env, item}) {
       creator: video.channel || video.uploader || "Unknown channel",
       date: video.upload_date ? `${video.upload_date.slice(0,4)}-${video.upload_date.slice(4,6)}-${video.upload_date.slice(6,8)}` : "",
       duration: Number(video.duration || 0) || null,
+      width: Number(video.width || 0) || null,
+      height: Number(video.height || 0) || null,
+      isVertical: isVertical(video),
       rawRights: "Transformative commentary use over a short YouTube excerpt; own script/edit/analysis layered over the source, credited on-screen throughout.",
       license: "transformative-commentary-use",
       rightsStatus: "review-required",

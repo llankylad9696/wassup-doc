@@ -8,7 +8,8 @@
     "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies"
   },
   "maximumClipSeconds": 9,
-  "maximumSourceDurationSec": 300,
+  "maximumSourceDurationSec": 180,
+  "maximumSourceDurationSecNote2026_07_29": "Tightened from 300s to 180s: matches the user's own demonstrated manual sourcing workflow (search '<subject> review', filter to under 3 minutes, hand-pick usable candidates/segments -- Shorts and sub-1-minute ads included). provider_clients.mjs's youtube() adapter reads this same 180s default and can still be widened per-item via youtubeMaxDurationSec for a beat that genuinely needs to splice several segments out of one longer source.",
   "maximumEpisodeRuntimeShare": 0.35,
   "maximumEpisodeRuntimeShareNote2026_07_29": "Raised from 0.05 (user-directed): 'we can source even more from youtube... youtube should provide enough coverage for what we need'. Kept below 0.5 deliberately -- this lane covers genuine sourcing gaps, it should not become the majority of the episode's visual diet; competitor-forensics evidence (research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md) shows even channels leaning hard on this style keep literal-brand/product footage as roughly half their runtime, with abstract/process claims filled mostly by a small reused generic-broll pool, not wall-to-wall third-party excerpts. maximumClipSeconds (9s) and the per-source share formula below are unchanged -- more coverage comes from MORE distinct short excerpts across more beats, not longer individual ones.",
   "perSourceBudgetFormula": "episodeDurationSec * maximumEpisodeRuntimeShare / max(1, distinctYoutubeSourcesPlannedThisEpisode), flooredAtOneClip: maximumClipSeconds -- always computed per-episode from the real planned source count, never a flat constant.",
