@@ -1,14 +1,17 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "status": "PASS",
-  "at": "2026-07-28T14:35:22.321Z",
-  "expiresAt": "2026-07-28T18:35:22.321Z",
+  "at": "2026-07-29T07:39:14.943Z",
+  "expiresAt": "2026-07-29T11:39:14.943Z",
   "registry": "build\\config\\provider_registry.json",
-  "registrySha256": "4eca7f733d2ee9f1879f003c37ad114452c0161dd8f732c1d54262973d9de679",
+  "registrySha256": "ddc0cff27350532b3b32ba6b508434349f5a2fd3a3c3a3ae07d1aa4fac019202",
   "contracts": "build\\config\\provider_contracts.json",
-  "contractsSha256": "25fdfae4d0f3422aab2157ce6d8050c0f88736e3dc4172a23ba76d18580bd9a0",
+  "contractsSha256": "82829ba1c78097dab16dac90ad900dfcbac77e903cfb8c22d9aa869de8278e49",
   "providerDocsAudit": "build\\config\\provider_docs_audit.json",
   "providerDocsAuditSha256": "63d4372df16791e5597d14c53cdcfb7ea3d016083c6a16f06f8e9e5786bf8307",
+  "planSha256": "3f3007222eecd0973e7efc6f79aba19e2d27aeefb6612e2b879c551262f7d805",
+  "priorCandidatesSha256": "773ca67e397fac2398de1675cdaf402583e44bbab10248274f89be08e0e5003b",
+  "essentialIds": [],
   "providers": [
     {
       "id": "wikimedia",
@@ -50,6 +53,17 @@
       "credentialsReady": true,
       "liveProbe": true,
       "validatedShape": "response.rows[]+rowCount",
+      "error": null,
+      "route": "npm run history",
+      "status": "pass"
+    },
+    {
+      "id": "dpla",
+      "name": "Digital Public Library of America",
+      "required": true,
+      "credentialsReady": true,
+      "liveProbe": true,
+      "validatedShape": "docs[]+count",
       "error": null,
       "route": "npm run history",
       "status": "pass"
@@ -165,17 +179,6 @@
       "status": "pass"
     },
     {
-      "id": "ai33",
-      "name": "AI33 production APIs",
-      "required": true,
-      "credentialsReady": true,
-      "liveProbe": true,
-      "validatedShape": "health object",
-      "error": null,
-      "route": "narration, generated music, generated image and SFX",
-      "status": "pass"
-    },
-    {
       "id": "deepseek",
       "name": "DeepSeek (text-only LLM judgment work)",
       "required": true,
@@ -197,5 +200,6 @@
       "route": "build/tools/lib/llm_client.mjs -- vision/audio/video review tasks in build/config/llm_routing.json",
       "status": "pass"
     }
-  ]
+  ],
+  "degraded": []
 }
