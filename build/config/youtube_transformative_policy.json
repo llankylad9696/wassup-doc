@@ -9,7 +9,8 @@
   },
   "maximumClipSeconds": 9,
   "maximumSourceDurationSec": 300,
-  "maximumEpisodeRuntimeShare": 0.05,
+  "maximumEpisodeRuntimeShare": 0.35,
+  "maximumEpisodeRuntimeShareNote2026_07_29": "Raised from 0.05 (user-directed): 'we can source even more from youtube... youtube should provide enough coverage for what we need'. Kept below 0.5 deliberately -- this lane covers genuine sourcing gaps, it should not become the majority of the episode's visual diet; competitor-forensics evidence (research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md) shows even channels leaning hard on this style keep literal-brand/product footage as roughly half their runtime, with abstract/process claims filled mostly by a small reused generic-broll pool, not wall-to-wall third-party excerpts. maximumClipSeconds (9s) and the per-source share formula below are unchanged -- more coverage comes from MORE distinct short excerpts across more beats, not longer individual ones.",
   "perSourceBudgetFormula": "episodeDurationSec * maximumEpisodeRuntimeShare / max(1, distinctYoutubeSourcesPlannedThisEpisode), flooredAtOneClip: maximumClipSeconds -- always computed per-episode from the real planned source count, never a flat constant.",
   "sourceAudioDefault": "muted",
   "faceCheck": {
@@ -52,7 +53,12 @@
     "transformativeUseNote"
   ],
   "creditOverlay": {
-    "requiredForEntireExcerpt": true,
+    "requiredForEntireExcerpt": false,
+    "displayMode": "pulse-start-end",
+    "pulseHoldSec": 1.6,
+    "pulseFadeSec": 0.35,
+    "opacityWhileVisible": 0.85,
+    "note2026_07_29": "Attribution is still required on every excerpt (rightsBasis stays transformative-commentary-use) but no longer stays on screen for the excerpt's entire duration -- user-directed retention concern (many 9s excerpts across an episode summed to a large on-screen share). A brief pulse at the excerpt's start and, when there's room, its end preserves real per-clip attribution at materially lower cumulative screen-time than requiredForEntireExcerpt did.",
     "defaultPosition": "top-left",
     "alternatePosition": "top-right",
     "safeInsetPx": 48,

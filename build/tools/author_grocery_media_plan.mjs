@@ -116,7 +116,35 @@ const shots = TOPICS.flatMap((topic, sectionIndex) => {
 // Give product/source proof roughly 41% of runtime, moving context roughly
 // 42%, and documents/logos the remainder. Hero classification in the locked
 // storyboard further breaks up these classes without mislabelling file kinds.
+// Real-competitor-forensics-derived content classifier (2026-07-29). Gemini analysis of 45
+// sampled clips across 5 real competitor videos (research/reference_videos/GEMINI_REANALYSIS_
+// 2026-07-27.md's follow-up pass) found their b-roll behavior is gated by CLAIM TYPE, not a
+// fixed rotation: literal-brand/product footage for concrete brand claims (51% baseline, 0% at
+// abstract/process claims), a designed graphic/document card specifically for citation-bearing
+// claims (stat/study/regulatory-body references -- 7% of miss-moments, but the ONLY treatment
+// used there), and generic-contextual-broll/stock-cutaway for everything else abstract (93%
+// combined at miss-moments). shotClass() previously assigned mediaType purely by
+// globalIndex % N -- arbitrary rotation, blind to what the beat actually claims. claimClass()
+// reads the beat's own text and reports which of the two evidenced special cases applies, so
+// citation beats can be routed to the document/evidence-card lane regardless of rotation, and
+// process/abstract beats can get a broader, thematic mustShow instead of the literal narrative
+// context text (which is what was driving most of the 88% wildly-off-topic review failures --
+// stock/archival libraries genuinely do not have footage matching a literal 10-word sentence).
+const CITATION_CUES = /\b(\d+(\.\d+)?\s?%|according to|studies? (show|found|suggest)|research (shows|found)|\bfda\b|\busda\b|\bcdc\b|\bwho\b|regulatory|regulation|banned in|linked to cancer|study|citation|report(ed)? that)\b/i;
+const PROCESS_ABSTRACT_CUES = /\b(industrial|production line|manufactur\w*|supply chain|processing plant|factory|distribution|corporate practice|ingredient sourc\w*|supply route|company policy|business practice)\b/i;
+function claimClass(shot) {
+  const text = `${shot.topic.subject || ""} ${shot.topic.context || ""} ${shot.topic.exact || ""}`;
+  return { citation: CITATION_CUES.test(text), processAbstract: PROCESS_ABSTRACT_CUES.test(text) };
+}
+
 function shotClass(shot, globalIndex) {
+  const claim = claimClass(shot);
+  if (claim.citation) {
+    // A citation-bearing claim (stat, study, regulatory reference) is the one case competitor
+    // forensics shows is handled almost exclusively with a designed graphic/document card, not
+    // stock footage at all -- route it there regardless of where the rotation would have landed.
+    return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
+  }
   const local = shot.localIndex;
   if (local === 0 && shot.sectionIndex > 0 && shot.sectionIndex < TOPICS.length - 1) {
     // Exact-domain logo APIs do not consistently index grocery sub-brands. A failed logo
@@ -252,8 +280,19 @@ for (const [globalIndex, shot] of shots.entries()) {
   // candidate pool was. Video mustShow is now category-level, matching how image mustShow was
   // already phrased -- truthful category context is enough; real action footage is reserved for
   // the beats where it is genuinely available and worth the higher bar, not demanded universally.
+  // 2026-07-29 (user-directed, competitor-forensics-backed): a beat whose claim is
+  // process/abstract (manufacturing, supply chain, regulatory, corporate practice -- see
+  // claimClass() above) is exactly the case where real competitors do NOT chase literal footage
+  // of the named subject -- they run a small reused pool of thematic/generic stock instead
+  // (93% generic-or-cutaway at their own miss-moments, 0% literal-brand-match). Using the raw
+  // topic.context sentence as mustShow[0] for these beats was demanding footage that plausibly
+  // does not exist anywhere sourceable; a broader thematic requirement matches how this content
+  // actually gets covered, on our channel and theirs.
+  const claim = claimClass(shot);
   const mustShow = cls.mediaType === "video"
-    ? [shot.topic.context, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
+    ? claim.processAbstract
+      ? [`generic, thematically relevant grocery/food-industry process or supply-chain b-roll -- not required to depict ${shot.topic.subject} specifically`, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
+      : [shot.topic.context, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
     : cls.mediaType === "brand-logo"
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
       : cls.mediaType === "document"

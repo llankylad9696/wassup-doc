@@ -1872,20 +1872,32 @@ const SFX_CLIPS=[];
 // prio: 3 = chapter stinger (fixed), 2 = card-entry hit, 1 = secondary accent. Callers may
 // override (stinger call sites pass 3 explicitly); default derives from the sound's role.
 const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,"soft-whoosh":2,"evidence-tick":1,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
-// youtube-transformative source-takeover credit: a small, persistent top-left chip
-// ("Source: @Channel") that stays visible for the ENTIRE window the excerpt is on screen
-// (build/config/youtube_transformative_policy.json creditOverlay.requiredForEntireExcerpt) --
-// unlike the item-label chip above, this one does not fade mid-window; it only enters at the
-// excerpt's start and exits at its end. Anchored at the same 192/108 brand safe-margin the
-// item-label chip uses (safely clears the caption bar and face-zone), single line, well above
-// the policy's minimumFontPxAt1080p:24 floor.
+// youtube-transformative source-takeover credit: a small top-left chip ("Source: @Channel").
+// FIX (2026-07-29, user-directed retention concern): this used to stay visible for the ENTIRE
+// window the excerpt is on screen (creditOverlay.requiredForEntireExcerpt) -- fine for one clip,
+// but summed across many 9s excerpts spread through an episode that put attribution text on
+// screen for a large share of total runtime, which hurts watch-through. Attribution is still
+// mandatory on every excerpt (rightsBasis stays transformative-commentary-use, requiredFields
+// still demands creditText) -- it now PULSES briefly at the excerpt's start and, when there's
+// room, its end (youtube_transformative_policy.json creditOverlay: pulse-start-end,
+// pulseHoldSec/pulseFadeSec/opacityWhileVisible) instead of holding the whole duration. A short
+// excerpt gets a single start-only pulse rather than two overlapping ones. Anchored at the same
+// 192/108 brand safe-margin the item-label chip uses (clears the caption bar and face-zone),
+// single line, at the policy's minimumFontPxAt1080p:24 floor.
 function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText){
   const start = Q(startSec), dur = Q(durSec);
   if (dur <= 0.6) return; // too short for the credit to be legibly present -- caller should not have called this
-  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:56px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:8px 20px;width:max-content;max-width:640px;"><span style="font-family:'DM Sans';font-weight:700;font-size:26px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
-  tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:1,duration:0.35,ease:'power2.out'},${start.toFixed(4)});`);
-  tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:0.3,ease:'power2.in'},${Q(start+dur-0.3).toFixed(4)});`);
-  tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${Q(start+dur).toFixed(4)});`);
+  const HOLD = 1.6, FADE = 0.35, OPACITY = 0.85;
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:'DM Sans';font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
+  const pulse = (pulseStart, pulseEnd) => {
+    tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${pulseStart.toFixed(4)});`);
+    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:${FADE},ease:'power2.in'},${Q(pulseEnd-FADE).toFixed(4)});`);
+    tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${pulseEnd.toFixed(4)});`);
+  };
+  const startPulseEnd = Q(Math.min(start+HOLD+FADE, start+dur));
+  const canFitEndPulse = dur >= (HOLD+FADE)*2 + 0.5; // enough room for two non-overlapping pulses
+  pulse(start, startPulseEnd);
+  if (canFitEndPulse) pulse(Q(start+dur-HOLD-FADE), Q(start+dur));
 }
 
 function sfx(tlines, absRel, name, prio){
