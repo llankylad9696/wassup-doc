@@ -68,13 +68,28 @@ function resolveReviewable(name) {
   if (!record) return { error: `no candidate record for "${name}" in candidates.json` };
   if (record.outcome !== "selected") return { error: `candidate "${name}" outcome is "${record.outcome}", not "selected" -- this tool only reviews an already-picked rung, it does not choose one` };
 
+  // A shortlisted candidate can fail to materialize for reasons unrelated to relevance (a
+  // malformed provider URL, a transient download failure) -- confirmed live: a DPLA candidate
+  // with a relative isShownBy path was shortlist[0] and never got a strip, hard-blocking the
+  // whole item even though 4 other shortlisted alternates for the SAME item materialized fine.
+  // Fall through the shortlist in order to the first candidate that actually has a materialized
+  // artifact, instead of hard-failing on shortlist[0] specifically.
+  const hasArtifact = (c) => {
+    if (!c) return false;
+    const p = c.mediaType === "video" ? c.localStrip : c.mediaType === "audio" ? c.localWaveform : c.localPreview;
+    return !!p && fs.existsSync(path.resolve(ROOT, p));
+  };
   const existingPick = selectionDoc.items?.[name]?.pick;
   const shortlistIds = shortlistByName[name];
-  const candidate = existingPick
-    ? record.candidates?.find((c) => c.id === existingPick)
-    : (Array.isArray(shortlistIds) && shortlistIds.length
-        ? record.candidates?.find((c) => c.id === shortlistIds[0])
-        : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99))[0]);
+  let candidate;
+  if (existingPick) {
+    candidate = record.candidates?.find((c) => c.id === existingPick);
+  } else if (Array.isArray(shortlistIds) && shortlistIds.length) {
+    const byId = new Map((record.candidates || []).map((c) => [c.id, c]));
+    candidate = shortlistIds.map((id) => byId.get(id)).find(hasArtifact) || byId.get(shortlistIds[0]);
+  } else {
+    candidate = [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99))[0];
+  }
   if (!candidate) return { error: `no reviewable candidate found for "${name}"` };
 
   // localStrip/localWaveform/localPreview are ALWAYS review-artifact IMAGES (a filmstrip contact
