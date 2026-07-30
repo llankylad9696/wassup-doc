@@ -176,12 +176,20 @@ const exhaustedGeminiCombos = new Set();
 // the next model in build/config/llm_routing.json's geminiModelFallback[] (all live-probed for
 // real callability + vision response on 2026-07-28 -- the API's model catalog lists several dead
 // ones, e.g. gemini-2.5-flash 404s "no longer available to new users" despite being listed).
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
   const keys = geminiKeys(env);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
-  const body = { contents: [{ parts }], generationConfig: { maxOutputTokens: maxTokens || 2000 } };
+  // jsonMode was previously accepted by callLlm() but never threaded through to the actual Gemini
+  // request -- callers relied entirely on prompt wording to get JSON back. Flash models mostly
+  // complied anyway, which hid the gap; Gemma (much smaller, wired in 2026-07-30 for triage) does
+  // not, producing near-constant "response did not parse as JSON" retries. responseMimeType is the
+  // API's native JSON-mode field (generateContent, all Gemini/Gemma models) -- use it whenever the
+  // caller actually wants JSON instead of leaving it to the model's own discretion.
+  const generationConfig = { maxOutputTokens: maxTokens || 2000 };
+  if (jsonMode) generationConfig.responseMimeType = "application/json";
+  const body = { contents: [{ parts }], generationConfig };
 
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
@@ -355,7 +363,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       result = await callGemini({
         root, env, models,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
-        geminiModelLimits: routing.geminiModelLimits,
+        geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
       });
     }
   } catch (error) {
