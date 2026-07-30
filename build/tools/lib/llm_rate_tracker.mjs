@@ -102,26 +102,6 @@ function inFlightEntries(key, now) {
   inFlight.set(key, arr);
   return arr;
 }
-
-// PER-KEY COOLDOWN (2026-07-30, user-directed, live dashboard evidence: real free-tier RPM/TPM for
-// gemini-3.1-flash-lite and gemini-3.5-flash-lite is being consumed almost together on the SAME key
-// even though this tracker books them as two independent per-model combos -- the dashboard's
-// "Project" grouping shows a shared per-key ceiling in practice, not a clean per-model split, so
-// firing both models back-to-back on one key overshoots faster than a per-combo RPM check alone can
-// react to. User's fix: pace every call on a given key at least this far apart, regardless of which
-// model it's for. 70s is a deliberately heavy buffer relative to the tightest real ceiling seen
-// (15 RPM = one call per 4s in theory) -- the buffer is the whole point, not a computed minimum.
-const KEY_COOLDOWN_MS = 70 * 1000;
-const inFlightKeyUse = new Map(); // keyIndex -> last reservation timestamp (this process only)
-/** True if keyIndex has had a real or reserved call (any model) within KEY_COOLDOWN_MS, checking
- * both the persisted cross-process ledger (via mostRecentKeyUseAt) and this process's own in-flight
- * reservations (a call already fired but not yet persisted). */
-function keyOnCooldown(root, keyIndex, models, now) {
-  const persistedLast = mostRecentKeyUseAt(root, keyIndex, models);
-  const inProcessLast = inFlightKeyUse.get(keyIndex) || 0;
-  const last = Math.max(persistedLast, inProcessLast);
-  return last > 0 && now - last < KEY_COOLDOWN_MS;
-}
 /** Synchronous check-and-reserve for one (model, keyIndex) combo. Returns true and reserves the
  * slot in-process if the combined persisted+in-flight RPM/RPD/TPM counts are still under limits;
  * returns false (no reservation made) otherwise. Call releaseReservation once the real call
@@ -135,13 +115,10 @@ function keyOnCooldown(root, keyIndex, models, now) {
  * gemini-3.5-flash-lite/gemini-3.1-flash-lite despite the persisted ledger showing every combo
  * "clear". estimatedTokens is a conservative pre-call guess (real usage is only known after the
  * response returns); reserving against the guess is strictly safer than not reserving at all. */
-export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, cooldownModels = null) {
+export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0) {
   if (!limits || !limits.rpm || !limits.rpd) return true; // unknown model -- don't block on data we don't have
-  const now = Date.now();
-  // Per-key cooldown check FIRST -- cheapest reject, and the real-world overshoot cause this session
-  // (shared per-key ceiling across model variants the per-combo checks below can't see).
-  if (cooldownModels && keyOnCooldown(root, keyIndex, cooldownModels, now)) return false;
   const key = comboKey(model, keyIndex);
+  const now = Date.now();
   const persisted = (readUsage(root).combos[key] || []).map((e) => (typeof e === "number" ? { t: e, tokens: 0 } : e)).filter((e) => e.t >= now - RPD_WINDOW_MS);
   const reserved = inFlightEntries(key, now);
   const dayCount = persisted.length + reserved.length;
@@ -155,7 +132,6 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
   }
   reserved.push({ t: now, tokens: estimatedTokens });
   inFlight.set(key, reserved);
-  if (cooldownModels) inFlightKeyUse.set(keyIndex, now); // starts this key's 70s cooldown immediately, not on completion
   return true;
 }
 /** Release an in-process reservation once the real call has resolved (recordCall persists the
