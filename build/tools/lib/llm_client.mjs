@@ -210,7 +210,13 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     } catch (error) {
       recordCall(root, model, keyIndex, 0);
       lastError = error;
-      const rotatable = error.status === 429 || error.status === 403 || error.status === 503;
+      // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
+      // disabled (confirmed live 2026-07-30 -- ACCOUNT_STATE_INVALID) returns 401 on EVERY call,
+      // not a transient auth glitch. Without this, callGemini's `!rotatable` branch threw on the
+      // very first combo tried whenever that combo landed on the dead key, skipping the other 6
+      // keys and every fallback model entirely -- the exact "stuck on one dead combo" failure the
+      // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
+      const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
       if (!rotatable || isLastCombo) throw error;
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
