@@ -406,8 +406,11 @@ export async function runLlmTask(root, taskName, input = {}) {
       // EXCEPTION: Gemma flatly rejects audio input (confirmed live 2026-07-30, 400 INVALID_ARGUMENT
       // "Audio input modality is not enabled for this model" on both 26B/31B) -- a call with real
       // audio media skips Gemma entirely and goes straight to the Flash chain, which is the only
-      // thing that can actually do it.
-      const callHasAudio = Array.isArray(input.media) && input.media.some((m) => String(m?.mimeType || "").startsWith("audio/"));
+      // thing that can actually do it. VIDEO COUNTS TOO (found live in this same run): an mp4 with a
+      // normal embedded audio track hit the identical rejection -- Gemini's video pipeline processes
+      // the audio track alongside the frames, and Gemma rejects that combined stream the same way it
+      // rejects standalone audio. Treat any video/* media the same as audio/* for this exclusion.
+      const callHasAudio = Array.isArray(input.media) && input.media.some((m) => /^(audio|video)\//.test(String(m?.mimeType || "")));
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
       const gemmaOrder = Array.isArray(routing.gemmaModelFallback) ? routing.gemmaModelFallback : [];
       const flashChain = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
