@@ -388,6 +388,26 @@ const run = async () => {
   flush();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);
+  // FEED needsResourcing INTO shortlist_gaps.json (2026-07-30, user-directed: "runs autonomously
+  // next time making the correct decision without my input"). fetch_history_media.mjs already reads
+  // shortlist_gaps.json and auto-widens (doubles the candidate cap, forces a re-search bypassing
+  // unchanged-record reuse) for any beat named in it -- author_stock_shortlist.mjs already writes
+  // shortlist-time collision gaps here. This was the missing half: a REVIEW-TIME quality gap (every
+  // shortlisted candidate scored below even the tolerant floor) never reached this file, so the
+  // exact same auto-widen machinery never fired for it -- a beat could fail review every single run
+  // with no automatic path to more/different candidates. Merge review-time gaps in alongside
+  // shortlist-time ones so the next `history:candidates` run picks up BOTH kinds automatically, no
+  // human diagnosis required. Additive: never overwrites an existing gap entry for the same name.
+  const resourcingGaps = failures.filter((f) => f.needsResourcing).map((f) => ({ name: f.name, source: "review-quality", reason: f.error }));
+  if (resourcingGaps.length) {
+    const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
+    let existing = { gaps: [] };
+    try { existing = JSON.parse(fs.readFileSync(gapsFile, "utf8")); } catch { /* no prior gaps file, start fresh */ }
+    const byName = new Map((existing.gaps || []).map((g) => [g.name, g]));
+    for (const gap of resourcingGaps) byName.set(gap.name, gap); // review-quality gap wins if this name already had a collision gap -- both point at "needs a broader/different search"
+    fs.writeFileSync(gapsFile, `${JSON.stringify({ ...existing, generatedAt: new Date().toISOString(), gaps: [...byName.values()] }, null, 2)}\n`);
+    console.error(`llm_review_media: recorded ${resourcingGaps.length} review-quality gap(s) in shortlist_gaps.json -- run history:candidates to auto-widen search for them, no manual diagnosis needed.`);
+  }
   if (failures.length) {
     console.error(`llm_review_media: ${failures.length} item(s) did not get a review this pass -- re-run --all to retry (already-reviewed items are unaffected, this only fills gaps):`);
     for (const f of failures) console.error(`  ${f.name}: ${f.error || f.fallback}`);
