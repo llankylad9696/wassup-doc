@@ -84,7 +84,17 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   if (selection?.pick && !claimedCandidateIds.has(selection.pick)) claimedCandidateIds.set(selection.pick, name);
 }
-const collides = (candidate) => claimedCandidateIds.has(candidate.id) || (candidate.reviewEvidence?.artifactSha256 && claimedContentShas.has(candidate.reviewEvidence.artifactSha256));
+// A candidate only "collides" when it is claimed by a DIFFERENT beat. --all reprocesses every
+// selected item on each pass (not just gaps), and the claim maps are seeded from this item's own
+// prior selection before it re-reviews -- without the owner check below, every item that already
+// had a valid pick would collide with itself on the very next --all retry.
+const collides = (candidate, name) => {
+  const idOwner = claimedCandidateIds.get(candidate.id);
+  if (idOwner !== undefined && idOwner !== name) return true;
+  const shaOwner = candidate.reviewEvidence?.artifactSha256 ? claimedContentShas.get(candidate.reviewEvidence.artifactSha256) : undefined;
+  if (shaOwner !== undefined && shaOwner !== name) return true;
+  return false;
+};
 const claim = (name, candidate) => {
   claimedCandidateIds.set(candidate.id, name);
   if (candidate.reviewEvidence?.artifactSha256) claimedContentShas.set(candidate.reviewEvidence.artifactSha256, name);
@@ -287,7 +297,7 @@ async function reviewItem(name) {
   // Prefer an uncollided candidate over a higher-scoring but already-claimed one -- picking the
   // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
   // time, when a genuinely passing, uncollided alternate may already be sitting in the same pool.
-  const uncollided = pool.filter((r) => !collides(r.candidate));
+  const uncollided = pool.filter((r) => !collides(r.candidate, name));
   // FIX (2026-07-29, user-directed convergence fix): when EVERY scored candidate in this beat's
   // pool is already claimed by another beat, forcing a reuse anyway just relocates the failure to
   // verify_media_review.mjs's cross-allocation-uniqueness check downstream -- the item still fails,
