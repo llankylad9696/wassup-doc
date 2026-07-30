@@ -20,6 +20,7 @@
     "media:plan:author": "node build/tools/stage_runner.mjs media-plan-authoring --next \"validate the plan, then fetch history candidates\" -- node build/tools/author_grocery_media_plan.mjs",
     "history": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs",
     "history:candidates": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs --candidates",
+    "history:shortlist": "node build/tools/stage_runner.mjs history-shortlist --next \"materialize strips with history:strips\" -- node build/tools/author_stock_shortlist.mjs",
     "history:strips": "node build/tools/stage_runner.mjs history-review-artifacts --next \"inspect every preview strip and waveform\" -- node build/tools/fetch_history_media.mjs --strips",
     "history:apply": "node build/tools/stage_runner.mjs history-selections --next \"run the immutable media census\" -- node build/tools/fetch_history_media.mjs --apply-selections",
     "history:review": "node build/tools/stage_runner.mjs independent-media-review --next \"apply only this attested immutable selection batch\" -- node build/tools/verify_media_review.mjs",
