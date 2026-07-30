@@ -149,6 +149,12 @@ function shotClass(shot, globalIndex) {
       ? { mediaType: "image", productionClass: "product-proof", tier: "open-media-api" }
       : { mediaType: "image", productionClass: "product-proof", tier: "stock-api" };
   }
+  if (thinForVideo(shot.topic.section)) {
+    // Availability-aware downgrade (Phase 3): this section's real video supply is thin per the
+    // entity inventory, but its image supply is not -- author the allocation against what
+    // genuinely exists instead of a video rung likely to end in an honest-miss.
+    return { mediaType: "image", productionClass: "context-action", tier: "stock-api" };
+  }
   return { mediaType: "video", productionClass: "context-action", tier: "stock-api" };
 }
 
@@ -213,6 +219,26 @@ function documentaryPasses(shot) {
 // it in their ladder, despite the tier being fully built (policy, adapter, review licensing, fetch
 // wiring, watermark/credit treatment) since earlier this session. That silently starved video beats
 // of a real fallback rung and pushed generic/off-topic stock candidates through as the only option.
+// PHASE 3 (2026-07-30, availability-aware allocation authoring): consult the entity inventory
+// (fetch_entity_inventory.mjs's output, if it has been run for this episode) at plan-authoring
+// time, not only after a failed shortlist. When a section's real candidate pool for "video" is
+// thin (same MIN_CANDIDATES_BEFORE_BROADENING threshold that tool uses) but "image" is healthy,
+// downgrade that section's video beats to image up front instead of authoring an allocation the
+// real supply can't fill -- the same resolution build/tools/CLAUDE.md already documents as the
+// default for an under-served video beat discovered post-hoc, just triggered earlier.
+const MIN_CANDIDATES_BEFORE_BROADENING = 6;
+const entityInventoryFile = path.join(ROOT, "assets", "history", "_review", "entity_inventory.json");
+let entityInventory = {};
+if (fs.existsSync(entityInventoryFile)) {
+  try { entityInventory = JSON.parse(fs.readFileSync(entityInventoryFile, "utf8")).entities || {}; } catch { /* absent/stale inventory just means no downgrade signal this run */ }
+}
+function thinForVideo(section) {
+  const entity = entityInventory[section];
+  if (!entity) return false;
+  const counts = entity.candidateCounts || {};
+  return (counts.video || 0) < MIN_CANDIDATES_BEFORE_BROADENING && (counts.image || 0) >= MIN_CANDIDATES_BEFORE_BROADENING;
+}
+
 const registryOrder = REGISTRY_POLICY.fallbackOrder;
 function ladderFor(tier, mediaType) {
   const primary = ["historical-api", "logo-api", "open-media-api"].includes(tier) ? tier : "stock-api";
@@ -263,30 +289,20 @@ for (const [globalIndex, shot] of shots.entries()) {
   // candidate pool was. Video mustShow is now category-level, matching how image mustShow was
   // already phrased -- truthful category context is enough; real action footage is reserved for
   // the beats where it is genuinely available and worth the higher bar, not demanded universally.
-  // 2026-07-29 (user-directed, competitor-forensics-backed): a beat whose claim is
-  // process/abstract (manufacturing, supply chain, regulatory, corporate practice -- see
-  // claimClass() above) is exactly the case where real competitors do NOT chase literal footage
-  // of the named subject -- they run a small reused pool of thematic/generic stock instead
-  // (93% generic-or-cutaway at their own miss-moments, 0% literal-brand-match). Using the raw
-  // topic.context sentence as mustShow[0] for these beats was demanding footage that plausibly
-  // does not exist anywhere sourceable; a broader thematic requirement matches how this content
-  // actually gets covered, on our channel and theirs.
-  const claim = claimClass(shot);
+  // PHASE 3 (2026-07-30): the permissive multi-option phrasing below used to apply only to
+  // process/abstract-claim video beats. Real reviewer evidence (history:review) shows the same
+  // over-literal-match problem hits ordinary video AND image beats identically -- competitors'
+  // own footage grammar (REFERENCE_VIDEO_FORENSICS.md) doesn't chase a literal depiction for most
+  // coverage regardless of claim type, so this is now the default mustShow template for every
+  // video/image beat, not a special case reserved for process/abstract claims.
+  const permissivePhrase = (categoryLabel) => `${categoryLabel} content plausibly connected to ${shot.topic.subject} -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`;
   const mustShow = cls.mediaType === "video"
-    ? claim.processAbstract
-      // FIX (2026-07-29, same-session correction): the first version of this phrase read as a
-      // NEW specific requirement ("must show generic process b-roll"), not the permissive range
-      // it was meant to be -- confirmed live, it rejected a genuinely good literal-brand match
-      // for not being generic enough. The point of loosening this for process/abstract claims is
-      // that MULTIPLE kinds of content should satisfy it, not that one narrower kind replaces
-      // another.
-      ? [`bread/grocery-category content plausibly connected to ${shot.topic.subject} -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, or general bread-category context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
-      : [shot.topic.context, "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
+    ? [permissivePhrase("Bread/grocery-category"), "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
     : cls.mediaType === "brand-logo"
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
       : cls.mediaType === "document"
         ? [shot.topic.subject, "a genuine source or evidence artifact", "legible evidence relevant to the narration"]
-        : [shot.topic.context, "truthful bread category context without impersonating the named brand", "clear editable framing at 1920 by 1080"];
+        : [permissivePhrase("Bread/grocery-category"), "truthful bread category context without impersonating the named brand", "clear editable framing at 1920 by 1080"];
   const base = {
     beatId,
     allocationId,
