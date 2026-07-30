@@ -37,6 +37,27 @@ function parseRetryAfterMs(response) {
   return Number.isFinite(when) ? Math.max(0, when - Date.now()) : 0;
 }
 
+// Google APIs (Gemini/Vertex, gRPC-transcoded) signal 429 backoff via a google.rpc.RetryInfo object
+// in the JSON error body's error.details[], not the HTTP Retry-After header -- confirmed this
+// session: parseRetryAfterMs's header read was always 0 against Gemini, so requestJson's backoff
+// never actually knew Google's own recommended wait and fell back to a generic fixed schedule. This
+// is the officially documented mechanism (google.rpc.RetryInfo.retryDelay, a string like "31s" or
+// "31.5s") -- parse it when present so 429 backoff genuinely honors what Google tells us to wait.
+function parseGoogleRetryDelayMs(rawBody) {
+  try {
+    const doc = JSON.parse(rawBody);
+    const details = doc?.error?.details;
+    if (!Array.isArray(details)) return 0;
+    const retryInfo = details.find((d) => d["@type"] === "type.googleapis.com/google.rpc.RetryInfo");
+    const delay = retryInfo?.retryDelay;
+    if (!delay) return 0;
+    const seconds = Number(String(delay).replace(/s$/, ""));
+    return Number.isFinite(seconds) ? Math.max(0, seconds * 1000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function redactSensitiveText(value) {
   return String(value)
     .replace(/([?&](?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)=)[^&\s]+/gi, "$1[REDACTED]")
@@ -85,10 +106,11 @@ export async function request(url, options = {}, timeoutMs = 20000) {
     const headers = {...(defaultUserAgent ? {"user-agent": defaultUserAgent} : {}), ...(options.headers || {})};
     const response = await fetch(url, {...options, headers, signal: controller.signal, redirect: "follow"});
     if (!response.ok) {
-      const body = redactSensitiveText((await response.text()).slice(0, 500));
+      const rawBody = await response.text();
+      const body = redactSensitiveText(rawBody.slice(0, 500));
       const error = new Error(`${response.status} ${response.statusText} for ${safeUrl(url)}${body ? `: ${body}` : ""}`);
       error.status = response.status;
-      if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response);
+      if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody);
       throw error;
     }
     return response;
