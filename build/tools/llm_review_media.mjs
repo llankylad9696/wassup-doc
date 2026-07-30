@@ -339,7 +339,11 @@ const flush = () => {
 const run = async () => {
   if (!ALL) {
     const result = await reviewItem(NAME);
-    if (!result.ok) process.exit(result.fallback ? 3 : 1);
+    // FIX (2026-07-30): this used to exit with NO message at all on failure -- confirmed live,
+    // debugging a genuine collision fix took far longer than it should have because `--name X`
+    // failing gave zero indication of why, unlike --all's per-item failure log. Surface the same
+    // reason --all already prints before exiting.
+    if (!result.ok) { console.error(`llm_review_media: ${NAME}: ${result.error || result.fallback || "no reason recorded"}`); process.exit(result.fallback ? 3 : 1); }
     selectionDoc.items[NAME] = result.selection;
     flush();
     console.log(`llm_review_media: wrote selections.items["${NAME}"] (pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}). Run npm run history:review separately to independently verify this evidence.`);
