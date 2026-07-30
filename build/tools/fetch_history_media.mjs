@@ -256,6 +256,19 @@ async function buildCandidates() {
   // batch's item record is provably unchanged.
   const priorCandidatesFile = path.join(REVIEW, "candidates.json");
   const priorSheet = fs.existsSync(priorCandidatesFile) ? (() => { try { return readJson(priorCandidatesFile); } catch { return null; } })() : null;
+  // AUTO-WIDEN ON CONVERGENCE GAP (2026-07-29, user-directed: "the system should know what to
+  // automatically do to fix this... dynamically"). author_stock_shortlist.mjs now writes
+  // shortlist_gaps.json naming every beat whose candidate pool overlapped so heavily with other
+  // beats' claimed picks that it couldn't offer enough genuinely distinct comparisons. Rather than
+  // requiring a human to notice and manually re-trigger a fetch for exactly those beats, this run
+  // reads the PRIOR gaps file and automatically forces those named items to bypass the unchanged-
+  // record reuse shortcut and search with a deeper candidate pool -- self-correcting the exact
+  // beats that need it, every run, with no manual diagnosis step.
+  const gapsFile = path.join(REVIEW, "shortlist_gaps.json");
+  const gapNames = (() => {
+    if (!fs.existsSync(gapsFile)) return new Set();
+    try { return new Set((readJson(gapsFile).gaps || []).map(g => g.name)); } catch { return new Set(); }
+  })();
   const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
     try {
@@ -288,7 +301,7 @@ async function buildCandidates() {
   const reusedNames = new Set();
   for (const item of sourceItems) {
     const priorRecord = priorSheet?.items?.[item.name] || priorCheckpoint?.items?.[item.name];
-    if (priorRecord && priorRecord.__sourcingKey === sourcingKeyOf(item)) {
+    if (priorRecord && priorRecord.__sourcingKey === sourcingKeyOf(item) && !gapNames.has(item.name)) {
       sheet.items[item.name] = priorRecord;
       reusedNames.add(item.name);
       reusedCount++;
@@ -317,7 +330,11 @@ async function buildCandidates() {
       }
       for (const {query,queryPass,queryRole} of providerQueryJobs(provider,record,searchPasses)) jobs.push({provider,query,queryPass,queryRole});
     }
-    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit,mediaType:item.mediaType,env,item})}));
+    // Gap items get a deeper pool per provider (not different queries -- the query is already
+    // beat-specific, see providerQueryJobs above) so a genuinely distinct, unclaimed candidate has
+    // more room to surface even when the top-ranked results overlap with another beat's claim.
+    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
+    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit:itemLimit,mediaType:item.mediaType,env,item})}));
     for(let index=0;index<jobs.length;index++){
       const {provider,query,queryPass,queryRole}=jobs[index],attempt=results[index];
       if(attempt.ok){
