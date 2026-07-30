@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// ENTITY/BRAND INVENTORY (2026-07-30, Phase 2 of the media-first sourcing plan). Runs a broad,
+// per-entity provider search BEFORE/alongside author_grocery_media_plan.mjs's per-beat search,
+// pooling what is genuinely available for each named brand/topic (build/tools/lib/grocery_topics.mjs
+// -- the SAME entity list author_grocery_media_plan.mjs uses, imported once so the two never drift)
+// so fetch_history_media.mjs's per-item search can warm-start from a real inventory instead of
+// searching cold for every shot that mentions the same brand.
+//
+// This does NOT replace fetch_history_media.mjs's per-item search or any gate downstream of it --
+// candidates.json, shortlist.json, selections.json all still work exactly as before. This tool only
+// writes assets/history/_review/entity_inventory.json, an additive artifact fetch_history_media.mjs
+// consults first (see its own header comment for the consult-then-fallback logic).
+//
+// Query ladder (2026-07-30): each entity searches its literal subject first; if that comes back
+// thinner than MIN_CANDIDATES_BEFORE_BROADENING, it automatically re-queries using the entity's own
+// broader thematic `context` text (grocery_topics.mjs already carries this for every entity) --
+// this is the "baking -> cookies -> cake" broadening the user asked for, generalized as "subject,
+// then context" rather than a hand-authored synonym list. A future entity author can extend any
+// TOPICS row with an optional `broaderTerms: [...]` array for a longer ladder; this tool reads it if
+// present and falls back to [subject, context] when absent, so today's 2-rung ladder is not a hard
+// ceiling.
+//
+// Usage: node build/tools/fetch_entity_inventory.mjs [--limit N]
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { loadEnv, credential } from "./lib/env.mjs";
+import { readJson, writeJson, sha256File, timestamp } from "./lib/files.mjs";
+import { setDefaultUserAgent } from "./lib/http.mjs";
+import { searchProvider } from "./lib/provider_clients.mjs";
+import { relevantProviders as sharedRelevantProviders, shortQuery } from "./lib/sourcing_policy.mjs";
+import { loadDegradedProviderIds } from "./lib/provider_essentiality.mjs";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { autoLogInvocation } from "./lib/invocation_log.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
+import { TOPICS } from "./lib/grocery_topics.mjs";
+
+const ROOT = process.cwd();
+verifyGateIntegrity("fetch_entity_inventory.mjs");
+autoLogInvocation("fetch_entity_inventory.mjs", process.argv.slice(2));
+
+const args = process.argv.slice(2);
+const argValue = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
+const limit = Math.max(12, Math.min(40, Number(argValue("--limit") || 20)));
+const MIN_CANDIDATES_BEFORE_BROADENING = 6;
+
+const EPISODE = episodeFrom(ROOT, process.argv.find((arg) => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
+if (!EPISODE) throw new Error("fetch_entity_inventory: could not resolve an active episode id");
+
+const preflightFile = path.join(ROOT, "build", "media_preflight_pass.json");
+if (!fs.existsSync(preflightFile)) throw new Error("current full media provider preflight stamp is required");
+const preflight = readJson(preflightFile);
+const registryFile = path.join(ROOT, "build", "config", "provider_registry.json");
+const contractsFile = path.join(ROOT, "build", "config", "provider_contracts.json");
+const docsAuditFile = path.join(ROOT, "build", "config", "provider_docs_audit.json");
+if (preflight.schemaVersion !== 3 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Date.now() >= Date.parse(preflight.expiresAt)) {
+  throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
+}
+
+const registry = readJson(registryFile);
+const env = loadEnv(ROOT);
+setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
+const degradedProviderIds = loadDegradedProviderIds(ROOT);
+function relevantProviders(item) {
+  return sharedRelevantProviders(item, registry).filter((provider) => !degradedProviderIds.has(provider.id));
+}
+function configured(provider) {
+  return (provider.keys || []).every((key) => credential(env, key));
+}
+
+const SEARCH_CONCURRENCY = 6;
+async function runBounded(jobs, worker) {
+  const results = new Array(jobs.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(SEARCH_CONCURRENCY, jobs.length) }, async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= jobs.length) return;
+      try { results[index] = { ok: true, value: await worker(jobs[index]) }; }
+      catch (error) { results[index] = { ok: false, error }; }
+    }
+  }));
+  return results;
+}
+
+// One entity, one mediaType: run every relevant provider once at the given query, return raw
+// candidate rows tagged with which query/rung produced them. This is intentionally NOT beat-bound
+// -- no mustShow/mustAvoid yet, no fixed literal-match expectation, just "what genuinely exists for
+// this brand/topic" so a later, narrower per-beat search (fetch_history_media.mjs) has a warm pool
+// to draw from instead of searching cold.
+async function searchEntityAtQuery(entity, mediaType, query, rungLabel) {
+  const syntheticItem = { mediaType, name: `${entity.section}-entity-${mediaType}` };
+  const providers = relevantProviders(syntheticItem).filter(configured);
+  const jobs = providers.map((provider) => ({ provider, query }));
+  const results = await runBounded(jobs, async ({ provider, query }) => ({
+    provider: provider.id,
+    result: await searchProvider(provider.id, query, { limit, mediaType, env, item: syntheticItem }),
+  }));
+  const candidates = [];
+  for (let i = 0; i < jobs.length; i++) {
+    const attempt = results[i];
+    if (!attempt.ok || !attempt.value?.result?.length) continue;
+    for (const row of attempt.value.result) candidates.push({ ...row, provider: attempt.value.provider, query, rung: rungLabel });
+  }
+  return candidates;
+}
+
+async function buildEntity(entity) {
+  const subject = shortQuery(entity.subject, 6);
+  const context = shortQuery(entity.context, 8);
+  const ladder = Array.isArray(entity.broaderTerms) && entity.broaderTerms.length
+    ? [entity.subject, entity.context, ...entity.broaderTerms]
+    : [entity.subject, entity.context];
+  const queryLadder = [];
+  const mediaTypes = ["image", "video"];
+  const pooled = { image: [], video: [] };
+  for (let rungIndex = 0; rungIndex < ladder.length; rungIndex++) {
+    const rungText = ladder[rungIndex];
+    const rungLabel = rungIndex === 0 ? "literal-subject" : rungIndex === 1 ? "thematic-context" : `broader-${rungIndex + 1}`;
+    queryLadder.push({ rung: rungIndex + 1, role: rungLabel, query: rungText });
+    let anyThin = false;
+    for (const mediaType of mediaTypes) {
+      if (pooled[mediaType].length >= MIN_CANDIDATES_BEFORE_BROADENING) continue;
+      const rows = await searchEntityAtQuery(entity, mediaType, rungText, rungLabel);
+      pooled[mediaType].push(...rows);
+      if (pooled[mediaType].length < MIN_CANDIDATES_BEFORE_BROADENING) anyThin = true;
+    }
+    // YouTube specifically wants a brand-aware "review"-style query (see youtube_transformative_
+    // policy.json / sourcing_policy.mjs's providerQueryJobs comment on why YouTube is searched
+    // differently from stock APIs) -- run it once per entity at the literal-subject rung only,
+    // mirroring the user's own demonstrated manual workflow ("wonderbread review").
+    if (rungIndex === 0) {
+      const ytRows = await searchEntityAtQuery(entity, "video", `${subject} review`, "youtube-brand-review");
+      pooled.video.push(...ytRows);
+    }
+    if (!anyThin) break; // every mediaType already has enough -- no need to broaden further
+  }
+  return {
+    section: entity.section,
+    subject: entity.subject,
+    context: entity.context,
+    queryLadder,
+    candidateCounts: { image: pooled.image.length, video: pooled.video.length },
+    candidates: { image: pooled.image, video: pooled.video },
+  };
+}
+
+async function run() {
+  const entities = {};
+  for (const entity of TOPICS) {
+    entities[entity.section] = await buildEntity(entity);
+    const c = entities[entity.section].candidateCounts;
+    console.log(`  ${entity.section}: image=${c.image} video=${c.video} (ladder: ${entities[entity.section].queryLadder.map((r) => r.role).join(" -> ")})`);
+  }
+  const out = path.join(ROOT, "assets", "history", "_review", "entity_inventory.json");
+  const payload = { schemaVersion: 1, episode: EPISODE, generatedAt: timestamp(), entities };
+  writeJson(out, payload);
+  const thin = Object.values(entities).filter((e) => e.candidateCounts.image < MIN_CANDIDATES_BEFORE_BROADENING && e.candidateCounts.video < MIN_CANDIDATES_BEFORE_BROADENING);
+  console.log(`\nfetch_entity_inventory: wrote ${Object.keys(entities).length} entities to ${path.relative(ROOT, out)} (${thin.length} still thin after full ladder).`);
+}
+
+run().catch((error) => { console.error(`fetch_entity_inventory: ${error.message}`); process.exit(1); });

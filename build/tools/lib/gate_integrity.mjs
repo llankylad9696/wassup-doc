@@ -105,6 +105,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/transcript_cue.mjs",
   "build/tools/lib/plan_binding.mjs",
   "build/tools/lib/census_integrity.mjs",
+  "build/tools/lib/grocery_topics.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",
@@ -164,6 +165,7 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/fetch_entity_inventory.mjs",
   "build/tools/storyboard.mjs",
   "build/tools/storyboard_advisor.mjs",
   "build/tools/study_competitor.mjs",

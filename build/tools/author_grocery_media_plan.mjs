@@ -25,6 +25,7 @@ import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
+import { TOPICS } from "./lib/grocery_topics.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -35,24 +36,6 @@ if (!EPISODE) throw new Error("author_grocery_media_plan: could not resolve an a
 const TRANSCRIPT = path.join(ROOT, "videos", EPISODE, "build", "transcript", "TH_Converted.json");
 const { words, durationSec } = loadWords(TRANSCRIPT);
 if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
-
-const TOPICS = [
-  { section: "hook", cue: null, domain: "flowersfoods.com", subject: "major American packaged bread brands", exact: "Wonder Bread Nature's Own Dave's Killer Bread Pepperidge Farm Thomas English Muffins packages", context: "American shopper comparing bread packages and ingredient labels in a grocery aisle" },
-  { section: "item10", cue: "Number ten, Wonder Bread Classic White.", domain: "wonderbread.com", subject: "Wonder Bread Classic White", exact: "Wonder Bread Classic White package and ingredient label", context: "industrial white bread production, warehouse distribution, soft sandwich bread texture" },
-  { section: "item09", cue: "Number nine, Nature's Own Honey Wheat.", domain: "naturesownbread.com", subject: "Nature's Own Honey Wheat", exact: "Nature's Own Honey Wheat package front claims and ingredient label", context: "shopper comparing front-of-pack claims with a bread ingredient label" },
-  { section: "item08", cue: "Number 8. Sara Lee Soft Smooth.", domain: "saraleebread.com", subject: "Sara Lee Soft and Smooth", exact: "Sara Lee Soft and Smooth package and ingredient label", context: "soft sandwich loaf compression and industrial bread texture" },
-  { section: "item07", cue: "Number seven, Arnold Country White.", domain: "arnoldbread.com", subject: "Arnold Country White", exact: "Arnold Country White package and ingredient label", context: "premium-positioned packaged bread on a grocery shelf" },
-  { section: "item06", cue: "Thomas's Original English Muffins.", domain: "thomasbreads.com", subject: "Thomas Original English Muffins", exact: "Thomas Original English Muffins package and ingredient label", context: "English muffins at breakfast and packaged bakery shelf" },
-  { section: "item05", cue: "Number five, the ownership structure.", domain: "bimbobakeriesusa.com", subject: "Bimbo Bakeries and Flowers Foods ownership", exact: "Bimbo Bakeries and Flowers Foods bread brand ownership evidence", context: "bread aisle showing many apparently different packaged brands" },
-  { section: "item04", cue: "Number four, Pepperidge Farm Farmhouse Soft White.", domain: "pepperidgefarm.com", subject: "Pepperidge Farm Farmhouse Soft White", exact: "Pepperidge Farm Farmhouse Soft White package and ingredient label", context: "heritage bakery imagery contrasted with packaged supermarket bread" },
-  { section: "item03", cue: "Number 3. Arrow Wheat Whole Wheat.", domain: "oroweat.com", subject: "Oroweat Whole Wheat", exact: "Oroweat Whole Wheat package and ingredient label", context: "whole wheat bread package and shopper reading nutrition labels" },
-  { section: "item02", cue: "Number two, Dave's Killer Bread.", domain: "daveskillerbread.com", subject: "Dave's Killer Bread", exact: "Dave's Killer Bread package organic and Non-GMO seals", context: "organic packaged bread, wheat field drift, premium bread shelf" },
-  { section: "item01", cue: "1. Martin's Potato Bread.", domain: "potatorolls.com", subject: "Martin's Potato Bread", exact: "Martin's Potato Bread package and ingredient label", context: "potato sandwich rolls and industrial packaged bread texture" },
-  { section: "safe01", cue: "Best option number three, Food for Life's Ezekiel bread.", domain: "foodforlife.com", subject: "Food for Life Ezekiel bread", exact: "Food for Life Ezekiel bread package and certification evidence", context: "sprouted grains and frozen natural bread section" },
-  { section: "safe02", cue: "Best option number two, One Degree Organics.", domain: "onedegreeorganics.com", subject: "One Degree Organics bread", exact: "One Degree Organics bread package traceability QR code", context: "farm-to-field grain traceability and organic bread shopping" },
-  { section: "safe03", cue: "Best option number one, Silver Hills Sprouted Bakery.", domain: "silverhillsbakery.ca", subject: "Silver Hills Sprouted Bakery", exact: "Silver Hills Sprouted Bakery package and sprouted whole wheat label", context: "sprouted whole grain sandwich bread and transparent sourcing" },
-  { section: "outro", cue: "One rule before you go: flip the bag and count.", domain: "groceryverdict.com", subject: "five-ingredient bread rule", exact: "bread ingredient label showing flour water salt yeast and oil", context: "shopper flipping a bread bag and counting ingredients in a grocery aisle" }
-];
 
 // Every section after the hook MUST carry a cue and MUST resolve against the live transcript,
 // in order -- a cue that fails to match is a hard failure (bad cue text or genuine re-timing

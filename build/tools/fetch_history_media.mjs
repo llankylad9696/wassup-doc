@@ -264,6 +264,20 @@ async function buildCandidates() {
   // reads the PRIOR gaps file and automatically forces those named items to bypass the unchanged-
   // record reuse shortcut and search with a deeper candidate pool -- self-correcting the exact
   // beats that need it, every run, with no manual diagnosis step.
+  // ENTITY-INVENTORY WARM START (2026-07-30, Phase 2 of the media-first sourcing plan):
+  // fetch_entity_inventory.mjs pools a broad, per-brand/topic search (subject, then thematic
+  // context if thin) BEFORE this per-item loop runs. If it already found real candidates for this
+  // item's entity/mediaType, offer them alongside this item's own per-item search below rather than
+  // searching cold for every shot that mentions the same brand -- purely additive, never a
+  // replacement: the per-item queries below still run exactly as before, and downstream dedup
+  // (author_stock_shortlist.mjs's cross-beat uniqueness, llm_review_media.mjs's collision check)
+  // already handles any overlap between the two pools. A missing/stale inventory file is not an
+  // error -- this item's own search below is unaffected either way.
+  const entityInventoryFile = path.join(REVIEW, "entity_inventory.json");
+  const entityInventory = (() => {
+    if (!fs.existsSync(entityInventoryFile)) return {};
+    try { return readJson(entityInventoryFile).entities || {}; } catch { return {}; }
+  })();
   const gapsFile = path.join(REVIEW, "shortlist_gaps.json");
   const gapNames = (() => {
     if (!fs.existsSync(gapsFile)) return new Set();
@@ -291,7 +305,11 @@ async function buildCandidates() {
   // unchanged item would otherwise keep its stale YouTube candidate set, ranked/filtered by the old
   // shorts-URL+duration-floor exclusion, instead of the new aspect-ratio/channel-size/age/duration/
   // face preference ranking -- same precedent as the 4->5 bump above.
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:6,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // candidateRankingVersion 6->7 (2026-07-30, entity-inventory warm start): a reused-unchanged item
+  // would otherwise never pick up entity_inventory.json's pooled candidates even after the
+  // inventory becomes available, since nothing in sourcingKeyOf reflects that this NEW merge step
+  // exists -- same precedent as the 5->6 bump above.
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
@@ -320,6 +338,15 @@ async function buildCandidates() {
     const libraryTags = [...new Set([...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse)])];
     for (const entry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType})) {
       record.candidates.push(libraryCandidate(entry));
+    }
+    // beatId is "<section>_shot###" (author_grocery_media_plan.mjs) -- the section prefix IS the
+    // entity fetch_entity_inventory.mjs pooled under. image/video is the only mediaType split the
+    // inventory tracks; a document/logo/brand-logo item has no matching pool and simply gets none,
+    // same as before this change.
+    const entitySection = String(item.beatId || "").split("_shot")[0];
+    const entityPool = entityInventory[entitySection]?.candidates?.[item.mediaType];
+    if (Array.isArray(entityPool) && entityPool.length) {
+      for (const row of entityPool) record.candidates.push({ ...row, queryPass: 0, queryRole: `entity-pool-${row.rung || "literal-subject"}` });
     }
     const jobs=[];
     for (const provider of providers) {
