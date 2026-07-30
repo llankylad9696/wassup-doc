@@ -99,8 +99,10 @@ async function searchEntityAtQuery(entity, mediaType, query, rungLabel) {
   const candidates = [];
   for (let i = 0; i < jobs.length; i++) {
     const attempt = results[i];
-    if (!attempt.ok || !attempt.value?.result?.length) continue;
-    for (const row of attempt.value.result) candidates.push({ ...row, provider: attempt.value.provider, query, rung: rungLabel });
+    if (!attempt.ok) continue;
+    const rows = attempt.value?.result?.candidates;
+    if (!Array.isArray(rows) || !rows.length) continue;
+    for (const row of rows) candidates.push({ ...row, provider: attempt.value.provider, query, rung: rungLabel });
   }
   return candidates;
 }
