@@ -118,18 +118,26 @@ const run = async () => {
     for (const row of skippedByCap) {
       visual.push({ id: row.id, onTopic: true, observed: "(not visually triaged -- past the top-N metadata-ranked cap)", reason: "volume cap, kept by default for full review", authoredBy: null });
     }
-    for (const row of survivors) {
+    // PER-CANDIDATE CONCURRENCY (2026-07-30): this used to be a sequential `for...await` over up to
+    // VISUAL_TRIAGE_MAX_CANDIDATES (10) candidates -- with the outer item loop already at
+    // REVIEW_CONCURRENCY (24) lanes, that capped real in-flight Gemini calls at 24 regardless of how
+    // large the key pool is, since each of those 24 lanes could only have ONE candidate call in
+    // flight at a time. The 23-key pool has room for far more genuinely concurrent calls; running
+    // each item's own candidates concurrently (bounded, not unbounded, so one item can't monopolize
+    // the whole pool) multiplies real throughput without changing per-call behavior.
+    const visualResults = await runWithConcurrency(survivors, async (row) => {
       const b64 = await fetchPreviewBase64(row);
-      if (!b64) { visual.push({ id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null }); continue; }
+      if (!b64) return { id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null };
       const visResult = await runLlmTask(ROOT, "media-triage-visual", {
         userText: visualPrompt(name, record, row), media: [{ mimeType: "image/jpeg", base64: b64 }], jsonMode: true, episode: EP || record.episode || "",
       });
-      if (visResult.fallback) { visual.push({ id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null }); continue; }
+      if (visResult.fallback) return { id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null };
       let visParsed;
       try { visParsed = JSON.parse(visResult.text); }
-      catch { visual.push({ id: row.id, onTopic: true, observed: "(invalid triage response, kept by default)", reason: "parse error", authoredBy: null }); continue; }
-      visual.push({ id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy });
-    }
+      catch { return { id: row.id, onTopic: true, observed: "(invalid triage response, kept by default)", reason: "parse error", authoredBy: null }; }
+      return { id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy };
+    }, 4);
+    visual.push(...visualResults);
 
     out.items[name] = {
       metadataKept: [...keptIds],
