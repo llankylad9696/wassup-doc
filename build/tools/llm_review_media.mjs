@@ -273,15 +273,28 @@ async function reviewItem(name) {
   if (resolved.error) return { ok: false, name, error: resolved.error };
   const { record, candidates } = resolved;
 
+  // SKIP CLAIMED CANDIDATES BEFORE SPENDING A CALL (2026-07-30, user-directed: "if an item is
+  // picked by another beat we shouldn't waste calls trying to resource"). Previously every
+  // shortlisted candidate was reviewed regardless of claim status, and collisions were only
+  // filtered out AFTER paying for the review call -- a real, avoidable waste of quota/time on a
+  // candidate that could never actually be picked. Skip them up front; still record why so the
+  // collision message stays informative if nothing usable is left.
+  const reviewable = candidates.filter((c) => !collides(c, name));
+  const preclaimedCount = candidates.length - reviewable.length;
+
   const results = [];
   let totalCostUsd = 0;
-  for (const candidate of candidates) {
+  for (const candidate of reviewable) {
     const result = await reviewCandidate(name, record, candidate);
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
   const scored = results.filter((r) => r.ok);
   if (!scored.length) {
+    if (!reviewable.length && preclaimedCount) {
+      const claimedBy = candidates.map((c) => `${c.id} (claimed by ${claimedCandidateIds.get(c.id) || "content-hash match"})`).join(", ");
+      return { ok: false, name, error: `every shortlisted candidate for "${name}" is already claimed by another beat -- shortlist needs a genuinely distinct query/source, not a reused asset: ${claimedBy}`, costUsd: totalCostUsd };
+    }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
@@ -292,7 +305,18 @@ async function reviewItem(name) {
   // whole shortlist could fail verify_media_review.mjs even when a real, honest, on-topic candidate
   // was sitting right there scored 6-7/10).
   const tolerating = scored.filter((r) => !r.passesFloor && r.passesTolerance);
-  const pool = passing.length ? passing : tolerating.length ? tolerating : scored;
+  // NO SILENT "BEST OF EVERYTHING, HOWEVER BAD" (2026-07-30, user-directed autonomy fix): when
+  // NEITHER the strict floor NOR the tolerant band has a single passing candidate, this used to
+  // fall through to picking the highest-scoring candidate regardless -- which is how genuinely
+  // awful picks (16.9/100, 28.1/100 scores seen live) ended up written to selections.json and then
+  // failed verify_media_review.mjs anyway, just later and more confusingly. Surface this as an
+  // honest sourcing gap instead of a doomed pick -- the caller (reviewAll) uses needsResourcing to
+  // trigger an automatic broadened re-query rather than requiring a human to notice the failure.
+  if (!passing.length && !tolerating.length) {
+    const best = scored.reduce((b, r) => (r.weighted > b.weighted ? r : b), scored[0]);
+    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd: totalCostUsd };
+  }
+  const pool = passing.length ? passing : tolerating;
   const usingTolerantTier = !passing.length && tolerating.length > 0;
   // Prefer an uncollided candidate over a higher-scoring but already-claimed one -- picking the
   // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
