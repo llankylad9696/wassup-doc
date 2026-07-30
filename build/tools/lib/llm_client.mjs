@@ -193,8 +193,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
 
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
-  const fresh = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
-  let combos = fresh.length ? fresh : allCombos; // every combo marked exhausted: try anyway, quota may have reset (new day)
+  // FAIL CLOSED ON KNOWN-EXHAUSTED COMBOS (2026-07-30, user-directed: "if it already knows keys have
+  // reached limit it should stop trying them otherwise this shows as attempted abuse"). Previously,
+  // once every combo was marked exhausted (either by this in-process 429/403 memory, or by the
+  // persisted-ledger predictedAvailable check below coming back empty), the client fell back to
+  // retrying ALL of them for real anyway -- repeatedly hammering keys it already knew were over
+  // quota. checkAvailability's ledger check is a rolling 24h window computed from real call
+  // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
+  // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
+  // If nothing is predicted available, fail the call immediately with no network request instead.
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -209,14 +217,23 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const modelRank = new Map(models.map((m, i) => [m, i]));
   combos.sort((a, b) => modelRank.get(a.model) - modelRank.get(b.model));
 
-  // PREDICTED EXHAUSTION (2026-07-29): before spending a real request, check the persisted
-  // call-timestamp ledger against the real per-model RPM/RPD ceilings the user read off their AI
-  // Studio dashboard (llm_routing.json's geminiModelLimits). A combo predicted exhausted is
-  // skipped WITHOUT a network call -- but only when another combo is available to try instead; a
-  // combo that's the only option left still gets a real attempt (the local ledger can undercount
-  // if multiple processes ran concurrently, or the daily window rolled over since the last record).
+  // PREDICTED EXHAUSTION (2026-07-29, tightened 2026-07-30): before spending a real request, check
+  // the persisted call-timestamp ledger against the real per-model RPM/RPD ceilings the user read
+  // off their AI Studio dashboard (llm_routing.json's geminiModelLimits). A combo predicted
+  // exhausted is skipped WITHOUT a network call. Previously, when EVERY combo predicted exhausted,
+  // the code fell back to trying all of them for real anyway ("the ledger can undercount"/"day
+  // rolled over") -- but checkAvailability's window is a real rolling 24h window over actual call
+  // timestamps, so it already self-corrects as time passes; the fallback just meant repeatedly
+  // hammering keys already known to be over quota, which is the exact pattern Google's abuse
+  // detection flags. Fail closed instead: if nothing is predicted available, throw without any
+  // network call rather than guessing the ledger is wrong.
   const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model]).available);
-  const attemptOrder = predictedAvailable.length ? predictedAvailable : combos;
+  if (!predictedAvailable.length) {
+    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+    const waitMsg = waitMs > 0 ? `earliest known availability in ${Math.ceil(waitMs / 1000)}s` : "no combo has a known availability time";
+    throw new Error(`llm_client: every Gemini model/key combo (${combos.length}) is predicted over its rate limit -- refusing to hammer already-exhausted keys (${waitMsg})`);
+  }
+  const attemptOrder = predictedAvailable;
 
   let json, lastError, modelUsed;
   for (let n = 0; n < attemptOrder.length; n++) {
