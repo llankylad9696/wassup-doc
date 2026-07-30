@@ -97,26 +97,40 @@ export function checkAvailability(root, model, keyIndex, limits) {
 // released (not persisted) once the real call finishes -- recordCall still persists the real entry
 // to the file exactly as before, so cross-process/file-based tracking is unaffected.
 const inFlight = new Map();
-function inFlightTimestamps(key, now) {
-  const arr = (inFlight.get(key) || []).filter((t) => now - t < RPD_WINDOW_MS);
+function inFlightEntries(key, now) {
+  const arr = (inFlight.get(key) || []).filter((e) => now - e.t < RPD_WINDOW_MS);
   inFlight.set(key, arr);
   return arr;
 }
 /** Synchronous check-and-reserve for one (model, keyIndex) combo. Returns true and reserves the
- * slot in-process if the combined persisted+in-flight count is still under limits; returns false
- * (no reservation made) if the combo is already at its RPM or RPD ceiling. Call releaseReservation
- * once the real call resolves either way. */
-export function reserveIfAvailable(root, model, keyIndex, limits) {
+ * slot in-process if the combined persisted+in-flight RPM/RPD/TPM counts are still under limits;
+ * returns false (no reservation made) otherwise. Call releaseReservation once the real call
+ * resolves either way.
+ * TPM RESERVATION (2026-07-30, fixes a confirmed live 429 storm): this function previously only
+ * reserved against RPM/RPD call counts -- checkAvailability (the read-only pre-check) already
+ * accounted for TPM, but the actual concurrency-safe reservation gate did not. Under the 48-lane
+ * concurrency pool, every lane could pass the RPM/RPD reservation for the same combo and all fire
+ * real requests before any of their token usage was persisted, blowing straight through the TPM
+ * ceiling with zero in-process protection -- confirmed live as a wall of real 429s on
+ * gemini-3.5-flash-lite/gemini-3.1-flash-lite despite the persisted ledger showing every combo
+ * "clear". estimatedTokens is a conservative pre-call guess (real usage is only known after the
+ * response returns); reserving against the guess is strictly safer than not reserving at all. */
+export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0) {
   if (!limits || !limits.rpm || !limits.rpd) return true; // unknown model -- don't block on data we don't have
   const key = comboKey(model, keyIndex);
   const now = Date.now();
-  const persisted = (readUsage(root).combos[key] || []).map((e) => (typeof e === "number" ? { t: e } : e)).filter((e) => e.t >= now - RPD_WINDOW_MS);
-  const reserved = inFlightTimestamps(key, now);
+  const persisted = (readUsage(root).combos[key] || []).map((e) => (typeof e === "number" ? { t: e, tokens: 0 } : e)).filter((e) => e.t >= now - RPD_WINDOW_MS);
+  const reserved = inFlightEntries(key, now);
   const dayCount = persisted.length + reserved.length;
   if (dayCount >= limits.rpd) return false;
-  const minuteCount = persisted.filter((e) => e.t >= now - RPM_WINDOW_MS).length + reserved.filter((t) => t >= now - RPM_WINDOW_MS).length;
+  const minuteCount = persisted.filter((e) => e.t >= now - RPM_WINDOW_MS).length + reserved.filter((e) => e.t >= now - RPM_WINDOW_MS).length;
   if (minuteCount >= limits.rpm) return false;
-  reserved.push(now);
+  if (limits.tpm) {
+    const tokensThisMinute = persisted.filter((e) => e.t >= now - RPM_WINDOW_MS).reduce((sum, e) => sum + (e.tokens || 0), 0)
+      + reserved.filter((e) => e.t >= now - RPM_WINDOW_MS).reduce((sum, e) => sum + (e.tokens || 0), 0);
+    if (tokensThisMinute + estimatedTokens > limits.tpm) return false;
+  }
+  reserved.push({ t: now, tokens: estimatedTokens });
   inFlight.set(key, reserved);
   return true;
 }

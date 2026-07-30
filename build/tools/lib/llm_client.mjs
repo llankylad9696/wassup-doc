@@ -243,7 +243,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
     // that only has room for one more -- see llm_rate_tracker.mjs's reserveIfAvailable header.
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model]);
+    // Conservative pre-call TPM estimate: output ceiling plus a per-image input estimate (Gemini
+    // charges ~258-1290 tokens/image depending on resolution; 1500 is a deliberately generous
+    // upper bound so the reservation errs toward under-booking capacity, not toward overshoot).
+    const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens);
     if (!reserved && !isLastCombo) continue; // another concurrent call already claimed this combo's remaining room; try the next one without spending a request
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
