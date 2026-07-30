@@ -72,7 +72,49 @@ function sourcingBreakdown() {
   }
   const totalAssets = assets.length;
   const byTierPct = Object.fromEntries(Object.entries(byTier).map(([tier, count]) => [tier, totalAssets ? Math.round((count / totalAssets) * 1000) / 10 : 0]));
-  return {totalAssets, byTier, byTierPct, byProvider};
+  return {totalAssets, byTier, byTierPct, byProvider, assets};
+}
+
+// PHASE 4 (2026-07-30, soft/non-gating mix tracking -- see the media-first sourcing plan): report
+// what share of applied assets are genuine brand/product evidence (author_grocery_media_plan.mjs's
+// "product-proof" and "source-document" productionClasses -- exact package/label/document proof)
+// versus generic moving context ("context-action"). This is purely observational, joined from the
+// SAME media_plan.json every allocation was already authored against (not a new hardcoded rule) --
+// it never gates verify_media_review.mjs or any other check, only reports the mix that resulted so
+// a run can be compared against the ~40-60% real-brand-evidence target band mentioned in CLAUDE.md
+// without turning that band into a hard assertion (that would just recreate the over-rigidity the
+// tolerant review tier and entity inventory were built to fix).
+function realBrandFootageShare(assets) {
+  const planFile = path.join(ROOT, "build", "media_plan.json");
+  if (!fs.existsSync(planFile) || !assets.length) return null;
+  let plan;
+  try { plan = JSON.parse(fs.readFileSync(planFile, "utf8")); } catch { return null; }
+  const classByBeat = new Map((plan.items || []).map(item => [item.beatId, item.productionClass]));
+  let brandEvidence = 0, counted = 0;
+  for (const asset of assets) {
+    const productionClass = classByBeat.get(asset.beatId);
+    if (!productionClass) continue;
+    counted++;
+    if (productionClass === "product-proof" || productionClass === "source-document") brandEvidence++;
+  }
+  if (!counted) return null;
+  const pct = Math.round((brandEvidence / counted) * 1000) / 10;
+  return {realBrandFootageSharePct: pct, brandEvidenceAssets: brandEvidence, countedAssets: counted, targetBandPct: [40, 60]};
+}
+
+// Append (or refresh) a single non-blocking line in build/RUN_SUMMARY.md when it already exists --
+// this stage is observational-only (package.json's "metrics" script says so explicitly) and must
+// never create RUN_SUMMARY.md itself or interfere with run_episode.mjs's own gated composition of
+// that file.
+function surfaceInRunSummary(mix) {
+  if (!mix) return;
+  const summaryFile = path.join(ROOT, "build", "RUN_SUMMARY.md");
+  if (!fs.existsSync(summaryFile)) return;
+  const marker = "<!-- realBrandFootageSharePct -->";
+  const line = `${marker} Real brand/product evidence: ${mix.realBrandFootageSharePct}% of applied assets (${mix.brandEvidenceAssets}/${mix.countedAssets}), target band ${mix.targetBandPct[0]}-${mix.targetBandPct[1]}% (soft, non-gating).`;
+  let text = fs.readFileSync(summaryFile, "utf8");
+  text = text.includes(marker) ? text.replace(new RegExp(`${marker}.*`), line) : `${text.trimEnd()}\n\n${line}\n`;
+  fs.writeFileSync(summaryFile, text);
 }
 
 function main() {
@@ -80,14 +122,19 @@ function main() {
   fs.mkdirSync(outDir, {recursive: true});
   const outFile = path.join(outDir, "episode_metrics.json");
   const existing = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, "utf8")) : {schemaVersion: 1, episodes: {}};
+  const mediaSourcing = sourcingBreakdown();
+  const mix = realBrandFootageShare(mediaSourcing.assets || []);
+  delete mediaSourcing.assets; // raw manifest rows are large and already live in history_manifest.json
+  if (mix) mediaSourcing.realBrandFootageMix = mix;
   existing.episodes[episode] = {
     episode,
     generatedAt: new Date().toISOString(),
     stages: stageMetrics(),
-    mediaSourcing: sourcingBreakdown(),
+    mediaSourcing,
   };
   fs.writeFileSync(outFile, `${JSON.stringify(existing, null, 2)}\n`);
-  console.log(`episode_metrics.mjs: wrote ${path.relative(ROOT, outFile)} for ${episode} (${existing.episodes[episode].stages.length} stages, ${existing.episodes[episode].mediaSourcing.totalAssets} sourced assets)`);
+  surfaceInRunSummary(mix);
+  console.log(`episode_metrics.mjs: wrote ${path.relative(ROOT, outFile)} for ${episode} (${existing.episodes[episode].stages.length} stages, ${mediaSourcing.totalAssets} sourced assets)${mix ? `, real brand evidence ${mix.realBrandFootageSharePct}% (target ${mix.targetBandPct[0]}-${mix.targetBandPct[1]}%, soft)` : ""}`);
 }
 
 main();
