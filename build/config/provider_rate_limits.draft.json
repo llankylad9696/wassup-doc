@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "draft": true,
+  "purpose": "Research draft only -- NOT wired into any gate. One entry per provider_registry.json id. requestsPerSecond/Minute/Day/monthlyQuota/concurrentLimit are null when the provider does not publish a discoverable numeric figure (see notes).",
+  "checkedAt": "2026-07-30",
+  "providers": [
+    {
+      "providerId": "wikimedia",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits ; https://api.wikimedia.org/wiki/Documentation/Getting_started/Rate_limits",
+      "checkedAt": "2026-07-30",
+      "notes": "No fixed public RPS/RPM number; limits are per-user, per-endpoint, dynamically enforced (429 on breach), and queryable live via action=query&meta=userinfo&uiprop=ratelimits. Etiquette guidance: use maxlag param, back off on 503+Retry-After. Treat as adaptive-backoff-only."
+    },
+    {
+      "providerId": "loc",
+      "requestsPerSecond": null,
+      "requestsPerMinute": 20,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/",
+      "checkedAt": "2026-07-30",
+      "notes": "20 requests/minute documented; exceeding blocks the client for 1 hour. No key/auth. Docs warn limits may tighten further under heavy site load even below the stated rate (watch for 429/CAPTCHA HTML even under 20/min)."
+    },
+    {
+      "providerId": "europeana",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://pro.europeana.eu/page/get-api ; https://europeana.atlassian.net/wiki/spaces/EF/pages/2462351393",
+      "checkedAt": "2026-07-30",
+      "notes": "Europeana states read APIs are free with no throttling for standard API keys, only a courtesy request to space out calls; Project keys (higher-volume commercial use) get separately negotiated higher limits with no published number. Not publicly documented as a hard number -- treat as adaptive/courteous-pacing only."
+    },
+    {
+      "providerId": "smithsonian",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://api.data.gov/docs/rate-limits/",
+      "checkedAt": "2026-07-30",
+      "notes": "Routed through api.data.gov shared gateway. DEMO_KEY: 30 req/hour, 50 req/day. Registered api.data.gov key (what DATA_GOV_API_KEY should be): 1,000 req/hour. This is an hourly bucket, not RPS/RPM; monitor X-RateLimit-Limit/-Remaining headers."
+    },
+    {
+      "providerId": "internet-archive",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://archive.org/advancedsearch.php ; https://archive.org/developers/",
+      "checkedAt": "2026-07-30",
+      "notes": "Currently disabled in provider_registry.json (2026-07-18 outage note). No official published numeric rate limit for advancedsearch.php; community reports of soft throttling and periodic 503s under load. Must back off adaptively; do not assume a safe fixed RPS when/if re-enabled."
+    },
+    {
+      "providerId": "dpla",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://pro.dp.la/developers/policies ; https://pro.dp.la/developers/api-basics",
+      "checkedAt": "2026-07-30",
+      "notes": "DPLA does not publish or enforce a standard numeric rate limit per key; policy explicitly reserves the right to throttle/block on a case-by-case abuse basis. Treat as adaptive-backoff-only, keep request volume modest regardless."
+    },
+    {
+      "providerId": "nara",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": 10000,
+      "concurrentLimit": null,
+      "source": "https://catalog.archives.gov/api/v2/api-docs/ ; build/config/provider_contracts.json (project-recorded default key allowance)",
+      "checkedAt": "2026-07-30",
+      "notes": "Project's own contract file already records: 'default key allowance is 10,000 calls/month' for the NARA Catalog API v2 key. No published RPS/RPM ceiling found in NARA's own docs beyond that monthly figure; treat monthly as the binding constraint."
+    },
+    {
+      "providerId": "trove",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://trove.nla.gov.au/about/create-something/using-api",
+      "checkedAt": "2026-07-30",
+      "notes": "Disabled in provider_registry.json (pending-key-and-live-validation). Trove's public docs do not publish a numeric rate limit for standard API keys; NLA reserves the right to throttle by key. Re-verify once the key is live and this provider is re-enabled."
+    },
+    {
+      "providerId": "openverse",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://docs.openverse.org/api/reference/authentication_and_throttling.html",
+      "checkedAt": "2026-07-30",
+      "notes": "Documented as tiered ('standard' vs 'enhanced') throttle classes but the actual numeric burst/sustained thresholds are not published in the reference doc as stable numbers (subject to change, check live via 429 responses / rate-limit headers). Anonymous calls get the lowest tier; OAuth2 client_credentials token unlocks 'standard' tier. Provider is currently used unauthenticated in this project (no keys listed in provider_registry.json) -- likely on the lowest tier."
+    },
+    {
+      "providerId": "freesound",
+      "requestsPerSecond": null,
+      "requestsPerMinute": 60,
+      "requestsPerDay": 2000,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://freesound.org/docs/api/overview.html",
+      "checkedAt": "2026-07-30",
+      "notes": "Standard read/search tier: 60 req/min, 2000 req/day per API key/token. A stricter tier (uploads, describe, comment, rate, bookmark -- not used by this project's SFX search route) is 30 req/min, 500 req/day. FREESOUND_API_KEY should stay well under 2000/day for a single-episode sourcing run."
+    },
+    {
+      "providerId": "nasa",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": 50,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf ; https://api.nasa.gov/",
+      "checkedAt": "2026-07-30",
+      "notes": "images-api.nasa.gov itself documents no explicit numeric throttle in its own PDF spec (uses no key: 'keys':[] in registry). The sibling api.nasa.gov gateway (different host, not what this project calls) documents DEMO_KEY: 30/hour & 50/day, registered key: 1000/hour -- included for context only, does NOT directly govern images-api.nasa.gov. Treat images-api.nasa.gov as undocumented-numeric, adaptive-backoff."
+    },
+    {
+      "providerId": "pexels",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": 20000,
+      "concurrentLimit": null,
+      "source": "https://www.pexels.com/api/documentation/ ; https://help.pexels.com/hc/en-us/articles/900006470063",
+      "checkedAt": "2026-07-30",
+      "notes": "Default: 200 requests/hour AND 20,000 requests/month (both apply; hourly bucket is the tighter near-term constraint). X-Ratelimit-* response headers report live remaining/reset. Higher/'unlimited' limits available on request with attribution proof to Pexels support. requestsPerHour=200 doesn't fit the schema's field set -- recorded here as monthlyQuota plus this note; treat 200/hour as the binding short-term ceiling."
+    },
+    {
+      "providerId": "pixabay",
+      "requestsPerSecond": null,
+      "requestsPerMinute": 100,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://pixabay.com/api/docs/ ; https://pixabay.com/service/about/api/",
+      "checkedAt": "2026-07-30",
+      "notes": "100 requests per 60 seconds (burst ceiling) AND 5,000 requests/hour (sustained ceiling), keyed to the API key (not IP). Docs also ask that identical requests be cached client-side for 24h to reduce load. requestsPerMinute field holds the 100/60s figure; the 5,000/hour figure has no dedicated schema field -- note it here."
+    },
+    {
+      "providerId": "unsplash",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines ; https://help.unsplash.com/en/articles/3887917-when-should-i-apply-for-a-higher-rate-limit",
+      "checkedAt": "2026-07-30",
+      "notes": "Demo (unreviewed) apps: 50 requests/hour. Approved Production apps: 5,000 requests/hour. UNSPLASH_ACCESS_KEY's current tier is not verifiable from docs alone -- check X-Ratelimit-Limit response header to confirm which tier this project's key is actually on; assume 50/hour (demo) unless production approval is confirmed."
+    },
+    {
+      "providerId": "logo-dev",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": 500000,
+      "concurrentLimit": null,
+      "source": "https://www.logo.dev/docs/platform/rate-limits ; https://www.logo.dev/pricing",
+      "checkedAt": "2026-07-30",
+      "notes": "Free/Community tier: 500,000 requests/month hard cap (no sub-monthly burst limit enforced per docs). Free-tier commercial use requires attribution. Logo.dev emails a warning before the monthly cap is hit."
+    },
+    {
+      "providerId": "brandfetch",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://docs.brandfetch.com/logo-api/rate-limits ; https://docs.brandfetch.com/docs/apis",
+      "checkedAt": "2026-07-30",
+      "notes": "Numbers vary by which Brandfetch product this project's BRANDFETCH_API_KEY is scoped to: Logo API / Brand Search API free tier reported at up to 500,000 req/month; the separate Brand API (richer JSON, what provider_contracts.json's endpoint /v2/brands/{type}/{identifier} actually is) free tier is reported at only ~100 requests total (not renewing monthly) in some third-party sources -- this project's actual plan/quota was NOT independently confirmed from Brandfetch's own docs page content (page required auth/JS to view fully). Also a general throughput ceiling of 2,400 requests/5min per customer applies platform-wide. TREAT AS UNCONFIRMED for the Brand API specifically -- re-verify against the account's actual dashboard quota before relying on this number."
+    },
+    {
+      "providerId": "klipy",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://klipy.com/api-overview ; https://support.klipy.ai/en/articles/10724962",
+      "checkedAt": "2026-07-30",
+      "notes": "Public docs confirm rate limiting exists (429 + Retry-After, X-RateLimit-* headers) but do not publish a specific numeric RPS/RPM/daily figure in the pages reachable without an authenticated developer portal login. Not publicly documented as a hard number -- adaptive backoff only."
+    },
+    {
+      "providerId": "youtube",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://github.com/yt-dlp/yt-dlp ; https://developers.google.com/youtube/terms/developer-policies",
+      "checkedAt": "2026-07-30",
+      "notes": "No API key/quota involved (local yt-dlp extraction, not the YouTube Data API). No official numeric rate limit; YouTube applies undocumented, IP-reputation-based throttling/blocking to scraping-pattern traffic and can silently degrade throughput or trigger extractor-level bot checks. Community guidance: bound concurrent extractions, add --sleep-interval/--max-sleep-interval, avoid datacenter-IP patterns. This project's real mitigation is search+filter volume discipline, not a numeric ceiling."
+    },
+    {
+      "providerId": "gpt-image-2-codex",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "n/a -- agent-integrated Codex capability, not a directly-called external HTTP API from this codebase",
+      "checkedAt": "2026-07-30",
+      "notes": "No external rate limit applicable to this project's own outbound calls; whatever limits exist are enforced inside the Codex image-generation skill, outside this pipeline's visibility."
+    },
+    {
+      "providerId": "ai33",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "user-supplied OpenSpeaker API documentation (not a public doc URL)",
+      "checkedAt": "2026-07-30",
+      "notes": "Currently disabled (network-unreachable-2026-07-28 per provider_registry.json). No publicly discoverable rate-limit docs found (third-party/user-supplied docs only, not indexed). Cannot verify a numeric limit; re-check once connectivity is restored and re-enabled."
+    },
+    {
+      "providerId": "deepseek",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": 2500,
+      "source": "https://api-docs.deepseek.com/quick_start/rate_limit (concurrency/isolation page)",
+      "checkedAt": "2026-07-30",
+      "notes": "DeepSeek does NOT publish RPM/TPM/RPD; instead it enforces an account-level dynamic CONCURRENCY limit (not request-rate): deepseek-v4-flash documented concurrency ceiling 2,500 concurrent in-flight requests; deepseek-v4-pro documented ceiling 500. A request occupies a concurrency slot from send until full response completion (long/streaming responses hold the slot longer). This project's llm_limits.mjs already codes '2500/500' matching these two model-tier ceilings almost exactly -- GOOD MATCH, but confirm which model llm_routing.json actually routes DeepSeek calls to (flash vs pro) since the ceilings differ 5x."
+    },
+    {
+      "providerId": "gemini",
+      "requestsPerSecond": null,
+      "requestsPerMinute": null,
+      "requestsPerDay": null,
+      "monthlyQuota": null,
+      "concurrentLimit": null,
+      "source": "https://ai.google.dev/gemini-api/docs/rate-limits",
+      "checkedAt": "2026-07-30",
+      "notes": "Google's own rate-limits page explicitly states current numeric RPM/TPM/RPD figures are NOT published in static docs -- 'Rate limits depend on a variety of factors (such as your usage tier) and can be viewed in Google AI Studio' (live dashboard only, https://aistudio.google.com/rate-limit). Third-party trackers (not primary source, unverified, changes frequently) report free-tier ballparks circa mid-2026 of roughly 5-15 RPM and up to ~1,500 RPD depending on model (2.5-pro vs 2.0/2.5-flash), but these are not to be treated as authoritative. CONFIRMED: this is the one provider in the registry where Claude's CLAUDE.md note ('Gemini free tier does not publish RPM/TPM/RPD') is accurate -- must back off adaptively on 429/RESOURCE_EXHAUSTED, never hardcode a numeric assumption here."
+    }
+  ]
+}

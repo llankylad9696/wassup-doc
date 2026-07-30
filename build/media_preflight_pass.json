@@ -1,16 +1,16 @@
 {
   "schemaVersion": 3,
   "status": "PASS",
-  "at": "2026-07-29T14:31:18.577Z",
-  "expiresAt": "2026-07-29T18:31:18.577Z",
+  "at": "2026-07-30T09:00:30.553Z",
+  "expiresAt": "2026-07-30T13:00:30.553Z",
   "registry": "build\\config\\provider_registry.json",
   "registrySha256": "ddc0cff27350532b3b32ba6b508434349f5a2fd3a3c3a3ae07d1aa4fac019202",
   "contracts": "build\\config\\provider_contracts.json",
   "contractsSha256": "82829ba1c78097dab16dac90ad900dfcbac77e903cfb8c22d9aa869de8278e49",
   "providerDocsAudit": "build\\config\\provider_docs_audit.json",
   "providerDocsAuditSha256": "63d4372df16791e5597d14c53cdcfb7ea3d016083c6a16f06f8e9e5786bf8307",
-  "planSha256": "c25663d22caee521276191077e88e63ef9adaec7441225258452aec4763b8723",
-  "priorCandidatesSha256": "cd46159684cda3cc41d25a40c03c3610ccff983e39ddeecfe3e2d5f1d5e2d7d7",
+  "planSha256": "ff6fcf1539168de8f23f50a615195763c010c0828d8b9e9ae9fa86d55e1e2906",
+  "priorCandidatesSha256": "0c785bd685c9a9cc893c8c47a09a464e775f5c5d4760da0d8a48a96cb5ee57f5",
   "essentialIds": [],
   "providers": [
     {
@@ -188,18 +188,20 @@
       "error": null,
       "route": "build/tools/lib/llm_client.mjs -- text drafting/triage tasks in build/config/llm_routing.json",
       "status": "pass"
-    },
+    }
+  ],
+  "degraded": [
     {
       "id": "gemini",
       "name": "Gemini (vision/audio/video review)",
       "required": true,
       "credentialsReady": true,
-      "liveProbe": true,
-      "validatedShape": "models list",
-      "error": null,
+      "liveProbe": false,
+      "validatedShape": null,
+      "error": "401 Unauthorized for https://generativelanguage.googleapis.com/v1beta/models?pageSize=5: {\n  \"error\": {\n    \"code\": 401,\n    \"message\": \"The bound service account is deleted or disabled. The service account bound to the API key must be active.\",\n    \"status\": \"UNAUTHENTICATED\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\",\n        \"reason\": \"ACCOUNT_STATE_INVALID\",\n        \"metadata\": {\n          \"method\": \"google.ai.generativelanguage.v1beta.ModelService.",
       "route": "build/tools/lib/llm_client.mjs -- vision/audio/video review tasks in build/config/llm_routing.json",
-      "status": "pass"
+      "status": "fail",
+      "essential": false
     }
-  ],
-  "degraded": []
+  ]
 }

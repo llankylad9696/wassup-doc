@@ -4248,5 +4248,485 @@
     "outputSummary": "",
     "prevHash": "a18013eef7f5fb6a1d7768b0e003fae3c95606f8e81ecb318f44fa0eeb245bd9",
     "entryHash": "9ef836ed2413fd77a9973b32c36a64e26459c5949bf0bbd5c2b11409a19e81a6"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T14:31:27.225Z",
+    "finishedAt": "2026-07-29T15:31:48.191Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9ef836ed2413fd77a9973b32c36a64e26459c5949bf0bbd5c2b11409a19e81a6",
+    "entryHash": "e0a2eaf341f8ce9e9438eaf9a3943c6faada880750552d4aeb7f05a90f531bb7"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T15:46:25.711Z",
+    "finishedAt": "2026-07-29T16:19:38.449Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e0a2eaf341f8ce9e9438eaf9a3943c6faada880750552d4aeb7f05a90f531bb7",
+    "entryHash": "6fcbf3571edad0b859d83142756deeded6ac9bce84af09b98b442289e8d8fa0a"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Claim-type-driven media routing (citation claims to designed cards, process/abstract claims to broadened thematic mustShow) backed by real competitor forensics; YouTube coverage cap 0.05->0.35 with credit chip switched from full-duration to a brief start/end pulse (retenti",
+    "startedAt": "2026-07-29T17:38:58.979Z",
+    "finishedAt": "2026-07-29T17:39:04.901Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Claim-type-driven media routing (citation claims to designed cards, process/abstract claims to broadened thematic mustShow) backed by real competitor forensics; YouTube coverage cap 0.05->0.35 with credit chip switched from full-duration to a brief start/end pulse (retention concern, attribution still mandatory)",
+    "prevHash": "6fcbf3571edad0b859d83142756deeded6ac9bce84af09b98b442289e8d8fa0a",
+    "entryHash": "a33737c59b2f12fd80c03cbd9753e394f3aef459999a6349f8db59bffe2fe663"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Claim-type-driven media routing (citation claims to designed cards, process/abstract claims to broadened thematic mustShow) backed by real competitor forensics; YouTube coverage cap 0.05->0.35 with credit chip switched from full-duration to a brief start/end pulse (retenti",
+    "startedAt": "2026-07-29T17:38:58.979Z",
+    "finishedAt": "2026-07-29T17:39:04.911Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a33737c59b2f12fd80c03cbd9753e394f3aef459999a6349f8db59bffe2fe663",
+    "entryHash": "8d9c709196bcf08417f29afd7ba7cac2dc38d4907a08d3d84c4a937a8ca43104"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T17:39:32.094Z",
+    "finishedAt": "2026-07-29T17:39:35.526Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "8d9c709196bcf08417f29afd7ba7cac2dc38d4907a08d3d84c4a937a8ca43104",
+    "entryHash": "64d94beb6dc53fa75ef1acd3e5a06ae09602a9817d3f29f0c056c5897d25d7d5"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T17:39:58.868Z",
+    "finishedAt": "2026-07-29T17:39:59.140Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "64d94beb6dc53fa75ef1acd3e5a06ae09602a9817d3f29f0c056c5897d25d7d5",
+    "entryHash": "966307dcfb02ce740a0b687cf7b76f2a3530d667a3bbf3f6ba16e400d4cb04e8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T17:41:27.073Z",
+    "finishedAt": "2026-07-29T17:41:27.362Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "966307dcfb02ce740a0b687cf7b76f2a3530d667a3bbf3f6ba16e400d4cb04e8",
+    "entryHash": "4f83f86d0fa78bbc1de39b76da6a4f404bcd5517f2116c86af63a54d97992eac"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T17:41:37.482Z",
+    "finishedAt": "2026-07-29T17:41:40.378Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4f83f86d0fa78bbc1de39b76da6a4f404bcd5517f2116c86af63a54d97992eac",
+    "entryHash": "159c0cba5a8b37e05b1b8caf90eeeed41711d09ea6c76c5b3b35d66f8761eb39"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T17:44:57.913Z",
+    "finishedAt": "2026-07-29T17:47:03.796Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: EPERM: operation not permitted, rename 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json.11344.tmp' -> 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json'",
+    "prevHash": "159c0cba5a8b37e05b1b8caf90eeeed41711d09ea6c76c5b3b35d66f8761eb39",
+    "entryHash": "dd02480ff2d8d6ac219e48c8a564cde0b340ca0238dd013fcfccb0b47d256b17"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T17:47:24.175Z",
+    "finishedAt": "2026-07-29T17:49:09.443Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: EPERM: operation not permitted, rename 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json.28040.tmp' -> 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json'",
+    "prevHash": "dd02480ff2d8d6ac219e48c8a564cde0b340ca0238dd013fcfccb0b47d256b17",
+    "entryHash": "cd6bd04425787e8ee3bbd3160bc9fe3b00b7ce2d85de266f3e903b4cf59a66ea"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T17:50:17.328Z",
+    "finishedAt": "2026-07-29T17:50:34.916Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: EPERM: operation not permitted, rename 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json.5320.tmp' -> 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\strip_progress.json'",
+    "prevHash": "cd6bd04425787e8ee3bbd3160bc9fe3b00b7ce2d85de266f3e903b4cf59a66ea",
+    "entryHash": "18780de9ec6e95389de2e45fd6bcb71c219b3b3e29d7eacf7b75924e90a0a37c"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/files.mjs",
+    "startedAt": "2026-07-29T17:53:52.236Z",
+    "finishedAt": "2026-07-29T17:53:52.236Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/lib/files.mjs",
+    "prevHash": "18780de9ec6e95389de2e45fd6bcb71c219b3b3e29d7eacf7b75924e90a0a37c",
+    "entryHash": "dd64555586e3a07d050a592444da3fb30c8ac42731b2bda1d2a374124b33ef99"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T17:53:52.240Z",
+    "finishedAt": "2026-07-29T17:55:02.760Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dd64555586e3a07d050a592444da3fb30c8ac42731b2bda1d2a374124b33ef99",
+    "entryHash": "782578a9be232bb1e874fea18800665c88bff116edbcd7920fd2e1c4af6c4ac6"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Correct the process/abstract mustShow wording bug found live tonight -- it was rejecting genuinely good literal-brand matches by reading as a new narrow requirement instead of the wider acceptable range intended",
+    "startedAt": "2026-07-29T18:02:13.182Z",
+    "finishedAt": "2026-07-29T18:02:19.241Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Correct the process/abstract mustShow wording bug found live tonight -- it was rejecting genuinely good literal-brand matches by reading as a new narrow requirement instead of the wider acceptable range intended",
+    "prevHash": "782578a9be232bb1e874fea18800665c88bff116edbcd7920fd2e1c4af6c4ac6",
+    "entryHash": "6eee7e6af42ce91cd24fb810f7c365506e523f41fc704452d728b45fc6629789"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Correct the process/abstract mustShow wording bug found live tonight -- it was rejecting genuinely good literal-brand matches by reading as a new narrow requirement instead of the wider acceptable range intended",
+    "startedAt": "2026-07-29T18:02:13.182Z",
+    "finishedAt": "2026-07-29T18:02:19.250Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6eee7e6af42ce91cd24fb810f7c365506e523f41fc704452d728b45fc6629789",
+    "entryHash": "f1686579d44393b1616b649ab33aa99e51ab1d91ca5b8a052374c1d8384f9884"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T18:03:09.553Z",
+    "finishedAt": "2026-07-29T18:03:12.853Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f1686579d44393b1616b649ab33aa99e51ab1d91ca5b8a052374c1d8384f9884",
+    "entryHash": "27457ba04f3ac950af4451b079fc62522f721dcb14ae2f9f9aeaa296f12b109f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T18:03:23.316Z",
+    "finishedAt": "2026-07-29T18:03:25.797Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "27457ba04f3ac950af4451b079fc62522f721dcb14ae2f9f9aeaa296f12b109f",
+    "entryHash": "2e70ee8c17989372c69d2a459b005d6fc971ca6028431ae31e9b450ea1441c86"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T18:04:18.384Z",
+    "finishedAt": "2026-07-29T18:13:32.312Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2e70ee8c17989372c69d2a459b005d6fc971ca6028431ae31e9b450ea1441c86",
+    "entryHash": "2514d88aca312f28c8098678323158841b08a741071e31b2544bb9db9ad459e9"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank shorter source videos first (was age/channel-size only, no length preference), matching user directive to prefer short videos over splicing from long/full-length ones",
+    "startedAt": "2026-07-29T18:44:24.443Z",
+    "finishedAt": "2026-07-29T18:44:31.153Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: YouTube sourcing: rank shorter source videos first (was age/channel-size only, no length preference), matching user directive to prefer short videos over splicing from long/full-length ones",
+    "prevHash": "2514d88aca312f28c8098678323158841b08a741071e31b2544bb9db9ad459e9",
+    "entryHash": "8f2ae62d64559d38bd359c79b99ed897bc372d13e899950d81cb27d43071dbb7"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank shorter source videos first (was age/channel-size only, no length preference), matching user directive to prefer short videos over splicing from long/full-length ones",
+    "startedAt": "2026-07-29T18:44:24.443Z",
+    "finishedAt": "2026-07-29T18:44:31.163Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "8f2ae62d64559d38bd359c79b99ed897bc372d13e899950d81cb27d43071dbb7",
+    "entryHash": "6d24f6bfc536be58cc9b54721b7265d4436e2c2182a02a162177f165a3a1a7d4"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank shorter source videos first and tighten default duration ceiling 300s->180s to match user's demonstrated manual search-and-filter workflow",
+    "startedAt": "2026-07-29T18:46:20.982Z",
+    "finishedAt": "2026-07-29T18:46:21.046Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/config/youtube_transformative_policy.json",
+    "prevHash": "6d24f6bfc536be58cc9b54721b7265d4436e2c2182a02a162177f165a3a1a7d4",
+    "entryHash": "7d0ac798bed36bdfde07b3ec356c68b343756292d5e73b179e1f2397bfdbb616"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank by aspect ratio/age/duration/face preference (not hard filters), tighten default duration ceiling 300s->180s",
+    "startedAt": "2026-07-29T18:50:16.748Z",
+    "finishedAt": "2026-07-29T18:50:16.820Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/config/youtube_transformative_policy.json",
+    "prevHash": "7d0ac798bed36bdfde07b3ec356c68b343756292d5e73b179e1f2397bfdbb616",
+    "entryHash": "6bf13ebdd9257bd1db9be234fd354f16722b8492e4d770e4b1914fada96cce70"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank by aspect ratio/channel-size/age/duration/face preference (not hard filters), tighten default duration ceiling 300s->180s",
+    "startedAt": "2026-07-29T18:52:21.215Z",
+    "finishedAt": "2026-07-29T18:52:21.294Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/config/youtube_transformative_policy.json",
+    "prevHash": "6bf13ebdd9257bd1db9be234fd354f16722b8492e4d770e4b1914fada96cce70",
+    "entryHash": "68e6f48f8cdd1c389a64d882b5244e1da7f14790778b6057f7deaf5688f5698e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank by aspect ratio/channel-size/age/duration/face preference (not hard filters), tighten default duration ceiling 300s->180s",
+    "startedAt": "2026-07-29T18:53:07.587Z",
+    "finishedAt": "2026-07-29T18:53:13.826Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: YouTube sourcing: rank by aspect ratio/channel-size/age/duration/face preference (not hard filters), tighten default duration ceiling 300s->180s",
+    "prevHash": "68e6f48f8cdd1c389a64d882b5244e1da7f14790778b6057f7deaf5688f5698e",
+    "entryHash": "04950424356517748af0dba1c40b81a20c1bd7292e6f17105889552a538e8f6c"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason YouTube sourcing: rank by aspect ratio/channel-size/age/duration/face preference (not hard filters), tighten default duration ceiling 300s->180s",
+    "startedAt": "2026-07-29T18:53:07.587Z",
+    "finishedAt": "2026-07-29T18:53:13.840Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "04950424356517748af0dba1c40b81a20c1bd7292e6f17105889552a538e8f6c",
+    "entryHash": "e5a9db8500be622bcd1625c562c3a3aee6be4eefef43558ae392e22916dea9ea"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T18:53:34.565Z",
+    "finishedAt": "2026-07-29T18:53:37.763Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e5a9db8500be622bcd1625c562c3a3aee6be4eefef43558ae392e22916dea9ea",
+    "entryHash": "c77a2d3f2b42440e972a9d6d79e9f26241617351a11d7c79e6ef6b1111e35f7d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T18:53:59.388Z",
+    "finishedAt": "2026-07-29T18:53:59.670Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c77a2d3f2b42440e972a9d6d79e9f26241617351a11d7c79e6ef6b1111e35f7d",
+    "entryHash": "a7b10316fc46abf703e4498ebac468de161232f7e313339d567902a9a1a6acec"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-29T18:54:56.386Z",
+    "finishedAt": "2026-07-29T18:54:56.679Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a7b10316fc46abf703e4498ebac468de161232f7e313339d567902a9a1a6acec",
+    "entryHash": "4823bb74d67c5943c1bd37fe080def0de741be2fa70085259d31d142d7c78256"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T18:55:06.965Z",
+    "finishedAt": "2026-07-29T18:55:07.458Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4823bb74d67c5943c1bd37fe080def0de741be2fa70085259d31d142d7c78256",
+    "entryHash": "1337238ab4b38dbbe5411578ec43d0c7cfb9c70a704fec3dc90815f5cf1b5689"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/fetch_history_media.mjs",
+    "startedAt": "2026-07-29T18:57:25.064Z",
+    "finishedAt": "2026-07-29T18:57:25.064Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/fetch_history_media.mjs",
+    "prevHash": "1337238ab4b38dbbe5411578ec43d0c7cfb9c70a704fec3dc90815f5cf1b5689",
+    "entryHash": "39ede831a06d1096fee3aeae4ab99d86efe6ce93dc7a254e450b81cb8612b820"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-29T18:57:25.068Z",
+    "finishedAt": "2026-07-29T19:35:20.778Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "39ede831a06d1096fee3aeae4ab99d86efe6ce93dc7a254e450b81cb8612b820",
+    "entryHash": "235c1c5836333447db9a6f51e785eea56261be2d56fc30d4c42da493a09db36f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-29T19:36:24.771Z",
+    "finishedAt": "2026-07-29T19:54:20.607Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "235c1c5836333447db9a6f51e785eea56261be2d56fc30d4c42da493a09db36f",
+    "entryHash": "4ceeaf01313bdeff702e517988f7858aa3d996ff2285b9c7b9b4c538e7e18064"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Media sourcing: shortlist enforces full cross-beat uniqueness (not just primary pick) and honestly records convergence gaps for automatic widened re-search, closing the loophole that let comparison candidates collide across beats",
+    "startedAt": "2026-07-30T08:54:30.799Z",
+    "finishedAt": "2026-07-30T08:54:30.854Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/author_stock_shortlist.mjs",
+    "prevHash": "4ceeaf01313bdeff702e517988f7858aa3d996ff2285b9c7b9b4c538e7e18064",
+    "entryHash": "0b8ac31bac6270cebb6dd18fb830ea3fdb2fb2f30b30d44ce491bf9117d5b36f"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Media sourcing: shortlist enforces full cross-beat uniqueness (not just primary pick) and honestly records convergence gaps for automatic widened re-search, closing the loophole that let comparison candidates collide across beats",
+    "startedAt": "2026-07-30T08:56:38.526Z",
+    "finishedAt": "2026-07-30T08:56:43.656Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Media sourcing: shortlist enforces full cross-beat uniqueness (not just primary pick) and honestly records convergence gaps for automatic widened re-search, closing the loophole that let comparison candidates collide across beats",
+    "prevHash": "0b8ac31bac6270cebb6dd18fb830ea3fdb2fb2f30b30d44ce491bf9117d5b36f",
+    "entryHash": "9680f173f52178686d78526a4fc31dbc39ffb5eaa259b5a61a696da15b3fdc30"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Media sourcing: shortlist enforces full cross-beat uniqueness (not just primary pick) and honestly records convergence gaps for automatic widened re-search, closing the loophole that let comparison candidates collide across beats",
+    "startedAt": "2026-07-30T08:56:38.526Z",
+    "finishedAt": "2026-07-30T08:56:43.664Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9680f173f52178686d78526a4fc31dbc39ffb5eaa259b5a61a696da15b3fdc30",
+    "entryHash": "75c66cc78be5f2822e7162af63106c2e20416289d8dcdf4f517a5179fd06bf34"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T09:00:26.890Z",
+    "finishedAt": "2026-07-30T09:00:30.565Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "75c66cc78be5f2822e7162af63106c2e20416289d8dcdf4f517a5179fd06bf34",
+    "entryHash": "bfd67d6f23314206d125442bbeccc4e2badfd594b711ebef31cd9a50ceaa9197"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T09:00:48.806Z",
+    "finishedAt": "2026-07-30T09:00:49.076Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "bfd67d6f23314206d125442bbeccc4e2badfd594b711ebef31cd9a50ceaa9197",
+    "entryHash": "af6c8a013e5577d75ee0068148c581bb431efa33e842870a66e314404ff55a65"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T09:01:10.030Z",
+    "finishedAt": "2026-07-30T09:01:10.336Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "af6c8a013e5577d75ee0068148c581bb431efa33e842870a66e314404ff55a65",
+    "entryHash": "c556ef9f6ecc7778dc4b3d7e7bf21bf9562b1528ed8edfb0a81a64ae5d5ea19e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T09:02:10.324Z",
+    "finishedAt": "2026-07-30T09:02:10.576Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c556ef9f6ecc7778dc4b3d7e7bf21bf9562b1528ed8edfb0a81a64ae5d5ea19e",
+    "entryHash": "b4cf1a85591d1297a17d43159c089aa1296867583e9ddfd8a43db516b5bdc71d"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-30T09:02:18.908Z",
+    "finishedAt": "2026-07-30T09:02:19.322Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b4cf1a85591d1297a17d43159c089aa1296867583e9ddfd8a43db516b5bdc71d",
+    "entryHash": "9a36184003c7a13595fde5ba5de65925615595d095838f58c4f823bd71a9d2ce"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T09:02:47.579Z",
+    "finishedAt": "2026-07-30T09:35:44.674Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9a36184003c7a13595fde5ba5de65925615595d095838f58c4f823bd71a9d2ce",
+    "entryHash": "e016ae44155ada26cbea2d1a6f1f445a3d8e4a58df7eb4cccd87cba3a6364ec5"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-30T10:35:59.955Z",
+    "finishedAt": "2026-07-30T10:35:59.955Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/lib/llm_client.mjs",
+    "prevHash": "e016ae44155ada26cbea2d1a6f1f445a3d8e4a58df7eb4cccd87cba3a6364ec5",
+    "entryHash": "68045bb2d264065f90d1dd3457aa0fbaef98366b778b25a2437c26c734312477"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Tolerant honest-miss review tier (semantic>=5,weighted>=55, only when nothing clears the strict floor) plus an accurate semantic-scoring rubric in the review prompt -- fixes reviewer scoring stricter than the beat's own stated mustShow tolerance, which failed 186/193 real ",
+    "startedAt": "2026-07-30T11:19:56.162Z",
+    "finishedAt": "2026-07-30T11:20:01.390Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Tolerant honest-miss review tier (semantic>=5,weighted>=55, only when nothing clears the strict floor) plus an accurate semantic-scoring rubric in the review prompt -- fixes reviewer scoring stricter than the beat's own stated mustShow tolerance, which failed 186/193 real EP001 shortlist items",
+    "prevHash": "68045bb2d264065f90d1dd3457aa0fbaef98366b778b25a2437c26c734312477",
+    "entryHash": "0dc7ea5dfa41c80fb2deb14c18711931a7a4e231e7fd2825d5097d061a75ba3e"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Tolerant honest-miss review tier (semantic>=5,weighted>=55, only when nothing clears the strict floor) plus an accurate semantic-scoring rubric in the review prompt -- fixes reviewer scoring stricter than the beat's own stated mustShow tolerance, which failed 186/193 real ",
+    "startedAt": "2026-07-30T11:19:56.162Z",
+    "finishedAt": "2026-07-30T11:20:01.404Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0dc7ea5dfa41c80fb2deb14c18711931a7a4e231e7fd2825d5097d061a75ba3e",
+    "entryHash": "eda259a91fd906758dd6e38d8b8b1467f36cfea702137c25bb498b57adfba228"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Bump media_review_ledger rubricVersion 1->2 so the tolerant-tier review fix isn't masked by stale pre-fix verdicts",
+    "startedAt": "2026-07-30T11:24:09.056Z",
+    "finishedAt": "2026-07-30T11:24:14.278Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Bump media_review_ledger rubricVersion 1->2 so the tolerant-tier review fix isn't masked by stale pre-fix verdicts",
+    "prevHash": "eda259a91fd906758dd6e38d8b8b1467f36cfea702137c25bb498b57adfba228",
+    "entryHash": "f55009dd49288c9bc6f00c4182338f948f7c6d61ff0ae5e6820f93065615c156"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Bump media_review_ledger rubricVersion 1->2 so the tolerant-tier review fix isn't masked by stale pre-fix verdicts",
+    "startedAt": "2026-07-30T11:24:09.056Z",
+    "finishedAt": "2026-07-30T11:24:14.286Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f55009dd49288c9bc6f00c4182338f948f7c6d61ff0ae5e6820f93065615c156",
+    "entryHash": "bdd9de66b355b71c529fc01181b38849849a999fa8636ec7ae7cca8cd2a12c3c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Phase 2 media-first sourcing: entity/brand inventory stage (fetch_entity_inventory.mjs) pools broad per-topic search before per-item search runs, extracted grocery_topics.mjs to avoid a duplicate TOPICS array, candidateRankingVersion bumped 6->7 so cached items pick up the",
+    "startedAt": "2026-07-30T12:22:12.150Z",
+    "finishedAt": "2026-07-30T12:22:21.487Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Phase 2 media-first sourcing: entity/brand inventory stage (fetch_entity_inventory.mjs) pools broad per-topic search before per-item search runs, extracted grocery_topics.mjs to avoid a duplicate TOPICS array, candidateRankingVersion bumped 6->7 so cached items pick up the new pool",
+    "prevHash": "bdd9de66b355b71c529fc01181b38849849a999fa8636ec7ae7cca8cd2a12c3c",
+    "entryHash": "9ea388df26ab073ae0ccad0ca6489ab99eccfc67c7dfe78672ba09f703a9c184"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Phase 2 media-first sourcing: entity/brand inventory stage (fetch_entity_inventory.mjs) pools broad per-topic search before per-item search runs, extracted grocery_topics.mjs to avoid a duplicate TOPICS array, candidateRankingVersion bumped 6->7 so cached items pick up the",
+    "startedAt": "2026-07-30T12:22:12.150Z",
+    "finishedAt": "2026-07-30T12:22:21.503Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9ea388df26ab073ae0ccad0ca6489ab99eccfc67c7dfe78672ba09f703a9c184",
+    "entryHash": "ef272d8f6d41d233276ab93f336c0a0f8ee52139c1026db2ae107d03b1f6fc27"
   }
 ]
