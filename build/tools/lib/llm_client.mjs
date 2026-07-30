@@ -247,7 +247,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // charges ~258-1290 tokens/image depending on resolution; 1500 is a deliberately generous
     // upper bound so the reservation errs toward under-booking capacity, not toward overshoot).
     const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens);
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens, models);
     if (!reserved && !isLastCombo) continue; // another concurrent call already claimed this combo's remaining room; try the next one without spending a request
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
