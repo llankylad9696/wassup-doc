@@ -70,12 +70,17 @@ export const COMPRESSION_MAX_PASSES = 3;
  */
 // SHARED CONCURRENCY POOL (2026-07-28): llm_triage_candidates.mjs, llm_review_frames.mjs, and
 // llm_review_audio.mjs each grew their own copy of this exact loop -- the "two copies of a check
-// drifting apart" failure this file exists to prevent. One place, imported everywhere. 8 is a
-// deliberately modest pool size: high enough to cut wall-clock by roughly that factor, low enough
-// that a burst of simultaneous calls doesn't itself trip a model's RPM ceiling before key/model
-// rotation has a chance to spread the load (llm_client.mjs's sticky-exhaustion tracking is a shared
-// module-level Set, so it stays correct across concurrent callers).
-export const REVIEW_CONCURRENCY = 8;
+// drifting apart" failure this file exists to prevent. One place, imported everywhere.
+// RAISED 8->24 (2026-07-30): 8 was sized defensively for a 2-key pool where a burst of concurrent
+// calls all racing the SAME combo could overshoot before any of them got recorded. Two things
+// changed: (1) llm_rate_tracker.mjs's reserveIfAvailable now claims a combo's slot synchronously
+// before the network call, so a combo already at its ceiling is skipped in favor of the next
+// combo instead of firing anyway -- concurrency can no longer cause overshoot, only wall-clock
+// efficiency changes; (2) the key pool grew from 2 to 14 live keys (2026-07-30), so there are far
+// more genuinely-available combos to spread a burst across at once. 24 is a wall-clock-driven
+// choice, not a safety ceiling -- raise it further if a real run shows most of the pool sitting
+// idle mid-batch.
+export const REVIEW_CONCURRENCY = 24;
 export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
   let cursor = 0;
   const results = new Array(items.length);

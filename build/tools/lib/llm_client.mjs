@@ -142,9 +142,17 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
 // non-PENDING, and on a 429 (rate) or 403 (quota-exhausted) response from one key, retry the
 // same request against the next before giving up -- keeps a stage moving instead of hard-
 // failing an episode run just because the first key's daily allowance ran out mid-run.
+// FIX (2026-07-30): the fixed GEMINI_API_KEY.._7 list silently capped the pool at 7 keys --
+// pasting an 8th+ key into .env did nothing until this file was edited to name it. Scan .env's own
+// keys for the GEMINI_API_KEY(_N)? pattern instead (numeric order, GEMINI_API_KEY itself first), so
+// adding a new key is purely a .env edit, matching how every other multi-key credential in this
+// project already works (see e.g. lib/env.mjs's generic credential() lookup).
 function geminiKeys(env) {
+  const names = Object.keys(env)
+    .filter((name) => /^GEMINI_API_KEY(_\d+)?$/.test(name))
+    .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1));
   const keys = [];
-  for (const name of ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEY_5", "GEMINI_API_KEY_6", "GEMINI_API_KEY_7"]) {
+  for (const name of names) {
     const key = credential(env, name);
     if (key) keys.push(key);
   }
