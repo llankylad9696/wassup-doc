@@ -28,10 +28,21 @@ function normalizedList(list) {
   return [...new Set((Array.isArray(list) ? list : []).map((s) => String(s).trim().toLowerCase()).filter(Boolean))].sort();
 }
 
+// RUBRIC_VERSION (2026-07-30): bump this whenever llm_review_media.mjs's scoring prompt or
+// lib/review.mjs's floor/tolerance math changes in a way that would give the SAME candidate a
+// DIFFERENT verdict than before -- otherwise every ledger hit silently replays a stale verdict scored
+// under the old rubric forever, since mediaType/mustShow/mustAvoid alone don't change when only the
+// scoring behavior does. Bumped 1->2 for the tolerant-tier + accurate-semantic-rubric fix (the exact
+// fix this comment is protecting): without this bump, all 186 items that failed under the old harsh
+// semantic scoring would keep replaying that same "semantic:0" verdict from the ledger forever,
+// masking whether the fix actually worked.
+const RUBRIC_VERSION = 2;
+
 // Deterministic across runs/episodes -- same requirements text always yields the same signature,
 // regardless of insertion order or which beat/episode authored them.
 export function intentSignature(record) {
   const payload = JSON.stringify({
+    rubricVersion: RUBRIC_VERSION,
     mediaType: String(record?.mediaType || "").trim().toLowerCase(),
     mustShow: normalizedList(record?.mustShow),
     mustAvoid: normalizedList(record?.mustAvoid),
