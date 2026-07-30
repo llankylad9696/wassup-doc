@@ -94,6 +94,28 @@ export function relevantProviders(item, registry) {
     });
 }
 
+// MEDIA-TYPE FALLBACK LADDER (2026-07-31, user-directed: "no beats should ever be forced to a
+// specific media type ... if nothing is found it should find an alternate from another source").
+// A beat's authored mediaType (document/video/image/logo) is still the FIRST thing tried -- this
+// only fires for items that already came up short after a real widened search (gapNames in
+// fetch_history_media.mjs), so it never substitutes for genuine on-topic sourcing, it only stops a
+// beat from being permanently unfillable because its one authored mediaType has zero real-world
+// coverage for that specific claim (e.g. a corporate-ownership fact with no archival-document
+// coverage but real logo/brand-footage coverage). Order follows this project's own standing
+// treated-still-first default (CLAUDE.md): image is the most broadly available real-evidence class,
+// so it is preferred before falling further to video, with document as the last resort everywhere
+// (it has the narrowest provider coverage of any class in this project).
+const MEDIA_TYPE_FALLBACK_LADDER = Object.freeze({
+  document: ["image", "video"],
+  video: ["image"],
+  image: ["video"],
+  logo: ["image"],
+  "brand-logo": ["image"],
+});
+export function mediaTypeFallbackLadder(mediaType) {
+  return MEDIA_TYPE_FALLBACK_LADDER[mediaType] || [];
+}
+
 // Exact-domain logo routes normally yield one current identity from each of the two configured
 // brand providers -- a 4-candidate floor made a fully exhausted, genuinely comparative 2-provider
 // result impossible to select. Every other media class keeps the broader floor. Shared so

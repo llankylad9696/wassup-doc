@@ -13,7 +13,7 @@ import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
 import {loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
@@ -337,10 +337,21 @@ async function buildCandidates() {
     const searchPasses=normalizeSearchPasses(item),queries=flattenedQueries(item),searchErrors=validateSearchPasses(item,item.name||"media item");
     if(!item.name||!item.beatId||!item.allocationId||!Number.isInteger(Number(item.rung))||Number(item.rung)<1||!API_TIERS.has(item.tier)||!Array.isArray(item.fallbackLadder)||item.fallbackLadder[Number(item.rung)-1]!==item.tier||!item.mediaType||!item.lane||!item.productionClass||!Number.isFinite(item.timelineStartSec)||!Number.isFinite(item.timelineEndSec)||item.timelineEndSec<=item.timelineStartSec||String(item.narrativeContext||"").trim().length<40||String(item.visualIntent||item.intendedUse||"").trim().length<30||!Array.isArray(item.mustShow)||!item.mustShow.length||item.mustShow.some(value=>String(value).trim().length<8)||!Array.isArray(item.mustAvoid)||!item.mustAvoid.length||item.mustAvoid.some(value=>String(value).trim().length<8)||searchErrors.length)throw new Error(`${item.name||"media item"}: schema-v3 API rung search contract failed: ${searchErrors.join("; ")}`);
     item.queryFamilies=queries;
-    const providers = relevantProviders(item);
+    const primaryProviders = relevantProviders(item);
+    // MEDIA-TYPE FALLBACK (2026-07-31, user-directed): a gap item (already widened once for its
+    // own mediaType and still short) also pools providers for the fallback ladder's mediaTypes --
+    // see mediaTypeFallbackLadder's header for why this only fires for already-widened gaps, never
+    // as a substitute for real on-topic sourcing at the authored mediaType.
+    const fallbackProviderEntries = gapNames.has(item.name)
+      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fbType =>
+          relevantProviders({...item, mediaType: fbType})
+            .filter(p => !primaryProviders.some(existing => existing.id === p.id))
+            .map(p => ({provider: p, fallbackMediaType: fbType})))
+      : [];
+    const providers = [...primaryProviders.map(provider => ({provider, fallbackMediaType: null})), ...fallbackProviderEntries];
     const outcome = item.outcome || "selected";
     if (!["selected","documented-miss"].includes(outcome)) throw new Error(`${item.name}: outcome must be selected or documented-miss`);
-    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(provider => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
+    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(({provider}) => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
     // Offer previously-verified library reuse candidates alongside fresh provider results.
     // This never skips review -- it only skips redundant search/strip work for a subject the
     // library already has a genuinely reviewed answer for.
@@ -358,19 +369,21 @@ async function buildCandidates() {
       for (const row of entityPool) record.candidates.push({ ...row, queryPass: 0, queryRole: `entity-pool-${row.rung || "literal-subject"}` });
     }
     const jobs=[];
-    for (const provider of providers) {
+    for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
         record.unavailableProviders.push({provider:provider.id, reason:`missing ${provider.keys.filter(key => !credential(env,key)).join(",")}`});
         hardFailures++;
         continue;
       }
-      for (const {query,queryPass,queryRole} of providerQueryJobs(provider,record,searchPasses)) jobs.push({provider,query,queryPass,queryRole});
+      for (const {query,queryPass,queryRole} of providerQueryJobs(provider,record,searchPasses)) {
+        jobs.push({provider,query,queryPass:fallbackMediaType ? `${queryPass}-mediatype-fallback-${fallbackMediaType}` : queryPass,queryRole,searchMediaType:fallbackMediaType || item.mediaType});
+      }
     }
     // Gap items get a deeper pool per provider (not different queries -- the query is already
     // beat-specific, see providerQueryJobs above) so a genuinely distinct, unclaimed candidate has
     // more room to surface even when the top-ranked results overlap with another beat's claim.
     const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
-    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit:itemLimit,mediaType:item.mediaType,env,item})}));
+    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole,searchMediaType})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit:itemLimit,mediaType:searchMediaType,env,item})}));
     for(let index=0;index<jobs.length;index++){
       const {provider,query,queryPass,queryRole}=jobs[index],attempt=results[index];
       if(attempt.ok){
