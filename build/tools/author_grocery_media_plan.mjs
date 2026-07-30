@@ -128,16 +128,20 @@ function shotClass(shot, globalIndex) {
     // stock footage at all -- route it there regardless of where the rotation would have landed.
     return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
   }
-  const local = shot.localIndex;
-  if (local === 0 && shot.sectionIndex > 0 && shot.sectionIndex < TOPICS.length - 1) {
-    // Exact-domain logo APIs do not consistently index grocery sub-brands. A failed logo
-    // should not become generic filler; section openings instead use attributable source
-    // documents/package records, which also match the competitor's evidence-card grammar.
-    return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
-  }
-  if (globalIndex % 11 === 5 || globalIndex % 11 === 9) {
-    return { mediaType: "document", productionClass: "source-document", tier: "historical-api" };
-  }
+  // FIX (2026-07-31, user-directed: "can these beats not be treated with images like the
+  // competitors do" -- confirmed live with a real example, a trimmed YouTube clip covering exactly
+  // a "Sara Lee owned by Bimbo"-style ownership claim). Section-opener and modulo-rotation beats
+  // used to be forced straight to mediaType:"document"/tier:"historical-api" REGARDLESS of what
+  // they actually claim -- only claim.citation (a real stat/study/regulatory reference) is the
+  // case competitor forensics justifies routing to a document/evidence-card lane exclusively (see
+  // the branch above). A section opener stating a plain brand/ownership/ranking fact ("Nature's
+  // Own is the #1 selling bread", "Sara Lee is owned by Bimbo") has no archival-document evidence
+  // to find (confirmed live: 0 candidates from nara/wikimedia/loc/smithsonian/dpla across every
+  // such beat this session) but DOES have real, findable evidence -- a brand's own package/logo
+  // (logo-dev/brandfetch) or real branded review/ad footage on YouTube, both real recognizable
+  // sources this channel already treats as first-class per this file's own house style. Let these
+  // fall through to the same video/image rotation every other beat uses instead of a forced,
+  // structurally-unfillable document lane.
   if (globalIndex % 2 === 0) {
     // FIX (2026-07-29): every image beat used to route to stock-api unconditionally -- Openverse
     // (tier open-media-api, capabilities image+audio+open-photo+open-audio), a fully credentialed
