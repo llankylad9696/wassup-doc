@@ -1,8 +1,9 @@
 {
   "_note": "New 2026-07-26. Read by build/tools/lib/llm_client.mjs. HARDCODED tier -- a caller passes a TASK NAME, never a model id, so a task not listed in tasks{} cannot run and cannot silently escalate to a pricier model. requiresVision/requiresAudio tasks are mechanically rejected if routed to a model absent from multimodalModels[] -- this makes 'DeepSeek signed off on a picture' structurally impossible, not just forbidden by convention. mayAccept:false means the task may only NARROW/DRAFT a shortlist, never make the final selection -- verify_media_review.mjs and friends still require a human/Claude-authored selections.json regardless of what this task produced.",
   "_geminiModelFallbackNote": "2026-07-28, user-directed after reading their AI Studio free-tier dashboard: gemini-3.6-flash alone has RPD=20/RPM=5 -- a single model+key combo cannot carry any real per-episode volume (media-triage-visual alone needs thousands of calls). geminiModelFallback is a shared, quota-ordered model list every Gemini task now iterates model-major/key-minor (all keys tried on model N before falling to model N+1) via llm_client.mjs's callGemini. Every entry below was LIVE-PROBED for real callability + vision response on 2026-07-28 (listing in the API's /v1beta/models catalog is not proof of usability -- gemini-2.5-flash and gemini-2.5-flash-lite are both listed there and both 404 'no longer available to new users'). Order is capability-first among models with workable quota, per user instruction to prefer the most capable model until it exhausts on both keys: gemini-3.6-flash and gemini-3.5-flash and gemini-3-flash-preview are equal-tier (RPD=20/RPM=5 each per the AI Studio dashboard, Wassup Doc project, 2026-07-28), then the two -lite variants (RPD=500/RPM=15 each, ~25x the daily headroom) as high-volume fallback. Combined ceiling across all 5 models x 2 keys is roughly (20+20+20+500+500)*2=2120 requests/day -- still short of a single full media-triage-visual pass at current ~6000-candidate volume, so this must be paired with narrowing candidate volume per item, not relied on alone.",
+  "_gemmaNote": "2026-07-30, user-directed (\"gemma etc shouldn't be on a fallback list, they should simply be integrated where they can best serve\"). LIVE-PROBED against this project's actual keys (not recalled): only 3 of 7 configured GEMINI_API_KEY* keys are live (2, 3, 7 -- keys 1/4/5/6 return 401 ACCOUNT_STATE_INVALID, bound service account deleted/disabled; llm_client.mjs's 401-rotation already skips these safely, but that's dead key-pool capacity worth regenerating). gemma-4-26b-a4b-it confirmed live text-capable AND vision-capable (a real inline_data image call returned a correct, specific description, not a generic non-answer) via the same /v1beta generateContent endpoint. Its AI Studio dashboard quota (rpm 30/tpm 16000/rpd 14400) is roughly 30-700x any single Flash model's RPD -- assigned as the PRIMARY model (not appended to the shared low-quota geminiModelFallback list) for tasks below whose job is high-volume triage/narrowing (mayAccept:false) rather than the final authoritative judgment call: media-triage-visual, generated-image-review, snapshot-smoke-review. media-review (the authoritative independent scorecard) and semantic-frame-review (the anti-rubber-stamp-controlled final QA stage) stay on the flagship Flash models -- those need the strongest reasoning available, not the highest quota. Gemma's audio support was NOT probed (no audio-capable test performed) so narration-review/music-review/sfx-review/owned-library-review (all requiresAudio) are unchanged.",
   "schemaVersion": 1,
-  "multimodalModels": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
+  "multimodalModels": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it"],
   "geminiModelFallback": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
   "_geminiModelLimitsNote": "2026-07-29, user-provided directly off the AI Studio free-tier dashboard for this project (not recalled/guessed). lib/llm_rate_tracker.mjs uses these to predict a (model,key) combo's exhaustion from real recorded call timestamps BEFORE spending a request on a combo already known to be over budget, and to compute a genuine earliest-retry timestamp when the whole pool is exhausted, instead of blind retry-hammering. No published monthly ceiling exists for these models -- RPM+RPD is the full known limit surface.",
   "geminiModelLimits": {
@@ -10,7 +11,9 @@
     "gemini-3.5-flash": {"rpm": 5, "rpd": 20, "tpm": 250000},
     "gemini-3-flash-preview": {"rpm": 5, "rpd": 20, "tpm": 250000},
     "gemini-3.1-flash-lite": {"rpm": 15, "rpd": 500, "tpm": 250000},
-    "gemini-3.5-flash-lite": {"rpm": 15, "rpd": 500, "tpm": 250000}
+    "gemini-3.5-flash-lite": {"rpm": 15, "rpd": 500, "tpm": 250000},
+    "gemma-4-26b-a4b-it": {"rpm": 30, "rpd": 14400, "tpm": 16000},
+    "gemma-4-31b-it": {"rpm": 30, "rpd": 14400, "tpm": 16000}
   },
   "ceilings": {
     "perEpisodeUsd": 2.0,
@@ -20,16 +23,16 @@
     "narration-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
     "owned-library-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
     "media-triage-metadata": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 4000, "mayAccept": false},
-    "media-triage-visual": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
+    "media-triage-visual": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
     "media-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "requiresAudio": true, "maxTokens": 4000, "mayAccept": false},
-    "generated-image-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
+    "generated-image-review": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
     "image-prompt-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 1200, "mayAccept": false},
     "music-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
     "sfx-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1000, "mayAccept": false},
     "storyboard-revision-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
     "storyboard-review-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
     "semantic-frame-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
-    "snapshot-smoke-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
+    "snapshot-smoke-review": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
     "script-section-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 4000, "mayAccept": false},
     "youtube-metadata-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 2000, "mayAccept": false},
     "doc-consolidation-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 4000, "mayAccept": false}

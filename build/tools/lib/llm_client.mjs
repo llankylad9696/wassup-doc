@@ -274,6 +274,8 @@ function estimateCostUsd(root, provider, model, usage) {
       "gemini-3-flash-preview": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
       "gemini-3.1-flash-lite": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
       "gemini-3.5-flash-lite": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+      "gemma-4-26b-a4b-it": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 }, // free tier, live-probed 2026-07-30
+      "gemma-4-31b-it": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
     },
   };
   const rates = rate || fallback[provider]?.[model];
