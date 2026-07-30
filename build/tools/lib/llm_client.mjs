@@ -285,7 +285,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (json.error) throw new Error(`llm_client: Gemini ${json.error.code || ""} ${json.error.message || "request failed"}`);
   const candidate = json.candidates?.[0];
-  const text = (candidate?.content?.parts || []).map(p => p.text || "").join("").trim();
+  // Thinking-enabled models (confirmed live 2026-07-30: gemma-4-31b-it) return a reasoning part
+  // ahead of the real answer, marked "thought": true in the same parts[] array. Concatenating every
+  // part blindly (the prior behavior) glued that chain-of-thought text onto the front of the actual
+  // response, which would corrupt every jsonMode caller's JSON.parse -- exactly the failure mode the
+  // responseMimeType fix above was chasing, just from a different cause. Skip thought parts.
+  const text = (candidate?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("").trim();
   const usage = json.usageMetadata || {};
   return {
     text,
@@ -375,8 +380,33 @@ export async function runLlmTask(root, taskName, input = {}) {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list
       // (deduped) -- see build/config/llm_routing.json's geminiModelFallback for why one model
       // alone (RPD=20/RPM=5 on the free tier) can't carry any real per-episode call volume.
+      // GEMMA SIBLING FALLBACK (2026-07-30, user-directed: "did i not say to take a look at all
+      // available to us... rotating properly not hitting limits and using the best possible when
+      // possible" -- gemma-4-31b-it was live-probed for the first time this session, confirmed
+      // text+vision capable, and was sitting completely unused despite being listed in
+      // multimodalModels). A task routed to either Gemma model should exhaust BOTH Gemma models
+      // (huge shared free-tier quota, ~30-700x any Flash model) before ever dropping to the
+      // low-quota Flash fallback list.
+      // LAST-RESORT GEMMA SAFETY NET (2026-07-30, user-directed: "anything that may have quota for
+      // anything we do in this project that may help with speed, efficiency, accuracy"). Tasks whose
+      // own model is a flagship Flash model (the authoritative judgment calls -- media-review,
+      // semantic-frame-review, narration-review, etc., deliberately kept off Gemma as PRIMARY so they
+      // get the strongest reasoning by default) previously had nowhere to go once every Flash
+      // model+key combo was truly exhausted -- they just returned fallback:true and the caller
+      // treated that as "pass by default", which is a worse outcome than a real Gemma-authored
+      // review. Append the Gemma pair at the very END of their fallback chain: tried only after every
+      // Flash option is gone, so the "strongest model first" ordering is unchanged for the common
+      // case, but genuine quota (30-700x any single Flash model) gets used instead of the task
+      // silently giving up. EXCEPTION: Gemma's audio capability has never been probed (only
+      // text+vision, confirmed live) -- never append it as a fallback for a requiresAudio task
+      // (media-review, owned-library-review, narration-review, music-review, sfx-review all need
+      // audio), since an unverified-for-audio model silently mishandling inline audio data is worse
+      // than the existing fail-open behavior.
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
-      const models = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
+      const gemmaOrder = (Array.isArray(routing.gemmaModelFallback) && !spec.requiresAudio) ? routing.gemmaModelFallback : [];
+      const models = gemmaOrder.includes(spec.model)
+        ? [spec.model, ...gemmaOrder.filter((m) => m !== spec.model), ...fallbackList.filter((m) => m !== spec.model)]
+        : [spec.model, ...fallbackList.filter((m) => m !== spec.model), ...gemmaOrder.filter((m) => m !== spec.model)];
       result = await callGemini({
         root, env, models,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
