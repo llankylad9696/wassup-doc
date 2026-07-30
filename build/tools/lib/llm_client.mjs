@@ -391,26 +391,29 @@ export async function runLlmTask(root, taskName, input = {}) {
       // multimodalModels). A task routed to either Gemma model should exhaust BOTH Gemma models
       // (huge shared free-tier quota, ~30-700x any Flash model) before ever dropping to the
       // low-quota Flash fallback list.
-      // LAST-RESORT GEMMA SAFETY NET (2026-07-30, user-directed: "anything that may have quota for
-      // anything we do in this project that may help with speed, efficiency, accuracy"). Tasks whose
-      // own model is a flagship Flash model (the authoritative judgment calls -- media-review,
-      // semantic-frame-review, narration-review, etc., deliberately kept off Gemma as PRIMARY so they
-      // get the strongest reasoning by default) previously had nowhere to go once every Flash
-      // model+key combo was truly exhausted -- they just returned fallback:true and the caller
-      // treated that as "pass by default", which is a worse outcome than a real Gemma-authored
-      // review. Append the Gemma pair at the very END of their fallback chain: tried only after every
-      // Flash option is gone, so the "strongest model first" ordering is unchanged for the common
-      // case, but genuine quota (30-700x any single Flash model) gets used instead of the task
-      // silently giving up. EXCEPTION: Gemma's audio capability has never been probed (only
-      // text+vision, confirmed live) -- never append it as a fallback for a requiresAudio task
-      // (media-review, owned-library-review, narration-review, music-review, sfx-review all need
-      // audio), since an unverified-for-audio model silently mishandling inline audio data is worse
-      // than the existing fail-open behavior.
+      // GEMMA-FIRST FOR ANYTHING GEMMA CAN HANDLE (2026-07-30, user-directed: "gemma should also be
+      // handling a lot more and flash being used for specific use cases that need audio review...
+      // if its something not done by gemma it should go to flash, if gemma can handle it should for
+      // all steps in this pipeline not just this one"). This used to append Gemma only at the very
+      // END of a Flash-primary task's fallback chain (a last-resort safety net) -- correct for
+      // spending idle quota, but the opposite of what's now asked: Gemma (24rpm/11500rpd, shared
+      // across every task) should be tried FIRST for any call it can genuinely do, with Flash
+      // (4rpm/16rpd for the flagship models) reserved for calls Gemma can't handle at all. Per-call,
+      // not per-task: a task like media-review carries requiresAudio:true because SOME of its
+      // candidates are audio waveforms, but most calls are image/video, which Gemma handles fine --
+      // gating on the actual media attached to THIS call (not the static task flag) is what lets
+      // Gemma cover the ~95% of real traffic that isn't audio.
+      // EXCEPTION: Gemma flatly rejects audio input (confirmed live 2026-07-30, 400 INVALID_ARGUMENT
+      // "Audio input modality is not enabled for this model" on both 26B/31B) -- a call with real
+      // audio media skips Gemma entirely and goes straight to the Flash chain, which is the only
+      // thing that can actually do it.
+      const callHasAudio = Array.isArray(input.media) && input.media.some((m) => String(m?.mimeType || "").startsWith("audio/"));
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
-      const gemmaOrder = (Array.isArray(routing.gemmaModelFallback) && !spec.requiresAudio) ? routing.gemmaModelFallback : [];
-      const models = gemmaOrder.includes(spec.model)
-        ? [spec.model, ...gemmaOrder.filter((m) => m !== spec.model), ...fallbackList.filter((m) => m !== spec.model)]
-        : [spec.model, ...fallbackList.filter((m) => m !== spec.model), ...gemmaOrder.filter((m) => m !== spec.model)];
+      const gemmaOrder = Array.isArray(routing.gemmaModelFallback) ? routing.gemmaModelFallback : [];
+      const flashChain = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
+      const models = callHasAudio
+        ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
+        : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
       result = await callGemini({
         root, env, models,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
