@@ -76,3 +76,36 @@ Final production is also agent-neutral. The user runs `npm.cmd run run:episode -
 Codex reads `build/RUN_SUMMARY.md`. At `SEMANTIC QA — REVIEW REQUIRED`, inspect every extracted
 scene frame against the bound intent and record substantive verdicts. Do not claim completion or
 ask for concat before the rerun verifies those verdicts and produces a fresh hash-bound final.
+
+## Autonomous run, 2026-07-30 standing default (user-directed): everything except the render/crash
+## pause and final acceptance's reset confirmation runs without stopping to ask
+
+After the first fully successful, bug-fixed EP001 run, the whole pipeline from the top
+(`history:entity-inventory` onward) through render and semantic QA runs end-to-end without pausing
+for a user message, for this and every future episode/channel on this pipeline:
+
+1. **Sourcing through render invocation** (entity inventory, candidates, shortlist, strips, media
+   review, `history:review`, storyboard, `gen.mjs --gpu`) already requires no user message between
+   steps as long as no HARDCODED gate file changed since the last reapproval — just run the chain
+   top to bottom. Only pause for a genuine render crash/OOM/RAM-pressure signal, per this file's
+   own "HyperFrames Render: GPU Flag" section (classify the failure, propose a permanent fix,
+   get approval before applying it globally, then retry) — never blind-retry a crash.
+2. **Semantic QA is a real, autonomous vision-model task, not a human checkpoint.** The
+   `SEMANTIC QA — REVIEW REQUIRED` step in `RUN_SUMMARY.md` is satisfied by running the extraction
+   half (`audit_semantic_frames.mjs <EPxxx>`), then a SEPARATE stage run where a genuinely
+   multimodal reviewer (the `gv-frame-judge` agent, or Claude/Codex itself acting as
+   `independent-semantic-critic`) looks at every extracted frame and writes real
+   `build/semantic_qa_pass.json` verdicts in the `"shows: ... | intent: ... | verdict because: ..."`
+   format `audit_semantic_frames.mjs --verify` already requires — this can and should run without
+   asking the user first, same as any other independent-review stage in this pipeline.
+3. **FAIL verdicts get fixed autonomously, then re-verified.** Any beat's frame that fails semantic
+   QA is diagnosed (wrong/missing media, bad treatment, timing drift) and fixed at its actual
+   source (re-plan the allocation, re-source, re-render the affected chapter) without asking the
+   user, then the full `run_episode.mjs` rerun (frame extraction → vision review → `--verify`) goes
+   again. Loop until clean.
+4. **Final acceptance's two-message gate is the one exception and is never automated.**
+   `final_acceptance.mjs`/`reset_episode.mjs` permanently delete all pulled/generated episode media
+   with no local archive — irreversible destructive deletion is never self-confirmed by the
+   pipeline or by Claude/Codex, no matter how clean the autonomous run above was. Both of the
+   existing two user messages (render passes; confirm permanent reset) still require the user to
+   actually send them. Do not infer, combine, or skip either one.
