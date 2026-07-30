@@ -136,7 +136,7 @@ const run = async () => {
       try { visParsed = JSON.parse(visResult.text); }
       catch { return { id: row.id, onTopic: true, observed: "(invalid triage response, kept by default)", reason: "parse error", authoredBy: null }; }
       return { id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy };
-    }, 4);
+    }, VISUAL_TRIAGE_MAX_CANDIDATES); // no separate arbitrary cap -- VISUAL_TRIAGE_MAX_CANDIDATES already bounds how many candidates one item ever has, so let all of them run in parallel; REVIEW_CONCURRENCY (the outer item loop) is the real global throttle
     visual.push(...visualResults);
 
     out.items[name] = {

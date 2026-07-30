@@ -80,7 +80,16 @@ export const COMPRESSION_MAX_PASSES = 3;
 // more genuinely-available combos to spread a burst across at once. 24 is a wall-clock-driven
 // choice, not a safety ceiling -- raise it further if a real run shows most of the pool sitting
 // idle mid-batch.
-export const REVIEW_CONCURRENCY = 24;
+// RAISED 2026-07-30 (user-directed: "this run determines how other runs work for future videos so
+// we have to implement all fixes the moment we find an issue" -- no half-optimized baseline). 24 was
+// set when the key pool was 7 keys and the reservation system had a real TOCTOU race; both are fixed
+// now (23 keys, synchronous reserve-before-call, fail-closed on known-exhausted combos, ~20%
+// safety-margined limits). Combined primary-model capacity alone is ~24rpm x 23 keys = ~550/min for
+// gemma-4-31b-it, before its 26B sibling and the Flash fallback chain are even touched -- 24
+// concurrent lanes couldn't come close to saturating that. Raising is safe specifically because the
+// reservation/fail-closed system now self-limits correctly instead of overshooting: a combo with no
+// room just gets skipped, it never gets hammered.
+export const REVIEW_CONCURRENCY = 48;
 export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
   let cursor = 0;
   const results = new Array(items.length);
