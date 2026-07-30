@@ -5,15 +5,15 @@
   "schemaVersion": 1,
   "multimodalModels": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it"],
   "geminiModelFallback": ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
-  "_geminiModelLimitsNote": "2026-07-29, user-provided directly off the AI Studio free-tier dashboard for this project (not recalled/guessed). lib/llm_rate_tracker.mjs uses these to predict a (model,key) combo's exhaustion from real recorded call timestamps BEFORE spending a request on a combo already known to be over budget, and to compute a genuine earliest-retry timestamp when the whole pool is exhausted, instead of blind retry-hammering. No published monthly ceiling exists for these models -- RPM+RPD is the full known limit surface.",
+  "_geminiModelLimitsNote": "2026-07-29, user-provided directly off the AI Studio free-tier dashboard for this project (not recalled/guessed). lib/llm_rate_tracker.mjs uses these to predict a (model,key) combo's exhaustion from real recorded call timestamps BEFORE spending a request on a combo already known to be over budget, and to compute a genuine earliest-retry timestamp when the whole pool is exhausted, instead of blind retry-hammering. No published monthly ceiling exists for these models -- RPM+RPD is the full known limit surface. TIGHTENED 2026-07-30 (user-directed: 'keep a slight threshold on the rate limits, keep it slightly below what our rate limits are not always pushing them' -- confirmed live via user's AI Studio dashboard that real usage was STILL clearing the real ceiling, e.g. a key's 'RPM 18/15', even after the reservation/fail-closed fixes, because these values previously equalled the real ceiling exactly, leaving zero margin for request-latency/timing jitter between the synchronous reservation check and the completed call landing in the persisted ledger). Every value here is ~20% below the real dashboard ceiling; the real values are recorded per-model for reference. gemini-3.6-flash/3.5-flash/3-flash-preview real: rpm 5/rpd 20. gemini-3.1-flash-lite/3.5-flash-lite real: rpm 15/rpd 500. gemma-4-26b-a4b-it/4-31b-it real: rpm 30/rpd 14400.",
   "geminiModelLimits": {
-    "gemini-3.6-flash": {"rpm": 5, "rpd": 20, "tpm": 250000},
-    "gemini-3.5-flash": {"rpm": 5, "rpd": 20, "tpm": 250000},
-    "gemini-3-flash-preview": {"rpm": 5, "rpd": 20, "tpm": 250000},
-    "gemini-3.1-flash-lite": {"rpm": 15, "rpd": 500, "tpm": 250000},
-    "gemini-3.5-flash-lite": {"rpm": 15, "rpd": 500, "tpm": 250000},
-    "gemma-4-26b-a4b-it": {"rpm": 30, "rpd": 14400, "tpm": 16000},
-    "gemma-4-31b-it": {"rpm": 30, "rpd": 14400, "tpm": 16000}
+    "gemini-3.6-flash": {"rpm": 4, "rpd": 16, "tpm": 200000},
+    "gemini-3.5-flash": {"rpm": 4, "rpd": 16, "tpm": 200000},
+    "gemini-3-flash-preview": {"rpm": 4, "rpd": 16, "tpm": 200000},
+    "gemini-3.1-flash-lite": {"rpm": 12, "rpd": 400, "tpm": 200000},
+    "gemini-3.5-flash-lite": {"rpm": 12, "rpd": 400, "tpm": 200000},
+    "gemma-4-26b-a4b-it": {"rpm": 24, "rpd": 11500, "tpm": 13000},
+    "gemma-4-31b-it": {"rpm": 24, "rpd": 11500, "tpm": 13000}
   },
   "ceilings": {
     "perEpisodeUsd": 2.0,
