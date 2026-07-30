@@ -85,6 +85,49 @@ export function checkAvailability(root, model, keyIndex, limits) {
  * Used when every combo is currently rate-limited -- gives the orchestrator (or a human) a real
  * "come back at this timestamp" answer instead of retry-hammering blind.
  */
+// IN-PROCESS RESERVATION (2026-07-30, fixes a confirmed real overshoot -- user's own AI Studio
+// dashboard showed gemini-3.1-flash-lite at 532/500 RPD). checkAvailability alone only reads the
+// file as of the last completed call; under --all's concurrency pool, N async reviewItem() calls
+// each read the SAME on-disk state (no in-flight call has been recorded yet, because recordCall
+// only ran after the network response came back), so all N pick the same combo and all fire real
+// requests before any of them persists -- overshooting the limit by up to (N-1). reserveIfAvailable
+// closes the window: it is called synchronously, with no `await` between checking and marking the
+// slot taken, so no other async task in this process can interleave between the check and the
+// reservation (Node is single-threaded; control only yields at an `await`). The reservation is
+// released (not persisted) once the real call finishes -- recordCall still persists the real entry
+// to the file exactly as before, so cross-process/file-based tracking is unaffected.
+const inFlight = new Map();
+function inFlightTimestamps(key, now) {
+  const arr = (inFlight.get(key) || []).filter((t) => now - t < RPD_WINDOW_MS);
+  inFlight.set(key, arr);
+  return arr;
+}
+/** Synchronous check-and-reserve for one (model, keyIndex) combo. Returns true and reserves the
+ * slot in-process if the combined persisted+in-flight count is still under limits; returns false
+ * (no reservation made) if the combo is already at its RPM or RPD ceiling. Call releaseReservation
+ * once the real call resolves either way. */
+export function reserveIfAvailable(root, model, keyIndex, limits) {
+  if (!limits || !limits.rpm || !limits.rpd) return true; // unknown model -- don't block on data we don't have
+  const key = comboKey(model, keyIndex);
+  const now = Date.now();
+  const persisted = (readUsage(root).combos[key] || []).map((e) => (typeof e === "number" ? { t: e } : e)).filter((e) => e.t >= now - RPD_WINDOW_MS);
+  const reserved = inFlightTimestamps(key, now);
+  const dayCount = persisted.length + reserved.length;
+  if (dayCount >= limits.rpd) return false;
+  const minuteCount = persisted.filter((e) => e.t >= now - RPM_WINDOW_MS).length + reserved.filter((t) => t >= now - RPM_WINDOW_MS).length;
+  if (minuteCount >= limits.rpm) return false;
+  reserved.push(now);
+  inFlight.set(key, reserved);
+  return true;
+}
+/** Release an in-process reservation once the real call has resolved (recordCall persists the
+ * actual entry separately -- this only frees the temporary in-flight slot). */
+export function releaseReservation(model, keyIndex) {
+  const key = comboKey(model, keyIndex);
+  const arr = inFlight.get(key);
+  if (arr && arr.length) arr.pop();
+}
+
 export function earliestAvailableAt(root, models, keyCount, geminiModelLimits) {
   let best = Infinity;
   for (const model of models) {

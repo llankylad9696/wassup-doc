@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, checkAvailability, earliestAvailableAt} from "./llm_rate_tracker.mjs";
+import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation} from "./llm_rate_tracker.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -194,6 +194,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
     const isLastCombo = n === attemptOrder.length - 1;
+    // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
+    // this same process can never both pass the check and both fire real requests against a combo
+    // that only has room for one more -- see llm_rate_tracker.mjs's reserveIfAvailable header.
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model]);
+    if (!reserved && !isLastCombo) continue; // another concurrent call already claimed this combo's remaining room; try the next one without spending a request
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -203,12 +208,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
       recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
+      if (reserved) releaseReservation(model, keyIndex);
       lastError = null;
       modelUsed = model;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
       recordCall(root, model, keyIndex, 0);
+      if (reserved) releaseReservation(model, keyIndex);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
       // disabled (confirmed live 2026-07-30 -- ACCOUNT_STATE_INVALID) returns 401 on EVERY call,
