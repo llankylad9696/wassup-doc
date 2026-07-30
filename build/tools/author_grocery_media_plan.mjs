@@ -171,7 +171,12 @@ function searchTerms(shot, cls) {
   const subj = shortQuery(topic.subject), ctx = shortQuery(topic.context);
   if (cls.mediaType === "video") {
     return {
-      literal: [`${subj} grocery shelf video`, `${ctx} close up video`],
+      // FIX (2026-07-30): both literal queries must carry the item's own subject terms --
+      // `${ctx} close up video` alone never did, so validate_media_plan.mjs's literal-subject
+      // check (sourcing_policy.mjs's requirement that a literal-subject query overlap mustShow/
+      // visualIntent/intendedUse terms) could fail on this second query for any item whose
+      // spoken cue text didn't independently happen to repeat the subject name.
+      literal: [`${subj} grocery shelf video`, `${subj} ${ctx} close up video`],
       action: [`shopper reading bread label close up`, `hands compare packaged bread grocery`],
       context: [`industrial bakery bread packaging conveyor`, `${ctx} cinematic b roll`]
     };
@@ -191,7 +196,8 @@ function searchTerms(shot, cls) {
     };
   }
   return {
-    literal: [`${ctx} editorial still`, `${subj} grocery category`],
+    // Same subject-terms fix as the video branch above.
+    literal: [`${subj} ${ctx} editorial still`, `${subj} grocery category`],
     action: [`shopper reading bread label photo`, `${ctx} consumer inspection photo`],
     context: [`${ctx} editorial photo`, `packaged bread aisle evidence detail`]
   };
