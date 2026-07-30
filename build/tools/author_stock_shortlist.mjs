@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
+const gapsFile='assets/history/_review/shortlist_gaps.json';
 const triageFile='assets/history/_review/llm_triage.json';
 // D8 sourcing acceleration: when llm_triage_candidates.mjs has narrowed+visually-triaged this batch
 // (same batchHash), prefer its recommendedOrder over raw fetch order -- it already rejected
@@ -16,7 +17,22 @@ if(fs.existsSync(triageFile)){
     if(triage.batchHash===data0.batchHash)triageByName=triage.items||{};
   }catch{/* ignore unreadable/stale triage file, fall back to untriaged ordering */}
 }
-const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={}; const usedPrimary=new Set();
+const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
+// FIX (2026-07-29, user-directed -- "fix the convergence... dynamically"): the prior version only
+// deduped the PRIMARY pick across beats; comparison slots deliberately repeated the same top-ranked
+// generic candidates (comment: "applying uniqueness to every comparison exhausted the pool and
+// created empty shortlists"). That loophole is exactly why llm_review_media.mjs kept picking a
+// COMPARISON candidate as the winner and colliding with another beat's already-claimed primary --
+// deduping only the primary never stopped the SAME asset from being offered, and pickable, in many
+// other beats' shortlists. The fix here is full cross-beat exclusion with an honest degrade path
+// instead of a silent one: claim every id this beat's shortlist actually offers (not just its
+// primary), across the whole batch, in beat order. When exclusion would leave a beat with fewer
+// real candidates than review.mjs's floor needs, do NOT silently pad with already-claimed ids (that
+// just re-creates today's bug) -- record the beat in shortlist_gaps.json instead, so
+// fetch_history_media.mjs can automatically force a broadened re-search for exactly these beats on
+// the next run, no manual diagnosis required.
+const claimedIds = new Set();
+const gaps = [];
 for(const [name,record] of Object.entries(data.items)){
   let candidates=Array.isArray(record.candidates)?record.candidates:[];
   const triageOrder=triageByName[name]?.recommendedOrder;
@@ -29,29 +45,33 @@ for(const [name,record] of Object.entries(data.items)){
     });
   }
   const clean=candidates.filter(candidate=>!candidate.relevanceWarning);
-  // Shortlisting is allocation-local. Cross-allocation uniqueness belongs at selection/census,
-  // not here: suppressing an ID because another beat is comparing it can leave a valid
-  // allocation with no review evidence at all. A likely miss gets five candidates because the
-  // miss gate requires the top five; a likely selection gets pick + three comparisons.
   const likelyMiss=clean.length===0;
   const limit=likelyMiss?Math.min(5,candidates.length):Math.min(4,candidates.length);
   const ordered=[
     ...clean,
     ...candidates.filter(candidate=>candidate.relevanceWarning),
   ];
-  // Reserve uniqueness for the intended primary only. Applying uniqueness to every comparison
-  // exhausted the pool and created empty shortlists; applying none made two generic assets the
-  // implied pick for 142/194 allocations. Comparisons may repeat, but every allocation starts
-  // from a distinct candidate whenever the immutable batch contains one.
-  const primary=ordered.find(candidate=>candidate.id&&!usedPrimary.has(candidate.id)) || ordered[0];
-  if(primary?.id)usedPrimary.add(primary.id);
-  const picks=[
-    primary?.id,
-    ...ordered.filter(candidate=>candidate.id!==primary?.id).map(candidate=>candidate.id),
-  ].filter(Boolean);
-  items[name]=[...new Set(picks)].slice(0,limit);
+  const uniqueOrdered = ordered.filter(candidate=>candidate.id);
+  const seenThisItem = new Set();
+  const deduped = uniqueOrdered.filter(candidate=>{
+    if(seenThisItem.has(candidate.id))return false;
+    seenThisItem.add(candidate.id);
+    return true;
+  });
+  // Prefer candidates no other beat has already claimed. Only fall back to an already-claimed id
+  // when this beat's own pool has nothing else at all -- and when that happens, record it as a gap
+  // rather than pretending the shortlist is healthy.
+  const unclaimed = deduped.filter(candidate=>!claimedIds.has(candidate.id));
+  const pool = unclaimed.length ? unclaimed : deduped;
+  if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
+    gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
+  }
+  const picks = pool.slice(0, limit).map(candidate=>candidate.id);
+  for(const id of picks) claimedIds.add(id);
+  items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }
 fs.writeFileSync(out,JSON.stringify({batchHash:data.batchHash,items},null,2)+'\n');
+fs.writeFileSync(gapsFile,JSON.stringify({batchHash:data.batchHash,generatedAt:new Date().toISOString(),gaps},null,2)+'\n');
 const counts=Object.values(items).map(ids=>ids.length);
-console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${usedPrimary.size} unique intended primaries, ${counts.filter(n=>n===0).length} true zero-result items`);
+console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedIds.size} unique claimed candidates, ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);
