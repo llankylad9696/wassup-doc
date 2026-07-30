@@ -124,10 +124,19 @@ setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-medi
 if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 const hashJson = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const SEARCH_CONCURRENCY = 6;
-async function runBounded(jobs, worker) {
+// STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
+// to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
+// candidate) was fully sequential -- one candidate at a time, no concurrency at all, unlike the
+// search stage. It is network-download-bound and locally CPU-bound (ffmpeg), not LLM-API-rate-bound,
+// so the fix here is real parallelism, not quota tuning. writeJson already uses a unique-per-call
+// temp filename (2026-07-29 fix), so the shared strip_progress.json checkpoint is safe to write from
+// concurrent jobs. 8 is a deliberate middle ground: enough to keep network downloads and ffmpeg
+// overlapping without saturating a 12-core machine on ffmpeg alone.
+const STRIPS_CONCURRENCY = 8;
+async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
   const results = new Array(jobs.length);
   let cursor = 0;
-  await Promise.all(Array.from({length: Math.min(SEARCH_CONCURRENCY, jobs.length)}, async () => {
+  await Promise.all(Array.from({length: Math.min(limit, jobs.length)}, async () => {
     while (true) {
       const index = cursor++;
       if (index >= jobs.length) return;
@@ -531,10 +540,16 @@ async function materializeStrips() {
   const currentPicks = fs.existsSync(selectionsFile) ? readJson(selectionsFile).items || {} : {};
   const mediaDir = path.join(REVIEW, "media"), stripsDir = path.join(REVIEW, "strips"), previewsDir = path.join(REVIEW, "previews");
   for (const dir of [mediaDir,stripsDir,previewsDir]) fs.mkdirSync(dir,{recursive:true});
+  // FLATTEN + PARALLELIZE (2026-07-30): validate every shortlist entry up front (same fail-fast
+  // behavior as before -- an invalid entry throws before any work starts), then run all
+  // (name, id) jobs through the bounded concurrency pool instead of one sequential nested loop.
+  const materializeJobs = [];
   for (const [name, ids] of Object.entries(shortlist)) {
     const record = sheet.items[name];
     if (!record || !Array.isArray(ids) || !ids.length) throw new Error(`Invalid shortlist entry ${name}`);
-    for (const id of ids) {
+    for (const id of ids) materializeJobs.push({ name, id, record });
+  }
+  await runBounded(materializeJobs, async ({ name, id, record }) => {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
       // 2026-07-18: skip re-materializing (re-hashing, re-running ffmpeg) a candidate that already
@@ -550,7 +565,7 @@ async function materializeStrips() {
         if (fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
           log(`REVIEW CACHED ${name} ${id}`);
           persistStripCandidate(name, selected);
-          continue;
+          return;
         }
       }
       const stem = `${safeName(name)}_${safeName(id)}`;
@@ -606,8 +621,7 @@ async function materializeStrips() {
       } finally {
         persistStripCandidate(name, selected);
       }
-    }
-  }
+  }, STRIPS_CONCURRENCY);
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
