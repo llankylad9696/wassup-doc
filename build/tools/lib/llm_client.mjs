@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation} from "./llm_rate_tracker.mjs";
+import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable} from "./llm_rate_tracker.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -186,7 +186,20 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
   const fresh = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
-  const combos = fresh.length ? fresh : allCombos; // every combo marked exhausted: try anyway, quota may have reset (new day)
+  let combos = fresh.length ? fresh : allCombos; // every combo marked exhausted: try anyway, quota may have reset (new day)
+
+  // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
+  // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
+  // hasn't been used recently over one already hammered today. Two stable sorts (V8's Array.sort
+  // is stable): sort by key recency first (idle-longest keys first), then re-sort by model rank --
+  // the second stable sort preserves the recency ordering WITHIN each model tier, so "prefer the
+  // most capable model" (existing behavior, unchanged) still wins overall, and recency only breaks
+  // ties between keys on the same model -- exactly the "spread across keys, don't queue" ask
+  // without contradicting the earlier model-priority instruction.
+  const recency = keyRecencyTable(root, keys.length, models);
+  combos = combos.slice().sort((a, b) => recency[a.keyIndex] - recency[b.keyIndex]);
+  const modelRank = new Map(models.map((m, i) => [m, i]));
+  combos.sort((a, b) => modelRank.get(a.model) - modelRank.get(b.model));
 
   // PREDICTED EXHAUSTION (2026-07-29): before spending a real request, check the persisted
   // call-timestamp ledger against the real per-model RPM/RPD ceilings the user read off their AI

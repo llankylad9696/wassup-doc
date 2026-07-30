@@ -13,6 +13,7 @@
     "media:preflight": "node build/tools/stage_runner.mjs media-provider-preflight --next \"start media census only after all required routes pass\" -- node build/tools/preflight_media_sources.mjs",
     "voices": "node build/tools/tts_ai33.mjs --list-voices",
     "metrics": "node build/tools/stage_runner.mjs episode-metrics --next \"observational only -- no next pipeline step\" -- node build/tools/episode_metrics.mjs",
+    "gemini:status": "node build/tools/stage_runner.mjs gemini-key-status --next \"observational only -- no next pipeline step\" -- node build/tools/gemini_key_status.mjs",
     "snapshot:check": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs",
     "snapshot:accept": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs --accept",
     "history:entity-inventory": "node build/tools/stage_runner.mjs entity-inventory --next \"author or refresh the media plan, then fetch history candidates\" -- node build/tools/fetch_entity_inventory.mjs",

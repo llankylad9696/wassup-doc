@@ -128,6 +128,46 @@ export function releaseReservation(model, keyIndex) {
   if (arr && arr.length) arr.pop();
 }
 
+/** Timestamp (ms) of the most recent recorded call against this (model, keyIndex) combo, or 0 if
+ * never used. Used to prefer idle combos over recently-hammered ones -- see mostRecentKeyUseAt for
+ * the per-key (across-all-models) version used to give a whole key a real cooldown window. */
+export function mostRecentCallAt(root, model, keyIndex) {
+  const raw = readUsage(root).combos[comboKey(model, keyIndex)] || [];
+  const timestamps = raw.map((e) => (typeof e === "number" ? e : e.t));
+  return timestamps.length ? Math.max(...timestamps) : 0;
+}
+
+/** Timestamp (ms) of the most recent recorded call against this keyIndex on ANY model -- lets the
+ * caller give a whole key a real day-long rest (2026-07-30, user-directed: "stay off keys we have
+ * used for the last 24 hours for a day or so so they can cooldown") instead of only load-balancing
+ * within one model's combo list. */
+export function mostRecentKeyUseAt(root, keyIndex, models) {
+  let latest = 0;
+  for (const model of models) {
+    const at = mostRecentCallAt(root, model, keyIndex);
+    if (at > latest) latest = at;
+  }
+  return latest;
+}
+
+/** Bulk version of mostRecentKeyUseAt -- reads the usage file ONCE (not once per keyIndex/model
+ * pair) and returns a plain array indexed by keyIndex. Use this in a sort comparator instead of
+ * calling mostRecentKeyUseAt per comparison, which would re-read the file O(n log n) times. */
+export function keyRecencyTable(root, keyCount, models) {
+  const doc = readUsage(root);
+  const table = new Array(keyCount).fill(0);
+  for (const model of models) {
+    for (let keyIndex = 0; keyIndex < keyCount; keyIndex++) {
+      const raw = doc.combos[comboKey(model, keyIndex)] || [];
+      for (const e of raw) {
+        const t = typeof e === "number" ? e : e.t;
+        if (t > table[keyIndex]) table[keyIndex] = t;
+      }
+    }
+  }
+  return table;
+}
+
 export function earliestAvailableAt(root, models, keyCount, geminiModelLimits) {
   let best = Infinity;
   for (const model of models) {

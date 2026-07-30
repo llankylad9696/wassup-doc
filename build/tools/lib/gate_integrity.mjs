@@ -189,6 +189,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/transcribe_aai.mjs",
   "build/tools/chroma_key.mjs",
   "build/tools/episode_metrics.mjs",
+  "build/tools/gemini_key_status.mjs",
   "build/tools/slice_source.mjs",
   "build/tools/wm_login.mjs",
   "build/gen.mjs",
