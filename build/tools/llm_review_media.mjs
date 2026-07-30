@@ -178,6 +178,19 @@ ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
 ${mustAvoid.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
+Scoring "semantic" (how well this candidate fits the beat): this beat's own mustShow list above already
+states what counts as acceptable -- if it says generic/category/process footage is fine, then genuine
+on-topic generic footage IS a strong fit, not a weak one. Score semantic on what the beat ACTUALLY asked
+for, not on how literally it matches the exact search query:
+- 8-10: shows the specific named subject/brand literally, OR shows exactly the generic/category content
+  the mustShow list explicitly said was acceptable.
+- 5-7: genuinely on-topic and usable (same category, same real-world context) but not the strongest
+  possible fit within what mustShow allowed -- a real candidate, not a reject.
+- 0-3: reserve this ONLY for content that is actually unrelated to the beat's subject, or that mustAvoid
+  says must be absent and isn't.
+Do not default to a low score just because the footage is generic -- check whether mustShow already
+permits generic content before scoring it down.
+
 Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON object, no prose outside it:
 {
   "verifiedContent": "<what is ACTUALLY visible/audible, concrete and literal, min 20 chars>",
@@ -197,7 +210,7 @@ async function reviewCandidate(name, record, candidate) {
   if (ledgerHit) {
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
     const v = ledgerHit.verdict;
-    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, costUsd: 0, cacheHit: "ledger" };
+    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };
   }
 
   const built = buildReview(record, candidate);
@@ -231,15 +244,15 @@ async function reviewCandidate(name, record, candidate) {
   // from the model.
   if (candidate.provider === "youtube") { selection.transformativeUseNote = parsed.transformativeUseNote; selection.faceCheckEvidence = candidate.faceCheckEvidence; }
 
-  const { weighted, passesFloor } = scoreCandidate(parsed.scorecard, candidate.mediaType);
+  const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
   // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
   // never blocks or fails this review if the write itself has trouble.
   recordLedgerVerdict(ROOT, {
     provider: candidate.provider, providerId: candidate.providerId, contentSha256, record,
-    verdict: { selection, weighted, passesFloor }, episodeId: EP || null,
+    verdict: { selection, weighted, passesFloor, passesTolerance }, episodeId: EP || null,
   });
-  return { ok: true, candidate, selection, weighted, passesFloor, costUsd: result.costUsd, cacheHit: result.cacheHit };
+  return { ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit };
 }
 
 // Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
@@ -263,7 +276,14 @@ async function reviewItem(name) {
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
   const passing = scored.filter((r) => r.passesFloor);
-  const pool = passing.length ? passing : scored;
+  // TOLERANT TIER (2026-07-30): only reached when NOTHING in this beat's whole reviewed pool clears
+  // the strict floor -- pick from the genuinely-on-topic-but-not-strongest tier instead of falling
+  // straight to "best of everything, however bad" (which is what used to happen, and why an episode's
+  // whole shortlist could fail verify_media_review.mjs even when a real, honest, on-topic candidate
+  // was sitting right there scored 6-7/10).
+  const tolerating = scored.filter((r) => !r.passesFloor && r.passesTolerance);
+  const pool = passing.length ? passing : tolerating.length ? tolerating : scored;
+  const usingTolerantTier = !passing.length && tolerating.length > 0;
   // Prefer an uncollided candidate over a higher-scoring but already-claimed one -- picking the
   // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
   // time, when a genuinely passing, uncollided alternate may already be sitting in the same pool.
@@ -283,6 +303,10 @@ async function reviewItem(name) {
   const rankPool = uncollided;
   const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
   claim(name, winner.candidate);
+  if (usingTolerantTier && !winner.passesFloor) {
+    winner.selection.reviewTier = "tolerant";
+    winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
+  }
   const losers = scored.filter((r) => r !== winner);
   winner.selection.rejected = losers.map((r) => {
     const dims = Object.entries(r.selection.scorecard || {});
