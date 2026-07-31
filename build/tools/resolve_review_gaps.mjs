@@ -53,8 +53,18 @@ if (reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
 const candidatesDoc = read(CANDIDATES_FILE);
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
 const shortlistDoc = read(SHORTLIST_FILE, { schemaVersion: 1, batchHash: candidatesDoc.batchHash, items: {} });
+// PRESERVE PRIOR MISS EVIDENCE ACROSS A batchHash CHANGE (2026-07-31, stale-state incident
+// remediation): batchHash is a hash of the WHOLE batch, so it changes any time even one unrelated
+// item is freshly searched by history:candidates -- this used to wipe missesDoc.items to {} on any
+// mismatch, discarding every previously-attested documented-miss record for items untouched by the
+// current run. Confirmed live: item07_shot011_open-media/item06_shot010_stock/
+// item05_shot013_open-media (attested misses from an earlier pass) vanished from misses.json the
+// next time an unrelated gap triggered a --candidates rerun, and history:review then refused the
+// whole batch demanding fresh top-5/substantive-reason evidence for names this run never touched.
+// The evidence itself doesn't go stale just because the batch hash moved -- only the stamp needs
+// updating (done at the end of this script, same as selections.json's stamp-only sync).
 let missesDoc = read(MISSES_FILE, null);
-if (!missesDoc || missesDoc.batchHash !== candidatesDoc.batchHash) {
+if (!missesDoc) {
   missesDoc = { schemaVersion: 1, batchHash: candidatesDoc.batchHash, reviewerRole: "independent-media-critic", items: {} };
 }
 
