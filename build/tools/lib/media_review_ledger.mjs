@@ -36,7 +36,16 @@ function normalizedList(list) {
 // fix this comment is protecting): without this bump, all 186 items that failed under the old harsh
 // semantic scoring would keep replaying that same "semantic:0" verdict from the ledger forever,
 // masking whether the fix actually worked.
-const RUBRIC_VERSION = 2;
+// Bumped 2->3 (2026-07-31): llm_review_media.mjs's mustShowEvidence/mustAvoidEvidence writing changed
+// to re-zip the model's evidence text onto the real mustShow/mustAvoid arrays by position instead of
+// trusting the model's own copy of the requirement/exclusion label -- a genuine schema-shape fix
+// (same-scoring candidate, different selection.mustShowEvidence[].requirement string), not a scoring
+// change, but the ledger caches the whole selection object, so it needed the same version bump to stop
+// replaying pre-fix typo'd requirement text (confirmed live: item03_shot001_stock kept replaying
+// "Oroweat White Wheat" from the ledger after the fix landed and a fresh --all rerun, because most of
+// its shortlist's OTHER candidates weren't ledger hits, silently masking that the picked winner still
+// was one).
+const RUBRIC_VERSION = 3;
 
 // Deterministic across runs/episodes -- same requirements text always yields the same signature,
 // regardless of insertion order or which beat/episode authored them.
