@@ -184,6 +184,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/http.mjs",
   "build/tools/lib/env.mjs",
   "build/tools/lib/files.mjs",
+  "build/tools/lib/batch_hash.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

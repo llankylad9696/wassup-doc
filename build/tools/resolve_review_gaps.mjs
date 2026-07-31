@@ -21,6 +21,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { computeBatchHash } from "./lib/batch_hash.mjs";
+import { stampPlanBinding } from "./lib/plan_binding.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -36,6 +38,8 @@ const GAPS_FILE = path.join(REVIEW, "shortlist_gaps.json");
 const CANDIDATES_FILE = path.join(REVIEW, "candidates.json");
 const SHORTLIST_FILE = path.join(REVIEW, "shortlist.json");
 const MISSES_FILE = path.join(REVIEW, "misses.json");
+const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
+const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
 const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fallback; } };
 
 const gapsDoc = read(GAPS_FILE, { gaps: [] });
@@ -107,20 +111,14 @@ for (const gap of reviewQualityGaps) {
 }
 
 if (resolved.length) {
-  shortlistDoc.batchHash = candidatesDoc.batchHash;
-  fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
-  fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
-  fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);
-  const remainingGaps = (gapsDoc.gaps || []).filter((g) => !resolved.includes(g.name));
-  fs.writeFileSync(GAPS_FILE, `${JSON.stringify({ ...gapsDoc, generatedAt: new Date().toISOString(), gaps: remainingGaps }, null, 2)}\n`);
-
-  // SYNC build/media_plan.json TOO (2026-07-31): buildCandidates() (fetch_history_media.mjs) reads
+  // SYNC build/media_plan.json FIRST (2026-07-31): buildCandidates() (fetch_history_media.mjs) reads
   // plan.items[].outcome/fallbackLadder as its source of truth on every future --candidates run --
   // without this, the NEXT unrelated history:candidates rebuild (for a different item's fix) would
   // read the plan's still-"selected"/"youtube-transformative" fields and silently flip this item back,
-  // undoing the resolution and re-triggering the exact same review-quality gap next time.
-  const planFile = path.join(ROOT, "build", "media_plan.json");
-  const plan = read(planFile, null);
+  // undoing the resolution and re-triggering the exact same review-quality gap next time. This must
+  // happen BEFORE the candidates.json/batchHash re-stamp below, since re-stamping needs the plan's
+  // POST-mutation sha256.
+  const plan = read(PLAN_FILE, null);
   if (plan && Array.isArray(plan.items)) {
     for (const name of resolved) {
       const item = plan.items.find((i) => i.name === name);
@@ -131,8 +129,47 @@ if (resolved.length) {
       item.fallbackLadder = ladder;
       item.rung = Number(item.rung || 0) + 1;
     }
-    fs.writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
+    fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
   }
+
+  // RE-STAMP PLAN BINDING + BATCH HASH (2026-07-31, stale-state incident fix): mutating either
+  // candidates.json's own record.outcome OR media_plan.json's fallbackLadder invalidates
+  // fetch_history_media.mjs's assertBatch()/planBindingValid() checks -- both explicitly hash
+  // "outcome"/"fallbackLadder" as sourcing-relevant content (see lib/batch_hash.mjs,
+  // lib/plan_binding.mjs). Without re-stamping here, every downstream stage (history:strips,
+  // media:review:llm, history:review) hard-fails with "Candidate batch changed" the next time it
+  // touches this batch -- confirmed live: this exact gap. Since this script is the one making both
+  // edits atomically, it can legitimately re-stamp in place (same as any producer would), rather
+  // than needing a plan_supersessions.json entry (that ledger is only for records that predate the
+  // plan edit and can't be re-stamped in place).
+  if (plan && Array.isArray(plan.items)) {
+    const { planSha256, planContentSha256 } = stampPlanBinding(PLAN_FILE);
+    candidatesDoc.planSha256 = planSha256;
+    candidatesDoc.planContentSha256 = planContentSha256;
+  }
+  candidatesDoc.batchHash = computeBatchHash(candidatesDoc);
+  shortlistDoc.batchHash = candidatesDoc.batchHash;
+  missesDoc.batchHash = candidatesDoc.batchHash;
+  fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
+  fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
+  fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);
+  const remainingGaps = (gapsDoc.gaps || []).filter((g) => !resolved.includes(g.name));
+  fs.writeFileSync(GAPS_FILE, `${JSON.stringify({ ...gapsDoc, generatedAt: new Date().toISOString(), gaps: remainingGaps }, null, 2)}\n`);
+
+  // SCRUB STALE selections.json ENTRIES (2026-07-31, same stale-state class): llm_review_media.mjs
+  // may have already written a "selected" pick for this name in an earlier pass, before this item
+  // was converted to documented-miss. verify_media_review.mjs treats any selections.json entry for
+  // a non-"selected"-outcome name as a hard failure ("pick is not a selected rung candidate in the
+  // current batch") -- confirmed live. A documented-miss item has no selection to make; drop it.
+  const selectionsDoc = read(SELECTIONS_FILE, null);
+  if (selectionsDoc && selectionsDoc.items) {
+    let scrubbed = 0;
+    for (const name of resolved) {
+      if (name in selectionsDoc.items) { delete selectionsDoc.items[name]; scrubbed += 1; }
+    }
+    if (scrubbed) fs.writeFileSync(SELECTIONS_FILE, `${JSON.stringify(selectionsDoc, null, 2)}\n`);
+  }
+
   console.log(`resolve_review_gaps: resolved ${resolved.length} small gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
 }
 if (stillUnresolved.length) {

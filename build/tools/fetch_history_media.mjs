@@ -11,6 +11,7 @@ import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
@@ -122,7 +123,6 @@ const env = loadEnv(ROOT);
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
-const hashJson = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const SEARCH_CONCURRENCY = 6;
 // STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
 // to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
@@ -147,53 +147,6 @@ async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
   return results;
 }
 
-function immutableBatchPayload(sheet) {
-  return {
-    schemaVersion: sheet.schemaVersion,
-    episode: sheet.episode,
-    producerAgent: sheet.producerAgent,
-    producerRunId: sheet.producerRunId,
-    plan: sheet.plan,
-    planSha256: sheet.planSha256,
-    items: Object.fromEntries(Object.entries(sheet.items || {}).map(([name, record]) => [name, {
-      beatId: record.beatId,
-      allocationId: record.allocationId,
-      rung: record.rung,
-      tier: record.tier,
-      lane: record.lane,
-      productionClass: record.productionClass,
-      sourcingProfile: record.sourcingProfile,
-      evidenceIntent: record.evidenceIntent,
-      timelineStartSec: record.timelineStartSec,
-      timelineEndSec: record.timelineEndSec,
-      fallbackLadder: record.fallbackLadder,
-      excludedTierRationales: record.excludedTierRationales,
-      outcome: record.outcome,
-      fallbackTerminal: record.fallbackTerminal,
-      intendedUse: record.intendedUse,
-      narrativeContext: record.narrativeContext,
-      visualIntent: record.visualIntent,
-      mustShow: record.mustShow,
-      mustAvoid: record.mustAvoid,
-      mediaType: record.mediaType,
-      searchPasses: record.searchPasses,
-      queries: record.queries,
-      expectedProviders: record.expectedProviders,
-      providersAttempted: record.providersAttempted,
-      unavailableProviders: record.unavailableProviders,
-      candidates: (record.candidates || []).map(candidate => ({
-        id:candidate.id, provider:candidate.provider, providerId:candidate.providerId, query:candidate.query, queryPass:candidate.queryPass, queryRole:candidate.queryRole,
-        title:candidate.title, mediaType:candidate.mediaType, previewUrl:candidate.previewUrl,
-        downloadUrl:candidate.downloadUrl, recordUrl:candidate.recordUrl, creator:candidate.creator,
-        date:candidate.date, width:candidate.width, height:candidate.height, duration:candidate.duration,
-        rawRights:candidate.rawRights, license:candidate.license, rightsStatus:candidate.rightsStatus
-        ,downloadLocation:candidate.downloadLocation
-      }))
-    }]))
-  };
-}
-
-const computeBatchHash = sheet => hashJson(immutableBatchPayload(sheet));
 function assertBatch(sheet) {
   const actual = computeBatchHash(sheet);
   if (!sheet.batchHash || sheet.batchHash !== actual) throw new Error(`Candidate batch changed or is old-format (${sheet.batchHash || "missing"} != ${actual}). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.`);
