@@ -34,3 +34,5 @@ next=fix the named producer or its output, then rerun the complete wrapper; neve
 
 ## Output
 No fresh wrapper-produced EP001_FINAL.mp4 present. A pre-existing file is never completion evidence.
+
+<!-- realBrandFootageSharePct --> Real brand/product evidence: 54.1% of applied assets (66/122), target band 40-60% (soft, non-gating).

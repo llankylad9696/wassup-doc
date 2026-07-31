@@ -1,0 +1,26 @@
+
+> media:preflight
+> node build/tools/stage_runner.mjs media-provider-preflight --next "start media census only after all required routes pass" -- node build/tools/preflight_media_sources.mjs
+
+PENDING Internet Archive            status=provider-outage-2026-07-18: archive.org returned repeated 503/fetch failures during live preflight and sourcing; re-enable after a passing live probe; excluded from required probes and sourcing until explicitly enabled after key/live validation
+PENDING Trove Australia             status=pending-key-and-live-validation; excluded from required probes and sourcing until explicitly enabled after key/live validation
+PENDING AI33 production APIs        status=network-unreachable-2026-07-28: DNS resolves (api.ai33.pro -> 74.113.235.16) but the connection hangs to full timeout on both curl and Node's fetch across 3 consecutive preflight attempts -- same signature as the already-documented DPLA local-network-block entry above, not a code bug (llm_triage_candidates.mjs's fetchWithSizeCap fix and llm_client.mjs's Gemini fallback, edited the same session, are unrelated to this host). User confirmed AI33 (narration/generated-image/music/SFX) is not needed today; proceeding without it. Re-enable (enabled:true, required:true, drop status) once connectivity is confirmed restored.; excluded from required probes and sourcing until explicitly enabled after key/live validation
+PASS Wikimedia Commons              shape=query.general.sitename
+PASS Library of Congress            shape=results[]+pagination
+PASS Europeana                      shape=items[]+totalResults authenticated by X-Api-Key
+PASS Smithsonian Open Access        shape=response.rows[]+rowCount
+PASS Digital Public Library of America shape=docs[]+count
+PASS U.S. National Archives         shape=body.hits.hits[]|hits.hits[] authenticated availableOnline fixture
+PASS Openverse                      shape=results[]+result_count
+PASS Freesound                      shape=results[]+count
+PASS NASA Images                    shape=collection.items[]+metadata
+PASS Pexels                         shape=photos[]+total_results
+PASS Pixabay                        shape=hits[]+totalHits
+PASS Unsplash                       shape=results[]+total+total_pages
+PASS Logo.dev                       shape=brand search array
+PASS Brandfetch                     shape=brand object+logos[]
+PASS Klipy                          shape=results[]+next
+PASS DeepSeek (text-only LLM judgment work) shape=models list
+PASS Gemini (vision/audio/video review) shape=models list
+
+MEDIA SOURCE PREFLIGHT PASS: 17/17 routes authenticated with expected response shapes. Stamp expires in 4 hours.

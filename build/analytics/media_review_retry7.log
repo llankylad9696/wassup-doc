@@ -1,0 +1,18 @@
+
+> media:review:llm
+> node build/tools/stage_runner.mjs llm-media-review-draft --next "run history:review as a separate stage to independently verify this evidence" -- node build/tools/llm_review_media.mjs --all
+
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/lib/stage_journal.mjs:135
+      if (age <= 120000 && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
+                                           ^
+
+Error: stage llm-media-review-draft already has a fresh active run 74bfb85c-991c-47d5-891c-7395a800ce69; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/lib/stage_journal.mjs:135:44
+    at mutate (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/lib/stage_journal.mjs:108:13)
+    at beginStage (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/lib/stage_journal.mjs:121:3)
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/stage_runner.mjs:81:15
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0

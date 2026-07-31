@@ -4728,5 +4728,695 @@
     "outputSummary": "",
     "prevHash": "9ea388df26ab073ae0ccad0ca6489ab99eccfc67c7dfe78672ba09f703a9c184",
     "entryHash": "ef272d8f6d41d233276ab93f336c0a0f8ee52139c1026db2ae107d03b1f6fc27"
+  },
+  {
+    "tool": "fetch_entity_inventory.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T12:22:41.585Z",
+    "finishedAt": "2026-07-30T12:55:37.088Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ef272d8f6d41d233276ab93f336c0a0f8ee52139c1026db2ae107d03b1f6fc27",
+    "entryHash": "0de07106dbfdcdfe639fb258fa1af8d564d44738bba09a7abe16ad0041f2f7c1"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/fetch_entity_inventory.mjs",
+    "startedAt": "2026-07-30T12:57:50.575Z",
+    "finishedAt": "2026-07-30T12:57:50.575Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_entity_inventory.mjs: build/tools/fetch_entity_inventory.mjs",
+    "prevHash": "0de07106dbfdcdfe639fb258fa1af8d564d44738bba09a7abe16ad0041f2f7c1",
+    "entryHash": "676336a423424b8ce1a2f053d2605b9cfc68f12525624561807d8353d86c0159"
+  },
+  {
+    "tool": "fetch_entity_inventory.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T12:57:50.577Z",
+    "finishedAt": "2026-07-30T12:57:51.033Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "676336a423424b8ce1a2f053d2605b9cfc68f12525624561807d8353d86c0159",
+    "entryHash": "202ce1abf655bb596eca7419f1a0d38078e67c865e95d029760b97ce08adb038"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-30T12:58:34.329Z",
+    "finishedAt": "2026-07-30T13:00:57.575Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "202ce1abf655bb596eca7419f1a0d38078e67c865e95d029760b97ce08adb038",
+    "entryHash": "4d972008ab7f958b502216a0eceaea73c6d91dba16d0e82e445bf84731b7a291"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T13:01:41.306Z",
+    "finishedAt": "2026-07-30T13:01:41.322Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "4d972008ab7f958b502216a0eceaea73c6d91dba16d0e82e445bf84731b7a291",
+    "entryHash": "aeea0910cdae39d048582433158f9ca077be9cdad99376ab0c013bb0e615874d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T13:56:48.688Z",
+    "finishedAt": "2026-07-30T13:56:51.728Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "aeea0910cdae39d048582433158f9ca077be9cdad99376ab0c013bb0e615874d",
+    "entryHash": "0013a25802fca5de39e61a1e8370a713f52c8b355aeb13c99541d98961d42d1f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T13:57:09.497Z",
+    "finishedAt": "2026-07-30T13:57:09.760Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0013a25802fca5de39e61a1e8370a713f52c8b355aeb13c99541d98961d42d1f",
+    "entryHash": "11e0c50cd0569e272925e48d8fbb54af3423ebd14d06f31eccbb6bd990dc16fb"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T13:58:02.564Z",
+    "finishedAt": "2026-07-30T13:58:02.874Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "11e0c50cd0569e272925e48d8fbb54af3423ebd14d06f31eccbb6bd990dc16fb",
+    "entryHash": "9f2835010bc33bbb275bcd22d29ebda54c249a28e5e1438c6ddc69bb4308901f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T13:58:15.669Z",
+    "finishedAt": "2026-07-30T14:26:20.892Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9f2835010bc33bbb275bcd22d29ebda54c249a28e5e1438c6ddc69bb4308901f",
+    "entryHash": "19e660eea4af1f8299c9a93a5b8fc6a27a63c137bf40451ad0e7874c3ed8ec24"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-30T14:45:09.054Z",
+    "finishedAt": "2026-07-30T14:45:09.054Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "19e660eea4af1f8299c9a93a5b8fc6a27a63c137bf40451ad0e7874c3ed8ec24",
+    "entryHash": "694e311ade18bca73925c9c7a7a3a9228745611c4e8a1a260dbff94773927d9c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Phase 3 media-first sourcing: downgrade thin-video sections to image at plan-authoring time using entity_inventory.json, and make the permissive multi-option mustShow phrasing the default for all video/image beats instead of only process-abstract claims",
+    "startedAt": "2026-07-30T15:00:52.622Z",
+    "finishedAt": "2026-07-30T15:00:57.682Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Phase 3 media-first sourcing: downgrade thin-video sections to image at plan-authoring time using entity_inventory.json, and make the permissive multi-option mustShow phrasing the default for all video/image beats instead of only process-abstract claims",
+    "prevHash": "694e311ade18bca73925c9c7a7a3a9228745611c4e8a1a260dbff94773927d9c",
+    "entryHash": "2d7dc5c2396fda02b9c06c0d172ae34b10414d62cc0f0c21bf06ea0b09619a4f"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Phase 3 media-first sourcing: downgrade thin-video sections to image at plan-authoring time using entity_inventory.json, and make the permissive multi-option mustShow phrasing the default for all video/image beats instead of only process-abstract claims",
+    "startedAt": "2026-07-30T15:00:52.622Z",
+    "finishedAt": "2026-07-30T15:00:57.690Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2d7dc5c2396fda02b9c06c0d172ae34b10414d62cc0f0c21bf06ea0b09619a4f",
+    "entryHash": "ef022c2bdf1c0c2d56b429632dc2c63a6412d3d499056171fa0c0ecff6d59710"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Standing autonomous-run policy: sourcing through semantic QA runs without pausing for a user message; semantic QA becomes a real autonomous vision-model stage (gv-frame-judge/Claude-Codex) with an autonomous fix-and-rerun loop on FAIL; final acceptance's two-message destru",
+    "startedAt": "2026-07-30T15:09:17.522Z",
+    "finishedAt": "2026-07-30T15:09:22.880Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Standing autonomous-run policy: sourcing through semantic QA runs without pausing for a user message; semantic QA becomes a real autonomous vision-model stage (gv-frame-judge/Claude-Codex) with an autonomous fix-and-rerun loop on FAIL; final acceptance's two-message destructive-reset gate is explicitly unchanged",
+    "prevHash": "ef022c2bdf1c0c2d56b429632dc2c63a6412d3d499056171fa0c0ecff6d59710",
+    "entryHash": "e82effba9b396e473e7a417f11a14ae9df9327d0ea41ebb699631b175dae8e6c"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Standing autonomous-run policy: sourcing through semantic QA runs without pausing for a user message; semantic QA becomes a real autonomous vision-model stage (gv-frame-judge/Claude-Codex) with an autonomous fix-and-rerun loop on FAIL; final acceptance's two-message destru",
+    "startedAt": "2026-07-30T15:09:17.522Z",
+    "finishedAt": "2026-07-30T15:09:22.889Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e82effba9b396e473e7a417f11a14ae9df9327d0ea41ebb699631b175dae8e6c",
+    "entryHash": "d68411fa9ac558b192a2049ffadb5601c0077aacea53eb1b124ca1a42e20c387"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Integrate live-probed Gemma (gemma-4-26b-a4b-it) as primary model for high-volume triage/QA tasks (media-triage-visual, generated-image-review, snapshot-smoke-review) instead of a fallback-list entry, spreading load off the tight-quota Flash models; also surfaced 4/7 dead ",
+    "startedAt": "2026-07-30T15:33:58.076Z",
+    "finishedAt": "2026-07-30T15:34:04.455Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Integrate live-probed Gemma (gemma-4-26b-a4b-it) as primary model for high-volume triage/QA tasks (media-triage-visual, generated-image-review, snapshot-smoke-review) instead of a fallback-list entry, spreading load off the tight-quota Flash models; also surfaced 4/7 dead Gemini API keys",
+    "prevHash": "d68411fa9ac558b192a2049ffadb5601c0077aacea53eb1b124ca1a42e20c387",
+    "entryHash": "2a0c651aec6463da02a9d2a60fe51734e946e61545eb8a9bb5f68246be7de79b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Integrate live-probed Gemma (gemma-4-26b-a4b-it) as primary model for high-volume triage/QA tasks (media-triage-visual, generated-image-review, snapshot-smoke-review) instead of a fallback-list entry, spreading load off the tight-quota Flash models; also surfaced 4/7 dead ",
+    "startedAt": "2026-07-30T15:33:58.076Z",
+    "finishedAt": "2026-07-30T15:34:04.471Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2a0c651aec6463da02a9d2a60fe51734e946e61545eb8a9bb5f68246be7de79b",
+    "entryHash": "0946bd16b10aa0d8ca60c4aba2ff1f32e767191ec1e77a75c963166ded55b865"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs build/tools/lib/llm_limits.mjs",
+    "startedAt": "2026-07-30T15:51:34.826Z",
+    "finishedAt": "2026-07-30T15:51:34.826Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for episode_metrics.mjs: build/tools/lib/llm_client.mjs, build/tools/lib/llm_limits.mjs",
+    "prevHash": "0946bd16b10aa0d8ca60c4aba2ff1f32e767191ec1e77a75c963166ded55b865",
+    "entryHash": "90a1d6aa42abbf15c4025ab519f4b6066b3ccc737d8a58b6167831893fc54133"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Wire in 23 total Gemini keys across separate free-tier projects (accepted quota-circumvention risk per user), add same-model key-cooldown tiebreaker preferring idle-24h+ keys, and add a read-only npm run gemini:status report tracking every key's RPM/RPD usage against confi",
+    "startedAt": "2026-07-30T16:09:45.266Z",
+    "finishedAt": "2026-07-30T16:10:00.472Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Wire in 23 total Gemini keys across separate free-tier projects (accepted quota-circumvention risk per user), add same-model key-cooldown tiebreaker preferring idle-24h+ keys, and add a read-only npm run gemini:status report tracking every key's RPM/RPD usage against configured limits",
+    "prevHash": "90a1d6aa42abbf15c4025ab519f4b6066b3ccc737d8a58b6167831893fc54133",
+    "entryHash": "21d3fe4d645fd1355bba57b820fd3a4eb51af042225db95d345f1d1c4942dea6"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Wire in 23 total Gemini keys across separate free-tier projects (accepted quota-circumvention risk per user), add same-model key-cooldown tiebreaker preferring idle-24h+ keys, and add a read-only npm run gemini:status report tracking every key's RPM/RPD usage against confi",
+    "startedAt": "2026-07-30T16:09:45.266Z",
+    "finishedAt": "2026-07-30T16:10:00.500Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "21d3fe4d645fd1355bba57b820fd3a4eb51af042225db95d345f1d1c4942dea6",
+    "entryHash": "fddc58d7ff5104eb5dcc8b2ed2aee1122ffb8816467c27b8efecd19001eca6c6"
+  },
+  {
+    "tool": "fetch_entity_inventory.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T16:10:16.554Z",
+    "finishedAt": "2026-07-30T16:10:18.055Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fddc58d7ff5104eb5dcc8b2ed2aee1122ffb8816467c27b8efecd19001eca6c6",
+    "entryHash": "588b66759ed80e1fc57bba394e462bf1013a02db47eb8c130732afd76ca3aee6"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Add missing media:plan:author npm script -- author_grocery_media_plan.mjs had no wrapper at all, and stage_runner refuses direct non-npm invocation, so the plan couldn't be re-authored under Phase 3's changes without this",
+    "startedAt": "2026-07-30T16:17:24.900Z",
+    "finishedAt": "2026-07-30T16:17:31.035Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Add missing media:plan:author npm script -- author_grocery_media_plan.mjs had no wrapper at all, and stage_runner refuses direct non-npm invocation, so the plan couldn't be re-authored under Phase 3's changes without this",
+    "prevHash": "588b66759ed80e1fc57bba394e462bf1013a02db47eb8c130732afd76ca3aee6",
+    "entryHash": "2dff1e7021a55b6e88666c70a98e744687a9f6f840d7f4cee83c73d10b136fa1"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Add missing media:plan:author npm script -- author_grocery_media_plan.mjs had no wrapper at all, and stage_runner refuses direct non-npm invocation, so the plan couldn't be re-authored under Phase 3's changes without this",
+    "startedAt": "2026-07-30T16:17:24.900Z",
+    "finishedAt": "2026-07-30T16:17:31.045Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2dff1e7021a55b6e88666c70a98e744687a9f6f840d7f4cee83c73d10b136fa1",
+    "entryHash": "4adbade3c8e3ee761abfa1887e6bebc547f735d876e53ad7aebcfd3920503a2c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Fix pre-existing bug: searchTerms()'s literal-subject queries for video/image beats didn't always contain the item's own subject terms, failing validate_media_plan.mjs's literal-subject overlap check on first re-authoring since that check was added",
+    "startedAt": "2026-07-30T16:25:54.527Z",
+    "finishedAt": "2026-07-30T16:26:04.855Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Fix pre-existing bug: searchTerms()'s literal-subject queries for video/image beats didn't always contain the item's own subject terms, failing validate_media_plan.mjs's literal-subject overlap check on first re-authoring since that check was added",
+    "prevHash": "4adbade3c8e3ee761abfa1887e6bebc547f735d876e53ad7aebcfd3920503a2c",
+    "entryHash": "fa8dc1de856d99e03aab86c3473aa45f5612a54e7c9f11974f11d66792dce6d0"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Fix pre-existing bug: searchTerms()'s literal-subject queries for video/image beats didn't always contain the item's own subject terms, failing validate_media_plan.mjs's literal-subject overlap check on first re-authoring since that check was added",
+    "startedAt": "2026-07-30T16:25:54.527Z",
+    "finishedAt": "2026-07-30T16:26:04.869Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fa8dc1de856d99e03aab86c3473aa45f5612a54e7c9f11974f11d66792dce6d0",
+    "entryHash": "048da25750ad6b8963077aa5affb4d41938adbd838c5b2c0946f3bf8a66a5457"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-30T16:26:47.424Z",
+    "finishedAt": "2026-07-30T17:01:15.084Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "048da25750ad6b8963077aa5affb4d41938adbd838c5b2c0946f3bf8a66a5457",
+    "entryHash": "0399e5083136626d1cd115c32eb57ee42f8496bf4fb6948e481556075e827f53"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-30T17:16:57.984Z",
+    "finishedAt": "2026-07-30T17:16:57.984Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_triage_candidates.mjs: build/tools/lib/llm_client.mjs",
+    "prevHash": "0399e5083136626d1cd115c32eb57ee42f8496bf4fb6948e481556075e827f53",
+    "entryHash": "5d58830ffca25a6ed56eb64a88d709a875943b1366307dd3acab517e83773231"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-30T17:23:14.737Z",
+    "finishedAt": "2026-07-30T17:23:14.737Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_triage_candidates.mjs: build/tools/lib/llm_client.mjs",
+    "prevHash": "5d58830ffca25a6ed56eb64a88d709a875943b1366307dd3acab517e83773231",
+    "entryHash": "eaa4a5e41cd3343a65d879946352106532d0c431f0ac4be8ca8bccde4151a966"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Tighten Gemini rate limits ~20% below real AI Studio ceiling (jsonMode threaded to responseMimeType, fail-closed on known-exhausted combos, safety margin on all rpm/rpd/tpm) -- resolves confirmed live overshoot on user's own dashboard",
+    "startedAt": "2026-07-30T17:36:11.086Z",
+    "finishedAt": "2026-07-30T17:36:16.628Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Tighten Gemini rate limits ~20% below real AI Studio ceiling (jsonMode threaded to responseMimeType, fail-closed on known-exhausted combos, safety margin on all rpm/rpd/tpm) -- resolves confirmed live overshoot on user's own dashboard",
+    "prevHash": "eaa4a5e41cd3343a65d879946352106532d0c431f0ac4be8ca8bccde4151a966",
+    "entryHash": "e44793e3adebcf6e55a850cd3a2eef9d35089bb9f45b632dc5b7182b1ab835fb"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Tighten Gemini rate limits ~20% below real AI Studio ceiling (jsonMode threaded to responseMimeType, fail-closed on known-exhausted combos, safety margin on all rpm/rpd/tpm) -- resolves confirmed live overshoot on user's own dashboard",
+    "startedAt": "2026-07-30T17:36:11.086Z",
+    "finishedAt": "2026-07-30T17:36:16.646Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e44793e3adebcf6e55a850cd3a2eef9d35089bb9f45b632dc5b7182b1ab835fb",
+    "entryHash": "8acf98e536e7a953bf9b0191bf6742d5d46a765d69a7e406eebfc2774a0cfa2e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Wire in gemma-4-31b-it (live-probed text+vision, thought-part parsing fix), Gemma sibling fallback chain, last-resort Gemma safety net for non-audio Flash tasks, confirmed Gemma audio hard-rejected by API",
+    "startedAt": "2026-07-30T18:04:52.945Z",
+    "finishedAt": "2026-07-30T18:04:58.793Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Wire in gemma-4-31b-it (live-probed text+vision, thought-part parsing fix), Gemma sibling fallback chain, last-resort Gemma safety net for non-audio Flash tasks, confirmed Gemma audio hard-rejected by API",
+    "prevHash": "8acf98e536e7a953bf9b0191bf6742d5d46a765d69a7e406eebfc2774a0cfa2e",
+    "entryHash": "ea7754d0bcc47e9fca9a14d5daf7e99820ed2277b89753bc172452d2ef16bbc4"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Wire in gemma-4-31b-it (live-probed text+vision, thought-part parsing fix), Gemma sibling fallback chain, last-resort Gemma safety net for non-audio Flash tasks, confirmed Gemma audio hard-rejected by API",
+    "startedAt": "2026-07-30T18:04:52.945Z",
+    "finishedAt": "2026-07-30T18:04:58.809Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ea7754d0bcc47e9fca9a14d5daf7e99820ed2277b89753bc172452d2ef16bbc4",
+    "entryHash": "357b9ed7e628b4f5a6733598bfbe7d96f01cd7bbbc40b24344762ce177e5cd76"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_triage_candidates.mjs build/tools/lib/llm_limits.mjs",
+    "startedAt": "2026-07-30T18:11:31.760Z",
+    "finishedAt": "2026-07-30T18:11:31.760Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_triage_candidates.mjs: build/tools/llm_triage_candidates.mjs, build/tools/lib/llm_limits.mjs",
+    "prevHash": "357b9ed7e628b4f5a6733598bfbe7d96f01cd7bbbc40b24344762ce177e5cd76",
+    "entryHash": "c62f00603e668049fb030375ed326f3d33fe0636a04e786b078a4eb0d6c475e4"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T18:19:26.143Z",
+    "finishedAt": "2026-07-30T18:19:26.155Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "c62f00603e668049fb030375ed326f3d33fe0636a04e786b078a4eb0d6c475e4",
+    "entryHash": "6e4ccbdeee68c8afbb9e591b8cb6d04475aa75f6295506ed556ac7e7450664d3"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T18:22:28.128Z",
+    "finishedAt": "2026-07-30T18:22:31.594Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6e4ccbdeee68c8afbb9e591b8cb6d04475aa75f6295506ed556ac7e7450664d3",
+    "entryHash": "636792aca4fd637b1b56895f97b0a5aab111314c093b1109c6599d4e72263c68"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T18:24:39.004Z",
+    "finishedAt": "2026-07-30T18:45:34.213Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "636792aca4fd637b1b56895f97b0a5aab111314c093b1109c6599d4e72263c68",
+    "entryHash": "38980932bda82398df3af7c36640c97caef84d8e6b15997dd2cbc7dea62b69f4"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/fetch_history_media.mjs",
+    "startedAt": "2026-07-30T18:46:57.425Z",
+    "finishedAt": "2026-07-30T18:46:57.425Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/fetch_history_media.mjs",
+    "prevHash": "38980932bda82398df3af7c36640c97caef84d8e6b15997dd2cbc7dea62b69f4",
+    "entryHash": "58e1d44003bac6ecc3a8f3bdf1ac9e3f8db134301d67a610ccddd27c68814bc4"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T19:07:41.602Z",
+    "finishedAt": "2026-07-30T19:08:30.345Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "58e1d44003bac6ecc3a8f3bdf1ac9e3f8db134301d67a610ccddd27c68814bc4",
+    "entryHash": "c6ca33da57ff885e4a05dfaf82b277e7f89f7f6a3eb956c2c51805bf5e596bb2"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-30T19:16:25.825Z",
+    "finishedAt": "2026-07-30T19:16:25.825Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "c6ca33da57ff885e4a05dfaf82b277e7f89f7f6a3eb956c2c51805bf5e596bb2",
+    "entryHash": "43d1938d2a078515eee04ae0b055e48f2331fb9c2d7e4effe5caf23d578e03d2"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T19:17:28.116Z",
+    "finishedAt": "2026-07-30T19:18:04.936Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "43d1938d2a078515eee04ae0b055e48f2331fb9c2d7e4effe5caf23d578e03d2",
+    "entryHash": "5ac30340aa24a265be184fda458098f00fb334b9332c134abfb46c92c995ea99"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T19:19:18.242Z",
+    "finishedAt": "2026-07-30T19:19:53.174Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5ac30340aa24a265be184fda458098f00fb334b9332c134abfb46c92c995ea99",
+    "entryHash": "2563172a4f8280eadd3fea668de7fdbf7ba9e4e5ad3db067ed22d91032f46e0c"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs build/tools/lib/llm_rate_tracker.mjs",
+    "startedAt": "2026-07-30T20:08:08.657Z",
+    "finishedAt": "2026-07-30T20:08:08.657Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/lib/llm_client.mjs, build/tools/lib/llm_rate_tracker.mjs",
+    "prevHash": "2563172a4f8280eadd3fea668de7fdbf7ba9e4e5ad3db067ed22d91032f46e0c",
+    "entryHash": "f162d0b02052806cd0f502324b2b2ca44b57cb41ee822c00a729626be87aa1fd"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/http.mjs build/tools/lib/llm_client.mjs build/tools/lib/llm_rate_tracker.mjs",
+    "startedAt": "2026-07-30T20:28:29.035Z",
+    "finishedAt": "2026-07-30T20:28:29.035Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/lib/http.mjs, build/tools/lib/llm_client.mjs, build/tools/lib/llm_rate_tracker.mjs",
+    "prevHash": "f162d0b02052806cd0f502324b2b2ca44b57cb41ee822c00a729626be87aa1fd",
+    "entryHash": "86bfe26b73f05d2fe948cbf069db6d1d2a61798a3e3908ef6d55cc950c104ade"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-30T21:00:11.291Z",
+    "finishedAt": "2026-07-30T21:00:11.291Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/lib/llm_client.mjs",
+    "prevHash": "86bfe26b73f05d2fe948cbf069db6d1d2a61798a3e3908ef6d55cc950c104ade",
+    "entryHash": "9138766f3d54d3b10981765c25c7e3a1b27d4c110183a0effedccdd37a52e12c"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/llm_client.mjs",
+    "startedAt": "2026-07-30T21:11:53.020Z",
+    "finishedAt": "2026-07-30T21:11:53.020Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/lib/llm_client.mjs",
+    "prevHash": "9138766f3d54d3b10981765c25c7e3a1b27d4c110183a0effedccdd37a52e12c",
+    "entryHash": "d77902159ed14d56444e688e215a8117b4a4ac6be57afebe4506402b069b0464"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T21:13:07.702Z",
+    "finishedAt": "2026-07-30T21:13:53.489Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d77902159ed14d56444e688e215a8117b4a4ac6be57afebe4506402b069b0464",
+    "entryHash": "3f116a8c43ee3dd6fc86bc43d47fc48d59ec8e0de9ce0d8d0f6a7ba858ecb610"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-30T21:36:35.235Z",
+    "finishedAt": "2026-07-30T21:36:35.235Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "3f116a8c43ee3dd6fc86bc43d47fc48d59ec8e0de9ce0d8d0f6a7ba858ecb610",
+    "entryHash": "655933c1c58f9dfce0bad20e1b09dd4d240d9a4f8a6b2b88415986b8a4aedb62"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-30T21:40:06.175Z",
+    "finishedAt": "2026-07-30T22:28:57.918Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "655933c1c58f9dfce0bad20e1b09dd4d240d9a4f8a6b2b88415986b8a4aedb62",
+    "entryHash": "59b2bf247be861ba24a9513485ee6b89ae8be6cd2f18f15d8ba0e25ecc6883ab"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T22:29:38.217Z",
+    "finishedAt": "2026-07-30T22:29:38.231Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "59b2bf247be861ba24a9513485ee6b89ae8be6cd2f18f15d8ba0e25ecc6883ab",
+    "entryHash": "fe6fe5d7cac4f803a2de899829ddf3722365d9c85e29ce5617caa5071d25f2a5"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T22:30:20.156Z",
+    "finishedAt": "2026-07-30T22:30:23.389Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fe6fe5d7cac4f803a2de899829ddf3722365d9c85e29ce5617caa5071d25f2a5",
+    "entryHash": "6a1d63709791bcd9c68e74995ee49c0accc1a4ed51961478c27947d6d8caf74b"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T22:30:37.389Z",
+    "finishedAt": "2026-07-30T22:33:46.187Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6a1d63709791bcd9c68e74995ee49c0accc1a4ed51961478c27947d6d8caf74b",
+    "entryHash": "7174432504c985ac10c6e51342c2b011b8cf61d6adf9de3b7671c0f85bc47041"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:52:15.816Z",
+    "finishedAt": "2026-07-30T22:52:21.484Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern corporate facts",
+    "prevHash": "7174432504c985ac10c6e51342c2b011b8cf61d6adf9de3b7671c0f85bc47041",
+    "entryHash": "419e08a2d884bdfb0fa85a25cd778481921fb6e5e0cd64f00258a6b71d638a25"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:52:15.816Z",
+    "finishedAt": "2026-07-30T22:52:21.509Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "419e08a2d884bdfb0fa85a25cd778481921fb6e5e0cd64f00258a6b71d638a25",
+    "entryHash": "83890666d191feca0dd0b46a992039ab95e471a083667f5d13edcc0e6d809dca"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:52:25.135Z",
+    "finishedAt": "2026-07-30T22:52:30.032Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern corporate facts",
+    "prevHash": "83890666d191feca0dd0b46a992039ab95e471a083667f5d13edcc0e6d809dca",
+    "entryHash": "bc3ee71a5273067bec2a4675d5db367374e386ca26d6bb911e47bd545da5046d"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:52:25.135Z",
+    "finishedAt": "2026-07-30T22:52:30.040Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "bc3ee71a5273067bec2a4675d5db367374e386ca26d6bb911e47bd545da5046d",
+    "entryHash": "c6934b03a043b056855b271d4b3937be77abfb827ee15accad99b977773f0f94"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:53:34.910Z",
+    "finishedAt": "2026-07-30T22:53:40.195Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern corporate facts",
+    "prevHash": "c6934b03a043b056855b271d4b3937be77abfb827ee15accad99b977773f0f94",
+    "entryHash": "b7735bd4cddd245177ded38ea1b55d8ea8a62217b1727aeeb5b8e61e22ac3a3b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Stop forcing section-opener beats into an unfillable document-only lane -- route brand/ownership/ranking-fact beats through normal video/image sourcing (real YouTube brand content + logo/stock pools) instead of archival-document-only providers with zero coverage for modern",
+    "startedAt": "2026-07-30T22:53:34.910Z",
+    "finishedAt": "2026-07-30T22:53:40.212Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b7735bd4cddd245177ded38ea1b55d8ea8a62217b1727aeeb5b8e61e22ac3a3b",
+    "entryHash": "794d11ddce5f1bab192a631500fec73eeb6d0571eba3fd10587edf54a88df28d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T22:54:15.763Z",
+    "finishedAt": "2026-07-30T22:54:18.970Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "794d11ddce5f1bab192a631500fec73eeb6d0571eba3fd10587edf54a88df28d",
+    "entryHash": "083f8e07c3c92b34e50f14bdad7c2ab476ccc535137e75098ac0b63c6ba625d2"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-30T22:55:35.675Z",
+    "finishedAt": "2026-07-30T22:55:35.968Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "083f8e07c3c92b34e50f14bdad7c2ab476ccc535137e75098ac0b63c6ba625d2",
+    "entryHash": "df7631c49fb68637282ba6619d62780cacbb668685ab1378e3ec1ef8febfd3a9"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason No beat's authored mediaType is a hard ceiling -- a gap item (already widened once, still short) now also pools providers for a fallback mediaType (document->image/video, video->image, image->video) instead of staying permanently unfillable when its one authored media clas",
+    "startedAt": "2026-07-30T23:14:04.241Z",
+    "finishedAt": "2026-07-30T23:14:04.310Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/lib/sourcing_policy.mjs",
+    "prevHash": "df7631c49fb68637282ba6619d62780cacbb668685ab1378e3ec1ef8febfd3a9",
+    "entryHash": "0f72693ad18b132bf6d9d3a51d48d34bd933fc375478ffed8744cd2348e93e4d"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason No beat's authored mediaType is a hard ceiling -- a gap item (already widened once, still short) now also pools providers for a fallback mediaType (document->image/video, video->image, image->video) instead of staying permanently unfillable when its one authored media clas",
+    "startedAt": "2026-07-30T23:16:11.964Z",
+    "finishedAt": "2026-07-30T23:16:20.240Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: No beat's authored mediaType is a hard ceiling -- a gap item (already widened once, still short) now also pools providers for a fallback mediaType (document->image/video, video->image, image->video) instead of staying permanently unfillable when its one authored media class has zero real-world coverage",
+    "prevHash": "0f72693ad18b132bf6d9d3a51d48d34bd933fc375478ffed8744cd2348e93e4d",
+    "entryHash": "ee66bb4e67caf20142923cd59b3431e4a7cbe45e0170227c67a7d5bc50fc1cfc"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason No beat's authored mediaType is a hard ceiling -- a gap item (already widened once, still short) now also pools providers for a fallback mediaType (document->image/video, video->image, image->video) instead of staying permanently unfillable when its one authored media clas",
+    "startedAt": "2026-07-30T23:16:11.964Z",
+    "finishedAt": "2026-07-30T23:16:20.253Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ee66bb4e67caf20142923cd59b3431e4a7cbe45e0170227c67a7d5bc50fc1cfc",
+    "entryHash": "145cad2b8cfc810de7a96246a0e685d2943f5122cd8294a23b30667e9560f246"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-30T22:57:56.504Z",
+    "finishedAt": "2026-07-30T23:20:00.542Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "145cad2b8cfc810de7a96246a0e685d2943f5122cd8294a23b30667e9560f246",
+    "entryHash": "e4280ffb3c087e95c7ddd48e2a931ed570b25914406d2575c838f80b3f0e5f61"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Wire missing history:shortlist npm script -- author_stock_shortlist.mjs was gate-tracked but had no stage_runner route, so it could never actually run (confirmed zero history-shortlist entries in stage_journal.json across this project's history)",
+    "startedAt": "2026-07-30T23:26:49.232Z",
+    "finishedAt": "2026-07-30T23:26:55.639Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Wire missing history:shortlist npm script -- author_stock_shortlist.mjs was gate-tracked but had no stage_runner route, so it could never actually run (confirmed zero history-shortlist entries in stage_journal.json across this project's history)",
+    "prevHash": "e4280ffb3c087e95c7ddd48e2a931ed570b25914406d2575c838f80b3f0e5f61",
+    "entryHash": "ce19f6e6e75dfdf785f12b4fa88d4a16271de8b6f9ea7d4b26a4ee11fc9ab32b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Wire missing history:shortlist npm script -- author_stock_shortlist.mjs was gate-tracked but had no stage_runner route, so it could never actually run (confirmed zero history-shortlist entries in stage_journal.json across this project's history)",
+    "startedAt": "2026-07-30T23:26:49.232Z",
+    "finishedAt": "2026-07-30T23:26:55.650Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ce19f6e6e75dfdf785f12b4fa88d4a16271de8b6f9ea7d4b26a4ee11fc9ab32b",
+    "entryHash": "66526e2fb95206c81538bf45a6e481daa4f6b2b1850edf27e403d372eb6320c0"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-30T23:27:29.591Z",
+    "finishedAt": "2026-07-30T23:44:31.414Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "66526e2fb95206c81538bf45a6e481daa4f6b2b1850edf27e403d372eb6320c0",
+    "entryHash": "264bbcc406994e300b983cb9b428b07af82b87e12de46fdff6528260b35c794d"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T00:06:53.243Z",
+    "finishedAt": "2026-07-31T00:22:34.612Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "264bbcc406994e300b983cb9b428b07af82b87e12de46fdff6528260b35c794d",
+    "entryHash": "85a0877250a97eee6669d2e2ee07c82bb4d7b8baa79e65cd391ef8aa0a140ff3"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T00:23:15.213Z",
+    "finishedAt": "2026-07-31T00:31:41.249Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "85a0877250a97eee6669d2e2ee07c82bb4d7b8baa79e65cd391ef8aa0a140ff3",
+    "entryHash": "58b7ca645a952f2f2666190a9d86075e8016d3b3449e9d2af2127dc698a0a52e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downl",
+    "startedAt": "2026-07-31T07:39:42.866Z",
+    "finishedAt": "2026-07-31T07:39:48.153Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downloads, or cross-beat collision, confirmed live as 85/159 reviewed items failing the rejected-candidates floor",
+    "prevHash": "58b7ca645a952f2f2666190a9d86075e8016d3b3449e9d2af2127dc698a0a52e",
+    "entryHash": "ec84da71af6336964cd5f28d359e2f95b6f26f4cb6e09609357777082f33e4b3"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downl",
+    "startedAt": "2026-07-31T07:39:42.866Z",
+    "finishedAt": "2026-07-31T07:39:48.164Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ec84da71af6336964cd5f28d359e2f95b6f26f4cb6e09609357777082f33e4b3",
+    "entryHash": "3e29a9f3adc8eab3f0e1f86d3b2084b1ad5b46a6b0833ef19482a048186c405c"
   }
 ]

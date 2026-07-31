@@ -1,0 +1,139 @@
+
+> history:review
+> node build/tools/stage_runner.mjs independent-media-review --next "apply only this attested immutable selection batch" -- node build/tools/verify_media_review.mjs
+
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/verify_media_review.mjs:119
+if (errors.length) throw new Error(`MEDIA REVIEW REFUSED:\n- ${errors.join("\n- ")}`);
+                         ^
+
+Error: MEDIA REVIEW REFUSED:
+- hook_shot007_stock: record at least 3 comparative rejected candidates
+- hook_shot011_stock: record at least 3 comparative rejected candidates
+- hook_shot004_stock: record at least 3 comparative rejected candidates
+- hook_shot009_open-media: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- hook_shot009_open-media: record at least 3 comparative rejected candidates
+- hook_shot014_stock: record at least 3 comparative rejected candidates
+- item10_shot003_open-media: rightsVerdict is not allowed for this exact provider and asset class
+- item10_shot003_open-media: record at least 3 comparative rejected candidates
+- item10_shot006_stock: record at least 3 comparative rejected candidates
+- item10_shot007_open-media: record at least 3 comparative rejected candidates
+- item10_shot008_stock: record at least 3 comparative rejected candidates
+- item10_shot014_stock: record at least 3 comparative rejected candidates
+- item10_shot016_stock: record at least 3 comparative rejected candidates
+- hook_shot001_open-media: record at least 3 comparative rejected candidates
+- hook_shot003_stock: record at least 3 comparative rejected candidates
+- hook_shot005_open-media: record at least 3 comparative rejected candidates
+- hook_shot013_open-media: record at least 3 comparative rejected candidates
+- item10_shot001_stock: record at least 3 comparative rejected candidates
+- item10_shot002_stock: record at least 3 comparative rejected candidates
+- item10_shot005_stock: record at least 3 comparative rejected candidates
+- item10_shot009_stock: record at least 3 comparative rejected candidates
+- item10_shot010_stock: record at least 3 comparative rejected candidates
+- item09_shot001_stock: record at least 3 comparative rejected candidates
+- item09_shot004_stock: record at least 3 comparative rejected candidates
+- item09_shot012_stock: record at least 3 comparative rejected candidates
+- item09_shot014_stock: record at least 3 comparative rejected candidates
+- item08_shot001_stock: record at least 3 comparative rejected candidates
+- item08_shot003_stock: record at least 3 comparative rejected candidates
+- item08_shot007_stock: record at least 3 comparative rejected candidates
+- item08_shot008_open-media: record at least 3 comparative rejected candidates
+- item07_shot002_stock: record at least 3 comparative rejected candidates
+- item06_shot005_stock: record at least 3 comparative rejected candidates
+- item07_shot008_stock: record at least 3 comparative rejected candidates
+- item06_shot009_stock: record at least 3 comparative rejected candidates
+- item07_shot011_open-media: record at least 3 comparative rejected candidates
+- item06_shot001_stock: record at least 3 comparative rejected candidates
+- item06_shot002_stock: record at least 3 comparative rejected candidates
+- item06_shot007_stock: record at least 3 comparative rejected candidates
+- item05_shot003_stock: record at least 3 comparative rejected candidates
+- item05_shot008_stock: record at least 3 comparative rejected candidates
+- item05_shot009_open-media: record at least 3 comparative rejected candidates
+- item03_shot002_stock: record at least 3 comparative rejected candidates
+- item04_shot005_stock: record at least 3 comparative rejected candidates
+- item04_shot008_stock: record at least 3 comparative rejected candidates
+- item03_shot001_stock: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Oroweat Whole Wheat -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Oroweat Whole Wheat specifically is not required
+- item03_shot001_stock: record at least 3 comparative rejected candidates
+- item03_shot003_stock: record at least 3 comparative rejected candidates
+- item03_shot004_open-media: record at least 3 comparative rejected candidates
+- item03_shot010_stock: record at least 3 comparative rejected candidates
+- item02_shot002_stock: record at least 3 comparative rejected candidates
+- item02_shot012_stock: record at least 3 comparative rejected candidates
+- item02_shot007_stock: record at least 3 comparative rejected candidates
+- item01_shot001_open-media: record at least 3 comparative rejected candidates
+- item01_shot004_stock: record at least 3 comparative rejected candidates
+- item01_shot002_stock: record at least 3 comparative rejected candidates
+- item01_shot005_open-media: record at least 3 comparative rejected candidates
+- item02_shot016_stock: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Dave's Killer Bread -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Dave's Killer Bread specifically is not required
+- item01_shot006_stock: record at least 3 comparative rejected candidates
+- item01_shot008_stock: record at least 3 comparative rejected candidates
+- item01_shot011_stock: record at least 3 comparative rejected candidates
+- item01_shot014_stock: record at least 3 comparative rejected candidates
+- item01_shot013_open-media: record at least 3 comparative rejected candidates
+- safe01_shot002_stock: record at least 3 comparative rejected candidates
+- safe01_shot004_open-media: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- safe01_shot004_open-media: record at least 3 comparative rejected candidates
+- safe01_shot009_stock: record at least 3 comparative rejected candidates
+- safe02_shot003_stock: record at least 3 comparative rejected candidates
+- safe02_shot001_open-media: record at least 3 comparative rejected candidates
+- safe02_shot004_stock: record at least 3 comparative rejected candidates
+- safe02_shot005_open-media: record at least 3 comparative rejected candidates
+- safe02_shot006_stock: record at least 3 comparative rejected candidates
+- safe02_shot008_stock: record at least 3 comparative rejected candidates
+- safe03_shot001_stock: record at least 3 comparative rejected candidates
+- safe03_shot006_stock: record at least 3 comparative rejected candidates
+- safe03_shot005_stock: record at least 3 comparative rejected candidates
+- outro_shot007_stock: record at least 3 comparative rejected candidates
+- item10_shot012_stock: record at least 3 comparative rejected candidates
+- hook_shot015_stock: record at least 3 comparative rejected candidates
+- item08_shot011_stock: record at least 3 comparative rejected candidates
+- item09_shot010_stock: record at least 3 comparative rejected candidates
+- item10_shot015_open-media: record at least 3 comparative rejected candidates
+- safe03_shot004_open-media: record at least 3 comparative rejected candidates
+- safe01_shot011_stock: record at least 3 comparative rejected candidates
+- item09_shot007_open-media: record at least 3 comparative rejected candidates
+- hook_shot008_stock: record at least 3 comparative rejected candidates
+- hook_shot017_open-media: record at least 3 comparative rejected candidates
+- outro_shot009_open-media: record at least 3 comparative rejected candidates
+- item06_shot006_stock: record at least 3 comparative rejected candidates
+- item03_shot011_stock: record at least 3 comparative rejected candidates
+- safe03_shot011_stock: record at least 3 comparative rejected candidates
+- hook_shot010_stock: selected plan rung lacks a reviewed selection
+- hook_shot012_stock: selected plan rung lacks a reviewed selection
+- item10_shot011_open-media: selected plan rung lacks a reviewed selection
+- item10_shot013_stock: selected plan rung lacks a reviewed selection
+- item09_shot009_stock: selected plan rung lacks a reviewed selection
+- item09_shot011_open-media: selected plan rung lacks a reviewed selection
+- item09_shot013_stock: selected plan rung lacks a reviewed selection
+- item08_shot002_stock: selected plan rung lacks a reviewed selection
+- item08_shot006_stock: selected plan rung lacks a reviewed selection
+- item08_shot009_stock: selected plan rung lacks a reviewed selection
+- item08_shot012_open-media: selected plan rung lacks a reviewed selection
+- item08_shot013_stock: selected plan rung lacks a reviewed selection
+- item07_shot001_stock: selected plan rung lacks a reviewed selection
+- item07_shot003_open-media: selected plan rung lacks a reviewed selection
+- item07_shot004_stock: selected plan rung lacks a reviewed selection
+- item07_shot005_stock: selected plan rung lacks a reviewed selection
+- item07_shot007_open-media: selected plan rung lacks a reviewed selection
+- item07_shot009_stock: selected plan rung lacks a reviewed selection
+- item07_shot010_stock: selected plan rung lacks a reviewed selection
+- item06_shot008_open-media: selected plan rung lacks a reviewed selection
+- item05_shot007_stock: selected plan rung lacks a reviewed selection
+- item05_shot011_stock: selected plan rung lacks a reviewed selection
+- item05_shot013_open-media: selected plan rung lacks a reviewed selection
+- item04_shot001_stock: selected plan rung lacks a reviewed selection
+- item04_shot007_open-media: selected plan rung lacks a reviewed selection
+- item04_shot009_stock: selected plan rung lacks a reviewed selection
+- item02_shot011_stock: selected plan rung lacks a reviewed selection
+- item01_shot009_open-media: selected plan rung lacks a reviewed selection
+- item01_shot012_stock: selected plan rung lacks a reviewed selection
+- item01_shot015_stock: selected plan rung lacks a reviewed selection
+- item01_shot016_stock: selected plan rung lacks a reviewed selection
+- outro_shot005_open-media: selected plan rung lacks a reviewed selection
+- outro_shot006_stock: selected plan rung lacks a reviewed selection
+- outro_shot008_stock: selected plan rung lacks a reviewed selection
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/verify_media_review.mjs:119:26
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0

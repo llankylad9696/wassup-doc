@@ -1,0 +1,277 @@
+
+> history:review
+> node build/tools/stage_runner.mjs independent-media-review --next "apply only this attested immutable selection batch" -- node build/tools/verify_media_review.mjs
+
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/verify_media_review.mjs:119
+if (errors.length) throw new Error(`MEDIA REVIEW REFUSED:\n- ${errors.join("\n- ")}`);
+                         ^
+
+Error: MEDIA REVIEW REFUSED:
+- hook_shot006_historical: scorecard.semantic must be at least 8/10
+- hook_shot006_historical: weighted score 28.1 is below 75/100
+- hook_shot010_historical: scorecard.semantic must be at least 8/10
+- hook_shot010_historical: weighted score 16.9 is below 75/100
+- hook_shot017_historical: scorecard.semantic must be at least 8/10
+- hook_shot017_historical: weighted score 35.6 is below 75/100
+- item08_shot001_historical: scorecard.semantic must be at least 8/10
+- item08_shot001_historical: weighted score 29.4 is below 75/100
+- item10_shot014_historical: scorecard.semantic must be at least 8/10
+- item10_shot014_historical: weighted score 40.0 is below 75/100
+- item10_shot014_historical: rightsVerdict is not allowed for this exact provider and asset class
+- hook_shot016_stock: record at least 3 comparative rejected candidates
+- item08_shot005_historical: scorecard.semantic must be at least 8/10
+- item08_shot005_historical: weighted score 26.9 is below 75/100
+- item08_shot005_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item10_shot010_historical: scorecard.semantic must be at least 8/10
+- item10_shot010_historical: weighted score 26.9 is below 75/100
+- item10_shot001_historical: scorecard.semantic must be at least 8/10
+- item10_shot001_historical: weighted score 25.0 is below 75/100
+- item10_shot001_historical: mustShowEvidence missing substantive proof for: Wonder Bread Classic White
+- item10_shot001_historical: mustShowEvidence missing substantive proof for: legible evidence relevant to the narration
+- item10_shot001_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item10_shot001_historical: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- item10_shot001_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item08_shot012_historical: scorecard.semantic must be at least 8/10
+- item08_shot012_historical: weighted score 38.8 is below 75/100
+- item08_shot012_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item07_shot001_historical: scorecard.semantic must be at least 8/10
+- item07_shot001_historical: weighted score 28.1 is below 75/100
+- item06_shot001_historical: scorecard.semantic must be at least 8/10
+- item06_shot001_historical: weighted score 21.3 is below 75/100
+- item06_shot001_historical: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- item06_shot003_historical: scorecard.semantic must be at least 8/10
+- item06_shot003_historical: weighted score 26.3 is below 75/100
+- item06_shot010_historical: scorecard.semantic must be at least 8/10
+- item06_shot010_historical: weighted score 28.1 is below 75/100
+- item05_shot001_historical: scorecard.semantic must be at least 8/10
+- item05_shot001_historical: weighted score 38.8 is below 75/100
+- item05_shot001_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item05_shot003_historical: scorecard.semantic must be at least 8/10
+- item05_shot003_historical: weighted score 21.3 is below 75/100
+- item05_shot003_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item05_shot003_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item05_shot010_historical: scorecard.semantic must be at least 8/10
+- item05_shot010_historical: weighted score 44.4 is below 75/100
+- item05_shot014_historical: scorecard.semantic must be at least 8/10
+- item05_shot014_historical: weighted score 40.6 is below 75/100
+- item05_shot014_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item04_shot001_historical: scorecard.semantic must be at least 8/10
+- item04_shot001_historical: weighted score 50.0 is below 75/100
+- item04_shot001_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item04_shot007_historical: scorecard.semantic must be at least 8/10
+- item04_shot007_historical: weighted score 48.1 is below 75/100
+- item04_shot007_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item04_shot011_historical: scorecard.semantic must be at least 8/10
+- item04_shot011_historical: weighted score 57.5 is below 75/100
+- item04_shot011_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item03_shot001_historical: scorecard.semantic must be at least 8/10
+- item03_shot001_historical: weighted score 27.5 is below 75/100
+- item03_shot001_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item03_shot007_historical: scorecard.semantic must be at least 8/10
+- item03_shot007_historical: weighted score 23.8 is below 75/100
+- item03_shot007_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item03_shot011_historical: scorecard.semantic must be at least 8/10
+- item03_shot011_historical: weighted score 25.0 is below 75/100
+- item03_shot011_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item03_shot011_historical: record at least 3 comparative rejected candidates
+- item02_shot001_historical: scorecard.semantic must be at least 8/10
+- item02_shot001_historical: weighted score 26.9 is below 75/100
+- item02_shot001_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item02_shot007_historical: scorecard.semantic must be at least 8/10
+- item02_shot007_historical: weighted score 30.6 is below 75/100
+- item02_shot007_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item02_shot011_historical: scorecard.semantic must be at least 8/10
+- item02_shot011_historical: weighted score 31.3 is below 75/100
+- item01_shot001_historical: scorecard.semantic must be at least 8/10
+- item01_shot001_historical: weighted score 31.9 is below 75/100
+- item01_shot001_historical: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item01_shot002_historical: scorecard.semantic must be at least 8/10
+- item01_shot002_historical: weighted score 31.9 is below 75/100
+- item01_shot006_historical: scorecard.semantic must be at least 8/10
+- item01_shot006_historical: weighted score 24.4 is below 75/100
+- item01_shot013_historical: scorecard.semantic must be at least 8/10
+- item01_shot013_historical: weighted score 24.4 is below 75/100
+- item01_shot013_historical: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item01_shot013_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item01_shot017_historical: scorecard.semantic must be at least 8/10
+- item01_shot017_historical: weighted score 26.9 is below 75/100
+- safe01_shot001_historical: scorecard.semantic must be at least 8/10
+- safe01_shot001_historical: weighted score 25.0 is below 75/100
+- safe01_shot001_historical: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- safe01_shot007_historical: scorecard.semantic must be at least 8/10
+- safe01_shot007_historical: weighted score 26.9 is below 75/100
+- safe01_shot007_historical: rightsVerdict is not allowed for this exact provider and asset class
+- safe01_shot011_historical: scorecard.semantic must be at least 8/10
+- safe01_shot011_historical: weighted score 40.6 is below 75/100
+- safe01_shot011_historical: rightsVerdict is not allowed for this exact provider and asset class
+- safe02_shot001_historical: scorecard.semantic must be at least 8/10
+- safe02_shot001_historical: weighted score 50.0 is below 75/100
+- safe02_shot001_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- safe02_shot007_historical: scorecard.semantic must be at least 8/10
+- safe02_shot007_historical: weighted score 35.0 is below 75/100
+- safe03_shot002_historical: scorecard.semantic must be at least 8/10
+- safe03_shot002_historical: weighted score 31.3 is below 75/100
+- safe03_shot002_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- safe03_shot009_historical: scorecard.semantic must be at least 8/10
+- safe03_shot009_historical: weighted score 31.9 is below 75/100
+- safe03_shot009_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item10_shot008_stock: record at least 3 comparative rejected candidates
+- item10_shot016_stock: record at least 3 comparative rejected candidates
+- item08_shot003_stock: record at least 3 comparative rejected candidates
+- item10_shot006_stock: record at least 3 comparative rejected candidates
+- item09_shot005_historical: scorecard.semantic must be at least 8/10
+- item09_shot005_historical: weighted score 26.3 is below 75/100
+- item09_shot005_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item10_shot003_historical: scorecard.semantic must be at least 8/10
+- item10_shot003_historical: weighted score 21.3 is below 75/100
+- item10_shot003_historical: mustShowEvidence missing substantive proof for: Wonder Bread Classic White
+- item10_shot003_historical: mustShowEvidence missing substantive proof for: legible evidence relevant to the narration
+- item10_shot003_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item09_shot001_historical: scorecard.semantic must be at least 8/10
+- item09_shot001_historical: weighted score 33.8 is below 75/100
+- item09_shot001_historical: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item09_shot001_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item10_shot009_stock: rightsVerdict is not allowed for this exact provider and asset class
+- item08_shot004_open-media: scorecard.semantic must be at least 8/10
+- item08_shot004_open-media: weighted score 42.5 is below 75/100
+- item08_shot004_open-media: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item09_shot009_historical: scorecard.semantic must be at least 8/10
+- item09_shot009_historical: weighted score 25.0 is below 75/100
+- item09_shot009_historical: rightsVerdict is not allowed for this exact provider and asset class
+- item08_shot007_stock: record at least 3 comparative rejected candidates
+- item10_shot012_stock: record at least 3 comparative rejected candidates
+- item09_shot004_stock: record at least 3 comparative rejected candidates
+- item09_shot014_stock: scorecard.semantic must be at least 8/10
+- item09_shot014_stock: weighted score 50.5 is below 75/100
+- item09_shot014_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item09_shot014_stock: record at least 3 comparative rejected candidates
+- item10_shot002_stock: record at least 3 comparative rejected candidates
+- hook_shot003_stock: record at least 3 comparative rejected candidates
+- item08_shot006_stock: record at least 3 comparative rejected candidates
+- hook_shot011_stock: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- hook_shot011_stock: record at least 3 comparative rejected candidates
+- hook_shot005_open-media: scorecard.semantic must be at least 8/10
+- hook_shot005_open-media: weighted score 38.8 is below 75/100
+- hook_shot005_open-media: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- hook_shot005_open-media: record at least 3 comparative rejected candidates
+- item06_shot002_stock: record at least 3 comparative rejected candidates
+- item07_shot010_historical: scorecard.semantic must be at least 8/10
+- item07_shot010_historical: weighted score 25.6 is below 75/100
+- item07_shot010_historical: mustShowEvidence missing substantive proof for: Arnold Country White
+- item07_shot010_historical: mustShowEvidence missing substantive proof for: legible evidence relevant to the narration
+- item07_shot010_historical: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item07_shot010_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item07_shot010_historical: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- item07_shot010_historical: record at least 3 comparative rejected candidates
+- item06_shot006_stock: scorecard.semantic must be at least 8/10
+- item06_shot006_stock: weighted score 58.1 is below 75/100
+- item06_shot006_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item06_shot006_stock: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item07_shot009_stock: scorecard.semantic must be at least 8/10
+- item07_shot009_stock: weighted score 23.1 is below 75/100
+- item07_shot009_stock: record at least 3 comparative rejected candidates
+- item06_shot011_stock: record at least 3 comparative rejected candidates
+- item07_shot003_historical: scorecard.semantic must be at least 8/10
+- item07_shot003_historical: weighted score 33.1 is below 75/100
+- item07_shot003_historical: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item05_shot008_stock: record at least 3 comparative rejected candidates
+- item08_shot009_stock: record at least 3 comparative rejected candidates
+- item08_shot013_stock: record at least 3 comparative rejected candidates
+- item07_shot005_stock: scorecard.semantic must be at least 8/10
+- item07_shot005_stock: weighted score 25.6 is below 75/100
+- item07_shot005_stock: rightsVerdict is not allowed for this exact provider and asset class
+- item06_shot008_open-media: scorecard.semantic must be at least 8/10
+- item06_shot008_open-media: weighted score 40.6 is below 75/100
+- item06_shot008_open-media: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Thomas Original English Muffins -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Thomas Original English Muffins specifically is not required
+- item06_shot008_open-media: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item06_shot009_stock: record at least 3 comparative rejected candidates
+- item07_shot007_open-media: scorecard.semantic must be at least 8/10
+- item07_shot007_open-media: weighted score 25.0 is below 75/100
+- item07_shot007_open-media: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- item06_shot007_stock: record at least 3 comparative rejected candidates
+- hook_shot012_stock: scorecard.semantic must be at least 8/10
+- hook_shot012_stock: weighted score 26.5 is below 75/100
+- hook_shot012_stock: video requires a valid actionVisibleFrom/actionVisibleUntil interval
+- hook_shot012_stock: record at least 3 comparative rejected candidates
+- item07_shot011_open-media: scorecard.semantic must be at least 8/10
+- item07_shot011_open-media: weighted score 31.9 is below 75/100
+- item07_shot011_open-media: rightsVerdict is not allowed for this exact provider and asset class
+- item03_shot005_stock: record at least 3 comparative rejected candidates
+- item05_shot009_open-media: scorecard.semantic must be at least 8/10
+- item05_shot009_open-media: weighted score 44.4 is below 75/100
+- item05_shot009_open-media: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item03_shot003_stock: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Oroweat Whole Wheat -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Oroweat Whole Wheat specifically is not required
+- item03_shot003_stock: record at least 3 comparative rejected candidates
+- item09_shot010_stock: record at least 3 comparative rejected candidates
+- item07_shot008_stock: record at least 3 comparative rejected candidates
+- item02_shot002_stock: record at least 3 comparative rejected candidates
+- item04_shot003_open-media: scorecard.semantic must be at least 8/10
+- item04_shot003_open-media: weighted score 44.4 is below 75/100
+- item01_shot011_stock: scorecard.semantic must be at least 8/10
+- item01_shot011_stock: weighted score 17.5 is below 75/100
+- item01_shot011_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item01_shot011_stock: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item01_shot011_stock: mustAvoidEvidence missing verified absence for: fabricated, hallucinated, or unreadable package and source text
+- item04_shot006_stock: scorecard.semantic must be at least 8/10
+- item04_shot006_stock: weighted score 63.5 is below 75/100
+- item04_shot006_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item04_shot006_stock: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item04_shot006_stock: record at least 3 comparative rejected candidates
+- item07_shot004_stock: scorecard.semantic must be at least 8/10
+- item07_shot004_stock: weighted score 50.5 is below 75/100
+- item07_shot004_stock: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required
+- item07_shot004_stock: mustShowEvidence missing substantive proof for: truthful bread category context supporting the narration
+- item07_shot004_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item07_shot004_stock: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item07_shot004_stock: record at least 3 comparative rejected candidates
+- item08_shot011_stock: video requires a valid actionVisibleFrom/actionVisibleUntil interval
+- item08_shot011_stock: record at least 3 comparative rejected candidates
+- item01_shot010_stock: record at least 3 comparative rejected candidates
+- safe01_shot008_open-media: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- item01_shot015_stock: scorecard.semantic must be at least 8/10
+- item01_shot015_stock: weighted score 28.1 is below 75/100
+- item01_shot015_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- item01_shot015_stock: rightsVerdict is not allowed for this exact provider and asset class
+- item01_shot015_stock: record at least 3 comparative rejected candidates
+- item01_shot012_stock: record at least 3 comparative rejected candidates
+- item01_shot016_stock: scorecard.semantic must be at least 8/10
+- item01_shot016_stock: weighted score 40.5 is below 75/100
+- item01_shot016_stock: record at least 3 comparative rejected candidates
+- item07_shot002_stock: record at least 3 comparative rejected candidates
+- item01_shot008_stock: record at least 3 comparative rejected candidates
+- safe02_shot004_stock: record at least 3 comparative rejected candidates
+- item02_shot012_stock: record at least 3 comparative rejected candidates
+- item02_shot016_stock: mustShowEvidence missing substantive proof for: Bread/grocery-category content plausibly connected to Dave's Killer Bread -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Dave's Killer Bread specifically is not required
+- item01_shot004_stock: record at least 3 comparative rejected candidates
+- safe02_shot009_open-media: record at least 3 comparative rejected candidates
+- safe03_shot001_historical: scorecard.semantic must be at least 8/10
+- safe03_shot001_historical: weighted score 18.8 is below 75/100
+- safe03_shot001_historical: mustShowEvidence missing substantive proof for: Silver Hills Sprouted Bakery
+- safe03_shot001_historical: mustShowEvidence missing substantive proof for: legible evidence relevant to the narration
+- outro_shot005_open-media: record at least 3 comparative rejected candidates
+- safe03_shot004_open-media: record at least 3 comparative rejected candidates
+- outro_shot002_historical: scorecard.semantic must be at least 8/10
+- outro_shot002_historical: weighted score 37.5 is below 75/100
+- outro_shot002_historical: mustShowEvidence missing substantive proof for: five-ingredient bread rule
+- outro_shot002_historical: mustShowEvidence missing substantive proof for: legible evidence relevant to the narration
+- safe02_shot008_stock: scorecard.semantic must be at least 8/10
+- safe02_shot008_stock: weighted score 57.5 is below 75/100
+- safe02_shot008_stock: mustAvoidEvidence missing verified absence for: a different brand or product variant presented as the named subject
+- safe02_shot008_stock: record at least 3 comparative rejected candidates
+- safe02_shot006_stock: record at least 3 comparative rejected candidates
+- outro_shot008_stock: scorecard.semantic must be at least 8/10
+- outro_shot008_stock: weighted score 46.0 is below 75/100
+- outro_shot008_stock: mustAvoidEvidence missing verified absence for: an unrelated pastry, croissant, cake, or generic food substituted for bread evidence
+- outro_shot008_stock: record at least 3 comparative rejected candidates
+- outro_shot003_stock: record at least 3 comparative rejected candidates
+- safe03_shot007_stock: record at least 3 comparative rejected candidates
+- safe03_shot003_stock: record at least 3 comparative rejected candidates
+- item08_shot010_stock: selected plan rung lacks a reviewed selection
+- item05_shot011_stock: selected plan rung lacks a reviewed selection
+- item01_shot003_stock: selected plan rung lacks a reviewed selection
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/verify_media_review.mjs:119:26
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0

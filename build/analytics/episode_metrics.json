@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "episodes": {
+    "EP001": {
+      "episode": "EP001",
+      "generatedAt": "2026-07-30T15:51:34.842Z",
+      "stages": [
+        {
+          "stage": "entity-inventory",
+          "attempts": 135,
+          "completedCount": 2,
+          "failedCount": 0,
+          "retryCount": 134,
+          "lastStatus": "completed",
+          "lastAgent": "claude",
+          "medianDurationSec": 1976.179
+        },
+        {
+          "stage": "episode-metrics",
+          "attempts": 6,
+          "completedCount": 1,
+          "failedCount": 1,
+          "retryCount": 5,
+          "lastStatus": "started",
+          "lastAgent": "claude",
+          "medianDurationSec": 0.144
+        },
+        {
+          "stage": "history-candidates",
+          "attempts": 11,
+          "completedCount": 1,
+          "failedCount": 0,
+          "retryCount": 10,
+          "lastStatus": "completed",
+          "lastAgent": "claude",
+          "medianDurationSec": 143.732
+        },
+        {
+          "stage": "history-review-artifacts",
+          "attempts": 116,
+          "completedCount": 1,
+          "failedCount": 1,
+          "retryCount": 115,
+          "lastStatus": "completed",
+          "lastAgent": "claude",
+          "medianDurationSec": 1685.573
+        },
+        {
+          "stage": "independent-media-review",
+          "attempts": 4,
+          "completedCount": 0,
+          "failedCount": 2,
+          "retryCount": 3,
+          "lastStatus": "failed",
+          "lastAgent": "claude",
+          "medianDurationSec": null
+        },
+        {
+          "stage": "llm-media-review-draft",
+          "attempts": 213,
+          "completedCount": 0,
+          "failedCount": 6,
+          "retryCount": 212,
+          "lastStatus": "failed",
+          "lastAgent": "claude",
+          "medianDurationSec": null
+        },
+        {
+          "stage": "production-mode",
+          "attempts": 9,
+          "completedCount": 5,
+          "failedCount": 0,
+          "retryCount": 8,
+          "lastStatus": "completed",
+          "lastAgent": "user",
+          "medianDurationSec": 6.481
+        },
+        {
+          "stage": "production-preflight",
+          "attempts": 7,
+          "completedCount": 1,
+          "failedCount": 2,
+          "retryCount": 6,
+          "lastStatus": "completed",
+          "lastAgent": "claude",
+          "medianDurationSec": 10.481
+        }
+      ],
+      "mediaSourcing": {
+        "totalAssets": 122,
+        "byTier": {
+          "stock-api": 121,
+          "historical-api": 1
+        },
+        "byTierPct": {
+          "stock-api": 99.2,
+          "historical-api": 0.8
+        },
+        "byProvider": {
+          "pexels": 55,
+          "unsplash": 21,
+          "pixabay": 45,
+          "nara": 1
+        },
+        "realBrandFootageMix": {
+          "realBrandFootageSharePct": 54.1,
+          "brandEvidenceAssets": 66,
+          "countedAssets": 122,
+          "targetBandPct": [
+            40,
+            60
+          ]
+        }
+      }
+    }
+  }
+}
