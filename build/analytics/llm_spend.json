@@ -105567,6 +105567,105 @@
       "completionTokens": 621,
       "cachedTokens": 0,
       "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:40:35.859Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1153,
+      "completionTokens": 457,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:40:42.798Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1185,
+      "completionTokens": 498,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:40:50.413Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1139,
+      "completionTokens": 510,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:40:55.528Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1237,
+      "completionTokens": 505,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:40:56.085Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1241,
+      "completionTokens": 487,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:41:20.325Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1152,
+      "completionTokens": 463,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:41:26.229Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1647,
+      "completionTokens": 467,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:41:54.538Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1192,
+      "completionTokens": 505,
+      "cachedTokens": 0,
+      "costUsd": 0
+    },
+    {
+      "at": "2026-07-31T10:54:46.166Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 1139,
+      "completionTokens": 438,
+      "cachedTokens": 0,
+      "costUsd": 0
     }
   ]
 }

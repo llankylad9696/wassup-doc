@@ -1,6 +1,25 @@
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
 
+// ASSET REUSE CAP (2026-07-31, user-directed): "the same media can be used across the same video
+// maximum of 2 to 3 times ... I am sure competitors do the same." The reference-video forensics
+// (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md) back this: "Generic food footage supplies
+// context" is treated as normal, repeatable coverage, distinct from "exact packages and label
+// close-ups" which must stay literal -- generic b-roll reuse across a handful of beats is authentic
+// competitor grammar, not a defect. Previously an asset could be picked by exactly ONE beat in the
+// whole episode (P2g, "close cross-batch asset uniqueness hole") -- that was the right fix for the
+// original bug (byte-identical duplicates slipping through under different candidate ids) but went
+// further than needed, forbidding ANY reuse at all. Shared here so shortlist authoring (pre-filter),
+// review-time collision awareness (pick preference), and the final hard gate (authoritative) all
+// enforce the exact identical threshold -- three independently-drifting copies of "how many times can
+// an asset repeat" is exactly the failure mode this file's own header warns about.
+export const MAX_ASSET_REUSE = 3;
+export function reuseAllowed(owners, name) {
+  const list = Array.isArray(owners) ? owners : [];
+  if (list.includes(name)) return true;
+  return list.length < MAX_ASSET_REUSE;
+}
+
 // Shared with llm_review_media.mjs (the producer) so it can rank multiple reviewed candidates by
 // the EXACT same math this verifier will later grade them by -- two independently-drifting copies
 // of "how do we score a scorecard" is this repo's most repeated failure mode (build/CLAUDE.md).

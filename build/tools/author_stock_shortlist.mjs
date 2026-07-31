@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { MAX_ASSET_REUSE } from './lib/review.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -31,7 +32,13 @@ const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
 // just re-creates today's bug) -- record the beat in shortlist_gaps.json instead, so
 // fetch_history_media.mjs can automatically force a broadened re-search for exactly these beats on
 // the next run, no manual diagnosis required.
-const claimedIds = new Set();
+// ASSET REUSE CAP (2026-07-31, user-directed): claimedIds was a Set, so a candidate could be
+// shortlisted by exactly ONE beat before being excluded from every later beat's pool -- now a
+// per-id use counter, allowing up to MAX_ASSET_REUSE (lib/review.mjs) beats to shortlist the same
+// candidate. This mirrors the exact same cap llm_review_media.mjs and verify_media_review.mjs
+// enforce downstream, so a beat that shortlists an under-the-cap candidate here won't have it
+// rejected as a fresh collision later.
+const claimedCounts = new Map();
 const gaps = [];
 for(const [name,record] of Object.entries(data.items)){
   let candidates=Array.isArray(record.candidates)?record.candidates:[];
@@ -66,20 +73,20 @@ for(const [name,record] of Object.entries(data.items)){
     seenThisItem.add(candidate.id);
     return true;
   });
-  // Prefer candidates no other beat has already claimed. Only fall back to an already-claimed id
-  // when this beat's own pool has nothing else at all -- and when that happens, record it as a gap
-  // rather than pretending the shortlist is healthy.
-  const unclaimed = deduped.filter(candidate=>!claimedIds.has(candidate.id));
+  // Prefer candidates under the reuse cap. Only fall back to an at-cap id when this beat's own pool
+  // has nothing else at all -- and when that happens, record it as a gap rather than pretending the
+  // shortlist is healthy.
+  const unclaimed = deduped.filter(candidate=>(claimedCounts.get(candidate.id)||0) < MAX_ASSET_REUSE);
   const pool = unclaimed.length ? unclaimed : deduped;
   if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }
   const picks = pool.slice(0, limit).map(candidate=>candidate.id);
-  for(const id of picks) claimedIds.add(id);
+  for(const id of picks) claimedCounts.set(id, (claimedCounts.get(id)||0) + 1);
   items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }
 fs.writeFileSync(out,JSON.stringify({batchHash:data.batchHash,items},null,2)+'\n');
 fs.writeFileSync(gapsFile,JSON.stringify({batchHash:data.batchHash,generatedAt:new Date().toISOString(),gaps},null,2)+'\n');
 const counts=Object.values(items).map(ids=>ids.length);
-console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedIds.size} unique claimed candidates, ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);
+console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedCounts.size} unique claimed candidates (max ${MAX_ASSET_REUSE} uses each), ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);

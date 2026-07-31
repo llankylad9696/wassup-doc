@@ -22,7 +22,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
-import { scoreCandidate, normalizeLicense } from "./lib/review.mjs";
+import { scoreCandidate, normalizeLicense, reuseAllowed, MAX_ASSET_REUSE } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 
 const ROOT = process.cwd();
@@ -67,6 +67,10 @@ selectionDoc.items = selectionDoc.items || {};
 // uncollided candidate when picking a winner below -- best-effort under --all's concurrency, verify
 // stays the authoritative final check regardless.
 const HISTORY_MANIFEST = path.join(ROOT, "assets", "history", "history_manifest.json");
+// ASSET REUSE CAP (2026-07-31, user-directed): these were single-owner maps enforcing zero reuse --
+// now owner LISTS, so a candidate can be claimed by up to MAX_ASSET_REUSE beats (lib/review.mjs) before
+// collides() blocks it. See lib/review.mjs's header for why this is authentic competitor grammar for
+// generic b-roll, not a defect.
 const claimedCandidateIds = new Map();
 const claimedContentShas = new Map();
 if (fs.existsSync(HISTORY_MANIFEST)) {
@@ -76,28 +80,33 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
     for (const row of rows) {
       const owner = String(row?.name || "");
       if (!owner) continue;
-      if (row.candidateId && !claimedCandidateIds.has(row.candidateId)) claimedCandidateIds.set(row.candidateId, owner);
-      if (row.fileSha256 && !claimedContentShas.has(row.fileSha256)) claimedContentShas.set(row.fileSha256, owner);
+      if (row.candidateId) claimedCandidateIds.set(row.candidateId, [...(claimedCandidateIds.get(row.candidateId) || []), owner]);
+      if (row.fileSha256) claimedContentShas.set(row.fileSha256, [...(claimedContentShas.get(row.fileSha256) || []), owner]);
     }
   } catch { /* fail open here -- verify_media_review.mjs is the hard-failing authoritative check */ }
 }
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
-  if (selection?.pick && !claimedCandidateIds.has(selection.pick)) claimedCandidateIds.set(selection.pick, name);
+  if (!selection?.pick) continue;
+  const owners = claimedCandidateIds.get(selection.pick) || [];
+  if (!owners.includes(name)) claimedCandidateIds.set(selection.pick, [...owners, name]);
 }
-// A candidate only "collides" when it is claimed by a DIFFERENT beat. --all reprocesses every
-// selected item on each pass (not just gaps), and the claim maps are seeded from this item's own
-// prior selection before it re-reviews -- without the owner check below, every item that already
-// had a valid pick would collide with itself on the very next --all retry.
+// A candidate only "collides" when it's already at the reuse cap for owners OTHER than this beat.
+// --all reprocesses every selected item on each pass (not just gaps), and the claim maps are seeded
+// from this item's own prior selection before it re-reviews -- reuseAllowed's self-inclusion check
+// keeps an item from colliding with its own already-claimed pick on the next --all retry.
 const collides = (candidate, name) => {
-  const idOwner = claimedCandidateIds.get(candidate.id);
-  if (idOwner !== undefined && idOwner !== name) return true;
-  const shaOwner = candidate.reviewEvidence?.artifactSha256 ? claimedContentShas.get(candidate.reviewEvidence.artifactSha256) : undefined;
-  if (shaOwner !== undefined && shaOwner !== name) return true;
+  if (!reuseAllowed(claimedCandidateIds.get(candidate.id), name)) return true;
+  if (candidate.reviewEvidence?.artifactSha256 && !reuseAllowed(claimedContentShas.get(candidate.reviewEvidence.artifactSha256), name)) return true;
   return false;
 };
 const claim = (name, candidate) => {
-  claimedCandidateIds.set(candidate.id, name);
-  if (candidate.reviewEvidence?.artifactSha256) claimedContentShas.set(candidate.reviewEvidence.artifactSha256, name);
+  const idOwners = claimedCandidateIds.get(candidate.id) || [];
+  if (!idOwners.includes(name)) claimedCandidateIds.set(candidate.id, [...idOwners, name]);
+  const sha = candidate.reviewEvidence?.artifactSha256;
+  if (sha) {
+    const shaOwners = claimedContentShas.get(sha) || [];
+    if (!shaOwners.includes(name)) claimedContentShas.set(sha, [...shaOwners, name]);
+  }
 };
 
 const EXT_MIME = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
@@ -328,8 +337,8 @@ async function reviewItem(name) {
   const scored = results.filter((r) => r.ok);
   if (!scored.length) {
     if (!reviewable.length && preclaimedCount) {
-      const claimedBy = candidates.map((c) => `${c.id} (claimed by ${claimedCandidateIds.get(c.id) || "content-hash match"})`).join(", ");
-      return { ok: false, name, error: `every shortlisted candidate for "${name}" is already claimed by another beat -- shortlist needs a genuinely distinct query/source, not a reused asset: ${claimedBy}`, costUsd: totalCostUsd };
+      const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE})`).join(", ");
+      return { ok: false, name, error: `every shortlisted candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
     }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
@@ -367,8 +376,8 @@ async function reviewItem(name) {
   // pool of generic stock results). Surface that honestly here instead -- an explicit sourcing gap
   // that names the collision, not a doomed pick.
   if (!uncollided.length) {
-    const claimedBy = pool.map((r) => `${r.candidate.id} (claimed by ${claimedCandidateIds.get(r.candidate.id) || "content-hash match"})`).join(", ");
-    return { ok: false, name, error: `every reviewed candidate for "${name}" is already claimed by another beat -- shortlist needs a genuinely distinct query/source, not a reused asset: ${claimedBy}`, costUsd: totalCostUsd };
+    const claimedBy = pool.map((r) => `${r.candidate.id} (claimed by ${(claimedCandidateIds.get(r.candidate.id) || []).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE})`).join(", ");
+    return { ok: false, name, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
   }
   const rankPool = uncollided;
   const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);

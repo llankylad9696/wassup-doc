@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {validateSelection} from "./lib/review.mjs";
+import {validateSelection, MAX_ASSET_REUSE, reuseAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 
 const ROOT = process.cwd();
@@ -63,29 +63,30 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
   for (const row of rows) {
     const owner = String(row?.name || "");
     if (!owner || beingReplaced.has(owner)) continue;
-    if (row.candidateId && !selectedCandidateOwners.has(row.candidateId)) selectedCandidateOwners.set(row.candidateId, `${owner} (earlier batch)`);
-    if (row.fileSha256 && !selectedContentOwners.has(row.fileSha256)) selectedContentOwners.set(row.fileSha256, `${owner} (earlier batch)`);
+    const ownerLabel = `${owner} (earlier batch)`;
+    if (row.candidateId) selectedCandidateOwners.set(row.candidateId, [...(selectedCandidateOwners.get(row.candidateId) || []), ownerLabel]);
+    if (row.fileSha256) selectedContentOwners.set(row.fileSha256, [...(selectedContentOwners.get(row.fileSha256) || []), ownerLabel]);
   }
 }
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const record = sheet.items?.[name], candidate = record?.candidates?.find(row => row.id === selection.pick);
   if (!record || record.outcome !== "selected" || !candidate) { errors.push(`${name}: pick is not a selected rung candidate in the current batch`); continue; }
-  const priorOwner = selectedCandidateOwners.get(selection.pick);
-  if (priorOwner) {
-    errors.push(`${name}: pick ${selection.pick} is already selected by ${priorOwner}; Grocery Verdict forbids cross-allocation asset reuse`);
-  } else {
-    selectedCandidateOwners.set(selection.pick, name);
+  const priorOwners = selectedCandidateOwners.get(selection.pick) || [];
+  if (!reuseAllowed(priorOwners, name)) {
+    errors.push(`${name}: pick ${selection.pick} already used by ${priorOwners.length} other beat(s) (${priorOwners.join(", ")}), at Grocery Verdict's ${MAX_ASSET_REUSE}-use-per-episode cap`);
+  } else if (!priorOwners.includes(name)) {
+    selectedCandidateOwners.set(selection.pick, [...priorOwners, name]);
   }
   // Content-identity check, independent of id and filename. Two different candidate ids can resolve to
   // the same underlying photograph; the review artifact's sha256 is the cheapest honest fingerprint we
   // already compute below, so reuse it here.
   const contentSha = candidate.reviewEvidence?.artifactSha256;
   if (contentSha) {
-    const contentOwner = selectedContentOwners.get(contentSha);
-    if (contentOwner && contentOwner !== name) {
-      errors.push(`${name}: pick ${selection.pick} is byte-identical to the asset already used by ${contentOwner} (sha256 ${String(contentSha).slice(0, 12)}...); a different candidate id pointing at the same image is still a duplicate on screen`);
-    } else if (!contentOwner) {
-      selectedContentOwners.set(contentSha, name);
+    const contentOwners = selectedContentOwners.get(contentSha) || [];
+    if (!reuseAllowed(contentOwners, name)) {
+      errors.push(`${name}: pick ${selection.pick} is byte-identical to an asset already used by ${contentOwners.length} other beat(s) (${contentOwners.join(", ")}) (sha256 ${String(contentSha).slice(0, 12)}...), at the ${MAX_ASSET_REUSE}-use-per-episode cap -- a different candidate id pointing at the same image still counts toward it`);
+    } else if (!contentOwners.includes(name)) {
+      selectedContentOwners.set(contentSha, [...contentOwners, name]);
     }
   }
   const shortlistForName = shortlistDoc.items?.[name];

@@ -5568,5 +5568,55 @@
     "outputSummary": "",
     "prevHash": "a3c3783f80bb50264c14484486379d4674e43fa81c77776c6cc0d032e3e07b18",
     "entryHash": "2eeb0ebd4f1a5726dc955f244622f085fa2c99d85a0c01a30e8582c9a7d25abb"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T10:27:39.521Z",
+    "finishedAt": "2026-07-31T10:27:39.521Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "2eeb0ebd4f1a5726dc955f244622f085fa2c99d85a0c01a30e8582c9a7d25abb",
+    "entryHash": "428f16120a92810d17e4b292f938238d0e5ca9395d8ad270666e3c95613b46c4"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T10:31:30.175Z",
+    "finishedAt": "2026-07-31T10:31:43.315Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "428f16120a92810d17e4b292f938238d0e5ca9395d8ad270666e3c95613b46c4",
+    "entryHash": "ba5678b2d71039fbebf57d13508bebd75fe2edfcf63ad88b1591b182b3bcd7b4"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T10:32:19.244Z",
+    "finishedAt": "2026-07-31T10:36:32.779Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ba5678b2d71039fbebf57d13508bebd75fe2edfcf63ad88b1591b182b3bcd7b4",
+    "entryHash": "7f231ffd4990fcb4d8b1914685fd1a118a0e554116fd578ee256116cdff34c9d"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T10:42:44.140Z",
+    "finishedAt": "2026-07-31T10:43:06.433Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7f231ffd4990fcb4d8b1914685fd1a118a0e554116fd578ee256116cdff34c9d",
+    "entryHash": "2cd9a0dea2db741495d2cb6fcac4d21cab170e364be06cdbe8c6647209b59ccf"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T10:43:45.273Z",
+    "finishedAt": "2026-07-31T10:48:47.516Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2cd9a0dea2db741495d2cb6fcac4d21cab170e364be06cdbe8c6647209b59ccf",
+    "entryHash": "5da72836ee47a7a2c32dbf58d505cd151758ab97916552679f7836a3ffe92f33"
   }
 ]
