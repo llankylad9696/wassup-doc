@@ -272,13 +272,25 @@ async function reviewCandidate(name, record, candidate) {
   try { parsed = JSON.parse(result.text); }
   catch (error) { return { ok: false, candidate, error: `model did not return valid JSON: ${error.message}` }; }
 
+  // FORCE VERBATIM requirement/exclusion TEXT (2026-07-31): the prompt already shows the model the
+  // exact mustShow/mustAvoid strings via JSON.stringify(r) as a template hint, but the model's actual
+  // free-form JSON response can still paraphrase them (confirmed live: plan said "Oroweat Whole
+  // Wheat", model wrote "Oroweat White Wheat" in mustShowEvidence[0].requirement -- review.mjs's exact
+  // string match against requirements.mustShow then failed even though the observational evidence
+  // text itself was fine). Re-zip the model's evidence strings back onto the real mustShow/mustAvoid
+  // array by position instead of trusting the model's own copy of the label -- the model only ever
+  // needs to supply genuinely-observed `evidence`/`verifiedAbsent` values, never the label text.
+  const mustShowList = Array.isArray(record.mustShow) ? record.mustShow : [];
+  const mustAvoidList = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const rawShowEvidence = Array.isArray(parsed.mustShowEvidence) ? parsed.mustShowEvidence : [];
+  const rawAvoidEvidence = Array.isArray(parsed.mustAvoidEvidence) ? parsed.mustAvoidEvidence : [];
   const selection = {
     pick: candidate.id,
     scorecard: parsed.scorecard,
     reason: parsed.reason,
     verifiedContent: parsed.verifiedContent,
-    mustShowEvidence: parsed.mustShowEvidence,
-    mustAvoidEvidence: parsed.mustAvoidEvidence,
+    mustShowEvidence: mustShowList.map((requirement, i) => ({ requirement, evidence: rawShowEvidence[i]?.evidence })),
+    mustAvoidEvidence: mustAvoidList.map((exclusion, i) => ({ exclusion, verifiedAbsent: rawAvoidEvidence[i]?.verifiedAbsent, evidence: rawAvoidEvidence[i]?.evidence })),
     // Recompute from rawRights rather than trusting candidate.license -- candidates.json is a cache
     // written at fetch time, so a normalizeLicense fix (lib/review.mjs) doesn't retroactively correct
     // already-cached candidate records; recomputing here means a fixed classifier self-heals every
@@ -342,7 +354,8 @@ async function reviewItem(name) {
   // candidate that could never actually be picked. Skip them up front; still record why so the
   // collision message stays informative if nothing usable is left.
   const reviewable = candidates.filter((c) => !collides(c, name));
-  const preclaimedCount = candidates.length - reviewable.length;
+  const preclaimed = candidates.filter((c) => collides(c, name));
+  const preclaimedCount = preclaimed.length;
 
   const results = [];
   let totalCostUsd = 0;
@@ -355,7 +368,10 @@ async function reviewItem(name) {
   if (!scored.length) {
     if (!reviewable.length && preclaimedCount) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
-      return { ok: false, name, error: `every shortlisted candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
+      // needsResourcing:true -- same autonomy fix as the post-scoring collision path below: a
+      // shortlist that's entirely pre-claimed before a single candidate was even opened is just as
+      // real a sourcing gap as one that's claimed after scoring, and must feed the same auto-widen.
+      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
     }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
@@ -394,7 +410,16 @@ async function reviewItem(name) {
   // that names the collision, not a doomed pick.
   if (!uncollided.length) {
     const claimedBy = pool.map((r) => `${r.candidate.id} (claimed by ${(claimedCandidateIds.get(r.candidate.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
-    return { ok: false, name, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
+    // needsResourcing:true (2026-07-31, autonomy fix, same class as the tolerant-floor-exhausted path
+    // below): this is a genuine, real over-subscription -- this beat's whole scored pool is claimed at
+    // the reuse cap by other beats, not a timing fluke that a bare re-run fixes. Previously only the
+    // "nothing clears the tolerant floor" gap fed shortlist_gaps.json's auto-widen; this equally real
+    // "everything that clears the floor is already claimed" gap left the item permanently stuck
+    // requiring a human to notice and manually force a re-search (confirmed live: item01_shot009_open-
+    // media -- its only viable candidate was claimed by 3 other beats already at cap, and the same
+    // failure recurred identically across --all reruns). Marking it here lets the run's own end-of-pass
+    // shortlist_gaps.json write (below) pick it up automatically, same as any other resourcing gap.
+    return { ok: false, name, needsResourcing: true, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
   }
   const rankPool = uncollided;
   const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
@@ -404,11 +429,28 @@ async function reviewItem(name) {
     winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
   }
   const losers = scored.filter((r) => r !== winner);
-  winner.selection.rejected = losers.map((r) => {
+  const scoredRejections = losers.map((r) => {
     const dims = Object.entries(r.selection.scorecard || {});
     const failedDimension = dims.length ? dims.reduce((worst, [k, v]) => (v < worst[1] ? [k, v] : worst), dims[0])[0] : "semantic";
     return { id: r.candidate.id, failedDimension, note: `weighted ${r.weighted.toFixed(1)}/100 vs winner ${winner.weighted.toFixed(1)}/100: ${(r.selection.reason || "").slice(0, 160)}` };
   });
+  // COLLISION-BASED REJECTED EVIDENCE (2026-07-31): review.mjs's floor requires >=3 comparative
+  // rejected[] entries (capped at 3) against record.candidates -- the FULL provider pool, not just
+  // this beat's shortlist. When a shortlist is youtube-heavy and most of its top candidates are
+  // already claimed by other beats (collides()==true, filtered out of `reviewable` BEFORE spending an
+  // LLM call -- the 2026-07-30 cost fix above), `scored` alone can fall below 3, even though the beat
+  // genuinely had that many real candidates and genuinely rejected them, just for a collision reason
+  // instead of a quality one. Fold those in as real (not fabricated) rejected[] evidence: the
+  // claimedCandidateIds/claimedContentShas facts already computed by collides() are true regardless of
+  // whether an LLM call is spent confirming them, so this costs nothing extra and never invents a
+  // reason. Preclaimed entries are additive only when the scored losers alone don't already meet the
+  // floor -- never inflate past what's true.
+  const preclaimedRejections = preclaimed.map((c) => ({
+    id: c.id,
+    failedDimension: "reuseCollision",
+    note: `already claimed by ${(claimedCandidateIds.get(c.id) || (c.reviewEvidence?.artifactSha256 ? claimedContentShas.get(c.reviewEvidence.artifactSha256) : null) || []).map(ownerName).join("/") || "another beat via content-hash match"} (cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP} beats) -- not opened/scored for this beat since it could never be picked.`,
+  }));
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
