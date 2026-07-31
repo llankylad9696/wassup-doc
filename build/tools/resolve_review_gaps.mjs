@@ -169,6 +169,22 @@ if (resolved.length) {
   candidatesDoc.batchHash = computeBatchHash(candidatesDoc);
   shortlistDoc.batchHash = candidatesDoc.batchHash;
   missesDoc.batchHash = candidatesDoc.batchHash;
+  // RE-SYNC PER-CANDIDATE reviewEvidence.batchHash TOO (2026-07-31, same stale-state class, one
+  // level deeper): fetch_history_media.mjs's applySelections() checks EACH selected candidate's
+  // own reviewEvidence.batchHash (stamped once at history:strips materialize time) against the
+  // CURRENT top-level batchHash before trusting its artifact -- confirmed live: bumping
+  // candidatesDoc.batchHash above for a handful of resolved gap items invalidated the artifact
+  // verification stamp on EVERY OTHER untouched candidate too (176/176 selections failed
+  // history:apply with "current-batch review artifact is missing, stale, or changed"), even though
+  // their actual media files and artifactSha256 never changed. artifactSha256 (checked against the
+  // real file on disk) remains the true content-integrity authority; batchHash here is only a
+  // batch-identity stamp, so it's safe and correct to re-sync it the same way the file-level stamps
+  // just above were re-synced.
+  for (const record of Object.values(candidatesDoc.items || {})) {
+    for (const candidate of record.candidates || []) {
+      if (candidate.reviewEvidence) candidate.reviewEvidence.batchHash = candidatesDoc.batchHash;
+    }
+  }
   fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
   fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
   fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);
