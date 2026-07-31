@@ -245,7 +245,15 @@ function balancedCandidates(entries, cap) {
 }
 
 function relevantProviders(item) {
-  return sharedRelevantProviders(item, registry).filter(provider => !degradedProviderIds.has(provider.id));
+  // brandfetch's own client (lib/provider_clients.mjs) deterministically throws without a valid
+  // item.domain -- "fuzzy brand names are not silently guessed". Listing it as expected for a
+  // domain-less item guarantees a permanent error attempt, invisible for a "selected" outcome
+  // (attemptCoverageErrors skips the status check there) but a hard, unfixable block for any
+  // documented-miss item, since misses require every expected attempt to have status "ok".
+  const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
+  return sharedRelevantProviders(item, registry)
+    .filter(provider => !degradedProviderIds.has(provider.id))
+    .filter(provider => provider.id !== "brandfetch" || hasValidDomain);
 }
 
 async function buildCandidates() {
