@@ -207,6 +207,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/llm_client.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/llm_review_media.mjs",
+  "build/tools/resolve_review_gaps.mjs",
   "build/tools/llm_review_frames.mjs",
   "build/tools/llm_review_audio.mjs",
   "build/tools/llm_triage_candidates.mjs",

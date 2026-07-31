@@ -46,6 +46,7 @@
     "image:register": "node build/tools/stage_runner.mjs image-registration --next \"run independent generated-image review\" -- node build/tools/register_generated_image.mjs",
     "image:review": "node build/tools/stage_runner.mjs independent-generated-media-review --next \"return only attested approved media to the current storyboard revision\" -- node build/tools/verify_generated_media.mjs",
     "media:review:llm": "node build/tools/stage_runner.mjs llm-media-review-draft --next \"run history:review as a separate stage to independently verify this evidence\" -- node build/tools/llm_review_media.mjs",
+    "media:review:resolve-gaps": "node build/tools/stage_runner.mjs llm-media-review-draft --next \"run history:review as a separate stage to independently verify this evidence\" -- node build/tools/resolve_review_gaps.mjs",
     "audit:semantic:llm": "node build/tools/stage_runner.mjs llm-semantic-frame-review --next \"run audit:semantic -- EPxxx --verify to check this evidence\" -- node build/tools/llm_review_frames.mjs",
     "narration:review:llm": "node build/tools/stage_runner.mjs llm-narration-review-draft --next \"run narration:review as a separate stage to independently verify this evidence\" -- node build/tools/llm_review_audio.mjs --type narration",
     "music:review:llm": "node build/tools/stage_runner.mjs llm-music-review-draft --next \"run music:review as a separate stage to independently verify this evidence\" -- node build/tools/llm_review_audio.mjs --type music",
