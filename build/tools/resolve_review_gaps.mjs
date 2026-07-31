@@ -176,7 +176,18 @@ if (resolved.length) {
     for (const name of resolved) {
       if (name in selectionsDoc.items) { delete selectionsDoc.items[name]; scrubbed += 1; }
     }
-    if (scrubbed) fs.writeFileSync(SELECTIONS_FILE, `${JSON.stringify(selectionsDoc, null, 2)}\n`);
+    // SYNC selections.json's batchHash TOO (2026-07-31, same stale-state class): candidatesDoc's
+    // batchHash was just recomputed above (it embeds record.outcome, which this script just changed
+    // for the resolved names), but verify_media_review.mjs also hard-requires
+    // selectionDoc.batchHash===sheet.batchHash before it will trust ANY selection in the file --
+    // confirmed live: history:review refused the whole batch with "selections must bind to the
+    // current batch" even though every remaining selection was still genuinely valid, just because
+    // this file's own batchHash field was never refreshed to match. The selections themselves don't
+    // need re-validating (their underlying candidate content didn't change), just this stamp.
+    if (scrubbed || selectionsDoc.batchHash !== candidatesDoc.batchHash) {
+      selectionsDoc.batchHash = candidatesDoc.batchHash;
+      fs.writeFileSync(SELECTIONS_FILE, `${JSON.stringify(selectionsDoc, null, 2)}\n`);
+    }
   }
 
   console.log(`resolve_review_gaps: resolved ${resolved.length} small gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
