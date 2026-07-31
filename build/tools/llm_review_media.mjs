@@ -529,7 +529,24 @@ async function reviewItem(name) {
     failedDimension: "mediaTypeMismatch",
     note: `candidate mediaType "${c.mediaType}" does not match this beat's required "${record.mediaType}" -- not opened/scored since it could never be applied.`,
   }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections];
+  // FAILED-REVIEW-ATTEMPT REJECTED EVIDENCE (2026-07-31): same class of fix as preclaimed/skipped/
+  // mismatched above -- a candidate that WAS opened and sent for review but came back ok:false (JSON
+  // parse failure, missing relevanceOverride, video window shorter than the beat's allocation, or a
+  // quota/rate-limit fallback) was previously just dropped from `results` with no trace: it isn't in
+  // `scored` (so scoredRejections misses it) and it was never preclaimed/skipped/mismatched (so those
+  // folds miss it too). Confirmed live: item02_shot014_stock/safe01_shot003_stock/outro_shot008_stock
+  // each had 3 real, materialized, un-collided candidates whose review calls genuinely ran and failed
+  // (429 rate-limit fallbacks during a heavy retry pass), leaving only 2 scoredRejections -- one short
+  // of review.mjs's 3-minimum floor -- even though the beat had a real, evaluated pool of 6. The
+  // failure reason is real (r.error/r.fallback), never fabricated, so fold it in the same way.
+  const failedReviewRejections = results
+    .filter((r) => !r.ok)
+    .map((r) => ({
+      id: r.candidate.id,
+      failedDimension: "reviewAttemptFailed",
+      note: `review attempt did not produce a usable verdict, so this candidate was not scored: ${r.error || r.fallback || "unknown failure"}`,
+    }));
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
