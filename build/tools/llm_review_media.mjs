@@ -579,7 +579,21 @@ const run = async () => {
   let totalCostUsd = 0;
   await runWithConcurrency(names, async (name) => {
     const result = await reviewItem(name);
-    if (!result.ok) { failures.push(result); return; }
+    if (!result.ok) {
+      failures.push(result);
+      // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
+      // remediation, same class as resolve_review_gaps.mjs's scrub): a needsResourcing failure means
+      // THIS pass found nothing usable for `name` -- but if an earlier pass (possibly under an
+      // older, less-strict version of this tool) already wrote a winning pick for the same name,
+      // that stale entry survives untouched here and reaches history:apply as a live selection with
+      // no evidence it was ever re-validated against the current mediaType/window/relevance checks.
+      // Confirmed live: hook_shot018_stock/item06_shot006_stock/item04_shot001_stock/
+      // item04_shot005_stock/item01_shot003_stock all failed --apply's mediaType check on stale
+      // picks that this pass correctly re-flagged as gaps. Delete so the item honestly falls back to
+      // history:review's documented-miss bucket until shortlist_gaps.json's auto-widen resources it.
+      if (result.needsResourcing && name in selectionDoc.items) { delete selectionDoc.items[name]; flush(); }
+      return;
+    }
     selectionDoc.items[name] = result.selection;
     totalCostUsd += result.costUsd || 0;
     console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
