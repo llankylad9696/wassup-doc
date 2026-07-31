@@ -210,17 +210,33 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
   return errors;
 }
 
+// FIX (2026-07-31): this used to assume every expected provider is queried with the item's plain
+// searchPasses queries. Two real dispatch-time behaviors in fetch_history_media.mjs/providerQueryJobs
+// break that assumption -- youtube uses item.youtubeQueries (brand-aware terms, not the stripped
+// searchPasses text) and logo-dev uses the bare item.brandName -- so expectedAttempts previously
+// generated tuples that could never match a real attempt for either provider. Dormant until today:
+// this only executes for a documented-miss item, and no prior episode had ever reached one with
+// youtube/logo-dev in its expected-provider set. Route through the SAME providerQueryJobs() dispatch
+// uses, per provider id, so the expected query text always matches what was actually queried.
 export function expectedAttempts(record = {}) {
   const passes = normalizeSearchPasses(record);
-  return (record.expectedProviders || []).flatMap(provider => passes.flatMap(pass => pass.queries.map(query => ({provider, pass:pass.pass, role:pass.role, query}))));
+  return (record.expectedProviders || []).flatMap(providerId =>
+    providerQueryJobs({ id: providerId }, record, passes).map(job => ({ provider: providerId, role: job.queryRole, query: job.query }))
+  );
 }
 
 export function attemptCoverageErrors(record = {}, label = record.name || "media item") {
   const errors = [];
   for (const expected of expectedAttempts(record)) {
-    const attempt = (record.providersAttempted || []).find(row => row.provider === expected.provider && row.query === expected.query && Number(row.queryPass) === expected.pass && row.queryRole === expected.role);
-    if (!attempt) errors.push(`${label}: provider/pass/query not attempted: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
-    else if (attempt.status !== "ok" && record.outcome !== "selected") errors.push(`${label}: provider/pass/query failed: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
+    // Match on provider+query+role only, not queryPass: a media-type-fallback attempt (queried
+    // because a documented-miss/gap item widened into an adjacent mediaType, e.g. video candidates
+    // for an image-tier beat) retags queryPass with a "-mediatype-fallback-<type>" string suffix at
+    // dispatch time (fetch_history_media.mjs), which never equals the plain numeric pass here. The
+    // query text and role are already the real, provider-shaped evidence of what was searched; the
+    // pass number is bookkeeping, not proof of exhaustion.
+    const attempt = (record.providersAttempted || []).find(row => row.provider === expected.provider && row.query === expected.query && row.queryRole === expected.role);
+    if (!attempt) errors.push(`${label}: provider/query not attempted: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
+    else if (attempt.status !== "ok" && record.outcome !== "selected") errors.push(`${label}: provider/query failed: ${expected.provider} :: ${expected.role} :: ${expected.query}`);
   }
   return errors;
 }
