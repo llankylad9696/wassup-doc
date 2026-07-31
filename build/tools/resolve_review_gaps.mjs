@@ -128,6 +128,15 @@ if (resolved.length) {
       if (!ladder.includes("generated-last")) ladder[ladder.length ? ladder.length - 1 : 0] = "generated-last";
       item.fallbackLadder = ladder;
       item.rung = Number(item.rung || 0) + 1;
+      // KEEP item.tier IN SYNC WITH THE BUMPED rung (2026-07-31, stale-state incident remediation):
+      // fetch_history_media.mjs's buildCandidates() unconditionally asserts
+      // fallbackLadder[rung-1]===tier for EVERY plan item on every --candidates run, documented-miss
+      // included -- it does not skip that check by outcome. Bumping rung without updating tier left
+      // this invariant broken (tier still named the OLD rung's provider tier, e.g. "stock-api", while
+      // fallbackLadder[rung-1] now reads "generated-last") -- confirmed live: hook_shot014_stock hard-
+      // failed history:candidates with an opaque "schema-v3 API rung search contract failed" (empty
+      // searchErrors) the next time an unrelated item's fix triggered a full candidates rebuild.
+      item.tier = ladder[Math.min(item.rung, ladder.length) - 1];
     }
     fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
   }
