@@ -217,7 +217,20 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 async function reviewCandidate(name, record, candidate) {
   const contentSha256 = candidate.reviewEvidence?.artifactSha256 || null;
   const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, record });
-  if (ledgerHit) {
+  // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
+  // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
+  // above) kept getting served forever, even after that bug was fixed and the specific bad entry was
+  // purged elsewhere in the ledger -- confirmed live: item08_shot005_stock kept reselecting a
+  // from=0/until=0 verdict across multiple purge+rerun cycles because a DIFFERENT ledger key (same
+  // candidate, different intentSignature) still held the stale window. Re-check the same invariant
+  // llm_review_media enforces on a fresh call before trusting a cache hit; a bad cached verdict now
+  // falls through to a real re-review instead of being served forever.
+  const ledgerWindowValid = (mediaType) => {
+    if (mediaType !== "video") return true;
+    const from = Number(ledgerHit?.verdict?.selection?.actionVisibleFrom), until = Number(ledgerHit?.verdict?.selection?.actionVisibleUntil);
+    return Number.isFinite(from) && Number.isFinite(until) && until > from;
+  };
+  if (ledgerHit && ledgerWindowValid(candidate.mediaType)) {
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
     const v = ledgerHit.verdict;
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };

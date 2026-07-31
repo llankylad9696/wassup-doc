@@ -5528,5 +5528,45 @@
     "outputSummary": "",
     "prevHash": "dcbdb950ea587accf99328f02c2314a8430394a0db64247a8c06c39517ba9482",
     "entryHash": "81813de722aed8c873e989b3287732764a1cb6dd4b336a16b9c919d32802f506"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate e",
+    "startedAt": "2026-07-31T09:57:08.186Z",
+    "finishedAt": "2026-07-31T09:57:13.537Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate even though Openverse's own query already restricts results to license:by,by-sa,cc0,pdm; confirmed live on item02_shot013_open-media (rawRights=by 2.0, wrongly rejected)",
+    "prevHash": "81813de722aed8c873e989b3287732764a1cb6dd4b336a16b9c919d32802f506",
+    "entryHash": "176f23f2167fb83aa083828ce03c31bacbbd374fa7a2102312bd31e9a9b49240"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate e",
+    "startedAt": "2026-07-31T09:57:08.186Z",
+    "finishedAt": "2026-07-31T09:57:13.555Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "176f23f2167fb83aa083828ce03c31bacbbd374fa7a2102312bd31e9a9b49240",
+    "entryHash": "58b14062278aaa42d0ddcbf2f8c58bbb51bfd120f649967e4a2dcd2cea2cde04"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate e",
+    "startedAt": "2026-07-31T10:01:07.866Z",
+    "finishedAt": "2026-07-31T10:01:12.493Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate even though Openverse's own query already restricts results to license:by,by-sa,cc0,pdm; confirmed live on item02_shot013_open-media (rawRights=by 2.0, wrongly rejected)",
+    "prevHash": "58b14062278aaa42d0ddcbf2f8c58bbb51bfd120f649967e4a2dcd2cea2cde04",
+    "entryHash": "a3c3783f80bb50264c14484486379d4674e43fa81c77776c6cc0d032e3e07b18"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason lib/review.mjs normalizeLicense: recognize Openverse's bare license slugs (by/by-sa without a cc- prefix) -- Openverse's rawRights format has no cc- prefix at all, so every Openverse CC-BY/CC-BY-SA candidate was misclassified as review-required and failed the rights gate e",
+    "startedAt": "2026-07-31T10:01:07.866Z",
+    "finishedAt": "2026-07-31T10:01:12.502Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a3c3783f80bb50264c14484486379d4674e43fa81c77776c6cc0d032e3e07b18",
+    "entryHash": "2eeb0ebd4f1a5726dc955f244622f085fa2c99d85a0c01a30e8582c9a7d25abb"
   }
 ]
