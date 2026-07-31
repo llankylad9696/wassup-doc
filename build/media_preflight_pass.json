@@ -1,16 +1,16 @@
 {
   "schemaVersion": 3,
   "status": "PASS",
-  "at": "2026-07-30T22:54:18.959Z",
-  "expiresAt": "2026-07-31T02:54:18.959Z",
+  "at": "2026-07-31T07:45:58.350Z",
+  "expiresAt": "2026-07-31T11:45:58.350Z",
   "registry": "build\\config\\provider_registry.json",
   "registrySha256": "ddc0cff27350532b3b32ba6b508434349f5a2fd3a3c3a3ae07d1aa4fac019202",
   "contracts": "build\\config\\provider_contracts.json",
   "contractsSha256": "82829ba1c78097dab16dac90ad900dfcbac77e903cfb8c22d9aa869de8278e49",
   "providerDocsAudit": "build\\config\\provider_docs_audit.json",
   "providerDocsAuditSha256": "63d4372df16791e5597d14c53cdcfb7ea3d016083c6a16f06f8e9e5786bf8307",
-  "planSha256": "002e7b189460975e4d7ff1f31281e1052cc5c3b0994355351432a7c8c386d9bf",
-  "priorCandidatesSha256": "4cac86898cd34199237b26854d76fbc1f7c7ffbb427c6cad2c9141e599211e2c",
+  "planSha256": "93fe6a050e05b1fbb559bc4a3ec1d5878e9677e135ea2c8123512cf94e57de3c",
+  "priorCandidatesSha256": "6b9d0a5669628a7dff7a06197dff7236d421b1dd42dd96555791418b28bde866",
   "essentialIds": [],
   "providers": [
     {

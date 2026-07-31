@@ -5418,5 +5418,75 @@
     "outputSummary": "",
     "prevHash": "ec84da71af6336964cd5f28d359e2f95b6f26f4cb6e09609357777082f33e4b3",
     "entryHash": "3e29a9f3adc8eab3f0e1f86d3b2084b1ad5b46a6b0833ef19482a048186c405c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downl",
+    "startedAt": "2026-07-31T07:44:30.543Z",
+    "finishedAt": "2026-07-31T07:44:34.878Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downloads, or cross-beat collision, confirmed live as 85/159 reviewed items failing the rejected-candidates floor",
+    "prevHash": "3e29a9f3adc8eab3f0e1f86d3b2084b1ad5b46a6b0833ef19482a048186c405c",
+    "entryHash": "82d0b6768e29975da031babba3b917398878a782065acc8bb9e0303c17c8b255"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Widen per-beat shortlist size 4->6 (5->7 for likely-miss) to survive strip-materialization attrition -- verify_media_review.mjs requires >=4 scored candidates per beat but a shortlist of exactly 4 had zero margin for candidates lost to face-check rejection, oversized downl",
+    "startedAt": "2026-07-31T07:44:30.543Z",
+    "finishedAt": "2026-07-31T07:44:34.886Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "82d0b6768e29975da031babba3b917398878a782065acc8bb9e0303c17c8b255",
+    "entryHash": "c150d92f4f53948b4c5c50f93293a70daf3a873567a3361752ca2a24057c094b"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T07:45:29.729Z",
+    "finishedAt": "2026-07-31T07:45:29.741Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "c150d92f4f53948b4c5c50f93293a70daf3a873567a3361752ca2a24057c094b",
+    "entryHash": "9abfd8adc1038e79d767b5dbf7ff390a0c92c4f8896ade444ccd033e85257acc"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T07:45:54.297Z",
+    "finishedAt": "2026-07-31T07:45:58.364Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9abfd8adc1038e79d767b5dbf7ff390a0c92c4f8896ade444ccd033e85257acc",
+    "entryHash": "0bf6b6d46a6f2afd45b7d2623abef1d6bef9cfa5914809c12959453ed2ba6f66"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T07:46:13.401Z",
+    "finishedAt": "2026-07-31T08:13:59.692Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0bf6b6d46a6f2afd45b7d2623abef1d6bef9cfa5914809c12959453ed2ba6f66",
+    "entryHash": "83888f770eb4d97bb20fa770a3e690bd78c240017df2ed40028b0c55306f77e5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T08:53:06.089Z",
+    "finishedAt": "2026-07-31T09:01:41.280Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "83888f770eb4d97bb20fa770a3e690bd78c240017df2ed40028b0c55306f77e5",
+    "entryHash": "7e218811bcf20c18ccb8bd58a9a62d022847e4ec2f713cae145fd9f1815f2312"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason author_grocery_media_plan.mjs: always author youtubeQueries (brand review/ad/bare-name terms) from shot.topic.subject regardless of the item's own mediaType, not just video items -- confirmed live that image-typed beats naming a real single brand (e.g. item04_shot005_stock",
+    "startedAt": "2026-07-31T09:05:16.043Z",
+    "finishedAt": "2026-07-31T09:05:16.097Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/author_grocery_media_plan.mjs",
+    "prevHash": "7e218811bcf20c18ccb8bd58a9a62d022847e4ec2f713cae145fd9f1815f2312",
+    "entryHash": "e5614e572872fb4f670d542b16e12dba0306507586b2d5acb5b19eee9239194e"
   }
 ]

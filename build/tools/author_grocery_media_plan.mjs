@@ -344,7 +344,16 @@ for (const [globalIndex, shot] of shots.entries()) {
     // content (reviews, ads, unboxings); stock APIs are literal keyword matchers that never index
     // brand names and whose licensing forbids implying brand impersonation. See providerQueryJobs()
     // in lib/sourcing_policy.mjs for where this routes to youtube specifically.
-    youtubeQueries: cls.mediaType === "video" ? [`${shot.topic.subject} review`, `${shot.topic.subject} ad`, shot.topic.subject] : undefined,
+    // FIX (2026-07-31, user-directed -- "should we not be filling gaps with YouTube candidates?"):
+    // previously only authored for mediaType==="video" items, so an image/document/logo item naming a
+    // real single brand (shot.topic.subject) had NO brand-aware youtube queries available even when
+    // mediaTypeFallbackLadder later routes a gap beat to youtube -- the fallback fell through to the
+    // generic brand-stripped searchPasses terms instead, wasting the one provider actually indexed for
+    // this content (confirmed live: hook_shot007_stock/hook_shot011_stock/safe01_shot002_stock all
+    // image-typed with youtubeQueries undefined). This field is inert metadata until a provider job
+    // actually queries youtube (primary route for video items, fallback route for gap items of any
+    // other mediaType) -- authoring it always costs nothing and only helps a real fallback fire well.
+    youtubeQueries: [`${shot.topic.subject} review`, `${shot.topic.subject} ad`, shot.topic.subject],
     // logo-dev's /search does company-name PREFIX matching (docs.logo.dev, verified 2026-07-29) --
     // the bare brand name, not the "brand logo"/"company mark"-suffixed searchPasses queries. See
     // providerQueryJobs() in lib/sourcing_policy.mjs.
