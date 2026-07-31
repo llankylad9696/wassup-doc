@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { MAX_ASSET_REUSE } from './lib/review.mjs';
+import { MAX_ASSET_REUSE, MIN_REUSE_GAP, reuseAllowed, spacingAllowed } from './lib/review.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -38,9 +38,16 @@ const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
 // candidate. This mirrors the exact same cap llm_review_media.mjs and verify_media_review.mjs
 // enforce downstream, so a beat that shortlists an under-the-cap candidate here won't have it
 // rejected as a fresh collision later.
-const claimedCounts = new Map();
+// REUSE SPACING (2026-07-31, user-directed): a candidate under the cap is now also required to be
+// at least MIN_REUSE_GAP beats away (in authored order) from every other beat that already claimed
+// it -- prevents the same asset landing in back-to-back or near-adjacent beats even though the
+// episode-wide count is fine. claimedOwners tracks {name, position} per candidate id so both the
+// count cap and the spacing check can be evaluated together.
+const claimedOwners = new Map();
 const gaps = [];
+let position = -1;
 for(const [name,record] of Object.entries(data.items)){
+  position++;
   let candidates=Array.isArray(record.candidates)?record.candidates:[];
   const triageOrder=triageByName[name]?.recommendedOrder;
   if(Array.isArray(triageOrder)&&triageOrder.length){
@@ -76,17 +83,20 @@ for(const [name,record] of Object.entries(data.items)){
   // Prefer candidates under the reuse cap. Only fall back to an at-cap id when this beat's own pool
   // has nothing else at all -- and when that happens, record it as a gap rather than pretending the
   // shortlist is healthy.
-  const unclaimed = deduped.filter(candidate=>(claimedCounts.get(candidate.id)||0) < MAX_ASSET_REUSE);
+  const unclaimed = deduped.filter(candidate=>{
+    const owners = claimedOwners.get(candidate.id) || [];
+    return reuseAllowed(owners, name) && spacingAllowed(owners, name, position);
+  });
   const pool = unclaimed.length ? unclaimed : deduped;
   if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }
   const picks = pool.slice(0, limit).map(candidate=>candidate.id);
-  for(const id of picks) claimedCounts.set(id, (claimedCounts.get(id)||0) + 1);
+  for(const id of picks) claimedOwners.set(id, [...(claimedOwners.get(id)||[]), {name, position}]);
   items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }
 fs.writeFileSync(out,JSON.stringify({batchHash:data.batchHash,items},null,2)+'\n');
 fs.writeFileSync(gapsFile,JSON.stringify({batchHash:data.batchHash,generatedAt:new Date().toISOString(),gaps},null,2)+'\n');
 const counts=Object.values(items).map(ids=>ids.length);
-console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedCounts.size} unique claimed candidates (max ${MAX_ASSET_REUSE} uses each), ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);
+console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedOwners.size} unique claimed candidates (max ${MAX_ASSET_REUSE} uses each, >=${MIN_REUSE_GAP} beats apart), ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);

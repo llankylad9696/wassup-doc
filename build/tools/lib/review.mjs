@@ -16,8 +16,27 @@ const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, ed
 export const MAX_ASSET_REUSE = 3;
 export function reuseAllowed(owners, name) {
   const list = Array.isArray(owners) ? owners : [];
-  if (list.includes(name)) return true;
+  if (list.some(o => (typeof o === "string" ? o : o?.name) === name)) return true;
   return list.length < MAX_ASSET_REUSE;
+}
+
+// REUSE SPACING (2026-07-31, user-directed): "they should not be ontop of each other... spaced out
+// adequately so that they arent back to back and hurt retention". The cap above allows the SAME
+// asset in up to MAX_ASSET_REUSE beats total, but said nothing about WHERE -- two of those beats
+// could be adjacent, reading on screen as an accidental repeat rather than deliberate coverage.
+// MIN_REUSE_GAP is the minimum distance, in beat/allocation order, between two uses of the same
+// asset. Owners here must be {name, position} objects (position = the beat's index in the episode's
+// authored order, e.g. Object.keys(candidates.json.items)) -- an owner with no position (legacy
+// string, or a cross-batch history_manifest row with no ordering info) cannot be spacing-checked and
+// is skipped rather than treated as a false violation.
+export const MIN_REUSE_GAP = 4;
+export function spacingAllowed(owners, name, position) {
+  const list = Array.isArray(owners) ? owners : [];
+  if (!Number.isFinite(position)) return true;
+  return list.every(o => {
+    if (typeof o === "string" || o?.name === name || !Number.isFinite(o?.position)) return true;
+    return Math.abs(o.position - position) >= MIN_REUSE_GAP;
+  });
 }
 
 // Shared with llm_review_media.mjs (the producer) so it can rank multiple reviewed candidates by

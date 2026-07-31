@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {validateSelection, MAX_ASSET_REUSE, reuseAllowed} from "./lib/review.mjs";
+import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 
 const ROOT = process.cwd();
@@ -41,6 +41,12 @@ const errors = [];
 const SELECTED_SHORTLIST_MAX = 5;
 const selectedCandidateOwners = new Map();
 const selectedContentOwners = new Map();
+// REUSE SPACING (2026-07-31, user-directed): "spaced out adequately so that they arent back to
+// back". position = this beat's index in candidates.json's authored order, the same order
+// author_stock_shortlist.mjs and llm_review_media.mjs walk -- owners carry it so spacingAllowed can
+// enforce MIN_REUSE_GAP here, the authoritative hard gate, not just upstream best-effort.
+const beatPosition = new Map(Object.keys(sheet.items || {}).map((name, i) => [name, i]));
+const ownerName = (o) => (typeof o === "string" ? o : o?.name);
 // CROSS-BATCH UNIQUENESS (2026-07-26). These two maps used to start EMPTY on every invocation and be
 // filled only from the current selections.json, which is bound to a single batchHash. A pick made in an
 // EARLIER batch was therefore invisible here, and LESSONS.md:23's "diff the picks before finalizing"
@@ -71,11 +77,14 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const record = sheet.items?.[name], candidate = record?.candidates?.find(row => row.id === selection.pick);
   if (!record || record.outcome !== "selected" || !candidate) { errors.push(`${name}: pick is not a selected rung candidate in the current batch`); continue; }
+  const position = beatPosition.get(name);
   const priorOwners = selectedCandidateOwners.get(selection.pick) || [];
   if (!reuseAllowed(priorOwners, name)) {
-    errors.push(`${name}: pick ${selection.pick} already used by ${priorOwners.length} other beat(s) (${priorOwners.join(", ")}), at Grocery Verdict's ${MAX_ASSET_REUSE}-use-per-episode cap`);
-  } else if (!priorOwners.includes(name)) {
-    selectedCandidateOwners.set(selection.pick, [...priorOwners, name]);
+    errors.push(`${name}: pick ${selection.pick} already used by ${priorOwners.length} other beat(s) (${priorOwners.map(ownerName).join(", ")}), at Grocery Verdict's ${MAX_ASSET_REUSE}-use-per-episode cap`);
+  } else if (!spacingAllowed(priorOwners, name, position)) {
+    errors.push(`${name}: pick ${selection.pick} is used by another beat too close in sequence (${priorOwners.map(ownerName).join(", ")}) -- reused media must be at least ${MIN_REUSE_GAP} beats apart so repeats aren't back-to-back`);
+  } else if (!priorOwners.some((o) => ownerName(o) === name)) {
+    selectedCandidateOwners.set(selection.pick, [...priorOwners, {name, position}]);
   }
   // Content-identity check, independent of id and filename. Two different candidate ids can resolve to
   // the same underlying photograph; the review artifact's sha256 is the cheapest honest fingerprint we
@@ -84,9 +93,11 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
   if (contentSha) {
     const contentOwners = selectedContentOwners.get(contentSha) || [];
     if (!reuseAllowed(contentOwners, name)) {
-      errors.push(`${name}: pick ${selection.pick} is byte-identical to an asset already used by ${contentOwners.length} other beat(s) (${contentOwners.join(", ")}) (sha256 ${String(contentSha).slice(0, 12)}...), at the ${MAX_ASSET_REUSE}-use-per-episode cap -- a different candidate id pointing at the same image still counts toward it`);
-    } else if (!contentOwners.includes(name)) {
-      selectedContentOwners.set(contentSha, [...contentOwners, name]);
+      errors.push(`${name}: pick ${selection.pick} is byte-identical to an asset already used by ${contentOwners.length} other beat(s) (${contentOwners.map(ownerName).join(", ")}) (sha256 ${String(contentSha).slice(0, 12)}...), at the ${MAX_ASSET_REUSE}-use-per-episode cap -- a different candidate id pointing at the same image still counts toward it`);
+    } else if (!spacingAllowed(contentOwners, name, position)) {
+      errors.push(`${name}: pick ${selection.pick} is byte-identical to an asset used by another beat too close in sequence (${contentOwners.map(ownerName).join(", ")}) (sha256 ${String(contentSha).slice(0, 12)}...) -- reused media must be at least ${MIN_REUSE_GAP} beats apart so repeats aren't back-to-back`);
+    } else if (!contentOwners.some((o) => ownerName(o) === name)) {
+      selectedContentOwners.set(contentSha, [...contentOwners, {name, position}]);
     }
   }
   const shortlistForName = shortlistDoc.items?.[name];
