@@ -35,10 +35,21 @@ const errors = [];
 // shortlist had no such bound -- only a log-message asking the agent nicely not to pad it. This
 // project already hit a real slow --strips run this session from a padded shortlist. --strips
 // materializes (downloads + hashes + ffmpeg) every ID listed, so an unbounded shortlist is an
-// unbounded amount of wasted work, not just a style nit. 5 matches the existing miss-shortlist
-// cap for consistency (pick + up to 4 real comparison candidates is enough for any genuine
-// side-by-side review).
-const SELECTED_SHORTLIST_MAX = 5;
+// unbounded amount of wasted work, not just a style nit.
+// RAISED 5->7 (2026-07-31, gate-reapproved, user-directed "best and repeatable episode to
+// episode"): this cap was silently dormant for every episode until now -- it only activates when
+// shortlistDoc is the REAL file, which only happens once a batch has at least one documented-miss
+// item (otherwise shortlistDoc defaults to {items:{}} and shortlistForName is always undefined).
+// The first episode to reach real documented-miss items exposed that author_stock_shortlist.mjs's
+// own widened limit (6 normal, 7 likely-miss, raised same day specifically to fix a recurring
+// real attrition failure -- see that file's "ATTRITION BUFFER" comment) already exceeds 5 on
+// every ordinary item, not just miss ones. Shrinking the shortlist back to 5 would silently
+// re-break the attrition floor this project already confirmed live (85/159 reviewed items failing
+// "record at least 3 comparative rejected candidates" with a 4-wide shortlist). Raising the cap to
+// match the producer's actual intentional width -- instead of shrinking the producer to match a
+// cap that was never validated against real attrition data -- is the repeatable fix: it holds for
+// every future episode's shortlist sizing without the two files drifting apart again.
+const SELECTED_SHORTLIST_MAX = 7;
 const selectedCandidateOwners = new Map();
 const selectedContentOwners = new Map();
 // REUSE SPACING (2026-07-31, user-directed): "spaced out adequately so that they arent back to
