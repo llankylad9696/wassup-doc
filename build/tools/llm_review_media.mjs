@@ -161,11 +161,22 @@ function reviewableCandidates(name) {
   // Prefer whichever occurrence has a real artifact when duplicates exist.
   const byId = new Map();
   for (const c of record.candidates || []) { if (!byId.has(c.id) || (!hasArtifact(byId.get(c.id)) && hasArtifact(c))) byId.set(c.id, c); }
-  let candidates;
-  if (Array.isArray(shortlistIds) && shortlistIds.length) candidates = shortlistIds.map((id) => byId.get(id)).filter(hasArtifact);
-  else candidates = [...(record.candidates || [])].filter(hasArtifact).sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
-  if (!candidates.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
-  return { record, candidates };
+  const shortlisted = Array.isArray(shortlistIds) && shortlistIds.length
+    ? shortlistIds.map((id) => byId.get(id)).filter(Boolean)
+    : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
+  const candidates = shortlisted.filter(hasArtifact);
+  // SKIPPED-AT-STRIPS EVIDENCE (2026-07-31): a shortlisted candidate can legitimately never get a
+  // materialized artifact -- history:strips already rejected it for a real, recorded reason
+  // (record.reviewSkipped: presenter face-check fail, oversized download, dead link, etc.) and never
+  // downloaded it. Previously these were silently invisible to reviewItem() below -- filtered out
+  // right here with no trace -- which is why a youtube-heavy shortlist could fall under review.mjs's
+  // ">=3 comparative rejected" floor even though the beat genuinely had that many real candidates and
+  // genuinely rejected them, just for a pre-download reason instead of a post-scoring one. Surface
+  // them the same way preclaimed (reuse-collision) candidates already are: real, not fabricated,
+  // costs nothing extra to report since the reason already exists on disk.
+  const skipped = shortlisted.filter((c) => !hasArtifact(c) && c.reviewSkipped);
+  if (!candidates.length && !skipped.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
+  return { record, candidates, skipped };
 }
 
 // Build the prompt+media payload for reviewing ONE specific candidate against a beat's requirements.
@@ -345,7 +356,7 @@ async function reviewCandidate(name, record, candidate) {
 async function reviewItem(name) {
   const resolved = reviewableCandidates(name);
   if (resolved.error) return { ok: false, name, error: resolved.error };
-  const { record, candidates } = resolved;
+  const { record, candidates, skipped } = resolved;
 
   // SKIP CLAIMED CANDIDATES BEFORE SPENDING A CALL (2026-07-30, user-directed: "if an item is
   // picked by another beat we shouldn't waste calls trying to resource"). Previously every
@@ -366,12 +377,14 @@ async function reviewItem(name) {
   }
   const scored = results.filter((r) => r.ok);
   if (!scored.length) {
-    if (!reviewable.length && preclaimedCount) {
+    if (!reviewable.length && (preclaimedCount || skipped.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
+      const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped})`).join(", ");
       // needsResourcing:true -- same autonomy fix as the post-scoring collision path below: a
-      // shortlist that's entirely pre-claimed before a single candidate was even opened is just as
-      // real a sourcing gap as one that's claimed after scoring, and must feed the same auto-widen.
-      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
+      // shortlist that's entirely pre-claimed or pre-skipped before a single candidate was even
+      // opened is just as real a sourcing gap as one that's claimed after scoring, and must feed the
+      // same auto-widen.
+      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, or was rejected at history:strips${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}`, costUsd: totalCostUsd };
     }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
@@ -450,7 +463,19 @@ async function reviewItem(name) {
     failedDimension: "reuseCollision",
     note: `already claimed by ${(claimedCandidateIds.get(c.id) || (c.reviewEvidence?.artifactSha256 ? claimedContentShas.get(c.reviewEvidence.artifactSha256) : null) || []).map(ownerName).join("/") || "another beat via content-hash match"} (cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP} beats) -- not opened/scored for this beat since it could never be picked.`,
   }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections];
+  // SKIPPED-AT-STRIPS REJECTED EVIDENCE (2026-07-31): same class of fix as preclaimedRejections above
+  // -- a shortlisted candidate that history:strips already rejected for a real, recorded reason
+  // (record.reviewSkipped) never got materialized and so never reached `candidates`/`reviewable`
+  // above, but the rejection reason is real and already on disk, not fabricated. Fold it in the same
+  // way so a youtube-heavy shortlist whose top picks mostly failed the presenter-face check still
+  // gets genuine >=3 comparative rejected[] evidence instead of silently losing that candidate with
+  // no trace.
+  const skippedRejections = skipped.map((c) => ({
+    id: c.id,
+    failedDimension: "sourcingRejected",
+    note: `rejected at history:strips, never materialized for review: ${c.reviewSkipped}`,
+  }));
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
