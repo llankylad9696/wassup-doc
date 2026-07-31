@@ -46,7 +46,15 @@ for(const [name,record] of Object.entries(data.items)){
   }
   const clean=candidates.filter(candidate=>!candidate.relevanceWarning);
   const likelyMiss=clean.length===0;
-  const limit=likelyMiss?Math.min(5,candidates.length):Math.min(4,candidates.length);
+  // ATTRITION BUFFER (2026-07-31): review.mjs's floor requires min(candidateCount-1,3) rejected[]
+  // entries -- i.e. at least 4 of this beat's shortlisted candidates must actually get SCORED. A
+  // shortlist of exactly 4 has zero margin: any one candidate lost to strip-materialization
+  // attrition (youtube face-check rejection, oversized download, provider timeout) or cross-beat
+  // collision drops the reviewed pool below 4 and fails verify_media_review.mjs, confirmed live
+  // (85/159 reviewed items failing "record at least 3 comparative rejected candidates" in one run,
+  // each shortlisted 4 but only 2-3 ever scored). Widen to 6 (7 for likely-miss items, which already
+  // got +1) so a typical 1-2 casualty still leaves >=4 reviewable.
+  const limit=likelyMiss?Math.min(7,candidates.length):Math.min(6,candidates.length);
   const ordered=[
     ...clean,
     ...candidates.filter(candidate=>candidate.relevanceWarning),
