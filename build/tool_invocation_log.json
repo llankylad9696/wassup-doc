@@ -5488,5 +5488,45 @@
     "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/author_grocery_media_plan.mjs",
     "prevHash": "7e218811bcf20c18ccb8bd58a9a62d022847e4ec2f713cae145fd9f1815f2312",
     "entryHash": "e5614e572872fb4f670d542b16e12dba0306507586b2d5acb5b19eee9239194e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason author_grocery_media_plan.mjs: always author youtubeQueries (brand review/ad/bare-name terms) from shot.topic.subject regardless of the item's own mediaType, not just video items -- confirmed live that image-typed beats naming a real single brand (e.g. item04_shot005_stock",
+    "startedAt": "2026-07-31T09:07:17.890Z",
+    "finishedAt": "2026-07-31T09:07:22.720Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: author_grocery_media_plan.mjs: always author youtubeQueries (brand review/ad/bare-name terms) from shot.topic.subject regardless of the item's own mediaType, not just video items -- confirmed live that image-typed beats naming a real single brand (e.g. item04_shot005_stock/Pepperidge Farm Farmhouse Soft White) had youtubeQueries undefined, so when mediaTypeFallbackLadder later routes a gap beat to youtube it fell back to weak brand-stripped s",
+    "prevHash": "e5614e572872fb4f670d542b16e12dba0306507586b2d5acb5b19eee9239194e",
+    "entryHash": "2d22c14db691f2258c00b7c5a42f3337cd229d8244584a652a7df99129600367"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason author_grocery_media_plan.mjs: always author youtubeQueries (brand review/ad/bare-name terms) from shot.topic.subject regardless of the item's own mediaType, not just video items -- confirmed live that image-typed beats naming a real single brand (e.g. item04_shot005_stock",
+    "startedAt": "2026-07-31T09:07:17.890Z",
+    "finishedAt": "2026-07-31T09:07:22.736Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2d22c14db691f2258c00b7c5a42f3337cd229d8244584a652a7df99129600367",
+    "entryHash": "b1eeb598e39ff308b24afc1298fa4ffa806751fc52d7ca487dd9e11f24b27e69"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T09:08:46.910Z",
+    "finishedAt": "2026-07-31T09:11:01.439Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b1eeb598e39ff308b24afc1298fa4ffa806751fc52d7ca487dd9e11f24b27e69",
+    "entryHash": "dcbdb950ea587accf99328f02c2314a8430394a0db64247a8c06c39517ba9482"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T09:11:54.248Z",
+    "finishedAt": "2026-07-31T09:21:50.518Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dcbdb950ea587accf99328f02c2314a8430394a0db64247a8c06c39517ba9482",
+    "entryHash": "81813de722aed8c873e989b3287732764a1cb6dd4b336a16b9c919d32802f506"
   }
 ]

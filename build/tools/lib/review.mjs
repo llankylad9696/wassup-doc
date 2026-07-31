@@ -33,8 +33,15 @@ export function normalizeLicense(text = "") {
   const value = String(text).toLowerCase();
   if (/public[ -]?domain|publicdomain|\bpd\b|pdm|no known copyright/.test(value)) return "public-domain";
   if (/cc0|creativecommons\.org\/publicdomain\/zero|creative commons zero/.test(value)) return "cc0";
-  if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike/.test(value)) return "cc-by-sa";
-  if (/cc[- /]?by\b|licenses\/by\/|creative commons attribution/.test(value) && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
+  // Openverse rawRights is the bare API license slug plus version, e.g. "by 2.0" / "by-sa 4.0" --
+  // no "cc"/"creativecommons" prefix at all (2026-07-31: confirmed live, item02_shot013_open-media's
+  // candidate had rawRights="by 2.0" and fell through both branches below to "review-required", even
+  // though Openverse's own query already restricts results to license:"by,by-sa,cc0,pdm" -- i.e. every
+  // Openverse candidate reaching this function IS one of these four open licenses, this function just
+  // wasn't recognizing the bare slug form). \bby-sa\b/\bby\b match the bare slug without requiring a
+  // "cc" prefix; word boundaries keep this from matching unrelated rawRights text from other providers.
+  if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike|\bby-sa\b/.test(value)) return "cc-by-sa";
+  if ((/cc[- /]?by\b|licenses\/by\/|creative commons attribution|\bby\b/.test(value)) && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
   return "review-required";
 }
 

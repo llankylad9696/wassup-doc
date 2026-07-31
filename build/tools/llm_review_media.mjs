@@ -22,7 +22,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
-import { scoreCandidate } from "./lib/review.mjs";
+import { scoreCandidate, normalizeLicense } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 
 const ROOT = process.cwd();
@@ -240,11 +240,34 @@ async function reviewCandidate(name, record, candidate) {
     verifiedContent: parsed.verifiedContent,
     mustShowEvidence: parsed.mustShowEvidence,
     mustAvoidEvidence: parsed.mustAvoidEvidence,
-    rightsVerdict: candidate.license,
+    // Recompute from rawRights rather than trusting candidate.license -- candidates.json is a cache
+    // written at fetch time, so a normalizeLicense fix (lib/review.mjs) doesn't retroactively correct
+    // already-cached candidate records; recomputing here means a fixed classifier self-heals every
+    // review immediately instead of waiting on every affected item to be re-fetched.
+    rightsVerdict: normalizeLicense(candidate.rawRights) === "review-required" ? candidate.license : normalizeLicense(candidate.rawRights),
     rightsEvidence: `${candidate.rawRights || candidate.license || "unknown"} recorded on the source candidate record (${candidate.provider}:${candidate.providerId})`,
     authoredBy: result.authoredBy,
   };
-  if (isVideo) { selection.actionVisibleFrom = parsed.actionVisibleFrom; selection.actionVisibleUntil = parsed.actionVisibleUntil; selection.hasCameraMotion = parsed.hasCameraMotion; }
+  // CLAMP TO REAL DURATION (2026-07-31): the model is only asked to report a window in seconds --
+  // nothing previously checked it against the candidate's actual materialized duration, so a
+  // hallucinated window (confirmed live: actionVisibleUntil=128 on a candidate with duration well
+  // under that) got written straight into selections.json and only surfaced as a failure later, in
+  // verify_media_review.mjs, after the review call was already spent. Clamp into [0, duration] here
+  // so a near-miss self-corrects instead of failing the gate outright; only reject outright when
+  // clamping collapses the window to nothing (from >= until), which means the model's answer wasn't
+  // usable at all, not just imprecise.
+  if (isVideo) {
+    let from = Number(parsed.actionVisibleFrom), until = Number(parsed.actionVisibleUntil);
+    const duration = Number(candidate.duration);
+    if (Number.isFinite(duration) && duration > 0) {
+      from = Math.max(0, Math.min(from, duration));
+      until = Math.max(0, Math.min(until, duration));
+    }
+    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) {
+      return { ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration})` };
+    }
+    selection.actionVisibleFrom = from; selection.actionVisibleUntil = until; selection.hasCameraMotion = parsed.hasCameraMotion;
+  }
   if (isAudio) { selection.auditioned = parsed.auditioned; selection.audibleFrom = parsed.audibleFrom; selection.audibleUntil = parsed.audibleUntil; }
   // faceCheckEvidence is real evidence already computed during --strips (fetch_history_media.mjs's
   // clip-window Haar-cascade face-check on the actual downloaded youtube clip, stored on the
