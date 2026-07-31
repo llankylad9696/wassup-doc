@@ -164,7 +164,15 @@ function reviewableCandidates(name) {
   const shortlisted = Array.isArray(shortlistIds) && shortlistIds.length
     ? shortlistIds.map((id) => byId.get(id)).filter(Boolean)
     : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
-  const candidates = shortlisted.filter(hasArtifact);
+  // MEDIA-TYPE FILTER (2026-07-31): fetch_history_media.mjs's applySelections() hard-refuses any
+  // selected candidate whose mediaType doesn't equal record.mediaType (the beat's required type) --
+  // this reviewer previously never checked that at all, so it could freely score and pick a video
+  // candidate for an image-required beat (or vice versa), pass history:review cleanly (that gate
+  // doesn't check mediaType match either), and only fail later at history:apply, after the whole
+  // review pass already ran. Filter incompatible candidates out of the scoring pool up front, same
+  // as the reuse-collision filter below; they never had a chance of being selectable.
+  const mismatched = record.mediaType ? shortlisted.filter((c) => hasArtifact(c) && c.mediaType !== record.mediaType) : [];
+  const candidates = shortlisted.filter((c) => hasArtifact(c) && (!record.mediaType || c.mediaType === record.mediaType));
   // SKIPPED-AT-STRIPS EVIDENCE (2026-07-31): a shortlisted candidate can legitimately never get a
   // materialized artifact -- history:strips already rejected it for a real, recorded reason
   // (record.reviewSkipped: presenter face-check fail, oversized download, dead link, etc.) and never
@@ -175,8 +183,8 @@ function reviewableCandidates(name) {
   // them the same way preclaimed (reuse-collision) candidates already are: real, not fabricated,
   // costs nothing extra to report since the reason already exists on disk.
   const skipped = shortlisted.filter((c) => !hasArtifact(c) && c.reviewSkipped);
-  if (!candidates.length && !skipped.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
-  return { record, candidates, skipped };
+  if (!candidates.length && !skipped.length && !mismatched.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
+  return { record, candidates, skipped, mismatched };
 }
 
 // Build the prompt+media payload for reviewing ONE specific candidate against a beat's requirements.
@@ -244,7 +252,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "scorecard": {"semantic": 0-10, ${isVideo ? '"action": 0-10, ' : ""}"tone": 0-10, "audienceFit": 0-10, "editability": 0-10, "quality": 0-10},
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
-  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}
+  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
 }${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source: the window you report IS the exact segment that gets trimmed and used, and it is capped at 9 seconds (youtube_transformative_policy.json maximumClipSeconds). If the relevant action/evidence spans longer than 9s in the source, do NOT report the full span -- pick the single strongest, most self-contained 9-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
@@ -265,9 +273,19 @@ async function reviewCandidate(name, record, candidate) {
   const ledgerWindowValid = (mediaType) => {
     if (mediaType !== "video") return true;
     const from = Number(ledgerHit?.verdict?.selection?.actionVisibleFrom), until = Number(ledgerHit?.verdict?.selection?.actionVisibleUntil);
-    return Number.isFinite(from) && Number.isFinite(until) && until > from;
+    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) return false;
+    // Allocation coverage is NOT part of intentSignature (mediaType+mustShow+mustAvoid only), so the
+    // same candidate's cached window from a beat needing a SHORTER slot must not be blindly reused for
+    // a beat needing a longer one -- re-check it here too (2026-07-31, same class of fix).
+    const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+    if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
+    return true;
   };
-  if (ledgerHit && ledgerWindowValid(candidate.mediaType)) {
+  // Same re-check for relevanceOverride (2026-07-31, same class of fix): a ledger entry recorded
+  // before this field existed would otherwise keep being served as ok:true forever, reaching
+  // selections.json and only failing later at history:apply -- confirmed live, this exact gap.
+  const ledgerRelevanceValid = !candidate.relevanceWarning || String(ledgerHit?.verdict?.selection?.relevanceOverride || "").trim().length >= 40;
+  if (ledgerHit && ledgerWindowValid(candidate.mediaType) && ledgerRelevanceValid) {
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
     const v = ledgerHit.verdict;
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };
@@ -310,6 +328,20 @@ async function reviewCandidate(name, record, candidate) {
     rightsEvidence: `${candidate.rawRights || candidate.license || "unknown"} recorded on the source candidate record (${candidate.provider}:${candidate.providerId})`,
     authoredBy: result.authoredBy,
   };
+  // relevanceOverride REQUIRED FOR relevanceWarning CANDIDATES (2026-07-31): fetch_history_media.mjs's
+  // applySelections() hard-refuses any selected candidate that was flagged relevanceWarning (weak
+  // query-term-coverage match) unless selection.relevanceOverride is a 40+ char justification --
+  // confirmed live: llm_review_media.mjs never populated this field, so 32/180 winners this session
+  // passed history:review cleanly (that gate doesn't check it) and only failed later at history:apply,
+  // wasting the whole review pass. Surface it as an honest per-candidate failure here instead, at
+  // review time, so a bad pick never reaches selections.json to begin with.
+  if (candidate.relevanceWarning) {
+    const override = String(parsed.relevanceOverride || "").trim();
+    if (override.length < 40) {
+      return { ok: false, candidate, error: `candidate ${candidate.id} is a relevance-warning (weak query-match) result but the model did not supply a 40+ char relevanceOverride proving the exact requested subject is visible -- either the model should have scored this too low to win, or it must justify the override` };
+    }
+    selection.relevanceOverride = override;
+  }
   // CLAMP TO REAL DURATION (2026-07-31): the model is only asked to report a window in seconds --
   // nothing previously checked it against the candidate's actual materialized duration, so a
   // hallucinated window (confirmed live: actionVisibleUntil=128 on a candidate with duration well
@@ -327,6 +359,18 @@ async function reviewCandidate(name, record, candidate) {
     }
     if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) {
       return { ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration})` };
+    }
+    // ALLOCATION-COVERAGE CHECK (2026-07-31): fetch_history_media.mjs's applySelections() hard-refuses
+    // a video selection whose usable window (actionVisibleUntil - actionVisibleFrom) is shorter than
+    // the beat's actual timeline allocation (timelineEndSec - timelineStartSec) -- this reviewer never
+    // checked that either, so a too-short clip could win here, pass history:review (that gate doesn't
+    // check it), and only fail later at history:apply. Mirror the exact same comparison
+    // (usableSeconds + 0.25 tolerance >= requiredSeconds) here so a too-short pick is an honest
+    // per-candidate failure at review time instead of a doomed winner.
+    const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+    const usableSeconds = until - from;
+    if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && usableSeconds + 0.25 < requiredSeconds) {
+      return { ok: false, candidate, error: `model's usable window (${usableSeconds.toFixed(3)}s) does not cover the full ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
     }
     selection.actionVisibleFrom = from; selection.actionVisibleUntil = until; selection.hasCameraMotion = parsed.hasCameraMotion;
   }
@@ -356,7 +400,7 @@ async function reviewCandidate(name, record, candidate) {
 async function reviewItem(name) {
   const resolved = reviewableCandidates(name);
   if (resolved.error) return { ok: false, name, error: resolved.error };
-  const { record, candidates, skipped } = resolved;
+  const { record, candidates, skipped, mismatched } = resolved;
 
   // SKIP CLAIMED CANDIDATES BEFORE SPENDING A CALL (2026-07-30, user-directed: "if an item is
   // picked by another beat we shouldn't waste calls trying to resource"). Previously every
@@ -377,14 +421,15 @@ async function reviewItem(name) {
   }
   const scored = results.filter((r) => r.ok);
   if (!scored.length) {
-    if (!reviewable.length && (preclaimedCount || skipped.length)) {
+    if (!reviewable.length && (preclaimedCount || skipped.length || mismatched.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
       const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped})`).join(", ");
+      const mismatchedBy = mismatched.map((c) => `${c.id} (${c.mediaType}, need ${record.mediaType})`).join(", ");
       // needsResourcing:true -- same autonomy fix as the post-scoring collision path below: a
-      // shortlist that's entirely pre-claimed or pre-skipped before a single candidate was even
-      // opened is just as real a sourcing gap as one that's claimed after scoring, and must feed the
-      // same auto-widen.
-      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, or was rejected at history:strips${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}`, costUsd: totalCostUsd };
+      // shortlist that's entirely pre-claimed, pre-skipped, or wrong-media-type before a single
+      // candidate was even opened is just as real a sourcing gap as one that's claimed after scoring,
+      // and must feed the same auto-widen.
+      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is the wrong media type${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${mismatchedBy ? ` -- wrong-type: ${mismatchedBy}` : ""}`, costUsd: totalCostUsd };
     }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
@@ -475,7 +520,16 @@ async function reviewItem(name) {
     failedDimension: "sourcingRejected",
     note: `rejected at history:strips, never materialized for review: ${c.reviewSkipped}`,
   }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections];
+  // MISMATCHED-MEDIA-TYPE REJECTED EVIDENCE (2026-07-31): same class -- a materialized candidate of
+  // the wrong mediaType was never eligible to be scored (fetch_history_media.mjs's applySelections
+  // hard-refuses it), so it's excluded from `candidates` above; the mismatch itself is real, known
+  // fact, not fabricated.
+  const mismatchedRejections = mismatched.map((c) => ({
+    id: c.id,
+    failedDimension: "mediaTypeMismatch",
+    note: `candidate mediaType "${c.mediaType}" does not match this beat's required "${record.mediaType}" -- not opened/scored since it could never be applied.`,
+  }));
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
