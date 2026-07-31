@@ -182,10 +182,20 @@ async function wikimedia(query, {limit, mediaType, env}) {
     continuation = search.continue?.sroffset ?? null;
   } while (continuation != null && titles.length < limit);
   if (!titles.length) return providerResult([], {totalAvailable,responseShape:"query.search + query.searchinfo.totalhits + continue.sroffset"});
-  const info = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
-    action:"query", prop:"imageinfo", titles:titles.join("|"), iiprop:"url|size|mime|extmetadata", iiurlwidth:960, format:"json", origin:"*"
-  }), {headers});
-  const candidates = Object.values(info.query?.pages || {}).flatMap(page => {
+  // BATCH imageinfo IN CHUNKS (2026-07-31): a single titles.join("|") request grew past Commons'
+  // server URL-length cap (414 Request-URI Too Long) once a search accumulated enough long file
+  // titles -- confirmed live, deterministic, not a transient network blip. Wikimedia's own API
+  // limits (non-bot) list results to 50 titles per query anyway, so chunk at 50 and merge pages.
+  const WIKIMEDIA_TITLES_PER_REQUEST = 50;
+  const pages = {};
+  for (let start = 0; start < titles.length; start += WIKIMEDIA_TITLES_PER_REQUEST) {
+    const chunk = titles.slice(start, start + WIKIMEDIA_TITLES_PER_REQUEST);
+    const info = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
+      action:"query", prop:"imageinfo", titles:chunk.join("|"), iiprop:"url|size|mime|extmetadata", iiurlwidth:960, format:"json", origin:"*"
+    }), {headers});
+    Object.assign(pages, info.query?.pages || {});
+  }
+  const candidates = Object.values(pages).flatMap(page => {
     const ii = page.imageinfo?.[0];
     if (!ii?.url) return [];
     // 2026-07-26: classify from the `mime` already requested at iiprop above, instead of collapsing
