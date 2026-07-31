@@ -13,6 +13,15 @@
 //   Authorization: Bearer <POLLINATIONS_API_KEY>   (server-side/backend auth per the docs)
 // No task_id, no polling loop -- this producer downloads the response body directly via the
 // existing lib/http.mjs download() helper, which already retries transient failures.
+//
+// UNIFIED GATEWAY / GPT IMAGE 2 (2026-07-31, user-directed: the legacy route's default "flux"
+// model produced malformed hands/faces and garbled fabricated packaging text on 4/4 sampled EP001
+// outputs -- real independent-review failures, not a fluke). The unified gen.pollinations.ai
+// gateway (POLLINATIONS_UNIFIED_API_KEY, a distinct key from the legacy POLLINATIONS_API_KEY)
+// exposes the actual "gpt-image-2" model this project's generated_image_profile.json already names
+// as modelFamily -- same synchronous GET contract, just a different host and a "/image/" path
+// instead of "/prompt/". Preferred whenever the unified key is present; falls back to the legacy
+// image.pollinations.ai + flux route only if it is not configured.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -31,13 +40,15 @@ const packet = readJson(packetFile);
 if (packet.generationRoute !== "pollinations-api") throw new Error("Prompt packet is not approved for the Pollinations route");
 
 const env = loadEnv(ROOT);
-const key = requireCredential(env, "POLLINATIONS_API_KEY");
-const base = String(env.POLLINATIONS_BASE_URL || "https://image.pollinations.ai").replace(/\/$/, "");
-const model = String(env.POLLINATIONS_MODEL || "flux");
+const useUnified = Boolean(String(env.POLLINATIONS_UNIFIED_API_KEY || "").trim());
+const key = useUnified ? requireCredential(env, "POLLINATIONS_UNIFIED_API_KEY") : requireCredential(env, "POLLINATIONS_API_KEY");
+const base = String(env.POLLINATIONS_BASE_URL || (useUnified ? "https://gen.pollinations.ai" : "https://image.pollinations.ai")).replace(/\/$/, "");
+const model = String(env.POLLINATIONS_MODEL || (useUnified ? "gpt-image-2" : "flux"));
+const promptPath = useUnified ? "image" : "prompt";
 const target = packet.target || {aspectRatio: "16:9", width: 1920, height: 1080};
 const seed = crypto.randomInt(1, 2 ** 31 - 1);
 
-const url = new URL(`${base}/prompt/${encodeURIComponent(packet.prompt)}`);
+const url = new URL(`${base}/${promptPath}/${encodeURIComponent(packet.prompt)}`);
 url.searchParams.set("model", model);
 url.searchParams.set("width", String(target.width || 1920));
 url.searchParams.set("height", String(target.height || 1080));
@@ -63,7 +74,8 @@ writeJson(taskFile, {
   modelId: model,
   provider: "pollinations",
   generationRoute: "pollinations-api",
-  requestUrl: url.toString().replace(/\/prompt\/[^?]+/, "/prompt/<prompt>"),
+  requestUrl: url.toString().replace(new RegExp(`/${promptPath}/[^?]+`), `/${promptPath}/<prompt>`),
+  gateway: useUnified ? "unified" : "legacy",
   detectedKind: result.detectedKind,
   contentType: result.contentType,
   bytes: result.bytes,
