@@ -732,9 +732,14 @@ async function applySelections() {
     // entries up by name and never notices orphans, but audit_all.mjs's PROVENANCE ledger
     // cross-check walks every entry and can fail on old ones with no matching ledger record.
     // Prune against the CURRENT plan's full name set (not just this batch) so every apply run
-    // self-cleans instead of accumulating orphans across plan revisions.
-    const currentPlanNames = new Set(plan.items.map(entry => entry.name));
-    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => currentPlanNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
+    // self-cleans instead of accumulating orphans across plan revisions. A name staying in the
+    // plan is not enough on its own: a gap-resolution can flip that same-named item's outcome
+    // from "selected" to "documented-miss" (its rung fell back further down the ladder) without
+    // ever removing the name, which left the stale "selected" asset entry in history_manifest.json
+    // forever -- silently passing every downstream selected-asset check for a rung that is no
+    // longer actually selected.
+    const currentlySelectedNames = new Set(plan.items.filter(entry => entry.outcome === "selected").map(entry => entry.name));
+    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => currentlySelectedNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
     writeJson(manifestFile,nextManifest);
     for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
     for (const job of prepared) {
