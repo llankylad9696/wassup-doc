@@ -675,12 +675,20 @@ async function applySelections() {
   const staging = path.join(REVIEW, `.apply-${process.pid}-${Date.now()}`);
   fs.mkdirSync(staging,{recursive:true});
   const committed = [];
+  let unsplashCallCount = 0;
   try {
     for (const job of prepared) {
       const staged = path.join(staging,path.basename(job.dest));
       if(job.selected.provider==="unsplash"){
         if(!job.selected.downloadLocation)throw new Error(`${job.item.name}: Unsplash selection lacks mandatory download_location`);
         const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing during selection apply");
+        // A batch can carry dozens of Unsplash selections, each needing one download-trigger call
+        // to api.unsplash.com -- firing them back-to-back risks bursting the demo-tier hourly quota
+        // (50 req/hr) even when the total for this run is well under 50, if any earlier search
+        // traffic already spent part of the same rolling hour. A small fixed spacing keeps every
+        // run's own Unsplash traffic self-throttled instead of relying solely on 429/403 retry.
+        if(unsplashCallCount>0)await new Promise(resolve=>setTimeout(resolve,1500));
+        unsplashCallCount++;
         const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
