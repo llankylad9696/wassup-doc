@@ -90,6 +90,16 @@ export function licenseAllowed(value, candidate = {}) {
   if (candidate.provider === "brandfetch" && explicit === "brandfetch-brand-asset") return true;
   if (candidate.provider === "klipy" && explicit === "klipy-content-license") return true;
   if (candidate.provider === "youtube" && explicit === "transformative-commentary-use") return true;
+  // LIBRARY REUSE OF A YOUTUBE-TRANSFORMATIVE SOURCE (2026-08-02): the brand-footage reuse library
+  // (assets/youtube_library/) registers a clip locally once it has already cleared the youtube-
+  // transformative lane (transformativeUseNote, faceCheckEvidence, 9s clip cap -- all enforced at
+  // ORIGINAL registration time), then serves it to later beats under provider:"library" so repeat
+  // uses don't re-fetch/re-check the same source video. That reuse never changes the clip's real
+  // rights basis -- it is still the same transformative-commentary-use YouTube source -- but this
+  // check only recognized the combination when candidate.provider was literally "youtube", so every
+  // reuse-library pick hard-failed here even though its underlying provenance was already vetted.
+  // recordUrl is required to independently confirm the real origin, not just trust the license string.
+  if (candidate.provider === "library" && explicit === "transformative-commentary-use" && /^https:\/\/(www\.)?youtube\.com\/watch\?v=/.test(String(candidate.recordUrl || ""))) return true;
   return ["public-domain", "cc0", "cc-by", "cc-by-sa"].includes(normalizeLicense(value) === "review-required" ? explicit : normalizeLicense(value));
 }
 
