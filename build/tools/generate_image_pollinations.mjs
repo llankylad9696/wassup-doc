@@ -64,7 +64,7 @@ const requestId = crypto.randomUUID();
 const result = await download(url.toString(), out, {
   headers: {authorization: `Bearer ${key}`},
   maxBytes: 60_000_000,
-  timeoutMs: 120000,
+  timeoutMs: 240000,
   expectedKind: "image",
 });
 
