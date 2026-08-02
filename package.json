@@ -26,6 +26,7 @@
     "history:review": "node build/tools/stage_runner.mjs independent-media-review --next \"apply only this attested immutable selection batch\" -- node build/tools/verify_media_review.mjs",
     "media:plan": "node build/tools/stage_runner.mjs media-plan-validation --next \"run the owned-library inventory, then the complete provider suite\" -- node build/tools/validate_media_plan.mjs",
     "media:library": "node build/tools/stage_runner.mjs owned-library-inventory --next \"independently review every applicable local candidate or attest the hash-bound miss\" -- node build/tools/media_library_census.mjs",
+    "media:library:sync-binding": "node build/tools/stage_runner.mjs owned-library-inventory --next \"run media:census to confirm the restamped bindings verify\" -- node build/tools/sync_library_miss_binding.mjs",
     "media:library-review": "node build/tools/stage_runner.mjs independent-owned-library-review --next \"run the complete provider suite for every verified local miss\" -- node build/tools/verify_library_review.mjs",
     "media:generated-register": "node build/tools/stage_runner.mjs generated-media-registration --next \"run independent generated-media review in a separate stage\" -- node build/tools/register_generated_media.mjs",
     "media:generated-review": "node build/tools/stage_runner.mjs independent-generated-media-review --next \"run media census only after generated media is approved\" -- node build/tools/verify_generated_media.mjs",

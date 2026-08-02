@@ -173,6 +173,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/register_credited_excerpt.mjs",
   "build/tools/research_grocery_evidence.mjs",
   "build/tools/media_library_census.mjs",
+  "build/tools/sync_library_miss_binding.mjs",
   "build/tools/register_generated_media.mjs",
   "build/tools/cutout.mjs",
   "build/tools/lib/provider_clients.mjs",
