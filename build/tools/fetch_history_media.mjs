@@ -26,6 +26,26 @@ function extnameOf(url) {
   return /^https?:\/\//i.test(url) ? path.extname(new URL(url).pathname) : path.extname(url);
 }
 
+// Pixabay's downloadUrl is a signed link that expires (see the 2026-08-02 apply-time incident note
+// at its call site) -- Pixabay's own API supports a direct id lookup that reissues a fresh signed
+// URL for the exact same asset, so this never changes WHICH media is used, only the transient link.
+async function refreshPixabayUrl(providerId, mediaType, env) {
+  const key = credential(env, "PIXABAY_API_KEY");
+  if (!key) throw new Error("PIXABAY_API_KEY missing");
+  const video = mediaType === "video";
+  const data = await requestJson(`https://pixabay.com/api/${video ? "videos/" : ""}?key=${key}&id=${encodeURIComponent(providerId)}`);
+  const hit = (data.hits || [])[0];
+  if (!hit) throw new Error(`pixabay id ${providerId} not found on refresh`);
+  if (video) {
+    const renditions = Object.values(hit.videos || {}).filter(f => f?.url);
+    const file = renditions.sort((a, b) => Math.abs(Number(a.width || 0) - 1920) - Math.abs(Number(b.width || 0) - 1920))[0];
+    if (!file?.url) throw new Error(`pixabay id ${providerId} refresh returned no usable video rendition`);
+    return file.url;
+  }
+  if (!hit.largeImageURL) throw new Error(`pixabay id ${providerId} refresh returned no largeImageURL`);
+  return hit.largeImageURL;
+}
+
 async function materializeSource(url, dest, opts = {}) {
   if (/^https?:\/\//i.test(url)) return download(url, dest, opts);
   if (!fs.existsSync(url)) throw new Error(`library media file missing on disk: ${url}`);
@@ -692,9 +712,22 @@ async function applySelections() {
         const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
+      // PIXABAY SIGNED-URL EXPIRY (2026-08-02): candidates.json's downloadUrl is a time-limited signed
+      // link captured at search time -- a batch that sits between --candidates and --apply-selections
+      // (real for this pipeline: shortlist/strips/review/history:review all happen in between) can
+      // outlive it, and Pixabay returns "400 This URL is invalid or has expired." We cannot refresh it
+      // in candidates.json itself (that would change the file's bytes and re-trigger the exact
+      // shortlist/selections/misses wipe this incident just recovered from) -- so always fetch a fresh
+      // signed URL for a pixabay pick right before download and use it for this transfer only; on any
+      // refresh-call failure, fall through with the original URL and let the real error surface below.
+      let downloadUrl = job.selected.downloadUrl;
+      if (job.selected.provider === "pixabay") {
+        try { downloadUrl = await refreshPixabayUrl(job.selected.providerId, job.selected.mediaType, env); }
+        catch { /* refresh failed -- fall through with the original URL */ }
+      }
       const transfer = job.selected.provider === "youtube"
-        ? await materializeYoutubeSource(job.selected.downloadUrl, staged, {maxDurationSec:300})
-        : await materializeSource(job.selected.downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
+        ? await materializeYoutubeSource(downloadUrl, staged, {maxDurationSec:300})
+        : await materializeSource(downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
       if (transfer.detectedKind === "document" && !/\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.[^.]+$/, ".pdf");
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
