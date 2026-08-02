@@ -158,6 +158,13 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
 - On any user-owned assembly failure, follow `RUN_FAILURE_PLAYBOOK.md`. Read
   `build/RUN_SUMMARY.md` first, classify the failed stage, and fix its producing artifact or
   generator. Never retry unchanged, never substitute unrelated media, and never edit a gate.
+- **Every background/gated stage job, on every machine this repo is checked out on:** follow
+  `RUN_FAILURE_PLAYBOOK.md`'s "no stuck jobs, no stale state, no waiting for a human check in"
+  section before launching, while watching, and while recovering any background stage command.
+  This is standing doctrine, not this-session memory — check `build/stage_journal.json`'s
+  `active` map before launching, pair every background launch with an active stall-detecting
+  watchdog, self-recover a genuine hang without being told to "check in," and never let a
+  per-episode or cross-checkout artifact go stale-read.
 - Before sourcing, run `npm run media:preflight`. Every agent must try the complete configured
   provider suite in sourcing-hierarchy order; Pexels/Pixabay are not the whole API layer.
   Zero candidates from a provider whose network check failed is an infrastructure failure,
