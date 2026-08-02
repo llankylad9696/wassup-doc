@@ -86,6 +86,7 @@ export const STEPS = [
     id: "snap",
     desc: "data.mjs timings cue-snapped to transcript (snap_report.json attested)",
     check: () => {
+      const trust = stageTrustworthy("timestamp-snap"); if (!trust.ok) return trust.reason;
       const p = R("build/snap_report.json");
       if (!fs.existsSync(p)) return "missing build/snap_report.json — run snap_timestamps.mjs (gen auto-runs it)";
       try {
@@ -114,6 +115,7 @@ export const STEPS = [
       const e = ep();
       const censusP = R("build/storyboard/media_census.json");
       if (fs.existsSync(censusP)) {
+        const trust = stageTrustworthy("media-census"); if (!trust.ok) return trust.reason;
         let census; try { census = JSON.parse(fs.readFileSync(censusP, "utf8")); } catch { return "media_census.json unreadable"; }
         if (census.schemaVersion !== 3) return `media_census.json schemaVersion ${census.schemaVersion} unsupported (expected 3)`;
         if (e && census.episode?.toUpperCase() !== e.toUpperCase()) return `media_census.json is for episode "${census.episode}" but current episode is "${e}"`;
@@ -184,6 +186,7 @@ export const STEPS = [
     desc: "chapter HTML generated (guard-verified timings)",
     check: () => {
       const e = ep(); if (!e) return "no EPISODE_ID";
+      const trust = stageTrustworthy("composition-generation"); if (!trust.ok) return trust.reason;
       const p = R(`videos/${e}/chapters/manifest.json`);
       if (!fs.existsSync(p)) return `missing ${p} — run npm run gen`;
       // freshness (2026-07-13, EP021 stale-render post-mortem): existence alone proved
@@ -264,6 +267,7 @@ export const STEPS = [
     desc: "npm run audit PASS recorded for current chapter HTML",
     check: () => {
       const e = ep(); if (!e) return "no EPISODE_ID";
+      const trust = stageTrustworthy("structural-audit"); if (!trust.ok) return trust.reason;
       const p = R("build/audit_pass.json");
       if (!fs.existsSync(p)) return "no build/audit_pass.json — run npm run audit (it records a pass stamp)";
       try {
@@ -281,6 +285,8 @@ export const STEPS = [
     desc: "post-render pixel-level visual QA PASS recorded for current render.mp4 set (§2 step 10)",
     check: () => {
       const e = ep(); if (!e) return "no EPISODE_ID";
+      const trust = stageTrustworthy("rendered-visual-qa"); if (!trust.ok) return trust.reason;
+      const semanticTrust = stageTrustworthy("semantic-frame-qa"); if (!semanticTrust.ok) return semanticTrust.reason;
       const p = R("build/visual_qa_pass.json");
       let visualStamp;
       if (!fs.existsSync(p)) return "no build/visual_qa_pass.json — run npm run audit:visual -- videos/<ep>/chapters (mandatory before concat, §2 step 10)";
@@ -337,6 +343,7 @@ export const STEPS = [
 
 import { verifyGateIntegrity } from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
+import { stageTrustworthy } from "./tools/lib/stage_journal.mjs";
 
 export function verify(upTo) {
   verifyGateIntegrity("pipeline.contract verify");

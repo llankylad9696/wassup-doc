@@ -179,3 +179,26 @@ export function readStageJournal(root=process.cwd()) {
   const file=path.join(root,"build","stage_journal.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,"utf8")) : initial(root);
 }
+
+// stageTrustworthy (2026-08-02): renderStatus()'s STALE/INTERRUPTED label was, until now, only
+// ever displayed (STAGE_STATUS.md) or consulted by beginStage()'s own duplicate-run guard --
+// no verify_*/audit_* consumer of a stage's OUTPUT artifact ever asked the journal whether the
+// run that produced it actually finished cleanly. In practice pipeline.contract.mjs's own
+// hash/mtime/episode checks on each artifact independently caught every real incident so far,
+// but that is two unrelated mechanisms happening to both hold, not one connected system -- a
+// crash that leaves a byte-valid-but-wrong artifact (e.g. a producer killed mid-write that still
+// flushes a complete, parseable, current-episode JSON file just before dying) would satisfy every
+// existing check while its OWN journal record still reads STALE/INTERRUPTED. This closes that gap
+// by giving downstream checks a direct, named signal instead of relying on it as a side effect.
+export function stageTrustworthy(stage,{root=process.cwd()}={}) {
+  const journal=readStageJournal(root);
+  for (const active of Object.values(journal.active || {})) {
+    if (active.stage !== stage || active.status === "parked") continue;
+    const age=Date.now()-Date.parse(active.updatedAt || active.startedAt || 0);
+    if (age > 120000 || !isAlive(active.pid)) return {ok:false,reason:`stage "${stage}" has a STALE/INTERRUPTED active run ${active.runId} in build/stage_journal.json -- its output cannot be trusted until the idempotent stage is rerun (see build/STAGE_STATUS.md)`};
+  }
+  const events=(journal.history || []).filter(e=>e.stage===stage).sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
+  const last=events[events.length-1];
+  if (last && (last.event==="failed" || last.event==="interrupted")) return {ok:false,reason:`most recent recorded run of stage "${stage}" ended ${last.event} at ${last.updatedAt} (run ${last.runId}) with no newer completed run -- rerun the idempotent stage before trusting its output`};
+  return {ok:true,reason:null};
+}
