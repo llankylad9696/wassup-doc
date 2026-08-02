@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "modelFamily": "gpt-image-2",
+  "generationRoute": "pollinations-api",
+  "routeProvider": "pollinations",
+  "quality": "high",
+  "target": {
+    "aspectRatio": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "minimumLongEdge": 1600
+  },
+  "episode": "EP001",
+  "beatId": "item06_shot006_stock",
+  "intendedUse": "Documentary product-proof shot supporting narration about calcium propionate and sorbic acid preservatives in Thomas' English Muffins",
+  "sourceType": "ai-reconstruction",
+  "historicalConstraints": [
+    "Must show a plausible Thomas' Original English Muffins package or bread-category grocery content",
+    "Must not depict a different brand as the named subject",
+    "Truthful bread category context without impersonating other brands",
+    "Clear editable framing at 1920 by 1080"
+  ],
+  "sourceNotes": "Real-media sourcing exhausted: owned library (zero candidates), stock/open-media APIs searched and rejected below quality floor. Generated still is last-resort fallback per CLAUDE.md.",
+  "priorMissEvidence": [
+    {
+      "provider": "owned-library",
+      "outcome": "searched-zero-candidates",
+      "evidenceFile": "assets/history/_review/library_miss_item06_shot006_owned_miss.json"
+    },
+    {
+      "provider": "pixabay",
+      "outcome": "candidates-rejected",
+      "evidenceFile": "assets/history/_review/library_miss_item06_shot006_stock_search_miss.json"
+    }
+  ],
+  "prompt": "Branded Thomas' Original English Muffins package displayed authentically on a U.S. grocery store shelf or kitchen counter, with the ingredients panel visible enough to suggest inspection of preservative content. Historical setting: present day, 2026, U.S. grocery store bakery aisle or kitchen counter. Required factual constraints: Must show a plausible Thomas' Original English Muffins package or bread-category grocery content; Must not depict a different brand as the named subject; Truthful bread category context without impersonating other brands; Clear editable framing at 1920 by 1080. photoreal documentary reconstruction, candid observational photography, natural asymmetry and unposed body language. physically coherent faces, hands, object geometry, shadows, reflections, scale, wear, and material texture. plausible period camera lens and exposure, restrained depth of field, natural practical lighting, restrained color response. lived-in detail and historically plausible imperfection; no glamour retouching no glossy concept art, illustration, fantasy cinema grading, excessive haze, teal-orange look, plastic skin, perfect symmetry. no floating objects, duplicated people, malformed hands, garbled writing, fake insignia, generic prop clutter, or anachronisms. do not imitate a specific copyrighted photograph and do not render captions, labels, watermarks, or disclosure text Compose full-frame 16:9 at high quality for a 1920x1080 production master.",
+  "disclosure": {
+    "required": false,
+    "note": "Disclosure requirement lifted 2026-07-21 per explicit user decision -- see policyNote above."
+  },
+  "preparedAt": "2026-08-02T10:54:01.951Z",
+  "preparedBy": "claude",
+  "status": "ready-for-generation"
+}

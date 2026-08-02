@@ -1,0 +1,27 @@
+{
+  "episode": "EP001",
+  "beatId": "item07_shot005_stock",
+  "scene": "Branded Arnold Country White bread package displayed authentically in a U.S. grocery store shelf or bakery aisle",
+  "dateOrEra": "present day, 2026",
+  "location": "U.S. grocery store bakery aisle",
+  "factualConstraints": [
+    "Must show a plausible Arnold Country White bread/muffin package or bread-category grocery content",
+    "Must not depict a different brand as the named subject",
+    "Truthful bread category context without impersonating other brands",
+    "Clear editable framing at 1920 by 1080"
+  ],
+  "sourceNotes": "Real-media sourcing exhausted: owned library (zero candidates), open-media APIs (80 candidates, best scored 25/100), stock providers (25-54 candidates). All candidates rejected below 75/100 quality floor. Generated branded still is last-resort fallback per CLAUDE.md.",
+  "intendedUse": "Documentary product-proof shot for bread category evidence in retail grocery setting",
+  "priorMissEvidence": [
+    {
+      "provider": "owned-library",
+      "outcome": "searched-zero-candidates",
+      "evidenceFile": "assets/history/_review/library_miss_item07_shot005_owned_miss.json"
+    },
+    {
+      "provider": "dpla",
+      "outcome": "candidates-rejected",
+      "evidenceFile": "assets/history/_review/previews/item07_shot005_stock_dpla_1286112e6e7bf21471a9bdce9ca88e81.jpg"
+    }
+  ]
+}

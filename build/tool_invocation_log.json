@@ -5618,5 +5618,2255 @@
     "outputSummary": "",
     "prevHash": "2cd9a0dea2db741495d2cb6fcac4d21cab170e364be06cdbe8c6647209b59ccf",
     "entryHash": "5da72836ee47a7a2c32dbf58d505cd151758ab97916552679f7836a3ffe92f33"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Allow an asset to appear up to 3 times per episode (was: exactly once) -- generic b-roll reuse across similar beats is authentic competitor grammar per the reference-video forensics and user direction, not a defect; the original zero-reuse rule (P2g) correctly fixed byte-i",
+    "startedAt": "2026-07-31T11:06:04.216Z",
+    "finishedAt": "2026-07-31T11:06:11.093Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Allow an asset to appear up to 3 times per episode (was: exactly once) -- generic b-roll reuse across similar beats is authentic competitor grammar per the reference-video forensics and user direction, not a defect; the original zero-reuse rule (P2g) correctly fixed byte-identical duplicates slipping through under different candidate ids but went further than needed. New shared MAX_ASSET_REUSE=3 constant in lib/review.mjs enforced identically",
+    "prevHash": "5da72836ee47a7a2c32dbf58d505cd151758ab97916552679f7836a3ffe92f33",
+    "entryHash": "ba29a61f025d36fcbff4120ce50809a4c0ffe0978f3effbc1a46e0c288750eca"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Allow an asset to appear up to 3 times per episode (was: exactly once) -- generic b-roll reuse across similar beats is authentic competitor grammar per the reference-video forensics and user direction, not a defect; the original zero-reuse rule (P2g) correctly fixed byte-i",
+    "startedAt": "2026-07-31T11:06:04.216Z",
+    "finishedAt": "2026-07-31T11:06:11.112Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ba29a61f025d36fcbff4120ce50809a4c0ffe0978f3effbc1a46e0c288750eca",
+    "entryHash": "9b290794b03782bf71a4b95591c21a95f5c796f4e77850506d178ecfab5094c1"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Enforce minimum 4-beat spacing between reuses of the same asset (cap already allowed up to 3 reuses/episode; now also requires them spread out, not back-to-back) -- lib/review.mjs, author_stock_shortlist.mjs, verify_media_review.mjs",
+    "startedAt": "2026-07-31T11:24:24.122Z",
+    "finishedAt": "2026-07-31T11:24:32.302Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Enforce minimum 4-beat spacing between reuses of the same asset (cap already allowed up to 3 reuses/episode; now also requires them spread out, not back-to-back) -- lib/review.mjs, author_stock_shortlist.mjs, verify_media_review.mjs",
+    "prevHash": "9b290794b03782bf71a4b95591c21a95f5c796f4e77850506d178ecfab5094c1",
+    "entryHash": "9492bf89161259ffb1f589980f63644c6a0d9acc5d8d65f5290d38c04f9f391e"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Enforce minimum 4-beat spacing between reuses of the same asset (cap already allowed up to 3 reuses/episode; now also requires them spread out, not back-to-back) -- lib/review.mjs, author_stock_shortlist.mjs, verify_media_review.mjs",
+    "startedAt": "2026-07-31T11:24:24.122Z",
+    "finishedAt": "2026-07-31T11:24:32.313Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9492bf89161259ffb1f589980f63644c6a0d9acc5d8d65f5290d38c04f9f391e",
+    "entryHash": "37cd07f1a81880767a6660af8523f4479bef03b57622485be2c542ea51c30b6e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T11:25:17.433Z",
+    "finishedAt": "2026-07-31T11:25:27.658Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "37cd07f1a81880767a6660af8523f4479bef03b57622485be2c542ea51c30b6e",
+    "entryHash": "310d472dff73929d4f03946b9817e96ebb48502e82d4f0cb8c477c7afc84cbfd"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T11:26:39.967Z",
+    "finishedAt": "2026-07-31T11:57:20.353Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "310d472dff73929d4f03946b9817e96ebb48502e82d4f0cb8c477c7afc84cbfd",
+    "entryHash": "662229e08ee5548107d7dd42ae0fde2db3cdc2b0d03862370b159efd603960bd"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T12:12:06.678Z",
+    "finishedAt": "2026-07-31T12:12:24.404Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "662229e08ee5548107d7dd42ae0fde2db3cdc2b0d03862370b159efd603960bd",
+    "entryHash": "99b570a7f6b0af072a40cec744e30d74df902045e4483ac50c17310f0de9c180"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T12:12:51.205Z",
+    "finishedAt": "2026-07-31T12:16:25.715Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "99b570a7f6b0af072a40cec744e30d74df902045e4483ac50c17310f0de9c180",
+    "entryHash": "cc9c8d1bc928f9a6c38b6ae3ed407c40a716fd9101dc2a0735af383f02c2cf97"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:28:27.047Z",
+    "finishedAt": "2026-07-31T12:28:30.215Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "cc9c8d1bc928f9a6c38b6ae3ed407c40a716fd9101dc2a0735af383f02c2cf97",
+    "entryHash": "29e8d20009ed2c18be277bdfc66cddcf0d75a7962f067560c61d9b9f6bb9e431"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:29:33.727Z",
+    "finishedAt": "2026-07-31T12:29:34.035Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "29e8d20009ed2c18be277bdfc66cddcf0d75a7962f067560c61d9b9f6bb9e431",
+    "entryHash": "cc598cead2d2a2e65c73d33575805a2866f75a32333f8bf18f80f5a2e4c69b86"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:29:43.689Z",
+    "finishedAt": "2026-07-31T12:29:44.010Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "cc598cead2d2a2e65c73d33575805a2866f75a32333f8bf18f80f5a2e4c69b86",
+    "entryHash": "c101fcf9121932eea89fa0696007b8e7b677df06302e25321182082e237b0545"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:29:55.083Z",
+    "finishedAt": "2026-07-31T12:29:55.375Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c101fcf9121932eea89fa0696007b8e7b677df06302e25321182082e237b0545",
+    "entryHash": "79a2f814477ecdc88602a1aa3b25afa8f8ef5bc2005a9d738bf950c348c29d79"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:30:43.197Z",
+    "finishedAt": "2026-07-31T12:30:43.686Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "79a2f814477ecdc88602a1aa3b25afa8f8ef5bc2005a9d738bf950c348c29d79",
+    "entryHash": "cd43619012071b7b54178790c73162e39d1319a2dabcf37472a8ae813fe975d3"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:30:55.217Z",
+    "finishedAt": "2026-07-31T12:30:55.564Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "cd43619012071b7b54178790c73162e39d1319a2dabcf37472a8ae813fe975d3",
+    "entryHash": "3daa9ac13a5f4721919b7174513cc2ebe910b100c9e20bf0621300b659442405"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:11.290Z",
+    "finishedAt": "2026-07-31T12:31:11.661Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3daa9ac13a5f4721919b7174513cc2ebe910b100c9e20bf0621300b659442405",
+    "entryHash": "d007da605ad1c9df50202b2bdc09314824c5cf0b94ffd90fbe279fd6de4b1b1d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:13.501Z",
+    "finishedAt": "2026-07-31T12:31:13.886Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d007da605ad1c9df50202b2bdc09314824c5cf0b94ffd90fbe279fd6de4b1b1d",
+    "entryHash": "63b7795507083711f57740c7a712c8602524b5cfa1a8a7d1f7d165dffecb000a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:15.542Z",
+    "finishedAt": "2026-07-31T12:31:15.852Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "63b7795507083711f57740c7a712c8602524b5cfa1a8a7d1f7d165dffecb000a",
+    "entryHash": "716152e54e9c5d7da922b508011161779f741fbaf5ea22ca99b383a43543e450"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:17.302Z",
+    "finishedAt": "2026-07-31T12:31:17.644Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "716152e54e9c5d7da922b508011161779f741fbaf5ea22ca99b383a43543e450",
+    "entryHash": "1ee8e1af023ebf5e753514590c536c3627344960124aab72cb7efc62983dabe7"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:19.149Z",
+    "finishedAt": "2026-07-31T12:31:19.512Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "1ee8e1af023ebf5e753514590c536c3627344960124aab72cb7efc62983dabe7",
+    "entryHash": "e8fa3423a765264ff0a922941ab54c93e84e2b546a7ffc73c13d1046217ad8b9"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:21.102Z",
+    "finishedAt": "2026-07-31T12:31:21.462Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e8fa3423a765264ff0a922941ab54c93e84e2b546a7ffc73c13d1046217ad8b9",
+    "entryHash": "184eb1e677b92260e6b437a3e58152e4e8060a026562f8bcfa9528680af3e7f1"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:22.857Z",
+    "finishedAt": "2026-07-31T12:31:23.496Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "184eb1e677b92260e6b437a3e58152e4e8060a026562f8bcfa9528680af3e7f1",
+    "entryHash": "48ab8327afd5c0a3638315667237806569934901c16f393cd7cd5a241e3d9979"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:25.266Z",
+    "finishedAt": "2026-07-31T12:31:25.639Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "48ab8327afd5c0a3638315667237806569934901c16f393cd7cd5a241e3d9979",
+    "entryHash": "40ed396ae8af8c9ebd27e0ccef98474ab8d7f991218bce8d75f74ff1ac61f502"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:27.488Z",
+    "finishedAt": "2026-07-31T12:31:27.852Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "40ed396ae8af8c9ebd27e0ccef98474ab8d7f991218bce8d75f74ff1ac61f502",
+    "entryHash": "4c9db89e9011048e2c88d1907f28d04f9dd04571f2520d01b566e9809e987bbf"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:29.672Z",
+    "finishedAt": "2026-07-31T12:31:30.055Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4c9db89e9011048e2c88d1907f28d04f9dd04571f2520d01b566e9809e987bbf",
+    "entryHash": "85301537f27db04fa2d4293098f0f9e86d80d7c58b400b97639a2fb605978d75"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:31.688Z",
+    "finishedAt": "2026-07-31T12:31:32.083Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "85301537f27db04fa2d4293098f0f9e86d80d7c58b400b97639a2fb605978d75",
+    "entryHash": "0bd4ec66b69493177a9707edd51b408ddd84ecaee87ed2c2bd443529c5d92d59"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:33.784Z",
+    "finishedAt": "2026-07-31T12:31:34.207Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0bd4ec66b69493177a9707edd51b408ddd84ecaee87ed2c2bd443529c5d92d59",
+    "entryHash": "24b978ea0973a50e1aaded719730a313d7d6d23c29334922dfb68f92b53f05fb"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:36.106Z",
+    "finishedAt": "2026-07-31T12:31:36.430Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "24b978ea0973a50e1aaded719730a313d7d6d23c29334922dfb68f92b53f05fb",
+    "entryHash": "9351a2fa54de8faca709ac7617add1f51729dea205f55c892c1fe9ed31decda8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:31:42.708Z",
+    "finishedAt": "2026-07-31T12:31:43.025Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9351a2fa54de8faca709ac7617add1f51729dea205f55c892c1fe9ed31decda8",
+    "entryHash": "04ee17bb5932f318060e3ac295d7bd6ed75a4d6b6cbbf3478d60cbd2f6c78927"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:32:26.689Z",
+    "finishedAt": "2026-07-31T12:32:27.053Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "04ee17bb5932f318060e3ac295d7bd6ed75a4d6b6cbbf3478d60cbd2f6c78927",
+    "entryHash": "f1fe34e2e699768340d0952843aa54cad23e9f18a6b9bf0ea62b86c4eaf194f2"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:11.418Z",
+    "finishedAt": "2026-07-31T12:33:11.765Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f1fe34e2e699768340d0952843aa54cad23e9f18a6b9bf0ea62b86c4eaf194f2",
+    "entryHash": "ac84d5fb4e98b7e30e8f0cf638d8e2488afcc33ecc8fa72eaa548467511d3abf"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:13.200Z",
+    "finishedAt": "2026-07-31T12:33:13.521Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ac84d5fb4e98b7e30e8f0cf638d8e2488afcc33ecc8fa72eaa548467511d3abf",
+    "entryHash": "94f48c40a2abdec4104cd2fcff8154281f4382e43db12ed9e21f5b4b7a094483"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:15.031Z",
+    "finishedAt": "2026-07-31T12:33:15.339Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "94f48c40a2abdec4104cd2fcff8154281f4382e43db12ed9e21f5b4b7a094483",
+    "entryHash": "fd284e07bb1155497cbf25eedf8e44492026664c7b2ed74a7d8120cebf3a340f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:16.928Z",
+    "finishedAt": "2026-07-31T12:33:17.281Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fd284e07bb1155497cbf25eedf8e44492026664c7b2ed74a7d8120cebf3a340f",
+    "entryHash": "bdd2e353e64cb8d50f7a487f37d22e825ebe09a310e4fcdc4e26fbd71721a747"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:56.400Z",
+    "finishedAt": "2026-07-31T12:33:56.784Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "bdd2e353e64cb8d50f7a487f37d22e825ebe09a310e4fcdc4e26fbd71721a747",
+    "entryHash": "aaf12fef5071f10e8ce5ef91e374c9c264667e39a586accc87f91e4d8da498d8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:33:58.746Z",
+    "finishedAt": "2026-07-31T12:33:59.065Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "aaf12fef5071f10e8ce5ef91e374c9c264667e39a586accc87f91e4d8da498d8",
+    "entryHash": "c9ec756c89ef4a1809353c0584b85cd6ffc583a5c6cbe70d66ef268a0e31507c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:00.635Z",
+    "finishedAt": "2026-07-31T12:34:00.932Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c9ec756c89ef4a1809353c0584b85cd6ffc583a5c6cbe70d66ef268a0e31507c",
+    "entryHash": "253ceaeb93875b8c687338e5b09b7100250781d762b03b0db692c36bd9eb68ac"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:02.302Z",
+    "finishedAt": "2026-07-31T12:34:02.592Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "253ceaeb93875b8c687338e5b09b7100250781d762b03b0db692c36bd9eb68ac",
+    "entryHash": "83716a70574253e456297a2537436a2e08b3a51f70989f5511e5f4f473a2127d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:03.987Z",
+    "finishedAt": "2026-07-31T12:34:04.275Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "83716a70574253e456297a2537436a2e08b3a51f70989f5511e5f4f473a2127d",
+    "entryHash": "aa965a9a401929f77279ce92bc24bfa993c59ec51ac0b4a95276157cd7292b12"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:19.220Z",
+    "finishedAt": "2026-07-31T12:34:19.502Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "aa965a9a401929f77279ce92bc24bfa993c59ec51ac0b4a95276157cd7292b12",
+    "entryHash": "548e997d9a8e34802c0871197d877d681b519d60fb8359e7293c1b3c3167fdb7"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:20.717Z",
+    "finishedAt": "2026-07-31T12:34:20.997Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "548e997d9a8e34802c0871197d877d681b519d60fb8359e7293c1b3c3167fdb7",
+    "entryHash": "01b8dfb3d136468b13fdfaf5a627804354949f4054bcee09cadba72ed7abb770"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:22.180Z",
+    "finishedAt": "2026-07-31T12:34:22.470Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "01b8dfb3d136468b13fdfaf5a627804354949f4054bcee09cadba72ed7abb770",
+    "entryHash": "88c8b045e555b06cbee143e21472a8cba14dd202e067a42e75303f1c9639dea6"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:23.656Z",
+    "finishedAt": "2026-07-31T12:34:23.937Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "88c8b045e555b06cbee143e21472a8cba14dd202e067a42e75303f1c9639dea6",
+    "entryHash": "743cb8f741342a9728a9664298b85d801a27ce4e9d9beeb1831158f0835a9205"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:25.128Z",
+    "finishedAt": "2026-07-31T12:34:25.439Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "743cb8f741342a9728a9664298b85d801a27ce4e9d9beeb1831158f0835a9205",
+    "entryHash": "506411cc6dfc799e5b609374ff5d58c0d83c8b9ce925b372536aeb13eb6dadcd"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:26.627Z",
+    "finishedAt": "2026-07-31T12:34:26.934Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "506411cc6dfc799e5b609374ff5d58c0d83c8b9ce925b372536aeb13eb6dadcd",
+    "entryHash": "baf8e0124fe63e506ee79d93d30645e47eb2273d79f1ef933d55528fbd4cfe14"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:28.132Z",
+    "finishedAt": "2026-07-31T12:34:28.432Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "baf8e0124fe63e506ee79d93d30645e47eb2273d79f1ef933d55528fbd4cfe14",
+    "entryHash": "4be9666333a3b3180eb9488f121232dfd8ca5ba5acd3f62b2114c37f05eaf624"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:29.640Z",
+    "finishedAt": "2026-07-31T12:34:29.926Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4be9666333a3b3180eb9488f121232dfd8ca5ba5acd3f62b2114c37f05eaf624",
+    "entryHash": "fe697b94049f71a3f569d36deb4e2555d0d8656556436f7f045c67e9ca71a4ba"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:31.140Z",
+    "finishedAt": "2026-07-31T12:34:31.420Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fe697b94049f71a3f569d36deb4e2555d0d8656556436f7f045c67e9ca71a4ba",
+    "entryHash": "85cca4a5608c2ca16025eb0500927c3e75426366f4c457fb4aed71917d91b61d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:32.580Z",
+    "finishedAt": "2026-07-31T12:34:32.853Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "85cca4a5608c2ca16025eb0500927c3e75426366f4c457fb4aed71917d91b61d",
+    "entryHash": "76cc098655ba9c65323c0344ba73c28f2aeb2f473885f032341b66bb6ec54827"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:34.008Z",
+    "finishedAt": "2026-07-31T12:34:34.286Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "76cc098655ba9c65323c0344ba73c28f2aeb2f473885f032341b66bb6ec54827",
+    "entryHash": "e7e621f435328be7833b3b981d9f28a58421c92404484867a60d5428d2a83440"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:35.489Z",
+    "finishedAt": "2026-07-31T12:34:35.772Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e7e621f435328be7833b3b981d9f28a58421c92404484867a60d5428d2a83440",
+    "entryHash": "789d3e69763db7572121bd73652245b8c646dcae455a43baf4b4cee375da3787"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:48.251Z",
+    "finishedAt": "2026-07-31T12:34:48.585Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "789d3e69763db7572121bd73652245b8c646dcae455a43baf4b4cee375da3787",
+    "entryHash": "af6b5724411825217e03bae06a61f26d709a4bb5af313cac593c58ae59e0f017"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:34:53.183Z",
+    "finishedAt": "2026-07-31T12:34:53.482Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "af6b5724411825217e03bae06a61f26d709a4bb5af313cac593c58ae59e0f017",
+    "entryHash": "0ae46f90dab3a7c80222f03ec3765e405fd27c5cc624838177adbe2c0885cb84"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:35:38.889Z",
+    "finishedAt": "2026-07-31T12:35:39.200Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0ae46f90dab3a7c80222f03ec3765e405fd27c5cc624838177adbe2c0885cb84",
+    "entryHash": "583eb088cb7f84e0f519cab423db944d2ed42b46678defc0c3e104791a7e5d69"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:36:23.299Z",
+    "finishedAt": "2026-07-31T12:36:23.602Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "583eb088cb7f84e0f519cab423db944d2ed42b46678defc0c3e104791a7e5d69",
+    "entryHash": "d05188a57194f812982201f93c1fb8e0555cbb4cf851a37583f662e26b26820c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:37:08.725Z",
+    "finishedAt": "2026-07-31T12:37:09.057Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d05188a57194f812982201f93c1fb8e0555cbb4cf851a37583f662e26b26820c",
+    "entryHash": "9236fb58eec6f4c1af1bad387f3d3dcf823bcfb6c94099436bba98ed11f6731d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:37:53.870Z",
+    "finishedAt": "2026-07-31T12:37:54.221Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9236fb58eec6f4c1af1bad387f3d3dcf823bcfb6c94099436bba98ed11f6731d",
+    "entryHash": "0cdb125a1b9d0eb9a097b897e318cbc95817fb16f096c903958de29aace154d9"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:38:39.461Z",
+    "finishedAt": "2026-07-31T12:38:39.844Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0cdb125a1b9d0eb9a097b897e318cbc95817fb16f096c903958de29aace154d9",
+    "entryHash": "8810857666451eba3f7c707e49a292813e1d5baf3b26197de5fcf2ecb0740099"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:39:23.345Z",
+    "finishedAt": "2026-07-31T12:39:23.685Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "8810857666451eba3f7c707e49a292813e1d5baf3b26197de5fcf2ecb0740099",
+    "entryHash": "0bbee9cf1c1cb6363f5bdee62c7167d0747be3ff491ff693a19b7fb27bd1fac0"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:40:09.338Z",
+    "finishedAt": "2026-07-31T12:40:09.649Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0bbee9cf1c1cb6363f5bdee62c7167d0747be3ff491ff693a19b7fb27bd1fac0",
+    "entryHash": "e4d57e714d09055cd6c1561a1f25bb9e37e72c6d19f6d60233647380332e3e69"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:40:52.874Z",
+    "finishedAt": "2026-07-31T12:40:53.191Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e4d57e714d09055cd6c1561a1f25bb9e37e72c6d19f6d60233647380332e3e69",
+    "entryHash": "bc0b4665b4e8817bce3bd6bf658dabfe4de448a8321801313fefd4af9ec7bcab"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:41:37.621Z",
+    "finishedAt": "2026-07-31T12:41:37.946Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "bc0b4665b4e8817bce3bd6bf658dabfe4de448a8321801313fefd4af9ec7bcab",
+    "entryHash": "6a57ae7ede753e492e4b7b4ee0e24be69ff9d4c82a95b478bd58d46bef569cfc"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:42:23.325Z",
+    "finishedAt": "2026-07-31T12:42:23.638Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6a57ae7ede753e492e4b7b4ee0e24be69ff9d4c82a95b478bd58d46bef569cfc",
+    "entryHash": "ea94977d87fc0dd5662e13d14d76d85901454b8a18f08028303f75d16a4d28b8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:42.846Z",
+    "finishedAt": "2026-07-31T12:44:43.197Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ea94977d87fc0dd5662e13d14d76d85901454b8a18f08028303f75d16a4d28b8",
+    "entryHash": "e4e6576853a87f59017772ef7f109b9a43360ef2a52f8a4ea8d4be39695aae08"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:44.699Z",
+    "finishedAt": "2026-07-31T12:44:45.042Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e4e6576853a87f59017772ef7f109b9a43360ef2a52f8a4ea8d4be39695aae08",
+    "entryHash": "192c93c358137dda978e192e5a99572ebf0b1a67e0f7bc8e0b454010187357d1"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:46.512Z",
+    "finishedAt": "2026-07-31T12:44:46.859Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "192c93c358137dda978e192e5a99572ebf0b1a67e0f7bc8e0b454010187357d1",
+    "entryHash": "ee344d78683421fca01aee5aa610c392a6529900d3cfee57038412543c6858c5"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:48.232Z",
+    "finishedAt": "2026-07-31T12:44:48.568Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ee344d78683421fca01aee5aa610c392a6529900d3cfee57038412543c6858c5",
+    "entryHash": "083675eb6a3194906c72f482401b0af94889ff2e49980142bdbf4e91d9a4159f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:50.021Z",
+    "finishedAt": "2026-07-31T12:44:50.322Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "083675eb6a3194906c72f482401b0af94889ff2e49980142bdbf4e91d9a4159f",
+    "entryHash": "d1853e8b1e8a88ed82163f2a00d6a64799c14dbd3ade885d4c5d4002f00d02b1"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:51.726Z",
+    "finishedAt": "2026-07-31T12:44:52.036Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d1853e8b1e8a88ed82163f2a00d6a64799c14dbd3ade885d4c5d4002f00d02b1",
+    "entryHash": "5677ad1c74813ab4d805ad32ff6293fcdd74689ed42b8b4debf0fd71323a333e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:53.417Z",
+    "finishedAt": "2026-07-31T12:44:53.724Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5677ad1c74813ab4d805ad32ff6293fcdd74689ed42b8b4debf0fd71323a333e",
+    "entryHash": "13afc3745ef0d28c122c518b1bd084d249d561fc6b1a836cf01771089c8e411e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:55.152Z",
+    "finishedAt": "2026-07-31T12:44:55.459Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "13afc3745ef0d28c122c518b1bd084d249d561fc6b1a836cf01771089c8e411e",
+    "entryHash": "a3d15acbb28c8a3edb32d846775ca5397da038285962473e850a7dd84c8a59a5"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:56.806Z",
+    "finishedAt": "2026-07-31T12:44:57.140Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a3d15acbb28c8a3edb32d846775ca5397da038285962473e850a7dd84c8a59a5",
+    "entryHash": "d5d2ba5f57abe813557570587ea9fef94f6b02338b3163495c98efdb693bec3e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:44:58.531Z",
+    "finishedAt": "2026-07-31T12:44:58.824Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d5d2ba5f57abe813557570587ea9fef94f6b02338b3163495c98efdb693bec3e",
+    "entryHash": "ee21ccf23ba9353597bd46a7d4311d471583f1efdd53168b9bcab5e49e70913b"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:45:00.224Z",
+    "finishedAt": "2026-07-31T12:45:00.515Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ee21ccf23ba9353597bd46a7d4311d471583f1efdd53168b9bcab5e49e70913b",
+    "entryHash": "3908fbb273e1fd275b02e11dcb44bd6fd39b0ab2595ddcccdcc95f81ba74a415"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:45:01.907Z",
+    "finishedAt": "2026-07-31T12:45:02.207Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3908fbb273e1fd275b02e11dcb44bd6fd39b0ab2595ddcccdcc95f81ba74a415",
+    "entryHash": "153cd77f849a6ee516c7e1efb6b3fca801dcecb83015c3abdbc8602b1cc1dea4"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:45:10.250Z",
+    "finishedAt": "2026-07-31T12:45:10.542Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "153cd77f849a6ee516c7e1efb6b3fca801dcecb83015c3abdbc8602b1cc1dea4",
+    "entryHash": "d0cf5b817fb2c03837ddb778ff0cd90e664f98f7b0546d46e12b4daacf3616f6"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:45:22.061Z",
+    "finishedAt": "2026-07-31T12:45:22.378Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d0cf5b817fb2c03837ddb778ff0cd90e664f98f7b0546d46e12b4daacf3616f6",
+    "entryHash": "01386ac580bfe33765fc68ac003a13065d320013aedec1f3cc6f6dd1c54b1c93"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:11.066Z",
+    "finishedAt": "2026-07-31T12:46:11.371Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "01386ac580bfe33765fc68ac003a13065d320013aedec1f3cc6f6dd1c54b1c93",
+    "entryHash": "2c5a472aed798b62e468224d7d5eed16861d1c7dc4b1571086525cab4eaaf38f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:13.005Z",
+    "finishedAt": "2026-07-31T12:46:13.305Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2c5a472aed798b62e468224d7d5eed16861d1c7dc4b1571086525cab4eaaf38f",
+    "entryHash": "66d0f826718c0a04a708e6a64d497b4bffb7b4994dd015923877864dcb972141"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:14.774Z",
+    "finishedAt": "2026-07-31T12:46:15.086Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "66d0f826718c0a04a708e6a64d497b4bffb7b4994dd015923877864dcb972141",
+    "entryHash": "32d8b154cacc3862f1cc7bd5259f10c27f9073d09df5b20c76e38a62ba206410"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:16.568Z",
+    "finishedAt": "2026-07-31T12:46:16.874Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "32d8b154cacc3862f1cc7bd5259f10c27f9073d09df5b20c76e38a62ba206410",
+    "entryHash": "899400afcdf8089c496a3a92affc8492911092fbb92cdaef85aa2fd2b2f312ca"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:18.230Z",
+    "finishedAt": "2026-07-31T12:46:18.541Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "899400afcdf8089c496a3a92affc8492911092fbb92cdaef85aa2fd2b2f312ca",
+    "entryHash": "6d2a6d4b23b3e30026bcacfd5bce7f95834b84030a7b7e99b7383450f86d2696"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:20.005Z",
+    "finishedAt": "2026-07-31T12:46:20.327Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6d2a6d4b23b3e30026bcacfd5bce7f95834b84030a7b7e99b7383450f86d2696",
+    "entryHash": "164bcf2e1c2a2abf6f3913e994a582265d91d848aca2f5d09713a61a30e24237"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:21.712Z",
+    "finishedAt": "2026-07-31T12:46:22.011Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "164bcf2e1c2a2abf6f3913e994a582265d91d848aca2f5d09713a61a30e24237",
+    "entryHash": "a35d803179d8630fc31a3687d703a9fb3e7a70b4b76de4aea8483dad3737fe64"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:23.433Z",
+    "finishedAt": "2026-07-31T12:46:23.776Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a35d803179d8630fc31a3687d703a9fb3e7a70b4b76de4aea8483dad3737fe64",
+    "entryHash": "39f6c52346835fb343b540ee4317abebbc06f802fd2681b468c1fb926aa1c4c5"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:25.171Z",
+    "finishedAt": "2026-07-31T12:46:25.475Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "39f6c52346835fb343b540ee4317abebbc06f802fd2681b468c1fb926aa1c4c5",
+    "entryHash": "4396367db90287489c21bb2f81d9a7d217fc8aaa70b25e463ffc3b1d4479ad8a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:26.902Z",
+    "finishedAt": "2026-07-31T12:46:27.218Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4396367db90287489c21bb2f81d9a7d217fc8aaa70b25e463ffc3b1d4479ad8a",
+    "entryHash": "6a8809690d7b215475c74824f6a836913816c8bd72ef530f60ec872b2a7baf96"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:28.616Z",
+    "finishedAt": "2026-07-31T12:46:28.923Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6a8809690d7b215475c74824f6a836913816c8bd72ef530f60ec872b2a7baf96",
+    "entryHash": "f521b822e3316d17d112e732db56bab3060eb460083aedaf3b83284f05144d9a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T12:46:30.310Z",
+    "finishedAt": "2026-07-31T12:46:30.614Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f521b822e3316d17d112e732db56bab3060eb460083aedaf3b83284f05144d9a",
+    "entryHash": "c0fa9d43c3f456069e05f5f7c65703fabcb9ab03515191fb2a51798e24316e17"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/generate_image_pollinations.mjs",
+    "startedAt": "2026-07-31T13:00:37.219Z",
+    "finishedAt": "2026-07-31T13:00:37.219Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for preflight_documentary.mjs: build/tools/generate_image_pollinations.mjs",
+    "prevHash": "c0fa9d43c3f456069e05f5f7c65703fabcb9ab03515191fb2a51798e24316e17",
+    "entryHash": "a2d769aa71d83c515fa565b2b54a9b85c72a8165d59430c665b485cc03b52f8c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:00:37.533Z",
+    "finishedAt": "2026-07-31T13:00:40.784Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a2d769aa71d83c515fa565b2b54a9b85c72a8165d59430c665b485cc03b52f8c",
+    "entryHash": "686d771c6f4e473c5aeac98d82b5c64f1e534884d46842a8bc25f7ec3ce32f04"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:02:08.618Z",
+    "finishedAt": "2026-07-31T13:02:08.957Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "686d771c6f4e473c5aeac98d82b5c64f1e534884d46842a8bc25f7ec3ce32f04",
+    "entryHash": "d5ea939371638aee6be37431f377e1166b87a98f0836a180a0a1de74daf6602d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:02:57.332Z",
+    "finishedAt": "2026-07-31T13:02:57.643Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d5ea939371638aee6be37431f377e1166b87a98f0836a180a0a1de74daf6602d",
+    "entryHash": "eebd1f5f8d241779aa59beb971a85de46d50febbe524497a14a37602b11f5047"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:03:45.270Z",
+    "finishedAt": "2026-07-31T13:03:45.589Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "eebd1f5f8d241779aa59beb971a85de46d50febbe524497a14a37602b11f5047",
+    "entryHash": "3ea4a5d0e61cf4324d1d50bb9995132b87ed86ccda5a7de1863488711d95325a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:04:35.717Z",
+    "finishedAt": "2026-07-31T13:04:36.067Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3ea4a5d0e61cf4324d1d50bb9995132b87ed86ccda5a7de1863488711d95325a",
+    "entryHash": "9a2b023361fa997b6c5d7e67ba9d81528d6a8f61618a2fe0635bba39d47ceb4c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:05:22.792Z",
+    "finishedAt": "2026-07-31T13:05:23.122Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9a2b023361fa997b6c5d7e67ba9d81528d6a8f61618a2fe0635bba39d47ceb4c",
+    "entryHash": "91424421caa080ead89408125a0c49eae429aaf11ef97ad297fe8950d7e13b5f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:06:10.571Z",
+    "finishedAt": "2026-07-31T13:06:10.921Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "91424421caa080ead89408125a0c49eae429aaf11ef97ad297fe8950d7e13b5f",
+    "entryHash": "055c8b4d76d20eec777ae1cb1ed2c93a9642aa6afdd41d3558b350ced1926dba"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:06:58.052Z",
+    "finishedAt": "2026-07-31T13:06:58.409Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "055c8b4d76d20eec777ae1cb1ed2c93a9642aa6afdd41d3558b350ced1926dba",
+    "entryHash": "f69b965432d765cfcb608f8903648c5721aee7ef0364c578c07c0eebecc85abd"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:07:49.609Z",
+    "finishedAt": "2026-07-31T13:07:49.911Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f69b965432d765cfcb608f8903648c5721aee7ef0364c578c07c0eebecc85abd",
+    "entryHash": "5eecbc5550de334c20264850186aca19e8952566f234599f34fe864899ed7094"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:09:35.278Z",
+    "finishedAt": "2026-07-31T13:09:35.640Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5eecbc5550de334c20264850186aca19e8952566f234599f34fe864899ed7094",
+    "entryHash": "6bb4d1f2ed1efb444b1a9b0d69f863928cd3e22102424b641110c1f6c61b1d4d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:10:24.318Z",
+    "finishedAt": "2026-07-31T13:10:24.654Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6bb4d1f2ed1efb444b1a9b0d69f863928cd3e22102424b641110c1f6c61b1d4d",
+    "entryHash": "7b6e5001e5f248eb00b6428f0f5d5afe3fa9886f84d3c7277e3282845e2f488c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:11:12.920Z",
+    "finishedAt": "2026-07-31T13:11:13.295Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7b6e5001e5f248eb00b6428f0f5d5afe3fa9886f84d3c7277e3282845e2f488c",
+    "entryHash": "310aa219c0eb4b41659980846da9d9af7dbe1844e76b02b0d6e9629a9732dd3e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:35.903Z",
+    "finishedAt": "2026-07-31T13:12:36.269Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "310aa219c0eb4b41659980846da9d9af7dbe1844e76b02b0d6e9629a9732dd3e",
+    "entryHash": "a4379398224aaed9c5be916014af893c147a16c2d72a7d29056a9cdeb2626065"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:38.194Z",
+    "finishedAt": "2026-07-31T13:12:38.535Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a4379398224aaed9c5be916014af893c147a16c2d72a7d29056a9cdeb2626065",
+    "entryHash": "59a7d1c6855ca4f6c1bf7e148018b6fa47e503b91467611c07024700282a509f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:40.309Z",
+    "finishedAt": "2026-07-31T13:12:40.652Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "59a7d1c6855ca4f6c1bf7e148018b6fa47e503b91467611c07024700282a509f",
+    "entryHash": "1f12469527050f26a3707a675414479ffb6839f5debd32da61c2cd41d6ffe1bc"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:42.477Z",
+    "finishedAt": "2026-07-31T13:12:42.774Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "1f12469527050f26a3707a675414479ffb6839f5debd32da61c2cd41d6ffe1bc",
+    "entryHash": "b137c6d98aff49b1e4cacf8739ae177a6a18d46cfe245a7876c77951864683dc"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:44.553Z",
+    "finishedAt": "2026-07-31T13:12:44.914Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b137c6d98aff49b1e4cacf8739ae177a6a18d46cfe245a7876c77951864683dc",
+    "entryHash": "c101b0481af9d64076fd190f4c4798f5ae634e95fed471c2ebb86c12222765f8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:47.083Z",
+    "finishedAt": "2026-07-31T13:12:47.435Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c101b0481af9d64076fd190f4c4798f5ae634e95fed471c2ebb86c12222765f8",
+    "entryHash": "6dd3d1d3e94cc21c108fa7e62fe99814080977adb4eed3cafb849cbd74f2e090"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:49.974Z",
+    "finishedAt": "2026-07-31T13:12:50.336Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6dd3d1d3e94cc21c108fa7e62fe99814080977adb4eed3cafb849cbd74f2e090",
+    "entryHash": "924a5ed572f56029ac7920ea756b7b5b0a789627e0aa977d7e4a6971a42c4e29"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:52.289Z",
+    "finishedAt": "2026-07-31T13:12:52.639Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "924a5ed572f56029ac7920ea756b7b5b0a789627e0aa977d7e4a6971a42c4e29",
+    "entryHash": "46e80b4134885c18fbbb4c7d9710cace25ba4ebb8f769b6f56f9649536907d8a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:54.486Z",
+    "finishedAt": "2026-07-31T13:12:54.865Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "46e80b4134885c18fbbb4c7d9710cace25ba4ebb8f769b6f56f9649536907d8a",
+    "entryHash": "04a674d31e5e1535611123288c3785ae15295a51873855a1099993d94f3716d6"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:56.828Z",
+    "finishedAt": "2026-07-31T13:12:57.205Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "04a674d31e5e1535611123288c3785ae15295a51873855a1099993d94f3716d6",
+    "entryHash": "d7d8c235c06b1078ba73ef2c5f5b21824f1219d285bb595a6cabbd0208ecd327"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:12:59.126Z",
+    "finishedAt": "2026-07-31T13:12:59.505Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d7d8c235c06b1078ba73ef2c5f5b21824f1219d285bb595a6cabbd0208ecd327",
+    "entryHash": "75d6903bf0b515b298e425bf65e441e17199619a76c1cd3c7011c893078f3d77"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T13:13:01.350Z",
+    "finishedAt": "2026-07-31T13:13:01.726Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "75d6903bf0b515b298e425bf65e441e17199619a76c1cd3c7011c893078f3d77",
+    "entryHash": "21faf443c45051e7e3f56df15559d6a905fe3ea4a7ff63f956b130a22bf7e491"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T14:09:41.755Z",
+    "finishedAt": "2026-07-31T14:09:42.170Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Media plan changed after candidate generation (beyond a timing-only replan). Re-run --candidates before reviewing or applying selections.",
+    "prevHash": "21faf443c45051e7e3f56df15559d6a905fe3ea4a7ff63f956b130a22bf7e491",
+    "entryHash": "8fcd8b6864b23c71cff2c83c367b62e783f894796ab765b46042b14eb609a2e6"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T14:09:59.243Z",
+    "finishedAt": "2026-07-31T14:10:57.496Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "8fcd8b6864b23c71cff2c83c367b62e783f894796ab765b46042b14eb609a2e6",
+    "entryHash": "dde4db675dd7bfef1db45c8424bcb1251021305b99c9736f02c67a49fea35540"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T14:11:26.145Z",
+    "finishedAt": "2026-07-31T14:14:55.719Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dde4db675dd7bfef1db45c8424bcb1251021305b99c9736f02c67a49fea35540",
+    "entryHash": "cedf4c67663e6b26dd6ca209de6bf03ed20e455f9a0bd388cb1f907fa7bbf30a"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/fetch_history_media.mjs",
+    "startedAt": "2026-07-31T14:26:28.500Z",
+    "finishedAt": "2026-07-31T14:26:28.500Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/fetch_history_media.mjs",
+    "prevHash": "cedf4c67663e6b26dd6ca209de6bf03ed20e455f9a0bd388cb1f907fa7bbf30a",
+    "entryHash": "180451579b763c4981641a856b9cacbfcc5546e9e364172e465e02b48e2967ea"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T14:26:28.506Z",
+    "finishedAt": "2026-07-31T14:26:29.357Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "180451579b763c4981641a856b9cacbfcc5546e9e364172e465e02b48e2967ea",
+    "entryHash": "38d61f94816eaedd3bd6f73dee28fe6d36431db63a1e1c0b26e738eba28e3ec3"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T14:29:39.641Z",
+    "finishedAt": "2026-07-31T14:29:56.314Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "38d61f94816eaedd3bd6f73dee28fe6d36431db63a1e1c0b26e738eba28e3ec3",
+    "entryHash": "3c7b99ad915d571c7bb371aef96959b464b118124bb8948e65ba668c4bcd9a93"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/provider_clients.mjs",
+    "startedAt": "2026-07-31T14:34:06.251Z",
+    "finishedAt": "2026-07-31T14:34:06.251Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/lib/provider_clients.mjs",
+    "prevHash": "3c7b99ad915d571c7bb371aef96959b464b118124bb8948e65ba668c4bcd9a93",
+    "entryHash": "5ad37abd0a2ee3417ced882740ddd33536155c5b945050f9e38951a8e08a5b0a"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T14:34:06.254Z",
+    "finishedAt": "2026-07-31T14:34:15.026Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5ad37abd0a2ee3417ced882740ddd33536155c5b945050f9e38951a8e08a5b0a",
+    "entryHash": "977ef92d53bd74131ca93625a67d231cf1899d64b0e485d64d65a6e24107018f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T14:42:22.279Z",
+    "finishedAt": "2026-07-31T14:44:49.089Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "977ef92d53bd74131ca93625a67d231cf1899d64b0e485d64d65a6e24107018f",
+    "entryHash": "edece7c7f28929274bc6cdb002537b3e30d084410b4656b1b05901b7b5d9fbc5"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Raise SELECTED_SHORTLIST_MAX 5->7 in verify_media_review.mjs to match author_stock_shortlist.mjs's existing widened shortlist width (6/7), instead of shrinking sourcing width and re-breaking the attrition floor -- this cap was silently dormant until this episode's first re",
+    "startedAt": "2026-07-31T15:19:11.849Z",
+    "finishedAt": "2026-07-31T15:19:11.923Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/verify_media_review.mjs",
+    "prevHash": "edece7c7f28929274bc6cdb002537b3e30d084410b4656b1b05901b7b5d9fbc5",
+    "entryHash": "9b9dc244ed4227713eb25a091e34a51a4839f9fc23fc06603209a086f557120b"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Raise SELECTED_SHORTLIST_MAX 5->7 in verify_media_review.mjs to match author_stock_shortlist.mjs's existing widened shortlist width (6/7), instead of shrinking sourcing width and re-breaking the attrition floor -- this cap was silently dormant until this episode's first re",
+    "startedAt": "2026-07-31T15:30:26.544Z",
+    "finishedAt": "2026-07-31T15:30:33.259Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Raise SELECTED_SHORTLIST_MAX 5->7 in verify_media_review.mjs to match author_stock_shortlist.mjs's existing widened shortlist width (6/7), instead of shrinking sourcing width and re-breaking the attrition floor -- this cap was silently dormant until this episode's first real documented-miss items activated it",
+    "prevHash": "9b9dc244ed4227713eb25a091e34a51a4839f9fc23fc06603209a086f557120b",
+    "entryHash": "735d55f3886a2f8b7fb02a453140fac17dd39533b51f5c9ec5a46b4e2ba290b6"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Raise SELECTED_SHORTLIST_MAX 5->7 in verify_media_review.mjs to match author_stock_shortlist.mjs's existing widened shortlist width (6/7), instead of shrinking sourcing width and re-breaking the attrition floor -- this cap was silently dormant until this episode's first re",
+    "startedAt": "2026-07-31T15:30:26.544Z",
+    "finishedAt": "2026-07-31T15:30:33.282Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "735d55f3886a2f8b7fb02a453140fac17dd39533b51f5c9ec5a46b4e2ba290b6",
+    "entryHash": "8a0ce23abfdfe18a2f4538a19b6d81be9f9ba15abf9f72769ebb556bfe5b86ed"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Fix expectedAttempts()/attemptCoverageErrors() in sourcing_policy.mjs: matched on searchPasses queries only, but providerQueryJobs already special-cases youtube (youtubeQueries) and logo-dev (brandName) queries, and media-type-fallback dispatch retags queryPass with a stri",
+    "startedAt": "2026-07-31T15:44:25.567Z",
+    "finishedAt": "2026-07-31T15:44:25.639Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/lib/sourcing_policy.mjs",
+    "prevHash": "8a0ce23abfdfe18a2f4538a19b6d81be9f9ba15abf9f72769ebb556bfe5b86ed",
+    "entryHash": "8d4f852c75fc1d12fc60c75805be0b75a04353beba892903f37c7cf36df298e3"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Fix expectedAttempts()/attemptCoverageErrors() in sourcing_policy.mjs: matched on searchPasses queries only, but providerQueryJobs already special-cases youtube (youtubeQueries) and logo-dev (brandName) queries, and media-type-fallback dispatch retags queryPass with a stri",
+    "startedAt": "2026-07-31T15:59:50.599Z",
+    "finishedAt": "2026-07-31T15:59:57.327Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Fix expectedAttempts()/attemptCoverageErrors() in sourcing_policy.mjs: matched on searchPasses queries only, but providerQueryJobs already special-cases youtube (youtubeQueries) and logo-dev (brandName) queries, and media-type-fallback dispatch retags queryPass with a string suffix -- both made a documented-miss attestation permanently unwritable for any item touching those paths. Route expectedAttempts through the same providerQueryJobs disp",
+    "prevHash": "8d4f852c75fc1d12fc60c75805be0b75a04353beba892903f37c7cf36df298e3",
+    "entryHash": "ab7677ec25bcd779d45174b1466b9b700acd85bdc3538cb2a45c4371fb1117c5"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Fix expectedAttempts()/attemptCoverageErrors() in sourcing_policy.mjs: matched on searchPasses queries only, but providerQueryJobs already special-cases youtube (youtubeQueries) and logo-dev (brandName) queries, and media-type-fallback dispatch retags queryPass with a stri",
+    "startedAt": "2026-07-31T15:59:50.599Z",
+    "finishedAt": "2026-07-31T15:59:57.348Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ab7677ec25bcd779d45174b1466b9b700acd85bdc3538cb2a45c4371fb1117c5",
+    "entryHash": "13135e9dfd0dccd44f50df51f5354db0e2f85a44f125eab54d8843b2b08c6a03"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T16:00:02.219Z",
+    "finishedAt": "2026-07-31T16:00:02.844Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "13135e9dfd0dccd44f50df51f5354db0e2f85a44f125eab54d8843b2b08c6a03",
+    "entryHash": "360e7c59f7a7442d9138404fbb36e7c596a18a6af18a21b2eb445a97b173b4dc"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T16:00:24.219Z",
+    "finishedAt": "2026-07-31T16:04:13.697Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "360e7c59f7a7442d9138404fbb36e7c596a18a6af18a21b2eb445a97b173b4dc",
+    "entryHash": "39b26debd3c229e257e4508c6a2a558cd48b55331715c164c4dd73bb428f685b"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T16:21:39.601Z",
+    "finishedAt": "2026-07-31T16:21:39.601Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "39b26debd3c229e257e4508c6a2a558cd48b55331715c164c4dd73bb428f685b",
+    "entryHash": "564e1e294298ef66dcd431f3262816bdfca461571d5bf1be6f875aff651bd719"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Bump media_review_ledger.mjs RUBRIC_VERSION 2->3: the mustShowEvidence/mustAvoidEvidence verbatim-text fix in llm_review_media.mjs changes cached selection SHAPE (not scoring), but the ledger's intentSignature only tracks requirement content, not producer-code version, so ",
+    "startedAt": "2026-07-31T16:36:46.943Z",
+    "finishedAt": "2026-07-31T16:36:52.787Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Bump media_review_ledger.mjs RUBRIC_VERSION 2->3: the mustShowEvidence/mustAvoidEvidence verbatim-text fix in llm_review_media.mjs changes cached selection SHAPE (not scoring), but the ledger's intentSignature only tracks requirement content, not producer-code version, so already-cached verdicts kept replaying pre-fix model-paraphrased requirement text (confirmed live: item03_shot001_stock's winner still showed 'Oroweat White Wheat' after the",
+    "prevHash": "564e1e294298ef66dcd431f3262816bdfca461571d5bf1be6f875aff651bd719",
+    "entryHash": "a4c06ec1e07b21f763e39387675ec7907146496aa331649d8aff913f3aef88aa"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Bump media_review_ledger.mjs RUBRIC_VERSION 2->3: the mustShowEvidence/mustAvoidEvidence verbatim-text fix in llm_review_media.mjs changes cached selection SHAPE (not scoring), but the ledger's intentSignature only tracks requirement content, not producer-code version, so ",
+    "startedAt": "2026-07-31T16:36:46.943Z",
+    "finishedAt": "2026-07-31T16:36:52.810Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a4c06ec1e07b21f763e39387675ec7907146496aa331649d8aff913f3aef88aa",
+    "entryHash": "6600f2ab5549400c8011f27b0b010dcfff4d801fac42a9a8ce3e30a7c7028e9c"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T17:23:23.019Z",
+    "finishedAt": "2026-07-31T17:23:23.032Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "6600f2ab5549400c8011f27b0b010dcfff4d801fac42a9a8ce3e30a7c7028e9c",
+    "entryHash": "289c3014af9664801943adeffbaa8d378c95cdda1254e87a8d67d8bfb327a5d2"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T17:23:48.326Z",
+    "finishedAt": "2026-07-31T17:23:48.342Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "289c3014af9664801943adeffbaa8d378c95cdda1254e87a8d67d8bfb327a5d2",
+    "entryHash": "abb69bfc364e29fa21abd9584215ea7534e1cc3365648c41882264b3cd30a1c5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T17:39:20.577Z",
+    "finishedAt": "2026-07-31T17:39:20.595Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "abb69bfc364e29fa21abd9584215ea7534e1cc3365648c41882264b3cd30a1c5",
+    "entryHash": "c90e289d5d090093a070c5f8e47d513237beb76b363d253d78b6c20ceab29101"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Add build/tools/resolve_review_gaps.mjs (new AUTO-tier tool) + npm script media:review:resolve-gaps: when llm_review_media.mjs's --all pass leaves only a handful (<=5) of genuine no-candidate-clears-tolerant-floor gaps, auto-convert those specific beats to documented-miss ",
+    "startedAt": "2026-07-31T18:32:50.228Z",
+    "finishedAt": "2026-07-31T18:32:56.347Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Add build/tools/resolve_review_gaps.mjs (new AUTO-tier tool) + npm script media:review:resolve-gaps: when llm_review_media.mjs's --all pass leaves only a handful (<=5) of genuine no-candidate-clears-tolerant-floor gaps, auto-convert those specific beats to documented-miss + generated-image fallback using evidence already in candidates.json -- no new provider search, no new LLM calls, avoiding the quota waste of a full re-search cycle for a co",
+    "prevHash": "c90e289d5d090093a070c5f8e47d513237beb76b363d253d78b6c20ceab29101",
+    "entryHash": "5058c1a96190b00415f16cee26f6eb9daf5b3f8a6dfe9a4ab678a49456ae41e5"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Add build/tools/resolve_review_gaps.mjs (new AUTO-tier tool) + npm script media:review:resolve-gaps: when llm_review_media.mjs's --all pass leaves only a handful (<=5) of genuine no-candidate-clears-tolerant-floor gaps, auto-convert those specific beats to documented-miss ",
+    "startedAt": "2026-07-31T18:32:50.228Z",
+    "finishedAt": "2026-07-31T18:32:56.368Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "5058c1a96190b00415f16cee26f6eb9daf5b3f8a6dfe9a4ab678a49456ae41e5",
+    "entryHash": "55fa78e16b28c33728545bccec8fa366e197cc79162d632e0bc773980e549e5f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T18:42:40.469Z",
+    "finishedAt": "2026-07-31T18:42:40.485Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "55fa78e16b28c33728545bccec8fa366e197cc79162d632e0bc773980e549e5f",
+    "entryHash": "55c87f01c5091f1e8ecbb3098f36c487690cdd2f7dfa31d72a9946360074eadf"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T18:43:08.461Z",
+    "finishedAt": "2026-07-31T18:43:12.488Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "55c87f01c5091f1e8ecbb3098f36c487690cdd2f7dfa31d72a9946360074eadf",
+    "entryHash": "b59a6bf0a454765571770d4b4f0994c3868dba0faa229e72932ae2ca76a4b235"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T18:43:20.779Z",
+    "finishedAt": "2026-07-31T18:43:21.038Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Candidate batch changed or is old-format (9e2dd6ef51a08e1304c539946d1043a67e1ab98ca51958b442055ea711aa8b48 != 35df54a130d205834d1533970b44a4e2c5a95b3506975906ad5ca1eb2484f0e7). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.",
+    "prevHash": "b59a6bf0a454765571770d4b4f0994c3868dba0faa229e72932ae2ca76a4b235",
+    "entryHash": "cdf181b8b2b275eab1e4cd0ee6310f9e54b43563bab6282c1a6036261a494a74"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Register new build/tools/lib/batch_hash.mjs (extracted shared candidate-batch-hash function) in gate_integrity.mjs's AUTO tier -- fixes a real stale-state bug where resolve_review_gaps.mjs mutated candidates.json's outcome / media_plan.json's fallbackLadder without recompu",
+    "startedAt": "2026-07-31T18:49:26.789Z",
+    "finishedAt": "2026-07-31T18:49:31.408Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Register new build/tools/lib/batch_hash.mjs (extracted shared candidate-batch-hash function) in gate_integrity.mjs's AUTO tier -- fixes a real stale-state bug where resolve_review_gaps.mjs mutated candidates.json's outcome / media_plan.json's fallbackLadder without recomputing the batchHash/plan-binding those mutations invalidate, causing every downstream stage (history:strips, media:review:llm, history:review) to hard-fail with a confusing '",
+    "prevHash": "cdf181b8b2b275eab1e4cd0ee6310f9e54b43563bab6282c1a6036261a494a74",
+    "entryHash": "3449337ade5540672a8834c1b04bf5e35aa32caab2184a84c5debe923f6e8331"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Register new build/tools/lib/batch_hash.mjs (extracted shared candidate-batch-hash function) in gate_integrity.mjs's AUTO tier -- fixes a real stale-state bug where resolve_review_gaps.mjs mutated candidates.json's outcome / media_plan.json's fallbackLadder without recompu",
+    "startedAt": "2026-07-31T18:49:26.789Z",
+    "finishedAt": "2026-07-31T18:49:31.418Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3449337ade5540672a8834c1b04bf5e35aa32caab2184a84c5debe923f6e8331",
+    "entryHash": "32bfcccb61ff70756180e5592680876a55ac80c3087a797413184a6fc2fe84ad"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T18:49:57.968Z",
+    "finishedAt": "2026-07-31T19:20:16.322Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "32bfcccb61ff70756180e5592680876a55ac80c3087a797413184a6fc2fe84ad",
+    "entryHash": "5b5b2d8f9efcc5bb60a00681bc90125e7e35958a33644450627f5bde2db03c14"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T19:26:56.595Z",
+    "finishedAt": "2026-07-31T19:26:56.595Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "5b5b2d8f9efcc5bb60a00681bc90125e7e35958a33644450627f5bde2db03c14",
+    "entryHash": "1ea1dc1edf8456eb13c4afef6dd35b7ffe02099517369041b69f8d53cfe55913"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T19:55:34.077Z",
+    "finishedAt": "2026-07-31T19:55:34.844Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 57 selection(s) failed validation; nothing was downloaded or changed.",
+    "prevHash": "1ea1dc1edf8456eb13c4afef6dd35b7ffe02099517369041b69f8d53cfe55913",
+    "entryHash": "9ad01f5b59201d6fdf47233a23311b521e4987ca1235b0eb32517e1e450f7f57"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T20:01:00.103Z",
+    "finishedAt": "2026-07-31T20:01:00.103Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "9ad01f5b59201d6fdf47233a23311b521e4987ca1235b0eb32517e1e450f7f57",
+    "entryHash": "4876c6af729dfebebe13fbcbc59e64976a2f988d0b555e83efd01cbb26c144c4"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T20:35:25.060Z",
+    "finishedAt": "2026-07-31T20:35:25.060Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "4876c6af729dfebebe13fbcbc59e64976a2f988d0b555e83efd01cbb26c144c4",
+    "entryHash": "eee09e637055ea75c0cd04e4dc4c460541846128dc48605202319a589dd8dd0d"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T20:41:25.032Z",
+    "finishedAt": "2026-07-31T20:41:25.819Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 5 selection(s) failed validation; nothing was downloaded or changed.",
+    "prevHash": "eee09e637055ea75c0cd04e4dc4c460541846128dc48605202319a589dd8dd0d",
+    "entryHash": "ec125e997215d1deb499a719d9cbd46322dffa0f0ecbabdd9d85f9f520fdd834"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-07-31T20:42:24.186Z",
+    "finishedAt": "2026-07-31T20:42:24.186Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "ec125e997215d1deb499a719d9cbd46322dffa0f0ecbabdd9d85f9f520fdd834",
+    "entryHash": "ebf76b4985dbda948b22ec4e834ec2693e6f66c4ca0dfba75a68646d960e6931"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T20:46:33.811Z",
+    "finishedAt": "2026-07-31T20:46:34.178Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: hook_shot014_stock: schema-v3 API rung search contract failed: ",
+    "prevHash": "ebf76b4985dbda948b22ec4e834ec2693e6f66c4ca0dfba75a68646d960e6931",
+    "entryHash": "3ebdd2088ca1fd92127a4fea80a4c4b0d9ea6176ecd30ec9a3254e11bf498a72"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/resolve_review_gaps.mjs",
+    "startedAt": "2026-07-31T20:48:41.477Z",
+    "finishedAt": "2026-07-31T20:48:41.477Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/resolve_review_gaps.mjs",
+    "prevHash": "3ebdd2088ca1fd92127a4fea80a4c4b0d9ea6176ecd30ec9a3254e11bf498a72",
+    "entryHash": "d62b35bdf0c7ef66462acf660a28d12542180bd0023418b033f83fa6deb9ed65"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T20:48:41.480Z",
+    "finishedAt": "2026-07-31T20:48:44.488Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d62b35bdf0c7ef66462acf660a28d12542180bd0023418b033f83fa6deb9ed65",
+    "entryHash": "dcbb2cae34b2dcf2881da2ea806270ad00d66949e29a3dd78c937db105283459"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-07-31T20:49:03.284Z",
+    "finishedAt": "2026-07-31T20:49:06.524Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dcbb2cae34b2dcf2881da2ea806270ad00d66949e29a3dd78c937db105283459",
+    "entryHash": "b1b93d1ed9bcbfb908de703952b7bf5cc4500c2a44a1fb626e5aa0263c353a46"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T20:49:16.729Z",
+    "finishedAt": "2026-07-31T20:53:28.709Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b1b93d1ed9bcbfb908de703952b7bf5cc4500c2a44a1fb626e5aa0263c353a46",
+    "entryHash": "9b9f61c63077b14caef5121051c0cc20c1895e4df2453b6c0118cfd3ab14433f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-07-31T20:59:53.938Z",
+    "finishedAt": "2026-07-31T20:59:55.157Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9b9f61c63077b14caef5121051c0cc20c1895e4df2453b6c0118cfd3ab14433f",
+    "entryHash": "4bfcb1f35fb04b3c49f312cdfab9e889cd54123ffc7d5109d7d7f9b9ca0f906f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-07-31T21:00:04.435Z",
+    "finishedAt": "2026-07-31T21:01:46.910Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4bfcb1f35fb04b3c49f312cdfab9e889cd54123ffc7d5109d7d7f9b9ca0f906f",
+    "entryHash": "9685dc273f05089e6a7dca44210b1e7ede172d55ce8864ebe32fc28aa80a297d"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/resolve_review_gaps.mjs",
+    "startedAt": "2026-07-31T21:08:47.270Z",
+    "finishedAt": "2026-07-31T21:08:47.270Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for verify_media_review.mjs: build/tools/resolve_review_gaps.mjs",
+    "prevHash": "9685dc273f05089e6a7dca44210b1e7ede172d55ce8864ebe32fc28aa80a297d",
+    "entryHash": "7cd385831e068a5ff00fbd7fe436ae51b97e08f76673624d23d88aee902e873a"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/resolve_review_gaps.mjs",
+    "startedAt": "2026-07-31T21:12:18.277Z",
+    "finishedAt": "2026-07-31T21:12:18.277Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for verify_media_review.mjs: build/tools/resolve_review_gaps.mjs",
+    "prevHash": "7cd385831e068a5ff00fbd7fe436ae51b97e08f76673624d23d88aee902e873a",
+    "entryHash": "af45f3f657ab8b7b3ec76f84f0be8f819c7549e8d7ff89760dff3929009036de"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:13:39.546Z",
+    "finishedAt": "2026-07-31T21:13:39.896Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 176 selection(s) failed validation; nothing was downloaded or changed.",
+    "prevHash": "af45f3f657ab8b7b3ec76f84f0be8f819c7549e8d7ff89760dff3929009036de",
+    "entryHash": "ebb13478d8ff9db96159308ad8551aabab2caadda06158e48b0fe8f2350f4d1d"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/resolve_review_gaps.mjs",
+    "startedAt": "2026-07-31T21:15:05.509Z",
+    "finishedAt": "2026-07-31T21:15:05.509Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/resolve_review_gaps.mjs",
+    "prevHash": "ebb13478d8ff9db96159308ad8551aabab2caadda06158e48b0fe8f2350f4d1d",
+    "entryHash": "6f3e1fffcca960def206867ff76cc723f94fb483cb8a913e1533abf3a5ea7e09"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:15:05.513Z",
+    "finishedAt": "2026-07-31T21:15:05.793Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: independent review attestation is stale, self-reviewed, or not separate from the apply stage",
+    "prevHash": "6f3e1fffcca960def206867ff76cc723f94fb483cb8a913e1533abf3a5ea7e09",
+    "entryHash": "5d67add83166de41be04d67773975da3820670776c19942892f702ffe8b86b05"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:15:29.752Z",
+    "finishedAt": "2026-07-31T21:15:39.843Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 400 Bad Request for https://pixabay.com/get/g650ba2388a331c283bc8406beb47c06d99aa74c07a8dc9a0114da248942c3f1dd894a876f7f96e5d090dbf65f54f15c75037fada318460d149b4d71c99c12f7c_1280.jpg: This URL is invalid or has expired.",
+    "prevHash": "5d67add83166de41be04d67773975da3820670776c19942892f702ffe8b86b05",
+    "entryHash": "7642b3793613f88fc81bc8bdf6575c5e87544f509e28f9b4fc489408d4fd5be5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:18:02.268Z",
+    "finishedAt": "2026-07-31T21:19:13.051Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 400 Bad Request for https://pixabay.com/get/g6ba3501a750a0669e0de87de03c27a732046ba103e9ca672568a3bdad50cecd68eb9e8befddfd2906396a343eeb270bb7e65295d1081a9a3b37ca4ff5c721a05_1280.jpg: This URL is invalid or has expired.",
+    "prevHash": "7642b3793613f88fc81bc8bdf6575c5e87544f509e28f9b4fc489408d4fd5be5",
+    "entryHash": "88b63eaf32f09c40673fe11f3f0a6695cf70a08426cf127b0f845c9d46fa0480"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:20:16.357Z",
+    "finishedAt": "2026-07-31T21:24:03.329Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: item05_shot001_open-media: image width 800px is below planned minimum 1200px",
+    "prevHash": "88b63eaf32f09c40673fe11f3f0a6695cf70a08426cf127b0f845c9d46fa0480",
+    "entryHash": "649283f8e085d332548b0317e0b6f51627e880d1073b27b62344203a7af0d3ca"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: image-width floor now checks the SELECTED candidate's provider (logo-dev/brandfetch -> 512px), not just the plan's nominal tier/mediaType -- fixes a false apply-time failure when a mediaType-fallback-pooled logo asset gets held to the 1200px photo ",
+    "startedAt": "2026-07-31T21:27:05.428Z",
+    "finishedAt": "2026-07-31T21:27:10.473Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: fetch_history_media.mjs: image-width floor now checks the SELECTED candidate's provider (logo-dev/brandfetch -> 512px), not just the plan's nominal tier/mediaType -- fixes a false apply-time failure when a mediaType-fallback-pooled logo asset gets held to the 1200px photo floor it was never going to meet",
+    "prevHash": "649283f8e085d332548b0317e0b6f51627e880d1073b27b62344203a7af0d3ca",
+    "entryHash": "e263853800a0a439aa5410c79d70a6294e60f240a9a3b52a692b6ba2e45c45ae"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: image-width floor now checks the SELECTED candidate's provider (logo-dev/brandfetch -> 512px), not just the plan's nominal tier/mediaType -- fixes a false apply-time failure when a mediaType-fallback-pooled logo asset gets held to the 1200px photo ",
+    "startedAt": "2026-07-31T21:27:05.428Z",
+    "finishedAt": "2026-07-31T21:27:10.489Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e263853800a0a439aa5410c79d70a6294e60f240a9a3b52a692b6ba2e45c45ae",
+    "entryHash": "8366d49848f3f93ae86a073e560b5d2b016255b2366914a58ddcf0c526685b1c"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:30:45.307Z",
+    "finishedAt": "2026-07-31T21:35:39.077Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "8366d49848f3f93ae86a073e560b5d2b016255b2366914a58ddcf0c526685b1c",
+    "entryHash": "17e45159a30222fdf00eb444a712da3e38d7ec84eb791fed19c9552bdc115ec0"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:37:44.088Z",
+    "finishedAt": "2026-07-31T21:43:19.148Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Downloaded image instead of video from https://pixabay.com/get/gd60dd0165bdac8579b496c06be4d1d56ea7e1367b6299444a377e5cfb56435cf16e75b4d7217c95494d72a9febd0d242_1280.png (content-type image/png)",
+    "prevHash": "17e45159a30222fdf00eb444a712da3e38d7ec84eb791fed19c9552bdc115ec0",
+    "entryHash": "8513417f509f185f16ec84f0a2cb21929b9c93348af759f3a0c1d1d9d25869be"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:44:27.584Z",
+    "finishedAt": "2026-07-31T21:44:27.843Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: independent review attestation is stale, self-reviewed, or not separate from the apply stage",
+    "prevHash": "8513417f509f185f16ec84f0a2cb21929b9c93348af759f3a0c1d1d9d25869be",
+    "entryHash": "7fb58faf20a1c03c84dad7d444769896eb5f0a6a576ba4ca6dc2b2c4da9f32cd"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:44:43.847Z",
+    "finishedAt": "2026-07-31T21:45:02.488Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "7fb58faf20a1c03c84dad7d444769896eb5f0a6a576ba4ca6dc2b2c4da9f32cd",
+    "entryHash": "c9eb15e89e0632722918f8abada92c8c1ddb0c286c19ff9c8b74376ade827d51"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:47:11.046Z",
+    "finishedAt": "2026-07-31T21:49:51.959Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "c9eb15e89e0632722918f8abada92c8c1ddb0c286c19ff9c8b74376ade827d51",
+    "entryHash": "79414267b59609d8bd4f40a5cbb30bb0aa660f9d5370c0c778da07dd8a609d1f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:50:29.873Z",
+    "finishedAt": "2026-07-31T21:52:16.552Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "79414267b59609d8bd4f40a5cbb30bb0aa660f9d5370c0c778da07dd8a609d1f",
+    "entryHash": "d883a02e2454d4f967a1cc9056359322c9f6a62c643c1cac13a77bef20542f9f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T21:56:04.741Z",
+    "finishedAt": "2026-07-31T21:59:00.732Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 403 Forbidden for https://api.unsplash.com/photos/i3JnEVAcDLA/download?ixid=M3wxMDAwMTQzfDB8MXxzZWFyY2h8MXx8c2hvcHBlciUyMHJlYWRpbmclMjBicmVhZCUyMGxhYmVsJTIwcGhvdG98ZW58MXwwfHx8MTc4NTQyODgzMHww: Rate Limit Exceeded",
+    "prevHash": "d883a02e2454d4f967a1cc9056359322c9f6a62c643c1cac13a77bef20542f9f",
+    "entryHash": "d4159e3f2e7ac4f09be3f11744a2266d9d011a20a3569e870e6af68183799f10"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T22:19:19.003Z",
+    "finishedAt": "2026-07-31T22:19:25.541Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "d4159e3f2e7ac4f09be3f11744a2266d9d011a20a3569e870e6af68183799f10",
+    "entryHash": "843d187f2bdb79d9e7a8abfe85ce8be2205ac2b35ec7f419318f755cca933f5a"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-07-31T22:19:41.737Z",
+    "finishedAt": "2026-07-31T22:21:20.067Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed: ERROR: unable to download video data: HTTP Error 403: Forbidden\n",
+    "prevHash": "843d187f2bdb79d9e7a8abfe85ce8be2205ac2b35ec7f419318f755cca933f5a",
+    "entryHash": "bfd9c750d81b84936a5df31db14657e3a4fd50a38f97f5a55fc248eee255598e"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: materializeYoutubeSource now retries transient yt-dlp/YouTube 403s up to 3x with backoff instead of failing the whole serial 176-item apply batch on one momentary network blip",
+    "startedAt": "2026-08-02T08:20:12.500Z",
+    "finishedAt": "2026-08-02T08:20:24.725Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: fetch_history_media.mjs: materializeYoutubeSource now retries transient yt-dlp/YouTube 403s up to 3x with backoff instead of failing the whole serial 176-item apply batch on one momentary network blip",
+    "prevHash": "bfd9c750d81b84936a5df31db14657e3a4fd50a38f97f5a55fc248eee255598e",
+    "entryHash": "29bf6fa7a4d03ea353e75c34d96329baec627cd08149f4096f51efd4c5b44f15"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: materializeYoutubeSource now retries transient yt-dlp/YouTube 403s up to 3x with backoff instead of failing the whole serial 176-item apply batch on one momentary network blip",
+    "startedAt": "2026-08-02T08:20:12.500Z",
+    "finishedAt": "2026-08-02T08:20:24.785Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "29bf6fa7a4d03ea353e75c34d96329baec627cd08149f4096f51efd4c5b44f15",
+    "entryHash": "f1773e72844b23dc6832b3158d44a57e43d7285f6a4e2885326a564a040a020e"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T08:25:45.815Z",
+    "finishedAt": "2026-08-02T08:25:45.843Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "f1773e72844b23dc6832b3158d44a57e43d7285f6a4e2885326a564a040a020e",
+    "entryHash": "ade3ac68c44fafe6040f98f6be11b4aeb3c3596ea95b22b53eba3c1d49340189"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T08:26:12.927Z",
+    "finishedAt": "2026-08-02T08:26:17.520Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ade3ac68c44fafe6040f98f6be11b4aeb3c3596ea95b22b53eba3c1d49340189",
+    "entryHash": "ca4be3799fda520f25fb718b8ea173d82e812e9fccefde0182da11092a46fdc1"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T08:26:35.935Z",
+    "finishedAt": "2026-08-02T08:27:00.531Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 400 Bad Request for https://pixabay.com/get/g93fb274addf8505a1b40723c71d648ce629bd65ec284d054b770eebd1db4991fc92f571c35420b0098b7d9ad1eb2768ed7e916dc981e39bd532f6935d9857768_1280.jpg: This URL is invalid or has expired.",
+    "prevHash": "ca4be3799fda520f25fb718b8ea173d82e812e9fccefde0182da11092a46fdc1",
+    "entryHash": "5b5c98eb7e9a70af7ea3c8508bcc7e3b0571061e65d1d8f4dd08995d5c80a231"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T08:28:14.624Z",
+    "finishedAt": "2026-08-02T08:29:35.212Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 400 Bad Request for https://pixabay.com/get/gd6953dc4c424f248995bd4706c9d5281ab8ac5df6667a71aab5936e598dd8aee9ece2366c8a43e96898f31fc00832926ac42a6b64ac18ccc696b536817c36f7f_1280.jpg: This URL is invalid or has expired.",
+    "prevHash": "5b5c98eb7e9a70af7ea3c8508bcc7e3b0571061e65d1d8f4dd08995d5c80a231",
+    "entryHash": "4b94f0228d65e0a0c0f53139c10978ea143a69b2dfaa392fb64bb89be934f1e5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T08:31:04.718Z",
+    "finishedAt": "2026-08-02T08:50:54.283Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4b94f0228d65e0a0c0f53139c10978ea143a69b2dfaa392fb64bb89be934f1e5",
+    "entryHash": "d02e7b3d22bb5609f6d462e660a9814fd34d41cfc076b08a8cd71be756d44d82"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T08:51:34.014Z",
+    "finishedAt": "2026-08-02T08:51:37.711Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d02e7b3d22bb5609f6d462e660a9814fd34d41cfc076b08a8cd71be756d44d82",
+    "entryHash": "5b65f7a1b2c65a8c7183c1c5f48095975bc417847b9abc329d181b5856cd6c9f"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason media_census.mjs: preflight schemaVersion check was still pinned at 2 while preflight_media_sources.mjs writes schemaVersion 3 (matching fetch_history_media.mjs's own check) -- schema-drift bug, media_census.mjs never got updated when the preflight schema bumped",
+    "startedAt": "2026-08-02T08:53:37.448Z",
+    "finishedAt": "2026-08-02T08:53:37.589Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/media_census.mjs",
+    "prevHash": "5b65f7a1b2c65a8c7183c1c5f48095975bc417847b9abc329d181b5856cd6c9f",
+    "entryHash": "c1b923fe491c577f7194cffd5838786da118063e645ed4f6011acab2053d4a7c"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason media_census.mjs: preflight schemaVersion check was still pinned at 2 while preflight_media_sources.mjs writes schemaVersion 3 (matching fetch_history_media.mjs's own check) -- schema-drift bug, media_census.mjs never got updated when the preflight schema bumped",
+    "startedAt": "2026-08-02T08:56:01.355Z",
+    "finishedAt": "2026-08-02T08:56:01.433Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/media_census.mjs",
+    "prevHash": "c1b923fe491c577f7194cffd5838786da118063e645ed4f6011acab2053d4a7c",
+    "entryHash": "b5218313d68d9b617e4cc7b6fe86e3fa42f727463ff4a3108096230b1b1e5996"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason media_census.mjs: preflight schemaVersion check was still pinned at 2 while preflight_media_sources.mjs writes schemaVersion 3 (matching fetch_history_media.mjs's own check) -- schema-drift bug, media_census.mjs never got updated when the preflight schema bumped. fetch_his",
+    "startedAt": "2026-08-02T08:57:02.025Z",
+    "finishedAt": "2026-08-02T08:57:16.731Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: media_census.mjs: preflight schemaVersion check was still pinned at 2 while preflight_media_sources.mjs writes schemaVersion 3 (matching fetch_history_media.mjs's own check) -- schema-drift bug, media_census.mjs never got updated when the preflight schema bumped. fetch_history_media.mjs: retry transient yt-dlp 403s up to 3x with backoff instead of failing the whole serial apply batch on one momentary network blip.",
+    "prevHash": "b5218313d68d9b617e4cc7b6fe86e3fa42f727463ff4a3108096230b1b1e5996",
+    "entryHash": "d99364ad3bc85f3d76d8702b104e278a3e17df1b928190e0474cd18aa357be1d"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason media_census.mjs: preflight schemaVersion check was still pinned at 2 while preflight_media_sources.mjs writes schemaVersion 3 (matching fetch_history_media.mjs's own check) -- schema-drift bug, media_census.mjs never got updated when the preflight schema bumped. fetch_his",
+    "startedAt": "2026-08-02T08:57:02.025Z",
+    "finishedAt": "2026-08-02T08:57:16.760Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d99364ad3bc85f3d76d8702b104e278a3e17df1b928190e0474cd18aa357be1d",
+    "entryHash": "500f86c96f843261dbe8d314c9ac149d069e7ba7b77515961296659ad7b98658"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T09:07:04.018Z",
+    "finishedAt": "2026-08-02T09:07:04.364Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Candidate batch changed or is old-format (a1da68a2e8846533433541b44710d2378e423d38a7f293bc17db550cf064b34d != 12040317d5b3aa09e3b80b88c976fed1e38882dcccc7c55f213e663d0529d124). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.",
+    "prevHash": "500f86c96f843261dbe8d314c9ac149d069e7ba7b77515961296659ad7b98658",
+    "entryHash": "c0d45f0466bec1f7577927452cc6ccd3f20aa3cab06e1fe0d92c8219659ff839"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T09:09:27.140Z",
+    "finishedAt": "2026-08-02T09:10:03.801Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: yt-dlp download failed after 3 attempts: ERROR: [youtube] y9-cRWRrqKk: Unable to download API page: <urllib3.connection.HTTPSConnection object at 0x000002AAAFB63390>: Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed) (caused by TransportError(\"<urllib3.connection.HTTPSConnection object at 0x000002AAAFB63390>: Failed to resolve 'www.youtube.com' ([Errno 11001] getaddrinfo failed)\"))\n",
+    "prevHash": "c0d45f0466bec1f7577927452cc6ccd3f20aa3cab06e1fe0d92c8219659ff839",
+    "entryHash": "9795a25ceed0cb6724efee78f5e2086d4a18deb02785e303f234ec7d319ed91e"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T09:13:35.559Z",
+    "finishedAt": "2026-08-02T09:24:55.313Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9795a25ceed0cb6724efee78f5e2086d4a18deb02785e303f234ec7d319ed91e",
+    "entryHash": "46dfbc747b8751e42d24cae987df6a75b15d1a40c19b1e38e1af59db83bc39e7"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: manifest prune now checks the plan item's CURRENT outcome (===selected), not just whether its name still exists in the plan -- a beat whose rung fell back to documented-miss after a gap resolution kept a stale selected asset entry forever under the",
+    "startedAt": "2026-08-02T09:38:26.208Z",
+    "finishedAt": "2026-08-02T09:38:36.440Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: fetch_history_media.mjs: manifest prune now checks the plan item's CURRENT outcome (===selected), not just whether its name still exists in the plan -- a beat whose rung fell back to documented-miss after a gap resolution kept a stale selected asset entry forever under the old name-only check",
+    "prevHash": "46dfbc747b8751e42d24cae987df6a75b15d1a40c19b1e38e1af59db83bc39e7",
+    "entryHash": "f198cefd2b6a31e4c3f5dac518d5cbd1a6c897ba0e95e8c57aae73db67af216b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: manifest prune now checks the plan item's CURRENT outcome (===selected), not just whether its name still exists in the plan -- a beat whose rung fell back to documented-miss after a gap resolution kept a stale selected asset entry forever under the",
+    "startedAt": "2026-08-02T09:38:26.208Z",
+    "finishedAt": "2026-08-02T09:38:36.458Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f198cefd2b6a31e4c3f5dac518d5cbd1a6c897ba0e95e8c57aae73db67af216b",
+    "entryHash": "340c43ee43b6cb7e5f205da6f78d88afa59d86e79cd4909d796ebd0b4555a818"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T09:39:05.800Z",
+    "finishedAt": "2026-08-02T09:42:38.335Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: fetch failed",
+    "prevHash": "340c43ee43b6cb7e5f205da6f78d88afa59d86e79cd4909d796ebd0b4555a818",
+    "entryHash": "5936cd2e627a447e05c3149265744afb8c192fe9c3c8d132f8e54474797d7c9a"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T09:44:18.023Z",
+    "finishedAt": "2026-08-02T09:56:44.294Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 403 Forbidden for https://api.unsplash.com/photos/XNNurImW1xM/download?ixid=M3wxMDAwMTQzfDB8MXxzZWFyY2h8Mnx8T25lJTIwRGVncmVlJTIwT3JnYW5pY3MlMjBicmVhZHxlbnwxfDB8fHwxNzg1NDE1NzI0fDA: Rate Limit Exceeded",
+    "prevHash": "5936cd2e627a447e05c3149265744afb8c192fe9c3c8d132f8e54474797d7c9a",
+    "entryHash": "736d5785c985bcf7626599ea885ab23ad548df1059facf6884d09011a4a39309"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: pace Unsplash download-trigger calls (1.5s spacing) so a batch's own Unsplash traffic can't burst the demo-tier hourly rate limit, per user direction to respect all provider rate limits proactively rather than just retry after hitting them",
+    "startedAt": "2026-08-02T10:11:46.472Z",
+    "finishedAt": "2026-08-02T10:11:57.326Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: fetch_history_media.mjs: pace Unsplash download-trigger calls (1.5s spacing) so a batch's own Unsplash traffic can't burst the demo-tier hourly rate limit, per user direction to respect all provider rate limits proactively rather than just retry after hitting them",
+    "prevHash": "736d5785c985bcf7626599ea885ab23ad548df1059facf6884d09011a4a39309",
+    "entryHash": "fdb14a767f05c358429ba403c89e3dc5231462f3628ca8e35fb3bad684ad39c5"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason fetch_history_media.mjs: pace Unsplash download-trigger calls (1.5s spacing) so a batch's own Unsplash traffic can't burst the demo-tier hourly rate limit, per user direction to respect all provider rate limits proactively rather than just retry after hitting them",
+    "startedAt": "2026-08-02T10:11:46.472Z",
+    "finishedAt": "2026-08-02T10:11:57.402Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fdb14a767f05c358429ba403c89e3dc5231462f3628ca8e35fb3bad684ad39c5",
+    "entryHash": "f9449c74f63ab0d0a2b3f5b64f77006d3c9462876dc549cb0aa9ff7391982670"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T10:12:14.442Z",
+    "finishedAt": "2026-08-02T10:26:02.785Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f9449c74f63ab0d0a2b3f5b64f77006d3c9462876dc549cb0aa9ff7391982670",
+    "entryHash": "a98b82f682c409fa80bd77c8aab4c4f64ba830a996ee3f7c3ad71294a0db8eb5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T10:28:49.444Z",
+    "finishedAt": "2026-08-02T10:39:24.696Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: fetch failed",
+    "prevHash": "a98b82f682c409fa80bd77c8aab4c4f64ba830a996ee3f7c3ad71294a0db8eb5",
+    "entryHash": "4bc30c73bebae1a55bb301631a89864ad649d40b6888c7d64fe1fd6956e4e6b1"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:41:14.080Z",
+    "finishedAt": "2026-08-02T10:41:18.492Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4bc30c73bebae1a55bb301631a89864ad649d40b6888c7d64fe1fd6956e4e6b1",
+    "entryHash": "c3b5854737fc0eee6d98f486dfafa3229dd7a74b68464a8a4882e5fd14ec4275"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-02T10:44:12.654Z",
+    "finishedAt": "2026-08-02T10:44:13.130Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c3b5854737fc0eee6d98f486dfafa3229dd7a74b68464a8a4882e5fd14ec4275",
+    "entryHash": "41ea9d031c9377275b917c324ab3c4d8332996b5de4659a6890daea4f4eff319"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T10:41:07.836Z",
+    "finishedAt": "2026-08-02T10:46:00.488Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 403 Forbidden for https://api.unsplash.com/photos/cLGqBpGjzKA/download?ixid=M3wxMDAwMTQzfDB8MXxzZWFyY2h8MTh8fE5hdHVyZSUyME93biUyMEhvbmV5JTIwV2hlYXQlMjBncm9jZXJ5JTIwY2F0ZWdvcnl8ZW58MXwwfHx8MTc4NTQyODg3OXww: Rate Limit Exceeded",
+    "prevHash": "41ea9d031c9377275b917c324ab3c4d8332996b5de4659a6890daea4f4eff319",
+    "entryHash": "e06ed8f383599e5c0cca25649fe1058e6d41f131758730a239f080937767eea8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:47:04.770Z",
+    "finishedAt": "2026-08-02T10:47:22.826Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e06ed8f383599e5c0cca25649fe1058e6d41f131758730a239f080937767eea8",
+    "entryHash": "dccd19ac9c3ca21c7146fdfc64c52f266b2fdb395c889df24eea68ce51e4b079"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:47:24.214Z",
+    "finishedAt": "2026-08-02T10:47:24.494Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dccd19ac9c3ca21c7146fdfc64c52f266b2fdb395c889df24eea68ce51e4b079",
+    "entryHash": "7a7431ee9c3d2b5d37cdc1811f260930a0ed54a8d141d5c75741182617cfe094"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:47:25.717Z",
+    "finishedAt": "2026-08-02T10:47:25.989Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7a7431ee9c3d2b5d37cdc1811f260930a0ed54a8d141d5c75741182617cfe094",
+    "entryHash": "ebb40118b49e6e27ecd2c4873224a80cedf73514124f95a381ae1d31b3cc7ca4"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:47:27.484Z",
+    "finishedAt": "2026-08-02T10:47:27.778Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ebb40118b49e6e27ecd2c4873224a80cedf73514124f95a381ae1d31b3cc7ca4",
+    "entryHash": "41d2bd44b9ec30cddcd07873c00f807c87625263a5958c96052cf31a25af301e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:47:29.207Z",
+    "finishedAt": "2026-08-02T10:47:29.465Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "41d2bd44b9ec30cddcd07873c00f807c87625263a5958c96052cf31a25af301e",
+    "entryHash": "e5f7988e69aa5e3c7a209294553feec6aafcf6c7a25a22352f3d70222de48f9f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:48:54.682Z",
+    "finishedAt": "2026-08-02T10:48:54.937Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e5f7988e69aa5e3c7a209294553feec6aafcf6c7a25a22352f3d70222de48f9f",
+    "entryHash": "3e556f0e42cfd33a26c4187a8e5b5d46d51150fede649b0f65213d347053df78"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:48:56.222Z",
+    "finishedAt": "2026-08-02T10:48:56.495Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3e556f0e42cfd33a26c4187a8e5b5d46d51150fede649b0f65213d347053df78",
+    "entryHash": "9368a8ff25250b714da17d7580a36963419078fd8b9a40361909447a07fc5750"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:48:57.998Z",
+    "finishedAt": "2026-08-02T10:48:58.275Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9368a8ff25250b714da17d7580a36963419078fd8b9a40361909447a07fc5750",
+    "entryHash": "6b15ce8b00658c3068dcf7de2918895eeb9c3cfc5c4000dc5088be39f3be5f56"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:48:59.533Z",
+    "finishedAt": "2026-08-02T10:48:59.800Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6b15ce8b00658c3068dcf7de2918895eeb9c3cfc5c4000dc5088be39f3be5f56",
+    "entryHash": "c081a5960a1c93bc42c120839a9703d211174a61f089e724dc3ab8f668c5c5be"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:49:11.310Z",
+    "finishedAt": "2026-08-02T10:49:11.573Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c081a5960a1c93bc42c120839a9703d211174a61f089e724dc3ab8f668c5c5be",
+    "entryHash": "ecde366b383e60df84e4ea7ac242be4d3618652b7eba97d30a9c8d988787f618"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:49:54.989Z",
+    "finishedAt": "2026-08-02T10:49:55.243Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ecde366b383e60df84e4ea7ac242be4d3618652b7eba97d30a9c8d988787f618",
+    "entryHash": "9708779224519633e8bcfe92de6a4a01750c9bb4956e40b5b388de9ee8916995"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:50:15.526Z",
+    "finishedAt": "2026-08-02T10:50:15.805Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9708779224519633e8bcfe92de6a4a01750c9bb4956e40b5b388de9ee8916995",
+    "entryHash": "a25de680ef0052672f85145c431bf1e2d94c3a2175a972a908795afeb8f37249"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:50:42.743Z",
+    "finishedAt": "2026-08-02T10:50:43.016Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a25de680ef0052672f85145c431bf1e2d94c3a2175a972a908795afeb8f37249",
+    "entryHash": "1c8b67c32b3cda18a8b2b2e1615ed28452eff1c5a0a5f146f3e0cd47d2a5698c"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:51:09.819Z",
+    "finishedAt": "2026-08-02T10:51:10.082Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "1c8b67c32b3cda18a8b2b2e1615ed28452eff1c5a0a5f146f3e0cd47d2a5698c",
+    "entryHash": "1d701b274fadb78107e4fd79c52db07d8701f20c21124493fc8fc2476a606ab4"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:53:45.368Z",
+    "finishedAt": "2026-08-02T10:53:45.755Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "1d701b274fadb78107e4fd79c52db07d8701f20c21124493fc8fc2476a606ab4",
+    "entryHash": "d3fa7ad247594287eba3910bb95a4f14d53c5a12f5814e57754707fbb947e87d"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:53:56.843Z",
+    "finishedAt": "2026-08-02T10:53:57.149Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d3fa7ad247594287eba3910bb95a4f14d53c5a12f5814e57754707fbb947e87d",
+    "entryHash": "40a1e6a6e8ae475ff709971925a046494e40cc77edb2f8399beb0a63a04c70ca"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:53:58.742Z",
+    "finishedAt": "2026-08-02T10:53:59.194Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "40a1e6a6e8ae475ff709971925a046494e40cc77edb2f8399beb0a63a04c70ca",
+    "entryHash": "c90a3a1d739f0951f84ca3dab3cf7c188cc67aa62ff406c58ba7e82703e2bbd0"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:54:01.623Z",
+    "finishedAt": "2026-08-02T10:54:01.911Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c90a3a1d739f0951f84ca3dab3cf7c188cc67aa62ff406c58ba7e82703e2bbd0",
+    "entryHash": "f01ae0b334fb132cf79673ef6b720f99f203e1d5a4f1d8366bf20e6b6fed5548"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:54:03.311Z",
+    "finishedAt": "2026-08-02T10:54:03.628Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f01ae0b334fb132cf79673ef6b720f99f203e1d5a4f1d8366bf20e6b6fed5548",
+    "entryHash": "ef0170f7dc869dc7122b24200a59592a15fe7b204d2633204d02065886e0a232"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:54:05.362Z",
+    "finishedAt": "2026-08-02T10:54:05.665Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ef0170f7dc869dc7122b24200a59592a15fe7b204d2633204d02065886e0a232",
+    "entryHash": "034037627635060c80513141616d538026ba6826226daf98475de3cb0b63ca6b"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:54:18.648Z",
+    "finishedAt": "2026-08-02T10:54:18.953Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "034037627635060c80513141616d538026ba6826226daf98475de3cb0b63ca6b",
+    "entryHash": "bd0998d2a66e425a80e3c7ca56b870f4ae6bde75c8ce25377231e3de51a6ad14"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-02T10:59:29.023Z",
+    "finishedAt": "2026-08-02T10:59:29.389Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "bd0998d2a66e425a80e3c7ca56b870f4ae6bde75c8ce25377231e3de51a6ad14",
+    "entryHash": "9d4c9d5c94fff8b04c82d85d9424e7f5490139c1832080ddd5aa98834b63c0b5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-02T10:59:37.508Z",
+    "finishedAt": "2026-08-02T10:59:37.758Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: Missing C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\assets\\history\\_review\\selections.json",
+    "prevHash": "9d4c9d5c94fff8b04c82d85d9424e7f5490139c1832080ddd5aa98834b63c0b5",
+    "entryHash": "39c231c59f61eacd9ea48f1965db49593c1c3d1bea13140ec5cb144c943a522d"
   }
 ]

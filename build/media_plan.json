@@ -1621,7 +1621,7 @@
       "timelineEndSec": 27.8,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -1700,7 +1700,7 @@
       "timelineEndSec": 27.8,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -1765,8 +1765,8 @@
       ],
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot011_owned_miss.json",
       "rung": 2,
-      "tier": "stock-api",
-      "outcome": "selected"
+      "tier": "generated-last",
+      "outcome": "documented-miss"
     },
     {
       "name": "hook_shot012_owned_miss",
@@ -2099,8 +2099,7 @@
       "timelineEndSec": 37.1,
       "fallbackLadder": [
         "owned-library",
-        "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -2120,7 +2119,7 @@
         "a different brand or product variant presented as the named subject",
         "fabricated, hallucinated, or unreadable package and source text"
       ],
-      "mediaType": "video",
+      "mediaType": "image",
       "searchPasses": [
         {
           "pass": 1,
@@ -2180,8 +2179,7 @@
       "timelineEndSec": 37.1,
       "fallbackLadder": [
         "owned-library",
-        "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -2201,7 +2199,7 @@
         "a different brand or product variant presented as the named subject",
         "fabricated, hallucinated, or unreadable package and source text"
       ],
-      "mediaType": "video",
+      "mediaType": "image",
       "searchPasses": [
         {
           "pass": 1,
@@ -2247,8 +2245,8 @@
       "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot014_owned_miss.json",
       "rung": 2,
-      "tier": "stock-api",
-      "outcome": "selected"
+      "tier": "generated-last",
+      "outcome": "documented-miss"
     },
     {
       "name": "hook_shot015_owned_miss",
@@ -8661,12 +8659,12 @@
       "timelineEndSec": 224.42,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: list includes enriched flour, water, high fructose corn syrup,.",
       "narrativeContext": "At 219.5-224.4 seconds the narrator says \"list includes enriched flour, water, high fructose corn syrup,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -8740,12 +8738,12 @@
       "timelineEndSec": 224.42,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: list includes enriched flour, water, high fructose corn syrup,.",
       "narrativeContext": "At 219.5-224.4 seconds the narrator says \"list includes enriched flour, water, high fructose corn syrup,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -8806,7 +8804,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item08_shot006_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item08_shot007_owned_miss",
@@ -9301,12 +9299,12 @@
       "timelineEndSec": 244.02,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: inhibitor as Wonder Bread, from a different company. Squeeze a Sara Lee loaf and hold.",
       "narrativeContext": "At 239.1-244.0 seconds the narrator says \"inhibitor as Wonder Bread, from a different company. Squeeze a Sara Lee loaf and hold\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -9380,12 +9378,12 @@
       "timelineEndSec": 244.02,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: inhibitor as Wonder Bread, from a different company. Squeeze a Sara Lee loaf and hold.",
       "narrativeContext": "At 239.1-244.0 seconds the narrator says \"inhibitor as Wonder Bread, from a different company. Squeeze a Sara Lee loaf and hold\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -9446,7 +9444,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item08_shot010_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item08_shot011_owned_miss",
@@ -9941,12 +9939,12 @@
       "timelineEndSec": 261.87,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: Number 7. Arnold Country White. Arnold is a Bimbo Bakeries brand..",
       "narrativeContext": "At 257.0-261.9 seconds the narrator says \"Number 7. Arnold Country White. Arnold is a Bimbo Bakeries brand.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10020,12 +10018,12 @@
       "timelineEndSec": 261.87,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: Number 7. Arnold Country White. Arnold is a Bimbo Bakeries brand..",
       "narrativeContext": "At 257.0-261.9 seconds the narrator says \"Number 7. Arnold Country White. Arnold is a Bimbo Bakeries brand.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10086,7 +10084,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot002_owned_miss",
@@ -10261,12 +10259,12 @@
       "timelineEndSec": 271.67,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: and positioned with a slightly more premium presentation than Sara Lee or Wonder.",
       "narrativeContext": "At 266.8-271.7 seconds the narrator says \"and positioned with a slightly more premium presentation than Sara Lee or Wonder\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10340,12 +10338,12 @@
       "timelineEndSec": 271.67,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: and positioned with a slightly more premium presentation than Sara Lee or Wonder.",
       "narrativeContext": "At 266.8-271.7 seconds the narrator says \"and positioned with a slightly more premium presentation than Sara Lee or Wonder\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10406,7 +10404,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot003_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot004_owned_miss",
@@ -10420,12 +10418,11 @@
       "fallbackLadder": [
         "owned-library",
         "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A context-action shot supporting: Wonder Bread. Without any meaningful formulation difference. The Arnold Country White.",
       "narrativeContext": "At 271.7-276.6 seconds the narrator says \"Wonder Bread. Without any meaningful formulation difference. The Arnold Country White\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10501,12 +10498,11 @@
       "fallbackLadder": [
         "owned-library",
         "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A context-action shot supporting: Wonder Bread. Without any meaningful formulation difference. The Arnold Country White.",
       "narrativeContext": "At 271.7-276.6 seconds the narrator says \"Wonder Bread. Without any meaningful formulation difference. The Arnold Country White\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10568,7 +10564,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot004_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot005_owned_miss",
@@ -10581,12 +10577,12 @@
       "timelineEndSec": 281.47,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: ingredient list includes unbleached enriched flour, water, sugar,.",
       "narrativeContext": "At 276.6-281.5 seconds the narrator says \"ingredient list includes unbleached enriched flour, water, sugar,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10660,12 +10656,12 @@
       "timelineEndSec": 281.47,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: ingredient list includes unbleached enriched flour, water, sugar,.",
       "narrativeContext": "At 276.6-281.5 seconds the narrator says \"ingredient list includes unbleached enriched flour, water, sugar,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10726,7 +10722,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot005_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot006_owned_miss",
@@ -10901,12 +10897,12 @@
       "timelineEndSec": 291.27,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: datum. Calcium propionate, datum— same pairing. What makes.",
       "narrativeContext": "At 286.4-291.3 seconds the narrator says \"datum. Calcium propionate, datum— same pairing. What makes\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -10980,12 +10976,12 @@
       "timelineEndSec": 291.27,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: datum. Calcium propionate, datum— same pairing. What makes.",
       "narrativeContext": "At 286.4-291.3 seconds the narrator says \"datum. Calcium propionate, datum— same pairing. What makes\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11046,7 +11042,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot007_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot008_owned_miss",
@@ -11060,12 +11056,11 @@
       "fallbackLadder": [
         "owned-library",
         "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A context-action shot supporting: Arnold worth noting specifically is that Bimbo actively markets it with different.",
       "narrativeContext": "At 291.3-296.2 seconds the narrator says \"Arnold worth noting specifically is that Bimbo actively markets it with different\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11141,12 +11136,11 @@
       "fallbackLadder": [
         "owned-library",
         "stock-api",
-        "youtube-transformative"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A context-action shot supporting: Arnold worth noting specifically is that Bimbo actively markets it with different.",
       "narrativeContext": "At 291.3-296.2 seconds the narrator says \"Arnold worth noting specifically is that Bimbo actively markets it with different\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11208,7 +11202,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot008_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot009_owned_miss",
@@ -11221,12 +11215,12 @@
       "timelineEndSec": 301.07,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: messaging in different regions. In some markets, it's positioned as the artisan.",
       "narrativeContext": "At 296.2-301.1 seconds the narrator says \"messaging in different regions. In some markets, it's positioned as the artisan\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11300,12 +11294,12 @@
       "timelineEndSec": 301.07,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: messaging in different regions. In some markets, it's positioned as the artisan.",
       "narrativeContext": "At 296.2-301.1 seconds the narrator says \"messaging in different regions. In some markets, it's positioned as the artisan\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11366,7 +11360,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot009_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item07_shot010_owned_miss",
@@ -11541,12 +11535,12 @@
       "timelineEndSec": 310.4,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: marketing. It stays industrial. Number 6..",
       "narrativeContext": "At 306.0-310.4 seconds the narrator says \"marketing. It stays industrial. Number 6.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11620,12 +11614,12 @@
       "timelineEndSec": 310.4,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: marketing. It stays industrial. Number 6..",
       "narrativeContext": "At 306.0-310.4 seconds the narrator says \"marketing. It stays industrial. Number 6.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -11686,7 +11680,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item07_shot011_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item06_shot001_owned_miss",
@@ -12501,7 +12495,7 @@
       "timelineEndSec": 339.8,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -12580,7 +12574,7 @@
       "timelineEndSec": 339.8,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -12645,8 +12639,8 @@
       ],
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item06_shot006_owned_miss.json",
       "rung": 2,
-      "tier": "stock-api",
-      "outcome": "selected"
+      "tier": "generated-last",
+      "outcome": "documented-miss"
     },
     {
       "name": "item06_shot007_owned_miss",
@@ -13141,12 +13135,12 @@
       "timelineEndSec": 357.43,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: as the healthier breakfast option. The ingredient.",
       "narrativeContext": "At 354.5-357.4 seconds the narrator says \"as the healthier breakfast option. The ingredient\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -13220,12 +13214,12 @@
       "timelineEndSec": 357.43,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "stock-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: as the healthier breakfast option. The ingredient.",
       "narrativeContext": "At 354.5-357.4 seconds the narrator says \"as the healthier breakfast option. The ingredient\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -13286,7 +13280,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item06_shot010_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item06_shot011_owned_miss",
@@ -15381,12 +15375,12 @@
       "timelineEndSec": 421.62,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: independent testing. We will demonstrate that.",
       "narrativeContext": "At 419.2-421.6 seconds the narrator says \"independent testing. We will demonstrate that\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -15460,12 +15454,12 @@
       "timelineEndSec": 421.62,
       "fallbackLadder": [
         "owned-library",
-        "open-media-api"
+        "open-media-api",
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
-        "generated-last": "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
       },
       "intendedUse": "A product-proof shot supporting: independent testing. We will demonstrate that.",
       "narrativeContext": "At 419.2-421.6 seconds the narrator says \"independent testing. We will demonstrate that\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
@@ -15526,7 +15520,7 @@
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item05_shot013_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
-      "outcome": "selected"
+      "outcome": "documented-miss"
     },
     {
       "name": "item05_shot014_owned_miss",
@@ -15701,7 +15695,7 @@
       "timelineEndSec": 428.98,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -15780,7 +15774,7 @@
       "timelineEndSec": 428.98,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -15845,8 +15839,8 @@
       ],
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item04_shot001_owned_miss.json",
       "rung": 2,
-      "tier": "stock-api",
-      "outcome": "selected"
+      "tier": "generated-last",
+      "outcome": "documented-miss"
     },
     {
       "name": "item04_shot002_owned_miss",
@@ -16341,7 +16335,7 @@
       "timelineEndSec": 448.58,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -16420,7 +16414,7 @@
       "timelineEndSec": 448.58,
       "fallbackLadder": [
         "owned-library",
-        "stock-api"
+        "generated-last"
       ],
       "excludedTierRationales": {
         "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
@@ -16485,8 +16479,8 @@
       ],
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item04_shot005_owned_miss.json",
       "rung": 2,
-      "tier": "stock-api",
-      "outcome": "selected"
+      "tier": "generated-last",
+      "outcome": "documented-miss"
     },
     {
       "name": "item04_shot006_owned_miss",
@@ -30887,6 +30881,894 @@
       "rung": 2,
       "tier": "open-media-api",
       "outcome": "selected"
+    },
+    {
+      "name": "item08_shot006_generated",
+      "beatId": "item08_shot006",
+      "allocationId": "item08_shot006-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 219.52,
+      "timelineEndSec": 224.42,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 219.5-224.4 seconds the narrator says \"list includes enriched flour, water, high fructose corn syrup,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Sara Lee Soft and Smooth with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Sara Lee Soft and Smooth -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Sara Lee Soft and Smooth specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Sara Lee Soft and Smooth, not generic bread filler.",
+          "queries": [
+            "Sara Lee Soft Smooth soft sandwich loaf compression industrial editorial still",
+            "Sara Lee Soft Smooth grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "soft sandwich loaf compression industrial consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "soft sandwich loaf compression industrial editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Sara Lee Soft Smooth soft sandwich loaf compression industrial editorial still",
+        "Sara Lee Soft Smooth grocery category",
+        "shopper reading bread label photo",
+        "soft sandwich loaf compression industrial consumer inspection photo",
+        "soft sandwich loaf compression industrial editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item08_shot006_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item08_shot006_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item08_shot010_generated",
+      "beatId": "item08_shot010",
+      "allocationId": "item08_shot010-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 239.12,
+      "timelineEndSec": 244.02,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 239.1-244.0 seconds the narrator says \"inhibitor as Wonder Bread, from a different company. Squeeze a Sara Lee loaf and hold\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Sara Lee Soft and Smooth with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Sara Lee Soft and Smooth -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Sara Lee Soft and Smooth specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Sara Lee Soft and Smooth, not generic bread filler.",
+          "queries": [
+            "Sara Lee Soft Smooth soft sandwich loaf compression industrial editorial still",
+            "Sara Lee Soft Smooth grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "soft sandwich loaf compression industrial consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "soft sandwich loaf compression industrial editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Sara Lee Soft Smooth soft sandwich loaf compression industrial editorial still",
+        "Sara Lee Soft Smooth grocery category",
+        "shopper reading bread label photo",
+        "soft sandwich loaf compression industrial consumer inspection photo",
+        "soft sandwich loaf compression industrial editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item08_shot010_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item08_shot010_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot001_generated",
+      "beatId": "item07_shot001",
+      "allocationId": "item07_shot001-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 256.97,
+      "timelineEndSec": 261.87,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 257.0-261.9 seconds the narrator says \"Number 7. Arnold Country White. Arnold is a Bimbo Bakeries brand.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot001_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot001_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot003_generated",
+      "beatId": "item07_shot003",
+      "allocationId": "item07_shot003-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 266.77,
+      "timelineEndSec": 271.67,
+      "fallbackLadder": [
+        "owned-library",
+        "open-media-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 266.8-271.7 seconds the narrator says \"and positioned with a slightly more premium presentation than Sara Lee or Wonder\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot003_open-media",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot003_open-media.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot004_generated",
+      "beatId": "item07_shot004",
+      "allocationId": "item07_shot004-primary",
+      "lane": "visual-primary",
+      "productionClass": "context-action",
+      "timelineStartSec": 271.67,
+      "timelineEndSec": 276.57,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 271.7-276.6 seconds the narrator says \"Wonder Bread. Without any meaningful formulation difference. The Arnold Country White\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show a visible action that contextualizes Arnold Country White while preserving narration clarity.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context supporting the narration",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White grocery shelf video",
+            "Arnold Country White premium positioned packaged bread grocery close up video"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label close up",
+            "hands compare packaged bread grocery"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "industrial bakery bread packaging conveyor",
+            "premium positioned packaged bread grocery cinematic b roll"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White grocery shelf video",
+        "Arnold Country White premium positioned packaged bread grocery close up video",
+        "shopper reading bread label close up",
+        "hands compare packaged bread grocery",
+        "industrial bakery bread packaging conveyor",
+        "premium positioned packaged bread grocery cinematic b roll"
+      ],
+      "manifestName": "item07_shot004_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot004_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot005_generated",
+      "beatId": "item07_shot005",
+      "allocationId": "item07_shot005-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 276.57,
+      "timelineEndSec": 281.47,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 276.6-281.5 seconds the narrator says \"ingredient list includes unbleached enriched flour, water, sugar,\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot005_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot005_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot007_generated",
+      "beatId": "item07_shot007",
+      "allocationId": "item07_shot007-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 286.37,
+      "timelineEndSec": 291.27,
+      "fallbackLadder": [
+        "owned-library",
+        "open-media-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 286.4-291.3 seconds the narrator says \"datum. Calcium propionate, datum— same pairing. What makes\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot007_open-media",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot007_open-media.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot008_generated",
+      "beatId": "item07_shot008",
+      "allocationId": "item07_shot008-primary",
+      "lane": "visual-primary",
+      "productionClass": "context-action",
+      "timelineStartSec": 291.27,
+      "timelineEndSec": 296.17,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "logo-api": "The logo-api route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this context-action shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 291.3-296.2 seconds the narrator says \"Arnold worth noting specifically is that Bimbo actively markets it with different\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show a visible action that contextualizes Arnold Country White while preserving narration clarity.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context supporting the narration",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White grocery shelf video",
+            "Arnold Country White premium positioned packaged bread grocery close up video"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label close up",
+            "hands compare packaged bread grocery"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "industrial bakery bread packaging conveyor",
+            "premium positioned packaged bread grocery cinematic b roll"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White grocery shelf video",
+        "Arnold Country White premium positioned packaged bread grocery close up video",
+        "shopper reading bread label close up",
+        "hands compare packaged bread grocery",
+        "industrial bakery bread packaging conveyor",
+        "premium positioned packaged bread grocery cinematic b roll"
+      ],
+      "manifestName": "item07_shot008_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot008_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot009_generated",
+      "beatId": "item07_shot009",
+      "allocationId": "item07_shot009-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 296.17,
+      "timelineEndSec": 301.07,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 296.2-301.1 seconds the narrator says \"messaging in different regions. In some markets, it's positioned as the artisan\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot009_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot009_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item07_shot011_generated",
+      "beatId": "item07_shot011",
+      "allocationId": "item07_shot011-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 305.97,
+      "timelineEndSec": 310.4,
+      "fallbackLadder": [
+        "owned-library",
+        "open-media-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 306.0-310.4 seconds the narrator says \"marketing. It stays industrial. Number 6.\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Arnold Country White with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Arnold Country White -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Arnold Country White specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Arnold Country White, not generic bread filler.",
+          "queries": [
+            "Arnold Country White premium positioned packaged bread grocery editorial still",
+            "Arnold Country White grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "premium positioned packaged bread grocery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "premium positioned packaged bread grocery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Arnold Country White premium positioned packaged bread grocery editorial still",
+        "Arnold Country White grocery category",
+        "shopper reading bread label photo",
+        "premium positioned packaged bread grocery consumer inspection photo",
+        "premium positioned packaged bread grocery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item07_shot011_open-media",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item07_shot011_open-media.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item06_shot010_generated",
+      "beatId": "item06_shot010",
+      "allocationId": "item06_shot010-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 354.5,
+      "timelineEndSec": 357.43,
+      "fallbackLadder": [
+        "owned-library",
+        "stock-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned stock-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 354.5-357.4 seconds the narrator says \"as the healthier breakfast option. The ingredient\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Thomas Original English Muffins with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Thomas Original English Muffins -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Thomas Original English Muffins specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Thomas Original English Muffins, not generic bread filler.",
+          "queries": [
+            "Thomas Original English Muffins English muffins breakfast packaged bakery editorial still",
+            "Thomas Original English Muffins grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "English muffins breakfast packaged bakery consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "English muffins breakfast packaged bakery editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Thomas Original English Muffins English muffins breakfast packaged bakery editorial still",
+        "Thomas Original English Muffins grocery category",
+        "shopper reading bread label photo",
+        "English muffins breakfast packaged bakery consumer inspection photo",
+        "English muffins breakfast packaged bakery editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item06_shot010_stock",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item06_shot010_stock.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
+    },
+    {
+      "name": "item05_shot013_generated",
+      "beatId": "item05_shot013",
+      "allocationId": "item05_shot013-primary",
+      "lane": "visual-primary",
+      "productionClass": "product-proof",
+      "timelineStartSec": 419.16,
+      "timelineEndSec": 421.62,
+      "fallbackLadder": [
+        "owned-library",
+        "open-media-api",
+        "generated-last"
+      ],
+      "excludedTierRationales": {
+        "youtube-transformative": "The youtube-transformative route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly.",
+        "designed-scene": "The designed-scene route is not the correct evidence class for this product-proof shot; the planned open-media-api route is materially better matched and earlier applicable routes are recorded explicitly."
+      },
+      "narrativeContext": "At 419.2-421.6 seconds the narrator says \"independent testing. We will demonstrate that\". The edit must advance the Grocery Verdict claim with concrete, truthful media.",
+      "visualIntent": "Show inspectable, correctly attributed evidence for Bimbo Bakeries and Flowers Foods ownership with readable framing.",
+      "mustShow": [
+        "Bread/grocery-category content plausibly connected to Bimbo Bakeries and Flowers Foods ownership -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of Bimbo Bakeries and Flowers Foods ownership specifically is not required",
+        "truthful bread category context without impersonating the named brand",
+        "clear editable framing at 1920 by 1080"
+      ],
+      "mustAvoid": [
+        "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+        "a different brand or product variant presented as the named subject",
+        "fabricated, hallucinated, or unreadable package and source text"
+      ],
+      "mediaType": "image",
+      "searchPasses": [
+        {
+          "pass": 1,
+          "role": "literal-subject",
+          "rationale": "Start with the exact subject because this shot must visibly support Bimbo Bakeries and Flowers Foods ownership, not generic bread filler.",
+          "queries": [
+            "Bimbo Bakeries Flowers Foods ownership bread aisle many apparently different editorial still",
+            "Bimbo Bakeries Flowers Foods ownership grocery category"
+          ]
+        },
+        {
+          "pass": 2,
+          "role": "visible-action",
+          "rationale": "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.",
+          "queries": [
+            "shopper reading bread label photo",
+            "bread aisle many apparently different consumer inspection photo"
+          ]
+        },
+        {
+          "pass": 3,
+          "role": "contextual-substitute",
+          "rationale": "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.",
+          "queries": [
+            "bread aisle many apparently different editorial photo",
+            "packaged bread aisle evidence detail"
+          ]
+        }
+      ],
+      "queryFamilies": [
+        "Bimbo Bakeries Flowers Foods ownership bread aisle many apparently different editorial still",
+        "Bimbo Bakeries Flowers Foods ownership grocery category",
+        "shopper reading bread label photo",
+        "bread aisle many apparently different consumer inspection photo",
+        "bread aisle many apparently different editorial photo",
+        "packaged bread aisle evidence detail"
+      ],
+      "manifestName": "item05_shot013_open-media",
+      "rung": 3,
+      "tier": "generated-last",
+      "outcome": "generated-selected",
+      "file": "assets\\generated\\images\\EP001_item05_shot013_open-media.jpg",
+      "manifest": "assets/generated/generated_image_manifest.json"
     }
   ]
 }

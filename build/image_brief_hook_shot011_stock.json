@@ -1,0 +1,27 @@
+{
+  "episode": "EP001",
+  "beatId": "hook_shot011_stock",
+  "scene": "A neat row of major American packaged bread loaves (recognizable grocery-shelf bread packaging, generic-but-plausible brand styling) lined up on a kitchen counter or grocery shelf, evoking a side-by-side label comparison",
+  "dateOrEra": "present day, 2026",
+  "location": "U.S. grocery store bread aisle or kitchen counter comparison setup",
+  "factualConstraints": [
+    "Must show plausible major American packaged bread category content -- multiple loaves/packages suggesting a comparison of popular brands",
+    "Must not impersonate any single specific real brand as the sole subject",
+    "Truthful bread category context without fabricated label text",
+    "Clear editable framing at 1920 by 1080"
+  ],
+  "sourceNotes": "Real-media sourcing exhausted: owned library (zero candidates), stock/open-media APIs searched and rejected below quality floor. Generated still is last-resort fallback per CLAUDE.md.",
+  "intendedUse": "Hook-segment shot supporting narration about reviewing labels on 10 popular bread brands",
+  "priorMissEvidence": [
+    {
+      "provider": "owned-library",
+      "outcome": "searched-zero-candidates",
+      "evidenceFile": "assets/history/_review/library_miss_hook_shot011_owned_miss.json"
+    },
+    {
+      "provider": "pixabay",
+      "outcome": "candidates-rejected",
+      "evidenceFile": "assets/history/_review/library_miss_hook_shot011_stock_search_miss.json"
+    }
+  ]
+}
