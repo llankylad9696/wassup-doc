@@ -44,13 +44,26 @@ function resolveYtDlpBin() {
   return {cmd:"python", pre:["-m", "yt_dlp"]};
 }
 
-async function materializeYoutubeSource(url, dest, {maxDurationSec = 300} = {}) {
+// 176-item apply batches include ~35+ distinct YouTube sources fetched serially with no resume --
+// a single momentary 403 (YouTube-side signature/CDN hiccup, confirmed transient by immediate
+// manual retries succeeding against the same ID) previously killed the whole batch and forced a
+// full from-scratch re-download. Retry a bounded number of times with backoff before failing for
+// real, since the failure class is genuinely transient, not a code or data bug.
+async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attempts = 3} = {}) {
   const {cmd, pre} = resolveYtDlpBin();
   fs.mkdirSync(path.dirname(dest), {recursive:true});
-  const result = spawnSync(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
-  if (result.status !== 0 || !fs.existsSync(dest)) throw new Error(`yt-dlp download failed: ${(result.stderr || result.error?.message || "unknown error").slice(-800)}`);
-  const bytes = fs.statSync(dest).size;
-  return {bytes, contentType:"video/mp4", detectedKind:"video"};
+  let lastError = "";
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const result = spawnSync(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
+    if (result.status === 0 && fs.existsSync(dest)) {
+      const bytes = fs.statSync(dest).size;
+      return {bytes, contentType:"video/mp4", detectedKind:"video"};
+    }
+    lastError = (result.stderr || result.error?.message || "unknown error").slice(-800);
+    if (fs.existsSync(dest)) fs.rmSync(dest, {force:true});
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, attempt * 5000));
+  }
+  throw new Error(`yt-dlp download failed after ${attempts} attempts: ${lastError}`);
 }
 
 // Not a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or
@@ -680,7 +693,7 @@ async function applySelections() {
       if (transfer.detectedKind === "image") {
         const meta = await sharp(staged).metadata();
         if (!meta.width || !meta.height) throw new Error(`${job.item.name}: downloaded image has no decodable dimensions`);
-        const minimum=Number(job.item.minWidth||((job.item.mediaType==="brand-logo"||job.item.tier==="logo-api")?512:1200));if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
+        const minimum=Number(job.item.minWidth||((job.item.mediaType==="brand-logo"||job.item.tier==="logo-api"||["logo-dev","brandfetch"].includes(job.selected.provider))?512:1200));if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
         const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
       } else if (["video","audio"].includes(transfer.detectedKind)) {
         const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8"});
