@@ -46,7 +46,7 @@ const beatSummaries = beats.map((b) => ({
   heroMoment: !!b.heroMoment, transition: b.transition,
   mediaFile: b.media?.file, mediaType: b.media?.mediaType,
   treatment: b.media?.motionTreatment,
-  heroRationale: b.heroMoment ? (b.media?.heroRationale || b.media?.motionRationale) : undefined,
+  heroRationale: b.heroMoment ? (typeof b.heroMoment === "object" ? b.heroMoment.rationale : null) || b.media?.heroRationale || b.media?.motionRationale : undefined,
   sourceType: b.media?.sourceType,
   designRationale: b.media?.sourceType === "designed-scene" ? b.media?.designRationale : undefined,
 }));
