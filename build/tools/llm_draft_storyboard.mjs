@@ -98,7 +98,7 @@ const run = async () => {
     try { parsed = JSON.parse(result.text); }
     catch (error) { console.error(`llm_draft_storyboard: chunk ${i + 1}/${chunks.length}: model did not return valid JSON: ${error.message}\n${result.text.slice(0, 400)}`); process.exit(1); }
     for (const v of parsed.beatVerdicts || []) if (!beatVerdictsById.has(v.beatId)) beatVerdictsById.set(v.beatId, v); // overlap: first chunk's verdict wins for a beat seen twice
-    for (const f of parsed.findings || []) allFindings.push(f);
+    for (const f of parsed.findings || []) allFindings.push({ ...f, id: `c${i + 1}-${f.id}` }); // prefix with chunk index: the model numbers findings independently per chunk (F1, F2, ...), so raw ids collide across chunks once merged
     authoredBySample = result.authoredBy;
     console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
   }
