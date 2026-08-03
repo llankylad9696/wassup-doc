@@ -44,6 +44,7 @@ const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/hist
 const musicSelPath = path.resolve(ROOT, value("--music-selections", "assets/audio/music/_review/selections.json"));
 const stylePath = path.resolve(ROOT, "build", "style_profiles", `${value("--style-profile", "listicle_senior")}.json`);
 const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence.json");
+const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
 const outPath = path.resolve(ROOT, value("--out", "build/storyboard/draft_storyboard.json"));
 
@@ -52,6 +53,8 @@ const plan = readJson(planPath);
 const manifest = readJson(manifestPath);
 const style = readJson(stylePath);
 const intel = readJson(intelPath);
+const documentaryProfile = readJson(documentaryProfilePath);
+const transitionDefault = documentaryProfile.shotRules?.transitionDefault || "hard-cut";
 const channelProfile = readJson(channelProfilePath);
 const musicSelections = fs.existsSync(musicSelPath) ? readJson(musicSelPath) : null;
 
@@ -200,6 +203,7 @@ const beats = allocations.map((allocation, index) => {
     timelineStartSec: allocation.timelineStartSec,
     timelineEndSec: allocation.timelineEndSec,
     heroMoment: false,
+    transition: transitionDefault,
     _pacing: pacing,
     _productionClass: allocation.productionClass,
   };
