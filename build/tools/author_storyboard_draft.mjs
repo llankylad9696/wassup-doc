@@ -115,7 +115,13 @@ const MOTION_ALT_IMAGE = ["detail-push", "lateral-drift"];
 // pattern-fatigue check measures (up to 6 consecutive image beats on EP001's real census), not
 // same-productionClass runs, which are frequently shorter and under-trigger the rotation.
 const _runState = { count: 0 };
-function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates} = {}) {
+// Short-beat override (2026-08-03, review-3 finding: layered-blur/lateral-drift's dual-layer or
+// larger drift motion is imperceptible on a beat this brief; a beat this short is span-locked to
+// its narration timing, so the fix is treatment choice, not duration). detail-push is the simplest
+// single-axis push in the treatment set and the only one already used as the hero-beat escalation
+// (see the HERO fix above) precisely because it reads fastest at a short hold.
+const SHORT_BEAT_SEC = 3.0;
+function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates, span} = {}) {
   if (!isImage) { _runState.count = 0; return undefined; }
   _runState.count += 1;
   const cutoutFile = path.join("assets", "cutouts", `${allocationId}.png`);
@@ -127,6 +133,7 @@ function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandid
   // finding #4 documented a shared vignette/border frame unifying. Auto-attach it here rather than
   // leaving it as an unused config entry, since every collage-build beat genuinely qualifies.
   if (Array.isArray(collageCandidates) && collageCandidates.length >= 3 && collageCandidates.length <= 5) return {treatment: "collage-build", collageFiles: collageCandidates, motionModifiers: ["provenance-frame"]};
+  if (typeof span === "number" && span < SHORT_BEAT_SEC) return {treatment: "detail-push", shortBeatOverride: true};
   if (_runState.count % 3 === 0) return {treatment: MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length]};
   return {treatment: "layered-blur"};
 }
@@ -175,12 +182,14 @@ const beats = allocations.map((allocation, index) => {
   } else {
     media.file = allocation.selectedFile;
     if (allocation.selectedMediaType === "image") {
-      const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates});
+      const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates, span});
       media.motionTreatment = pick.treatment;
       if (pick.foregroundFile) media.foregroundFile = pick.foregroundFile;
       if (pick.collageFiles) media.collageFiles = pick.collageFiles;
       if (pick.motionModifiers) media.motionModifiers = pick.motionModifiers;
-      media.motionRationale = pick.treatment === "parallax-2.5d"
+      media.motionRationale = pick.shortBeatOverride
+        ? `Short-beat override: this beat's span (${span.toFixed(2)}s, locked to its narration/census timing) is below the ${SHORT_BEAT_SEC}s threshold below which layered-blur/lateral-drift's larger or dual-layer motion can't register -- detail-push's single-axis push is the fastest-reading treatment in the set, so it is used here instead without altering the census-locked duration.`
+        : pick.treatment === "parallax-2.5d"
         ? `Verified cutout foreground exists for this allocation; isolated-subject hero treatment per image_treatment_policy.json's selectionOrder.`
         : pick.treatment === "contextual-evidence"
         ? `Manifest evidence confirms a genuine legible label/document match (not a thematic substitute) for this beat -- archival-evidence treatment per image_treatment_policy.json's selectionOrder: ${manifestEntry?.relevance?.reason || rationale}`
