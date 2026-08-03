@@ -195,6 +195,7 @@ const beats = allocations.map((allocation, index) => {
     id: allocation.beatId,
     cue,
     visual_intent: item?.visualIntent || rationale,
+    narrativeRole: allocation.productionClass,
     media,
     timelineStartSec: allocation.timelineStartSec,
     timelineEndSec: allocation.timelineEndSec,
