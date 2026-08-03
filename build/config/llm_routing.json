@@ -19,7 +19,7 @@
   },
   "ceilings": {
     "perEpisodeUsd": 2.0,
-    "perCallMaxTokens": 4000
+    "perCallMaxTokens": 6000
   },
   "tasks": {
     "narration-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
@@ -31,8 +31,8 @@
     "image-prompt-draft": {"provider": "deepseek", "model": "deepseek-v4-flash", "thinking": false, "maxTokens": 1200, "mayAccept": false},
     "music-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
     "sfx-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresAudio": true, "maxTokens": 1000, "mayAccept": false},
-    "storyboard-revision-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
-    "storyboard-review-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 3500, "mayAccept": false},
+    "storyboard-revision-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 6000, "mayAccept": false},
+    "storyboard-review-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 6000, "mayAccept": false},
     "semantic-frame-review": {"provider": "gemini", "model": "gemini-3.6-flash", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
     "snapshot-smoke-review": {"provider": "gemini", "model": "gemma-4-31b-it", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
     "script-section-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 4000, "mayAccept": false},
