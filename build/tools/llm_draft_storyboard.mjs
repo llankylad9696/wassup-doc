@@ -47,6 +47,8 @@ const beatSummaries = beats.map((b) => ({
   mediaFile: b.media?.file, mediaType: b.media?.mediaType,
   treatment: b.media?.motionTreatment,
   heroRationale: b.heroMoment ? (b.media?.heroRationale || b.media?.motionRationale) : undefined,
+  sourceType: b.media?.sourceType,
+  designRationale: b.media?.sourceType === "designed-scene" ? b.media?.designRationale : undefined,
 }));
 
 // A real EP001 revision has 194 beats -- far past what one call fits inside
@@ -56,7 +58,7 @@ const beatSummaries = beats.map((b) => ({
 // output (not full beat data again) to produce the whole-episode sequence/coverage/pacing verdicts.
 const chunkBeats = (list) => chunkWithOverlap(list);
 
-const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? ` HERO(${b.heroRationale || "no rationale recorded"})` : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.mediaFile || "(none)"}`;
+const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? ` HERO(${b.heroRationale || "no rationale recorded"})` : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.sourceType === "designed-scene" ? `DESIGNED-SCENE (native motion-graphics card, no file by design: ${(b.designRationale || "").slice(0, 140)})` : b.mediaFile || "(none)"}`;
 
 const chunkPrompt = (chunk, chunkIndex, totalChunks) => `You are an independent storyboard critic reviewing PART ${chunkIndex + 1} of ${totalChunks} of a
 documentary episode (${rev.episode}), revision ${rev.revisionHash.slice(0, 12)}. You do NOT propose new media
@@ -72,6 +74,14 @@ duration is short or its motion "can't fully register" in the time available -- 
 acted on and re-raising it every revision blocks this storyboard from ever locking. Only raise a duration
 finding if the SEQUENCE around it is genuinely broken (e.g. a beat's media file is wrong for its cue, or
 a treatment is applied that the media type cannot support) -- not for duration or motion-completion alone.
+
+IMPORTANT constraint on designed-scene beats: a beat shown as "media=DESIGNED-SCENE" has deliberately NO
+file -- it renders as a native HyperFrames motion-graphics/rank-comparison card built at render time from
+its designRationale text (shown inline), not a sourced photo or clip. This is a real, approved, first-class
+coverage choice (used when no on-topic sourced media cleared independent review after real search), not a
+missing-media defect. Do NOT raise a finding calling this a "blank screen," "missing media," or "visual gap"
+-- only flag a DESIGNED-SCENE beat if its designRationale text itself is thin, contradicts the cue, or the
+beat is marked HERO without any designRationale at all.
 
 Beats in this slice (in episode order):
 ${chunk.map(beatLine).join("\n")}
