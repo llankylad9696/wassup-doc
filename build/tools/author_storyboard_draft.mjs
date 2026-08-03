@@ -235,6 +235,23 @@ for (let w = 0; w < windows; w++) {
   }
 }
 
+// Hero-beat visual differentiation (2026-08-03, independent-review finding): heroMoment is decided
+// AFTER motionTreatment is picked above, so a hero beat previously got the same treatment as any
+// other beat of its type -- no visual signal that this is the anchor moment for its window. Keep
+// timing untouched (it is locked to narration/census timing; stretching it would desync audio,
+// which is a worse defect than a plain hold), but intensify the still treatment to the strongest
+// tier and record why, so hero status is visually legible without changing the cut.
+for (const b of beats) {
+  if (!b.heroMoment) continue;
+  if (b.media.mediaType === "image" && b.media.motionTreatment && b.media.motionTreatment !== "parallax-2.5d") {
+    const priorTreatment = b.media.motionTreatment;
+    b.media.motionTreatment = "detail-push";
+    b.media.motionRationale = `HERO beat (${b.heroMoment.type}): upgraded from "${priorTreatment}" to a deliberate detail-push per image_treatment_policy.json's escalation for anchor moments -- distinguishes this beat's hold from surrounding non-hero stills without altering its census-locked duration.`;
+  } else if (b.media.mediaType === "video") {
+    b.media.heroRationale = `HERO beat (${b.heroMoment.type}): this video hold is the window's anchor moment; no motion treatment applies to video, so distinction comes from framing/pacing plan and the heroMoment cadence itself, not an added effect.`;
+  }
+}
+
 const beatDecisions = beats.map((b) => ({
   beatId: b.id,
   informationDensity: b._pacing.informationDensity,
