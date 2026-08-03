@@ -67,6 +67,18 @@ BGM_DIR="$ROOT/assets/bgm"
 # not a coin flip at concat time. The locked storyboard selection is the only legal source.
 SB_FINAL="$(dirname "$0")/storyboard/final.json"
 [ -f "$SB_FINAL" ] || { echo "HARD STOP: locked storyboard final is missing; no BGM fallback exists"; exit 1; }
+BGM_DEFERRED=$(node -e '
+  const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
+  const s=f.bgmSelection||{};
+  process.stdout.write(s.deferred===true ? "1" : "0");
+' "$SB_FINAL")
+if [ "$BGM_DEFERRED" = "1" ]; then
+  # DEFERRED BGM (2026-08-03, user-directed standing default): score generation was unavailable
+  # at storyboard-lock time. Ship the concat with narration/SFX only; BGM is mixed in later as its
+  # own separate post-final step (never silently skipped without a record of why).
+  echo "BGM: deferred at storyboard lock (score generation unavailable) -- shipping this concat without BGM; add it later as a separate post-final mix step"
+  cp "$TMP_CONCAT" "$TMP_FINAL"
+else
 BGM_FROM_SB=$(node -e '
   const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
   const s=f.bgmSelection||{};
@@ -90,6 +102,7 @@ ffmpeg -y -i "$TMP_CONCAT" \
   -map 0:v -map "[out]" \
   -c:v copy -c:a aac -b:a 192k \
   "$TMP_FINAL"
+fi
 
 echo "=== Final ==="
 node build/tools/verify_final_media.mjs "$EPISODE_ID" --candidate

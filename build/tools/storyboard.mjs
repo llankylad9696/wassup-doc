@@ -208,17 +208,25 @@ function validateBeats(doc, stage) {
   // at concat time (final_concat.sh) — the least rigorous choice in the whole pipeline. It is now
   // a deliberate storyboard-time decision, hard-gated the same way as nicheConfirmation.
   const bgm = doc.bgmSelection;
-  if (!bgm || !bgm.file || !bgm.reason) die(`${stage}: no bgmSelection {file, reason, candidatesConsidered} — pick deliberately from assets/bgm/ and record why. final_concat.sh has no random or environment fallback.`);
-  if (!(Number.isInteger(bgm.candidatesConsidered) && bgm.candidatesConsidered >= 3)) die(`${stage}: bgmSelection.candidatesConsidered must be an integer >=3 — a single un-compared track cannot lock`);
-  // PRESENCE-IS-NOT-CORRECTNESS: `reason` truthy ("x" passes) proved nothing about whether the
-  // pick was actually deliberate — require a real explanation of the mood/pacing fit.
-  if (!hasSubstance(bgm.reason)) die(`${stage}: bgmSelection.reason is missing or too thin ("${bgm.reason || ""}") — explain why "${bgm.file}" fits this episode's mood/pacing, not a placeholder`);
-  // BASENAME-ONLY (2026-07-13, real EP021 defect): final_concat.sh joins bgm.file onto its own
-  // BGM_DIR ("assets/bgm/" + bgm.file) — a file value that ALREADY includes the "assets/bgm/"
-  // prefix produces a doubled, nonexistent path ("assets/bgm/assets/bgm/track.mp3") and CONCAT
-  // hard-fails. This is exactly the kind of authoring mistake a schema check should make
-  // impossible rather than relying on the agent to remember the convention correctly every time.
-  if (/[\\/]/.test(bgm.file)) die(`${stage}: bgmSelection.file "${bgm.file}" must be a bare filename (e.g. "kitchen_glow.mp3"), not a path — final_concat.sh joins it onto assets/bgm/ itself; including the directory prefix produces a doubled, nonexistent path and hard-fails CONCAT.`);
+  // DEFERRED BGM (2026-08-03, user-directed standing default): when the score-generation route
+  // (Suno/AI33) is genuinely unavailable (rate-limited, down), BGM is not a lock blocker — skip it
+  // now and mix it in as its own step after final_concat, later. This is an explicit, honest
+  // "no music yet" state, never a fake selection to force the gate to pass.
+  if (bgm && bgm.deferred === true) {
+    if (!hasSubstance(bgm.reason, 30)) die(`${stage}: bgmSelection.deferred requires a substantive reason (why generation was unavailable, and that it will be mixed in post-concat later) — not a placeholder`);
+  } else {
+    if (!bgm || !bgm.file || !bgm.reason) die(`${stage}: no bgmSelection {file, reason, candidatesConsidered} — pick deliberately from assets/bgm/ and record why, or set {deferred:true, reason} to skip BGM for now and add it after final_concat. final_concat.sh has no random or environment fallback.`);
+    if (!(Number.isInteger(bgm.candidatesConsidered) && bgm.candidatesConsidered >= 3)) die(`${stage}: bgmSelection.candidatesConsidered must be an integer >=3 — a single un-compared track cannot lock`);
+    // PRESENCE-IS-NOT-CORRECTNESS: `reason` truthy ("x" passes) proved nothing about whether the
+    // pick was actually deliberate — require a real explanation of the mood/pacing fit.
+    if (!hasSubstance(bgm.reason)) die(`${stage}: bgmSelection.reason is missing or too thin ("${bgm.reason || ""}") — explain why "${bgm.file}" fits this episode's mood/pacing, not a placeholder`);
+    // BASENAME-ONLY (2026-07-13, real EP021 defect): final_concat.sh joins bgm.file onto its own
+    // BGM_DIR ("assets/bgm/" + bgm.file) — a file value that ALREADY includes the "assets/bgm/"
+    // prefix produces a doubled, nonexistent path ("assets/bgm/assets/bgm/track.mp3") and CONCAT
+    // hard-fails. This is exactly the kind of authoring mistake a schema check should make
+    // impossible rather than relying on the agent to remember the convention correctly every time.
+    if (/[\\/]/.test(bgm.file)) die(`${stage}: bgmSelection.file "${bgm.file}" must be a bare filename (e.g. "kitchen_glow.mp3"), not a path — final_concat.sh joins it onto assets/bgm/ itself; including the directory prefix produces a doubled, nonexistent path and hard-fails CONCAT.`);
+  }
 
   const beats = doc.beats || [];
   if (beats.length < 5) die(`${stage}: only ${beats.length} beats — a full episode plan has every scene`);
