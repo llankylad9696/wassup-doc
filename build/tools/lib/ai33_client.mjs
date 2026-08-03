@@ -35,7 +35,20 @@ export function createAi33Client(root = process.cwd()) {
       if (!taskId) throw new Error(`AI33 response did not include task_id: ${JSON.stringify(taskOrId).slice(0, 500)}`);
       const started = Date.now();
       while (Date.now() - started < timeoutMs) {
-        const task = await requestJson(`${base}/v1/task/${encodeURIComponent(taskId)}`, {headers}, 30000);
+        let task;
+        try {
+          task = await requestJson(`${base}/v1/task/${encodeURIComponent(taskId)}`, {headers}, 30000);
+        } catch (error) {
+          // Per docs (build/tools/lib/ai33_client.mjs's OpenSpeaker API doc): HTTP 503 with code
+          // "server_busy" is temporary server capacity pressure, not a task failure or a user
+          // rate-limit violation, and should be retried like any other transient poll -- a single
+          // 503 during a 30-minute polling window must not kill an otherwise-succeeding task.
+          if (error.status === 503 || /server_busy/i.test(String(error.message))) {
+            await new Promise(resolve => setTimeout(resolve, intervalMs));
+            continue;
+          }
+          throw error;
+        }
         const status = String(task.status || task.state || task.data?.status || task.data?.state || "").toLowerCase();
         if (["completed", "complete", "succeeded", "success", "done"].includes(status)) return {taskId, task};
         if (["failed", "error", "cancelled", "canceled"].includes(status)) throw new Error(`AI33 task ${taskId} failed: ${JSON.stringify(task).slice(0, 1000)}`);
