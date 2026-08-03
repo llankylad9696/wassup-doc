@@ -43,8 +43,10 @@ const requiredSkills = (fs.existsSync(POLICY) ? read(POLICY).workflow?.requiredR
 const beats = rev.storyboard.beats || [];
 const beatSummaries = beats.map((b) => ({
   id: b.id, type: b.type, timelineStartSec: b.timelineStartSec, timelineEndSec: b.timelineEndSec,
-  heroMoment: b.heroMoment || false, treatment: b.treatment, transition: b.transition,
+  heroMoment: !!b.heroMoment, transition: b.transition,
   mediaFile: b.media?.file, mediaType: b.media?.mediaType,
+  treatment: b.media?.motionTreatment,
+  heroRationale: b.heroMoment ? (b.media?.heroRationale || b.media?.motionRationale) : undefined,
 }));
 
 // A real EP001 revision has 194 beats -- far past what one call fits inside
@@ -54,7 +56,7 @@ const beatSummaries = beats.map((b) => ({
 // output (not full beat data again) to produce the whole-episode sequence/coverage/pacing verdicts.
 const chunkBeats = (list) => chunkWithOverlap(list);
 
-const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? " HERO" : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.mediaFile || "(none)"}`;
+const beatLine = (b, i) => `${i + 1}. ${b.id} [${b.type}]${b.heroMoment ? ` HERO(${b.heroRationale || "no rationale recorded"})` : ""} ${b.timelineStartSec}-${b.timelineEndSec}s treatment=${b.treatment || "none"} transition=${b.transition || "none"} media=${b.mediaFile || "(none)"}`;
 
 const chunkPrompt = (chunk, chunkIndex, totalChunks) => `You are an independent storyboard critic reviewing PART ${chunkIndex + 1} of ${totalChunks} of a
 documentary episode (${rev.episode}), revision ${rev.revisionHash.slice(0, 12)}. You do NOT propose new media
