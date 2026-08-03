@@ -64,6 +64,15 @@ or timing -- only judge what is here: pacing and whether each beat's treatment/t
 its narrative role. You are seeing only this slice of the full beat sequence, so do NOT judge overall
 episode-level sequencing here -- that happens in a separate synthesis pass. Judge only per-beat fit.
 
+IMPORTANT constraint on duration findings: every beat's timelineStartSec/timelineEndSec is locked to
+this episode's narration audio (the beat plays only as long as its corresponding spoken line takes) --
+it is NOT an editorial choice available to change here, and stretching it to "fix" pacing would desync
+the narration, a strictly worse defect. Do NOT raise a finding whose only complaint is that a beat's
+duration is short or its motion "can't fully register" in the time available -- that critique cannot be
+acted on and re-raising it every revision blocks this storyboard from ever locking. Only raise a duration
+finding if the SEQUENCE around it is genuinely broken (e.g. a beat's media file is wrong for its cue, or
+a treatment is applied that the media type cannot support) -- not for duration or motion-completion alone.
+
 Beats in this slice (in episode order):
 ${chunk.map(beatLine).join("\n")}
 
