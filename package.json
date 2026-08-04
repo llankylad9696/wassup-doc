@@ -121,6 +121,8 @@
     "@remotion/three": "^4.0.499",
     "@remotion/transitions": "^4.0.499",
     "@types/d3": "^7.4.3",
-    "d3": "^7.9.0"
+    "d3": "^7.9.0",
+    "dictionary-en": "^4.0.0",
+    "nspell": "^2.1.5"
   }
 }
