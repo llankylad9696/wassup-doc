@@ -316,7 +316,11 @@ async function reviewCandidate(name, record, candidate) {
   const selection = {
     pick: candidate.id,
     scorecard: parsed.scorecard,
-    reason: parsed.reason,
+    // Some models occasionally nest the explanation only inside scorecard.reason and omit the
+    // top-level field the prompt asked for -- fall back to it rather than writing an empty reason
+    // that review.mjs's floor then refuses (confirmed live: gemma-4-31b-it did this for a real,
+    // substantive verdict that was otherwise complete).
+    reason: parsed.reason || parsed.scorecard?.reason,
     verifiedContent: parsed.verifiedContent,
     mustShowEvidence: mustShowList.map((requirement, i) => ({ requirement, evidence: rawShowEvidence[i]?.evidence })),
     mustAvoidEvidence: mustAvoidList.map((exclusion, i) => ({ exclusion, verifiedAbsent: rawAvoidEvidence[i]?.verifiedAbsent, evidence: rawAvoidEvidence[i]?.evidence })),
