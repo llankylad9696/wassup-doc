@@ -97,8 +97,12 @@ if (fs.existsSync(chaptersDir)) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
     counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
     counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;
-    // glitch fires 6 tweens per call; only the first step is uniquely {opacity:0,x:0,duration:0.001}
-    counts.glitch += (html.match(/tl\.to\('#accent-glitch',\{opacity:0,x:0,duration:0\.001\}/g) || []).length;
+    // glitch fires 6 tweens per call (gen.mjs's accentGlitch steps: [[0,0,0],[0.03,1,-6],...,
+    // [0.18,0,0]]) -- the FIRST step [0,0,0] is NOT unique: the LAST step [0.18,0,0] emits the
+    // identical string {opacity:0,x:0,duration:0.001}, so matching on it double-counted every
+    // real call (confirmed live: 2 real accentGlitch() calls -> 4 regex matches). The second step
+    // {opacity:1,x:-6,...} is the one truly-unique-per-burst keyframe -- match that instead.
+    counts.glitch += (html.match(/tl\.to\('#accent-glitch',\{opacity:1,x:-6,duration:0\.001\}/g) || []).length;
     counts.whippan += (html.match(/tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/g) || []).length;
   }
   const total = counts.radialblur + counts.lightleak + counts.glitch + counts.whippan;

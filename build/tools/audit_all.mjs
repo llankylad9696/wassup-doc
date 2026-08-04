@@ -624,6 +624,34 @@ if (fs.existsSync(chaptersDir)) {
   try { sharpMod = (await import("sharp")).default; } catch {}
   if (!sharpMod) { provenanceOk = false; console.error("✘ NEAR-DUPE FAIL: sharp unavailable — the perceptual near-dupe gate cannot run (fail-closed; npm install)"); }
   else {
+    // INTENTIONAL-REUSE EXEMPTION (2026-08-04): this gate was built to catch a materializer bug
+    // (10 generated "variants" differing by one circle position). It does NOT distinguish that
+    // from the media-sourcing pipeline's own MAX_ASSET_REUSE policy (fetch_history_media.mjs /
+    // author_stock_shortlist.mjs), which deliberately reuses a scarce, already-reviewed real
+    // candidate across up to 3 beats when no genuinely distinct on-topic alternative exists --
+    // every such reuse is real content, independently reviewed once, not a defect. Cross-check
+    // history_manifest.json: two files that trace to the SAME reviewed candidateId (or are
+    // byte-identical, fileSha256) are an intentional, policy-compliant reuse, not the cosmetic-
+    // variant bug this gate exists to catch -- skip those pairs, keep flagging everything else
+    // (two DIFFERENT candidates that happen to look alike is still a genuine sourcing defect).
+    const manifestFile = path.join(ROOT_DIR, "assets", "history", "history_manifest.json");
+    const provenanceByFile = new Map();
+    if (fs.existsSync(manifestFile)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+        for (const asset of manifest.assets || []) {
+          const key = String(asset.file || "").replaceAll("\\", "/");
+          if (key) provenanceByFile.set(key, { candidateId: asset.candidateId || null, fileSha256: asset.fileSha256 || null });
+        }
+      } catch {}
+    }
+    const sameReviewedSource = (relA, relB) => {
+      const a = provenanceByFile.get(relA), b = provenanceByFile.get(relB);
+      if (!a || !b) return false;
+      if (a.candidateId && b.candidateId && a.candidateId === b.candidateId) return true;
+      if (a.fileSha256 && b.fileSha256 && a.fileSha256 === b.fileSha256) return true;
+      return false;
+    };
     const { execFileSync: execFF } = await import("node:child_process");
     const thumb = async (absFile) => {
       try {
@@ -653,6 +681,7 @@ if (fs.existsSync(chaptersDir)) {
         for (let i = 0; i < n; i++) sum += Math.abs(thumbs[a].t[i] - thumbs[b].t[i]);
         const mad = sum / n;
         if (mad < THRESH) {
+          if (sameReviewedSource(thumbs[a].rel, thumbs[b].rel)) continue;
           provenanceOk = false;
           console.error(`✘ NEAR-DUPE FAIL [${chName}]: "${thumbs[a].rel}" and "${thumbs[b].rel}" are perceptually near-identical (MAD ${mad.toFixed(1)} < ${THRESH}) yet scheduled as distinct visuals — cosmetic variants are not visual variety`);
         }
