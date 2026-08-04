@@ -644,7 +644,7 @@ export function buildChapter(ch){
       if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor:hookCursor, dur:hookDur});
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor:hookCursor, dur:hookDur});
         continue;
       }
       if (!media.file) throw new Error(`hook storyboard beat ${b.id} has no media.file and is not a designed-scene beat — metadata cannot be rendered as a card`);
@@ -1028,15 +1028,25 @@ export function buildChapter(ch){
   // "Evidence" scene family from production/DESIGN.md for a beat with no genuine sourced
   // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
   // real, attested reason, exactly like every other beat's media.rationale.
-  function emitDesignedCardSegment({id, beatId, cursor, dur, cue}){
+  function emitDesignedCardSegment({id, beatId, cursor, dur, cue, cardHeadline, cardClaim}){
     const stageId = `${id}_stage`;
+    // PROSE FAIL FIX (2026-08-04): this card used to render the raw beat `cue` (the spoken
+    // narration line) verbatim as on-screen text -- since that same string is also quoted in
+    // final.json/review.json evidence, audit_text.mjs's meta-vocabulary check correctly flagged
+    // it as leaked production metadata. Every designed-scene beat is authored with a real
+    // cardHeadline/cardClaim pair distinct from its narration line (see
+    // build/storyboard/final.json beat.media.cardHeadline/cardClaim) -- use that intended card
+    // copy when present, falling back to the cue only for the rare beat that predates this field.
+    const bodyHtml = cardHeadline
+      ? `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
+      : `<div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
     // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
     // multi-element designed card, not a plain single image/video beat that happens to share
     // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
     // kinds -- see the id-shape regex this replaces in audit_layout.mjs's isDesignedSegment).
     hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
-      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;align-items:center;justify-content:center;padding:160px;">
-        <div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>
+      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:160px;">
+        ${bodyHtml}
       </div>
     </div>`);
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);
@@ -1051,9 +1061,9 @@ export function buildChapter(ch){
   // change, just multiple fade-in/out card-host divs (sharing data-storyboard-beat) standing in
   // for one continuous static hold -- which also literally satisfies the gate's own "fine only
   // if internally animated in sequenced beats" exemption language, not just its letter.
-  function emitDesignedCard({id, beatId, cue, rationale, cursor, dur}){
+  function emitDesignedCard({id, beatId, cue, rationale, cardHeadline, cardClaim, cursor, dur}){
     if (dur <= DESIGNED_HOLD_MAX) {
-      emitDesignedCardSegment({id, beatId, cursor, dur, cue});
+      emitDesignedCardSegment({id, beatId, cursor, dur, cue, cardHeadline, cardClaim});
       return;
     }
     const segCount = Math.ceil(dur / DESIGNED_HOLD_MAX);
@@ -1062,7 +1072,7 @@ export function buildChapter(ch){
       const segCursor = Q(cursor + i * segLen);
       const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
       const segId = i === 0 ? id : `${id}s${i}`;
-      emitDesignedCardSegment({id: segId, beatId, cursor: segCursor, dur: segDur, cue});
+      emitDesignedCardSegment({id: segId, beatId, cursor: segCursor, dur: segDur, cue, cardHeadline, cardClaim});
     }
   }
 
@@ -1110,7 +1120,7 @@ export function buildChapter(ch){
       }
       const id = `sbmedia${it.n}_${i}`;
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat — unresolved query cannot be rendered`);
@@ -1166,7 +1176,7 @@ export function buildChapter(ch){
       }
       const id = `${idPrefix}_${i}`;
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cursor, dur});
+        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat`);
