@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// SECOND-OPINION AUDIT SWEEP VIA OPENCODE GO (2026-08-05, user-directed): a genuinely different
+// model family reviewing the same files catches different bugs than DeepSeek does -- this is a
+// parallel, independent lane, not a DeepSeek replacement or fallback.
+//
+// IMPORTANT, confirmed live against the user's real OpenCode Go key: asking `deepseek-v4-flash`
+// on OpenCode Go to self-report its identity returned "Claude 3.5 Sonnet", corroborating an open
+// GitHub issue that the same model id serves a mislabeled/wrong DeepSeek version. Do NOT add any
+// "deepseek-*" model id here -- this file deliberately only uses model families with no such
+// mislabeling report (Kimi, GLM, Qwen, MiniMax), so a finding attributed to "Kimi K3" is actually
+// reviewed by something in that family, not a silently substituted model.
+//
+// Same non-gated, unregistered posture as deepseek_sweep.mjs (see that file's header for why):
+// standalone, run directly with node, never through stage_runner.mjs, never registered in
+// lib/gate_integrity.mjs. Findings are advisory only -- DeepSeek/OpenCode/Claude, whoever raised
+// it, a human or Claude verifies against real source before anything gets fixed.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { loadEnv, credential } from "./lib/env.mjs";
+import { requestJson } from "./lib/http.mjs";
+
+const ROOT = process.cwd();
+const TOOLS_DIR = path.join(ROOT, "build", "tools");
+const STATE_FILE = path.join(ROOT, "build", "audit", "opencode_sweep_state.json");
+const FINDINGS_MD = path.join(ROOT, "build", "OPENCODE_SWEEP_FINDINGS.md");
+const BASE_URL = "https://opencode.ai/zen/go/v1/chat/completions";
+// MODEL POOL: each file is reviewed by ONE of these, round-robined across the queue -- real model
+// diversity across the sweep (not just one second opinion, several different ones) without paying
+// for every model on every file. All three smoke-tested live on this account 2026-08-05 with a
+// real file + response_format:"json_object" and confirmed to return clean, parseable JSON.
+// glm-5.2 and minimax-m3 were also tried and REJECTED: glm-5.2 returned finish_reason:"stop" with
+// empty content (silent failure, not caught by the truncation check), minimax-m3 leaked raw
+// <think> reasoning tags into the content field instead of respecting response_format, which would
+// corrupt JSON parsing on every call. Don't add either back without re-verifying live first.
+const MODEL_POOL = ["kimi-k3", "mimo-v2.5", "qwen3.7-max"];
+const MAX_FILE_CHARS = 60_000;
+// CONCURRENCY: no serialization anywhere in this tool by design (user-directed: "parallelise it
+// don't stick things in queue where possible"). Files run concurrently up to this bound; the Go
+// plan's 5-hour cap ($12) and per-model request ceilings (tens of thousands/5hr for the cheaper
+// models) give enormous headroom over one ~97-file pass, so a generous bound costs nothing.
+const SWEEP_CONCURRENCY = 20;
+
+const argv = process.argv.slice(2);
+const loop = argv.includes("--loop");
+const rescanAll = argv.includes("--rescan-all");
+const intervalMin = Number((argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1]) || 25);
+
+function readJsonSafe(file, fallback) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } }
+function writeJson(file, doc) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`); }
+function sha256(text) { return crypto.createHash("sha256").update(text).digest("hex"); }
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function listToolFiles() {
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(".mjs")) out.push(full);
+    }
+  };
+  walk(TOOLS_DIR);
+  return out.sort();
+}
+
+// Same convention text as deepseek_sweep.mjs, kept in sync deliberately (not imported -- these are
+// two independent, standalone sweep tools by design, matching the project's own preference that
+// AUDIT-class tools stay dependency-light and self-contained).
+const REPO_CONVENTIONS = `This is a video-production pipeline (build/tools/*.mjs, Node ESM). House rules to know before
+flagging something as a bug:
+- Gate files are tiered HARDCODED/AUTO (lib/gate_integrity.mjs) -- editing one is INTENTIONALLY meant
+  to require human reapproval; that is not itself a bug.
+- "Fail closed" is deliberate: a check that cannot evaluate its input should throw/fail, not skip or
+  default to pass. Do not suggest making a strict check more lenient as a "robustness" fix.
+- No shell:true anywhere in this tree (enforced by a repo test) -- do not suggest adding it.
+- Never hardcode an episode id (e.g. "EP001") in a tool -- flag this if you see it as a real literal,
+  not in a comment/example.
+- verify_*/audit_*/validate_* tools are independent REVIEWERS of producer output; a verify_* tool
+  importing a producer's internal state to "fix" a check is a real bug (producer/reviewer collapse).
+- Constants duplicated across 2+ files instead of imported from lib/ are a real, repeatedly-confirmed
+  bug class in this repo -- flag genuine duplication.
+Focus on: correctness bugs (wrong logic, off-by-one, unhandled edge case that WILL occur in practice),
+race conditions, silent data loss, security issues (path traversal, injection, secret leakage), dead
+code, and genuine inefficiency (not style). Do not flag formatting, naming, or missing comments.`;
+
+async function callOpenCode(env, model, systemText, userText) {
+  const key = credential(env, "OPENCODE_API_KEY");
+  if (!key) throw new Error("opencode_sweep: OPENCODE_API_KEY is missing or PENDING in .env");
+  const body = {
+    model,
+    messages: [{ role: "system", content: systemText }, { role: "user", content: userText }],
+    max_tokens: 16000,
+    reasoning_effort: "low",
+    response_format: { type: "json_object" },
+  };
+  const json = await requestJson(BASE_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }, 150000);
+  const finishReason = json.choices?.[0]?.finish_reason;
+  const content = json.choices?.[0]?.message?.content ?? "";
+  if (finishReason === "length" && !content) throw new Error(`response truncated before any content (finish_reason=length)`);
+  return content;
+}
+
+function parseFindings(raw, filePath) {
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return { error: `response was not valid JSON for ${filePath}`, findings: [] }; }
+  const findings = Array.isArray(parsed.findings) ? parsed.findings : [];
+  return {
+    findings: findings.filter((f) => f && typeof f === "object" && f.summary).map((f) => ({
+      severity: ["high", "medium", "low"].includes(f.severity) ? f.severity : "medium",
+      category: String(f.category || "unspecified").slice(0, 60),
+      line: Number.isFinite(Number(f.line)) ? Number(f.line) : null,
+      summary: String(f.summary || "").slice(0, 400),
+      why: String(f.why || f.rationale || "").slice(0, 600),
+    })),
+  };
+}
+
+async function reviewFile(env, model, absPath) {
+  const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+  let content = fs.readFileSync(absPath, "utf8");
+  const truncated = content.length > MAX_FILE_CHARS;
+  if (truncated) content = content.slice(0, MAX_FILE_CHARS);
+  const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
+
+${REPO_CONVENTIONS}
+
+Review this file. Reply with ONLY a JSON object, no prose outside it:
+{"findings": [{"severity": "high"|"medium"|"low", "category": "<short label>", "line": <number or null>, "summary": "<the specific defect, one or two sentences>", "why": "<concrete failure scenario: what input/state triggers it and what goes wrong>"}]}
+If you find nothing genuinely worth flagging under the rules above, reply {"findings": []}.
+
+\`\`\`javascript
+${content}
+\`\`\``;
+  const raw = await callOpenCode(env, model, "You are a careful, skeptical senior code reviewer. Only report real, concrete defects you can point to specific lines for -- never vague style opinions.", userText);
+  return { rel, model, ...parseFindings(raw, rel) };
+}
+
+function appendFindingsMd(rel, result) {
+  if (!result.findings.length && !result.error) return;
+  fs.mkdirSync(path.dirname(FINDINGS_MD), { recursive: true });
+  if (!fs.existsSync(FINDINGS_MD)) fs.writeFileSync(FINDINGS_MD, "# OpenCode Go Sweep Findings\n\nSecond-opinion lane, independent model family from the DeepSeek sweep (see build/DEEPSEEK_SWEEP_FINDINGS.md). Append-only, advisory -- verify against real source before acting.\n\n");
+  let block = `## ${rel} (reviewed by ${result.model}) -- ${new Date().toISOString()}\n\n`;
+  if (result.error) block += `_${result.error}_\n\n`;
+  for (const f of result.findings) {
+    block += `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}\n  - Why: ${f.why}\n`;
+  }
+  block += "\n";
+  fs.appendFileSync(FINDINGS_MD, block);
+}
+
+async function reviewOneFile(env, state, absPath, modelForIndex) {
+  const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+  const content = fs.readFileSync(absPath, "utf8");
+  const hash = sha256(content);
+  if (!rescanAll && state.files[rel]?.sha256 === hash) return null;
+  try {
+    const result = await reviewFile(env, modelForIndex, absPath);
+    appendFindingsMd(rel, result);
+    if (result.error) {
+      console.error(`[opencode_sweep] ${rel} (${modelForIndex}): ERROR -- ${result.error} (will retry next pass, not cached)`);
+      return { rel, findingsCount: 0, errored: true };
+    }
+    state.files[rel] = { sha256: hash, model: modelForIndex, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    writeJson(STATE_FILE, state);
+    console.log(`[opencode_sweep] ${rel} (${modelForIndex}): ${result.findings.length} finding(s)`);
+    return { rel, findingsCount: result.findings.length, errored: false };
+  } catch (error) {
+    console.error(`[opencode_sweep] ${rel} (${modelForIndex}): FAILED -- ${error.message} (will retry next pass, not cached)`);
+    return { rel, findingsCount: 0, errored: true };
+  }
+}
+
+async function sweepOnce(env, state) {
+  const files = listToolFiles();
+  let cursor = 0;
+  let reviewed = 0, withFindings = 0, totalFindings = 0;
+  async function worker() {
+    while (cursor < files.length) {
+      const index = cursor++;
+      const absPath = files[index];
+      const model = MODEL_POOL[index % MODEL_POOL.length]; // round-robin: real model diversity across the sweep
+      const outcome = await reviewOneFile(env, state, absPath, model);
+      if (outcome) {
+        reviewed++;
+        if (outcome.findingsCount) { withFindings++; totalFindings += outcome.findingsCount; }
+      }
+      await sleep(300);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(SWEEP_CONCURRENCY, files.length) }, worker));
+  console.log(`[opencode_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings.`);
+  return reviewed;
+}
+
+(async () => {
+  const env = loadEnv(ROOT);
+  if (!credential(env, "OPENCODE_API_KEY")) {
+    console.error("opencode_sweep: OPENCODE_API_KEY missing/PENDING in .env -- nothing to do.");
+    process.exit(1);
+  }
+  const state = readJsonSafe(STATE_FILE, { schemaVersion: 1, files: {} });
+  do {
+    await sweepOnce(env, state);
+    if (loop) {
+      console.log(`[opencode_sweep] sleeping ${intervalMin}min before next pass...`);
+      await sleep(intervalMin * 60 * 1000);
+    }
+  } while (loop);
+})();
