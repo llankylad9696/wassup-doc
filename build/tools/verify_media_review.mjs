@@ -128,6 +128,27 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
 }
 for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !selectionDoc.items[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
 
+// SCORE-DISTRIBUTION INERTNESS CHECK (P4, 2026-08-05): a reviewer that has stopped discriminating
+// looks structurally identical to a healthy one that just approved everything -- both pass every
+// per-item validateSelection() check above. Confirmed live in production: one prompt revision made
+// EVERY reviewed candidate fail (186/193, semantic:0 across genuinely different footage); the
+// following revision made EVERY selected pick cluster at semantic>=8 with nothing lower (162/162
+// strict, {10:101, 9:37, 8:24}) -- the second state is just as diagnostic of a broken rubric as the
+// first, since real, visually-varied source material should not score identically that often. This
+// is advisory of a rubric defect, not a per-item correctness check, so it only fires on a batch large
+// enough for a real distribution to be meaningful (small batches legitimately can cluster).
+const MIN_BATCH_FOR_DISTRIBUTION_CHECK = 20;
+{
+  const semanticScores = Object.values(selectionDoc.items || {}).map(s => Number(s?.scorecard?.semantic)).filter(Number.isFinite);
+  if (semanticScores.length >= MIN_BATCH_FOR_DISTRIBUTION_CHECK) {
+    const counts = new Map();
+    for (const score of semanticScores) counts.set(score, (counts.get(score) || 0) + 1);
+    const [dominantScore, dominantCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    const share = dominantCount / semanticScores.length;
+    if (share > 0.9) errors.push(`review shows no real discrimination: ${(share * 100).toFixed(0)}% of ${semanticScores.length} selections scored semantic=${dominantScore} identically -- this is evidence the rubric is inert (not actually distinguishing candidates), not that every pick was equally strong; check llm_review_media.mjs's prompt/rubric before trusting this batch`);
+  }
+}
+
 for (const [name, record] of missRecords) {
   const miss = missDoc.items?.[name], candidateIds = shortlistDoc.items?.[name] || [], candidates = record.candidates || [], required = Math.min(5, candidates.length);
   if (!miss || miss.status !== "verified-miss" || !substantive(miss.reason, 30) || Number(miss.nextRung) !== Number(record.rung) + 1) errors.push(`${name}: miss lacks substantive evidence and the immediate next rung`);

@@ -245,6 +245,27 @@ for, not on how literally it matches the exact search query:
   says must be absent and isn't.
 Do not default to a low score just because the footage is generic -- check whether mustShow already
 permits generic content before scoring it down.
+${isVideo ? `
+Scoring "action" (whether real, visible action/motion relevant to the beat is present): 8-10 = clear,
+sustained relevant motion or human/production action for the whole usable window; 5-7 = some real
+motion is present but brief, partial, or shares the frame with static content; 0-3 = effectively a
+static shot (no meaningful motion) or the motion present is unrelated to the beat.
+` : ""}Scoring "tone" (does the material's mood/register fit a consumer-investigation documentary, not an
+ad or comedy piece): 8-10 = neutral-to-serious editorial tone, no promotional gloss; 5-7 = mostly
+neutral but has a mildly promotional or stylized edge; 0-3 = overtly promotional, comedic, or otherwise
+tonally mismatched to the beat.
+Scoring "audienceFit" (appropriate for a general adult grocery-shopping audience): 8-10 = fully
+appropriate, no distracting or off-putting content; 5-7 = mostly appropriate with a minor distraction
+(odd framing, unrelated background element); 0-3 = contains content that would distract or mislead a
+general audience about the beat's claim.
+Scoring "editability" (can this be cut/framed/timed into the beat's exact window cleanly): 8-10 =
+clean in/out points, no jarring motion or ideal framing already matches 16:9 usage; 5-7 = usable with
+minor cropping/trimming compromise; 0-3 = unusable framing, extreme aspect mismatch, or no clean
+in/out point exists inside the required duration.
+Scoring "quality" (technical: resolution, focus, exposure, noise/artifacts): 8-10 = sharp, well
+exposed, no visible compression artifacts at intended display size; 5-7 = usable but visibly soft,
+under/overexposed, or lightly compressed; 0-3 = blurry, badly exposed, or too low-resolution/artifact-
+heavy to use.
 
 Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON object, no prose outside it:
 {

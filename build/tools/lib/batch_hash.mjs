@@ -61,3 +61,22 @@ export function immutableBatchPayload(sheet) {
 }
 
 export const computeBatchHash = (sheet) => hashJson(immutableBatchPayload(sheet));
+
+// PER-ITEM HASH (P3, 2026-08-05, additive primitive -- computeBatchHash's output above is
+// UNCHANGED by this addition, so no existing gate check is affected). One edited plan item
+// currently invalidates the whole batch: computeBatchHash hashes every item's payload together,
+// so changing item07_shot004 changes the SAME sha256 that items01-193 are all checked against,
+// forcing shortlist.json/selections.json/reviewEvidence for every OTHER, genuinely-unchanged item
+// to be treated as stale too (confirmed live: ~40x over-invalidation, a 1.32GB re-download of
+// already-present files, on a single-item plan edit). computeItemHash exposes the SAME per-item
+// payload immutableBatchPayload already builds internally, so a caller can compare one item's
+// hash across two sheet snapshots without needing the whole-sheet hash to match. This is the
+// foundation for migrating individual check sites to per-item staleness -- see build/tools/CLAUDE.md
+// "two copies of a check drifting apart" doctrine: this reuses immutableBatchPayload's existing
+// per-item shape rather than inventing a second one.
+export function computeItemHash(name, sheet) {
+  const payload = immutableBatchPayload(sheet);
+  const record = payload.items[name];
+  if (!record) throw new Error(`computeItemHash: no item named "${name}" in this sheet`);
+  return hashJson(record);
+}

@@ -45,7 +45,14 @@ function normalizedList(list) {
 // "Oroweat White Wheat" from the ledger after the fix landed and a fresh --all rerun, because most of
 // its shortlist's OTHER candidates weren't ledger hits, silently masking that the picked winner still
 // was one).
-const RUBRIC_VERSION = 3;
+// Bumped 3->4 (2026-08-05, P4 audit fix): llm_review_media.mjs's scoring prompt used to anchor a
+// scale for "semantic" only -- the other five scorecard dimensions (action/tone/audienceFit/
+// editability/quality, 70% of the composite weight) were bare field names with no defined scale,
+// confirmed as the cause of both failure modes seen in production: near-total rejection under one
+// prompt revision and an inert all-strict/all-8+ distribution under another. All six dimensions now
+// carry an explicit anchored scale. Without this bump, every ledger hit would keep replaying a
+// verdict scored under the old undefined-scale prompt forever.
+const RUBRIC_VERSION = 4;
 
 // Deterministic across runs/episodes -- same requirements text always yields the same signature,
 // regardless of insertion order or which beat/episode authored them.
