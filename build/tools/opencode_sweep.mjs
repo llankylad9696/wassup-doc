@@ -14,32 +14,64 @@
 // standalone, run directly with node, never through stage_runner.mjs, never registered in
 // lib/gate_integrity.mjs. Findings are advisory only -- DeepSeek/OpenCode/Claude, whoever raised
 // it, a human or Claude verifies against real source before anything gets fixed.
+//
+// RE-TEST 2026-08-05 (user-directed "try glm 5.2 again before just writing it off"): the original
+// "empty content" rejection was a parsing bug, not a model failure. glm-5.2 puts its actual answer
+// in choices[0].message.reasoning_content instead of .content when response_format is
+// json_object -- `content` really is "", but the JSON is right there in reasoning_content. Fixed
+// in callOpenCode() below (fall back to reasoning_content when content is empty) and glm-5.2 is
+// back in the pool. minimax-m3 (raw <think> leakage) and grok-4.5 (503 on this account) are still
+// excluded pending their own re-verification.
+//
+// QUOTA NOTE (user-directed): this OpenCode Go key is shared with the user's Codex instance, so
+// this sweep must not hog it. Default to the cheap/plentiful models; reserve the flagship
+// (kimi-k3, qwen3.8-max -- the two with real August-2026 benchmark evidence, see below) for
+// HARDCODED-tier files only, which are a small minority of the tree.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { loadEnv, credential } from "./lib/env.mjs";
 import { requestJson } from "./lib/http.mjs";
+import { GATE_FILES_HARDCODED } from "./lib/gate_integrity.mjs";
 
 const ROOT = process.cwd();
 const TOOLS_DIR = path.join(ROOT, "build", "tools");
 const STATE_FILE = path.join(ROOT, "build", "audit", "opencode_sweep_state.json");
 const FINDINGS_MD = path.join(ROOT, "build", "OPENCODE_SWEEP_FINDINGS.md");
 const BASE_URL = "https://opencode.ai/zen/go/v1/chat/completions";
-// MODEL POOL: each file is reviewed by ONE of these, round-robined across the queue -- real model
-// diversity across the sweep (not just one second opinion, several different ones) without paying
-// for every model on every file. All three smoke-tested live on this account 2026-08-05 with a
-// real file + response_format:"json_object" and confirmed to return clean, parseable JSON.
-// glm-5.2 and minimax-m3 were also tried and REJECTED: glm-5.2 returned finish_reason:"stop" with
-// empty content (silent failure, not caught by the truncation check), minimax-m3 leaked raw
-// <think> reasoning tags into the content field instead of respecting response_format, which would
-// corrupt JSON parsing on every call. Don't add either back without re-verifying live first.
-const MODEL_POOL = ["kimi-k3", "mimo-v2.5", "qwen3.7-max"];
+// TIERED MODEL SELECTION (2026-08-05, user-directed: "intelligently choose the correct models
+// depending on the task ... certain steps need higher intelligence than others"). Reuses this
+// project's OWN existing criticality signal -- lib/gate_integrity.mjs's HARDCODED/AUTO split --
+// rather than inventing a second classification scheme: a HARDCODED file is, by this repo's own
+// definition, a judge/orchestrator/gate whose correctness the whole pipeline depends on (see that
+// file's header), so it gets the strongest verified-working model. An AUTO file is a producer/
+// adapter that self-repins -- lower blast radius, gets the faster/cheaper pool.
+// All models below smoke-tested live on this account 2026-08-05 with a real file +
+// response_format:"json_object" and confirmed clean, parseable JSON (glm-5.2 via the
+// reasoning_content fallback, see header note). Still rejected: minimax-m3 (leaks raw <think>
+// tags into content, corrupting JSON parsing), grok-4.5 (503 Endpoint unavailable on this account
+// at test time). Don't add either back without re-verifying live first.
+//
+// Tiering is benchmark-backed (real August-2026 numbers, gathered live, not guessed from model
+// name/size): Kimi K3 (Artificial Analysis Intelligence Index ~57, ahead of Claude Opus 4.8) and
+// Qwen 3.8-Max (SWE-bench Pro 67.7) are the two verified-strong models -- reserved for HARDCODED
+// files only, both to match "higher-stakes work gets higher intelligence" and to conserve the
+// Codex-shared quota. mimo-v2.5, qwen3.7-max, and glm-5.2 have no published benchmark edge over
+// each other, so they round-robin as the cheap default pool for the AUTO-tier majority of files.
+const HIGH_STAKES_POOL = ["kimi-k3", "qwen3.8-max"];
+const NORMAL_MODEL_POOL = ["mimo-v2.5", "qwen3.7-max", "glm-5.2"];
+const HARDCODED_SET = new Set(GATE_FILES_HARDCODED);
+function modelForFile(rel, roundRobinIndex) {
+  return HARDCODED_SET.has(rel)
+    ? HIGH_STAKES_POOL[roundRobinIndex % HIGH_STAKES_POOL.length]
+    : NORMAL_MODEL_POOL[roundRobinIndex % NORMAL_MODEL_POOL.length];
+}
 const MAX_FILE_CHARS = 60_000;
 // CONCURRENCY: no serialization anywhere in this tool by design (user-directed: "parallelise it
-// don't stick things in queue where possible"). Files run concurrently up to this bound; the Go
-// plan's 5-hour cap ($12) and per-model request ceilings (tens of thousands/5hr for the cheaper
-// models) give enormous headroom over one ~97-file pass, so a generous bound costs nothing.
-const SWEEP_CONCURRENCY = 20;
+// don't stick things in queue where possible"). Trimmed from 20 (user-directed 2026-08-05: this
+// key's Go-plan quota is shared with the Codex instance, so leave it headroom rather than racing
+// to burn it) -- still fully parallel, just a smaller simultaneous slice.
+const SWEEP_CONCURRENCY = 12;
 
 const argv = process.argv.slice(2);
 const loop = argv.includes("--loop");
@@ -100,7 +132,12 @@ async function callOpenCode(env, model, systemText, userText) {
     body: JSON.stringify(body),
   }, 150000);
   const finishReason = json.choices?.[0]?.finish_reason;
-  const content = json.choices?.[0]?.message?.content ?? "";
+  const message = json.choices?.[0]?.message ?? {};
+  // glm-5.2 (confirmed live 2026-08-05): puts its actual JSON answer in reasoning_content and
+  // leaves content empty, even with response_format:"json_object". Prefer content when non-empty
+  // (the documented field for every other model in the pool), fall back to reasoning_content only
+  // when content is genuinely blank.
+  const content = message.content || message.reasoning_content || "";
   if (finishReason === "length" && !content) throw new Error(`response truncated before any content (finish_reason=length)`);
   return content;
 }
@@ -183,7 +220,8 @@ async function sweepOnce(env, state) {
     while (cursor < files.length) {
       const index = cursor++;
       const absPath = files[index];
-      const model = MODEL_POOL[index % MODEL_POOL.length]; // round-robin: real model diversity across the sweep
+      const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+      const model = modelForFile(rel, index); // HARDCODED files get the strongest verified model
       const outcome = await reviewOneFile(env, state, absPath, model);
       if (outcome) {
         reviewed++;
