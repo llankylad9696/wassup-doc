@@ -444,7 +444,7 @@ export async function runLlmTask(root, taskName, input = {}) {
 
   appendSpendLedger(root, {
     at: new Date().toISOString(), task: taskName, episode: episode || null,
-    provider: spec.provider, model: spec.model,
+    provider: spec.provider, model: modelUsed,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
   });

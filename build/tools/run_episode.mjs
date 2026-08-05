@@ -148,7 +148,23 @@ function runStep(label, cmd, args, opts = {}) {
       clearInterval(heartbeat);
       const dur = ((Date.now() - t0) / 1000).toFixed(1);
       const ok = code === 0;
-      results.push({ label, ok, dur, code, tail: tailBuf.join("").split("\n").slice(-40).join("\n") });
+      // FULL PER-STEP LOG (2026-08-05, P0 diagnosability fix): the 40-line tail below only ever
+      // shows what happened LAST -- when a gate prints its failures early and a long passing
+      // section after (audit_all.mjs's NEAR-DUPE FAILs land around log line 267, then ~90s of
+      // passing `hyperframes check` output follows), the tail captures the passing tail and every
+      // real failure is invisible in RUN_SUMMARY.md. Persist the whole step's raw output so a
+      // failure is never lost to truncation, independent of what the digest below manages to catch.
+      const stepLogPath = path.join(buildDir, "logs", `${ep}_${label}.log`);
+      try { fs.mkdirSync(path.dirname(stepLogPath), { recursive: true }); fs.writeFileSync(stepLogPath, tailBuf.join("")); } catch {}
+      // FAILURE DIGEST: scan the full step output (not just the tail) for known failure markers so
+      // the summary leads with what actually broke, not whatever happened to print last.
+      const fullOut = tailBuf.join("");
+      const failMarkerRe = /(^|\n)([^\n]*(?:✘|FAIL|BLOCKED|Error:)[^\n]*)/g;
+      const failLines = [];
+      let m;
+      while ((m = failMarkerRe.exec(fullOut)) && failLines.length < 40) failLines.push(m[2]);
+      const failDigest = failLines.join("\n").slice(0, 8000);
+      results.push({ label, ok, dur, code, failDigest, logPath: stepLogPath, tail: tailBuf.join("").split("\n").slice(-40).join("\n") });
       const verdict = `\n[${label}] ${ok ? "PASS" : "FAIL"} — ${dur}s (exit ${code})\n`;
       process.stdout.write(verdict);
       logStream.write(verdict);
@@ -165,7 +181,11 @@ function writeSummary(stoppedEarly) {
   let md = `# Run Summary — ${ep}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
-    if (!r.ok) md += "```\n" + r.tail + "\n```\n";
+    if (!r.ok) {
+      if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
+      md += `full step log: ${r.logPath || "(not captured)"}\n`;
+      md += "```\n" + r.tail + "\n```\n";
+    }
     md += "\n";
   }
   if (stoppedEarly) md += `**STOPPED EARLY** — a step failed; later steps did not run.\n\n`;
@@ -217,7 +237,11 @@ function writeSemanticReviewSummary(ep2, extractOk) {
   let md = `# Run Summary — ${ep2}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
-    if (!r.ok) md += "```\n" + r.tail + "\n```\n";
+    if (!r.ok) {
+      if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
+      md += `full step log: ${r.logPath || "(not captured)"}\n`;
+      md += "```\n" + r.tail + "\n```\n";
+    }
     md += "\n";
   }
   md += `## Semantic review required\n`;

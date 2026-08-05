@@ -162,6 +162,32 @@ function shotClass(shot, globalIndex) {
   return { mediaType: "video", productionClass: "context-action", tier: "stock-api" };
 }
 
+// PER-BEAT QUERY DERIVATION (2026-08-05, P2 audit fix): before this, every query below was built
+// purely from the TOPIC (shared by every shot in a section, ~11 shots for item07) -- confirmed live
+// on a real EP001 plan: 193 beats collapsed to 30 distinct query sets because queries were templated
+// by item + shot parity only. The one genuinely per-beat-unique signal, `cue` (the actual narration
+// words spoken during THIS shot's own time window, computed per-shot by wordsFor() below), was
+// already threaded through to narrativeContext but never reached query generation. cueKeywords()
+// pulls the concrete, visually-meaningful words out of that cue so each shot's queries describe what
+// THAT shot's narration is actually about, not just the section's general topic.
+const CUE_STOPWORDS = new Set([
+  "about", "after", "again", "against", "before", "between", "during", "food", "foods",
+  "from", "into", "that", "their", "these", "this", "those", "with", "number", "package",
+  "ingredient", "label", "bread", "grocery", "shopper", "narrator", "narration", "flip",
+]);
+function cueKeywords(cue, maxTerms = 4) {
+  const words = String(cue || "").split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  const kept = [];
+  for (const word of words) {
+    const lower = word.toLowerCase();
+    if (word.length < 4 || CUE_STOPWORDS.has(lower)) continue;
+    if (kept.some(k => k.toLowerCase() === lower)) continue;
+    kept.push(word);
+    if (kept.length >= maxTerms) break;
+  }
+  return kept;
+}
+
 // FIX (2026-07-29, user-directed): every query below used to interpolate topic.subject/context --
 // long narrative phrases authored for narration/mustShow, e.g. "American shopper comparing bread
 // packages and ingredient labels in a grocery aisle" -- VERBATIM into these provider search
@@ -170,19 +196,22 @@ function shotClass(shot, globalIndex) {
 // word compound sentence returns near-random results. subj/ctx below are the same topic fields run
 // through shortQuery() first -- real keyword-shaped terms, matching how a human editor actually
 // searches a stock library.
-function searchTerms(shot, cls) {
+function searchTerms(shot, cls, cue) {
   const { topic } = shot;
   const subj = shortQuery(topic.subject), ctx = shortQuery(topic.context);
+  const cueWords = cueKeywords(cue);
+  // cuePhrase is this SHOT's own concrete narration words, distinct from ctx (the whole SECTION's
+  // shared context) -- it's what makes two beats in the same item search differently.
+  const cuePhrase = cueWords.length ? cueWords.join(" ") : "";
   if (cls.mediaType === "video") {
     return {
-      // FIX (2026-07-30): both literal queries must carry the item's own subject terms --
-      // `${ctx} close up video` alone never did, so validate_media_plan.mjs's literal-subject
-      // check (sourcing_policy.mjs's requirement that a literal-subject query overlap mustShow/
-      // visualIntent/intendedUse terms) could fail on this second query for any item whose
-      // spoken cue text didn't independently happen to repeat the subject name.
       literal: [`${subj} grocery shelf video`, `${subj} ${ctx} close up video`],
-      action: [`shopper reading bread label close up`, `hands compare packaged bread grocery`],
-      context: [`industrial bakery bread packaging conveyor`, `${ctx} cinematic b roll`]
+      action: cuePhrase
+        ? [`${subj} ${cuePhrase} close up video`, `hands ${cuePhrase} packaged bread grocery`]
+        : [`shopper reading bread label close up`, `hands compare packaged bread grocery`],
+      context: cuePhrase
+        ? [`industrial bakery ${cuePhrase} conveyor`, `${ctx} ${cuePhrase} cinematic b roll`]
+        : [`industrial bakery bread packaging conveyor`, `${ctx} cinematic b roll`]
     };
   }
   if (cls.mediaType === "brand-logo") {
@@ -195,15 +224,23 @@ function searchTerms(shot, cls) {
   if (cls.mediaType === "document") {
     return {
       literal: [`${subj} ingredient label document`, `${subj} product evidence document`],
-      action: [`bread additive calcium propionate diagram`, `packaged bread ownership company document`],
-      context: [`bread ingredients archival diagram`, `industrial bread supply chain document`]
+      action: cuePhrase
+        ? [`${subj} ${cuePhrase} additive diagram`, `${subj} ${cuePhrase} ownership document`]
+        : [`bread additive calcium propionate diagram`, `packaged bread ownership company document`],
+      context: cuePhrase
+        ? [`${subj} ${cuePhrase} archival diagram`, `${cuePhrase} bread supply chain document`]
+        : [`bread ingredients archival diagram`, `industrial bread supply chain document`]
     };
   }
   return {
     // Same subject-terms fix as the video branch above.
     literal: [`${subj} ${ctx} editorial still`, `${subj} grocery category`],
-    action: [`shopper reading bread label photo`, `${ctx} consumer inspection photo`],
-    context: [`${ctx} editorial photo`, `packaged bread aisle evidence detail`]
+    action: cuePhrase
+      ? [`${subj} ${cuePhrase} inspection photo`, `${cuePhrase} consumer inspection photo`]
+      : [`shopper reading bread label photo`, `${ctx} consumer inspection photo`],
+    context: cuePhrase
+      ? [`${ctx} ${cuePhrase} editorial photo`, `${subj} ${cuePhrase} evidence detail`]
+      : [`${ctx} editorial photo`, `packaged bread aisle evidence detail`]
   };
 }
 
@@ -260,17 +297,51 @@ function ladderFor(tier, mediaType) {
   return ladder;
 }
 
+// SIBLING-BRAND MUSTAVOID (P2, 2026-08-05): the plan's mustAvoid used to be a single item-wide
+// literal ("a different brand or product variant") shared by all 193 beats -- checkable in prose but
+// not against any specific name. Naming the episode's adjacent brands makes "wrong brand" concretely
+// verifiable by the reviewer. Adjacency uses TOPICS' own authored order (each entry is one countdown
+// item), not proximity in time -- a deterministic, cheap approximation of "brands likely to be
+// confused with this one" that costs nothing to compute from data already in scope.
+const topicIndexBySection = new Map(TOPICS.map((t, i) => [t.section, i]));
+function siblingSubjects(section) {
+  const i = topicIndexBySection.get(section);
+  const out = [];
+  if (i > 0 && TOPICS[i - 1].subject !== TOPICS[i].subject) out.push(TOPICS[i - 1].subject);
+  if (i < TOPICS.length - 1 && TOPICS[i + 1].subject !== TOPICS[i].subject) out.push(TOPICS[i + 1].subject);
+  return out;
+}
+
 const items = [];
+// PLANNING-TIME NEAR-DUPE GUARD (P2 #4): tracks each item's own queryFamilies signature so two
+// beats in the SAME section never author byte-identical query sets -- the actual mechanism that
+// made near-duplicates mathematically guaranteed before this fix. ordinal words disambiguate a
+// collision deterministically without inventing a new placeholder token class.
+const seenQuerySignatures = new Map();
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
 for (const [globalIndex, shot] of shots.entries()) {
   const cls = shotClass(shot, globalIndex);
   const beatId = `${shot.topic.section}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
-  const terms = searchTerms(shot, cls);
-  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot) : [
+  const cue = wordsFor(shot.start, shot.end);
+  const terms = searchTerms(shot, cls, cue);
+  let searchPasses = cls.mediaType === "document" ? documentaryPasses(shot) : [
     { pass: 1, role: "literal-subject", rationale: `Start with the exact subject because this shot must visibly support ${shot.topic.subject}, not generic bread filler.`, queries: terms.literal },
     { pass: 2, role: "visible-action", rationale: "Search the visible inspection or consumer action needed to carry the narration when a static package portrait is not the strongest edit.", queries: terms.action },
     { pass: 3, role: "contextual-substitute", rationale: "Only after literal and action searches, allow truthful category context that communicates the mechanism without impersonating the named product.", queries: terms.context }
   ];
+  {
+    const sigKey = `${shot.topic.section}::${JSON.stringify(searchPasses.map(p => p.queries))}`;
+    const priorCount = seenQuerySignatures.get(sigKey) || 0;
+    if (priorCount > 0) {
+      // A collision means this shot's cue produced no usable keywords and fell back to the same
+      // generic phrasing as an earlier shot in the same section -- disambiguate deterministically
+      // by ordinal position rather than silently letting two beats share one query set.
+      const ordinal = ORDINALS[Math.min(priorCount, ORDINALS.length - 1)];
+      searchPasses = searchPasses.map((pass, idx) => idx === 0 ? pass : { ...pass, queries: pass.queries.map(q => `${q} ${ordinal} moment`) });
+    }
+    seenQuerySignatures.set(sigKey, priorCount + 1);
+  }
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
   // Tiers actually queried at the primary rung, even though only one is the "official" ladder
   // tier -- see lib/sourcing_policy.mjs's applicableTiersFor / relevantProviders (user-directed
@@ -286,7 +357,6 @@ for (const [globalIndex, shot] of shots.entries()) {
       ? "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
       : `The ${tier} route is not the correct evidence class for this ${cls.productionClass} shot; the planned ${cls.tier} route is materially better matched and earlier applicable routes are recorded explicitly.`;
   }
-  const cue = wordsFor(shot.start, shot.end);
   // 2026-07-29 (user-directed): the video branch used to hard-require "a clearly visible human or
   // production action" as a literal mustShow item on EVERY video beat. CLAUDE.md's 2026-07-19
   // media-sourcing note already documented that phrase as per-topic TEMPLATE BOILERPLATE, "not a
@@ -325,14 +395,24 @@ for (const [globalIndex, shot] of shots.entries()) {
     excludedTierRationales,
     intendedUse: `A ${cls.productionClass} shot supporting: ${cue || shot.topic.subject}.`,
     narrativeContext: `At ${shot.start.toFixed(1)}-${shot.end.toFixed(1)} seconds the narrator says "${cue || shot.topic.subject}". The edit must advance the Grocery Verdict claim with concrete, truthful media.`,
-    visualIntent: cls.mediaType === "video"
+    // PER-BEAT visualIntent (P2, 2026-08-05): appends this shot's own cue keywords (when the beat
+    // has any) so the reviewer is told what THIS shot's narration is actually about, not the
+    // section-wide subject repeated identically for every shot in the topic.
+    visualIntent: (cls.mediaType === "video"
       ? `Show a visible action that contextualizes ${shot.topic.subject} while preserving narration clarity.`
-      : `Show inspectable, correctly attributed evidence for ${shot.topic.subject} with readable framing.`,
+      : `Show inspectable, correctly attributed evidence for ${shot.topic.subject} with readable framing.`
+    ) + (cueKeywords(cue).length ? ` This moment specifically concerns: ${cueKeywords(cue).join(" ")}.` : ""),
     mustShow,
+    // PER-BEAT mustAvoid (P2, 2026-08-05): base 3 universal rules plus this episode's adjacent
+    // brands (siblingSubjects) named explicitly, so "wrong brand presented as the subject" is a
+    // checkable claim instead of a generic phrase repeated identically across all 193 beats.
     mustAvoid: [
       "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
       "a different brand or product variant presented as the named subject",
-      "fabricated, hallucinated, or unreadable package and source text"
+      "fabricated, hallucinated, or unreadable package and source text",
+      ...(siblingSubjects(shot.topic.section).length
+        ? [`another episode brand (${siblingSubjects(shot.topic.section).join(" or ")}) presented as ${shot.topic.subject}`]
+        : [])
     ],
     mediaType: cls.mediaType,
     domain: cls.mediaType === "brand-logo" ? shot.topic.domain : undefined,

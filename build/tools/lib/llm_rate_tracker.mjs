@@ -12,6 +12,7 @@
 // never needs more than an array of ISO timestamps per combo, pruned to the last 24h on every write.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 const FILE = (root) => path.join(root, "build", "analytics", "llm_gemini_usage.json");
 const RPM_WINDOW_MS = 60 * 1000;
@@ -29,23 +30,46 @@ function readUsage(root) {
 function writeUsage(root, doc) {
   const file = FILE(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
+  // RANDOM TEMP SUFFIX (P1b, 2026-08-05): every other writer in this repo (llm_client.mjs:62/85)
+  // suffixes its temp file with crypto.randomBytes(4) -- this was the one holdout using a bare
+  // `${file}.${process.pid}.tmp`. Node's own single-threaded sync I/O means one process can't race
+  // itself, but this repo runs multiple concurrent node processes under the review pool, and a
+  // fixed PID-only name is still a real collision risk if two invocations ever share a PID space
+  // (e.g. a spawned child inheriting a parent's pid-based path convention) -- match the safer
+  // pattern used everywhere else rather than being the one inconsistent writer.
+  const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
   fs.renameSync(temp, file);
+}
+
+// IN-PROCESS SERIALIZATION (P1b, 2026-08-05): recordCall's readUsage-then-writeUsage is a
+// read-modify-write with no lock. A single node process is synchronous internally, so back-to-back
+// synchronous calls can't interleave -- but recordCall is invoked from many async call sites
+// (REVIEW_CONCURRENCY=48 lanes), and a future caller could easily wrap the read/write in an async
+// boundary (e.g. moving to fs.promises) without noticing the invariant this relies on. Chaining every
+// call through one promise queue makes the ordering guarantee explicit and race-proof regardless of
+// how the I/O underneath is implemented, cheaply (this is low-volume: hundreds of calls/day).
+let writeQueue = Promise.resolve();
+function serialize(fn) {
+  const result = writeQueue.then(fn, fn);
+  writeQueue = result.then(() => {}, () => {});
+  return result;
 }
 
 const comboKey = (model, keyIndex) => `${model}::${keyIndex}`;
 
 /** Record a real call attempt against (model, keyIndex) -- call this on EVERY attempt, success or failure; both count against the provider's own RPM/RPD/TPM ceiling regardless of how llm_client.mjs classifies the response. tokens is the request+response token count when known (0 if not, e.g. a call that failed before any usage was returned). */
 export function recordCall(root, model, keyIndex, tokens = 0) {
-  const doc = readUsage(root);
-  const key = comboKey(model, keyIndex);
-  const now = Date.now();
-  const cutoff = now - RPD_WINDOW_MS;
-  const entries = (doc.combos[key] || []).filter((e) => (typeof e === "number" ? e : e.t) >= cutoff);
-  entries.push({ t: now, tokens: Number(tokens) || 0 });
-  doc.combos[key] = entries;
-  writeUsage(root, doc);
+  return serialize(() => {
+    const doc = readUsage(root);
+    const key = comboKey(model, keyIndex);
+    const now = Date.now();
+    const cutoff = now - RPD_WINDOW_MS;
+    const entries = (doc.combos[key] || []).filter((e) => (typeof e === "number" ? e : e.t) >= cutoff);
+    entries.push({ t: now, tokens: Number(tokens) || 0 });
+    doc.combos[key] = entries;
+    writeUsage(root, doc);
+  });
 }
 
 /**

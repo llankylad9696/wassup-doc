@@ -134,8 +134,12 @@ if (resolved.length) {
       const item = plan.items.find((i) => i.name === name);
       if (!item) continue;
       item.outcome = "documented-miss";
+      // P1a FIX (2026-08-05): this used to OVERWRITE the terminal rung (ladder[ladder.length-1] = ...)
+      // instead of appending, silently destroying an untried rung (most commonly
+      // "youtube-transformative") on every item whose ladder didn't already end in generated-last.
+      // Append unless the ladder is already terminal there, so no real rung is ever discarded.
       const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
-      if (!ladder.includes("generated-last")) ladder[ladder.length ? ladder.length - 1 : 0] = "generated-last";
+      if (!ladder.includes("generated-last")) ladder.push("generated-last");
       item.fallbackLadder = ladder;
       item.rung = Number(item.rung || 0) + 1;
       // KEEP item.tier IN SYNC WITH THE BUMPED rung (2026-07-31, stale-state incident remediation):
