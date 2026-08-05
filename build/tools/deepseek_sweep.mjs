@@ -36,16 +36,22 @@ const TOOLS_DIR = path.join(ROOT, "build", "tools");
 const STATE_FILE = path.join(ROOT, "build", "audit", "deepseek_sweep_state.json");
 const FINDINGS_MD = path.join(ROOT, "build", "DEEPSEEK_SWEEP_FINDINGS.md");
 const FINDINGS_JSON = path.join(ROOT, "build", "audit", "deepseek_sweep_findings.json");
-const MODEL = "deepseek-v4-pro"; // strongest model configured in build/config/llm_routing.json's cost table
+// MODEL (switched pro->flash 2026-08-05, user-directed: "i believe v4 flash is better than the
+// review right now"). Also matches DeepSeek's own thinking-mode docs (api-docs.deepseek.com/
+// guides/thinking_mode, fetched 2026-08-05): v4-pro maps reasoning_effort:"low" to its internal
+// "high" tier regardless of what's requested -- there's no way to get v4-pro to reason lightly.
+// v4-flash maps "low" to genuinely "low", so it burns far less of its own max_tokens budget on
+// reasoning before answering, which is exactly the truncation failure mode this file was fighting.
+const MODEL = "deepseek-v4-flash";
 const MAX_FILE_CHARS = 60_000; // DeepSeek's context is large, but keep single-call cost/latency bounded
 // CONCURRENCY (2026-08-05, user-directed: "can you not spawn multiple deepseek agents to run the
 // audit at the same time instead of one that is queued"). Files are independent -- reviewing one
 // has no bearing on another -- so there is no correctness reason to serialize them. Verified against
 // DeepSeek's own current API docs (api-docs.deepseek.com/quick_start/rate_limit, fetched 2026-08-05):
-// deepseek-v4-pro allows up to 500 concurrent requests per account before a 429. 15 stays a small
-// fraction of that headroom while still running the whole ~97-file tree in well under the time one
-// serial pass took, and leaves room for other things sharing the same DEEPSEEK_API_KEY.
-const SWEEP_CONCURRENCY = 15;
+// deepseek-v4-flash allows up to 2,500 concurrent requests per account before a 429 (v4-pro's cap
+// is 500). 25 stays a small fraction of that headroom while running the whole ~97-file tree well
+// under the time one serial pass took, and leaves room for other things sharing the same key.
+const SWEEP_CONCURRENCY = 25;
 
 const argv = process.argv.slice(2);
 const loop = argv.includes("--loop");
