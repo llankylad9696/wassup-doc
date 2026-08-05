@@ -96,25 +96,13 @@ function listToolFiles() {
   return out.sort();
 }
 
-// Same convention text as deepseek_sweep.mjs, kept in sync deliberately (not imported -- these are
-// two independent, standalone sweep tools by design, matching the project's own preference that
-// AUDIT-class tools stay dependency-light and self-contained).
-const REPO_CONVENTIONS = `This is a video-production pipeline (build/tools/*.mjs, Node ESM). House rules to know before
-flagging something as a bug:
-- Gate files are tiered HARDCODED/AUTO (lib/gate_integrity.mjs) -- editing one is INTENTIONALLY meant
-  to require human reapproval; that is not itself a bug.
-- "Fail closed" is deliberate: a check that cannot evaluate its input should throw/fail, not skip or
-  default to pass. Do not suggest making a strict check more lenient as a "robustness" fix.
-- No shell:true anywhere in this tree (enforced by a repo test) -- do not suggest adding it.
-- Never hardcode an episode id (e.g. "EP001") in a tool -- flag this if you see it as a real literal,
-  not in a comment/example.
-- verify_*/audit_*/validate_* tools are independent REVIEWERS of producer output; a verify_* tool
-  importing a producer's internal state to "fix" a check is a real bug (producer/reviewer collapse).
-- Constants duplicated across 2+ files instead of imported from lib/ are a real, repeatedly-confirmed
-  bug class in this repo -- flag genuine duplication.
-Focus on: correctness bugs (wrong logic, off-by-one, unhandled edge case that WILL occur in practice),
-race conditions, silent data loss, security issues (path traversal, injection, secret leakage), dead
-code, and genuine inefficiency (not style). Do not flag formatting, naming, or missing comments.`;
+// Shared with deepseek_sweep.mjs via build/audit/sweep_conventions.mjs (2026-08-05). Previously each
+// tool held its own verbatim copy "kept in sync deliberately"; they had already drifted, and keeping
+// two independent reviewers honest requires them to receive an IDENTICAL brief, not a similar one.
+import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
+
+// Any revision to the brief invalidates every cached review -- see reviewOneFile().
+const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
 
 async function callOpenCode(env, model, systemText, userText) {
   const key = credential(env, "OPENCODE_API_KEY");
@@ -194,7 +182,11 @@ async function reviewOneFile(env, state, absPath, modelForIndex) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   const content = fs.readFileSync(absPath, "utf8");
   const hash = sha256(content);
-  if (!rescanAll && state.files[rel]?.sha256 === hash) return null;
+  // Reviewed means: same bytes AND same brief. Retargeting the sweep (2026-08-05: PORTABILITY and
+  // NECESSITY finding classes) must re-open every already-cached file, since those are precisely the
+  // ones the old brief looked past. `sha256` stays a pure content hash for triage_findings.mjs.
+  const cached = state.files[rel];
+  if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
   try {
     const result = await reviewFile(env, modelForIndex, absPath);
     appendFindingsMd(rel, result);
@@ -202,7 +194,7 @@ async function reviewOneFile(env, state, absPath, modelForIndex) {
       console.error(`[opencode_sweep] ${rel} (${modelForIndex}): ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, model: modelForIndex, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, model: modelForIndex, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
     writeJson(STATE_FILE, state);
     console.log(`[opencode_sweep] ${rel} (${modelForIndex}): ${result.findings.length} finding(s)`);
     return { rel, findingsCount: result.findings.length, errored: false };

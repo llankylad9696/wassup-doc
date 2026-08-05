@@ -84,25 +84,13 @@ function listToolFiles() {
   return out.sort();
 }
 
-// Condensed, not copy-pasted verbatim -- DeepSeek needs to know THIS repo's actual house rules
-// (build/tools/CLAUDE.md) to avoid flagging intentional patterns (fail-closed checks, no shell:true,
-// gate tiers, no hardcoded episode ids) as bugs. Kept short so it doesn't dominate the prompt budget.
-const REPO_CONVENTIONS = `This is a video-production pipeline (build/tools/*.mjs, Node ESM). House rules to know before
-flagging something as a bug:
-- Gate files are tiered HARDCODED/AUTO (lib/gate_integrity.mjs) -- editing one is INTENTIONALLY meant
-  to require human reapproval; that is not itself a bug.
-- "Fail closed" is deliberate: a check that cannot evaluate its input should throw/fail, not skip or
-  default to pass. Do not suggest making a strict check more lenient as a "robustness" fix.
-- No shell:true anywhere in this tree (enforced by a repo test) -- do not suggest adding it.
-- Never hardcode an episode id (e.g. "EP001") in a tool -- flag this if you see it as a real literal,
-  not in a comment/example.
-- verify_*/audit_*/validate_* tools are independent REVIEWERS of producer output; a verify_* tool
-  importing a producer's internal state to "fix" a check is a real bug (producer/reviewer collapse).
-- Constants duplicated across 2+ files instead of imported from lib/ are a real, repeatedly-confirmed
-  bug class in this repo -- flag genuine duplication.
-Focus on: correctness bugs (wrong logic, off-by-one, unhandled edge case that WILL occur in practice),
-race conditions, silent data loss, security issues (path traversal, injection, secret leakage), dead
-code, and genuine inefficiency (not style). Do not flag formatting, naming, or missing comments.`;
+// Shared with opencode_sweep.mjs via build/audit/sweep_conventions.mjs (2026-08-05). The two tools
+// previously each held a verbatim copy of this brief -- duplicated constants drifting apart, the exact
+// bug class the brief asks reviewers to flag.
+import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
+
+// Any revision to the brief invalidates every cached review -- see reviewOneFile().
+const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
 
 async function callDeepseek(env, systemText, userText) {
   const key = credential(env, "DEEPSEEK_API_KEY");
@@ -198,7 +186,14 @@ async function reviewOneFile(env, state, absPath) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   const content = fs.readFileSync(absPath, "utf8");
   const hash = sha256(content);
-  if (!rescanAll && state.files[rel]?.sha256 === hash) return null;
+  // A file is "already reviewed" only if BOTH its bytes and the brief it was reviewed against are
+  // unchanged. Without the brief term, retargeting the sweep (2026-08-05 added the PORTABILITY and
+  // NECESSITY finding classes) would silently apply only to files that happened to change
+  // afterwards -- the 127 already-cached files would never be looked at through the new lens, which
+  // is exactly the set the new lens exists to examine. Stored as a separate field so `sha256` stays
+  // a pure content hash: triage_findings.mjs compares it against the live file on disk.
+  const cached = state.files[rel];
+  if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
   try {
     const result = await reviewFile(env, absPath);
     appendFindingsMd(rel, result);
@@ -209,7 +204,7 @@ async function reviewOneFile(env, state, absPath) {
       console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
     writeJson(STATE_FILE, state);
     console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
     return { rel, findingsCount: result.findings.length, errored: false };
