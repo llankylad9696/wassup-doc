@@ -24,23 +24,16 @@
 //   node build/tools/triage_findings.mjs --files a.mjs,b.mjs
 //   node build/tools/triage_findings.mjs --severity high # high only (also: medium, low)
 //   node build/tools/triage_findings.mjs --stats         # per-file current-vs-stale counts only
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
+// The parse/current/stale logic moved to build/audit/outstanding_findings.mjs (2026-08-05) so the
+// sweep loops can gate on the SAME answer this tool prints -- they now refuse to re-sweep while
+// anything is outstanding, which only works if "outstanding" means one thing. The copy that lived
+// here had two bugs the shared version fixes: it matched review timestamps exactly (the sweeps
+// stamped the findings doc and the state record ~1ms apart, so 91 of 120 current findings read as
+// superseded) and its heading regex only matched deepseek's format, so every opencode finding ever
+// written was invisible here.
+import { outstandingFindings, SEVERITY_RE } from "../audit/outstanding_findings.mjs";
 
 const ROOT = process.cwd();
-const SWEEPS = [
-  {
-    name: "deepseek",
-    findings: path.join(ROOT, "build", "DEEPSEEK_SWEEP_FINDINGS.md"),
-    state: path.join(ROOT, "build", "audit", "deepseek_sweep_state.json"),
-  },
-  {
-    name: "opencode",
-    findings: path.join(ROOT, "build", "OPENCODE_SWEEP_FINDINGS.md"),
-    state: path.join(ROOT, "build", "audit", "opencode_sweep_state.json"),
-  },
-];
 
 const argv = process.argv.slice(2);
 function flag(name) {
@@ -57,97 +50,16 @@ const fileFilter = flag("--files")
   .map((s) => s.trim())
   .filter(Boolean);
 
-function readJson(file) {
-  if (!fs.existsSync(file)) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-// The sweep's own state record goes stale the moment a file is edited: the sha256 it reviewed is
-// no longer the sha256 on disk. Matching timestamps alone is therefore NOT sufficient -- a file
-// fixed after its last sweep still has a timestamp-matching block describing the pre-fix bytes.
-// Verified against the live tree: this check is what separates "reviewed and still unfixed" from
-// "reviewed, then fixed, awaiting re-sweep".
-function sha256File(file) {
-  try {
-    return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-  } catch {
-    return null;
-  }
-}
-
-// A findings doc is a flat sequence of "## <path> -- <ISO timestamp>" blocks.
-function parseBlocks(markdown) {
-  const blocks = [];
-  const re = /^## (\S+) -- (\S+)$/gm;
-  const heads = [...markdown.matchAll(re)];
-  for (let i = 0; i < heads.length; i += 1) {
-    const start = heads[i].index + heads[i][0].length;
-    const end = i + 1 < heads.length ? heads[i + 1].index : markdown.length;
-    blocks.push({
-      file: heads[i][1],
-      at: heads[i][2],
-      body: markdown.slice(start, end).trim(),
-    });
-  }
-  return blocks;
-}
-
-// Only findings produced by the most recent review of the bytes currently on disk are actionable.
-// Anything older described a previous version of the file.
-function currentBlocks(sweep) {
-  if (!fs.existsSync(sweep.findings)) return { current: [], staleCount: 0, missingState: true };
-  const state = readJson(sweep.state);
-  const files = state?.files && typeof state.files === "object" ? state.files : null;
-  if (!files) return { current: [], staleCount: 0, missingState: true };
-
-  const blocks = parseBlocks(fs.readFileSync(sweep.findings, "utf8"));
-  const current = [];
-  let staleCount = 0;
-  let fixedSinceReview = 0;
-  const liveHashes = new Map();
-  for (const block of blocks) {
-    const record = files[block.file];
-    // No state record at all means the sweep no longer tracks this path (file deleted/renamed).
-    if (!record || record.lastReviewedAt !== block.at) {
-      staleCount += 1;
-      continue;
-    }
-    if (!liveHashes.has(block.file)) liveHashes.set(block.file, sha256File(path.join(ROOT, block.file)));
-    const live = liveHashes.get(block.file);
-    // File edited since this review -- the findings describe bytes that no longer exist on disk.
-    if (!live || live !== record.sha256) {
-      fixedSinceReview += 1;
-      continue;
-    }
-    current.push({ ...block, sweep: sweep.name, sha256: record.sha256, model: record.model });
-  }
-  return { current, staleCount, fixedSinceReview, missingState: false };
-}
-
-const SEVERITY_RE = /^\s*- \*\*\[(high|medium|low)\b/i;
 function severityOf(line) {
   const match = line.match(SEVERITY_RE);
   return match ? match[1].toLowerCase() : "";
 }
 
 function main() {
-  const all = [];
-  let totalStale = 0;
-  let totalFixedSince = 0;
-  for (const sweep of SWEEPS) {
-    const { current, staleCount, fixedSinceReview, missingState } = currentBlocks(sweep);
-    if (missingState) {
-      console.error(`triage_findings: skipping ${sweep.name} -- findings or state file unreadable`);
-      continue;
-    }
-    totalStale += staleCount;
-    totalFixedSince += fixedSinceReview;
-    all.push(...current);
+  const { current: all, superseded: totalStale, fixedSinceReview: totalFixedSince, bySweep } =
+    outstandingFindings(ROOT);
+  for (const [name, info] of Object.entries(bySweep)) {
+    if (info.unreadable) console.error(`triage_findings: skipping ${name} -- findings or state file unreadable`);
   }
 
   const selected = all.filter((b) => !fileFilter.length || fileFilter.some((f) => b.file.includes(f)));

@@ -88,6 +88,7 @@ function listToolFiles() {
 // previously each held a verbatim copy of this brief -- duplicated constants drifting apart, the exact
 // bug class the brief asks reviewers to flag.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
+import { outstandingSummary } from "../audit/outstanding_findings.mjs";
 
 // Any revision to the brief invalidates every cached review -- see reviewOneFile().
 const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
@@ -163,11 +164,15 @@ ${content}
   return { rel, ...parseFindings(raw, rel) };
 }
 
-function appendFindingsMd(rel, result) {
+// reviewedAt is passed in, not read from the clock here: the state record and this heading must
+// carry the SAME instant. They used to be two separate new Date() calls ~1ms apart, and the
+// outstanding-findings filter matches heading against state -- so 91 of 120 current findings were
+// silently classified as superseded and never triaged.
+function appendFindingsMd(rel, result, reviewedAt) {
   if (!result.findings.length && !result.error) return;
   fs.mkdirSync(path.dirname(FINDINGS_MD), { recursive: true });
   if (!fs.existsSync(FINDINGS_MD)) fs.writeFileSync(FINDINGS_MD, "# DeepSeek Sweep Findings\n\nAppend-only. Each entry is a candidate for Claude/the user to verify and act on -- DeepSeek cannot read the live repo state beyond the file text it was given, so verify before trusting.\n\n");
-  let block = `## ${rel} -- ${new Date().toISOString()}\n\n`;
+  let block = `## ${rel} -- ${reviewedAt}\n\n`;
   if (result.error) block += `_${result.error}_\n\n`;
   for (const f of result.findings) {
     block += `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}\n  - Why: ${f.why}\n`;
@@ -196,7 +201,8 @@ async function reviewOneFile(env, state, absPath) {
   if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
   try {
     const result = await reviewFile(env, absPath);
-    appendFindingsMd(rel, result);
+    const reviewedAt = new Date().toISOString();
+    appendFindingsMd(rel, result, reviewedAt);
     if (result.error) {
       // Do NOT cache the hash on a failed/unparseable response -- otherwise a file this call
       // genuinely failed on (truncation, transient API error mid-parse) would be marked
@@ -204,7 +210,7 @@ async function reviewOneFile(env, state, absPath) {
       console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, lastReviewedAt: reviewedAt, findingsCount: result.findings.length };
     writeJson(STATE_FILE, state);
     console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
     return { rel, findingsCount: result.findings.length, errored: false };
@@ -244,7 +250,27 @@ async function sweepOnce(env, state) {
   }
   const state = readJsonSafe(STATE_FILE, { schemaVersion: 1, files: {} });
   writeJson(FINDINGS_JSON, state); // keep a mirror for programmatic consumption; state IS the ledger
+  // FIX-BEFORE-RESWEEP (2026-08-05, user-directed): "it shouldn't keep looping until previous
+  // things needing fixes are fixed". The loop used to re-sweep on a fixed timer regardless, which
+  // grew the append-only findings doc without bound and buried the real work -- the chunk2 triage
+  // measured 62 false positives against 32 real bugs, dominated by reviewers re-litigating defects
+  // that were already fixed. A pass now only runs when nothing is outstanding.
+  //
+  // "Outstanding" needs no separate resolution ledger: a finding stops being outstanding exactly
+  // when its file's bytes change, and fixing a file necessarily changes its bytes. So there is no
+  // way to mark work done without actually doing it, and no bookkeeping to drift out of sync.
   do {
+    const pending = outstandingSummary(ROOT);
+    if (pending.total > 0) {
+      console.log(
+        `[deepseek_sweep] HOLDING -- ${pending.total} finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
+        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}). ` +
+        `Not sweeping again until they are fixed. Review: node build/tools/triage_findings.mjs`
+      );
+      if (!loop) break;
+      await sleep(intervalMin * 60 * 1000);
+      continue;
+    }
     await sweepOnce(env, state);
     if (loop) {
       console.log(`[deepseek_sweep] sleeping ${intervalMin}min before next pass...`);

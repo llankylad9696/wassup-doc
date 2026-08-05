@@ -100,6 +100,7 @@ function listToolFiles() {
 // tool held its own verbatim copy "kept in sync deliberately"; they had already drifted, and keeping
 // two independent reviewers honest requires them to receive an IDENTICAL brief, not a similar one.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
+import { outstandingSummary } from "../audit/outstanding_findings.mjs";
 
 // Any revision to the brief invalidates every cached review -- see reviewOneFile().
 const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
@@ -165,11 +166,13 @@ ${content}
   return { rel, model, ...parseFindings(raw, rel) };
 }
 
-function appendFindingsMd(rel, result) {
+// reviewedAt is passed in so this heading and the state record carry the SAME instant -- see the
+// matching comment in deepseek_sweep.mjs.
+function appendFindingsMd(rel, result, reviewedAt) {
   if (!result.findings.length && !result.error) return;
   fs.mkdirSync(path.dirname(FINDINGS_MD), { recursive: true });
   if (!fs.existsSync(FINDINGS_MD)) fs.writeFileSync(FINDINGS_MD, "# OpenCode Go Sweep Findings\n\nSecond-opinion lane, independent model family from the DeepSeek sweep (see build/DEEPSEEK_SWEEP_FINDINGS.md). Append-only, advisory -- verify against real source before acting.\n\n");
-  let block = `## ${rel} (reviewed by ${result.model}) -- ${new Date().toISOString()}\n\n`;
+  let block = `## ${rel} (reviewed by ${result.model}) -- ${reviewedAt}\n\n`;
   if (result.error) block += `_${result.error}_\n\n`;
   for (const f of result.findings) {
     block += `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}\n  - Why: ${f.why}\n`;
@@ -189,12 +192,13 @@ async function reviewOneFile(env, state, absPath, modelForIndex) {
   if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
   try {
     const result = await reviewFile(env, modelForIndex, absPath);
-    appendFindingsMd(rel, result);
+    const reviewedAt = new Date().toISOString();
+    appendFindingsMd(rel, result, reviewedAt);
     if (result.error) {
       console.error(`[opencode_sweep] ${rel} (${modelForIndex}): ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, model: modelForIndex, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, model: modelForIndex, lastReviewedAt: reviewedAt, findingsCount: result.findings.length };
     writeJson(STATE_FILE, state);
     console.log(`[opencode_sweep] ${rel} (${modelForIndex}): ${result.findings.length} finding(s)`);
     return { rel, findingsCount: result.findings.length, errored: false };
@@ -234,7 +238,21 @@ async function sweepOnce(env, state) {
     process.exit(1);
   }
   const state = readJsonSafe(STATE_FILE, { schemaVersion: 1, files: {} });
+  // FIX-BEFORE-RESWEEP -- same contract as deepseek_sweep.mjs, and deliberately reading the SAME
+  // shared ledger: both sweeps hold while EITHER has outstanding findings. A second opinion that
+  // keeps piling on while the first one's findings are unfixed is noise, not a second opinion.
   do {
+    const pending = outstandingSummary(ROOT);
+    if (pending.total > 0) {
+      console.log(
+        `[opencode_sweep] HOLDING -- ${pending.total} finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
+        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}). ` +
+        `Not sweeping again until they are fixed. Review: node build/tools/triage_findings.mjs`
+      );
+      if (!loop) break;
+      await sleep(intervalMin * 60 * 1000);
+      continue;
+    }
     await sweepOnce(env, state);
     if (loop) {
       console.log(`[opencode_sweep] sleeping ${intervalMin}min before next pass...`);
