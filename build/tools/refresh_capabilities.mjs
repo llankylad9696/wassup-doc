@@ -118,6 +118,7 @@ export function checkFreshness(root = ROOT) {
   const doc = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!doc.checkedAt) return { status: "missing" };
   const ageDays = (Date.now() - new Date(doc.checkedAt).getTime()) / 86400000;
+  if (!Number.isFinite(ageDays)) return { status: "fail", ageDays: null, reason: `unparseable checkedAt: ${doc.checkedAt}` };
   if (ageDays > (doc.maxAgeFailDays || MAX_AGE_FAIL_DAYS)) return { status: "fail", ageDays };
   if (ageDays > (doc.maxAgeWarnDays || MAX_AGE_WARN_DAYS)) return { status: "warn", ageDays };
   return { status: "ok", ageDays };

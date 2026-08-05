@@ -34,6 +34,8 @@ if (!fs.existsSync(transcriptPath))
 const reportPath = path.join(ROOT, "build", "snap_report.json");
 const liveHash = () => crypto.createHash("sha256").update(fs.readFileSync(transcriptPath)).digest("hex").slice(0, 16);
 
+const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 function reportValid() {
   if (!fs.existsSync(reportPath)) return "no build/snap_report.json";
   let rep;
@@ -43,7 +45,7 @@ function reportValid() {
   // Every reported announce must appear verbatim in data.mjs on its item's line
   for (const it of rep.items || []) {
     // item lines may carry flags between n: and announce: (e.g. `n: 10, fullStat: true, announce: …`)
-    const re = new RegExp(`\\bn:\\s*${it.n}\\b[^\\n]*?\\bannounce:\\s*${String(it.announce).replace(".", "\\.")}\\b`);
+    const re = new RegExp(`\\bn:\\s*${it.n}\\b[^\\n]*?\\bannounce:\\s*${escapeRegExp(it.announce)}(?:\\b|$)`);
     if (!re.test(dataSrc)) return `item ${it.n}: data.mjs announce differs from snap_report (${it.announce}) — data.mjs hand-edited after snap?`;
   }
   if (!(rep.items || []).length) return "snap_report has zero items";
@@ -60,6 +62,8 @@ if (why || hasEstTags) {
   dataSrc = fs.readFileSync(dataPath, "utf8");
   why = reportValid();
   if (why) die("snap ran but verification still fails: " + why);
+  const stillEst = /\/\/[^\n]*\[EST\]/.test(dataSrc.split("\n").filter(l => /\b(announce|start|end|t|src|dur)\s*:/.test(l)).join("\n"));
+  if (stillEst) die("snap_timestamps.mjs ran but [EST] tags remain in build/data.mjs — snap did not fully resolve estimated timings");
 }
 // INDEPENDENT TRANSCRIPT-TIMING TRUTH GATE (2026-07-19, EP001 timing-drift incident remediation
 // -- see verify_transcript_sync.mjs header for the full incident). The snap_report check above

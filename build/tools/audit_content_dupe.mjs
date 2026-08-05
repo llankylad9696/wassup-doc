@@ -65,12 +65,16 @@ function sharedRun(a, b) {
 function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const cards = [];
-  const hostRe = /<div class="card-host clip"[^>]*data-card-id="([^"]*)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*style="([^"]*)"[^>]*>([\s\S]*?)(?=<div class="card-host|<audio|<\/div>\s*<script|$)/g;
+  // per-attribute lookaheads, order/extra-class independent — see audit_layout.mjs 2026-07-20
+  // BUG FIX comment: the literal `class="card-host clip"` never matches gen.mjs's
+  // storyboard-media cards (`class="card-host clip storyboard-media"`), making every
+  // designed-scene/storyboard-media card invisible to this scan.
+  const hostRe = /<div(?=[^>]*\bclass="card-host\b)(?=[^>]*\bdata-card-id="([^"]*)")(?=[^>]*\bdata-start="([\d.]+)")(?=[^>]*\bdata-duration="([\d.]+)")[^>]*>([\s\S]*?)(?=<div(?=[^>]*\bclass="(?:card-host|cc-bar)\b)|<audio|<\/div>\s*<script|$)/g;
   let m;
   while ((m = hostRe.exec(html))) {
-    const inner = m[5];
+    const inner = m[4];
     const typeM = inner.match(/<div class="card(?: [\w-]+)?"[^>]*>\s*<div class="([a-z][\w-]*)/) ||
-                  inner.match(/<div class="(?!card")([a-z][\w-]*)/);
+                  inner.match(/<div class="(?!card(?:["\s]))([a-z][\w-]*)/);
     const type = typeM ? typeM[1] : m[1].replace(/[\d_]+$/, "");
     const plainText = inner.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ").trim();

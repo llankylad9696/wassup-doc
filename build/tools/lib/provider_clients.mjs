@@ -215,6 +215,7 @@ async function wikimedia(query, {limit, mediaType, env}) {
     if (mediaType === "image" && kind !== "image") return [];
     if (mediaType === "audio" && kind !== "audio") return [];
     if (mediaType === "document" && kind !== "document") return [];
+    if (mediaType === "map" && kind !== "image") return [];
     const meta = ii.extmetadata || {};
     const rights = [meta.LicenseShortName?.value, meta.UsageTerms?.value, meta.Copyrighted?.value].filter(Boolean).join(" | ");
     return [candidate("wikimedia", query, {
@@ -278,6 +279,8 @@ async function europeana(query, {limit, mediaType, env}) {
     const type = String(item.type || "IMAGE").toLowerCase();
     const kind = type.includes("video") ? "video" : type.includes("sound") ? "audio" : "image";
     if (mediaType === "video" && kind !== "video") return [];
+    if (mediaType === "image" && kind !== "image") return [];
+    if (mediaType === "audio" && kind !== "audio") return [];
     const rights = first(item.rights) || "";
     return [candidate("europeana", query, {
       providerId:item.id, title:first(item.title), description:first(item.dcDescription), mediaType:kind,
@@ -370,7 +373,7 @@ async function nara(query, {limit, mediaType, env}) {
   const candidates = hits.flatMap(hit => {
     const source = hit._source || hit, record = source.record || source;
     const digital = urlsIn(record.digitalObjects || record.objects || []);
-    const direct = digital.find(url => mediaType === "video" ? /\.(mp4|mov)(\?|$)/i.test(url) : /\.(jpe?g|png|tiff?)(\?|$)/i.test(url));
+    const direct = digital.find(url => mediaType === "video" ? /\.(mp4|mov|webm)(\?|$)/i.test(url) : mediaType === "document" ? /\.(pdf|jpe?g|png|tiff?)(\?|$)/i.test(url) : /\.(jpe?g|png|tiff?)(\?|$)/i.test(url));
     if (!direct) return [];
     return [candidate("nara", query, {
       providerId:record.naId || hit._id, title:record.title, description:record.scopeAndContentNote,

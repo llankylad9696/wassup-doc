@@ -17,7 +17,7 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
-const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
+const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback; };
 const TYPE = arg("--type");
 
 const callDraft = async (taskName, promptText, episode) => {
@@ -62,7 +62,8 @@ Reply with ONLY a JSON object:
 {"titleOptions": ["<option 1>", "<option 2>", "<option 3>"], "description": "<200-400 word description>", "chapters": [{"label": "<chapter name>", "approxSec": 0}], "thumbnailCopy": ["<short phrase 1>", "<short phrase 2>"], "tags": ["<tag>", ...], "pinnedCommentDraft": "<1-3 sentence pinned comment>"}`;
   const result = await callDraft("youtube-metadata-draft", prompt, brief.episode);
   let parsed;
-  try { parsed = JSON.parse(result.text); }
+  const cleanedText = result.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try { parsed = JSON.parse(cleanedText); }
   catch (error) { console.error(`llm_draft_text: metadata draft returned invalid JSON: ${error.message}\n${result.text.slice(0, 400)}`); process.exit(1); }
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${JSON.stringify({ ...parsed, authoredBy: result.authoredBy }, null, 2)}\n`);
@@ -111,12 +112,20 @@ ${current}
 --- END CURRENT DRAFT ---
 
 Output only the consolidated markdown, no commentary.`;
-    result = await callDraft("doc-consolidation-draft", prompt, "");
-    current = result.text.trim();
+    const candidate = result.text.trim();
+    // Never accept an empty/near-empty pass as a "successful" consolidation -- that is data loss,
+    // not a cut. Keep the prior (longer) draft and let the loop retry instead.
+    const MIN_ACCEPTABLE_CHARS = Math.min(current.length, source.length) * 0.1;
+    if (candidate.length < MIN_ACCEPTABLE_CHARS) {
+      console.log(`  pass ${attempt}: rejected -- model returned only ${candidate.length} chars, keeping prior ${current.length}-char draft`);
+      continue;
+    }
+    current = candidate;
     console.log(`  pass ${attempt}: ${current.length} chars (target ${targetChars}, ${Math.round((current.length / targetChars) * 100)}%)`);
     if (current.length <= targetChars * CONSOLIDATION_TOLERANCE) break;
   }
 
+  if (!current.trim()) { console.error(`llm_draft_text: doc consolidation produced no usable output after ${CONSOLIDATION_MAX_PASSES} passes; refusing to write an empty draft over ${path.relative(ROOT, outFile)}`); process.exit(1); }
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${current}\n`);
   const withinTolerance = current.length <= targetChars * CONSOLIDATION_TOLERANCE;

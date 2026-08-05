@@ -33,7 +33,7 @@ import {requireProductionReady} from "./lib/production_ready.mjs";
 const ROOT = process.cwd();
 requireProductionReady(ROOT, "full");
 const args = process.argv.slice(2);
-const value = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
+const value = name => { const i = args.indexOf(name); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : ""; };
 const packetFile = path.resolve(ROOT, value("--packet"));
 if (!value("--packet") || !fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:pollinations -- --packet build/image_prompts/EP001_b001.json");
 const packet = readJson(packetFile);

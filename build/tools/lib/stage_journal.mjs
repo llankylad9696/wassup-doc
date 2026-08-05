@@ -4,6 +4,10 @@ import crypto from "node:crypto";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
+// STALE_MS: single source for the "how old before a heartbeat is considered stale" threshold.
+// Was hardcoded as the literal 120000 in three places (renderStatus, beginStage, stageTrustworthy)
+// -- exactly the copy-drift failure mode this file's own header warns about. One constant now.
+const STALE_MS = 120000;
 
 // 2026-07-17: an "active" stage record used to be judged stale purely by a 2-minute heartbeat
 // timeout, even when its recorded pid had already exited (e.g. a tool call was forcibly
@@ -78,7 +82,7 @@ function renderStatus(root,journal) {
     // PARKED (2026-07-27, H1/GATE_HARDENING_AUDIT.md): a deliberate review-yield exit (e.g. the
     // semantic-QA yield) has no more heartbeats coming on purpose -- it is not stale/interrupted,
     // it is correctly waiting on a human. Never apply the staleness heuristic to it.
-    const stale=item.status==="parked" ? "PARKED" : (age > 120000 || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
+    const stale=item.status==="parked" ? "PARKED" : (age > STALE_MS || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
     lines.push(`- ${item.stage} — ${stale} — ${item.agent} — run ${item.runId} — heartbeat ${item.updatedAt}`);
     if (item.next) lines.push(`  - Intended next: ${item.next}`);
     if (item.command?.length) lines.push(`  - Command: ${item.command.join(" ")}`);
@@ -132,7 +136,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       }
       const age = Date.now() - Date.parse(active.updatedAt || active.startedAt || 0);
       const pidDead = !isAlive(active.pid);
-      if (age <= 120000 && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
+      if (age <= STALE_MS && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
       const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:pidDead ? `recorded pid ${active.pid} is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout` : "stale heartbeat recovered by an idempotent rerun"};
       journal.history.push({...interrupted,event:"interrupted"});
       journal.lastFailure = interrupted;
@@ -195,7 +199,7 @@ export function stageTrustworthy(stage,{root=process.cwd()}={}) {
   for (const active of Object.values(journal.active || {})) {
     if (active.stage !== stage || active.status === "parked") continue;
     const age=Date.now()-Date.parse(active.updatedAt || active.startedAt || 0);
-    if (age > 120000 || !isAlive(active.pid)) return {ok:false,reason:`stage "${stage}" has a STALE/INTERRUPTED active run ${active.runId} in build/stage_journal.json -- its output cannot be trusted until the idempotent stage is rerun (see build/STAGE_STATUS.md)`};
+    if (age > STALE_MS || !isAlive(active.pid)) return {ok:false,reason:`stage "${stage}" has a STALE/INTERRUPTED active run ${active.runId} in build/stage_journal.json -- its output cannot be trusted until the idempotent stage is rerun (see build/STAGE_STATUS.md)`};
   }
   const events=(journal.history || []).filter(e=>e.stage===stage).sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
   const last=events[events.length-1];

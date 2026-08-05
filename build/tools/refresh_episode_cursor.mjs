@@ -34,6 +34,7 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 const round = (n) => Math.round(n * 1000) / 1000;
 
 const mapText = readText("production/EXECUTION_MAP.json");
+if (!mapText) throw new Error("missing production/EXECUTION_MAP.json -- cannot resolve the current stage without it");
 const map = JSON.parse(mapText);
 const planText = readText("build/media_plan.json");
 const plan = planText ? JSON.parse(planText) : null;

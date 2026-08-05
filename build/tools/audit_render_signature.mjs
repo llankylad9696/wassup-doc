@@ -55,6 +55,7 @@ if (!fs.existsSync(compiledPath)) {
     const durOf = (r) => {
       const d = Number(r.timelineEndSec) - Number(r.timelineStartSec);
       if (!Number.isFinite(d)) fail(`beat "${r.beatId || "(unknown)"}" has a non-numeric timelineStartSec/timelineEndSec -- cannot measure its duration`);
+      else if (d < 0) fail(`beat "${r.beatId || "(unknown)"}" has timelineEndSec before timelineStartSec (negative duration) -- corrupt compiled storyboard row`);
       return d;
     };
     const coldOpen = rows.filter((r) => /^hook/i.test(r.beatId || ""));
@@ -102,7 +103,9 @@ if (!fs.existsSync(compiledPath)) {
 // fallback.
 if (fs.existsSync(chaptersDir)) {
   const counts = { radialblur: 0, lightleak: 0, glitch: 0, whippan: 0 };
-  for (const ch of fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")))) {
+  const chapterDirs = fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")));
+  if (!chapterDirs.length) fail(`chaptersDir "${chaptersDir}" exists but contains no chapter subdirectory with index.html -- cannot count rendered transition-accent firings`);
+  for (const ch of chapterDirs) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
     counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
     counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;

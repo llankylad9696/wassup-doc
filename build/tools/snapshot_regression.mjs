@@ -53,9 +53,10 @@ function resolveTargets() {
     .map(e => e.name).sort()
     .filter(name => !/_(intro|outro)$/i.test(name));
   if (!body.length) return [];
-  const step = Math.max(1, Math.floor(body.length / MAX_TARGETS));
-  const picked = [];
-  for (let i = 0; i < body.length && picked.length < MAX_TARGETS; i += step) picked.push(body[i]);
+  const count = Math.min(MAX_TARGETS, body.length);
+  const indices = new Set();
+  for (let i = 0; i < count; i++) indices.add(count === 1 ? 0 : Math.round(i * (body.length - 1) / (count - 1)));
+  const picked = [...indices].sort((a, b) => a - b).map(i => body[i]);
   return picked.map(chapter => ({label: chapter, chapter, atSec: SAMPLE_AT_SEC}));
 }
 const TARGETS = resolveTargets();
@@ -111,8 +112,10 @@ async function main() {
     console.log(line);
   }
   const drifted = results.filter(r => r.status === "DRIFT");
+  const checkedCount = results.length - results.filter(r => r.status === "error").length;
   if (drifted.length) { console.error(`\nSNAPSHOT REGRESSION FAIL: ${drifted.length} beat(s) drifted unexpectedly.`); process.exitCode = 1; }
-  else console.log(`\nSNAPSHOT REGRESSION: ${results.length - results.filter(r=>r.status==="error").length} beat(s) checked, no unexpected drift.`);
+  else if (!results.length || checkedCount === 0) { console.error(`\nSNAPSHOT REGRESSION FAIL: 0/${results.length} beat(s) could be captured — regression could not be verified (fail-closed).`); process.exitCode = 1; }
+  else console.log(`\nSNAPSHOT REGRESSION: ${checkedCount} beat(s) checked, no unexpected drift.`);
 }
 
 main();

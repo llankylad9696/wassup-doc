@@ -21,7 +21,12 @@ export function writeJson(file, value) {
 }
 
 export function safeName(value) {
-  return String(value || "asset").normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 120) || "asset";
+  const name = value === undefined || value === null || value === "" ? "asset" : String(value);
+  const cleaned = name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 120);
+  // A name made up entirely of dots (e.g. "..", ".") must never survive intact -- used to build
+  // output file paths (path.join(outDir, safeName(id) + ext)) and dots are otherwise allowed
+  // through unescaped for legitimate names like "v1.2", so only reject the all-dots case.
+  return cleaned && !/^\.+$/.test(cleaned) ? cleaned : "asset";
 }
 
 // P5 EFFICIENCY FIX (2026-07-27): readFileSync loaded the ENTIRE file into one Buffer just to

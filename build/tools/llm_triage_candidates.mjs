@@ -52,14 +52,47 @@ Candidate title: "${row.title || row.description || ""}"
 Look at the attached image. Reply with ONLY a JSON object:
 {"onTopic": true|false, "observed": "<what is actually visible, concrete, min 20 chars>", "reason": "<min 15 chars>"}`;
 
+// CONTAINMENT (2026-08-05 fix): row.localPreview comes from candidates.json, an artifact this
+// tool does not itself produce -- resolving it against ROOT without checking it stays inside the
+// review tree would let a crafted "../../.." path read (and exfiltrate to the LLM API) any file
+// on disk. Require the resolved path to stay under REVIEW_DIR, same containment shape as the
+// `inside()` helpers elsewhere in this tree.
+const insideReviewDir = (relative) => {
+  const resolved = path.resolve(ROOT, relative);
+  if (resolved !== REVIEW_DIR && !resolved.startsWith(`${REVIEW_DIR}${path.sep}`)) return null;
+  return resolved;
+};
+
+// MIME SNIFFING (2026-08-05 fix): this used to hardcode "image/jpeg" for every candidate
+// regardless of actual format; a PNG/GIF/WEBP preview sent with the wrong mimeType can be
+// rejected or mis-decoded by the vision API. Sniff the real format from magic bytes.
+const detectImageMime = (buffer) => {
+  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return "image/png";
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
+  if (buffer.length >= 6 && buffer.toString("ascii", 0, 6) === "GIF87a") return "image/gif";
+  if (buffer.length >= 6 && buffer.toString("ascii", 0, 6) === "GIF89a") return "image/gif";
+  if (buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return "image/jpeg";
+};
+
 const fetchPreviewBase64 = async (row) => {
-  if (row.localPreview && fs.existsSync(path.resolve(ROOT, row.localPreview))) {
-    return fs.readFileSync(path.resolve(ROOT, row.localPreview)).toString("base64");
+  if (row.localPreview) {
+    const resolved = insideReviewDir(row.localPreview);
+    if (resolved && fs.existsSync(resolved)) {
+      // A single unreadable local preview (permissions, transient FS error) must not abort the
+      // whole concurrent run -- treat it as "no preview" and fall through, same as a missing file.
+      try {
+        const buffer = fs.readFileSync(resolved);
+        return { base64: buffer.toString("base64"), mimeType: detectImageMime(buffer) };
+      } catch (error) {
+        console.error(`llm_triage_candidates: failed to read local preview ${row.localPreview}: ${error.message}`);
+      }
+    }
   }
   if (!row.previewUrl) return null;
   const buffer = await fetchWithSizeCap(row.previewUrl, GEMINI_MAX_PREVIEW_BYTES);
   if (!buffer) return null; // missing, failed, or larger than a real thumbnail should ever be
-  return buffer.toString("base64");
+  return { base64: buffer.toString("base64"), mimeType: detectImageMime(buffer) };
 };
 
 // CONCURRENCY (2026-07-28): items are independent of each other -- one item's metadata+visual
@@ -107,7 +140,12 @@ const run = async () => {
         metaParsed = { keep: rows.map((r) => r.id), reject: [] };
       }
     }
-    const keptOrder = (metaParsed.keep || []).length ? metaParsed.keep : rows.map((r) => r.id);
+    // ID-TYPE COERCION + DEDUPE (2026-08-05 fix): metaParsed.keep is LLM-authored JSON; a model can
+    // return numeric ids (e.g. [1,2,3]) instead of the string ids handed to it, which would silently
+    // match nothing against the string-keyed rows below and drop the whole item's candidates. Coerce
+    // to strings and dedupe so a repeated id doesn't trigger duplicate visual-triage calls.
+    const rawKeep = Array.isArray(metaParsed.keep) ? metaParsed.keep : [];
+    const keptOrder = rawKeep.length ? [...new Set(rawKeep.map((id) => String(id)))] : rows.map((r) => r.id);
     const keptIds = new Set(keptOrder);
     const byId = new Map(rows.filter((r) => keptIds.has(r.id)).map((r) => [r.id, r]));
     const orderedSurvivors = keptOrder.map((id) => byId.get(id)).filter(Boolean);
@@ -129,7 +167,7 @@ const run = async () => {
       const b64 = await fetchPreviewBase64(row);
       if (!b64) return { id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null };
       const visResult = await runLlmTask(ROOT, "media-triage-visual", {
-        userText: visualPrompt(name, record, row), media: [{ mimeType: "image/jpeg", base64: b64 }], jsonMode: true, episode: EP || record.episode || "",
+        userText: visualPrompt(name, record, row), media: [{ mimeType: b64.mimeType, base64: b64.base64 }], jsonMode: true, episode: EP || record.episode || "",
       });
       if (visResult.fallback) return { id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null };
       let visParsed;

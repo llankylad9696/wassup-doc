@@ -63,7 +63,9 @@ export function createAi33Client(root = process.cwd()) {
       return [...new Set(deepFind(task, value => /^https?:\/\//i.test(value) && /\.(png|jpe?g|webp|avif)(\?|$)/i.test(value)))];
     },
     async download(url, dest) {
-      return download(url, dest, {headers});
+      let sameOrigin = false;
+      try { sameOrigin = new URL(url).host === new URL(base).host; } catch { sameOrigin = false; }
+      return download(url, dest, {headers: sameOrigin ? headers : {}});
     },
     request
   };

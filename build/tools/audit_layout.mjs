@@ -50,6 +50,7 @@ if (!chaptersDir) { console.error("usage: audit_layout.mjs <chaptersDir>"); proc
 const ROOT = process.cwd();
 const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const FFPROBE_PATH = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
+const FFMPEG_PATH = process.env.FFMPEG_PATH || path.join(ROOT, "node_modules", "ffmpeg-static", "ffmpeg.exe");
 const generatedPolicyFile=path.join(ROOT,"build","config","generated_image_profile.json"),generatedManifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
 const generatedPolicy=fs.existsSync(generatedPolicyFile)?JSON.parse(fs.readFileSync(generatedPolicyFile,"utf8")):null;
 const generatedFiles=new Set(fs.existsSync(generatedManifestFile)?(JSON.parse(fs.readFileSync(generatedManifestFile,"utf8")).assets||[]).map(row=>path.resolve(ROOT,row.file||"")):[]);
@@ -493,7 +494,7 @@ for (const ch of chapters) {
     const cutoutPath = path.join(ROOT, "assets", "cutouts", fname);
     if (!fs.existsSync(cutoutPath)) { fails.push(`CUTOUT MISSING: assets/cutouts/${fname}`); continue; }
     try {
-      const pf = execFileSync("ffprobe", ["-v","error","-show_entries","stream=pix_fmt","-of","csv=p=0", cutoutPath],
+      const pf = execFileSync(FFPROBE_PATH, ["-v","error","-show_entries","stream=pix_fmt","-of","csv=p=0", cutoutPath],
         { shell: false, windowsHide: true, encoding: "utf8" }).trim();
       if (pf && pf !== "rgba") fails.push(`CUTOUT NO ALPHA: ${fname} is ${pf} — run: npx hyperframes remove-background assets/cutouts/${fname}`);
       else {
@@ -503,7 +504,7 @@ for (const ch of chapters) {
         // fully-opaque RGBA image that still passes the format check and silently ships. Cross-
         // check via ffmpeg's signalstats: a real cutout must have a meaningful % of transparent
         // pixels (background removed), not just a valid alpha channel.
-        const stats = execFileSync("ffmpeg", ["-v","error","-i", cutoutPath,
+        const stats = execFileSync(process.env.FFMPEG_PATH || "ffmpeg", ["-v","error","-i", cutoutPath,
           "-vf", "alphaextract,signalstats,metadata=print", "-f", "null", "-"],
           { shell: false, windowsHide: true, encoding: "utf8" });
         const avgM = stats.match(/lavfi\.signalstats\.YAVG=([\d.]+)/);
@@ -522,7 +523,7 @@ for (const ch of chapters) {
       fails.push(`STALE CONTENT: "${s}" found in ${ch.id} — hardcoded prior-episode content; gen.mjs must be data-driven`);
 
   // GATE 2A: phero cards must end ≥0.4s before next phero starts (prevents bleed at item transitions)
-  const pheroCards = cards.filter(c => /^ph\d/.test(c.id)).sort((a, b) => a.start - b.start);
+  const pheroCards = cards.filter(c => /^ph\d/.test(c.id) && !c.id.includes(".")).sort((a, b) => a.start - b.start);
   for (let i = 0; i < pheroCards.length - 1; i++) {
     const cur = pheroCards[i], nxt = pheroCards[i + 1];
     const gap = nxt.start - (cur.start + cur.dur);

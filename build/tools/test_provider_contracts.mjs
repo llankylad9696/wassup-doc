@@ -16,7 +16,7 @@ export function testProviderContracts(root = process.cwd()) {
   for (const provider of registry.providers) {
     const contract = contracts.providers?.[provider.id];
     if (!contract) { errors.push(`${provider.id}: missing provider contract`); continue; }
-    for (const field of requiredFields) if (contract[field] == null || contract[field] === "" || (Array.isArray(contract[field]) && !contract[field].length)) errors.push(`${provider.id}: contract.${field} missing`);
+    for (const field of requiredFields) { const v = contract[field]; if (v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) errors.push(`${provider.id}: contract.${field} missing`); }
     const declared = new Set(contract.mediaTypes || []);
     for (const capability of provider.capabilities || []) if (!declared.has(capability)) errors.push(`${provider.id}: registry capability ${capability} absent from contract.mediaTypes`);
     if (/^https:\/\//.test(contract.endpoint) && provider.host !== "agent-integrated") {

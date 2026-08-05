@@ -29,6 +29,14 @@ setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "GroceryVerdict
 const concrete = value => String(value || "").trim().replace(/\s+/g, " ");
 const hashObject = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const safeOpenFdaTerm = value => concrete(value).replace(/[+\-!(){}\[\]^"~*?:\\/]/g, " ").replace(/\s+/g, " ").trim();
+// Redact the api_key query param via URL parsing (not string replace on the raw key), since
+// URLSearchParams percent-encodes the key when building the URL and the raw key may never appear
+// verbatim in the string (e.g. it contains '+', '=', '&').
+const redactApiKey = urlString => {
+  const u = new URL(urlString);
+  if (u.searchParams.has("api_key")) u.searchParams.set("api_key", "[REDACTED]");
+  return u.toString();
+};
 
 async function foodData(item) {
   const source = config.sources.usdaFoodDataCentral;
@@ -83,7 +91,7 @@ async function openFda(item) {
       reportDate:row.report_date,
       terminationDate:row.termination_date || "",
       voluntaryMandated:row.voluntary_mandated,
-      recordQuery:url.replace(key, "[REDACTED]"),
+      recordQuery:redactApiKey(url),
     }));
   } catch (error) {
     if (Number(error?.status) === 404) return [];

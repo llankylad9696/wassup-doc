@@ -14,16 +14,17 @@ verifyGateIntegrity("youtube_meta.mjs");
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const EP = process.env.EPISODE_ID || argv.find(a => !a.startsWith("--"));
-if (!EP) { console.error("Set EPISODE_ID"); process.exit(2); }
+if (!EP || !/^EP\d{3,4}$/i.test(EP)) { console.error("Set EPISODE_ID to a valid EPxxx episode id"); process.exit(2); }
 const BASE = path.join(ROOT, "videos", EP);
 const CH = path.join(BASE, "chapters");
 const manifest = JSON.parse(fs.readFileSync(path.join(CH, "manifest.json"), "utf8"));
+if (!Array.isArray(manifest) || !manifest.length) { console.error("HARD FAIL: chapters/manifest.json is empty or malformed"); process.exit(1); }
 
 const probe = (f) => {
   try {
-    // quote spaced paths — shell:true on Windows splits them (EP018 debug log, Issue 8)
-    const arg = /\s/.test(f) ? `"${f}"` : f;
-    return parseFloat(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", arg], { shell: false }).toString());
+    // execFileSync with shell:false passes each argv element verbatim — no shell quoting needed
+    // or wanted (a manually-added quote character would become part of the literal filename).
+    return parseFloat(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { shell: false }).toString());
   } catch { return null; }
 };
 const hhmmss = (t) => {
@@ -136,6 +137,6 @@ const pass={schemaVersion:1,episode:EP,finalSha256:sha(finalFile),transcript:pat
 const passFile=path.join(ROOT,"build","youtube_meta_pass.json"),passTemp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(passTemp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});fs.renameSync(passTemp,passFile);
 // auto-record in pipeline state and fail if the state write itself fails
 const stateResult=spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs"),
-  "step", `ytmeta ${EP}`, "--status", "done", "--auto"].map(a => /\s/.test(a) ? `"${a}"` : a),
+  "step", `ytmeta ${EP}`, "--status", "done", "--auto"],
   { shell: false, stdio: "pipe",env:{...process.env,PIPELINE_INTERNAL_CALL:"1"} });
 if(stateResult.status!==0){console.error(`HARD FAIL: pipeline state rejected ytmeta completion: ${String(stateResult.stderr||stateResult.stdout).trim()}`);process.exit(1);}

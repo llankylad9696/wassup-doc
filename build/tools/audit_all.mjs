@@ -21,20 +21,6 @@ import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
-// PRESENCE-IS-NOT-CORRECTNESS helper (2026-07-13, user-directed, all projects) — a relevance/
-// rationale/reason field that merely exists is trivially satisfiable ("ok", "-", "x") and proves
-// nothing about actual fit. Mirrors the identical helper in storyboard.mjs (kept duplicated,
-// not imported, so audit_all.mjs stays a single dependency-free file per its own convention).
-const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
-  "looks good", "correct", "valid", "done", "fits", "works", "test", "placeholder", "tbd", "todo"]);
-function hasSubstance(s, minLen = 15) {
-  if (typeof s !== "string") return false;
-  const t = s.trim();
-  if (t.length < minLen) return false;
-  if (GENERIC_FILLER.has(t.toLowerCase())) return false;
-  return true;
-}
-
 const args = process.argv.slice(2);
 const chaptersDir = args.find(a => !a.startsWith("--"));
 const strict = args.includes("--strict");
@@ -194,7 +180,7 @@ if (epMatch) {
           console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT ENGINE]: ${foundTranscript} has no engine attestation (pre-hardening transcript) — re-run: node build/tools/transcribe_aai.mjs TH_Converted.mp3 --language <lang> (§2.2)`);
         } else {
           provenanceOk = false;
-          console.error(`\nPROVENANCE FAIL [TRANSCRIPT ENGINE]: ${foundTranscript} used "${t.engine}"; only assemblyai-v2 is accepted. Stop on key/quota errors and rerun the mandatory AssemblyAI stage after resolution.`);
+          console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT ENGINE]: ${foundTranscript} used "${t.engine}"; only assemblyai-v2 is accepted. Stop on key/quota errors and rerun the mandatory AssemblyAI stage after resolution.`);
         }
       }
     } catch (e) {
@@ -208,7 +194,6 @@ if (epMatch) {
   // this episode, (b) its transcriptHash matches the live transcript, (c) every ITEMS.announce
   // in data.mjs equals a transcript word start ±0.05s. FAIL closed, no waiver path.
   {
-    const crypto = await import("node:crypto");
     const snapPath = path.join(ROOT_DIR, "build", "snap_report.json");
     const cueTranscript = path.join(ROOT_DIR, "videos", ep, "build", "transcript", "TH_Converted.json");
     const dataSrc = fs.readFileSync(path.join(ROOT_DIR, "build", "data.mjs"), "utf8");
@@ -500,8 +485,13 @@ if (epMatch) {
             provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: element ${JSON.stringify(e.element_id || e)} missing element_id/timeline_start/timeline_end`); continue;
           }
           if (e.timeline_end <= e.timeline_start) { provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} timeline_end<=timeline_start`); }
-          if (e.rect && (e.rect.x < 0 || e.rect.y < 0 || e.rect.x + e.rect.w > W || e.rect.y + e.rect.h > H)) {
-            provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} rect bleeds outside ${W}x${H}: ${JSON.stringify(e.rect)}`);
+          if (e.rect) {
+            const dims = ["x", "y", "w", "h"];
+            if (!dims.every(k => typeof e.rect[k] === "number")) {
+              provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} rect is missing x/y/w/h — cannot verify it stays on-canvas: ${JSON.stringify(e.rect)}`);
+            } else if (e.rect.x < 0 || e.rect.y < 0 || e.rect.x + e.rect.w > W || e.rect.y + e.rect.h > H) {
+              provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} rect bleeds outside ${W}x${H}: ${JSON.stringify(e.rect)}`);
+            }
           }
           if (typeof e.source_in === "number" && typeof e.source_out === "number" && e.source_out <= e.source_in) {
             provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} source_out<=source_in`);
@@ -654,17 +644,17 @@ if (fs.existsSync(chaptersDir)) {
     };
     const { execFileSync: execFF } = await import("node:child_process");
     const thumb = async (absFile) => {
+      let input = absFile;
       try {
-        let input = absFile;
         if (/\.(mp4|mov|webm)$/i.test(absFile)) {
           const tmp = absFile + ".neardupe.png";
+          input = tmp; // set before the extraction call so a mid-extraction failure still cleans up any partial tmp file below
           execFF("ffmpeg", ["-y", "-ss", "1", "-i", absFile, "-frames:v", "1", tmp], { stdio: "pipe", shell: false });
-          input = tmp;
         }
         const buf = await sharpMod(input, { density: 72 }).resize(16, 9, { fit: "fill" }).greyscale().raw().toBuffer();
-        if (input !== absFile) { try { fs.unlinkSync(input); } catch {} }
         return buf;
       } catch (error) { provenanceOk=false;console.error(`✘ NEAR-DUPE FAIL: could not inspect ${path.relative(ROOT_DIR,absFile)}: ${error.message.split("\n")[0]}`);return null; }
+      finally { if (input !== absFile) { try { fs.unlinkSync(input); } catch {} } }
     };
     for (const chName of fs.readdirSync(chaptersDir).filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html")))) {
       const html = fs.readFileSync(path.join(chaptersDir, chName, "index.html"), "utf8");

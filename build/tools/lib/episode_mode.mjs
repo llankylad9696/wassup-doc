@@ -26,5 +26,7 @@ export function resolveEpisodeMode(root) {
 }
 
 export function sliceBasename(mode) {
-  return mode === "vo-only" ? "input-audio.mp3" : "input-video.mp4";
+  if (mode === "vo-only") return "input-audio.mp3";
+  if (mode === "talking-head") return "input-video.mp4";
+  throw new Error(`sliceBasename: unknown or missing episode mode "${mode}" -- no source video/audio found, cannot resolve a slice filename`);
 }

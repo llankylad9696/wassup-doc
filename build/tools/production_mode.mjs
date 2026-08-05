@@ -87,7 +87,10 @@ if (prior && prior.episode === episode && prior.mode !== mode) {
   doc.switchedAt = doc.declaredAt;
   doc.originalDeclaredAt = prior.originalDeclaredAt || prior.declaredAt;
 }
-if (prior && prior.episode === episode && prior.mode === mode && !argv.includes("--switch")) {
+if (prior && prior.episode === episode && prior.mode === mode) {
+  // --switch is only meaningful when the mode actually changes (handled above); requesting it
+  // for a mode that is already current must stay a no-op, not silently drop the prior
+  // originalDeclaredAt/switchedFrom audit trail by falling through to a fresh doc below.
   verifyGateIntegrityForMode();
   console.log(`mode already "${mode}" for ${episode} — unchanged (declaredAt ${prior.declaredAt})`);
   process.exit(0);

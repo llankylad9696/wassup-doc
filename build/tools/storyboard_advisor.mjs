@@ -63,7 +63,15 @@ if (doc.styleProfile) {
   const profPath = path.join(ROOT, "build", "style_profiles", `${doc.styleProfile}.json`);
   if (fs.existsSync(profPath)) prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
 }
-const THCEILING = 0.40; // mirrors FLOOR.thCeiling default in audit_layout.mjs (PRODUCTION_MASTER §4)
+// mirrors FLOOR.thCeiling in audit_layout.mjs (PRODUCTION_MASTER §4), including its channel-level
+// override file, so this advisor's guidance doesn't silently drift from the actual enforced
+// ceiling when build/audit_rules.json overrides it. (Episode-level audit_rules.json is skipped
+// here -- this advisor runs pre-chapter-slice, before an episode chapters dir necessarily exists.)
+let THCEILING = 0.40;
+const channelAuditRules = path.join(ROOT, "build", "audit_rules.json");
+if (fs.existsSync(channelAuditRules)) {
+  try { const o = JSON.parse(fs.readFileSync(channelAuditRules, "utf8")); if (typeof o.thCeiling === "number") THCEILING = o.thCeiling; } catch {}
+}
 const HOOK_WINDOW_SEC = 30; // PRODUCTION_MASTER §4 HOOK RULES — strictest zone of the video
 
 // CARD CATALOG (PRODUCTION_MASTER §10) — used to flag over-leaned-on types and suggest variety.
@@ -154,17 +162,26 @@ const THEME_VISUALS = {
   "aging": { query: "elderly person alone looking out a window", reasonHint: "the surrounding beats are about aging/time rather than a named object, so a reflective solitary elderly moment conveys the THEME" },
 };
 function contentWords(cue) {
-  return String(cue || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length >= 3 && !STOPWORDS.has(w));
+  // length >= 2 (not 3): OBJECT_WORDS legitimately contains 2-letter concrete nouns ("tv"), which
+  // a >=3 filter made permanently unreachable via the literal-match path. STOPWORDS already strips
+  // short filler ("an","of","to","is", etc.), so lowering the floor doesn't add noise.
+  return String(cue || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length >= 2 && !STOPWORDS.has(w));
 }
 function literalObjectMatch(cue) {
   return contentWords(cue).filter(w => OBJECT_WORDS.has(w));
 }
 function scoreTheme(cueTexts) {
   const words = cueTexts.flatMap(t => contentWords(t));
+  // joined lowercase text lets multi-word lexicon entries (e.g. "loved ones") match as a phrase --
+  // contentWords() only ever yields single tokens, so a phrase keyword could never hit the word set.
+  const joined = ` ${cueTexts.join(" ").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ")} `;
   let best = null, bestScore = 0;
   for (const [theme, kws] of Object.entries(THEME_LEXICON)) {
-    const kwSet = new Set(kws);
-    const score = words.filter(w => kwSet.has(w)).length;
+    const singleWords = kws.filter(kw => !kw.includes(" "));
+    const phrases = kws.filter(kw => kw.includes(" "));
+    const kwSet = new Set(singleWords);
+    let score = words.filter(w => kwSet.has(w)).length;
+    score += phrases.filter(phrase => joined.includes(` ${phrase} `)).length;
     if (score > bestScore) { bestScore = score; best = theme; }
   }
   return bestScore > 0 ? best : null;
@@ -242,7 +259,6 @@ beats.forEach((b, i) => {
 
   // 3. PACING FIT
   if (prof?.pacing) {
-    const [cutsMin] = prof.pacing.cutsPerMinute || [];
     const segMax = prof.pacing.brollSegmentMax;
     const noSegments = !b.segments || !b.segments.length;
     if (inHook && noSegments && dur > 4) {

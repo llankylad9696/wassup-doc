@@ -15,8 +15,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const FILE = (root) => path.join(root, "build", "analytics", "llm_gemini_usage.json");
-const RPM_WINDOW_MS = 60 * 1000;
-const RPD_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const RPM_WINDOW_MS = 60 * 1000;
+export const RPD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // IN-MEMORY MTIME CACHE (P5, 2026-08-05, efficiency audit finding): checkAvailability/
 // reserveIfAvailable/recordCall each independently call readUsage, and under a real review pool
@@ -106,13 +106,20 @@ export function checkAvailability(root, model, keyIndex, limits) {
   const withinDay = raw.filter((e) => e.t >= now - RPD_WINDOW_MS);
   const withinMinute = withinDay.filter((e) => e.t >= now - RPM_WINDOW_MS);
 
+  // nthOldestExpiry: when the window already holds MORE than `limit` calls (possible if calls were
+  // recorded in a burst before this check ran), waiting only for the single oldest entry to expire
+  // still leaves the count at/over the limit -- the correct wait is for enough of the oldest entries
+  // to expire that the count drops strictly below the limit.
+  const nthOldestExpiry = (entries, limit, windowMs) => {
+    const over = entries.length - limit + 1;
+    const sorted = entries.map((e) => e.t).sort((a, b) => a - b);
+    return sorted[Math.max(0, over - 1)] + windowMs;
+  };
   if (withinDay.length >= limits.rpd) {
-    const oldest = Math.min(...withinDay.map((e) => e.t));
-    return { available: false, retryAfterMs: Math.max(0, oldest + RPD_WINDOW_MS - now) };
+    return { available: false, retryAfterMs: Math.max(0, nthOldestExpiry(withinDay, limits.rpd, RPD_WINDOW_MS) - now) };
   }
   if (withinMinute.length >= limits.rpm) {
-    const oldest = Math.min(...withinMinute.map((e) => e.t));
-    return { available: false, retryAfterMs: Math.max(0, oldest + RPM_WINDOW_MS - now) };
+    return { available: false, retryAfterMs: Math.max(0, nthOldestExpiry(withinMinute, limits.rpm, RPM_WINDOW_MS) - now) };
   }
   if (limits.tpm) {
     const tokensThisMinute = withinMinute.reduce((sum, e) => sum + e.tokens, 0);

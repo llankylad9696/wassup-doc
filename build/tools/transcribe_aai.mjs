@@ -31,7 +31,14 @@ function loadEnv(name, required = false) {
 const KEY = loadEnv("ASSEMBLYAI_API_KEY", true);
 
 const argv = process.argv.slice(2);
-const audioPath = argv.find(a => !a.startsWith("--"));
+// Skip the value that belongs to a preceding --flag, so `--language de audio.mp3` (flags before
+// the positional arg, a common invocation style) doesn't pick up "de" as the audio path.
+let audioPath = null;
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i].startsWith("--")) { i++; continue; }
+  audioPath = argv[i];
+  break;
+}
 const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
 if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir]"); process.exit(2); }
 if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audioPath}`); process.exit(2); }
@@ -108,7 +115,9 @@ async function upload(filePath) {
     data);
   if (status !== 200) quotaFail(status, body);
   console.log(`  upload done in ${((Date.now() - t) / 1000).toFixed(1)}s`);
-  return JSON.parse(body).upload_url;
+  const uploadUrl = JSON.parse(body).upload_url;
+  if (!uploadUrl) { console.error(`\n✘ AssemblyAI /v2/upload returned 200 but no upload_url in the response body:\n${body.slice(0, 300)}`); process.exit(1); }
+  return uploadUrl;
 }
 
 async function submit(audio_url) {
@@ -162,6 +171,14 @@ const t0 = Date.now();
 const upload_url = await upload(audioPath);
 const id = await submit(upload_url);
 const result = await poll(id);
+// NO FALLBACK / fail-closed: a "completed" job with zero words is not a valid transcription
+// (silent audio, wrong language detection, API bug). Writing an empty-segments audio.json would
+// look like a successful transcript to every downstream consumer (gen.mjs burns in zero captions)
+// instead of stopping and telling the user, per this file's own header doctrine.
+if (!Array.isArray(result.words) || result.words.length === 0) {
+  console.error(`\n${"#".repeat(70)}\n# ✘ ASSEMBLYAI RETURNED ZERO WORDS for a "completed" job (id ${id})\n# This is not a valid transcription -- do not write audio.json and continue.\n# Check the source audio (silence? wrong --language?) and re-run.\n${"#".repeat(70)}\n`);
+  process.exit(1);
+}
 const segments = toSegments(result.words || []);
 
 // PROVENANCE ATTESTATION (2026-07-12): the output shape is identical to transcribe_fast.py's

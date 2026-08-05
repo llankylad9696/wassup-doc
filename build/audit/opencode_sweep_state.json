@@ -1,0 +1,755 @@
+{
+  "schemaVersion": 1,
+  "files": {
+    "build/tools/audit_css_risk.mjs": {
+      "sha256": "773ec7c0dc022b1b866b2e34d103e2b4984ea0c853a970b4230c77eea3cc5a7b",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:30.268Z",
+      "findingsCount": 0
+    },
+    "build/tools/audit_visual.mjs": {
+      "sha256": "a6098884e164450814dcd4a7d01fd63f24f08e9419b861bf2c01dfccec34a3be",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:30.283Z",
+      "findingsCount": 0
+    },
+    "build/tools/audit_semantic_frames.mjs": {
+      "sha256": "7ee9712cbc6fa444ea6a32fed14d66a1146100f3516ff80b67a21dbc16050122",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:36.190Z",
+      "findingsCount": 0
+    },
+    "build/tools/author_stock_shortlist.mjs": {
+      "sha256": "dca929100a822dc640220aaafa76f37a00c555ab3fc479bab18f4743a928bdb9",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:36.193Z",
+      "findingsCount": 0
+    },
+    "build/tools/chroma_key.mjs": {
+      "sha256": "751fcfea5c332163d098b7ae8ae6a3faf6726df86ccff59f96c3ae4fc0ceac69",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:37.766Z",
+      "findingsCount": 4
+    },
+    "build/tools/audit_prose.mjs": {
+      "sha256": "92d08fe7f69d8226c04ce5a8d765836056437f2d70ebd5a8468f15272ea7063d",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:42.417Z",
+      "findingsCount": 0
+    },
+    "build/tools/cutout.mjs": {
+      "sha256": "1ed2610019d5a8003dad6b833d37d4f23c99fef8d0c36e84de3699b008a9c8e7",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:42.635Z",
+      "findingsCount": 0
+    },
+    "build/tools/episode_metrics.mjs": {
+      "sha256": "d2412f8df1142fa287e7ec26d5871a96622df23a205fd69e40bda2f83a645e10",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:45.344Z",
+      "findingsCount": 0
+    },
+    "build/tools/author_library_review.mjs": {
+      "sha256": "12af711d4c9ba419dc96f232bfae3fa2c9a7572ec336a85c97114d6c71fb0d8b",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:23:47.745Z",
+      "findingsCount": 2
+    },
+    "build/tools/final_acceptance.mjs": {
+      "sha256": "9a54602d42648dce48b32eb4c7079d3b2dc3040ce849316deed54942868c4ae7",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:50.334Z",
+      "findingsCount": 0
+    },
+    "build/tools/credentials_status.mjs": {
+      "sha256": "ef6a7d26f66f163b7d68046dc955c7d597217cb26b5fb0115fda5bb988dfbc70",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:23:50.881Z",
+      "findingsCount": 1
+    },
+    "build/tools/audit_all.mjs": {
+      "sha256": "ba90501139926ffe358b21b64081c943af063d422a540ee999cee82fc2087eb3",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:23:56.651Z",
+      "findingsCount": 10
+    },
+    "build/tools/audit_crossref.mjs": {
+      "sha256": "ee20a25c44917220c0a9e313470009193303c104f4a208f8d0f68beb16ac73b6",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:23:58.654Z",
+      "findingsCount": 4
+    },
+    "build/tools/audit_render_signature.mjs": {
+      "sha256": "21305800fdaf2cb4469294e106e1651f88917ebe48a988c659964dbecc17a913",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:23:59.570Z",
+      "findingsCount": 2
+    },
+    "build/tools/generate_image_pollinations.mjs": {
+      "sha256": "e39a51b4783daad40f7ca6422cc27300e62caa605bacea35ca2d0f8b00e725ae",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:04.300Z",
+      "findingsCount": 3
+    },
+    "build/tools/briefing.mjs": {
+      "sha256": "575186dc185e8e81407a45dfdb39e78adfd1fc9b046c3a622d43b71d4e7a531b",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:04.732Z",
+      "findingsCount": 3
+    },
+    "build/tools/audit_text.mjs": {
+      "sha256": "608f0021ffd211074a55de1087458c247a26dc8bafe00251dd36140dfea7c724",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:07.691Z",
+      "findingsCount": 2
+    },
+    "build/tools/guard_snap.mjs": {
+      "sha256": "12de6f8075ee31687a7cd88a936e1431c661d0431fd08b6c2ce9dfaa90bfcaea",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:14.836Z",
+      "findingsCount": 4
+    },
+    "build/tools/lib/batch_hash.mjs": {
+      "sha256": "5d7812be54426aec7456b5a7a95b7df2a7860bfc482ba08a8aaaf76ed1066461",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:17.191Z",
+      "findingsCount": 0
+    },
+    "build/tools/generate_image_ai33.mjs": {
+      "sha256": "ba2a29205db3480384c9f928fd58a2e321bbceee615f46c11c1e9ef536769abb",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:18.809Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/ai33_client.mjs": {
+      "sha256": "c2af69e9923693c3f23a96c9b5c3d2a9e7f4efde0720e996f2b2c4b54639d36a",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:24.132Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/episode_mode.mjs": {
+      "sha256": "3ca33f6e5c1209a825fefc3807b7b9e28eddd4c2a464ad5532a4702e1bd3a424",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:25.723Z",
+      "findingsCount": 0
+    },
+    "build/tools/generate_sfx_ai33.mjs": {
+      "sha256": "2553778833637da0d13d25088b3adba5ed0510d6536e9c28560af80c4ee0ef64",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:29.214Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/files.mjs": {
+      "sha256": "5f1483f1ddce52347ec525de4763e05ff7952c76708b793df9fedda9cd11d874",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:35.043Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/env.mjs": {
+      "sha256": "f7c86998ffbcc07b6e36fb1c95004b4b8707ef3d2b4a3f1da411db3fa9160acd",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T15:17:48.783Z",
+      "findingsCount": 0
+    },
+    "build/tools/ec2_render.mjs": {
+      "sha256": "67f18ac54e7d97cd6fd9fc3e0e65e3c611e49b1e550c596284a54703e116995d",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:37.577Z",
+      "findingsCount": 5
+    },
+    "build/tools/lib/freshness.mjs": {
+      "sha256": "38dce2bc84910fadb01b361f8ed4315f506c34847439d80558e7d7370cde1010",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:39.770Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/handoff_guard.mjs": {
+      "sha256": "d067ed0758319b41b1ec6be4b345ab08480e4e4e6bd0892b5eae329ef2c4d623",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:24:42.505Z",
+      "findingsCount": 0
+    },
+    "build/tools/analyze_reference_videos.mjs": {
+      "sha256": "f49309e1dc76110878118f42b02a91ead84d2fe15904499a6cef1763d5293124",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:24:56.742Z",
+      "findingsCount": 3
+    },
+    "build/tools/fetch_history_media.mjs": {
+      "sha256": "cea78385ad8052be3ce376accd7eea133254b71d86cfec1fae36e85b756d8fc9",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:25:01.042Z",
+      "findingsCount": 3
+    },
+    "build/tools/lib/grocery_topics.mjs": {
+      "sha256": "99daeb343ba9dd9af698685069f9b89242a2b7e734cc51ad4c45592d06d98326",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:25:01.961Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/llm_client.mjs": {
+      "sha256": "861481a66e4d65bdbdc65cad6643fd325fb53ac9dd2ce2302ad9ac3196198e2e",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:25:03.608Z",
+      "findingsCount": 0
+    },
+    "build/tools/audit_layout.mjs": {
+      "sha256": "ec68bd55f25a786e96b6eb3043921bb164d5d6dd0d611d52e6b88ce74cd1442c",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:25:07.820Z",
+      "findingsCount": 4
+    },
+    "build/tools/fetch_entity_inventory.mjs": {
+      "sha256": "134786255014246f4cce9893089cd8c6abcbb94ed92b93a2e4e902acb028ec9c",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:48.105Z",
+      "findingsCount": 1
+    },
+    "build/tools/gemini_key_status.mjs": {
+      "sha256": "62b8ea9805c8644d0bdfbf81386580566ee72336862e93810cacaa762b3fb662",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:47.622Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/media_review_ledger.mjs": {
+      "sha256": "ece5b070063c49684d873c496bfe6300c9a24ff0cfaef1d3e4ba06b29981e85e",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:25:14.100Z",
+      "findingsCount": 0
+    },
+    "build/tools/deepseek_sweep.mjs": {
+      "sha256": "cf352d29ae8d3cfa01cde20919dc216c17b99f0939c7ad94d728110d6a1a57bc",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T12:25:16.091Z",
+      "findingsCount": 5
+    },
+    "build/tools/author_storyboard_draft.mjs": {
+      "sha256": "628db839696ff9ce45357a06db15641be35381978a4693d0142a97a70fec47d4",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T12:25:17.331Z",
+      "findingsCount": 3
+    },
+    "build/tools/lib/production_ready.mjs": {
+      "sha256": "754f1314bfa3aa03245dc5acd9bad813a5609126a42379062d58aba750016a45",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T12:25:18.219Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/review.mjs": {
+      "sha256": "1a618da5ee76a526ab1f535fbec0bd68d87bb6cd61d19af2b5234a10dcc0bac4",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:25:19.826Z",
+      "findingsCount": 0
+    },
+    "build/tools/audit_sequence.mjs": {
+      "sha256": "d1b9e21a42f83843aba7bb8082e027c0f7559bc16226f2637a3892e6207c16a4",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T12:25:20.667Z",
+      "findingsCount": 3
+    },
+    "build/tools/lib/provider_clients.mjs": {
+      "sha256": "3f406cae79828dad85dc50e7decb0283e17419bddd3cfeb579a8d44ac2fd7db2",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:25:30.603Z",
+      "findingsCount": 6
+    },
+    "build/tools/audit_gate_security.mjs": {
+      "sha256": "1a18dedf362c6fe9cffcda0ac2848d9d998f6b4fa99277586ceb644d189cc2e6",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T12:25:32.114Z",
+      "findingsCount": 5
+    },
+    "build/tools/lib/stage_journal.mjs": {
+      "sha256": "3dad15648805281c47324a76f1196f7363bc4d63b1fc018f2f81cad524d43b31",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T12:25:41.615Z",
+      "findingsCount": 5
+    },
+    "build/tools/generate_music_ai33.mjs": {
+      "sha256": "9b7968a23909a1b8ad461f6319ca6eafe3ba44114d112f2902bc8a808053d394",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:47.645Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/face_check.mjs": {
+      "sha256": "d78824a31e8d96e68ce1717e31902698a079080add16d557adaaabda5a921f35",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:48.677Z",
+      "findingsCount": 0
+    },
+    "build/tools/lambda_render.mjs": {
+      "sha256": "0de2b7d5198bcb3d42ea361458213a74b35dc21ba45d79776ce37bad78409c3f",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:50.043Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/llm_limits.mjs": {
+      "sha256": "7092e888b94bf85deda72fcb4f6ff234033c10c3ccf1554a95821ddcb67d88e2",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:26:52.388Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/llm_rate_tracker.mjs": {
+      "sha256": "3007ce354e5f0774546b28e874fd7a6a6dcd973b43794349618e979f95062962",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:26:54.556Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/census_integrity.mjs": {
+      "sha256": "90850a974aea74fc4e7af7f1ad26a57220be36f3244646c0dce07980c96e9e5e",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:01.999Z",
+      "findingsCount": 1
+    },
+    "build/tools/audit_readability.mjs": {
+      "sha256": "403a973c91e969118cbf604bff1fc000cac4aad7e348ca29248700f8c2a542ce",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:13.621Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/provider_essentiality.mjs": {
+      "sha256": "b6d959bf6dfdf1343878f5754712afb76b15c154263b898a4f7e6523cf528cfe",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:20.402Z",
+      "findingsCount": 3
+    },
+    "build/tools/lib/invocation_log.mjs": {
+      "sha256": "17fe86370b9c5e4f60231b5fc4c08d86c2e5abd945ed03a5de2fd79b009beccf",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:22.898Z",
+      "findingsCount": 3
+    },
+    "build/tools/compile_storyboard.mjs": {
+      "sha256": "57ec6d704c7607cff1ff443598c89feb717579927e52441db2048cafc1c141a3",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:28.516Z",
+      "findingsCount": 1
+    },
+    "build/tools/audit_content_dupe.mjs": {
+      "sha256": "3fe11ee6948345dc7c6ddc54c3e349ec1760a7a96349be5598bc7d0b2a3b3072",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:32.918Z",
+      "findingsCount": 3
+    },
+    "build/tools/llm_draft_storyboard.mjs": {
+      "sha256": "e4c920307249022bf689fbe1ca43fa9958e589d37857f347d20578ffd6df3b35",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:27:34.051Z",
+      "findingsCount": 3
+    },
+    "build/tools/llm_review_frames.mjs": {
+      "sha256": "37f317bdbd2960e11c6c20f7de7e6d96270e1060deafc7770aab5ffd9d612706",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:27:43.118Z",
+      "findingsCount": 3
+    },
+    "build/tools/author_grocery_media_plan.mjs": {
+      "sha256": "def24cf718eb5607a8fce4a9715196d4edeb1583737bcce6fd3ebb17eb549430",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:44.400Z",
+      "findingsCount": 4
+    },
+    "build/tools/lib/stage_context.mjs": {
+      "sha256": "4a9f33edd99b8c5bd8f2f31b231a6656c5d55acbf646ab34a9368d42a480347f",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:44.819Z",
+      "findingsCount": 2
+    },
+    "build/tools/llm_review_audio.mjs": {
+      "sha256": "c46c572ce53384431e3d33791a97cb9e4c7ea83092fe658afccbaa6a9df5aac6",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:27:47.696Z",
+      "findingsCount": 0
+    },
+    "build/tools/llm_triage_candidates.mjs": {
+      "sha256": "cac55029f89acbd65ebf980a7658c07a194fb851a8b2cecf0f54b9ff7b1b46a1",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:27:48.746Z",
+      "findingsCount": 2
+    },
+    "build/tools/media_library_census.mjs": {
+      "sha256": "f1d6edee64079683d9f9420e92f35642f30763243fc19364cf07628cae75f562",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:27:50.354Z",
+      "findingsCount": 0
+    },
+    "build/tools/opencode_sweep.mjs": {
+      "sha256": "407aa2a01d3f1248ae50aca5d1ca2e4f7e86514d3a092115e37d0ca432d166e4",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:27:51.494Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/plan_binding.mjs": {
+      "sha256": "86767dbfbad81f3166a9d69c74720aaabe26bf3b7713f185264c37c13f0aa0ff",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:27:51.909Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/render_fingerprint.mjs": {
+      "sha256": "6cdb6cac99fef789fe72fe2bb570c9a92835c82ed50c0e9a9e3bd2d56d0d245b",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:27:53.545Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/transcript_cue.mjs": {
+      "sha256": "6b234f6c056c502d2c5d3324089806d0a14bfb1e8d1500976f89aa9c80db85cb",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:54.021Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/gate_integrity.mjs": {
+      "sha256": "6d223177bff9c3b059930de13bf10658b905d7f458d87a7741087cae12ea9a93",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:27:58.061Z",
+      "findingsCount": 3
+    },
+    "build/tools/prepare_gpt_image_prompt.mjs": {
+      "sha256": "c0e36f4c38e9a61a9f5528b1b3073d8bedd81c07a16bc8ba0e8d3808a0ebe9b9",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:27:58.911Z",
+      "findingsCount": 0
+    },
+    "build/tools/preflight_documentary.mjs": {
+      "sha256": "273005126683aa492873afb6930197a8f6cd9d87228c69bf1ad250ccf2832405",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:28:03.506Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/sourcing_policy.mjs": {
+      "sha256": "209fbd6062f5d3c39fd08853658045fd5a1c524e3ec2e5874f74a23f2316cffa",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:28:11.367Z",
+      "findingsCount": 0
+    },
+    "build/tools/refresh_capabilities.mjs": {
+      "sha256": "43eabd38228e1b76a6b9ad2ec2df2de40e5e4fa12a7c2c228eb86d7ae3c3c3d5",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:28:14.362Z",
+      "findingsCount": 0
+    },
+    "build/tools/prepare_concat.mjs": {
+      "sha256": "c6952ac3ebb87eab8dd9da9e3a76cf900be392d4ad9bf8b72fe230033e45c5be",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:28:16.104Z",
+      "findingsCount": 2
+    },
+    "build/tools/register_credited_excerpt.mjs": {
+      "sha256": "b65f8a79b44aaefdce4a9133f3c17c4ae714227bb4adc8b85846181524b628e7",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:28:19.718Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/http.mjs": {
+      "sha256": "795d08516a1590f8a35f8db09d9de6bb4105e7bf126d2a486eee73d45531d858",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:28:25.923Z",
+      "findingsCount": 1
+    },
+    "build/tools/register_generated_image.mjs": {
+      "sha256": "4006d2c47306104124f3ae249c379ffd963f2b7586db0ccd806583cb30ff13fc",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:28:29.876Z",
+      "findingsCount": 0
+    },
+    "build/tools/render_chapter.mjs": {
+      "sha256": "17bc1ba90d6a7da8a89e4a5bda458172d616df9c3815678051912eea4d5b345d",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:28:40.589Z",
+      "findingsCount": 4
+    },
+    "build/tools/prepare_grocery_episode.mjs": {
+      "sha256": "75e2d6c87f0722560247208ee7d373797855aee17e080e8ffca8ee725e21a32f",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:28:42.849Z",
+      "findingsCount": 2
+    },
+    "build/tools/refresh_provider_docs.mjs": {
+      "sha256": "6ac3261e8867d2363a25acae2d27a617ee62ff3ad85e507658dfc3c12c24ed19",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:28:49.697Z",
+      "findingsCount": 0
+    },
+    "build/tools/media_census.mjs": {
+      "sha256": "dd4da42f2d5f3f3e8eee03abd6386df8a688e798ee12d9edc4f583e9cd3a2db7",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:28:55.539Z",
+      "findingsCount": 0
+    },
+    "build/tools/resolve_review_gaps.mjs": {
+      "sha256": "1e3e1d5db480a0ed67a197948c0630bc29c70daa5b884675130e3cac7d96bd68",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:28:55.964Z",
+      "findingsCount": 3
+    },
+    "build/tools/production_mode.mjs": {
+      "sha256": "8df5ecdf92d6950b53fc45d4c9ea8f001dc3de3446bba3ee418cfa1031f906f1",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:29:04.209Z",
+      "findingsCount": 0
+    },
+    "build/tools/llm_draft_text.mjs": {
+      "sha256": "b820359cd3e4202383cd2feb06a5cf0884690f370116253bcc45f67dae1ed802",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:29:14.598Z",
+      "findingsCount": 3
+    },
+    "build/tools/preflight_media_sources.mjs": {
+      "sha256": "513b8ffe62c59ffcff439652ea6a065e1d0225b5c3ed9bf31fe888aceaa139c6",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:29:21.772Z",
+      "findingsCount": 5
+    },
+    "build/tools/media_library.mjs": {
+      "sha256": "9b012856a38c90e5e3897c9b71ebd7c3b809b766cff46aab16bf038e44dc6cee",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:29:22.165Z",
+      "findingsCount": 4
+    },
+    "build/tools/preflight.mjs": {
+      "sha256": "ac10a55390f92c2881e30ec513d0b427c1d0201d612c8cfe9a1a3ff13d25fb2e",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:29:23.692Z",
+      "findingsCount": 5
+    },
+    "build/tools/research_grocery_evidence.mjs": {
+      "sha256": "aeda8ea636ed5ee20100649536243fa5063602209ba7543820e768c607a24d4f",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:29:24.694Z",
+      "findingsCount": 0
+    },
+    "build/tools/refresh_episode_cursor.mjs": {
+      "sha256": "878a9ce615eae93373b0b31101cfb7e396ee6be879a6caffda66e433f02c258b",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:29:27.703Z",
+      "findingsCount": 1
+    },
+    "build/tools/snap_timestamps.mjs": {
+      "sha256": "5c5475e423921ad96d38ccfe2912798d219ebaf58440b6275f0cab48e55a0b9a",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:29:29.150Z",
+      "findingsCount": 4
+    },
+    "build/tools/storyboard_advisor.mjs": {
+      "sha256": "56c5ac651a5fd6b0bfb88334937a9233d6ea929512773bba14d5bb42e7b78571",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:29:33.868Z",
+      "findingsCount": 1
+    },
+    "build/tools/slice_source.mjs": {
+      "sha256": "4353972a2bc433d21370aa43f7d8e5f12d763350e7adea0de33b732cc47d119f",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:29:37.600Z",
+      "findingsCount": 1
+    },
+    "build/tools/storyboard.mjs": {
+      "sha256": "22afa16a5bcb1c5368063513f9d368cff38da1b88c2ee4ce03ec88f9377393da",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:29:38.856Z",
+      "findingsCount": 0
+    },
+    "build/tools/sync_library_miss_binding.mjs": {
+      "sha256": "0ff79d57c90ee3d332376225967e9154f9551a66671f0262dd1ed72fd7a49cfa",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:29:46.806Z",
+      "findingsCount": 2
+    },
+    "build/tools/run_episode.mjs": {
+      "sha256": "33cc96c44d7ce494f7cb2e6c60171323071459a64dbe6a186f3d61a0f2235132",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:29:48.417Z",
+      "findingsCount": 3
+    },
+    "build/tools/snapshot_regression.mjs": {
+      "sha256": "59a5967f75985e8fae3cf57cfd54f9eb1ff1c6e3660aff35f53c70e99165d015",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:29:53.150Z",
+      "findingsCount": 3
+    },
+    "build/tools/stage_status.mjs": {
+      "sha256": "5b08e9a3ac33af3f7eb8a96ec3454f56abbc462ec58da29c4d6ed35f7b7229f8",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:29:53.368Z",
+      "findingsCount": 2
+    },
+    "build/tools/reset_episode.mjs": {
+      "sha256": "ef230ba7e413bada4610992aae9a8c3bc978918932312c8c8455276e6a3f948b",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:29:54.979Z",
+      "findingsCount": 2
+    },
+    "build/tools/test_grocery_sourcing.mjs": {
+      "sha256": "a83fdf0377a736669ffeca5b793d501d7421d857f4d7160d11408b4fdaec4082",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:30:03.626Z",
+      "findingsCount": 0
+    },
+    "build/tools/sync_suite.mjs": {
+      "sha256": "f70bd03d0465f89482047383f00df99ae716821e6b041bacb1a2a83ebb7e2668",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:30:16.130Z",
+      "findingsCount": 0
+    },
+    "build/tools/study_competitor.mjs": {
+      "sha256": "d1e2e61c7bacf5a01311d5bed6b08967d0b80379085a6aebd7d62b328fc72480",
+      "model": "glm-5.2",
+      "lastReviewedAt": "2026-08-05T14:30:17.386Z",
+      "findingsCount": 2
+    },
+    "build/tools/transcribe_aai.mjs": {
+      "sha256": "eb26cb45c753574283a604574c6b90382d1c467e786531c8316e22f751fd66fd",
+      "model": "mimo-v2.5",
+      "lastReviewedAt": "2026-08-05T14:30:21.665Z",
+      "findingsCount": 5
+    },
+    "build/tools/test_execution_blueprint.mjs": {
+      "sha256": "e7e5f0d9883a73bc132a012c7abadbe770e1642a869300d1d81d497a2cc012f3",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:30:27.819Z",
+      "findingsCount": 0
+    },
+    "build/tools/storyboard_cycle.mjs": {
+      "sha256": "07078e756d87f63e5c63ef2ea11d6e7fb5affd612ac389553b2b98c916abf2cd",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:30:31.709Z",
+      "findingsCount": 2
+    },
+    "build/tools/test_provider_contracts.mjs": {
+      "sha256": "86d930e9bb2e7a217230d2b72379dcf2b38393d812a5d265330a15a6f22f6aa4",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:30:40.191Z",
+      "findingsCount": 0
+    },
+    "build/tools/validate_architecture.mjs": {
+      "sha256": "04e58e3fe88ce30fee2f4d675d58bb0437f40d405836bbc74595b71d239912fb",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:30:41.467Z",
+      "findingsCount": 2
+    },
+    "build/tools/stage_runner.mjs": {
+      "sha256": "5f514e7cad10e199fdfd1807a0ef7fdd9c6a2c4fc1aa11d54d100780ada9ba58",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:30:42.596Z",
+      "findingsCount": 1
+    },
+    "build/tools/state.mjs": {
+      "sha256": "5273a7ee6a3e22cb1d83b9ca9539c2a136bf2d190bedcd907003c0b2aacdd4c6",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:30:51.219Z",
+      "findingsCount": 0
+    },
+    "build/tools/test_architecture_regressions.mjs": {
+      "sha256": "7f077ac1dfc90565d67d82a662fa1c7cf53b379515506d1d1cd802a1df8adcf7",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:10.489Z",
+      "findingsCount": 2
+    },
+    "build/tools/validate_script_package.mjs": {
+      "sha256": "ee2ded777894e6e7ac289541eb0e6b2a0e3ecdcf5834d1c8ba623e51ff928348",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:12.901Z",
+      "findingsCount": 2
+    },
+    "build/tools/validate_music_plan.mjs": {
+      "sha256": "44e260463f77d342345af2cbf9d61c6fb46520a97a70f8ff83020228253ce148",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:31:13.233Z",
+      "findingsCount": 0
+    },
+    "build/tools/verify_handoff_authorization.mjs": {
+      "sha256": "39eb0f61e37dd6f0f14c4009204ede7e8c0afb9b9b121846f00b95beb8eee657",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:31:17.006Z",
+      "findingsCount": 2
+    },
+    "build/tools/verify_final_media.mjs": {
+      "sha256": "4427abd2df222e9ad113487dec0c04e4ef6b91b3ab73a9cb4ec67b0ce2037adf",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:31:20.961Z",
+      "findingsCount": 0
+    },
+    "build/tools/validate_credited_excerpts.mjs": {
+      "sha256": "a2fad146155a8cb51dd888309cdfe3a4e0e18f97d9e0d0e704189ff8ef8de230",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:31:39.943Z",
+      "findingsCount": 0
+    },
+    "build/tools/verify_generated_media.mjs": {
+      "sha256": "d8b22034c8f1a6567dfd6f943df726ceed11860b5c62d13c798471d031a7d9e5",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:42.934Z",
+      "findingsCount": 2
+    },
+    "build/tools/verify_library_review.mjs": {
+      "sha256": "8f1976d6733695fa22638115ec70b1771ef3aa6153082d0601a5dca911716475",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:44.700Z",
+      "findingsCount": 3
+    },
+    "build/tools/verify_narration_review.mjs": {
+      "sha256": "ca5af79a2d6ee3d0099e384915d50ace40d69850f51f14de52a9199ec2472d24",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:31:49.637Z",
+      "findingsCount": 0
+    },
+    "build/tools/verify_sfx_review.mjs": {
+      "sha256": "28e925d8cece058e911a6b1b87947197dd279714a95d971e2128de1c7c2af605",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:50.125Z",
+      "findingsCount": 2
+    },
+    "build/tools/verify_music_review.mjs": {
+      "sha256": "97b75d698cdff547f1779d14a8fec8aa778c2d7332d9154492d38b2bc5353340",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T14:31:51.458Z",
+      "findingsCount": 2
+    },
+    "build/tools/verify_transcript_sync.mjs": {
+      "sha256": "e62f01984668342aef09e3e94d672ca1cf957a7bdf9de6f38e9428daa7d68fb8",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:32:20.230Z",
+      "findingsCount": 3
+    },
+    "build/tools/verify_media_review.mjs": {
+      "sha256": "e32d12de3bf08a1ff3e43e05e70eb7f5a926286a3391d3cffc828d3f69ac448b",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:32:31.336Z",
+      "findingsCount": 0
+    },
+    "build/tools/youtube_meta.mjs": {
+      "sha256": "bb5545aeb52ba982c762f216caccd3f6f87ffa1b94b80345a94c7c089945fc58",
+      "model": "qwen3.8-max",
+      "lastReviewedAt": "2026-08-05T14:32:37.272Z",
+      "findingsCount": 5
+    },
+    "build/tools/tts_ai33.mjs": {
+      "sha256": "712ac7322480937a79cb0035fa9993ed31c50721bc3ee1f36d0ae250132d4fe5",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:33:00.361Z",
+      "findingsCount": 1
+    },
+    "build/tools/wm_login.mjs": {
+      "sha256": "af924ff06f6d58be85800fa29cb4b7a4a28d42c005cae0af1dc29777011b7b5c",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:33:20.602Z",
+      "findingsCount": 3
+    },
+    "build/tools/register_generated_media.mjs": {
+      "sha256": "57ea32442789602ce9d341b2291524138e395093275cad6f9b273b8532bff015",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:33:20.914Z",
+      "findingsCount": 4
+    },
+    "build/tools/slice_episode.mjs": {
+      "sha256": "2bf5f5a6d6cc15dc991bab4fa13ef0574f59b8bbc372188945c0aa37cf146229",
+      "model": "qwen3.7-max",
+      "lastReviewedAt": "2026-08-05T14:35:38.366Z",
+      "findingsCount": 4
+    },
+    "build/tools/validate_media_plan.mjs": {
+      "sha256": "18ec9d88765092c79076b9615eb29d44def5259c78ee36425c8b0d88287d3d60",
+      "model": "kimi-k3",
+      "lastReviewedAt": "2026-08-05T15:19:42.844Z",
+      "findingsCount": 3
+    }
+  }
+}

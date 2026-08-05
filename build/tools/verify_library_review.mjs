@@ -8,7 +8,7 @@ import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+const value = flag => { const index = args.indexOf(flag); const next = index >= 0 ? args[index + 1] : ""; return next && !next.startsWith("--") ? next : ""; };
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REVIEW_ROOT = path.join(ROOT, "assets", "history", "_review");
 const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
@@ -29,7 +29,7 @@ if (inventory.schemaVersion !== 1 || !planBindingValid(inventory, PLAN) || !inve
 if (runId === inventory.producerRunId) throw new Error("owned-library review must be a separate machine-issued stage from inventory generation");
 if (review.schemaVersion !== 1 || review.batchHash !== inventory.batchHash || review.reviewerRole !== "independent-media-critic" || !review.items) throw new Error("library_review.json must bind the current inventory and declare independent-media-critic");
 
-const errors = [], evidenceWrites = [], selectedEntries = [];
+const errors = [], evidenceWrites = [], selectedEntries = [], evidencePathsSeen = new Set();
 for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
   const record = inventory.items?.[item.name], verdict = review.items?.[item.name];
   const candidates = (record?.candidateIds || []).map(id => inventory.files.find(file => file.id === id)).filter(Boolean).map(file => ({...file, mediaType: item.mediaType, provider: "owned-library", license: "user-owned"}));
@@ -41,6 +41,12 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
     for (const row of reviewed) if (!Array.isArray(row.failedDimensions) || !row.failedDimensions.length || !substantive(row.verifiedContent, 20) || !substantive(row.reason, 24)) errors.push(`${item.name}: rejection ${row.id || "unknown"} lacks verified content, dimensions, or reason`);
     const expected = path.join(REVIEW_ROOT, `library_miss_${safe(item.name)}.json`);
     if (path.resolve(ROOT, item.localSearchEvidenceFile || "") !== expected) errors.push(`${item.name}: localSearchEvidenceFile must be ${path.relative(ROOT, expected)}`);
+    // Two distinct plan item names can sanitize to the same evidence filename (e.g. "My Item" and
+    // "My-Item" both -> "My_Item"); validate_media_plan.mjs only enforces raw-name uniqueness, not
+    // post-sanitization uniqueness, so a silent overwrite of one item's evidence by another's was
+    // otherwise possible here. Fail closed instead.
+    if (evidencePathsSeen.has(expected)) errors.push(`${item.name}: evidence filename ${path.relative(ROOT, expected)} collides with another item's sanitized name -- rename one of the colliding items`);
+    evidencePathsSeen.add(expected);
     evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: path.relative(ROOT, PLAN), ...stampPlanBinding(PLAN), inventory: path.relative(ROOT, INVENTORY), inventorySha256: sha(INVENTORY), inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
   } else if (item.outcome === "owned-selected") {
     const candidate = candidates.find(row => row.id === verdict.pick);
@@ -60,10 +66,17 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
 }
 if (errors.length) throw new Error(`OWNED LIBRARY REVIEW REFUSED:\n- ${errors.join("\n- ")}`);
 
+// Drop any prior manifest entry whose plan item is no longer owned-selected in THIS run -- e.g. it
+// flipped to documented-miss -- so a verified local miss can never leave a stale "selected" asset
+// behind in library_manifest.json for downstream consumers to trust (confirmed independently by
+// both review sweeps: manifest previously only ever replaced same-name entries, never removed them).
+const noLongerSelectedNames = new Set(plan.items.filter(entry => entry.tier === "owned-library" && entry.outcome !== "owned-selected").map(entry => entry.name));
 const existing = fs.existsSync(MANIFEST) ? read(MANIFEST) : {schemaVersion: 1, assets: []};
-const manifest = {schemaVersion: 1, assets: [...(existing.assets || []).filter(entry => !selectedEntries.some(selected => selected.name === entry.name)), ...selectedEntries]};
-const writes = [...evidenceWrites, ...(selectedEntries.length ? [{file: MANIFEST, document: manifest}] : [])];
+const manifestChanged = (existing.assets || []).some(entry => noLongerSelectedNames.has(entry.name));
+const manifest = {schemaVersion: 1, assets: [...(existing.assets || []).filter(entry => !selectedEntries.some(selected => selected.name === entry.name) && !noLongerSelectedNames.has(entry.name)), ...selectedEntries]};
+const writes = [...evidenceWrites, ...(selectedEntries.length || manifestChanged ? [{file: MANIFEST, document: manifest}] : [])];
 for (const write of writes) fs.mkdirSync(path.dirname(write.file), {recursive: true});
+for (const write of writes) fs.rmSync(`${write.file}.${process.pid}.tmp`, {force: true});
 for (const write of writes) fs.writeFileSync(`${write.file}.${process.pid}.tmp`, `${JSON.stringify(write.document, null, 2)}\n`, {flag: "wx"});
 for (const write of writes) fs.renameSync(`${write.file}.${process.pid}.tmp`, write.file);
 console.log(`OWNED LIBRARY REVIEW PASS: ${evidenceWrites.length} verified misses, ${selectedEntries.length} selected assets`);

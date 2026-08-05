@@ -57,7 +57,9 @@ if (srcDuration != null && (inSec < 0 || outSec > srcDuration + 0.5))
 const wantDur = outSec - inSec;
 
 function attemptSlice(copyMode) {
-  if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+  // Do NOT unlink destPath up front: ffmpeg is invoked with -y (overwrite) below, so a
+  // successful run replaces it atomically-enough; a failed run simply doesn't write, leaving
+  // any prior valid output intact instead of destroying it before the new slice is verified.
   const args = copyMode
     ? ["-y", "-ss", String(inSec), "-to", String(outSec), "-i", srcPath, "-c", "copy", destPath]
     : ["-y", "-ss", String(inSec), "-to", String(outSec), "-i", srcPath, "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", destPath];

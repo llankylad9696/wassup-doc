@@ -19,7 +19,9 @@ if (fs.existsSync(manifestPath)) {
     const pinnedHash = manifest.files?.["AGENTS.md"] ?? null;
     const drifted = liveHash !== pinnedHash;
     console.log(`AGENTS.md gate pin: ${drifted ? "DRIFTED -- gated commands will refuse until user reapproval" : "clean"} (pinned ${manifest.pinnedAt} by ${manifest.pinnedBy}, hash ${String(pinnedHash).slice(0, 12)})`);
-  } catch { /* manifest unreadable -- gate_integrity.mjs will report this loudly on the next gated command */ }
+  } catch (err) { console.error(`AGENTS.md gate pin: unreadable gate_manifest.json (${err.message}) -- gate_integrity.mjs will report this loudly on the next gated command`); }
+} else {
+  console.log("AGENTS.md gate pin: no build/gate_manifest.json yet (production mode not declared) -- nothing pinned to check for drift.");
 }
 
 if (fs.existsSync(status)) process.stdout.write(fs.readFileSync(status,"utf8"));

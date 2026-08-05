@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
-import {asUrl, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
+import {asUrl, requestJson, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");

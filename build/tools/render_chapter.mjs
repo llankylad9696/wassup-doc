@@ -81,6 +81,23 @@ const state = (kind, subject, status, note = "") =>
 // a new episode's render.
 const epOf = (chDir) => path.basename(path.dirname(path.dirname(chDir)));
 
+// CLI contract (0.7.26, verified empirically): the render DIR must itself contain
+// index.html (-c does NOT waive that), so each chapter dir is its own render root.
+// Shared libraries are exposed INSIDE the chapter dir via idempotent Windows junctions
+// (assets/fonts/vendor → project root) — zero duplication, refs like "assets/sfx/x.mp3"
+// and "input-video.mp4" both resolve.
+// FIX: this used to run only inside renderOne(), AFTER the mandatory `hyperframes check` QA
+// gate already ran against the same chapter dir (see the `for (const d of dirs)` check loop
+// below) — so a chapter's first-ever check on a fresh checkout could run without the
+// assets/fonts/vendor junctions in place. Called for every chapter before the check loop now,
+// so the resources check depends on are always present first.
+function ensureChapterJunctions(chDir) {
+  for (const d of ["assets", "fonts", "vendor"]) {
+    const src = path.join(ROOT, d), link = path.join(chDir, d);
+    if (fs.existsSync(src) && !fs.existsSync(link)) fs.symlinkSync(src, link, "junction");
+  }
+}
+
 function renderOne(chDir) {
   const chId = path.basename(chDir);
   const key = `${epOf(chDir)}/${chId}`;
@@ -116,15 +133,7 @@ function renderOne(chDir) {
   }
 
   state("render", key, "start");
-  // CLI contract (0.7.26, verified empirically): the render DIR must itself contain
-  // index.html (-c does NOT waive that), so each chapter dir is its own render root.
-  // Shared libraries are exposed INSIDE the chapter dir via idempotent Windows junctions
-  // (assets/fonts/vendor → project root) — zero duplication, refs like "assets/sfx/x.mp3"
-  // and "input-video.mp4" both resolve. --fps must match data-fps (CLI default is 30!).
-  for (const d of ["assets", "fonts", "vendor"]) {
-    const src = path.join(ROOT, d), link = path.join(chDir, d);
-    if (fs.existsSync(src) && !fs.existsSync(link)) fs.symlinkSync(src, link, "junction");
-  }
+  ensureChapterJunctions(chDir);
   const idx = path.join(chDir, "index.html");
   const fpsM = fs.readFileSync(idx, "utf8").match(/data-fps="(\d+)"/);
   const fps = fpsM ? fpsM[1] : "25";
@@ -141,7 +150,8 @@ function renderOne(chDir) {
   // Valid CLI tiers are draft|standard|high ("medium" is NOT accepted — the EP018 debug
   // log used the word loosely; the streaming-encode tier is "standard").
   const autoQ = (expected ?? 999) > 130 ? "standard" : "high";
-  const quality = autoQ;
+  const validQualities = new Set(["draft", "standard", "high"]);
+  const quality = validQualities.has(process.env.RENDER_QUALITY) ? process.env.RENDER_QUALITY : autoQ;
   // Belt-and-braces: scale the encode timeout to 5× expected duration (floor 600s) so even
   // an explicit RENDER_QUALITY=high on a long chapter cannot hit the 10-min default kill.
   const encTimeout = process.env.FFMPEG_ENCODE_TIMEOUT_MS ||
@@ -228,6 +238,7 @@ for (const d of dirs) {
   const epGuess = epOf(path.join(d, "x"));
   const chId = path.basename(d);
   const label = "check";
+  ensureChapterJunctions(d);
   state("step", `hyperframes ${label} ${epGuess}/${chId}`, "start");
   // capture (not inherit) so contrast lines can be scanned; still printed below so the
   // live terminal view is unchanged for the user watching locally.

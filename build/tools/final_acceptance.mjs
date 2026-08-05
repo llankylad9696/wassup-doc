@@ -33,10 +33,20 @@ function spawnReset(resetArgs,{authorizationToken="",authorizationDocument=null,
   if(authorizationDocument)atomic(RESET_AUTH,{...authorizationDocument,stageRunId:tracker.runId});
   const result=spawnSync(process.execPath,[path.join(ROOT,"build","tools","reset_episode.mjs"),...resetArgs],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,STAGE_RUN_ID:tracker.runId,PIPELINE_INTERNAL_TOKEN:capability,PIPELINE_RESET_TOKEN:authorizationToken}});
   if(result.status!==0){tracker.fail((result.stderr||result.stdout||"reset child failed").trim());return result;}
-  if(!terminalReset)tracker.complete({evidence:[TEMP],summary:"cleanup preview produced by the guarded reset tool"});
+  // reset_episode.mjs (the spawned child) never completes this stage itself -- it has no code path
+  // that touches the stage journal -- so a terminalReset that left completion to the child kept the
+  // stage open forever, even on a fully successful destructive reset. final_acceptance.mjs is the
+  // one process that actually knows the final outcome here; complete it directly in both cases.
+  tracker.complete({evidence:[TEMP],summary:terminalReset?"episode workspace permanently reset after both user confirmations":"cleanup preview produced by the guarded reset tool"});
   return result;
 }
-const preview=()=>{fs.rmSync(TEMP,{force:true});const result=spawnReset([EP,"--dry","--quiet",`--json-plan=${path.relative(ROOT,TEMP)}`]);if(result.status!==0||!fs.existsSync(TEMP))fail(`cleanup preview failed: ${(result.stderr||result.stdout||"").trim()}`);const plan=JSON.parse(fs.readFileSync(TEMP,"utf8"));fs.rmSync(TEMP,{force:true});if(plan.protectedFinal!==path.relative(ROOT,finalFile)||plan.noArchive!==true||(plan.items||[]).some(item=>path.resolve(ROOT,item.path)===path.resolve(finalFile)))fail("cleanup plan does not protect only the exact final without an archive");return plan;};
+// An item is dangerous to the protected final not only when it names the exact final path, but
+// also when it names a directory that CONTAINS the final (e.g. the episode directory itself) --
+// deleting that directory deletes the final along with it even though no item literally equals
+// the final's path. Reject both shapes.
+const finalResolved=path.resolve(finalFile);
+const itemThreatensFinal=item=>{const itemResolved=path.resolve(ROOT,item.path);return itemResolved===finalResolved||finalResolved===itemResolved||finalResolved.startsWith(`${itemResolved}${path.sep}`);};
+const preview=()=>{fs.rmSync(TEMP,{force:true});const result=spawnReset([EP,"--dry","--quiet",`--json-plan=${path.relative(ROOT,TEMP)}`]);if(result.status!==0||!fs.existsSync(TEMP))fail(`cleanup preview failed: ${(result.stderr||result.stdout||"").trim()}`);const plan=JSON.parse(fs.readFileSync(TEMP,"utf8"));fs.rmSync(TEMP,{force:true});if(plan.protectedFinal!==path.relative(ROOT,finalFile)||plan.noArchive!==true||(plan.items||[]).some(itemThreatensFinal))fail("cleanup plan does not protect only the exact final without an archive");return plan;};
 
 if(CANCEL){fs.rmSync(PENDING,{force:true});console.log(`Acceptance reset cancelled for ${EP}; no files were removed.`);process.exit(0);}
 if(MARK){

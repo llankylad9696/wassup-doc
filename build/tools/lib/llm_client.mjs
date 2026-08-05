@@ -74,17 +74,40 @@ function stripJsonFence(text) {
   return fenced ? fenced[1] : trimmed;
 }
 
+// LOCKED READ-MODIFY-WRITE (2026-08-05): this ledger is a shared budget-ceiling record read by
+// concurrent LLM-routed stages (P5 parallelism). A plain read-then-write here let two concurrent
+// appends both read the same base doc and the later rename silently drop the earlier entry --
+// undercounting spend and defeating the per-episode ceiling check. A short-lived exclusive lock
+// file (mkdir is atomic even on network/cross-process filesystems) serializes the read-modify-write
+// without needing new external dependencies.
+function withSpendLedgerLock(root, fn) {
+  const lockDir = path.join(root, "build", "analytics", "llm_spend.json.lock");
+  fs.mkdirSync(path.dirname(lockDir), { recursive: true });
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    try { fs.mkdirSync(lockDir); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() > deadline) throw new Error("llm_spend.json.lock held past 15s -- possible stuck lock, refusing to proceed");
+    }
+  }
+  try { return fn(); }
+  finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
+}
+
 function appendSpendLedger(root, entry) {
   const file = path.join(root, "build", "analytics", "llm_spend.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let doc;
-  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch { doc = { schemaVersion: 1, entries: [] }; }
-  if (!Array.isArray(doc.entries)) doc.entries = [];
-  doc.entries.push(entry);
-  const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  withSpendLedgerLock(root, () => {
+    let doc;
+    try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
+    catch { doc = { schemaVersion: 1, entries: [] }; }
+    if (!Array.isArray(doc.entries)) doc.entries = [];
+    doc.entries.push(entry);
+    const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
+    fs.renameSync(temp, file);
+  });
 }
 
 function episodeSpendTotal(root, episode) {
@@ -368,7 +391,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
-  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens);
+  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000);
   const cached = readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 

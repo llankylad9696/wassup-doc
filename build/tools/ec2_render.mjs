@@ -40,12 +40,30 @@ const AMI_SSM_PARAM = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-de
 const argv = process.argv.slice(2);
 const chaptersDir = argv.find(a => !a.startsWith("--"));
 const doAll = argv.includes("--all");
-const chapterFilter = argv.includes("--chapter") ? argv[argv.indexOf("--chapter") + 1] : null;
+const chapterFlagIndex = argv.indexOf("--chapter");
+const chapterFilterRaw = chapterFlagIndex === -1 ? null : argv[chapterFlagIndex + 1];
+if (chapterFlagIndex !== -1 && (!chapterFilterRaw || chapterFilterRaw.startsWith("--"))) {
+  console.error("usage: ec2_render.mjs <chaptersDir> [--all] [--chapter <id>] [--timeout-min N] — --chapter requires a value");
+  process.exit(2);
+}
+const chapterFilter = chapterFilterRaw;
+// Explicit-intent guard (2026-08-05, sweep fix): every EC2 render is a real Spot-instance cost.
+// Neither flag present must never silently fall through to "render everything" — require the
+// caller to say --all (batch) or --chapter <id> (single) on purpose.
+if (!doAll && !chapterFilter) {
+  console.error("usage: ec2_render.mjs <chaptersDir> [--all] [--chapter <id>] [--timeout-min N] — pass --all to render every chapter or --chapter <id> for one (Spot renders cost money; no implicit default)");
+  process.exit(2);
+}
 // 35min default: a cold worker's long pole is `npm ci` re-downloading hyperframes' bundled
 // headless Chrome (~300MB) fresh every boot (no prebaked AMI yet) — 15min undershot this on the
 // first live test with zero visibility into why. See userData()'s `stage` breadcrumbs for what's
 // actually slow; a future prebaked AMI would remove this cold-start cost entirely.
-const timeoutMin = argv.includes("--timeout-min") ? parseInt(argv[argv.indexOf("--timeout-min") + 1], 10) : 35;
+const timeoutMinRaw = argv.includes("--timeout-min") ? argv[argv.indexOf("--timeout-min") + 1] : null;
+const timeoutMin = timeoutMinRaw == null ? 35 : parseInt(timeoutMinRaw, 10);
+if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) {
+  console.error(`usage: --timeout-min must be a positive number, got "${timeoutMinRaw}"`);
+  process.exit(2);
+}
 if (!chaptersDir) { console.error("usage: ec2_render.mjs <chaptersDir> [--all] [--chapter <id>] [--timeout-min N]"); process.exit(2); }
 
 const AWS_PROFILE = (() => {
@@ -83,8 +101,11 @@ stage() { echo "$1" > /tmp/stage; aws s3 cp /tmp/stage ${stagePath} --region ${R
 finish() {
   local status="$1"
   echo "$status" > /tmp/done
-  aws s3 cp /tmp/done s3://${BUCKET}/render-jobs/${jobId}/out/done --region ${REGION} 2>/dev/null
+  # Upload the log BEFORE the done marker: the orchestrator polls for "done" and, on FAIL,
+  # immediately tries to fetch worker.log — uploading done first creates a race where the log
+  # fetch can beat this log upload and come back empty.
   aws s3 cp /var/log/render-worker.log s3://${BUCKET}/render-jobs/${jobId}/out/worker.log --region ${REGION} 2>/dev/null
+  aws s3 cp /tmp/done s3://${BUCKET}/render-jobs/${jobId}/out/done --region ${REGION} 2>/dev/null
   INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id)
   aws ec2 terminate-instances --instance-ids $INSTANCE_ID --region ${REGION} 2>/dev/null || shutdown -h now
   exit 0
@@ -117,7 +138,7 @@ stage "npm-install"
 # confirmed live 2026-07-10: "Missing: proxy-agent@8.0.2 from lock file" etc.) and npm ci refuses
 # to proceed on any drift. This is a disposable worker — determinism-via-lockfile doesn't matter
 # here the way it would for a shared dev environment.
-npm ci --no-audit --no-fund
+npm install --no-audit --no-fund
 stage "rendering"
 FFMPEG_ENCODE_TIMEOUT_MS=1200000 npx hyperframes render chapter -o chapter/render.mp4 --format mp4 --quality standard --fps 25
 if [ -f chapter/render.mp4 ]; then
@@ -213,7 +234,12 @@ async function renderOnSpot(chDir, chId) {
         if (attempt < 3 && /MaxSpotInstanceCountExceeded/i.test(msg)) {
           const waitMs = attempt * 5000;
           console.log(`MaxSpotInstanceCountExceeded (transient, likely prior instance's quota not yet released) — retry ${attempt}/2 in ${waitMs / 1000}s`);
-          execFileSync(process.platform === "win32" ? "cmd" : "sleep", process.platform === "win32" ? ["/c", `timeout /t ${waitMs / 1000}`] : [String(waitMs / 1000)], { stdio: "ignore" });
+          // Windows: `cmd /c timeout /t N` fails with "Input redirection is not supported" when
+          // stdin isn't a console (as it isn't with stdio:'ignore' here) — use PowerShell's
+          // Start-Sleep instead, which has no such stdin requirement.
+          execFileSync(process.platform === "win32" ? "powershell" : "sleep",
+            process.platform === "win32" ? ["-NoProfile", "-Command", `Start-Sleep -Seconds ${waitMs / 1000}`] : [String(waitMs / 1000)],
+            { stdio: "ignore" });
           continue;
         }
         throw e;

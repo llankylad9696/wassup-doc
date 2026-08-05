@@ -83,7 +83,8 @@ if (argv.includes("--verify")) {
   // instruction only. Now matches the other seven independent-review gates exactly.
   const reviewerRunId = String(pass.reviewerRunId || "");
   if (!reviewerRunId) errs.push("semantic_qa_pass.json is missing reviewerRunId -- review must run through stage_runner, not be hand-authored outside a stage");
-  else if (sheet.producerRunId && reviewerRunId === sheet.producerRunId) errs.push("semantic QA review must be a separate machine-issued stage from frame extraction (producerRunId === reviewerRunId)");
+  else if (!sheet.producerRunId) errs.push("review_sheet.json is missing producerRunId -- frame extraction must run through stage_runner (STAGE_RUN_ID) so producer/reviewer independence can be verified");
+  else if (reviewerRunId === sheet.producerRunId) errs.push("semantic QA review must be a separate machine-issued stage from frame extraction (producerRunId === reviewerRunId)");
   const multimodalModels = loadMultimodalModels();
   if (verdicts.length !== (sheet.frames || []).length || byBeat.size !== verdicts.length) errs.push("verdict list must contain exactly one unique entry for every review-sheet frame");
   for (const [relative, expected] of Object.entries(sheet.sourceHashes || {})) {
@@ -134,7 +135,17 @@ let words = [];
 if (fs.existsSync(trP)) {
   try {
     const tr = JSON.parse(fs.readFileSync(trP, "utf8"));
-    for (const seg of tr.segments || []) for (const w of seg.words || []) words.push({ t: (w.start ?? w.t ?? 0) / (w.start > 10000 ? 1000 : 1), w: String(w.text ?? w.word ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
+    // Format-based (not magnitude-heuristic) unit resolution, matching lib/transcript_cue.mjs's
+    // canonical loadWords(): segments[].words[].start is already in seconds (AssemblyAI); a
+    // ">10000 means ms" guess mis-normalizes both very long real-second videos and the first ~10s
+    // of a ms-timestamped file.
+    if (Array.isArray(tr.segments)) {
+      for (const seg of tr.segments) for (const w of seg.words || [])
+        words.push({ t: w.start ?? w.t ?? 0, w: String(w.text ?? w.word ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
+    } else if (Array.isArray(tr.transcription)) {
+      for (const seg of tr.transcription) for (const tok of seg.tokens || [])
+        words.push({ t: (tok.offsets?.from ?? 0) / 1000, w: String(tok.text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
+    }
   } catch {}
 }
 const findCueStart = (cue) => {
@@ -188,15 +199,33 @@ if (unresolved.length) {
   console.error(`✘ SEMANTIC QA: cannot derive a time window for ${unresolved.length} beat(s): ${unresolved.map(w => w.beat).join(", ")} — cue not found in transcript. Fix the cue anchoring; coverage must be 100% (fail-closed).`);
   process.exit(1);
 }
+// DUPLICATE BEAT-ID GUARD: each beat's frame is written to <QA_DIR>/<beat>.png -- a duplicate id
+// would silently overwrite the earlier beat's frame with the later beat's, dropping the first
+// beat's coverage while review_sheet.json still (falsely) claims it was reviewed. Fail closed.
+{
+  const seen = new Set(), dupes = new Set();
+  for (const w of windows) { if (seen.has(w.beat)) dupes.add(w.beat); seen.add(w.beat); }
+  if (dupes.size) {
+    console.error(`✘ SEMANTIC QA: duplicate beat id(s) in build/storyboard/final.json: ${[...dupes].join(", ")} — each would overwrite the other's extracted frame. Fix the storyboard's beat ids before extraction.`);
+    process.exit(1);
+  }
+}
 
 fs.mkdirSync(QA_DIR, { recursive: true });
 const frames = [];
 let fails = 0;
 for (const w of windows) {
   const mid = (w.start + w.end) / 2;
-  const ch = chapters.find(c => mid >= c.start && mid < c.end) || chapters[chapters.length - 1];
+  const ch = chapters.find(c => mid >= c.start && mid < c.end)
+    || (mid < chapters[0].start ? chapters[0] : chapters[chapters.length - 1]);
   const mp4 = path.join(ROOT, "videos", EP, "chapters", ch.id, "render.mp4");
   const framePath = path.join(QA_DIR, `${w.beat}.png`);
+  // Beat ids come from build/storyboard/final.json -- constrain the resulting path to QA_DIR so a
+  // malformed/hostile id (e.g. containing "..") cannot write outside the intended output folder.
+  if (!(framePath === QA_DIR || framePath.startsWith(QA_DIR + path.sep))) {
+    console.error(`✘ SEMANTIC QA: beat id "${w.beat}" produces a frame path outside ${path.relative(ROOT, QA_DIR)} — refusing to write it.`);
+    fails++; continue;
+  }
   if (!fs.existsSync(mp4)) { console.error(`✘ SEMANTIC QA: ${ch.id}/render.mp4 missing — render before semantic QA`); fails++; continue; }
   try {
     execFileSync("ffmpeg", ["-y", "-ss", (mid - ch.start).toFixed(2), "-i", mp4, "-frames:v", "1", framePath], { stdio: "pipe", shell: false });

@@ -82,7 +82,8 @@ function splitSection(start, end) {
     rows.push({ start: round(cursor), end: round(cursor + span) });
     cursor += span;
   }
-  rows.at(-1).end = round(end);
+  if (!rows.length) rows.push({ start: round(start), end: round(end) });
+  else rows.at(-1).end = round(end);
   return rows;
 }
 

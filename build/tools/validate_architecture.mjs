@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
@@ -22,7 +23,7 @@ export function validateArchitecture(root = process.cwd()) {
   for (const name of skillNames) if (!fs.existsSync(path.join(root, ".agents", "skills", name, "SKILL.md"))) errors.push(`project-local skill missing: ${name}`);
 
   const imageProfile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
-  const codexSkill = path.join(process.env.USERPROFILE || "", ".codex", "skills", ".system", "imagegen", "SKILL.md");
+  const codexSkill = path.join(process.env.USERPROFILE || os.homedir() || "", ".codex", "skills", ".system", "imagegen", "SKILL.md");
   if (!imageProfile.routes?.["codex-in-house"] || !fs.existsSync(codexSkill)) errors.push("Codex in-house GPT Image 2 route or imagegen skill is missing");
   if (!imageProfile.routes?.["ai33-api"] || !fs.existsSync(path.join(root, "build", "tools", "generate_image_ai33.mjs"))) errors.push("AI33 GPT Image 2 route is missing");
 
@@ -33,8 +34,8 @@ export function validateArchitecture(root = process.cwd()) {
   const packageFile = path.join(root, "package.json");
   const packageJson = readJson(packageFile);
   for (const [name, command] of Object.entries(packageJson.scripts || {})) {
-    const match = String(command).match(/\b(build[\\/]tools[\\/][^\s"]+\.(?:mjs|ps1))\b/i);
-    if (match && !fs.existsSync(path.join(root, match[1]))) errors.push(`package script ${name} targets missing ${match[1]}`);
+    const matches = String(command).matchAll(/\b(build[\\/]tools[\\/][^\s"]+\.(?:mjs|ps1))\b/gi);
+    for (const match of matches) if (!fs.existsSync(path.join(root, match[1]))) errors.push(`package script ${name} targets missing ${match[1]}`);
   }
 
   const ignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8").split(/\r?\n/).map(line => line.trim());

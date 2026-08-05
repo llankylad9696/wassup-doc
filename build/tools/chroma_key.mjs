@@ -43,7 +43,6 @@ let anyKeyFail = false;
 for (const file of files) {
   const out = file.replace(/\.(jpg|jpeg)$/i, ".png"); // promote JPEG → PNG
   let img = sharp(file).ensureAlpha();
-  const meta = await img.metadata();
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   const px = (x, y) => (y * w + x) * 4;
@@ -91,7 +90,12 @@ for (const file of files) {
         } else {
           chromaness = Math.max(0, (g - Math.max(r, b)) / 128);
         }
-        alpha2[y * w + x] = Math.round(a * (1 - chromaness * 0.8));
+        // DeepSeek sweep fix (2026-08-05): chromaness is unbounded above (no upper clamp), so a
+        // strongly chroma-cast pixel (chromaness > 1.25) makes (1 - chromaness*0.8) negative;
+        // multiplying by `a` produced a negative int assigned into the Uint8Array, which wraps
+        // modulo 256 instead of clamping, flipping a near-transparent edge pixel to near-opaque
+        // (a visible chroma halo). Clamp the final alpha to [0,255].
+        alpha2[y * w + x] = Math.max(0, Math.min(255, Math.round(a * (1 - chromaness * 0.8))));
       } else {
         alpha2[y * w + x] = a;
       }
@@ -105,12 +109,13 @@ for (const file of files) {
     if (a > 0 && a < 240) {
       const r = data[i], g = data[i + 1], b = data[i + 2];
       if (keyColor === "magenta") {
-        // Despill magenta: clamp R and B channels independently
-        const capR = g + DESPILL_THRESH; if (r > capR) data[i]     = capR;
-        const capB = g + DESPILL_THRESH; if (b > capB) data[i + 2] = capB;
+        // Despill magenta: clamp R and B channels independently. DeepSeek sweep fix (2026-08-05):
+        // cap could exceed 255 (Uint8Array wraps, not clamps, on overflow) — clamp explicitly.
+        const capR = Math.min(255, g + DESPILL_THRESH); if (r > capR) data[i]     = capR;
+        const capB = Math.min(255, g + DESPILL_THRESH); if (b > capB) data[i + 2] = capB;
       } else {
         // Despill green: clamp G channel
-        const capG = Math.max(r, b) + DESPILL_THRESH;
+        const capG = Math.min(255, Math.max(r, b) + DESPILL_THRESH);
         if (g > capG) data[i + 1] = capG;
       }
     }
@@ -120,9 +125,12 @@ for (const file of files) {
     .png({ compressionLevel: 9 })
     .toFile(out + ".tmp.png");
 
-  // Atomic replace
-  if (out !== file && fs.existsSync(file)) fs.unlinkSync(file);
+  // Atomic replace. OpenCode sweep fix (2026-08-05): land the new file FIRST (rename overwrites
+  // an existing destination on both POSIX and Windows), then remove the stale original — the old
+  // order deleted the original before the rename, so a rename failure (cross-device, permission)
+  // lost the input image entirely with nothing left to recover from.
   fs.renameSync(out + ".tmp.png", out);
+  if (out !== file && fs.existsSync(file)) fs.unlinkSync(file);
   if (keyedFraction < MIN_KEYED_FRACTION) {
     anyKeyFail = true;
     console.error(`FAIL   ${path.basename(out)} — only ${(keyedFraction*100).toFixed(1)}% keyed out (<${MIN_KEYED_FRACTION*100}% floor); background likely wasn't green/magenta or thresholds missed it — re-check the source or re-prompt with a solid #00FF00/#FF00FF background`);

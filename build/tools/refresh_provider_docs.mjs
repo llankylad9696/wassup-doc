@@ -13,7 +13,6 @@
 // and provider_docs_audit.json's rules[] claim, checked against the real live API today.
 //
 // Usage: node build/tools/refresh_provider_docs.mjs
-import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
@@ -24,9 +23,10 @@ const DOCS_AUDIT = path.join(ROOT, "build", "config", "provider_docs_audit.json"
 const PROBE_SCRIPT = path.join(ROOT, "build", "tools", "preflight_media_sources.mjs");
 
 const run = () => {
-  const result = spawnSync(process.execPath, [PROBE_SCRIPT], { shell: false, encoding: "utf8", timeout: 180000 });
+  const result = spawnSync(process.execPath, [PROBE_SCRIPT], { shell: false, encoding: "utf8", timeout: 180000, maxBuffer: 32 * 1024 * 1024 });
   if (result.status !== 0) {
     console.error((result.stdout || "") + (result.stderr || ""));
+    if (result.error) console.error(`spawn error: ${result.error.message}`);
     throw new Error("REFRESH FAILED CLOSED -- one or more registered providers did not live-probe successfully; provider_docs_audit.json's reviewedAt was NOT bumped. Fix the failing provider before trusting the doc audit again.");
   }
   console.log(result.stdout || "");

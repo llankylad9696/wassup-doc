@@ -13,7 +13,10 @@ const ROOT = process.cwd();
 const list = (dir, exts = null, max = 60) => {
   const p = path.join(ROOT, dir);
   if (!fs.existsSync(p)) return [];
-  return fs.readdirSync(p).filter(f => !exts || exts.some(e => f.toLowerCase().endsWith(e))).slice(0, max);
+  const all = fs.readdirSync(p).filter(f => !exts || exts.some(e => f.toLowerCase().endsWith(e)));
+  const items = all.slice(0, max);
+  if (all.length > max) items.truncated = all.length - max;
+  return items;
 };
 const H = (t) => console.log(`\n━━━ ${t} ━━━`);
 
@@ -33,6 +36,11 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
   }
   try {
     const m = JSON.parse(fs.readFileSync(mp, "utf8"));
+    if (!m.mode || !m.episode || !m.declaredAt) {
+      console.error("✘ BRIEFING REFUSED: build/production_mode.json is missing mode/episode/declaredAt — a malformed");
+      console.error("  mode declaration does not satisfy the hard artifact gate. Re-run: npm run mode -- <mode> --episode EPxxx");
+      process.exit(1);
+    }
     console.log(`PRODUCTION MODE: ${m.mode} (episode ${m.episode}, declared ${m.declaredAt}${m.switchedFrom ? `, switched from ${m.switchedFrom}` : ""})`);
   } catch { console.error("✘ production_mode.json unreadable"); process.exit(1); }
 }
@@ -66,7 +74,7 @@ H("API SOURCES (keys in .env — all verified sources)");
 const env = fs.existsSync(path.join(ROOT, ".env")) ? fs.readFileSync(path.join(ROOT, ".env"), "utf8") : "";
 /* Provider inventory is single-sourced from build/config/provider_registry.json. */
 for (const provider of JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8")).providers) {
-  const missing = provider.keys.filter(key => !new RegExp(`^${key}=.+$`, "m").test(env) || new RegExp(`^${key}=PENDING`, "m").test(env));
+  const missing = provider.keys.filter(key => !new RegExp(`^${key}=.+$`, "m").test(env) || new RegExp(`^${key}=PENDING\\s*$`, "m").test(env));
   const state = missing.length ? (provider.required ? "MISSING/REQUIRED" : "PENDING/OPTIONAL") : "READY";
   console.log(`  ${state}  ${provider.name} - ${provider.capabilities.join(", ")} (${provider.route})${missing.length ? `; missing ${missing.join(", ")}` : ""}`);
 }
@@ -93,7 +101,7 @@ for (const [dir, label] of [
   ["assets/bgm", "BGM tracks"], ["assets/sfx", "SFX"], ["assets/fonts", "fonts"], ["fonts", "fonts (root)"],
 ]) {
   const items = list(dir, [".mp4", ".jpg", ".png", ".mp3", ".wav", ".ttf", ".woff2"]);
-  if (items.length) console.log(`  ${dir} (${items.length}): ${items.join(", ")}`);
+  if (items.length) console.log(`  ${dir} (${items.length}${items.truncated ? ` shown, +${items.truncated} more not listed` : ""}): ${items.join(", ")}`);
 }
 
 H("CARD CATALOG + ZONES (frame.md is the design spec; geometry = audited truth)");
@@ -155,4 +163,6 @@ console.log("  decision (§10a) and the hook sign-off (§4).");
 try {
   fs.writeFileSync(path.join(ROOT, "build", "briefing_ack.json"),
     `${JSON.stringify({ ranAt: new Date().toISOString() }, null, 2)}\n`);
-} catch {}
+} catch (e) {
+  console.error(`⚠ Could not write build/briefing_ack.json (${e.message}) — S08+ evidence checks for this stamp will not find it.`);
+}

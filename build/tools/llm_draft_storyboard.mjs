@@ -41,6 +41,7 @@ const census = read(CENSUS);
 const requiredSkills = (fs.existsSync(POLICY) ? read(POLICY).workflow?.requiredReviewSkills : []) || [];
 
 const beats = rev.storyboard.beats || [];
+if (!beats.length) { console.error(`llm_draft_storyboard: latest revision (${path.relative(ROOT, latestFile)}) has no beats -- refusing to draft a pass review of an empty storyboard`); process.exit(1); }
 const beatSummaries = beats.map((b) => ({
   id: b.id, type: b.type, timelineStartSec: b.timelineStartSec, timelineEndSec: b.timelineEndSec,
   heroMoment: !!b.heroMoment, transition: b.transition,
@@ -128,7 +129,9 @@ const run = async () => {
     console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
   }
 
-  const beatVerdicts = beatSummaries.map((b) => beatVerdictsById.get(b.id)).filter(Boolean);
+  const missingVerdicts = beatSummaries.filter((b) => !beatVerdictsById.has(b.id)).map((b) => b.id);
+  if (missingVerdicts.length) { console.error(`llm_draft_storyboard: model omitted beat verdict(s) for: ${missingVerdicts.join(", ")} -- fail closed, not silently passing an unevaluated beat`); process.exit(1); }
+  const beatVerdicts = beatSummaries.map((b) => beatVerdictsById.get(b.id));
   const passCount = beatVerdicts.filter((v) => v.status === "pass").length;
   const failCount = beatVerdicts.filter((v) => v.status === "fail").length;
 

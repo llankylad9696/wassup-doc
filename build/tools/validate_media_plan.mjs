@@ -112,7 +112,8 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
   const dataMjsPath = path.join(ROOT, "build", "data.mjs");
   if (fs.existsSync(dataMjsPath)) {
     const dataModule = await import(`${pathToFileURL(dataMjsPath).href}?t=${Date.now()}`);
-    const ITEMS = dataModule.ITEMS || [];
+    if (!Array.isArray(dataModule.ITEMS)) throw new Error("build/data.mjs exists but does not export ITEMS[]; cannot evaluate the item b-roll floor pre-check (fail closed, not silently skipped)");
+    const ITEMS = dataModule.ITEMS;
     const byN = new Map(ITEMS.map(it => [it.n, it]));
     const sorted = [...ITEMS].sort((a, b) => a.announce - b.announce);
     // 2026-07-22 (granularity-mismatch remediation): this used to iterate per-SHOT beatId
@@ -128,10 +129,18 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
     const itemNumbers = new Set([...(plan.items || [])].filter(item => /^item\d+_/.test(item.beatId || "")).map(item => Number(item.beatId.match(/^item(\d+)_/)[1])));
     for (const n of itemNumbers) {
       const it = byN.get(n);
-      if (!it) continue;
+      // Fail closed: a plan beatId referencing an item number absent from build/data.mjs's
+      // ITEMS[] is a genuine plan/data.mjs mismatch (stale plan or renumbered item), not a
+      // reason to silently skip that item's b-roll floor check.
+      if (!it) { errors.push(`item${n} appears in the media plan (beatId prefix item${String(n).padStart(2, "0")}_) but has no matching entry in build/data.mjs's ITEMS[] -- plan and data.mjs are out of sync`); continue; }
       const idx = sorted.findIndex(x => x.n === n);
       const nextAnnounce = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1].announce : it.end;
-      const rawWindow = Math.max(3, (it.exit ?? nextAnnounce) - it.announce);
+      const windowEnd = it.exit ?? nextAnnounce;
+      // Fail closed rather than let a missing exit/end on the last item silently produce NaN
+      // (Math.max(3,NaN) is NaN, and every downstream numeric comparison against NaN is false --
+      // the per-item b-roll floor would then silently pass for that item).
+      if (!Number.isFinite(windowEnd) || !Number.isFinite(it.announce)) { errors.push(`item${n}: cannot compute its b-roll floor window -- build/data.mjs is missing a finite exit/end or announce for this item`); continue; }
+      const rawWindow = Math.max(3, windowEnd - it.announce);
       const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
       const itemPrefix = `item${String(n).padStart(2, "0")}_`;
       // 2026-07-21 (incident remediation): this used to also require

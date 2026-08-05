@@ -98,11 +98,21 @@ if(!hardcoded.has("build/config/youtube_transformative_policy.json")||!hardcoded
   fail("YOUTUBE-TRANSFORMATIVE-LANE-ESCAPE","The youtube-transformative lane is not hard-gated, nine-second capped, face-check-mandatory, and dynamically per-source-budgeted.","The policy and its consuming review logic must remain HARDCODED, and the per-source budget must stay a formula, never a flat constant.");
 }
 
-const targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
+// For each node/python invocation in a script command, find the first build/-prefixed path
+// in the text that follows it — scanning past any interpreter flags in between, rather than
+// only the immediately-next token. The old positional-capture approach failed open on
+// `node --experimental-x build/foo.mjs`: the flag was captured as the "target" and skipped
+// as non-"build/", so the real target was never checked against the tracked tiers.
+const interpreterPattern=/(?:^|\s)(?:node|python)\b/g;
 const untrackedTargets=new Map();
 for(const [scriptName,command] of Object.entries(packageJson.scripts||{})){
-  for(const match of String(command).matchAll(targetPattern)){
-    const target=match[1].replaceAll('"',"").replaceAll("\\","/");
+  const cmd=String(command);
+  for(const invocation of cmd.matchAll(interpreterPattern)){
+    const rest=cmd.slice(invocation.index+invocation[0].length).trim();
+    const tokens=rest.split(/\s+/);
+    const targetTok=tokens.find(t=>!t.startsWith("-"));
+    if(!targetTok)continue;
+    const target=targetTok.replaceAll('"',"").replaceAll("\\","/");
     if(!target.startsWith("build/")||target==="build/tools/stage_runner.mjs")continue;
     if(!tracked.has(target)){
       if(!untrackedTargets.has(target))untrackedTargets.set(target,[]);

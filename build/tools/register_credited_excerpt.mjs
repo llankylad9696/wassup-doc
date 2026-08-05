@@ -21,6 +21,7 @@ const FFPROBE=binary("ffprobe",[process.env.FFPROBE_PATH,path.join(ROOT,"node_mo
 verifyGateIntegrity("register_credited_excerpt.mjs");
 if(!fs.existsSync(POLICY_FILE))throw new Error("credited excerpt policy missing");
 const policy=JSON.parse(fs.readFileSync(POLICY_FILE,"utf8"));
+if(!Number.isFinite(Number(policy.maximumClipSeconds))||Number(policy.maximumClipSeconds)<=0)throw new Error("credited excerpt policy is missing a valid numeric maximumClipSeconds; refusing to register without an enforceable clip-length cap");
 const episode=value("--episode").toUpperCase(),id=safe(value("--id")),sourceFile=inside(value("--source-file"));
 const sourceUrl=value("--source-url"),sourceVideoId=value("--source-video-id"),sourceTitle=value("--source-title"),sourceChannel=value("--source-channel"),sourceChannelHandle=value("--source-handle");
 const sourceStartSec=Number(value("--source-start")),sourceEndSec=Number(value("--source-end")),duration=sourceEndSec-sourceStartSec;

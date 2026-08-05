@@ -85,8 +85,9 @@ const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inhe
 const heartbeat=setInterval(()=>tracker.heartbeat("child process still running"),15000);
 const stop=signal=>{ try { child.kill(signal); } catch {} tracker.interrupt(`received ${signal}`); };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
-child.once("error",error=>{ clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
-child.once("close",code=>{ clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+let settled=false;
+child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
+child.once("close",code=>{ if(settled)return; settled=true; clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage==="accepted-final-reset"&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
   // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }

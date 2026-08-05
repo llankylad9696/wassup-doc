@@ -96,8 +96,13 @@ function supersessionCovers(record, planPath, root) {
   const hop = ledger.find((e) => e && e.fromPlanSha256 === record.planSha256);
   if (!hop) return false;
   const snapshotPath = path.resolve(root, hop.fromSnapshot || "");
-  if (!fs.existsSync(snapshotPath) || sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
-  return planContentHashFile(snapshotPath) === planContentHashFile(planPath);
+  const rootWithSep = root.endsWith(path.sep) ? root : root + path.sep;
+  if (!snapshotPath.startsWith(rootWithSep)) return false; // ledger entry points outside the repo -- reject, never resolve
+  try {
+    if (!fs.statSync(snapshotPath).isFile()) return false; // malformed ledger entry (directory, etc.) -- fail closed, don't throw
+    if (sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
+    return planContentHashFile(snapshotPath) === planContentHashFile(planPath);
+  } catch { return false; }
 }
 
 // record: any object carrying { planSha256, planContentSha256? }. Returns true if the record

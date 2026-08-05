@@ -120,7 +120,7 @@ export function recordLedgerVerdict(root, { provider, providerId, contentSha256,
       reuseCount: prior?.reuseCount || 0,
     };
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
+    const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
     fs.renameSync(temp, file);
   } catch {
@@ -139,7 +139,7 @@ export function markLedgerReused(root, ledgerKey) {
     doc.entries[ledgerKey].reuseCount = (doc.entries[ledgerKey].reuseCount || 0) + 1;
     doc.entries[ledgerKey].lastReusedAt = new Date().toISOString();
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
+    const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
     fs.renameSync(temp, file);
   } catch {

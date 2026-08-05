@@ -36,6 +36,8 @@ function visibleText(html) {
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&amp;/g, "&").replace(/&[a-z]+;/gi, " ");
 }
 
@@ -71,7 +73,10 @@ for (const ch of chapters) {
 if (seen.size) {
   anyFail = true;
   console.log(`SPELLCHECK: ${seen.size} unknown word(s) — fix typos, or add real brand/proper names to build/spell_config.json ignore list:\n`);
-  for (const [w, chs] of [...seen.entries()].sort())
-    console.log(`  ✗ "${w}"  (${[...chs].join(", ")})  suggestions: ${spells[0].suggest(w).slice(0, 3).join(", ") || "-"}`);
+  for (const [w, chs] of [...seen.entries()].sort()) {
+    let suggestions = "-";
+    try { suggestions = spells[0].suggest(w).slice(0, 3).join(", ") || "-"; } catch { suggestions = "(suggestions unavailable)"; }
+    console.log(`  ✗ "${w}"  (${[...chs].join(", ")})  suggestions: ${suggestions}`);
+  }
 } else console.log(`SPELLCHECK PASS — all visible words known (${chapters.length} chapters, langs: ${(cfg.langs || ["en"]).join("+")})`);
 process.exit(anyFail ? 1 : 0);

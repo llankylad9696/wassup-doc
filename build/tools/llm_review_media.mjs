@@ -604,6 +604,7 @@ const run = async () => {
   let totalCostUsd = 0;
   await runWithConcurrency(names, async (name) => {
     const result = await reviewItem(name);
+    totalCostUsd += result.costUsd || 0;
     if (!result.ok) {
       failures.push(result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
@@ -620,7 +621,6 @@ const run = async () => {
       return;
     }
     selectionDoc.items[name] = result.selection;
-    totalCostUsd += result.costUsd || 0;
     console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
     flush();
   }, REVIEW_CONCURRENCY);

@@ -20,8 +20,14 @@ const width=metadata.width||0,height=metadata.height||0;
 if(!["png","jpeg","webp"].includes(metadata.format)) throw new Error(`Generated master must be a PNG, JPEG, or WebP raster; received ${metadata.format||"unknown"}`);
 if(Math.max(width,height)<profile.target.minimumLongEdge) throw new Error(`Generated master is ${width}x${height}; production visibility policy requires long edge >= ${profile.target.minimumLongEdge}px`);
 if(Math.abs(width/height-16/9)>0.03) throw new Error(`Generated master is ${width}x${height}; expected 16:9 full frame`);
+// Validate every packet field the manifest entry below depends on BEFORE the file copy (a side
+// effect) runs -- otherwise a packet missing e.g. "prompt" copies the image, then throws while
+// building the entry, leaving an orphaned, unregistered file in assets/generated/images with no
+// manifest record and no indication it needs cleanup.
+for(const field of ["episode","beatId","prompt"]) if(typeof packet[field]!=="string"||!packet[field]) throw new Error(`packet is missing required field "${field}"`);
 const outDir=path.join(ROOT,"assets","generated","images");fs.mkdirSync(outDir,{recursive:true});
-const ext=path.extname(input)||`.${metadata.format||"png"}`;
+const formatExt={jpeg:".jpg",png:".png",webp:".webp"};
+const ext=formatExt[metadata.format]||path.extname(input)||`.${metadata.format||"png"}`;
 const dest=path.join(outDir,`${safeName(packet.episode)}_${safeName(packet.beatId)}${ext}`);
 fs.copyFileSync(input,dest);
 const manifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");

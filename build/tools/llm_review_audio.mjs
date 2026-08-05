@@ -74,7 +74,12 @@ const callAudio = async (taskName, promptText, audioFile, episode, textField) =>
     console.error(`llm_review_audio: ${path.relative(ROOT, audioFile)} -- ${CONSENSUS_SAMPLES} independent listens did not agree (best pairwise overlap ${Math.max(...pairScores).toFixed(2)}); descriptions: ${samples.map((s, i) => `[${i}] ${String(s.parsed[textField] || "").slice(0, 80)}`).join(" | ")} -- falling back to Claude/manual review`);
     process.exit(3);
   }
-  const chosen = samples[0];
+  // Pick the sample that agrees with the most others, not always sample[0] -- if [0] is the odd
+  // one out (e.g. a hallucinated description) while [1] and [2] agree with each other, using [0]
+  // unconditionally would defeat the whole point of N-sample consensus.
+  const agreeCounts = wordSets.map((_, i) => wordSets.filter((_, j) => j !== i && jaccard(wordSets[i], wordSets[j]) >= 0.2).length);
+  const bestIdx = agreeCounts.reduce((best, count, i) => (count > agreeCounts[best] ? i : best), 0);
+  const chosen = samples[bestIdx];
   chosen.authoredBy = { ...chosen.authoredBy, consensusSamples: CONSENSUS_SAMPLES, consensusBestOverlap: Number(Math.max(...pairScores).toFixed(3)) };
   return chosen;
 };
@@ -153,7 +158,12 @@ const runMusic = async () => {
   const candidates = read(candidatesFile);
   let selectionDoc = { selections: {} };
   if (fs.existsSync(selectionsFile)) { try { selectionDoc = read(selectionsFile); } catch { /* start fresh */ } }
-  const selections = selectionDoc.selections || selectionDoc;
+  // If an existing selections.json lacks a "selections" property, `selectionDoc.selections ||
+  // selectionDoc` used to alias `selections` to the whole document, then flush()'s
+  // `selectionDoc.selections = selections` made it point to itself -- a circular reference that
+  // crashes JSON.stringify on the first flush. Always give it a real, non-aliased object.
+  if (!selectionDoc.selections || typeof selectionDoc.selections !== "object") selectionDoc.selections = {};
+  const selections = selectionDoc.selections;
   const fields = ["narrativeFit", "emotionalArc", "motifContinuity", "transitionFit", "narrationCompatibility", "editability", "quality"];
   const flush = () => { selectionDoc.selections = selections; fs.mkdirSync(reviewDir, { recursive: true }); fs.writeFileSync(selectionsFile, `${JSON.stringify(selectionDoc, null, 2)}\n`); };
   const cueList = plan.cues?.filter((row) => row.mode === "suno-generated") || [];

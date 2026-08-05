@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-28T14:31:56.780Z",
+  "generatedAt": "2026-08-05T16:35:43.348Z",
   "episode": "EP001",
   "executionMapSha256": "aeb9060f7e97ee6bc2d45d3d06ef0032fcf599686b199a32cb1cc33a9b283d07",
-  "planSha256": "510eb57c3d80f68220f0cf477abc4aa148e9e462c47e3fdf8a4f3a657cfe5247",
+  "planSha256": "b2f232be121a7b67fd695faaa09507ef7e286b0fcae2e096f3cc27ab2f51d7b9",
   "stage": {
-    "id": "S01",
-    "name": "production-mode",
+    "id": "S09",
+    "name": "media-plan-validation",
     "status": "PASS",
-    "actor": "user",
-    "runId": null,
-    "heartbeat": "2026-07-28T14:22:46.673Z",
-    "exactCommand": "npm.cmd run preflight",
-    "nextStageId": "S02"
+    "actor": "claude",
+    "runId": "d8713917-5540-4c0e-9ac8-716232f4b6d5",
+    "heartbeat": "2026-08-05T11:02:50.850Z",
+    "exactCommand": "npm.cmd run media:library",
+    "nextStageId": "S10"
   },
   "itemCursor": {
     "completedItems": 0,
@@ -35,19 +35,18 @@
     ],
     "requiredNow": [
       "build/media_plan.json",
-      "build/production_mode.json"
+      "build/media_plan.json"
     ]
   },
   "acquisitionBudget": {
     "episodeDurationSec": 878.19,
     "visualPrimaryRequiredSec": 878.19,
     "plannedSecondsByMediaType": {
-      "image": 325.76,
-      "video": 337.65,
-      "document": 214.78
+      "image": 443.44,
+      "video": 434.75
     },
-    "videoUsableRequiredSec": 337.65,
-    "videoDownloadTargetSec": 388.297,
+    "videoUsableRequiredSec": 434.75,
+    "videoDownloadTargetSec": 499.963,
     "videoHandleReservePercent": 15,
     "allocationCount": 193,
     "comparisonTargetPerAllocation": 4,
@@ -78,5 +77,5 @@
       ]
     }
   },
-  "nextAction": "Continue at S02 only after the current stage evidence passes."
+  "nextAction": "Continue at S10 only after the current stage evidence passes."
 }

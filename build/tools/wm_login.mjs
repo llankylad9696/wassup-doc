@@ -14,25 +14,33 @@ const envPath = path.join(ROOT, ".env");
 const arg = (flag) => { const i = process.argv.indexOf(flag); return i !== -1 ? process.argv[i + 1] : null; };
 const setEnv = (kv) => {
   let env = fs.existsSync(envPath) ? fs.readFileSync(envPath, "utf8") : "";
+  if (env && !env.endsWith("\n")) env += "\n";
   for (const [k, v] of Object.entries(kv)) {
-    if (new RegExp(`^${k}=`, "m").test(env)) env = env.replace(new RegExp(`^${k}=.*$`, "m"), `${k}=${v}`);
-    else env += `\n${k}=${v}`;
+    const safeV = String(v).replace(/\$/g, "$$$$"); // escape $ so String.replace doesn't treat it as a replacement pattern
+    if (new RegExp(`^${k}=`, "m").test(env)) env = env.replace(new RegExp(`^${k}=.*$`, "m"), `${k}=${safeV}`);
+    else env += `${k}=${v}\n`;
   }
   fs.writeFileSync(envPath, env);
 };
 
 if (process.argv.includes("--refresh")) {
+  if (!fs.existsSync(envPath)) { console.error("no .env found — run a full login first: node build/tools/wm_login.mjs --user ... --pass ..."); process.exit(1); }
   const env = fs.readFileSync(envPath, "utf8");
   const rt = (env.match(/^WIKIMEDIA_REFRESH_TOKEN=(.+)$/m) || [])[1];
   const un = (env.match(/^WIKIMEDIA_USERNAME=(.+)$/m) || [])[1];
   if (!rt) { console.error("no refresh token in .env — run without --refresh first"); process.exit(1); }
+  if (!un) { console.error("no WIKIMEDIA_USERNAME in .env — re-run full login (node build/tools/wm_login.mjs --user ... --pass ...)"); process.exit(1); }
   const res = await fetch("https://auth.enterprise.wikimedia.com/v1/token-refresh", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: un, refresh_token: rt }),
   });
   if (!res.ok) { console.error(`refresh failed HTTP ${res.status} — re-run full login`); process.exit(1); }
-  const j = await res.json();
-  setEnv({ WIKIMEDIA_ACCESS_TOKEN: j.access_token });
+  let j;
+  try { j = await res.json(); } catch { console.error("refresh response was not valid JSON — re-run full login"); process.exit(1); }
+  if (!j.access_token) { console.error("refresh response missing access_token — re-run full login"); process.exit(1); }
+  // Some OAuth-style flows rotate the refresh token on use; persist the new one if given so the
+  // next refresh doesn't fail against an already-invalidated old refresh token.
+  setEnv(j.refresh_token ? { WIKIMEDIA_ACCESS_TOKEN: j.access_token, WIKIMEDIA_REFRESH_TOKEN: j.refresh_token } : { WIKIMEDIA_ACCESS_TOKEN: j.access_token });
   console.log("access token refreshed → .env  (run sync_suite to propagate)");
   process.exit(0);
 }
@@ -49,7 +57,9 @@ const res = await fetch("https://auth.enterprise.wikimedia.com/v1/login", {
   body: JSON.stringify({ username, password }),
 });
 if (!res.ok) { console.error(`login failed HTTP ${res.status}: ${await res.text()}`); process.exit(1); }
-const j = await res.json();
+let j;
+try { j = await res.json(); } catch { console.error("login response was not valid JSON — try again"); process.exit(1); }
+if (!j.access_token || !j.refresh_token) { console.error("login response missing access_token/refresh_token — not writing .env, try again"); process.exit(1); }
 setEnv({
   WIKIMEDIA_USERNAME: username,
   WIKIMEDIA_ACCESS_TOKEN: j.access_token,

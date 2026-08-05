@@ -84,15 +84,16 @@ const deletedMediaNames=new Set();
 // majority of episode media (assets/history uses hook_*/item*_shot* names). Refuse rather than report a
 // clean reset that silently left the next episode contaminated.
 if(!planFileCount){
+  const preservedRelatives=new Set([...manifestRelatives,"assets/stock/ATTRIBUTION.md"].map(relative=>path.resolve(ROOT,relative)));
   const stranded=[];
-  for(const relative of mediaRoots)walkFiles(path.join(ROOT,relative),target=>{const base=path.basename(target).toLowerCase();if(!base.startsWith(epKey)&&!/^\.gitkeep$/.test(base))stranded.push(path.relative(ROOT,target));});
+  for(const relative of mediaRoots)walkFiles(path.join(ROOT,relative),target=>{const base=path.basename(target).toLowerCase();if(!base.startsWith(epKey)&&!/^\.gitkeep$/.test(base)&&!preservedRelatives.has(path.resolve(target)))stranded.push(path.relative(ROOT,target));});
   if(stranded.length)throw new Error(`RESET REFUSED: no media/audio plan remains in build/, so ${stranded.length} non-episode-prefixed media file(s) cannot be enumerated for deletion (e.g. ${stranded.slice(0,3).join(", ")}). Restore the episode's media_plan.json/music_plan.json/sfx_generation_plan.json before resetting, or the next episode inherits this media.`);
 }
 for(const relative of mediaRoots){
   const dir=path.join(ROOT,relative);
   // `.task.json` sidecars sit beside each generated cue (soft-whoosh.mp3.task.json); match on the cue
   // name so provenance sidecars never outlive the media they describe.
-  walkFiles(dir,target=>{const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
+  walkFiles(dir,target=>{const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(base)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
 }
 
 // Prune shared manifests/attribution rows that pointed at removed episode media.

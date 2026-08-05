@@ -14,8 +14,11 @@ export function requireHandoffOrDeclare(scriptName) {
   let grant=null;try{grant=JSON.parse(fs.readFileSync(grantFile,"utf8"));}catch{}
   const actual=token?crypto.createHash("sha256").update(token).digest("hex"):"";
   const allowedTools=Array.isArray(grant?.allowedTools)?grant.allowedTools:[];
-  const usedTools=Array.isArray(grant?.usedTools)?grant.usedTools:[];
-  const valid=sameHash(actual,String(grant?.tokenHash||""))&&
+  const usedToolsField=grant?.usedTools;
+  const usedToolsMalformed=grant&&usedToolsField!==undefined&&!Array.isArray(usedToolsField);
+  const usedTools=Array.isArray(usedToolsField)?usedToolsField:[];
+  const valid=!usedToolsMalformed&&
+    sameHash(actual,String(grant?.tokenHash||""))&&
     allowedTools.includes(scriptName)&&!usedTools.includes(scriptName)&&
     grant?.purpose==="complete-episode-assembly"&&
     grant?.stageRunId===String(process.env.STAGE_RUN_ID||"")&&
@@ -25,7 +28,7 @@ export function requireHandoffOrDeclare(scriptName) {
     process.env.HYPERFRAMES_RUN_EPISODE==="1";
   if(valid){
     grant.usedTools=[...usedTools,scriptName];
-    const temp=`${grantFile}.${process.pid}.tmp`;
+    const temp=`${grantFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp,`${JSON.stringify(grant,null,2)}\n`,{flag:"wx"});
     fs.renameSync(temp,grantFile);
     return grant;

@@ -18,7 +18,13 @@ const inside = input => { const resolved = path.resolve(ROOT, input); if (resolv
 const inputs = [];
 let outdir = null, keepName = false;
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--outdir") outdir = args[++i];
+  if (args[i] === "--outdir") {
+    // DeepSeek sweep fix (2026-08-05): a missing value (flag last, or followed by another flag)
+    // silently consumed the next flag as the dir name, writing output to a bogus "--keep-name"
+    // directory with no error.
+    outdir = args[++i];
+    if (!outdir || outdir.startsWith("--")) { console.error("--outdir requires a directory path argument"); process.exit(2); }
+  }
   else if (args[i] === "--keep-name") keepName = true;
   else inputs.push(args[i]);
 }
@@ -34,6 +40,10 @@ for (const inp of inputs) {
         files.push(path.join(safeInput, f));
   } else files.push(safeInput);
 }
+// DeepSeek sweep fix (2026-08-05): with no matching files, `files[0]` used below in the report
+// path is undefined and path.dirname(undefined) throws an opaque "path must be a string" error
+// instead of a clear message.
+if (!files.length) { console.error("no matching image files (.png/.webp/.jpg/.jpeg) found in the given input(s)"); process.exit(2); }
 
 const slug = (p) => path.basename(p).replace(/\.[^.]+$/, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
@@ -115,8 +125,17 @@ for (const file of files) {
     let src = await alphaStats(file);
     let needsRemoval = !src.hasAlpha || src.pctTransparent < 0.005; // flat OR fake alpha (0.5% = tightly-framed but real key)
     if (needsRemoval) {
-      execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["hyperframes", "remove-background", file, "-o", out, "--device", "cpu"],
+      // When --keep-name is used with no --outdir on a source that's already .png, `out` resolves
+      // to the exact same path as `file` -- writing the tool's output directly to that path would
+      // have hyperframes read and overwrite the same file in one step, risking the source image if
+      // the process reads lazily or fails partway through. Write to a distinct temp path and
+      // atomically rename over the original only after a successful run (same pattern already used
+      // by chroma_key.mjs for its in-place overwrite).
+      const samePath = path.resolve(file) === path.resolve(out);
+      const writeTarget = samePath ? `${out}.${process.pid}.tmp.png` : out;
+      execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["hyperframes", "remove-background", file, "-o", writeTarget, "--device", "cpu"],
         { stdio: "pipe", timeout: 300000, shell: false });
+      if (samePath) fs.renameSync(writeTarget, out);
       entry.notes.push("remove-background applied");
     } else if (path.resolve(file) !== path.resolve(out)) {
       fs.copyFileSync(file, out);

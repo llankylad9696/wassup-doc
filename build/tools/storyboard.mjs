@@ -599,6 +599,9 @@ function validateBeats(doc, stage) {
     const FETCHED_TIER_MANIFEST = {
       pexels: ["assets", "history", "history_manifest.json"],
       pixabay: ["assets", "history", "history_manifest.json"],
+      stock: ["assets", "history", "history_manifest.json"],
+      openmedia: ["assets", "history", "history_manifest.json"],
+      archive: ["assets", "history", "history_manifest.json"],
       unsplash: ["assets", "history", "history_manifest.json"],
       wikimedia: ["assets", "history", "history_manifest.json"],
       loc: ["assets", "history", "history_manifest.json"],

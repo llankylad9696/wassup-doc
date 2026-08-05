@@ -57,11 +57,24 @@ if (manualReviewNeeded.length) {
   console.error(`Wrote documented-miss verdicts for the other ${Object.keys(items).length} zero-candidate items; resolve the above manually before verify_library_review.mjs will pass.`);
 }
 
+// Merge onto any existing library_review.json rather than overwriting it wholesale: a prior run
+// (or a human) may have already hand-authored real verdicts for items with genuine local
+// candidates, and this tool must never discard that manual work -- it only ever fills in the
+// zero-candidate documented-miss entries it is responsible for.
+let existingItems = {};
+if (fs.existsSync(OUT)) {
+  try {
+    const prior = JSON.parse(fs.readFileSync(OUT, "utf8"));
+    if (prior && prior.items && typeof prior.items === "object") existingItems = prior.items;
+  } catch { /* corrupt/unreadable prior file -- proceed with a fresh document */ }
+}
+const mergedItems = { ...existingItems, ...items };
+
 const document = {
   schemaVersion: 1,
   batchHash: inventory.batchHash,
   reviewerRole: "independent-media-critic",
-  items,
+  items: mergedItems,
 };
 fs.mkdirSync(REVIEW_ROOT, { recursive: true });
 fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`, "utf8");

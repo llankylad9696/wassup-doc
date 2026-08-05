@@ -18,7 +18,13 @@ const journal = readStageJournal(ROOT);
 const episode = journal.episode || journal.lastCompleted?.episode || "unknown";
 
 function stageMetrics() {
-  const runs = [...(journal.history || []), ...(journal.lastCompleted ? [journal.lastCompleted] : []), ...Object.values(journal.active || {})];
+  // DeepSeek sweep fix (2026-08-05): journal.lastCompleted is a pointer to the last entry already
+  // present in journal.history, not a separate run -- appending it unconditionally double-counted
+  // that one run's attempts/completedCount/retryCount/medianDurationSec. Dedupe by runId.
+  const rawRuns = [...(journal.history || []), ...(journal.lastCompleted ? [journal.lastCompleted] : []), ...Object.values(journal.active || {})];
+  const runsById = new Map();
+  for (const run of rawRuns) runsById.set(run?.runId ?? Symbol(), run);
+  const runs = [...runsById.values()];
   const byStage = new Map();
   for (const run of runs) {
     if (!run?.stage) continue;
@@ -40,7 +46,13 @@ function stageMetrics() {
       retryCount: Math.max(0, attempts.length - 1),
       lastStatus: attempts[attempts.length - 1]?.status || null,
       lastAgent: attempts[attempts.length - 1]?.agent || null,
-      medianDurationSec: durations.length ? durations.sort((a, b) => a - b)[Math.floor(durations.length / 2)] : null,
+      // DeepSeek sweep fix (2026-08-05): even-length duration sets used the upper-middle value
+      // instead of averaging the two middle values (e.g. [1,10] reported 10s median, not 5.5s).
+      medianDurationSec: durations.length ? (() => {
+        const s = [...durations].sort((a, b) => a - b);
+        const mid = Math.floor(s.length / 2);
+        return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      })() : null,
     });
   }
   return stages.sort((a, b) => a.stage.localeCompare(b.stage));
@@ -48,21 +60,37 @@ function stageMetrics() {
 
 // Tier breakdown mirrors provider_registry.json's fallbackOrder buckets, derived from what
 // history_manifest.json's applySelections() already records per applied asset (`source`).
-const TIER_BY_PROVIDER = {
-  library: "owned-library",
-  wikimedia: "historical-api", loc: "historical-api", europeana: "historical-api",
-  smithsonian: "historical-api", "internet-archive": "historical-api", nara: "historical-api", trove: "historical-api",
-  openverse: "open-media-api", freesound: "open-media-api", nasa: "open-media-api",
-  pexels: "stock-api", pixabay: "stock-api", unsplash: "stock-api", klipy: "stock-api",
-  "logo-dev": "logo-api", brandfetch: "logo-api",
-  youtube: "youtube-transformative",
-  "gpt-image-2-codex": "generated-last", ai33: "generated-last",
-};
+// DeepSeek sweep fix (2026-08-05): this used to be a hand-maintained copy of each provider's
+// `tier` field from build/config/provider_registry.json -- exactly the duplicated-constant class
+// this repo has been bitten by before (a registry change silently desyncs the copy). Load it from
+// the registry directly; "library" isn't a registry provider (it's the locally-authored asset
+// source), so it keeps its own fixed mapping.
+function loadTierByProvider() {
+  const map = { library: "owned-library" };
+  try {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_registry.json"), "utf8"));
+    for (const p of registry.providers || []) if (p.id && p.tier) map[p.id] = p.tier;
+  } catch { /* fall through with just the library entry; unknown providers report as "unknown" */ }
+  return map;
+}
+const TIER_BY_PROVIDER = loadTierByProvider();
 
-function sourcingBreakdown() {
+// DeepSeek sweep fix (2026-08-05): this previously counted EVERY asset ever recorded in
+// history_manifest.json with no episode filter -- across more than one episode, totals/tier
+// percentages/realBrandFootageShare silently mixed in every prior episode's assets. Scope to the
+// current episode's own media_plan.json beat ids, the same join realBrandFootageShare() already
+// uses below.
+function sourcingBreakdown(beatIds) {
   const manifestFile = path.join(ROOT, "assets", "history", "history_manifest.json");
   if (!fs.existsSync(manifestFile)) return {totalAssets: 0, byTier: {}, byProvider: {}};
-  const assets = JSON.parse(fs.readFileSync(manifestFile, "utf8")).assets || [];
+  // A null beatIds set means media_plan.json is missing/unreadable -- there is no way to scope
+  // history_manifest.json (an append-only, cross-episode ledger) to the current episode, so
+  // reporting the unfiltered total would silently mix in every prior episode's assets (the exact
+  // cross-episode contamination bug this scoping was added to fix). Fail closed to an explicit
+  // "cannot scope" result instead of a misleadingly precise but wrong total.
+  if (!beatIds) return {totalAssets: 0, byTier: {}, byProvider: {}, unscoped: "media_plan.json missing/unreadable — cannot scope history_manifest.json to this episode"};
+  let assets = JSON.parse(fs.readFileSync(manifestFile, "utf8")).assets || [];
+  assets = assets.filter(asset => beatIds.has(asset.beatId));
   const byTier = {}, byProvider = {};
   for (const asset of assets) {
     const provider = asset.source || "unknown";
@@ -122,7 +150,12 @@ function main() {
   fs.mkdirSync(outDir, {recursive: true});
   const outFile = path.join(outDir, "episode_metrics.json");
   const existing = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, "utf8")) : {schemaVersion: 1, episodes: {}};
-  const mediaSourcing = sourcingBreakdown();
+  const planFile = path.join(ROOT, "build", "media_plan.json");
+  let beatIds = null;
+  if (fs.existsSync(planFile)) {
+    try { beatIds = new Set((JSON.parse(fs.readFileSync(planFile, "utf8")).items || []).map(item => item.beatId)); } catch { beatIds = null; }
+  }
+  const mediaSourcing = sourcingBreakdown(beatIds);
   const mix = realBrandFootageShare(mediaSourcing.assets || []);
   delete mediaSourcing.assets; // raw manifest rows are large and already live in history_manifest.json
   if (mix) mediaSourcing.realBrandFootageMix = mix;

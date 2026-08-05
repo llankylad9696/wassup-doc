@@ -13,9 +13,16 @@ for(const name of required){const text=fs.readFileSync(path.join(dir,name),"utf8
 const beats=readJson(path.join(dir,"beats.json")),sources=readJson(path.join(dir,"sources.json")),pronunciations=readJson(path.join(dir,"pronunciations.json"));
 if(!Array.isArray(beats.beats)||!beats.beats.length) errors.push("beats.json requires beats[]");
 if(!Array.isArray(sources.sources)||!sources.sources.length) errors.push("sources.json requires sources[]");
-const sourceIds=new Set((sources.sources||[]).map(source=>source.id));const beatIds=new Set();
-for(const beat of beats.beats||[]){if(!beat.id||beatIds.has(beat.id)) errors.push(`invalid/duplicate beat id ${beat.id}`);beatIds.add(beat.id);if(String(beat.narration||"").length<10) errors.push(`${beat.id}: narration too thin`);if(!Number.isFinite(beat.approxDurationSec)||beat.approxDurationSec<=0) errors.push(`${beat.id}: invalid approxDurationSec`);if(!Array.isArray(beat.visualAnchors)||beat.visualAnchors.length<2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);if(!Array.isArray(beat.queryFamilies)||beat.queryFamilies.length<2) errors.push(`${beat.id}: at least two queryFamilies required`);if(!Array.isArray(beat.sourceIds)||!beat.sourceIds.length) errors.push(`${beat.id}: sourceIds missing`);for(const id of beat.sourceIds||[]) if(!sourceIds.has(id)) errors.push(`${beat.id}: unknown source ${id}`)}
-for(const source of sources.sources||[]){if(!source.id||!source.url||!source.title||!source.accessedAt) errors.push(`source ${source.id||"?"}: requires id,url,title,accessedAt`);if(!/^https?:\/\//i.test(source.url||"")) errors.push(`source ${source.id}: invalid URL`)}
+// beats.beats / sources.sources may be present but the wrong shape (object, string, number) --
+// `||[]` only guards absence, not wrong-type, and .map()/for-of on a non-array throws and aborts
+// before the aggregated errors above are ever reported. Normalize to [] for any non-array shape;
+// the isArray checks above already recorded the real error.
+const beatsList=Array.isArray(beats.beats)?beats.beats:[];
+const sourcesList=Array.isArray(sources.sources)?sources.sources:[];
+const sourceIds=new Set(sourcesList.map(source=>source.id));const beatIds=new Set();
+const seenSourceIds=new Set();
+for(const beat of beatsList){if(!beat.id||beatIds.has(beat.id)) errors.push(`invalid/duplicate beat id ${beat.id}`);beatIds.add(beat.id);if(String(beat.narration||"").length<10) errors.push(`${beat.id}: narration too thin`);if(!Number.isFinite(beat.approxDurationSec)||beat.approxDurationSec<=0) errors.push(`${beat.id}: invalid approxDurationSec`);if(!Array.isArray(beat.visualAnchors)||beat.visualAnchors.length<2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);if(!Array.isArray(beat.queryFamilies)||beat.queryFamilies.length<2) errors.push(`${beat.id}: at least two queryFamilies required`);if(!Array.isArray(beat.sourceIds)||!beat.sourceIds.length) errors.push(`${beat.id}: sourceIds missing`);for(const id of beat.sourceIds||[]) if(!sourceIds.has(id)) errors.push(`${beat.id}: unknown source ${id}`)}
+for(const source of sourcesList){if(!source.id||!source.url||!source.title||!source.accessedAt) errors.push(`source ${source.id||"?"}: requires id,url,title,accessedAt`);if(!/^https?:\/\//i.test(source.url||"")) errors.push(`source ${source.id}: invalid URL`);if(source.id){if(seenSourceIds.has(source.id)) errors.push(`source ${source.id}: duplicate source id`);seenSourceIds.add(source.id);}}
 if(!Array.isArray(pronunciations.entries)) errors.push("pronunciations.json requires entries[] (may be empty)");
 if(errors.length) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${errors.join("\n- ")}`);
 console.log(`SCRIPT PACKAGE PASS: ${beats.beats.length} beats, ${sources.sources.length} sources, placeholder-free.`);

@@ -15,7 +15,7 @@ export function requireStageContext(toolName){
   const actual=token.length===64&&/^[a-f0-9]+$/i.test(token)?crypto.createHash("sha256").update(token).digest("hex"):"";
   const directParent=Number(active?.pid)===Number(process.ppid);
   const delegatedDescendant=active?.details?.allowDescendants===true&&Number(process.env.PIPELINE_STAGE_OWNER_PID)===Number(active?.pid);
-  if(!runId||!active||age>120000||!sameHex(expected,actual)||(!directParent&&!delegatedDescendant)){
+  if(!runId||!active||!(age>=0&&age<=120000)||!sameHex(expected,actual)||(!directParent&&!delegatedDescendant)){
     console.error(
       `STAGE CONTEXT FAIL (${toolName}): the active wrapper capability, heartbeat, or direct-parent binding is invalid. `+
       `Use the exact documented npm command; copied run IDs, static environment markers, direct tool calls, and replayed capabilities are refused.`,

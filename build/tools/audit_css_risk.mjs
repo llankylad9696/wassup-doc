@@ -47,7 +47,12 @@ function checkChapter(file) {
     // DeepSeek sweep fix (2026-08-05): s.bottom was truthy for the STRING "auto" too, which is not
     // an anchor at all (it's the CSS default/no-op) -- an element with bottom:auto was being flagged
     // as "bottom-anchored" when it isn't anchored to anything. Exclude the literal "auto" value.
-    if (s.position === "absolute" && s.bottom && s.bottom !== "auto" && !s.top && s.overflow !== "hidden" && !s["max-height"] && !s.height) {
+    // "auto"/"none" are the CSS no-op values for height/max-height respectively -- an element
+    // declaring height:auto or max-height:none is NOT actually capped, so those values must not
+    // suppress the flag any more than bottom:auto counts as an anchor (same fix class as above).
+    const hasHeightCap = s.height && s.height !== "auto";
+    const hasMaxHeightCap = s["max-height"] && s["max-height"] !== "none";
+    if (s.position === "absolute" && s.bottom && s.bottom !== "auto" && !s.top && (!s.overflow || s.overflow === "visible") && !hasMaxHeightCap && !hasHeightCap) {
       issues.push(`${label}: bottom-anchored (bottom:${s.bottom}) with no top/height/max-height cap and overflow not hidden — tall content can render above its own box into whatever sits above it (Webber Ep007 post-mortem)`);
     }
     // 2. fixed-width flex child, no min-width:0.

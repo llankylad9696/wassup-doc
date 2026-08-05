@@ -58,7 +58,11 @@ const dist = (arr) => {
 };
 
 const videos = [];
+// Sanitize --slug the same way the meta.channel-derived fallback is sanitized below: it is
+// interpolated straight into filesystem paths (path.join(OUT, `study_${slug}`, ...)), so an
+// unsanitized value (e.g. "../../etc") would let a caller write outside briefs/.
 let slug = get("--slug", null);
+if (slug) slug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32);
 for (const url of urls) {
   console.log(`\n━━━ fetching metadata + auto-subs: ${url}`);
   const meta = JSON.parse(yt(["-J", "--no-download", url]));
@@ -78,11 +82,13 @@ for (const url of urls) {
     try {
       const probe = spawnSync("ffmpeg", ["-i", ref, "-vf", "select='gt(scene,0.30)',metadata=print", "-f", "null", "-"], { shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 64e6 });
       const times = [...(probe.stderr || "").matchAll(/pts_time:([\d.]+)/g)].map(m => +m[1]);
-      if (times.length > 3) {
+      if (times.length > 3 && typeof meta.duration === "number" && Number.isFinite(meta.duration)) {
         const D = meta.duration;
         // EDIT_DNA v2 (doc §10): section-scoped, not whole-video averages — a 2.1s hook shot
-        // length and a 6s body shot length average into a number true of neither.
-        const SECTIONS = [["hook_0_30s", 0, 30], ["build_30_120s", 30, 120], ["body", 120, Math.max(120, D - 60)], ["final_60s", Math.max(0, D - 60), D]];
+        // length and a 6s body shot length average into a number true of neither. final_60s'
+        // start is floored at 120 (not just 0) so short videos (D<180) can't push it earlier
+        // than build_30_120s ends, which would double-count the overlap in both sections.
+        const SECTIONS = [["hook_0_30s", 0, 30], ["build_30_120s", 30, 120], ["body", 120, Math.max(120, D - 60)], ["final_60s", Math.max(120, D - 60), D]];
         sections = {};
         for (const [name, a, b] of SECTIONS) {
           const inSec = times.filter(t => t >= a && t < b);
@@ -110,7 +116,7 @@ const dna = {
   referenceSetNote: videos.length < 5 ? `only ${videos.length} video(s) studied — doc §10 recommends 5-15 (high performers / typical / recent / outliers)` : null,
   measured: { perVideo: videos.map(v => ({ id: v.id, sections: v.sections })), aggregate: agg },
   perSection: {
-    hook_0_30s: { deviceDescription: null, firstPayoffSec: null, shotLength: agg.hook_0_30s.cutsPerMinute ? undefined : null, textDensity: null },
+    hook_0_30s: { deviceDescription: null, firstPayoffSec: null, shotLength: null, textDensity: null },
     build_30_120s: { retentionDevices: [], visualMix: null },
     body: { visualMix: { brollPct: null, talkingHeadPct: null, graphicsPct: null }, reHookDevices: [], infoDensity: null },
     final_60s: { ctaPlacement: null, outroStructure: null },

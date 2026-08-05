@@ -7,7 +7,7 @@ export const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync
 export function chapterFingerprint(root,chDir){
   root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
-  const html=fs.readFileSync(indexFile,"utf8"),refs=new Set([indexFile,inputFile,path.join(root,"package.json")]);
+  const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),refs=new Set([indexFile,inputFile,...(fs.existsSync(pkgFile)?[pkgFile]:[])]);
   for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']|url\(["']?([^"')]+)["']?\)/gi)){
     const ref=(match[1]||match[2]||"").trim();
     // BUG FIX (2026-07-20): the outer url("data:image/svg+xml,...") in .grain's inline SVG

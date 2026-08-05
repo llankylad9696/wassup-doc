@@ -5,6 +5,7 @@
 // 7 days, fail past 30" -- build/tools/CLAUDE.md's own rule is that repeated constants/logic
 // belong in lib/, not copied per-tool.
 import fs from "node:fs";
+import crypto from "node:crypto";
 
 export const DEFAULT_WARN_DAYS = 7;
 export const DEFAULT_FAIL_DAYS = 30;
@@ -17,11 +18,12 @@ export function checkStampFreshness(file, { dateField = "reviewedAt", warnDays =
   if (!fs.existsSync(file)) return { status: "missing" };
   let doc;
   try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch { return { status: "missing" }; }
+  catch { return { status: "fail" }; }
+  if (!doc || typeof doc !== "object") return { status: "fail" };
   const raw = doc[dateField];
   if (!raw) return { status: "missing" };
   const ageDays = (Date.now() - new Date(raw).getTime()) / 86400000;
-  if (!Number.isFinite(ageDays)) return { status: "missing" };
+  if (!Number.isFinite(ageDays)) return { status: "fail" };
   if (ageDays > failDays) return { status: "fail", ageDays };
   if (ageDays > warnDays) return { status: "warn", ageDays };
   return { status: "ok", ageDays };
@@ -30,9 +32,11 @@ export function checkStampFreshness(file, { dateField = "reviewedAt", warnDays =
 /** Write/merge a freshness stamp (dateField=now) into a JSON file, preserving its other content. */
 export function stampFreshness(file, { dateField = "reviewedAt", extra = {} } = {}) {
   let doc = {};
-  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* fresh file */ }
+  try { const parsed = JSON.parse(fs.readFileSync(file, "utf8")); if (parsed && typeof parsed === "object") doc = parsed; } catch { /* fresh file */ }
   doc[dateField] = new Date().toISOString().slice(0, 10);
   Object.assign(doc, extra);
-  fs.writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
+  fs.renameSync(tmp, file);
   return doc;
 }

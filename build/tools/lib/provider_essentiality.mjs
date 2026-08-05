@@ -72,7 +72,11 @@ export function computeEssentialProviders({ registry, plan, priorCandidates }) {
       // essential for this item regardless of live status.
       if (priorRecord) {
         const othersCount = (priorRecord.candidates || []).filter(c => c.provider !== provider.id).length;
-        if (othersCount >= floor) continue; // safe: already covered without this provider
+        if (othersCount >= floor) {
+          if (!safeBecause.has(provider.id)) safeBecause.set(provider.id, []);
+          safeBecause.get(provider.id).push(`${item.name}: already-fetched (${othersCount}/${floor} from other providers)`);
+          continue; // safe: already covered without this provider
+        }
       }
 
       // Proxy 2 (also the fallback when proxy 1 didn't clear it): redundancy. Non-essential only
@@ -81,7 +85,11 @@ export function computeEssentialProviders({ registry, plan, priorCandidates }) {
       // without actually searching), so it stays conservative: any item with only one required
       // provider serving it is always essential for that provider.
       const peers = itemProviders.filter(p => p.id !== provider.id);
-      if (peers.length > 0) continue; // safe: at least one live peer could plausibly cover this item
+      if (peers.length > 0) {
+        if (!safeBecause.has(provider.id)) safeBecause.set(provider.id, []);
+        safeBecause.get(provider.id).push(`${item.name}: redundant (peer provider(s) ${peers.map(p => p.id).join(", ")} cover this tier+capability)`);
+        continue; // safe: at least one live peer could plausibly cover this item
+      }
 
       // Neither proxy cleared this provider for this item -- essential.
       essential.add(provider.id);
@@ -104,5 +112,11 @@ const STAMP = (root) => path.join(root, "build", "media_preflight_pass.json");
 export function loadDegradedProviderIds(root = process.cwd()) {
   const stamp = readJsonSafe(STAMP(root));
   if (!stamp || stamp.schemaVersion < 3 || !Array.isArray(stamp.degraded)) return new Set();
-  return new Set(stamp.degraded.map(d => d.id));
+  // The stamp carries its own TTL (expiresAt, set by preflight_media_sources.mjs); a stale stamp
+  // from a resolved past outage must not silently suppress providers for the current run. A stamp
+  // with no expiresAt at all (old-format/malformed) is exactly the "old-format" case this
+  // function's own contract already promises maps to an empty set -- fail closed instead of
+  // treating "can't tell if it's stale" as "not stale, suppress indefinitely."
+  if (!stamp.expiresAt || !(Date.now() < Date.parse(stamp.expiresAt))) return new Set();
+  return new Set(stamp.degraded.map(d => d?.id).filter(Boolean));
 }

@@ -34,6 +34,10 @@ if (!fs.existsSync(INVENTORY_FILE)) throw new Error("missing library_inventory.j
 const plan = read(PLAN_FILE);
 const inventory = read(INVENTORY_FILE);
 const inventorySha256 = sha(INVENTORY_FILE);
+// Computed once (not per-item): the plan file doesn't change mid-run, so hashing it inside the
+// loop below just re-reads/re-hashes the same ~188-item file hundreds of times for no benefit.
+const planSha256 = sha(PLAN_FILE);
+const planContentSha256 = planContentHashFile(PLAN_FILE);
 
 const items = fs.readdirSync(REVIEW).filter((f) => /^library_miss_.*_owned_miss\.json$/.test(f));
 let synced = 0, skippedNoChange = 0, refused = 0;
@@ -57,8 +61,8 @@ for (const file of items) {
   const idsMatch = JSON.stringify(priorCandidateIds) === JSON.stringify(freshSorted) || (doc.candidateCount === 0 && freshCandidateIds.length === 0);
   if (!candidateCountMatches || !idsMatch) { refusals.push(`${itemName}: owned-library candidates for this item changed (was ${doc.candidateCount}, now ${freshCandidateIds.length}) -- refusing to restamp, needs real independent re-review`); refused++; continue; }
 
-  doc.planSha256 = sha(PLAN_FILE);
-  doc.planContentSha256 = planContentHashFile(PLAN_FILE);
+  doc.planSha256 = planSha256;
+  doc.planContentSha256 = planContentSha256;
   doc.inventorySha256 = inventorySha256;
   doc.inventoryBatchHash = inventory.batchHash;
   doc.inventoryProducerRunId = inventory.producerRunId;

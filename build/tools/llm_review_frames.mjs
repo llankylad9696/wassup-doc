@@ -53,7 +53,8 @@ const run = async () => {
   const flush = () => fs.writeFileSync(PASS, `${JSON.stringify({ episode: EP, at: new Date().toISOString(), reviewerRunId, reviewSheetSha256, verdicts: verdicts.filter(Boolean) }, null, 2)}\n`);
 
   await runWithConcurrency(sheet.frames || [], async (frame, i) => {
-    const framePath = path.resolve(ROOT, frame.frame);
+    const framePath = path.resolve(ROOT, frame.frame || "");
+    if (framePath !== ROOT && !framePath.startsWith(ROOT + path.sep)) { console.error(`llm_review_frames: frame path escapes project root for beat ${frame.beat}: ${frame.frame}`); process.exit(1); }
     if (!fs.existsSync(framePath)) { console.error(`llm_review_frames: frame missing for beat ${frame.beat}: ${frame.frame}`); process.exit(1); }
     const b64 = fs.readFileSync(framePath).toString("base64");
     const result = await runLlmTask(ROOT, "semantic-frame-review", {

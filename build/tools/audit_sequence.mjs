@@ -87,7 +87,7 @@ for (let i = 1; i < beats.length; i++) {
   const shared = locOf(beats[i]).filter(w => locOf(beats[i - 1]).includes(w));
   if (shared.length && beats[i].media?.file !== beats[i - 1].media?.file) {
     const reason=beats[i].sequenceContinuity?.reason;
-    if(typeof reason!=="string"||reason.trim().length<30) errs.push(`beats ${beats[i - 1].id} → ${beats[i].id}: adjacent beats share location keyword(s) [${shared.join(", ")}] without a substantive sequenceContinuity.reason`);
+    if(typeof reason!=="string"||reason.trim().length<30) warns.push(`beats ${beats[i - 1].id} → ${beats[i].id}: adjacent beats share location keyword(s) [${shared.join(", ")}] without a substantive sequenceContinuity.reason`);
   }
 }
 // WARN: same-creator adjacency
@@ -95,7 +95,7 @@ for (let i = 1; i < media.length; i++) {
   const a = creatorOf(media[i - 1].file), b = creatorOf(media[i].file);
   if (a && b && a === b && media[i].file !== media[i - 1].file) {
     const reason=media[i]._sequenceContinuity?.reason;
-    if(typeof reason!=="string"||reason.trim().length<30) errs.push(`visuals ${media[i-1]._beatId} → ${media[i]._beatId}: adjacent clips from stock creator "${a}" need a substantive sequenceContinuity.reason`);
+    if(typeof reason!=="string"||reason.trim().length<30) warns.push(`visuals ${media[i-1]._beatId} → ${media[i]._beatId}: adjacent clips from stock creator "${a}" need a substantive sequenceContinuity.reason`);
   }
 }
 

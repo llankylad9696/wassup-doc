@@ -26,8 +26,10 @@ const duration=Number(info.format?.duration||0),video=info.streams?.find(s=>s.co
 if(!Number.isFinite(duration)||duration<=0)throw new Error("final has no positive duration");
 if(!video||video.width!==1920||video.height!==1080)throw new Error(`final video stream must be 1920x1080; got ${video?`${video.width}x${video.height}`:"none"}`);
 if(!audio)throw new Error("final has no audio stream");
+if(!Number.isFinite(Number(manifest.totalExpectedSeconds)))throw new Error("concat manifest is missing totalExpectedSeconds; cannot verify duration");
 if(Math.abs(duration-Number(manifest.totalExpectedSeconds))>.75)throw new Error(`final duration ${duration.toFixed(3)}s != locked timeline ${Number(manifest.totalExpectedSeconds).toFixed(3)}s`);
-if(fs.statSync(finalFile).mtimeMs<Number(manifest.createdAtMs||0))throw new Error("final predates this concat manifest");
+if(!Number.isFinite(Number(manifest.createdAtMs)))throw new Error("concat manifest is missing createdAtMs; cannot verify freshness");
+if(fs.statSync(finalFile).mtimeMs<Number(manifest.createdAtMs))throw new Error("final predates this concat manifest");
 const sha256=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),passFile=path.join(ROOT,"build","final_media_pass.json");
 if(candidate){console.log(`FINAL CANDIDATE VALID ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}`);process.exit(0);}
 const pass={schemaVersion:1,episode:EP,verifiedAt:new Date().toISOString(),runId:grant.runId,final:path.relative(ROOT,finalFile).replaceAll("\\","/"),finalSha256:sha256(finalFile),bytes:fs.statSync(finalFile).size,mtimeMs:fs.statSync(finalFile).mtimeMs,durationSeconds:duration,video:{codec:video.codec_name,width:video.width,height:video.height},audio:{codec:audio.codec_name},concatManifest:path.relative(ROOT,manifestFile).replaceAll("\\","/"),concatManifestSha256:sha256(manifestFile)};

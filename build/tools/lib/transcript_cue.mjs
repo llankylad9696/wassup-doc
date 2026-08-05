@@ -63,6 +63,11 @@ export const tokenize = (phrase) => phrase.toLowerCase().split(/\s+/).map(norm).
 // transcript word inside the phrase (filler/mis-split). Returns {idx, endIdx} or null -- NEVER a
 // best-effort/nearest guess; an unresolved cue must be treated as a hard failure by the caller.
 export function findCue(words, cueTokens, fromIdx = 0) {
+  // An empty (or whitespace-only-tokenized) cue must never match: with cueTokens.length===0 the
+  // while loop below never runs and `matched===cueTokens.length` is trivially 0===0, so without
+  // this guard an empty cue would silently return a bogus {idx:fromIdx,endIdx:fromIdx-1} hit
+  // instead of failing closed, per this module's own documented "never a best-effort guess" rule.
+  if (!cueTokens.length) return null;
   for (let i = fromIdx; i < words.length; i++) {
     let wi = i, matched = 0, skips = 0;
     while (matched < cueTokens.length && wi < words.length) {
@@ -108,6 +113,7 @@ export function resolveOrderedCues(words, anchors) {
 // ARE the individually-verified truth; everything between two anchors inherits their correction
 // proportionally, exactly preserving already-reviewed relative ordering and spacing.
 export function buildWarp(anchorPairs) {
+  if (!Array.isArray(anchorPairs) || !anchorPairs.length) throw new Error("buildWarp requires at least one anchor pair -- cannot warp with zero anchors");
   const sorted = anchorPairs.slice().sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i][0] <= sorted[i - 1][0]) throw new Error(`warp anchors not strictly increasing in old-time: ${sorted[i - 1][0]} -> ${sorted[i][0]}`);

@@ -34,10 +34,15 @@ export function checkFaces(imagePaths) {
   return map;
 }
 
-/** Convenience: true if ANY of the given images has a detected face. */
+/** Convenience: true if ANY of the given images has a detected face. Fails closed: a row the
+ * detector could not evaluate (per-file error, or hasFace omitted) is treated as "has a face"
+ * rather than silently passing an unevaluated image through as face-free. */
 export function anyHasFace(imagePaths) {
   const results = checkFaces(imagePaths);
-  for (const row of results.values()) if (row.hasFace) return true;
+  for (const row of results.values()) {
+    if (row.error || typeof row.hasFace !== "boolean") throw new Error(`face_check: could not evaluate ${row.file || "an image"}: ${row.error || "hasFace missing from detector output"}`);
+    if (row.hasFace) return true;
+  }
   return false;
 }
 
@@ -49,6 +54,9 @@ export function anyHasFace(imagePaths) {
  */
 export function anyPresenterStyleFace(imagePaths, maxFaceAreaFraction = 0.10) {
   const results = checkFaces(imagePaths);
-  for (const row of results.values()) if ((row.maxFaceAreaFraction || 0) > maxFaceAreaFraction) return true;
+  for (const row of results.values()) {
+    if (row.error) throw new Error(`face_check: could not evaluate ${row.file || "an image"}: ${row.error}`);
+    if ((row.maxFaceAreaFraction || 0) > maxFaceAreaFraction) return true;
+  }
   return false;
 }

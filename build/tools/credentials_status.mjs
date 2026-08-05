@@ -12,9 +12,10 @@ const names=[...new Set(registry.providers.flatMap(provider=>provider.keys||[]).
 const wikiToken = validateWikimediaAccessToken(env);
 for(const name of names) {
   const pendingProvider=registry.providers.find(provider=>provider.enabled===false&&(provider.keys||[]).includes(name));
+  const enabledProvider=registry.providers.find(provider=>provider.enabled!==false&&(provider.keys||[]).includes(name));
   const state = name === "WIKIMEDIA_ACCESS_TOKEN" && credential(env, name) && !wikiToken.ok
     ? "INVALID"
-    : credential(env,name) ? "READY  " : name==="AI33_GPT_IMAGE_MODEL_ID" ? "AUTO   " : pendingProvider ? "PENDING" : "MISSING";
+    : credential(env,name) ? "READY  " : name==="AI33_GPT_IMAGE_MODEL_ID" ? "AUTO   " : (pendingProvider && !enabledProvider) ? "PENDING" : "MISSING";
   console.log(`${state} ${name}`);
 }
 if (!wikiToken.ok && credential(env, "WIKIMEDIA_ACCESS_TOKEN")) {

@@ -118,13 +118,26 @@ for (const ch of chapters) {
     fails.push(`UNKNOWN FULL-FRAME TYPE "${u.type}" (id="${u.id}") — every full-frame timed element must be a classified, contrast-audited type; an unclassifiable one is the fabrication signature (2026-07-14). Add a CONTRAST entry for legitimate new card types.`);
   for (const c of cards) {
     const mid = c.start + c.dur / 2;
-    const framePath = path.join(chaptersDir, ch.id, `.qa-frame-${c.id}.png`);
+    const chapterDir = path.join(chaptersDir, ch.id);
+    const framePath = path.join(chapterDir, `.qa-frame-${c.id}.png`);
+    // c.id comes from the HTML's data-card-id attribute -- constrain the resulting temp-frame
+    // path to the chapter directory so a crafted/malformed id (e.g. containing "..") cannot
+    // write outside it.
+    if (!(framePath === chapterDir || framePath.startsWith(chapterDir + path.sep))) {
+      fails.push(`card id "${c.id}" produces a QA frame path outside ${ch.id} — refusing to write it`);
+      continue;
+    }
     try {
       execFileSync("ffmpeg", ["-y", "-ss", mid.toFixed(2), "-i", ch.mp4, "-frames:v", "1", framePath],
         { stdio: "pipe" });
-      // Crop to a central inset of the card's rect (avoid edge/border pixels skewing the mean)
+      // Crop to a central inset of the card's rect (avoid edge/border pixels skewing the mean).
+      // Clamp width/height (not just left/top) to the 1920x1080 render canvas -- a card near the
+      // right/bottom edge otherwise produces a crop that extends past the frame and sharp.extract()
+      // throws, turning a perfectly fine near-edge card into a spurious "could not sample" failure.
+      const FRAME_W = 1920, FRAME_H = 1080;
       const l = Math.max(0, c.l + c.w * 0.15), t = Math.max(0, c.t + c.h * 0.15);
-      const w = Math.max(1, Math.round(c.w * 0.7)), h = Math.max(1, Math.round(c.h * 0.7));
+      const w = Math.max(1, Math.min(Math.round(c.w * 0.7), FRAME_W - Math.round(l)));
+      const h = Math.max(1, Math.min(Math.round(c.h * 0.7), FRAME_H - Math.round(t)));
       const { data, info } = await sharp(framePath).extract({ left: Math.round(l), top: Math.round(t), width: w, height: h })
         .greyscale().raw().toBuffer({ resolveWithObject: true });
       let sum = 0;
@@ -158,6 +171,12 @@ for (const ch of chapters) {
     fails.push(`no contrast map: build/audit_contrast.json is missing or has no types{} — this gate cannot evaluate anything (author it; build/audit_geometry.json lists the real card types)`);
   else if (totalCards && !cards.length)
     fails.push(`sampled 0 of ${totalCards} card(s): every card type present is absent from build/audit_contrast.json (${unmapped.join(", ")}) — add them rather than leaving them silently unchecked`);
+  else if (unmapped.length)
+    // FAIL CLOSED: a chapter can mix mapped and unmapped card types. Only failing when ALL types
+    // are unmapped let a real unclassified/unaudited card type ship silently whenever at least one
+    // OTHER type in the same chapter happened to have a contrast entry (sampled=N/total looked like
+    // partial coverage, not a hole) — the same silent-skip class Fix 6 exists to close.
+    fails.push(`${unmapped.length} card type(s) present but absent from build/audit_contrast.json (${unmapped.join(", ")}) — every card type must be contrast-audited, not just the ones that happen to have an entry`);
   const status = fails.length ? "FAIL" : "PASS";
   if (fails.length) anyFail = true;
   results.push({ chapter: ch.id, status, sampled: cards.length, cards: totalCards, unmapped, fails, warns });

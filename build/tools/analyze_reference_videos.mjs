@@ -56,6 +56,8 @@ for(const {file,index} of jobs){
       const timestamp=window.start+Number(match[1]);if(timestamp>window.start&&timestamp<window.start+window.length)cuts.push(timestamp);
     }
   }
+  const dedupedCuts=[...new Map(cuts.map(value=>[value.toFixed(2),value])).values()];
+  cuts.length=0;cuts.push(...dedupedCuts);
   cuts.sort((a,b)=>a-b);
   const sampledSeconds=successfulWindows.reduce((sum,window)=>sum+window.length,0);
   const perWindowShots=successfulWindows.flatMap(window=>{const local=cuts.filter(value=>value>window.start&&value<window.start+window.length),bounds=[window.start,...local,window.start+window.length];return bounds.slice(1).map((value,i)=>value-bounds[i]).filter(value=>value>0.02);});
@@ -63,7 +65,11 @@ for(const {file,index} of jobs){
 
   let pcm;
   try{pcm=run(FFMPEG,["-hide_banner","-loglevel","error","-err_detect","ignore_err","-i",file,"-vn","-ac","1","-ar","8000","-f","f32le","pipe:1"],{binary:true}).stdout;}
-  catch(error){decodeWarnings.push(`full audio decode skipped: ${error.message.slice(-220)}`);pcm=run(FFMPEG,["-hide_banner","-loglevel","error","-t","300","-i",file,"-vn","-ac","1","-ar","8000","-f","f32le","pipe:1"],{binary:true}).stdout;}
+  catch(error){
+    decodeWarnings.push(`full audio decode skipped: ${error.message.slice(-220)}`);
+    try{pcm=run(FFMPEG,["-hide_banner","-loglevel","error","-t","300","-i",file,"-vn","-ac","1","-ar","8000","-f","f32le","pipe:1"],{binary:true}).stdout;}
+    catch(fallbackError){decodeWarnings.push(`300s audio fallback also failed, audio metrics skipped: ${fallbackError.message.slice(-220)}`);pcm=Buffer.alloc(0);}
+  }
   const samples=new Float32Array(pcm.buffer,pcm.byteOffset,Math.floor(pcm.byteLength/4)),windowSamples=800,rms=[];
   for(let offset=0;offset+windowSamples<=samples.length;offset+=windowSamples){
     let sum=0;for(let i=0;i<windowSamples;i++){const value=samples[offset+i];sum+=value*value;}rms.push(Math.sqrt(sum/windowSamples));
@@ -76,13 +82,21 @@ for(const {file,index} of jobs){
   const overviewPattern=path.join(OUT,`${slug}-overview-%02d.jpg`),overviewFile=overviewPattern.replace("%02d","01"),frameDir=path.join(OUT,`${slug}-overview-frames`);
   fs.rmSync(frameDir,{recursive:true,force:true});fs.mkdirSync(frameDir,{recursive:true});
   const overviewCount=20;
-  let writtenFrames=0;
+  const capturedFrames=[];
   for(let frameIndex=0;frameIndex<overviewCount;frameIndex++){
     const timestamp=Math.min(Math.max(0,duration-0.1),duration*(frameIndex+0.5)/overviewCount);
-    const destination=path.join(frameDir,`frame-${String(writtenFrames).padStart(3,"0")}.jpg`);
-    try{run(FFMPEG,["-hide_banner","-loglevel","error","-y","-err_detect","ignore_err","-ss",String(timestamp),"-i",file,"-frames:v","1","-vf","scale=320:-2","-q:v","3",destination]);writtenFrames++;}
+    const destination=path.join(frameDir,`frame-src-${String(frameIndex).padStart(3,"0")}.jpg`);
+    try{run(FFMPEG,["-hide_banner","-loglevel","error","-y","-err_detect","ignore_err","-ss",String(timestamp),"-i",file,"-frames:v","1","-vf","scale=320:-2","-q:v","3",destination]);capturedFrames.push(destination);}
     catch(error){decodeWarnings.push(`overview frame at ${round(timestamp)}s skipped: ${error.message.slice(-180)}`);}
   }
+  // capturedFrames is already in temporal order (frameIndex ascending); renumber
+  // sequentially with no gaps so ffmpeg's frame-%03d.jpg glob for the tile step
+  // still finds every frame while preserving chronological order.
+  capturedFrames.forEach((src,i)=>{
+    const dest=path.join(frameDir,`frame-${String(i).padStart(3,"0")}.jpg`);
+    if(src!==dest)fs.renameSync(src,dest);
+  });
+  const writtenFrames=capturedFrames.length;
   if(writtenFrames)run(FFMPEG,["-hide_banner","-loglevel","error","-y","-framerate","1","-i",path.join(frameDir,"frame-%03d.jpg"),"-vf",`tile=5x${Math.ceil(writtenFrames/5)}:padding=4:margin=4`,"-frames:v","1","-q:v","3",overviewFile]);
   fs.rmSync(frameDir,{recursive:true,force:true});
   const hookPattern=path.join(OUT,`${slug}-hook-%02d.jpg`);

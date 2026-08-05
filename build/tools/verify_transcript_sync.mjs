@@ -59,6 +59,10 @@ const truth = new Map(resolved.map((r) => [r.id, r.startSec]));
 const errors = [];
 for (const it of ITEMS) {
   const real = truth.get(String(it.n));
+  // Fail closed: a missing/non-numeric real position or announce must not silently pass via
+  // NaN (Math.abs(NaN) is NaN, and NaN > TOLERANCE_SEC is always false).
+  if (!Number.isFinite(real)) { errors.push(`item ${it.n}: could not independently resolve a real transcript position for this item's cue`); continue; }
+  if (!Number.isFinite(Number(it.announce))) { errors.push(`item ${it.n}: data.mjs has no numeric announce`); continue; }
   const drift = Math.abs(Number(it.announce) - real);
   if (drift > TOLERANCE_SEC)
     errors.push(`item ${it.n}: data.mjs announce=${it.announce}s but the real transcript position is ${real}s (drift ${drift.toFixed(1)}s > ${TOLERANCE_SEC}s tolerance) — data.mjs is desynced from the actual narration`);
@@ -92,8 +96,14 @@ if (fs.existsSync(finalPath)) {
   }
   for (const it of ITEMS) {
     const group = groups.get(it.n);
-    if (!group || !group.length) continue; // hook/outro/other non-item beats are not item-numbered
+    // Fail closed: every ITEMS entry (item1-N and safe-pick 101+) is expected to have a matching
+    // item{n}_/safe{n}_ beat group in a locked storyboard. A missing/empty group here means the
+    // storyboard never got beats for this item at all -- that must be a hard failure, not a
+    // silent skip, or a missing/corrupt storyboard would pass this gate untested.
+    if (!group || !group.length) { errors.push(`item ${it.n}: no matching item${it.n}_/safe beat group found in build/storyboard/final.json — storyboard has no beats for this item`); continue; }
     const first = group.reduce((a, b) => (a.timelineStartSec <= b.timelineStartSec ? a : b));
+    if (!Number.isFinite(Number(first.timelineStartSec))) { errors.push(`item ${it.n}: storyboard beat ${first.id} has no numeric timelineStartSec`); continue; }
+    if (!Number.isFinite(Number(it.announce))) { errors.push(`item ${it.n}: data.mjs has no numeric announce`); continue; }
     const drift = Math.abs(Number(first.timelineStartSec) - Number(it.announce));
     if (drift > TOLERANCE_SEC)
       errors.push(`item ${it.n}: storyboard beat ${first.id} starts at ${first.timelineStartSec}s but data.mjs (transcript-verified) announce is ${it.announce}s (drift ${drift.toFixed(1)}s) — storyboard has not been re-timed to match the verified narration position`);

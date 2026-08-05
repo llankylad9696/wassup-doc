@@ -28,9 +28,10 @@ function modelRecords(value,output=[]){
 let modelId=credential(env,"AI33_GPT_IMAGE_MODEL_ID");
 if(!modelId){
   const models=modelRecords(await client.get("/v1i/models"));
-  const match=models.find(model=>/gpt[^a-z0-9]*image[^a-z0-9]*2|gpt.?2.*image|image.*gpt.?2/i.test(`${model.id} ${model.name}`));
-  if(!match) throw new Error(`AI33 /v1i/models returned no unambiguous GPT Image 2 model. Run npm run credentials and enter the exact model id. Available model ids: ${models.map(model=>model.id).slice(0,30).join(", ")}`);
-  modelId=match.id;
+  const matches=models.filter(model=>/gpt[^a-z0-9]*image[^a-z0-9]*2|gpt.?2.*image|image.*gpt.?2/i.test(`${model.id} ${model.name}`));
+  const uniqueIds=[...new Set(matches.map(model=>model.id))];
+  if(uniqueIds.length!==1) throw new Error(`AI33 /v1i/models returned no unambiguous GPT Image 2 model (matched ${uniqueIds.length}: ${uniqueIds.join(", ")||"none"}). Run npm run credentials and enter the exact model id. Available model ids: ${models.map(model=>model.id).slice(0,30).join(", ")}`);
+  modelId=uniqueIds[0];
 }
 const created=await client.postForm("/v1i/task/generate-image",{prompt:packet.prompt,model_id:modelId,generations_count:"1",model_parameters:{aspect_ratio:"16:9",resolution:"4K"}});
 const completed=await client.poll(created,{timeoutMs:45*60*1000});

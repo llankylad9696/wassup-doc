@@ -242,6 +242,36 @@ export function hashGateFiles(root = process.cwd()) {
   return hashFiles(GATE_FILES, root);
 }
 
+// Write-to-temp-then-rename so a crash/kill mid-write cannot leave build/gate_manifest.json
+// truncated (rename is atomic on both POSIX and NTFS; a partial temp file is simply orphaned).
+function writeManifestAtomic(doc) {
+  const dest = MANIFEST();
+  const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n");
+  fs.renameSync(tmp, dest);
+}
+
+// The pipeline runs multiple gated tools concurrently (parallel render/producer workers). A plain
+// read-then-write of build/gate_manifest.json here let two concurrent AUTO-tier repins both read
+// the same manifest and the later rename silently drop the earlier auto-approval entry, permanently
+// losing that attestation from the ledger (matches the exact race already fixed the same way in
+// lib/llm_client.mjs's spend ledger). An mkdir-based exclusive lock serializes the read-merge-write.
+function withManifestLock(fn) {
+  const lockDir = `${MANIFEST()}.lock`;
+  fs.mkdirSync(path.dirname(lockDir), { recursive: true });
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    try { fs.mkdirSync(lockDir); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() > deadline) throw new Error("gate_manifest.json.lock held past 15s -- possible stuck lock, refusing to proceed");
+    }
+  }
+  try { return fn(); }
+  finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
+}
+
 function gitWorktreeRoot(){
   let cursor=path.resolve(process.cwd());
   for(;;){
@@ -289,8 +319,7 @@ export function pinGateManifest({ reason, reapprove = false } = {}) {
     files: hashGateFiles(),
     autoApprovals: [],
   };
-  fs.mkdirSync(path.dirname(MANIFEST()), { recursive: true });
-  fs.writeFileSync(MANIFEST(), JSON.stringify(doc, null, 2) + "\n");
+  writeManifestAtomic(doc);
   return doc;
 }
 
@@ -301,31 +330,42 @@ function autoRepin(man, driftedAutoFiles, live, toolName) {
   let commit;
   try { commit=assertCommittedFiles(driftedAutoFiles,"AUTO-tier repin"); }
   catch(error){console.error(`GATE INTEGRITY FAIL (${toolName}): ${error.message}`);process.exit(1);}
-  const before = {};
-  for (const rel of driftedAutoFiles) before[rel] = man.files?.[rel] ?? null;
-  for (const rel of driftedAutoFiles) man.files[rel] = live[rel];
-  man.autoApprovals = Array.isArray(man.autoApprovals) ? man.autoApprovals : [];
-  man.autoApprovals.push({
-    at: new Date().toISOString(),
-    tool: toolName,
-    agent: process.env.PRODUCTION_AGENT || "claude",
-    commit,
-    files: driftedAutoFiles.map(rel => ({ file: rel, before: before[rel], after: live[rel] })),
-  });
-  fs.writeFileSync(MANIFEST(), JSON.stringify(man, null, 2) + "\n");
-  try {
-    logInvocation({
-      tool: "gate_integrity(auto-repin)",
-      args: driftedAutoFiles,
-      exitCode: 0,
-      outputSummary: `AUTO-tier drift self-approved for ${toolName}: ${driftedAutoFiles.join(", ")}`,
+  withManifestLock(() => {
+    // Re-read the manifest fresh under the lock rather than trusting the (possibly now-stale)
+    // `man` snapshot the caller read before acquiring it -- a concurrent repin may have already
+    // written its own auto-approval since then, and this merge must not clobber it.
+    let fresh;
+    try { fresh = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
+    catch (error) { console.error(`GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable during auto-repin: ${error.message}`); process.exit(1); }
+    const before = {};
+    fresh.files = fresh.files || {};
+    for (const rel of driftedAutoFiles) before[rel] = fresh.files[rel] ?? null;
+    for (const rel of driftedAutoFiles) fresh.files[rel] = live[rel];
+    fresh.autoApprovals = Array.isArray(fresh.autoApprovals) ? fresh.autoApprovals : [];
+    fresh.autoApprovals.push({
+      at: new Date().toISOString(),
+      tool: toolName,
+      agent: process.env.PRODUCTION_AGENT || "claude",
+      commit,
+      files: driftedAutoFiles.map(rel => ({ file: rel, before: before[rel], after: live[rel] })),
     });
-  } catch (error) {
-    // The ledger write itself is HARDCODED-protected code; if it is broken, fail loud rather
-    // than silently proceeding with an unlogged auto-approval.
-    console.error(`GATE INTEGRITY: auto-repin ledger write failed, refusing to proceed silently: ${error.message}`);
-    process.exit(1);
-  }
+    // Log before persisting: if the ledger write fails, the manifest must NOT already reflect the
+    // auto-approval — otherwise a later run sees no drift and the unlogged repin becomes permanent.
+    try {
+      logInvocation({
+        tool: "gate_integrity(auto-repin)",
+        args: driftedAutoFiles,
+        exitCode: 0,
+        outputSummary: `AUTO-tier drift self-approved for ${toolName}: ${driftedAutoFiles.join(", ")}`,
+      });
+    } catch (error) {
+      // The ledger write itself is HARDCODED-protected code; if it is broken, fail loud rather
+      // than silently proceeding with an unlogged auto-approval.
+      console.error(`GATE INTEGRITY: auto-repin ledger write failed, refusing to proceed silently: ${error.message}`);
+      process.exit(1);
+    }
+    writeManifestAtomic(fresh);
+  });
 }
 
 // Call at the top of every gate entrypoint. Exits the process on HARDCODED-tier drift; silently

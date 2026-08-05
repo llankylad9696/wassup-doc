@@ -11,12 +11,14 @@
 // Usage: node build/tools/audit_crossref.mjs EPXXX
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("audit_crossref.mjs");
 
 const ROOT = process.cwd();
 const EP = process.argv[2];
 if (!EP) { console.error("usage: audit_crossref.mjs EPXXX"); process.exit(2); }
+if (!/^EP\d{3,4}$/i.test(EP)) { console.error(`FAIL: EP argument must look like EPXXX, got "${EP}"`); process.exit(2); }
 
 // Pull every digit run out of a body of text, normalized (strip thousands separators,
 // currency/percent symbols) so "1,600" / "$1,600" / "1600" all compare equal.
@@ -36,9 +38,13 @@ function extractNumbers(text) {
 const scriptCandidates = [];
 const canonicalScript = path.join(ROOT, "scripts", EP, "script.md");
 if (fs.existsSync(canonicalScript)) scriptCandidates.push(canonicalScript);
-else scriptCandidates.push(...fs.readdirSync(ROOT)
-  .filter(f => new RegExp(`${EP}.*script|script.*${EP}`, "i").test(f) && /\.(md|txt)$/i.test(f))
-  .map(f => path.join(ROOT, f)));
+else {
+  const epEscaped = EP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  scriptCandidates.push(...fs.readdirSync(ROOT)
+    .filter(f => new RegExp(`${epEscaped}.*script|script.*${epEscaped}`, "i").test(f) && /\.(md|txt)$/i.test(f))
+    .map(f => path.join(ROOT, f))
+    .filter(f => fs.statSync(f).isFile()));
+}
 let scriptText = "";
 for (const f of scriptCandidates) scriptText += "\n" + fs.readFileSync(f, "utf8");
 if (!scriptCandidates.length) { console.error(`FAIL: no script file found for ${EP} (checked scripts/${EP}/script.md and *${EP}*script*.md in the project root) — script provenance is mandatory`); process.exit(2); }
@@ -56,8 +62,9 @@ const sourceNumbers = new Set([...extractNumbers(scriptText), ...extractNumbers(
 
 const dataPath = path.join(ROOT, "build", "data.mjs");
 if (!fs.existsSync(dataPath)) { console.error("FAIL: no build/data.mjs"); process.exit(2); }
-const mod = await import(`file://${dataPath.replace(/\\/g, "/")}?t=${Date.now()}`);
-const { ITEMS = [] } = mod;
+const mod = await import(`${pathToFileURL(dataPath).href}?t=${Date.now()}`);
+if (!Array.isArray(mod.ITEMS)) { console.error("FAIL: build/data.mjs does not export an ITEMS array"); process.exit(2); }
+const { ITEMS } = mod;
 
 console.log(`\n━━━ CROSS-REFERENCE: on-screen stats vs script+transcript (${EP}) ━━━\n`);
 console.log(`source numbers found: ${sourceNumbers.size} (script: ${scriptCandidates.length} file(s), transcript: ${transcript.segments?.length || 0} segments)`);
@@ -66,7 +73,8 @@ let fails = 0;
 for (const it of ITEMS) {
   if (!it.stat || it.stat.value == null) continue;
   const val = String(it.stat.value);
-  if (!sourceNumbers.has(val)) {
+  const valNormalized = val.replace(/,/g, "");
+  if (!sourceNumbers.has(val) && !sourceNumbers.has(valNormalized)) {
     fails++;
     console.error(`✘ UNVERIFIED STAT: ITEMS[${it.n}].stat.value = ${val}${it.stat.suffix || ""} ("${it.stat.label || ""}") — this number does not appear anywhere in the script or the transcript. Either it's a typo, a fabricated/misremembered figure, or genuinely research-only (not spoken) — verify against the source before shipping.`);
   }

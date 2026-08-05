@@ -22,6 +22,7 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
+import {assertInside} from "./lib/files.mjs";
 verifyGateIntegrity("lambda_render.mjs");
 
 const ROOT = process.cwd();
@@ -78,9 +79,19 @@ process.on("exit",()=>{if(stageDir)try{fs.rmSync(stageDir,{recursive:true,force:
     refs.add((rm[1] || rm[2]).replace(/^(\.\.\/)+/, ""));
   let staged = 0, missing = 0, bytes = 0;
   for (const rel of refs) {
-    const src = [ROOT, chapterDir].map(b => path.join(b, rel)).find(p => fs.existsSync(p) && fs.statSync(p).isFile());
-    if (!src) { missing++; console.error(`  ! referenced but not found on disk: ${rel}`); continue; }
+    // Reject any reference whose resolved path escapes ROOT/chapterDir (source) or stageDir
+    // (destination) — the leading-"../" strip above only handles a prefix of dot-dot segments,
+    // not one embedded mid-path (e.g. "assets/../../secret"), which path.join would otherwise
+    // normalize straight through the project root.
+    const src = [ROOT, chapterDir].find(b => {
+      const p = path.join(b, rel);
+      try { assertInside(b, p); } catch { return false; }
+      return fs.existsSync(p) && fs.statSync(p).isFile();
+    });
+    const srcPath = src ? path.join(src, rel) : undefined;
+    if (!srcPath) { missing++; console.error(`  ! referenced but not found on disk (or escapes project root): ${rel}`); continue; }
     const dst = path.join(stageDir, rel);
+    try { assertInside(stageDir, dst); } catch { missing++; console.error(`  ! referenced asset escapes staging dir: ${rel}`); continue; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.copyFileSync(src, dst);
     staged++; bytes += fs.statSync(src).size;
@@ -158,7 +169,7 @@ if (m) expected = parseFloat(m[1]);
 const got = parseFloat(execFileSync("ffprobe",
   ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dest],
   { shell: false, encoding: "utf8" }));
-if (!Number.isFinite(got) || (expected && Math.abs(got - expected) > 0.5)) {
+if (!Number.isFinite(got) || expected === null || Math.abs(got - expected) > 0.5) {
   stateLog(["render", `${chId} (lambda)`, "--status", "fail", "--note", `duration ${got}s vs expected ${expected}s`]);
   if(!cleanupS3())console.error("HARD FAIL: S3 cleanup also failed");
   console.error(`✘ VERIFY FAIL: rendered ${got}s vs expected ${expected}s — output kept for inspection, S3 NOT cleaned`);

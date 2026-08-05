@@ -56,7 +56,10 @@ const SWEEP_CONCURRENCY = 25;
 const argv = process.argv.slice(2);
 const loop = argv.includes("--loop");
 const rescanAll = argv.includes("--rescan-all");
-const intervalMin = Number((argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1]) || 25);
+const intervalMinFlagIdx = argv.indexOf("--interval-min");
+const intervalMinEq = argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1];
+const intervalMinSpace = intervalMinFlagIdx !== -1 ? argv[intervalMinFlagIdx + 1] : undefined;
+const intervalMin = Number(intervalMinEq ?? intervalMinSpace ?? 25);
 
 function readJsonSafe(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
@@ -224,7 +227,7 @@ async function sweepOnce(env, state) {
     while (cursor < files.length) {
       const absPath = files[cursor++];
       const outcome = await reviewOneFile(env, state, absPath);
-      if (outcome) {
+      if (outcome && !outcome.errored) {
         reviewed++;
         if (outcome.findingsCount) { withFindings++; totalFindings += outcome.findingsCount; }
       }

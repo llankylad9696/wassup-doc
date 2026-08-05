@@ -56,7 +56,12 @@ function writeHandoffGrant(token,stageRunId,allowedTools){
     issuedAt:new Date().toISOString(),
     expiresAtMs:Date.now()+4*60*60*1000,
   };
-  const temp=`${HANDOFF_GRANT}.${process.pid}.tmp`;
+  // Random suffix (not just pid), matching lib/handoff_guard.mjs's convention: this whole script
+  // is one long-lived process, so a crash between writeFileSync and renameSync on an earlier
+  // runStep() call would leave a temp file keyed only by process.pid -- the very next runStep()
+  // call in this SAME process (same pid) would then hit that leftover file and throw EEXIST on
+  // the {flag:"wx"} write below, before any further stage could run.
+  const temp=`${HANDOFF_GRANT}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.rmSync(HANDOFF_GRANT,{force:true});
   fs.writeFileSync(temp,`${JSON.stringify(grant,null,2)}\n`,{flag:"wx"});
   fs.renameSync(temp,HANDOFF_GRANT);
@@ -110,6 +115,10 @@ function runStep(label, cmd, args, opts = {}) {
     const t0 = Date.now();
     const chapterTotal = label === "RENDER" ? countChapters() : null;
     let chapterSeen = 0;
+    // fullBuf keeps EVERY chunk for the step log and failure digest (see the P0 diagnosability
+    // comment below) -- it must not be truncated or the "full per-step log" claim is false.
+    // tailBuf is a separate, capped rolling window used only for the short on-screen/summary tail.
+    let fullBuf = [];
     let tailBuf = [];
 
     // quote the executable itself too, not just its args — shell:true concatenates cmd+args
@@ -126,7 +135,9 @@ function runStep(label, cmd, args, opts = {}) {
       const s = buf.toString();
       process.stdout.write(s);
       logStream.write(s);
-      // keep a rolling tail for the failure summary (avoids re-reading the whole log)
+      // keep the full output for the step log/failure digest, plus a rolling tail for the
+      // short on-screen/summary excerpt (avoids re-reading the whole log for that part)
+      fullBuf.push(s);
       tailBuf.push(s);
       if (tailBuf.length > 200) tailBuf.shift();
       // live chapter progress marker for --all renders
@@ -155,10 +166,10 @@ function runStep(label, cmd, args, opts = {}) {
       // real failure is invisible in RUN_SUMMARY.md. Persist the whole step's raw output so a
       // failure is never lost to truncation, independent of what the digest below manages to catch.
       const stepLogPath = path.join(buildDir, "logs", `${ep}_${label}.log`);
-      try { fs.mkdirSync(path.dirname(stepLogPath), { recursive: true }); fs.writeFileSync(stepLogPath, tailBuf.join("")); } catch {}
+      try { fs.mkdirSync(path.dirname(stepLogPath), { recursive: true }); fs.writeFileSync(stepLogPath, fullBuf.join("")); } catch {}
       // FAILURE DIGEST: scan the full step output (not just the tail) for known failure markers so
       // the summary leads with what actually broke, not whatever happened to print last.
-      const fullOut = tailBuf.join("");
+      const fullOut = fullBuf.join("");
       const failMarkerRe = /(^|\n)([^\n]*(?:✘|FAIL|BLOCKED|Error:)[^\n]*)/g;
       const failLines = [];
       let m;
@@ -178,21 +189,13 @@ function runStep(label, cmd, args, opts = {}) {
 }
 
 function writeSummary(stoppedEarly) {
-  let md = `# Run Summary — ${ep}\n${new Date().toISOString()}\n\n`;
-  for (const r of results) {
-    md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
-    if (!r.ok) {
-      if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
-      md += `full step log: ${r.logPath || "(not captured)"}\n`;
-      md += "```\n" + r.tail + "\n```\n";
-    }
-    md += "\n";
-  }
-  if (stoppedEarly) md += `**STOPPED EARLY** — a step failed; later steps did not run.\n\n`;
-  if (stoppedEarly) {
-    const failed = results.find(r => !r.ok);
-    md += `## Failure classification\nproducer=${failed?.label || "unknown"}\nnext=fix the named producer or its output, then rerun the complete wrapper; never retry unchanged and never edit a gate to pass.\n\n`;
-  }
+  // FINAL-MEDIA CHECK ORDERING (2026-08-05 fix): this must be resolved BEFORE the STOPPED EARLY
+  // banner/failure-classification sections are written below, not after -- previously, a run
+  // where every step passed but the final-media evidence turned out missing/stale flipped
+  // `stoppedEarly` to true only after those sections had already been emitted with the original
+  // (false) value, so the summary silently omitted both the STOPPED EARLY marker and the
+  // "## Failure classification" block even though the run had, in fact, failed.
+  let outputMd;
   const finalMp4 = path.join(ROOT, "videos", ep, `${ep}_FINAL.mp4`);
   const concatPassed = results.some(r => r.label === "CONCAT" && r.ok);
   const freshFinal = fs.existsSync(finalMp4) && fs.statSync(finalMp4).mtimeMs >= RUN_START && concatPassed;
@@ -208,12 +211,28 @@ function writeSummary(stoppedEarly) {
     // trusting a stamp that might not match the current file.
     const sizeMtimeMatch = pass && pass.bytes===st.size && Number.isFinite(pass.mtimeMs) && pass.mtimeMs===st.mtimeMs;
     const actualSha256 = sizeMtimeMatch ? pass.finalSha256 : crypto.createHash("sha256").update(fs.readFileSync(finalMp4)).digest("hex");
-    if(!pass||pass.episode!==ep||pass.finalSha256!==actualSha256){md += `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
-    else md += `## Output\n${finalMp4}\n${(st.size / 1e6).toFixed(0)} MB\nsha256=${pass.finalSha256}\nduration=${pass.durationSeconds}s video=${pass.video.width}x${pass.video.height}/${pass.video.codec} audio=${pass.audio.codec}\n`;
+    if(!pass||pass.episode!==ep||pass.finalSha256!==actualSha256){outputMd = `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
+    else outputMd = `## Output\n${finalMp4}\n${(st.size / 1e6).toFixed(0)} MB\nsha256=${pass.finalSha256}\nduration=${pass.durationSeconds}s video=${pass.video.width}x${pass.video.height}/${pass.video.codec} audio=${pass.audio.codec}\n`;
   } else {
-    md += `## Output\nNo fresh wrapper-produced ${ep}_FINAL.mp4 present. A pre-existing file is never completion evidence.\n`;
+    outputMd = `## Output\nNo fresh wrapper-produced ${ep}_FINAL.mp4 present. A pre-existing file is never completion evidence.\n`;
     stoppedEarly = true;
   }
+  let md = `# Run Summary — ${ep}\n${new Date().toISOString()}\n\n`;
+  for (const r of results) {
+    md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
+    if (!r.ok) {
+      if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
+      md += `full step log: ${r.logPath || "(not captured)"}\n`;
+      md += "```\n" + r.tail + "\n```\n";
+    }
+    md += "\n";
+  }
+  if (stoppedEarly) md += `**STOPPED EARLY** — a step failed; later steps did not run.\n\n`;
+  if (stoppedEarly) {
+    const failed = results.find(r => !r.ok);
+    md += `## Failure classification\nproducer=${failed?.label || "FINAL_MEDIA"}\nnext=fix the named producer or its output, then rerun the complete wrapper; never retry unchanged and never edit a gate to pass.\n\n`;
+  }
+  md += outputMd;
   fs.writeFileSync(summaryPath, md);
   fs.rmSync(HANDOFF_GRANT,{force:true});
   logStream.end();
@@ -321,6 +340,22 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     const bashExe = gitBash;
     if (!await runStep("CONCAT", bashExe, [path.join(ROOT, "build", "final_concat.sh")], { env: { ...process.env, EPISODE_ID: ep } })) return writeSummary(true);
   }
-  if (!await runStep("YTMETA", "npm.cmd", ["run", "ytmeta", "--", ep])) return writeSummary(true);
+  {
+    // BUG FIX (2026-08-05): spawn("npm.cmd", args, {shell:false}) throws EINVAL on Windows since
+    // Node's CVE-2024-27980 fix -- .cmd/.bat shims cannot be exec'd directly without a shell, the
+    // same root cause already fixed for the npx shim in render_chapter.mjs. Rather than adding a
+    // new shell:true call site (this repo's shell:true allow-list is audited and intentionally
+    // exact-three-filenames, per build/tools/CLAUDE.md), invoke npm's own JS entrypoint
+    // (npm-cli.js) directly through node so this stays shell:false and still goes through the
+    // real `npm run ytmeta` script (stage_runner still enforces the gate on the far end).
+    const npmCliCandidates = [
+      path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+      path.join(process.env.APPDATA || "", "npm", "node_modules", "npm", "bin", "npm-cli.js"),
+      path.join(process.env.ProgramFiles || "", "nodejs", "node_modules", "npm", "bin", "npm-cli.js"),
+    ].filter(Boolean);
+    const npmCli = npmCliCandidates.find(candidate => fs.existsSync(candidate));
+    if (!npmCli) { console.error(`HARD STOP: could not locate npm-cli.js (checked: ${npmCliCandidates.join(", ")}); cannot run npm without shell:true`); return writeSummary(true); }
+    if (!await runStep("YTMETA", "node", [npmCli, "run", "ytmeta", "--", ep])) return writeSummary(true);
+  }
   writeSummary(false);
 })();

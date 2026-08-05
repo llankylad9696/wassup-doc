@@ -67,7 +67,7 @@ export function findMatches({ tags = [], mustShow = [], mediaType }, { minScore 
   const scored = [];
   for (const entry of index.entries) {
     if (mediaType && entry.mediaType !== mediaType) continue;
-    if (!fs.existsSync(path.resolve(entry.localFile))) continue; // file gone -- do not offer a dangling reference
+    if (!fs.existsSync(path.resolve(CANONICAL_ROOT, entry.localFile))) continue; // file gone -- do not offer a dangling reference
     const entryTags = new Set(entry.subjectTags || []);
     let score = 0;
     for (const tag of wantTags) if (entryTags.has(tag)) score += 1;
@@ -91,7 +91,18 @@ export function registerEntry({
   const fileHash = crypto.createHash("sha256").update(fs.readFileSync(sourceFile)).digest("hex");
   const index = loadIndex();
   const existing = index.entries.find(entry => entry.fileSha256 === fileHash);
-  if (existing) { existing.timesReused = (existing.timesReused || 1); return existing; } // identical bytes already known
+  if (existing) {
+    existing.timesReused = (existing.timesReused || 1);
+    // MERGE METADATA ON REUSE (fix): the same bytes can legitimately be reused for a different
+    // beat/subject -- previously the existing entry's subjectTags/mustShow were never updated, so
+    // a later findMatches() call for the new subject would silently miss this file. Merge in the
+    // new call's tags/mustShow instead of discarding them.
+    const newSubjectTags = [...new Set([...tagsFor(beatId), ...tagsFor(allocationId), ...tagsFor(intendedUse), ...mustShow.flatMap(tagsFor)])];
+    existing.subjectTags = [...new Set([...(existing.subjectTags || []), ...newSubjectTags])];
+    existing.mustShow = [...new Set([...(existing.mustShow || []), ...mustShow])];
+    saveIndex(index);
+    return existing;
+  } // identical bytes already known
   const ext = path.extname(sourceFile) || "";
   const dest = path.join(MEDIA_DIR, `${fileHash.slice(0, 16)}${ext}`);
   if (!fs.existsSync(dest)) fs.copyFileSync(sourceFile, dest);

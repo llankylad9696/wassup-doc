@@ -23,7 +23,6 @@
 // Usage: node build/tools/fetch_entity_inventory.mjs [--limit N]
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { loadEnv, credential } from "./lib/env.mjs";
 import { readJson, writeJson, sha256File, timestamp } from "./lib/files.mjs";
 import { setDefaultUserAgent } from "./lib/http.mjs";
@@ -53,7 +52,8 @@ const preflight = readJson(preflightFile);
 const registryFile = path.join(ROOT, "build", "config", "provider_registry.json");
 const contractsFile = path.join(ROOT, "build", "config", "provider_contracts.json");
 const docsAuditFile = path.join(ROOT, "build", "config", "provider_docs_audit.json");
-if (preflight.schemaVersion !== 3 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Date.now() >= Date.parse(preflight.expiresAt)) {
+const preflightExpiresAtMs = Date.parse(preflight.expiresAt);
+if (preflight.schemaVersion !== 3 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Number.isNaN(preflightExpiresAtMs) || Date.now() >= preflightExpiresAtMs) {
   throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 }
 
@@ -88,9 +88,10 @@ async function runBounded(jobs, worker) {
 // -- no mustShow/mustAvoid yet, no fixed literal-match expectation, just "what genuinely exists for
 // this brand/topic" so a later, narrower per-beat search (fetch_history_media.mjs) has a warm pool
 // to draw from instead of searching cold.
-async function searchEntityAtQuery(entity, mediaType, query, rungLabel) {
+async function searchEntityAtQuery(entity, mediaType, query, rungLabel, providerIdFilter = null) {
   const syntheticItem = { mediaType, name: `${entity.section}-entity-${mediaType}` };
-  const providers = relevantProviders(syntheticItem).filter(configured);
+  let providers = relevantProviders(syntheticItem).filter(configured);
+  if (providerIdFilter) providers = providers.filter((provider) => providerIdFilter.has(provider.id));
   const jobs = providers.map((provider) => ({ provider, query }));
   const results = await runBounded(jobs, async ({ provider, query }) => ({
     provider: provider.id,
@@ -109,7 +110,6 @@ async function searchEntityAtQuery(entity, mediaType, query, rungLabel) {
 
 async function buildEntity(entity) {
   const subject = shortQuery(entity.subject, 6);
-  const context = shortQuery(entity.context, 8);
   const ladder = Array.isArray(entity.broaderTerms) && entity.broaderTerms.length
     ? [entity.subject, entity.context, ...entity.broaderTerms]
     : [entity.subject, entity.context];
@@ -132,7 +132,7 @@ async function buildEntity(entity) {
     // differently from stock APIs) -- run it once per entity at the literal-subject rung only,
     // mirroring the user's own demonstrated manual workflow ("wonderbread review").
     if (rungIndex === 0) {
-      const ytRows = await searchEntityAtQuery(entity, "video", `${subject} review`, "youtube-brand-review");
+      const ytRows = await searchEntityAtQuery(entity, "video", `${subject} review`, "youtube-brand-review", new Set(["youtube"]));
       pooled.video.push(...ytRows);
     }
     if (!anyThin) break; // every mediaType already has enough -- no need to broaden further

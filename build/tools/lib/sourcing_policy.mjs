@@ -25,8 +25,8 @@ const QUERY_STOPWORDS = new Set([
   "that", "their", "these", "this", "those", "video", "videos", "visual", "with",
 ]);
 
-function meaningfulTerms(value) {
-  return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !QUERY_STOPWORDS.has(term)))];
+function meaningfulTerms(value, minLen = 4) {
+  return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= minLen && !QUERY_STOPWORDS.has(term)))];
 }
 
 // Provider search terms that don't carry visual meaning -- these survive QUERY_STOPWORDS (each is
@@ -188,12 +188,21 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
       const queryTerms = meaningfulTerms(query);
       if (queryTerms.length < 2) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
       if (role === "literal-subject") {
-        const intentTerms = new Set(meaningfulTerms([
+        const intentSource = [
           ...(Array.isArray(item.mustShow) ? item.mustShow : []),
           item.visualIntent,
           item.intendedUse,
-        ].filter(Boolean).join(" ")));
-        if (intentTerms.size && !queryTerms.some(term => intentTerms.has(term))) {
+        ].filter(Boolean).join(" ");
+        // A short required subject (e.g. "dog", "cat", 3 letters) has no >=4-char meaningfulTerms,
+        // which would otherwise silently skip this check (fail-open) instead of validating against
+        // the real, shorter subject word. Fall back to a looser term length rather than bypass it.
+        let intentTerms = new Set(meaningfulTerms(intentSource));
+        let queryTermsForIntent = queryTerms;
+        if (!intentTerms.size) {
+          intentTerms = new Set(meaningfulTerms(intentSource, 1));
+          queryTermsForIntent = meaningfulTerms(query, 1); // match short subjects at the same term length
+        }
+        if (intentTerms.size && !queryTermsForIntent.some(term => intentTerms.has(term))) {
           errors.push(`${label}: literal-subject query does not name the required product/subject: ${query}`);
         }
       }

@@ -41,7 +41,12 @@ const collectFrom = (v) => {
   if (typeof v !== "string") return;
   let n = norm(v);
   for (const cue of knownCues) if (cue && n.includes(cue)) n = n.split(cue).join(" ");
-  if (n.split(" ").filter(Boolean).length >= 8) productionStrings.add(norm(v));
+  // Store the CUE-STRIPPED string, not the raw original — otherwise a rationale that legitimately
+  // embeds a real narration cue (e.g. "Anchors window N (X-Ys): <cue>") still carries that cue
+  // substring into productionStrings, and later the cue's own legitimate on-screen caption text
+  // false-matches via checkVisibleText's substring inclusion check against the untouched original.
+  n = n.replace(/\s+/g, " ").trim();
+  if (n.split(" ").filter(Boolean).length >= 8) productionStrings.add(n);
 };
 const walkDoc = (obj, keys) => {
   if (!obj || typeof obj !== "object") return;
@@ -170,6 +175,10 @@ if (fs.existsSync(chaptersDir)) {
       .map(x => (x[1] || x[2]).replace(/^(\.\.\/)+/, "")));
     for (const rel of svgRefs) {
       const abs = path.join(ROOT, rel);
+      // Stripping only a LEADING "../" run (above) does not stop an embedded "../../" segment
+      // elsewhere in the path (e.g. "assets/../../etc/passwd.svg") from escaping ROOT once
+      // path.join normalizes it -- enforce real containment before ever reading the file.
+      if (!(abs + path.sep).startsWith(ROOT + path.sep)) continue;
       if (fs.existsSync(abs)) svgChecks(abs, ch.name);
     }
   }

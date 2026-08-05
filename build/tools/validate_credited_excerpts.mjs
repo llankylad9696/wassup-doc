@@ -23,12 +23,18 @@ if(!fs.existsSync(MANIFEST)){
 }
 const manifest=JSON.parse(fs.readFileSync(MANIFEST,"utf8")),errors=[],seen=new Set(),totals=new Map();
 if(manifest.schemaVersion!==1||manifest.policySha256!==sha(POLICY_FILE))errors.push("manifest is stale for the current credited excerpt policy");
+if(!Array.isArray(manifest.assets))throw new Error("CREDITED EXCERPT REFUSED: manifest.assets is not an array");
 for(const entry of manifest.assets||[]){
   if(episode&&entry.episode!==episode)continue;
   const label=`${entry.episode||"unknown"}/${entry.id||"unknown"}`,key=`${entry.episode}\0${entry.id}`;
   if(seen.has(key))errors.push(`${label}: duplicate id`);seen.add(key);
   for(const field of policy.requiredFields||[])if(entry[field]===undefined||entry[field]===null||entry[field]==="")errors.push(`${label}: missing ${field}`);
-  const file=path.resolve(ROOT,String(entry.file||""));if(file===ROOT||!file.startsWith(`${ROOT}${path.sep}`)||!fs.existsSync(file)){errors.push(`${label}: file missing or outside project`);continue;}
+  const file=path.resolve(ROOT,String(entry.file||""));
+  // Resolve symlinks before the containment check -- resolving only the literal path lets a
+  // symlink inside ROOT that points outside it pass startsWith(ROOT) and then get read anyway.
+  let realFile=null;try{realFile=fs.existsSync(file)?fs.realpathSync(file):null;}catch{realFile=null;}
+  const realRoot=fs.realpathSync(ROOT);
+  if(file===ROOT||!file.startsWith(`${ROOT}${path.sep}`)||!realFile||!fs.statSync(file).isFile()||!(realFile===realRoot||realFile.startsWith(`${realRoot}${path.sep}`))){errors.push(`${label}: file missing, not a regular file, or outside project`);continue;}
   if(entry.fileSha256!==sha(file))errors.push(`${label}: file hash changed`);
   if(!/^EP\d{3}$/.test(entry.episode||"")||!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?|youtu\.be\/)/i.test(entry.sourceUrl||"")||!/^@[\w.-]{2,}$/.test(entry.sourceChannelHandle||""))errors.push(`${label}: episode or exact YouTube identity is invalid`);
   const sourceDuration=Number(entry.sourceEndSec)-Number(entry.sourceStartSec);
@@ -41,7 +47,8 @@ for(const entry of manifest.assets||[]){
   let info={};try{info=JSON.parse(probe.stdout||"{}");}catch{}
   const duration=Number(info.format?.duration||0),video=(info.streams||[]).find(stream=>stream.codec_type==="video"),audio=(info.streams||[]).find(stream=>stream.codec_type==="audio");
   if(probe.status!==0||!video||video.width!==1920||video.height!==1080||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==Boolean(entry.sourceAudioRetained))errors.push(`${label}: media decode/frame/duration/audio contract failed`);
-  if(Math.abs(duration-Number(entry.durationSec))>0.1)errors.push(`${label}: recorded duration drifted`);
+  if(!Number.isFinite(Number(entry.durationSec)))errors.push(`${label}: durationSec missing or not a number`);
+  else if(Math.abs(duration-Number(entry.durationSec))>0.1)errors.push(`${label}: recorded duration drifted`);
   const totalKey=`${entry.episode}\0${entry.sourceVideoId}`,total=(totals.get(totalKey)||0)+duration;totals.set(totalKey,total);
 }
 for(const [key,total] of totals)if(total>Number(policy.maximumTotalSecondsPerSourcePerEpisode)+0.1)errors.push(`${key.replace("\0","/")}: ${total.toFixed(2)}s exceeds per-source episode cap`);

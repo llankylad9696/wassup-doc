@@ -5,13 +5,39 @@ export function loadEnv(root = process.cwd()) {
   const values = {};
   const file = path.join(root, ".env");
   if (!fs.existsSync(file)) return values;
-  for (const raw of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+  const rawLines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+  // Join continuation lines for a value that opens a quote but does not close it on the same
+  // line (e.g. a multi-line PEM PRIVATE_KEY="-----BEGIN...\n...\n-----END...-----"), so such
+  // values are not silently truncated to their first line.
+  const lines = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    let line = rawLines[i];
+    const openQuote = /^([A-Za-z_][A-Za-z0-9_]*)=(["'])/.exec(line);
+    if (openQuote) {
+      const q = openQuote[2];
+      let rest = line.slice(openQuote[0].length);
+      while (!rest.includes(q) && i + 1 < rawLines.length) {
+        i++;
+        line += "\n" + rawLines[i];
+        rest = rawLines[i];
+      }
+    }
+    lines.push(line);
+  }
+  for (const raw of lines) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/);
     if (!match) continue;
     let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    } else {
+      // Unquoted values may carry a trailing inline comment (dotenv convention: only strip a
+      // "#" preceded by whitespace, so values like a URL fragment or API key are not mangled).
+      const commentIdx = value.search(/\s#/);
+      if (commentIdx !== -1) value = value.slice(0, commentIdx).trim();
+    }
     values[match[1]] = value;
   }
   return values;
@@ -42,11 +68,14 @@ export function validateWikimediaAccessToken(env, nowSeconds = Math.floor(Date.n
   } catch {
     return {ok: false, errors: ["Wikimedia access token JWT payload is unreadable"]};
   }
+  if (!claims || typeof claims !== "object") {
+    return {ok: false, errors: ["Wikimedia access token JWT payload is not an object"]};
+  }
   const audiences = Array.isArray(claims.aud) ? claims.aud.map(String) : [String(claims.aud || "")];
   if (!audiences.includes(clientId)) errors.push("Wikimedia access token audience does not match WIKIMEDIA_CLIENT_ID");
   if (!Number.isFinite(Number(claims.nbf)) || Number(claims.nbf) > nowSeconds + 60) errors.push("Wikimedia access token is not active yet");
   if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= nowSeconds + 300) errors.push("Wikimedia access token is expired or expires within five minutes");
-  if (claims.iss && claims.iss !== "https://meta.wikimedia.org") errors.push("Wikimedia access token issuer is unexpected");
+  if (!claims.iss || claims.iss !== "https://meta.wikimedia.org") errors.push("Wikimedia access token issuer is missing or unexpected");
   return {ok: errors.length === 0, errors, claims: {aud: claims.aud, nbf: claims.nbf, exp: claims.exp, iss: claims.iss}};
 }
 

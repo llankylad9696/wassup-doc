@@ -58,7 +58,7 @@ function parseGoogleRetryDelayMs(rawBody) {
   }
 }
 
-function redactSensitiveText(value) {
+export function redactSensitiveText(value) {
   return String(value)
     .replace(/([?&](?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/(["'](?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)["']\s*:\s*["'])[^"']+/gi, "$1[REDACTED]")
@@ -178,6 +178,10 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
       const length = Number(response.headers.get("content-length") || 0);
       if (length && length > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
       const stream = fs.createWriteStream(dest);
+      // A write-stream 'error' (e.g. ENOSPC, EACCES) with no listener is an uncaught exception
+      // that crashes the whole process instead of surfacing as a retryable download failure.
+      let streamError = null;
+      stream.on("error", (error) => { streamError = error; });
       const reader = response.body?.getReader();
       if (!reader) throw new Error(`Provider returned no readable body: ${safeUrl(url)}`);
       try {
@@ -187,11 +191,17 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
           total += part.value.byteLength;
           if (total > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
           if (!stream.write(Buffer.from(part.value))) await new Promise(resolve => stream.once("drain", resolve));
+          if (streamError) throw streamError;
         }
       } finally {
+        try { await reader.cancel(); } catch { /* already consumed/closed */ }
         reader.releaseLock();
-        await new Promise(resolve => { stream.end(resolve); });
+        // stream.end() on an already-errored/destroyed write stream (e.g. after ENOSPC) can itself
+        // throw; that would replace whatever real error is already propagating out of the try block
+        // above with a confusing secondary one. Swallow it here -- the original error is what matters.
+        try { await new Promise((resolve, reject) => { stream.end((err) => (err ? reject(err) : resolve())); }); } catch { /* original error, if any, takes precedence */ }
       }
+      if (streamError) throw streamError;
       if (!total) throw new Error(`Downloaded empty file: ${safeUrl(url)}`);
       // A connection that closes cleanly-but-early doesn't always throw (reader.read() can
       // just report done:true prematurely) -- verify against the server's own declared size so

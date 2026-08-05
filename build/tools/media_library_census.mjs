@@ -9,7 +9,12 @@ import {stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+const value = flag => {
+  const index = args.indexOf(flag);
+  if (index < 0) return "";
+  if (index + 1 >= args.length) throw new Error(`missing value for ${flag}`); // don't silently fall back to a default plan
+  return args[index + 1];
+};
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const CONFIG = path.join(ROOT, "build", "config", "media_library_roots.json");
 const CREDITED_MANIFEST = path.join(ROOT, "assets", "credited_excerpts", "manifest.json");
@@ -26,7 +31,15 @@ const mediaKind = file => {
   return null;
 };
 const compatible = (wanted, actual) => wanted === "map" ? ["image", "document"].includes(actual) : wanted === "document" ? ["image", "document"].includes(actual) : ["sfx", "ambience", "foley"].includes(wanted) ? actual === "audio" : wanted === actual;
-const inside = relative => { const resolved = path.resolve(ROOT, relative); if (resolved === ROOT || !resolved.startsWith(`${ROOT}${path.sep}`)) throw new Error(`library root escapes project: ${relative}`); return resolved; };
+const inside = relative => {
+  const resolved = path.resolve(ROOT, relative);
+  if (resolved === ROOT || !resolved.startsWith(`${ROOT}${path.sep}`)) throw new Error(`library root escapes project: ${relative}`);
+  if (fs.existsSync(resolved)) {
+    const real = fs.realpathSync(resolved);
+    if (real !== resolved && (real === ROOT || !real.startsWith(`${ROOT}${path.sep}`))) throw new Error(`library root escapes project via symlink: ${relative}`);
+  }
+  return resolved;
+};
 
 verifyGateIntegrity("media_library_census.mjs");
 if (!runId) throw new Error("owned-library inventory must run through stage_runner");
@@ -44,7 +57,17 @@ const walk = directory => {
   if (!fs.existsSync(directory)) return;
   for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
     const target = path.join(directory, entry.name);
-    if (entry.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }
+    // Symlinked media (this pipeline uses junctions/symlinks for shared assets elsewhere, see
+    // render_chapter.mjs) is neither isDirectory() nor isFile() on the dirent itself -- without
+    // following it, a symlinked file or directory is silently dropped from the inventory instead
+    // of failing loudly or being counted, which is exactly the kind of silent incompleteness this
+    // tool's own fail-closed callers (missing plan/config throws) are meant to avoid elsewhere.
+    if (entry.isSymbolicLink()) {
+      let stat;
+      try { stat = fs.statSync(target); } catch { continue; } // broken symlink target -- skip, not a hard error
+      if (stat.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }
+      else if (stat.isFile() && mediaKind(target)) files.push(target);
+    } else if (entry.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }
     else if (entry.isFile() && mediaKind(target)) files.push(target);
   }
 };
@@ -52,7 +75,9 @@ const searchedRoots = [];
 for (const relative of config.roots) { const root = inside(relative); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root)}); walk(root); }
 
 const inventory = [];
-const creditedAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets || [] : [];
+const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets : undefined;
+if (creditedManifestAssets !== undefined && !Array.isArray(creditedManifestAssets)) throw new Error("credited excerpts manifest.assets must be an array");
+const creditedAssets = creditedManifestAssets || [];
 for (const file of files.sort()) {
   const kind = mediaKind(file);
   const row = {file: path.relative(ROOT, file), fileSha256: sha(file), bytes: fs.statSync(file).size, kind};

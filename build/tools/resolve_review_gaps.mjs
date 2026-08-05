@@ -27,7 +27,7 @@ verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
-const arg = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : def; };
+const arg = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def; };
 // SMALL-GAP THRESHOLD: deliberately conservative -- a handful of stragglers is normal attrition at this
 // pipeline's real candidate-pool sizes; a large gap count is a systemic sourcing problem that deserves a
 // real broadened search (shortlist_gaps.json's existing route), not a silent mass-fallback-to-generated.
@@ -92,7 +92,7 @@ const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
-  if (!record || record.outcome !== "selected") { stillUnresolved.push(gap); continue; }
+  if (!record || record.outcome !== "selected" || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
   const subject = subjectFromRecord(record);
   const shortlistIds = Array.isArray(shortlistDoc.items?.[name]) && shortlistDoc.items[name].length
     ? shortlistDoc.items[name]
