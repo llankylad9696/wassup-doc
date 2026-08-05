@@ -101,9 +101,13 @@ function listToolFiles() {
 // two independent reviewers honest requires them to receive an IDENTICAL brief, not a similar one.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
 import { outstandingSummary } from "../audit/outstanding_findings.mjs";
+import { buildIndex, contextFor, CONTEXT_VERSION } from "../audit/repo_context.mjs";
 
-// Any revision to the brief invalidates every cached review -- see reviewOneFile().
-const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
+// Brief AND per-file context pack both feed the cache key -- both are part of what was reviewed.
+const BRIEF_HASH = sha256(`${REPO_CONVENTIONS}\ncontext-v${CONTEXT_VERSION}`).slice(0, 12);
+
+// Built once per process; see repo_context.mjs for the measured cost of reviewing in isolation.
+const REPO_INDEX = buildIndex(ROOT);
 
 async function callOpenCode(env, model, systemText, userText) {
   const key = credential(env, "OPENCODE_API_KEY");
@@ -154,6 +158,11 @@ async function reviewFile(env, model, absPath) {
   const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
 
 ${REPO_CONVENTIONS}
+
+WHAT THIS FILE IS CONNECTED TO (authoritative -- read this before deciding anything is missing,
+duplicated, unreachable, or bypassable; you are seeing one file out of ~130 and the guarantee you
+are about to say is absent is often enforced by one of the modules named here):
+${contextFor(REPO_INDEX, rel)}
 
 Review this file. Reply with ONLY a JSON object, no prose outside it:
 {"findings": [{"severity": "high"|"medium"|"low", "category": "<short label>", "line": <number or null>, "summary": "<the specific defect, one or two sentences>", "why": "<concrete failure scenario: what input/state triggers it and what goes wrong>"}]}

@@ -89,9 +89,15 @@ function listToolFiles() {
 // bug class the brief asks reviewers to flag.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
 import { outstandingSummary } from "../audit/outstanding_findings.mjs";
+import { buildIndex, contextFor, CONTEXT_VERSION } from "../audit/repo_context.mjs";
 
-// Any revision to the brief invalidates every cached review -- see reviewOneFile().
-const BRIEF_HASH = sha256(REPO_CONVENTIONS).slice(0, 12);
+// Any revision to the brief OR to the per-file context pack invalidates every cached review -- see
+// reviewOneFile(). Both are part of what the reviewer actually saw, so both belong in the key.
+const BRIEF_HASH = sha256(`${REPO_CONVENTIONS}\ncontext-v${CONTEXT_VERSION}`).slice(0, 12);
+
+// Built once per process; the per-file lookup is a map read. See repo_context.mjs for why a
+// reviewer shown one file in isolation produces ~50% false positives.
+const REPO_INDEX = buildIndex(ROOT);
 
 async function callDeepseek(env, systemText, userText) {
   const key = credential(env, "DEEPSEEK_API_KEY");
@@ -152,6 +158,11 @@ async function reviewFile(env, absPath) {
   const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
 
 ${REPO_CONVENTIONS}
+
+WHAT THIS FILE IS CONNECTED TO (authoritative -- read this before deciding anything is missing,
+duplicated, unreachable, or bypassable; you are seeing one file out of ~130 and the guarantee you
+are about to say is absent is often enforced by one of the modules named here):
+${contextFor(REPO_INDEX, rel)}
 
 Review this file. Reply with ONLY a JSON object, no prose outside it:
 {"findings": [{"severity": "high"|"medium"|"low", "category": "<short label>", "line": <number or null>, "summary": "<the specific defect, one or two sentences>", "why": "<concrete failure scenario: what input/state triggers it and what goes wrong>"}]}
