@@ -109,15 +109,20 @@ async function callDeepseek(env, systemText, userText) {
     model: MODEL,
     messages: [{ role: "system", content: systemText }, { role: "user", content: userText }],
     thinking: { type: "enabled" },
+    // EXPLICIT LOW EFFORT (2026-08-05, second real-run fix): the request never set
+    // reasoning_effort at all, so it was riding whatever DeepSeek's server-side default is --
+    // still truncating on this repo's larger files (verify_*/validate_*-scale) even at 16000
+    // tokens and even on v4-flash. DeepSeek's thinking-mode docs (api-docs.deepseek.com/guides/
+    // thinking_mode, fetched 2026-08-05) confirm v4-flash, unlike v4-pro, genuinely honors
+    // reasoning_effort:"low" (v4-pro silently maps low->high) -- setting it explicitly, rather
+    // than trusting an unstated default, is what actually gets the cheap mode this switch to
+    // flash was meant to buy.
+    reasoning_effort: "low",
     // BUDGET FIX (confirmed live across two real runs): max_tokens caps reasoning_tokens +
-    // completion tokens TOGETHER, and DeepSeek's own docs (api-docs.deepseek.com/guides/
-    // thinking_mode, fetched 2026-08-05) confirm deepseek-v4-pro maps even reasoning_effort:"low"
-    // to its internal "high" tier -- there is no way to meaningfully shrink reasoning consumption
-    // on this model, only to budget around it. 8000 was still too tight for this repo's larger
-    // audit_*/gen.mjs-scale files (finish_reason:"length", content:"" -- the failure this script
-    // already treats as non-cached/retry-next-pass, but no reason to wait multiple passes for a
-    // budget that's simply too small). 16000 gives real headroom for a full reasoning pass over a
-    // near-MAX_FILE_CHARS file AND the JSON answer.
+    // completion tokens TOGETHER. 8000 was too tight for this repo's larger audit_*/gen.mjs-scale
+    // files (finish_reason:"length", content:"" -- the failure this script already treats as
+    // non-cached/retry-next-pass, but no reason to wait multiple passes for a budget that's
+    // simply too small). 16000 plus the explicit low-effort setting above gives real headroom.
     max_tokens: 16000,
     response_format: { type: "json_object" },
   };
