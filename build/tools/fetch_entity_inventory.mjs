@@ -153,6 +153,11 @@ async function run() {
   // Grocery-Verdict-specific TOPICS array in shared tool code until 2026-08-05.
   const manifest = loadEntities({ root: ROOT, episode: EPISODE });
   for (const entity of manifest) {
+    // entities is keyed by section (= the beat id), so a duplicate id in beats.json would silently
+    // overwrite the earlier beat's whole inventory and fetch_history_media.mjs would warm-start the
+    // wrong beat from it. Two beats claiming one id is a data error, not something to resolve here.
+    if (Object.prototype.hasOwnProperty.call(entities, entity.section))
+      throw new Error(`fetch_entity_inventory: duplicate section/beat id ${JSON.stringify(entity.section)} in the entity manifest -- beat ids must be unique; fix scripts/${EPISODE}/beats.json`);
     entities[entity.section] = await buildEntity(entity);
     const c = entities[entity.section].candidateCounts;
     console.log(`  ${entity.section}: image=${c.image} video=${c.video} (ladder: ${entities[entity.section].queryLadder.map((r) => r.role).join(" -> ")})`);

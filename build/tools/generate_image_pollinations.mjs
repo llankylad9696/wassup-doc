@@ -15,7 +15,7 @@
 // existing lib/http.mjs download() helper, which already retries transient failures.
 //
 // UNIFIED GATEWAY / GPT IMAGE 2 (2026-07-31, user-directed: the legacy route's default "flux"
-// model produced malformed hands/faces and garbled fabricated packaging text on 4/4 sampled EP001
+// model produced malformed hands/faces and garbled fabricated packaging text on 4/4 sampled
 // outputs -- real independent-review failures, not a fluke). The unified gen.pollinations.ai
 // gateway (POLLINATIONS_UNIFIED_API_KEY, a distinct key from the legacy POLLINATIONS_API_KEY)
 // exposes the actual "gpt-image-2" model this project's generated_image_profile.json already names
@@ -35,7 +35,7 @@ requireProductionReady(ROOT, "full");
 const args = process.argv.slice(2);
 const value = name => { const i = args.indexOf(name); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : ""; };
 const packetFile = path.resolve(ROOT, value("--packet"));
-if (!value("--packet") || !fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:pollinations -- --packet build/image_prompts/EP001_b001.json");
+if (!value("--packet") || !fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:pollinations -- --packet build/image_prompts/<EPxxx>_b001.json");
 const packet = readJson(packetFile);
 if (packet.generationRoute !== "pollinations-api") throw new Error("Prompt packet is not approved for the Pollinations route");
 
@@ -57,6 +57,13 @@ url.searchParams.set("nologo", "true");
 url.searchParams.set("private", "true");
 url.searchParams.set("safe", "true");
 
+// The output path IS the packet's identity downstream (image:register / media:generated-register
+// bind the file to the packet by this name). safeName() turns a missing field into the literal
+// "asset", so a packet without episode/beatId would silently write asset_asset.jpg and every other
+// such packet would overwrite it -- fail here instead of producing a colliding filename.
+if (!String(packet.episode || "").trim() || !String(packet.beatId || "").trim()) {
+  throw new Error(`Prompt packet ${path.relative(ROOT, packetFile)} is missing episode/beatId; both are required to name the generated image uniquely`);
+}
 const outDir = path.join(ROOT, "build", "task_cache", "generated_images");
 fs.mkdirSync(outDir, {recursive: true});
 const out = path.join(outDir, `${safeName(packet.episode)}_${safeName(packet.beatId)}.jpg`);

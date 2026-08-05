@@ -68,11 +68,20 @@ if (doc.styleProfile) {
 // ceiling when build/audit_rules.json overrides it. (Episode-level audit_rules.json is skipped
 // here -- this advisor runs pre-chapter-slice, before an episode chapters dir necessarily exists.)
 let THCEILING = 0.40;
+let HOOK_WINDOW_SEC = 30; // PRODUCTION_MASTER §4 HOOK RULES default — strictest zone of the video
 const channelAuditRules = path.join(ROOT, "build", "audit_rules.json");
 if (fs.existsSync(channelAuditRules)) {
-  try { const o = JSON.parse(fs.readFileSync(channelAuditRules, "utf8")); if (typeof o.thCeiling === "number") THCEILING = o.thCeiling; } catch {}
+  try {
+    const o = JSON.parse(fs.readFileSync(channelAuditRules, "utf8"));
+    if (typeof o.thCeiling === "number") THCEILING = o.thCeiling;
+    if (typeof o.hookWindowSec === "number" && o.hookWindowSec > 0) HOOK_WINDOW_SEC = o.hookWindowSec;
+  } catch {}
 }
-const HOOK_WINDOW_SEC = 30; // PRODUCTION_MASTER §4 HOOK RULES — strictest zone of the video
+// A channel whose hook rule isn't 30s (a 15s short, a 60s long-form open) can say so in its style
+// profile's pacing block or build/audit_rules.json instead of needing this file edited; the
+// profile wins because it is the more specific of the two. Advisory output only — no gate reads
+// this value, so an absent/invalid override just leaves the documented §4 default in place.
+if (typeof prof?.pacing?.hookWindowSec === "number" && prof.pacing.hookWindowSec > 0) HOOK_WINDOW_SEC = prof.pacing.hookWindowSec;
 
 // CARD CATALOG (PRODUCTION_MASTER §10) — used to flag over-leaned-on types and suggest variety.
 const CATALOG = [

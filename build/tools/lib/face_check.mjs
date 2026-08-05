@@ -1,9 +1,29 @@
+import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DETECT_SCRIPT = path.join(__dirname, "detect_faces.py");
+const POLICY_FILE = path.resolve(__dirname, "..", "..", "config", "youtube_transformative_policy.json");
+
+// The accept/reject line lives in ONE place: youtube_transformative_policy.json's
+// faceCheck.maxFaceAreaFraction. A literal default here was a second copy of that number -- the
+// "two copies of a check drifting apart" failure build/tools/CLAUDE.md warns about: editing the
+// policy would have silently left every caller that omits the argument judging against the old
+// threshold. Read lazily (callers that always pass an explicit fraction never need the file) and
+// fail closed -- an unreadable or non-numeric policy value must throw, never fall back to a guess.
+let cachedPolicyFraction = null;
+function policyMaxFaceAreaFraction() {
+  if (cachedPolicyFraction !== null) return cachedPolicyFraction;
+  let policy;
+  try { policy = JSON.parse(fs.readFileSync(POLICY_FILE, "utf8")); }
+  catch (err) { throw new Error(`face_check: could not read faceCheck.maxFaceAreaFraction from ${POLICY_FILE}: ${err.message}`); }
+  const fraction = policy?.faceCheck?.maxFaceAreaFraction;
+  if (!Number.isFinite(fraction) || fraction <= 0 || fraction > 1) throw new Error(`face_check: faceCheck.maxFaceAreaFraction in ${POLICY_FILE} must be a fraction in (0,1]; got ${JSON.stringify(fraction)}`);
+  cachedPolicyFraction = fraction;
+  return fraction;
+}
 
 function runPython(args) {
   const bare = spawnSync("python", args, { shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 32e6 });
@@ -50,9 +70,9 @@ export function anyHasFace(imagePaths) {
  * The youtube-transformative rule is NOT "reject any face" -- it's "reject a presenter/
  * reviewer framed close to camera" (see build/config/youtube_transformative_policy.json
  * faceCheck.note). A face is only disqualifying if its bounding-box area exceeds the
- * given fraction of the total frame area (default matches the policy's 0.10).
+ * given fraction of the total frame area (default is read from that policy, not copied here).
  */
-export function anyPresenterStyleFace(imagePaths, maxFaceAreaFraction = 0.10) {
+export function anyPresenterStyleFace(imagePaths, maxFaceAreaFraction = policyMaxFaceAreaFraction()) {
   const results = checkFaces(imagePaths);
   for (const row of results.values()) {
     if (row.error) throw new Error(`face_check: could not evaluate ${row.file || "an image"}: ${row.error}`);

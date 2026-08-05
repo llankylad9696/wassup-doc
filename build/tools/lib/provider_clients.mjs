@@ -15,6 +15,16 @@ const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // fixes. Reusing v2 would preserve bad relevance scores and ALTO pseudo-image URLs indefinitely.
 const PROVIDER_CACHE_VERSION = 3;
 
+// youtube_transformative_policy.json's own note already claims this adapter "reads this same 180s
+// default" -- it used to hardcode a second copy instead, so tightening the policy would have left
+// the adapter searching at the old ceiling. Read the policy, and fail rather than guess a default.
+function youtubeMaxSourceDurationSec() {
+  const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "youtube_transformative_policy.json"), "utf8"));
+  const value = Number(policy?.maximumSourceDurationSec);
+  if (!Number.isFinite(value) || value <= 0) throw new Error("youtube_transformative_policy.json maximumSourceDurationSec is missing or invalid -- the YouTube source-duration ceiling cannot be resolved");
+  return value;
+}
+
 function urlsIn(value, output = []) {
   if (typeof value === "string" && /^https?:\/\//i.test(value)) output.push(value);
   else if (Array.isArray(value)) for (const item of value) urlsIn(item, output);
@@ -53,6 +63,12 @@ function providerCacheFile(providerId, query, options = {}) {
     limit: Number(options.limit || 0),
     mediaType: options.mediaType || "",
     orientation: options.item?.orientation || "landscape",
+    // Every per-item field an adapter actually branches on has to be in the key, or two items that
+    // share a query silently share each other's results: youtube() filters by
+    // youtubeMaxDurationSec (a 180s item would serve its truncated result to a 300s item), and
+    // brandfetch() resolves item.domain, not the query text.
+    youtubeMaxDurationSec: Number(options.item?.youtubeMaxDurationSec || 0),
+    domain: String(options.item?.domain || ""),
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(process.cwd(), "build", "task_cache", "provider_search", `${providerId}-${hash}.json`);
@@ -586,7 +602,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
   // segments) -- per-item youtubeMaxDurationSec can still widen this for a beat that genuinely needs
   // a longer source (e.g. splicing multiple segments out of one longer ad/review), it is not a
   // universal hard 180s wall, just the honest default.
-  const maxDurationSec = Number(item?.youtubeMaxDurationSec || 180);
+  const maxDurationSec = Number(item?.youtubeMaxDurationSec || youtubeMaxSourceDurationSec());
   const searchCount = Math.max(limit * 3, 15); // over-fetch, most will be filtered by duration/face
   const flat = ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"]);
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --

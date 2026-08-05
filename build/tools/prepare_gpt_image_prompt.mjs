@@ -27,17 +27,17 @@ for(const [index,evidence] of brief.priorMissEvidence.entries()) {
   if(!evidence.evidenceFile||!fs.existsSync(path.resolve(ROOT,evidence.evidenceFile))) throw new Error(`priorMissEvidence[${index}] evidenceFile does not exist`);
 }
 if(new Set(brief.priorMissEvidence.map(item=>item.provider)).size<2) throw new Error("Generated reconstruction requires evidence from at least two distinct attempted routes");
-const realism=[
-  "photoreal documentary reconstruction, candid observational photography, natural asymmetry and unposed body language",
-  "physically coherent faces, hands, object geometry, shadows, reflections, scale, wear, and material texture",
-  "plausible period camera lens and exposure, restrained depth of field, natural practical lighting, restrained color response",
-  "lived-in detail and historically plausible imperfection; no glamour retouching"
-];
-const negatives=[
-  "no glossy concept art, illustration, fantasy cinema grading, excessive haze, teal-orange look, plastic skin, perfect symmetry",
-  "no floating objects, duplicated people, malformed hands, garbled writing, fake insignia, generic prop clutter, or anachronisms",
-  "do not imitate a specific copyrighted photograph and do not render captions, labels, watermarks, or disclosure text"
-];
+// The house style and its prompt requirements live in generated_image_profile.json, not here: this
+// tool used to hardcode a "photoreal documentary reconstruction ... no illustration" block that had
+// already drifted from the profile it stamps into every packet (the profile's own style permits a
+// designed explanatory illustration and mandates real branded packaging), and it made the tool
+// unusable for any channel whose profile declares a different look. Fail closed if the profile is
+// missing the fields -- an unstyled prompt is not a safe default.
+const style=String(profile.style||"").trim();
+const promptRequirements=Array.isArray(profile.promptRequirements)?profile.promptRequirements.filter(Boolean):[];
+if(!style||!promptRequirements.length) throw new Error("generated_image_profile.json must declare style and a non-empty promptRequirements[]");
+const target=profile.target||{};
+if(!target.aspectRatio||!(Number(target.width)>0)||!(Number(target.height)>0)) throw new Error("generated_image_profile.json target must declare aspectRatio, width, and height");
 const prompt=[
   `${brief.scene}.`,
   `Historical setting: ${brief.dateOrEra}, ${brief.location}.`,
@@ -45,9 +45,10 @@ const prompt=[
   brief.requiredElements?.length?`Required visible elements: ${brief.requiredElements.join("; ")}.`:"",
   brief.camera?`Camera direction: ${brief.camera}.`:"",
   brief.weatherOrLighting?`Weather and lighting: ${brief.weatherOrLighting}.`:"",
-  realism.join(". "),
-  negatives.concat(brief.prohibitedElements||[]).join(". "),
-  "Compose full-frame 16:9 at high quality for a 1920x1080 production master."
+  `House style: ${style}.`,
+  promptRequirements.join(" "),
+  (brief.prohibitedElements||[]).join(". "),
+  `Compose full-frame ${target.aspectRatio} at ${profile.quality||"high"} quality for a ${target.width}x${target.height} production master.`
 ].filter(Boolean).join(" ");
 const packet={schemaVersion:1,modelFamily:profile.modelFamily,generationRoute:route,routeProvider:profile.routes[route].provider,quality:profile.quality,target:profile.target,episode:brief.episode,beatId:brief.beatId,intendedUse:brief.intendedUse,sourceType:"ai-reconstruction",historicalConstraints:brief.factualConstraints,sourceNotes:brief.sourceNotes,priorMissEvidence:brief.priorMissEvidence,prompt,disclosure:profile.disclosure,preparedAt:timestamp(),preparedBy:agent,status:"ready-for-generation"};
 const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${safeName(brief.beatId)}.json`);

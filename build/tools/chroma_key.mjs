@@ -38,6 +38,13 @@ const DESPILL_THRESH = 30;
 // white product box like baking-soda) and this MUST NOT be reported as success (Ep021 lesson:
 // a failed key silently produced a fully-opaque "cutout" that shipped in the final render).
 const MIN_KEYED_FRACTION = 0.03; // ≥3% of pixels must key out, or flag for manual re-shoot/re-prompt
+// DeepSeek sweep fix (2026-08-05): the floor alone only catches an under-keyed image. The opposite
+// failure is just as real and just as silent — a product whose own packaging IS the key color (a
+// green-labelled box on #00FF00, a magenta pouch on #FF00FF) keys out almost entirely, leaving a
+// near-empty transparent PNG that the old check happily reported as "97% background removed". A
+// subject occupying under 3% of the frame is unusable at 1080p regardless, so anything above this
+// ceiling is a keyed-away subject, not a successful key: fail it here rather than ship a blank cutout.
+const MAX_KEYED_FRACTION = 0.97;
 let anyKeyFail = false;
 
 for (const file of files) {
@@ -134,6 +141,9 @@ for (const file of files) {
   if (keyedFraction < MIN_KEYED_FRACTION) {
     anyKeyFail = true;
     console.error(`FAIL   ${path.basename(out)} — only ${(keyedFraction*100).toFixed(1)}% keyed out (<${MIN_KEYED_FRACTION*100}% floor); background likely wasn't green/magenta or thresholds missed it — re-check the source or re-prompt with a solid #00FF00/#FF00FF background`);
+  } else if (keyedFraction > MAX_KEYED_FRACTION) {
+    anyKeyFail = true;
+    console.error(`FAIL   ${path.basename(out)} — ${(keyedFraction*100).toFixed(1)}% keyed out (>${MAX_KEYED_FRACTION*100}% ceiling); the subject itself matched the ${keyColor} key and was removed — re-prompt with the OTHER key colour (green ↔ magenta) so the product's own packaging can't be keyed away`);
   } else {
     console.log(`KEYED  ${path.basename(out)}  (${(keyedFraction*100).toFixed(1)}% background removed)`);
   }

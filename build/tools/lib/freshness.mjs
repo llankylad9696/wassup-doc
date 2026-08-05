@@ -21,7 +21,10 @@ export function checkStampFreshness(file, { dateField = "reviewedAt", warnDays =
   catch { return { status: "fail" }; }
   if (!doc || typeof doc !== "object") return { status: "fail" };
   const raw = doc[dateField];
-  if (!raw) return { status: "missing" };
+  // A stamp file that exists but carries no date is unevaluatable, not un-stamped: callers treat
+  // "missing" as a benign first-run state, so returning it here would let a half-written stamp
+  // pass the freshness gate forever. Only an absent FILE is "missing".
+  if (!raw) return { status: "fail" };
   const ageDays = (Date.now() - new Date(raw).getTime()) / 86400000;
   if (!Number.isFinite(ageDays)) return { status: "fail" };
   if (ageDays > failDays) return { status: "fail", ageDays };

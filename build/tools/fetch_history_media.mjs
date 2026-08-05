@@ -92,18 +92,31 @@ async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attemp
 // just the eventual chosen window, which isn't decided until the reviewer writes
 // selections.json) and reject if any sampled frame's largest detected face exceeds
 // youtube_transformative_policy.json's faceCheck.maxFaceAreaFraction (0.10).
+// The threshold is the policy file's, read at call time -- a second hardcoded 0.10 here would keep
+// enforcing the old number the moment the policy is tightened, so the policy file (which reviewers
+// and docs cite) would quietly stop describing what this gate actually does.
+function maxFaceAreaFraction() {
+  const policy = readJson(path.join(ROOT, "build", "config", "youtube_transformative_policy.json"));
+  const value = Number(policy?.faceCheck?.maxFaceAreaFraction);
+  if (!Number.isFinite(value) || value <= 0 || value > 1) throw new Error("youtube_transformative_policy.json faceCheck.maxFaceAreaFraction is missing or invalid -- the presenter-face gate cannot evaluate without it");
+  return value;
+}
+
 function rejectIfClipHasFace(mediaFile) {
-  const MAX_FACE_AREA_FRACTION = 0.10;
+  const threshold = maxFaceAreaFraction();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-facecheck-"));
   try {
     const pattern = path.join(tmpDir, "frame_%02d.jpg");
-    const result = spawnSync("ffmpeg", ["-y","-i",mediaFile,"-vf","fps=1/2","-frames:v","6",pattern], {encoding:"utf8"});
-    if (result.status !== 0) throw new Error(`ffmpeg clip-window frame sampling failed: ${result.stderr.slice(-800)}`);
+    const result = spawnSync("ffmpeg", ["-y","-i",mediaFile,"-vf","fps=1/2","-frames:v","6",pattern], {encoding:"utf8", timeout:300000});
+    if (result.status !== 0) throw new Error(`ffmpeg clip-window frame sampling failed: ${(result.stderr || result.error?.message || "").slice(-800)}`);
     const frames = fs.readdirSync(tmpDir).filter(name => name.endsWith(".jpg")).map(name => path.join(tmpDir, name));
-    if (!frames.length) return {checked:0, hasFace:false};
+    // Zero sampled frames means the gate inspected nothing (clip shorter than the fps=1/2 sample
+    // interval, or an undecodable stream). Returning hasFace:false there would pass a presenter
+    // talking-head clip unexamined -- the check must fail instead.
+    if (!frames.length) throw new Error(`clip-window face check sampled 0 frames from ${mediaFile} -- the presenter-face gate cannot pass a clip it never inspected`);
     const results = checkFaces(frames);
     const maxFraction = Math.max(0, ...[...results.values()].map(row => row.maxFaceAreaFraction || 0));
-    return {checked:frames.length, hasFace:maxFraction > MAX_FACE_AREA_FRACTION, maxFaceAreaFraction:maxFraction};
+    return {checked:frames.length, hasFace:maxFraction > threshold, maxFaceAreaFraction:maxFraction, threshold};
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }
@@ -457,22 +470,29 @@ async function buildCandidates() {
   log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection. KEEP THIS LIST MINIMAL (2026-07-17): --strips materializes (downloads + processes) every id listed here, including large videos -- list ONLY the candidate(s) you are seriously choosing between, never the full rejected/audit-trail set. Rejected candidates cited in misses.json/selections.json rejected[] are validated by their id existing in candidates.json, NOT by having a materialized strip -- do not pad shortlist.json with them, it multiplies --strips runtime for no benefit.');
 }
 
+// Every ffmpeg/ffprobe call here carries a timeout for the same reason extractVideoSegments and
+// yt-dlp do: a corrupt download can wedge the process forever, and with STRIPS_CONCURRENCY workers
+// all blocked the whole --strips run stalls with no error and no checkpoint movement. A timeout
+// leaves status !== 0, so the existing checks below turn it into a real failure.
+const PROBE_TIMEOUT_MS = 60000;
+const FFMPEG_TIMEOUT_MS = 300000;
+
 function probeDuration(file) {
-  const result = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",file], {encoding:"utf8"});
-  if (result.status !== 0) throw new Error(`ffprobe failed for ${file}: ${result.stderr}`);
+  const result = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",file], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
+  if (result.status !== 0) throw new Error(`ffprobe failed for ${file}: ${result.stderr || result.error?.message || ""}`);
   return Math.max(1, Number(result.stdout.trim()) || 1);
 }
 
 function makeStrip(file, dest) {
   const duration = probeDuration(file);
   const fps = Math.min(1, 6 / duration);
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,dest], {encoding:"utf8"});
-  if (result.status !== 0) throw new Error(`ffmpeg strip failed for ${file}: ${result.stderr.slice(-800)}`);
+  const result = spawnSync("ffmpeg", ["-y","-i",file,"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  if (result.status !== 0) throw new Error(`ffmpeg strip failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
 function makeWaveform(file, dest) {
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",dest], {encoding:"utf8"});
-  if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${result.stderr.slice(-800)}`);
+  const result = spawnSync("ffmpeg", ["-y","-i",file,"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
 function extractVideoSegments(source, segments, dest) {
@@ -590,8 +610,8 @@ async function materializeStrips() {
           }
           if (selected.provider === "youtube") {
             const faceCheck = rejectIfClipHasFace(mediaFile);
-            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${faceCheck.maxFaceAreaFraction.toFixed(3)} exceeds 0.10) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
-            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold 0.10)`;
+            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${faceCheck.maxFaceAreaFraction.toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
+            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold ${faceCheck.threshold})`;
           }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
           makeStrip(mediaFile, stripFile);
@@ -737,8 +757,8 @@ async function applySelections() {
         const minimum=Number(job.item.minWidth||((job.item.mediaType==="brand-logo"||job.item.tier==="logo-api"||["logo-dev","brandfetch"].includes(job.selected.provider))?512:1200));if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
         const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
       } else if (["video","audio"].includes(transfer.detectedKind)) {
-        const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8"});
-        if (probe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected downloaded ${job.selected.mediaType}: ${probe.stderr.slice(-400)}`);
+        const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
+        if (probe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected downloaded ${job.selected.mediaType}: ${(probe.stderr || probe.error?.message || "").slice(-400)}`);
         const info = JSON.parse(probe.stdout || "{}");
         const duration = Number(info.format?.duration || 0);
         if (!(duration > 0)) throw new Error(`${job.item.name}: downloaded ${job.selected.mediaType} has no positive duration`);
@@ -749,7 +769,8 @@ async function applySelections() {
           extractVideoSegments(staged, job.selection.segments, segmented);
           fs.rmSync(staged, {force:true});
           fs.renameSync(segmented, staged);
-          const segmentedProbe = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",staged], {encoding:"utf8"});
+          const segmentedProbe = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",staged], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
+          if (segmentedProbe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected the segmented video: ${(segmentedProbe.stderr || segmentedProbe.error?.message || "").slice(-400)}`);
           actualMedia.segmented = true;
           actualMedia.sourceSegments = job.selection.segments;
           actualMedia.duration = Number(segmentedProbe.stdout.trim()) || actualMedia.duration;

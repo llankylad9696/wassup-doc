@@ -31,6 +31,12 @@ function stageMetrics() {
     if (!byStage.has(run.stage)) byStage.set(run.stage, []);
     byStage.get(run.stage).push(run);
   }
+  // lastStatus/lastAgent below read the LAST element, so attempt order has to be chronological.
+  // Insertion order isn't: runs are concatenated history-then-active, so a still-running attempt
+  // that started before the newest history entry landed after it and was reported as "last".
+  // Sort by startedAt (stable, so untimestamped rows keep their relative insertion order).
+  const startedAt = run => { const t = Date.parse(run?.startedAt ?? ""); return Number.isFinite(t) ? t : -Infinity; };
+  for (const attempts of byStage.values()) attempts.sort((a, b) => startedAt(a) - startedAt(b));
   const stages = [];
   for (const [stage, attempts] of byStage) {
     const completed = attempts.filter(a => a.status === "completed");

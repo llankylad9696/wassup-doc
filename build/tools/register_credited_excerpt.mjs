@@ -60,5 +60,8 @@ const entry={
 };
 const existing=fs.existsSync(MANIFEST)?JSON.parse(fs.readFileSync(MANIFEST,"utf8")):{schemaVersion:1,assets:[]};
 const manifest={schemaVersion:1,policy:path.relative(ROOT,POLICY_FILE).replaceAll("\\","/"),policySha256:sha(POLICY_FILE),assets:[...(existing.assets||[]).filter(row=>!(row.episode===episode&&row.id===id)),entry]};
-fs.mkdirSync(path.dirname(MANIFEST),{recursive:true});const manifestTemp=`${MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(manifestTemp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});fs.renameSync(manifestTemp,MANIFEST);
+fs.mkdirSync(path.dirname(MANIFEST),{recursive:true});// Random suffix as well as the pid (mirrors lib/llm_client.mjs's ledger writes): 'wx' makes a
+// leftover manifest.<pid>.tmp from an earlier crashed run hard-fail the registration once the OS
+// recycles that pid, and two concurrent runs would collide on the same name outright.
+const manifestTemp=`${MANIFEST}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(manifestTemp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});fs.renameSync(manifestTemp,MANIFEST);
 console.log(`CREDITED EXCERPT REGISTERED: ${episode}/${id}, ${actualDuration.toFixed(3)}s, ${retainSourceAudio?"source audio retained":"muted"} -> ${path.relative(ROOT,output)}`);

@@ -14,6 +14,48 @@ import crypto from "node:crypto";
 
 export const hashJson = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+// The per-item half of the payload, factored out so computeItemHash below can build ONE item
+// without materializing every other item's payload (a caller looping over n items to find which
+// changed was doing O(n^2) work). immutableBatchPayload still maps this over every item, so both
+// hashes keep coming from a single definition of the per-item shape.
+function immutableItemPayload(record) {
+  return {
+    beatId: record.beatId,
+    allocationId: record.allocationId,
+    rung: record.rung,
+    tier: record.tier,
+    lane: record.lane,
+    productionClass: record.productionClass,
+    sourcingProfile: record.sourcingProfile,
+    evidenceIntent: record.evidenceIntent,
+    timelineStartSec: record.timelineStartSec,
+    timelineEndSec: record.timelineEndSec,
+    fallbackLadder: record.fallbackLadder,
+    excludedTierRationales: record.excludedTierRationales,
+    outcome: record.outcome,
+    fallbackTerminal: record.fallbackTerminal,
+    intendedUse: record.intendedUse,
+    narrativeContext: record.narrativeContext,
+    visualIntent: record.visualIntent,
+    mustShow: record.mustShow,
+    mustAvoid: record.mustAvoid,
+    mediaType: record.mediaType,
+    searchPasses: record.searchPasses,
+    queries: record.queries,
+    expectedProviders: record.expectedProviders,
+    providersAttempted: record.providersAttempted,
+    unavailableProviders: record.unavailableProviders,
+    candidates: (record.candidates || []).map((candidate) => ({
+      id: candidate.id, provider: candidate.provider, providerId: candidate.providerId, query: candidate.query, queryPass: candidate.queryPass, queryRole: candidate.queryRole,
+      title: candidate.title, mediaType: candidate.mediaType, previewUrl: candidate.previewUrl,
+      downloadUrl: candidate.downloadUrl, recordUrl: candidate.recordUrl, creator: candidate.creator,
+      date: candidate.date, width: candidate.width, height: candidate.height, duration: candidate.duration,
+      rawRights: candidate.rawRights, license: candidate.license, rightsStatus: candidate.rightsStatus,
+      downloadLocation: candidate.downloadLocation,
+    })),
+  };
+}
+
 export function immutableBatchPayload(sheet) {
   return {
     schemaVersion: sheet.schemaVersion,
@@ -22,41 +64,7 @@ export function immutableBatchPayload(sheet) {
     producerRunId: sheet.producerRunId,
     plan: sheet.plan,
     planSha256: sheet.planSha256,
-    items: Object.fromEntries(Object.entries(sheet.items || {}).map(([name, record]) => [name, {
-      beatId: record.beatId,
-      allocationId: record.allocationId,
-      rung: record.rung,
-      tier: record.tier,
-      lane: record.lane,
-      productionClass: record.productionClass,
-      sourcingProfile: record.sourcingProfile,
-      evidenceIntent: record.evidenceIntent,
-      timelineStartSec: record.timelineStartSec,
-      timelineEndSec: record.timelineEndSec,
-      fallbackLadder: record.fallbackLadder,
-      excludedTierRationales: record.excludedTierRationales,
-      outcome: record.outcome,
-      fallbackTerminal: record.fallbackTerminal,
-      intendedUse: record.intendedUse,
-      narrativeContext: record.narrativeContext,
-      visualIntent: record.visualIntent,
-      mustShow: record.mustShow,
-      mustAvoid: record.mustAvoid,
-      mediaType: record.mediaType,
-      searchPasses: record.searchPasses,
-      queries: record.queries,
-      expectedProviders: record.expectedProviders,
-      providersAttempted: record.providersAttempted,
-      unavailableProviders: record.unavailableProviders,
-      candidates: (record.candidates || []).map((candidate) => ({
-        id: candidate.id, provider: candidate.provider, providerId: candidate.providerId, query: candidate.query, queryPass: candidate.queryPass, queryRole: candidate.queryRole,
-        title: candidate.title, mediaType: candidate.mediaType, previewUrl: candidate.previewUrl,
-        downloadUrl: candidate.downloadUrl, recordUrl: candidate.recordUrl, creator: candidate.creator,
-        date: candidate.date, width: candidate.width, height: candidate.height, duration: candidate.duration,
-        rawRights: candidate.rawRights, license: candidate.license, rightsStatus: candidate.rightsStatus,
-        downloadLocation: candidate.downloadLocation,
-      })),
-    }])),
+    items: Object.fromEntries(Object.entries(sheet.items || {}).map(([name, record]) => [name, immutableItemPayload(record)])),
   };
 }
 
@@ -75,8 +83,7 @@ export const computeBatchHash = (sheet) => hashJson(immutableBatchPayload(sheet)
 // "two copies of a check drifting apart" doctrine: this reuses immutableBatchPayload's existing
 // per-item shape rather than inventing a second one.
 export function computeItemHash(name, sheet) {
-  const payload = immutableBatchPayload(sheet);
-  const record = payload.items[name];
-  if (!record) throw new Error(`computeItemHash: no item named "${name}" in this sheet`);
-  return hashJson(record);
+  const items = sheet.items || {};
+  if (!Object.prototype.hasOwnProperty.call(items, name) || !items[name]) throw new Error(`computeItemHash: no item named "${name}" in this sheet`);
+  return hashJson(immutableItemPayload(items[name]));
 }

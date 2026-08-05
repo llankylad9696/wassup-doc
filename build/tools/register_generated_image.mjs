@@ -24,7 +24,15 @@ if(Math.abs(width/height-16/9)>0.03) throw new Error(`Generated master is ${widt
 // effect) runs -- otherwise a packet missing e.g. "prompt" copies the image, then throws while
 // building the entry, leaving an orphaned, unregistered file in assets/generated/images with no
 // manifest record and no indication it needs cleanup.
-for(const field of ["episode","beatId","prompt"]) if(typeof packet[field]!=="string"||!packet[field]) throw new Error(`packet is missing required field "${field}"`);
+for(const field of ["episode","beatId","prompt","quality"]) if(typeof packet[field]!=="string"||!packet[field]) throw new Error(`packet is missing required field "${field}"`);
+// sourceNotes may be authored as prose or as a list of notes (prepare_gpt_image_prompt.mjs accepts
+// either); only emptiness is a defect.
+if(!packet.sourceNotes||(Array.isArray(packet.sourceNotes)?!packet.sourceNotes.length:typeof packet.sourceNotes!=="string")) throw new Error(`packet is missing required field "sourceNotes"`);
+// historicalConstraints/priorMissEvidence are the provenance the manifest entry carries forward
+// (and the generated-review stage reads); an unvalidated packet wrote them as undefined, which
+// JSON.stringify silently DROPS from the manifest entry -- an asset registered with no factual
+// constraints and no last-resort evidence, indistinguishable from one that never needed them.
+for(const field of ["historicalConstraints","priorMissEvidence"]) if(!Array.isArray(packet[field])||!packet[field].length) throw new Error(`packet field "${field}" must be a non-empty array`);
 const outDir=path.join(ROOT,"assets","generated","images");fs.mkdirSync(outDir,{recursive:true});
 const formatExt={jpeg:".jpg",png:".png",webp:".webp"};
 const ext=formatExt[metadata.format]||path.extname(input)||`.${metadata.format||"png"}`;

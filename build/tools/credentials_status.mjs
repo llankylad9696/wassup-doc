@@ -22,4 +22,4 @@ if (!wikiToken.ok && credential(env, "WIKIMEDIA_ACCESS_TOKEN")) {
   console.error(`\nWikimedia token check failed: ${wikiToken.errors.join("; ")}. Run npm run credentials:wikimedia to replace it.`);
   process.exitCode = 1;
 }
-console.log("\nCredential values live only in Wassup Doc\\.env. This status command never prints them.");
+console.log(`\nCredential values live only in ${path.join(ROOT, ".env")}. This status command never prints them.`);

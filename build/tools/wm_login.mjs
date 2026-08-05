@@ -68,4 +68,6 @@ setEnv({
 console.log("OK — WIKIMEDIA_ACCESS_TOKEN + WIKIMEDIA_REFRESH_TOKEN written to .env");
 console.log("Access token lives ~24h; refresh later with: node build/tools/wm_login.mjs --refresh");
 console.log("Now run: node build/tools/sync_suite.mjs   (propagates .env to all projects)");
-console.log("SECURITY: your password was previously shared in an AI chat — change it at wikimedia.org.");
+// Was a note about one operator's own past password exposure -- printed to every user of this
+// synced tool as if it were their incident. Keep the generic hygiene reminder, drop the claim.
+console.log("SECURITY: .env now holds live Wikimedia tokens — never commit it, and rotate the password at wikimedia.org if it has ever been pasted into a chat or shared tool.");

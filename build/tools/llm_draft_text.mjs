@@ -112,6 +112,10 @@ ${current}
 --- END CURRENT DRAFT ---
 
 Output only the consolidated markdown, no commentary.`;
+    // The call itself was missing (2026-08-05 sweep fix): the loop built `prompt`, then read
+    // `result.text` off the still-null initializer, so --type doc-consolidation threw a TypeError
+    // before it could consolidate anything.
+    result = await callDraft("doc-consolidation-draft", prompt, "");
     const candidate = result.text.trim();
     // Never accept an empty/near-empty pass as a "successful" consolidation -- that is data loss,
     // not a cut. Keep the prior (longer) draft and let the loop retry instead.

@@ -171,8 +171,16 @@ function validateBeats(doc, stage) {
   // silently; the fix is a real record of HOW it was decided, hard-gated, not left to agent
   // discretion mid-session. Low confidence without the user or a competitor EDIT_DNA behind it
   // is not allowed to reach a draft at all.
+  const NICHE_METHODS = new Set(["clear_from_script", "explicit_user_input", "competitor_edit_dna"]);
+  const NICHE_CONFIDENCES = new Set(["high", "medium", "low"]);
   const nc = doc.nicheConfirmation;
   if (!nc || !nc.method || !nc.confidence) die(`${stage}: no nicheConfirmation {method, confidence, details} — how was styleProfile "${doc.styleProfile}" decided? (clear_from_script | explicit_user_input | competitor_edit_dna)`);
+  // Both fields must be members of their documented sets, not just present: an off-vocabulary
+  // method ("guessed") passed the gate whenever confidence wasn't literally "low", and an
+  // off-vocabulary confidence ("Low", "0.4") skipped the low-confidence branch below entirely --
+  // i.e. the exact case this gate exists to stop was the one a typo could walk straight through.
+  if (!NICHE_METHODS.has(nc.method)) die(`${stage}: nicheConfirmation.method "${nc.method}" is not one of clear_from_script | explicit_user_input | competitor_edit_dna — the method IS the evidence class, an arbitrary label proves nothing about how styleProfile "${doc.styleProfile}" was decided`);
+  if (!NICHE_CONFIDENCES.has(nc.confidence)) die(`${stage}: nicheConfirmation.confidence "${nc.confidence}" is not one of high | medium | low — the low-confidence gate below matches exactly, so an off-vocabulary value would silently bypass it`);
   if (nc.confidence === "low" && nc.method !== "explicit_user_input" && nc.method !== "competitor_edit_dna")
     die(`${stage}: nicheConfirmation.confidence is "low" but method is "${nc.method}" — ask the user to pinpoint niche/audience, or ask for a competitor video to run through study_competitor.mjs, before drafting further. Guessing on a low-confidence niche is not allowed.`);
   // PRESENCE-IS-NOT-CORRECTNESS (2026-07-13): {method,confidence} existing proves nothing about
@@ -295,10 +303,12 @@ function validateBeats(doc, stage) {
       if (fs.existsSync(p)) for (const f of fs.readdirSync(p)) if (fs.statSync(path.join(p, f)).isFile()) libFiles.push(f);
     }
     const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(w => w.length > 3);
-    const FRESH_FETCH_SOURCES = new Set(["pexels", "pixabay", "stock", "openmedia", "archive", "nasa"]);
+    // "Fresh fetch" and "fetched tier" are the same list by definition (a beat is fetched because
+    // it is searched for, not owned/generated) -- this was a second local copy that would have
+    // drifted the moment a provider was added to only one of them.
     for (const b of beats) {
       const m = b.media || {};
-      if (!FRESH_FETCH_SOURCES.has(m.source)) continue;
+      if (!FETCHED_TIER_SOURCES.has(m.source)) continue;
       const queryWords = new Set(norm(m.query));
       if (!queryWords.size) continue;
       for (const f of libFiles) {

@@ -33,7 +33,11 @@ if (!inputs.length) { console.error("usage: cutout.mjs <file|dir>... [--outdir d
 const files = [];
 for (const inp of inputs) {
   const safeInput = inside(inp);
-  const st = fs.statSync(safeInput);
+  // A typo'd or stale path threw a raw ENOENT stack trace instead of the exit-2 usage error
+  // every other bad-input path here produces.
+  let st;
+  try { st = fs.statSync(safeInput); }
+  catch { console.error(`input not found: ${inp}`); process.exit(2); }
   if (st.isDirectory()) {
     for (const f of fs.readdirSync(safeInput))
       if (/\.(png|webp|jpg|jpeg)$/i.test(f) && !/\.(cutout|contact)\.png$/i.test(f))

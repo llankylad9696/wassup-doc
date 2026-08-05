@@ -47,7 +47,11 @@ export const DEFAULT_CHUNK_OVERLAP = 3;
  * storyboard revision: 9 chunks, 194/194 unique ids covered, no gaps).
  */
 export function chunkWithOverlap(list, chunkSize = DEFAULT_CHUNK_SIZE, overlap = DEFAULT_CHUNK_OVERLAP) {
-  if (!Array.isArray(list) || list.length <= chunkSize) return [list];
+  // Fail closed on a non-array: the old `!Array.isArray(list) || ...` early return handed back
+  // [list], so a caller that passed a string (or an object of items) got one "chunk" that is not a
+  // list of items at all, and the reviewer downstream silently judged garbage instead of erroring.
+  if (!Array.isArray(list)) throw new Error(`chunkWithOverlap: expected an array, got ${list === null ? "null" : typeof list}`);
+  if (list.length <= chunkSize) return [list];
   const step = Math.max(1, chunkSize - overlap);
   const chunks = [];
   for (let start = 0; start < list.length; start += step) {

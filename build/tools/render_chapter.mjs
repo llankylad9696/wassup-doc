@@ -63,7 +63,15 @@ if (all && !fs.existsSync(target)) { console.error(`usage error: ${target} not f
 // shell:true is required for the .cmd shim, but shell:true with an args array is itself unsafe/
 // unquoted (Node's own DEP0190 warning) -- build a single, manually-quoted command-line string
 // instead so a path containing a space (e.g. "TQP hyper") still parses as one argument.
-const quoteShellArg = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
+// Quote EVERY argument, not only the ones containing whitespace: cmd.exe also acts on & | ^ ( ) ; ,
+// so an unquoted chapter path holding one of those would be parsed as a command separator rather
+// than as part of the path. A literal double quote cannot be neutralised inside a cmd string at
+// all, so refuse instead of shipping a half-escaped command line.
+const quoteShellArg = (s) => {
+  const value = String(s);
+  if (value.includes('"')) throw new Error(`refusing to shell-quote an argument containing a double quote: ${value}`);
+  return `"${value}"`;
+};
 const sh = (cmd, cmdArgs, opts = {}) => {
   const isNpxShim = cmd === "npx" && process.platform === "win32";
   const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
@@ -94,7 +102,16 @@ const epOf = (chDir) => path.basename(path.dirname(path.dirname(chDir)));
 function ensureChapterJunctions(chDir) {
   for (const d of ["assets", "fonts", "vendor"]) {
     const src = path.join(ROOT, d), link = path.join(chDir, d);
-    if (fs.existsSync(src) && !fs.existsSync(link)) fs.symlinkSync(src, link, "junction");
+    if (!fs.existsSync(src)) continue;
+    // existsSync FOLLOWS the link, so a junction left dangling by an earlier failed run reads as
+    // absent here and symlinkSync would then throw EEXIST on the link that is really still there.
+    // Drop the dangling link first; never touch a real directory.
+    if (!fs.existsSync(link)) {
+      let stats = null;
+      try { stats = fs.lstatSync(link); } catch { stats = null; }
+      if (stats?.isSymbolicLink()) fs.unlinkSync(link);
+      fs.symlinkSync(src, link, "junction");
+    }
   }
 }
 

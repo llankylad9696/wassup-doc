@@ -93,7 +93,15 @@ if (!v.ok) {
 console.log(`✓ sliced (${mode}): ${path.relative(ROOT, destPath)} — ${v.dur.toFixed(2)}s`);
 
 const manifestPath = path.join(ROOT, "build", "slice_manifest.json");
-const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : [];
+// A corrupt/truncated manifest (interrupted write) must NOT be silently replaced with a fresh []:
+// that would drop every prior slice record audit_all.mjs cross-checks clipIn/clipOut against. Die
+// with a diagnostic and let a human decide, same no-silent-fallback doctrine as the slice itself.
+let manifest = [];
+if (fs.existsSync(manifestPath)) {
+  try { manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")); }
+  catch (error) { die(`${path.relative(ROOT, manifestPath)} is not valid JSON (${error.message}) — repair or remove it before slicing; refusing to overwrite existing slice records`); }
+  if (!Array.isArray(manifest)) die(`${path.relative(ROOT, manifestPath)} must be an array of slice records`);
+}
 manifest.push({
   src: path.relative(ROOT, srcPath).replace(/\\/g, "/"),
   in: inSec, out: outSec,

@@ -22,6 +22,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
+import {resolveEpisodeMode,sliceBasename} from "./lib/episode_mode.mjs";
 verifyGateIntegrity("ec2_render.mjs");
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -162,7 +163,13 @@ function stageChapter(chDir, stageDir) {
   fs.mkdirSync(stageDir, { recursive: true });
   const html = fs.readFileSync(path.join(chDir, "index.html"), "utf8");
   fs.copyFileSync(path.join(chDir, "index.html"), path.join(stageDir, "index.html"));
-  fs.copyFileSync(path.join(chDir, "input-video.mp4"), path.join(stageDir, "input-video.mp4"));
+  // The per-chapter slice is input-video.mp4 ONLY in talking-head mode; a vo-only episode (this
+  // channel's documented default, see lib/episode_mode.mjs) slices to input-audio.mp3 instead.
+  // Hardcoding the mp4 name here made every vo-only chapter die with ENOENT before it ever
+  // reached S3, while slice_episode/render_chapter/audit_layout all resolved it through the
+  // shared helper — exactly the "duplicated check drifts" failure that lib exists to prevent.
+  const sliceFile = sliceBasename(resolveEpisodeMode(ROOT).mode);
+  fs.copyFileSync(path.join(chDir, sliceFile), path.join(stageDir, sliceFile));
   const refs = new Set();
   for (const m of html.matchAll(/(?:src|href)="((?:\.\.\/)*(?:assets|fonts|vendor)\/[^"]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')]+)'?\)/g))
     refs.add((m[1] || m[2]).replace(/^(\.\.\/)+/, ""));
@@ -172,7 +179,7 @@ function stageChapter(chDir, stageDir) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(real, dest);
   }
-  console.log(`staged ${refs.size} referenced asset(s) + index.html + input-video.mp4`);
+  console.log(`staged ${refs.size} referenced asset(s) + index.html + ${sliceFile}`);
 }
 
 async function renderOnSpot(chDir, chId) {

@@ -63,8 +63,13 @@ const walk = directory => {
     // of failing loudly or being counted, which is exactly the kind of silent incompleteness this
     // tool's own fail-closed callers (missing plan/config throws) are meant to avoid elsewhere.
     if (entry.isSymbolicLink()) {
-      let stat;
-      try { stat = fs.statSync(target); } catch { continue; } // broken symlink target -- skip, not a hard error
+      let stat, real;
+      try { stat = fs.statSync(target); real = fs.realpathSync(target); } catch { continue; } // broken symlink target -- skip, not a hard error
+      // inside() only vets the configured roots themselves. A symlink/junction NESTED under a root
+      // can still point anywhere on the machine, and following it would walk, hash and publish
+      // file names/sizes from outside the project into the inventory. Same containment rule, same
+      // hard failure as an escaping root -- never a silent skip.
+      if (!real.startsWith(`${ROOT}${path.sep}`)) throw new Error(`library symlink escapes project: ${path.relative(ROOT, target)} -> ${real}`);
       if (stat.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }
       else if (stat.isFile() && mediaKind(target)) files.push(target);
     } else if (entry.isDirectory()) { if (!excluded.has(entry.name)) walk(target); }

@@ -14,6 +14,7 @@
 //
 // Usage: node build/tools/refresh_provider_docs.mjs
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { stampFreshness } from "./lib/freshness.mjs";
@@ -34,7 +35,11 @@ const run = () => {
   console.log(`refresh_provider_docs: all registered providers live-probed successfully -- provider_docs_audit.json reviewedAt stamped to today.`);
 };
 
-if (import.meta.url === `file://${process.argv[1]}`.replace(/\\/g, "/") || process.argv[1]?.endsWith("refresh_provider_docs.mjs")) {
+// pathToFileURL is the only correct way to compare argv[1] with import.meta.url: a hand-built
+// `file://${argv[1]}` never matches on Windows (drive letter, no third slash) and never matches a
+// path containing spaces (this repo's own path has one), which left a filename `endsWith` test as
+// the real guard -- so renaming this file silently turned the tool into a no-op.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   verifyGateIntegrity("refresh_provider_docs.mjs");
   try { run(); } catch (error) { console.error(`refresh_provider_docs: ${error.message}`); process.exit(1); }
 }

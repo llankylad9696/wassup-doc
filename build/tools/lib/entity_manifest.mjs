@@ -137,7 +137,7 @@ function alignCue(words, sentence, fromIdx) {
  *
  * @param {object} options
  * @param {string} options.root        repo root
- * @param {string} options.episode     e.g. "EP001"
+ * @param {string} options.episode     the active episode id, EP followed by three digits
  * @param {string} [options.transcript] transcript path; defaults to the episode's TH_Converted.json
  * @returns {Array<{section,cue,domain,subject,exact,context,broaderTerms,startSec}>}
  *          in script order. The first beat carries cue:null (its boundary is t=0 by definition),

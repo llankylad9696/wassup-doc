@@ -57,10 +57,18 @@ Look at the attached image. Reply with ONLY a JSON object:
 // review tree would let a crafted "../../.." path read (and exfiltrate to the LLM API) any file
 // on disk. Require the resolved path to stay under REVIEW_DIR, same containment shape as the
 // `inside()` helpers elsewhere in this tree.
+// path.resolve alone is not enough: a SYMLINK sitting inside _review whose target is outside it
+// resolves to an in-tree path and passes the prefix test, after which readFileSync happily follows
+// it and base64s the target into an LLM request. Re-check containment against the fully resolved
+// real path (and the real REVIEW_DIR, in case the tree itself is reached through a symlink).
+const REVIEW_DIR_REAL = (() => { try { return fs.realpathSync(REVIEW_DIR); } catch { return REVIEW_DIR; } })();
 const insideReviewDir = (relative) => {
   const resolved = path.resolve(ROOT, relative);
   if (resolved !== REVIEW_DIR && !resolved.startsWith(`${REVIEW_DIR}${path.sep}`)) return null;
-  return resolved;
+  let real;
+  try { real = fs.realpathSync(resolved); } catch { return null; } // missing/unreadable: caller falls through to previewUrl
+  if (real !== REVIEW_DIR_REAL && !real.startsWith(`${REVIEW_DIR_REAL}${path.sep}`)) return null;
+  return real;
 };
 
 // MIME SNIFFING (2026-08-05 fix): this used to hardcode "image/jpeg" for every candidate
@@ -134,7 +142,12 @@ const run = async () => {
       console.error(`llm_triage_candidates: ${name}: ${metaResult.reason} -- metadata triage unavailable, keeping all candidates`);
       metaParsed = { keep: rows.map((r) => r.id), reject: [] };
     } else {
-      try { metaParsed = JSON.parse(metaResult.text); }
+      try {
+        metaParsed = JSON.parse(metaResult.text);
+        // JSON.parse("null") / a bare array parses fine but has no .keep -- dereferencing it below
+        // would throw out of this concurrent task and kill the whole run, not just this item.
+        if (!metaParsed || typeof metaParsed !== "object" || Array.isArray(metaParsed)) throw new Error(`expected a JSON object, got ${Array.isArray(metaParsed) ? "an array" : String(metaParsed)}`);
+      }
       catch (error) {
         console.error(`llm_triage_candidates: ${name}: metadata triage returned invalid JSON: ${error.message} -- keeping all candidates`);
         metaParsed = { keep: rows.map((r) => r.id), reject: [] };
@@ -147,7 +160,10 @@ const run = async () => {
     const rawKeep = Array.isArray(metaParsed.keep) ? metaParsed.keep : [];
     const keptOrder = rawKeep.length ? [...new Set(rawKeep.map((id) => String(id)))] : rows.map((r) => r.id);
     const keptIds = new Set(keptOrder);
-    const byId = new Map(rows.filter((r) => keptIds.has(r.id)).map((r) => [r.id, r]));
+    // Coerce the ROW side too: candidates.json is not authored here, and a provider that emits a
+    // numeric id (Pexels-style) would never match the stringified keep list -- every candidate
+    // would silently fall out of visual triage with no error.
+    const byId = new Map(rows.filter((r) => keptIds.has(String(r.id))).map((r) => [String(r.id), r]));
     const orderedSurvivors = keptOrder.map((id) => byId.get(id)).filter(Boolean);
     const survivors = orderedSurvivors.slice(0, VISUAL_TRIAGE_MAX_CANDIDATES);
     const skippedByCap = orderedSurvivors.slice(VISUAL_TRIAGE_MAX_CANDIDATES);
@@ -171,7 +187,10 @@ const run = async () => {
       });
       if (visResult.fallback) return { id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null };
       let visParsed;
-      try { visParsed = JSON.parse(visResult.text); }
+      try {
+        visParsed = JSON.parse(visResult.text);
+        if (!visParsed || typeof visParsed !== "object" || Array.isArray(visParsed)) throw new Error("not a JSON object"); // "null" parses cleanly; reading .onTopic off it would abort the run
+      }
       catch { return { id: row.id, onTopic: true, observed: "(invalid triage response, kept by default)", reason: "parse error", authoredBy: null }; }
       return { id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy };
     }, VISUAL_TRIAGE_MAX_CANDIDATES); // no separate arbitrary cap -- VISUAL_TRIAGE_MAX_CANDIDATES already bounds how many candidates one item ever has, so let all of them run in parallel; REVIEW_CONCURRENCY (the outer item loop) is the real global throttle

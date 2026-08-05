@@ -40,8 +40,14 @@ function resolveTask(root, taskName) {
 // JSON. maxTokens genuinely changes what response the model can produce, so it belongs in the key
 // alongside task/model/promptText/schemaVersion, not just schemaVersion (which nothing bumps
 // automatically when only maxTokens changes).
-function cacheFile(root, task, model, promptText, schemaVersion, maxTokens) {
-  const key = JSON.stringify({ task, model, promptText, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0 });
+// jsonMode belongs in the key for the same reason (2026-08-05 sweep fix): it changes the actual
+// request (response_format / responseMimeType) AND the post-processing (stripJsonFence), so a task
+// called both ways -- e.g. media-review -- could serve a prose answer cached from a jsonMode:false
+// call to a jsonMode:true caller, which then fails JSON.parse on output the API would never have
+// produced in JSON mode. Only !jsonMode responses are cached unconditionally, so that direction is
+// exactly the one that happens.
+function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode) {
+  const key = JSON.stringify({ task, model, promptText, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(root, "build", "task_cache", "llm", `${task}-${hash}.json`);
 }
@@ -80,6 +86,13 @@ function stripJsonFence(text) {
 // undercounting spend and defeating the per-episode ceiling check. A short-lived exclusive lock
 // file (mkdir is atomic even on network/cross-process filesystems) serializes the read-modify-write
 // without needing new external dependencies.
+// A holder only ever keeps this lock for one small synchronous read+write (milliseconds), and any
+// live waiter gives up after 15s -- so a lock dir older than STALE_LOCK_MS cannot belong to a
+// running holder. Without this takeover, a process killed mid-append (kill -9 / OOM) left the dir
+// behind and EVERY later run waited the full 15s and then threw, permanently wedging the pipeline
+// until someone deleted it by hand.
+const STALE_LOCK_MS = 60_000;
+
 function withSpendLedgerLock(root, fn) {
   const lockDir = path.join(root, "build", "analytics", "llm_spend.json.lock");
   fs.mkdirSync(path.dirname(lockDir), { recursive: true });
@@ -88,6 +101,12 @@ function withSpendLedgerLock(root, fn) {
     try { fs.mkdirSync(lockDir); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
+      let age = 0;
+      try { age = Date.now() - fs.statSync(lockDir).mtimeMs; } catch { /* vanished -- next loop grabs it */ }
+      if (age > STALE_LOCK_MS) {
+        try { fs.rmdirSync(lockDir); console.error(`llm_client: removed stale llm_spend.json.lock (${Math.round(age / 1000)}s old, no live holder can hold it that long)`); } catch { /* another waiter won the race */ }
+        continue;
+      }
       if (Date.now() > deadline) throw new Error("llm_spend.json.lock held past 15s -- possible stuck lock, refusing to proceed");
     }
   }
@@ -391,7 +410,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
-  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000);
+  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode);
   const cached = readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 

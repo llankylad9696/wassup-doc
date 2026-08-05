@@ -45,7 +45,18 @@ for(const {file,index} of jobs){
   console.log(`[${index+1}/${videos.length}] ${path.basename(file)}`);
   const probe=JSON.parse(run(FFPROBE,["-v","error","-show_entries","format=duration,size,bit_rate:stream=index,codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels","-of","json",file]).stdout);
   const duration=Number(probe.format?.duration||0);
-  const sampleWindows=[{start:0,length:90},...[...new Set([0.25,0.5,0.75,1].map(fraction=>Math.max(0,Math.min(duration-60,duration*fraction))))].map(start=>({start,length:Math.min(60,duration-start)}))];
+  // Windows are clamped to the real duration and merged before decoding. Unmerged, a video shorter
+  // than ~180s produces overlapping windows (a 30s video yielded [0,90] AND [0,30]), which counted
+  // the same seconds twice in sampledSeconds -- deflating estimatedCuts (cuts/210*duration for 30s
+  // of footage) -- and counted the same cut once per overlapping window in perWindowShots, skewing
+  // the average/median shot length.
+  const rawWindows=[{start:0,length:Math.min(90,duration)},...[...new Set([0.25,0.5,0.75,1].map(fraction=>Math.max(0,Math.min(duration-60,duration*fraction))))].map(start=>({start,length:Math.min(60,duration-start)}))].filter(window=>window.length>0).sort((a,b)=>a.start-b.start);
+  const sampleWindows=[];
+  for(const window of rawWindows){
+    const previous=sampleWindows[sampleWindows.length-1];
+    if(previous&&window.start<=previous.start+previous.length)previous.length=Math.max(previous.length,window.start+window.length-previous.start);
+    else sampleWindows.push({...window});
+  }
   const cuts=[],decodeWarnings=[],successfulWindows=[];
   for(const window of sampleWindows){
     let sceneResult;

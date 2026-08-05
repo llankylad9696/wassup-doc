@@ -92,7 +92,10 @@ export function registerEntry({
   const index = loadIndex();
   const existing = index.entries.find(entry => entry.fileSha256 === fileHash);
   if (existing) {
-    existing.timesReused = (existing.timesReused || 1);
+    // Increment, don't clamp to 1: registerEntry's dedupe branch is the ONLY reuse-counting path
+    // actually wired up (recordReuse() has no callers), so a third registration of the same bytes
+    // has to read 2, not stay stuck at whatever the second one set.
+    existing.timesReused = Number(existing.timesReused || 0) + 1;
     // MERGE METADATA ON REUSE (fix): the same bytes can legitimately be reused for a different
     // beat/subject -- previously the existing entry's subjectTags/mustShow were never updated, so
     // a later findMatches() call for the new subject would silently miss this file. Merge in the

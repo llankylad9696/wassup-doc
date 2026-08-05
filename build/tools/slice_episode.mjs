@@ -19,9 +19,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // No hardcoded episode fallback (same desync vector as gen.mjs's old "EP020" default) —
 // resolve from arg/env/data.mjs header or refuse.
 import { readFileSync } from "node:fs";
-const EPISODE_ID = process.argv[2] || process.env.EPISODE_ID
-  || (readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data.mjs"), "utf8").match(/\b(EP\d{3})\b/) || [])[1];
+// data.mjs is the source of CHAPTERS below, so the episode it was authored for is not just a
+// fallback id -- it has to MATCH whatever episode we were asked to slice, or one episode's source
+// gets cut against another episode's chapter windows. Take every EP### the file mentions: more than one is
+// ambiguous (the old "first regex match wins" also happily picked a stale id out of a leftover
+// comment), and ambiguity fails closed rather than guessing which one owns CHAPTERS.
+const DATA_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data.mjs");
+const DATA_EPISODES = [...new Set([...readFileSync(DATA_FILE, "utf8").matchAll(/\bEP\d{3}\b/g)].map(m => m[0].toUpperCase()))];
+if (DATA_EPISODES.length > 1) { console.error(`ERROR: build/data.mjs names more than one episode (${DATA_EPISODES.join(", ")}) — cannot tell which episode CHAPTERS belongs to`); process.exit(1); }
+const DATA_EPISODE = DATA_EPISODES[0] || "";
+const EPISODE_ID = process.argv[2] || process.env.EPISODE_ID || DATA_EPISODE;
 if (!EPISODE_ID) { console.error("ERROR: cannot resolve EPISODE_ID (arg/env/data.mjs header)"); process.exit(1); }
+if (DATA_EPISODE && DATA_EPISODE !== EPISODE_ID.toUpperCase()) { console.error(`ERROR: build/data.mjs (the source of CHAPTERS) is authored for ${DATA_EPISODE}, but this run slices ${EPISODE_ID.toUpperCase()} — regenerate build/data.mjs for this episode`); process.exit(1); }
 if(!/^EP\d{3}$/i.test(EPISODE_ID)||handoff.episode!==EPISODE_ID.toUpperCase()){console.error(`ERROR: slice episode ${EPISODE_ID} does not match token-bound run ${handoff.episode}`);process.exit(1);}
 const { mode, sourcePath: TH } = resolveEpisodeMode(ROOT);
 if (mode === "missing") { console.error(`ERROR: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)`); process.exit(1); }
@@ -87,9 +96,14 @@ for (const c of CHAPTERS) {
     process.exit(1);
   }
 
+  // Empty-output floor. A flat 100KB was a video-sized number: a vo-only slice is 128kbps mp3
+  // (~16KB/s, see the encoder args above), so any chapter under ~6s failed as "empty" despite
+  // being a correct slice. Derive the vo-only floor from the chapter's own length instead —
+  // stricter than 100KB for every normal-length chapter, and still correct for a short one.
   const stat = fs.statSync(out);
-  if (stat.size < 100_000) {
-    console.error(`ERROR: ${out} is only ${stat.size} bytes — empty output. Check ${TH} and chapter timings.`);
+  const minOutputBytes = mode === "vo-only" ? Math.max(2_000, Math.round((c.end - c.start) * 16_000 * 0.5)) : 100_000;
+  if (stat.size < minOutputBytes) {
+    console.error(`ERROR: ${out} is only ${stat.size} bytes (expected at least ${minOutputBytes}) — empty or truncated output. Check ${TH} and chapter timings.`);
     process.exit(1);
   }
   console.log(`  → done (${(stat.size / 1024 / 1024).toFixed(1)} MB)`);

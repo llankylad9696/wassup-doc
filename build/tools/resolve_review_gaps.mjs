@@ -17,12 +17,15 @@
 // item (see lib/sourcing_policy.mjs's validateExhaustionAttestation and verify_media_review.mjs's
 // documented-miss block), so the independent gate verifies this exactly like any other honest miss.
 //
-// Usage: node build/tools/resolve_review_gaps.mjs [--max N] [--episode EPxxx]
+// Usage: node build/tools/resolve_review_gaps.mjs [--max N]
+// (no --episode flag: this operates on assets/history/_review, which is already the current
+// episode's review batch -- the usage line used to advertise one that was never read.)
 import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
+import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -106,6 +109,22 @@ for (const gap of reviewQualityGaps) {
     return { id, failedDimensions, verifiedContent, reason };
   }).filter(Boolean);
   if (!reviewedCandidates.length) { stillUnresolved.push(gap); continue; }
+  // DON'T ATTEST WHAT THIS RECORD CAN'T BACK (2026-08-05 sweep fix): the exhaustion block below
+  // claims allConfiguredProvidersAttempted for this item. verify_media_review.mjs re-derives that
+  // from record.expectedProviders vs record.providersAttempted (lib/sourcing_policy.mjs's
+  // attemptCoverageErrors, via validateExhaustionAttestation), so an item whose search never
+  // covered every configured provider/query/role would be converted here and then hard-fail the
+  // independent gate with an opaque error. Check the same evidence the reviewer will, and leave
+  // the gap for a real broadened search instead of writing an attestation we cannot support.
+  // outcome is evaluated as the post-conversion "documented-miss" on purpose -- that is the state
+  // the reviewer sees, and it is the state under which a failed provider attempt counts as missing
+  // coverage rather than a tolerated error on a selected item.
+  const coverageErrors = attemptCoverageErrors({ ...record, name, outcome: "documented-miss" }, name);
+  if (coverageErrors.length) {
+    console.log(`resolve_review_gaps: ${name} has incomplete provider-attempt coverage (${coverageErrors.length} gap(s), e.g. "${coverageErrors[0]}") -- refusing to attest exhaustion; left for a real search.`);
+    stillUnresolved.push(gap);
+    continue;
+  }
 
   missesDoc.items[name] = {
     status: "verified-miss",

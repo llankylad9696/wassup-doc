@@ -33,6 +33,17 @@ const readB64 = (f) => {
   if (bytes > MAX_INLINE_BYTES) throw new Error(`${path.relative(ROOT, f)} is ${(bytes / 1e6).toFixed(1)}MB, over the ${MAX_INLINE_BYTES / 1e6}MB inline limit`);
   return fs.readFileSync(f).toString("base64");
 };
+// The mimeType sent with the inline audio has to describe the ACTUAL file. It used to be a fixed
+// "audio/mpeg" for every review, so a WAV/OGG/M4A cue (music candidates keep whatever extension the
+// provider's URL carried; owned-library SFX are frequently WAV) was declared as MP3 and the model
+// either errored or "described" audio it could not decode. Unknown extension => throw, rather than
+// guess a container and get a confidently wrong description back.
+const AUDIO_MIME = { ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac", ".opus": "audio/opus", ".webm": "audio/webm" };
+const audioMimeType = (f) => {
+  const mime = AUDIO_MIME[path.extname(f).toLowerCase()];
+  if (!mime) throw new Error(`llm_review_audio: unsupported audio extension for ${path.relative(ROOT, f)} -- add its MIME type to AUDIO_MIME rather than reviewing it as MP3`);
+  return mime;
+};
 // A single Gemini audio call proved unreliable in testing: three live calls on the identical
 // 1-second soft-whoosh.mp3 SFX file returned three contradictory descriptions ("metallic chime",
 // "smooth air whoosh, no metallic hit", "low-pitched wooden percussive hit"). A hallucinated but
@@ -50,7 +61,7 @@ const callAudio = async (taskName, promptText, audioFile, episode, textField) =>
   for (let i = 0; i < CONSENSUS_SAMPLES; i += 1) {
     const result = await runLlmTask(ROOT, taskName, {
       userText: i === 0 ? promptText : `${promptText}\n\n(independent listen ${i + 1} of ${CONSENSUS_SAMPLES} -- do not assume a prior answer, listen fresh)`,
-      media: [{ mimeType: "audio/mpeg", base64: readB64(audioFile) }],
+      media: [{ mimeType: audioMimeType(audioFile), base64: readB64(audioFile) }],
       jsonMode: true,
       episode,
     });

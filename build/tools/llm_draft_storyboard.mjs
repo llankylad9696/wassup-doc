@@ -39,6 +39,13 @@ const latestFile = path.join(REV, revisionFiles.at(-1));
 const rev = read(latestFile);
 const census = read(CENSUS);
 const requiredSkills = (fs.existsSync(POLICY) ? read(POLICY).workflow?.requiredReviewSkills : []) || [];
+// The synthesis prompt interpolates census.durationSec directly; a malformed census silently sent
+// "duration undefined s" to the model, which then judged whole-episode pacing against a nonsense
+// number. Fail closed instead of drafting a review off an unreadable census.
+if (!Number.isFinite(Number(census.durationSec)) || Number(census.durationSec) <= 0) {
+  console.error(`llm_draft_storyboard: ${path.relative(ROOT, CENSUS)} has no usable durationSec (${JSON.stringify(census.durationSec)}) -- refusing to draft a pacing review against an unknown episode duration`);
+  process.exit(1);
+}
 
 const beats = rev.storyboard.beats || [];
 if (!beats.length) { console.error(`llm_draft_storyboard: latest revision (${path.relative(ROOT, latestFile)}) has no beats -- refusing to draft a pass review of an empty storyboard`); process.exit(1); }

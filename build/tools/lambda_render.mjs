@@ -6,7 +6,7 @@
 //   3. ffprobe-verify duration vs the composition manifest (±0.5s, like render:ch)
 //   4. aws s3 rm <output> (+ the uploaded project site)   (no lingering storage cost)
 //   5. state-log render done/fail
-// Usage: npm run lambda:render -- videos/EpXXX/chapters/<ch> [--quality high] [--keep-s3]
+// Usage: npm run lambda:render -- videos/EpXXX/chapters/<ch>   (no flags: fixed policy, see below)
 //
 // ⚠ ARCHITECTURAL LIMITATION (2026-07-09, confirmed after full debug):
 // Hyperframes Lambda plan step extracts ALL video frames as PNGs to /tmp before rendering.
@@ -105,19 +105,27 @@ process.on("exit",()=>{if(stageDir)try{fs.rmSync(stageDir,{recursive:true,force:
   // the index.html reference. The local ffmpeg does the conversion; Lambda gets a .webm.
   const stagedHtmlPath = path.join(stageDir, "index.html");
   let htmlContent = fs.readFileSync(stagedHtmlPath, "utf8");
-  for (const f of fs.readdirSync(stageDir)) {
-    if (!f.endsWith(".mp4")) continue;
-    const srcMp4 = path.join(stageDir, f);
+  // Walk the WHOLE staging tree, not just its top level: a chapter-local input-video.mp4 lands at
+  // the top, but any mp4 pulled in through an assets/... reference is staged into a subdirectory,
+  // and an unconverted one there still hangs Lambda's Chromium exactly the same way.
+  const stagedMp4s = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return stagedMp4s(full);
+    return entry.isFile() && /\.mp4$/i.test(entry.name) ? [full] : [];
+  });
+  for (const srcMp4 of stagedMp4s(stageDir)) {
+    const f = path.basename(srcMp4);
     const webmName = f.replace(/\.mp4$/i, ".webm");
-    const dstWebm = path.join(stageDir, webmName);
-    console.log(`→ converting ${f} → ${webmName} (VP8/Vorbis for Lambda Chrome H.264 workaround)…`);
+    const dstWebm = path.join(path.dirname(srcMp4), webmName);
+    console.log(`→ converting ${path.relative(stageDir, srcMp4)} → ${webmName} (VP8/Vorbis for Lambda Chrome H.264 workaround)…`);
     const conv = sh("ffmpeg", ["-y", "-i", srcMp4,
       "-c:v", "libvpx", "-crf", "12", "-b:v", "0", "-deadline", "realtime",
       "-c:a", "libvorbis", "-q:a", "4", dstWebm], { stdio: "inherit" });
     if (conv.status !== 0) { console.error(`✘ WebM conversion failed for ${f}`); process.exit(1); }
     fs.unlinkSync(srcMp4);
-    // patch HTML: replace all references to the .mp4 filename with .webm
-    htmlContent = htmlContent.replace(new RegExp(f.replace(".", "\\."), "g"), webmName);
+    // patch HTML: replace all references to the .mp4 filename with .webm (escape every regex
+    // metacharacter -- the old `f.replace(".", "\\.")` only escaped the FIRST dot in the name)
+    htmlContent = htmlContent.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), webmName);
     console.log(`  ✔ converted (${(fs.statSync(dstWebm).size / 1024 / 1024).toFixed(1)} MiB)`);
   }
   fs.writeFileSync(stagedHtmlPath, htmlContent);
@@ -125,7 +133,8 @@ process.on("exit",()=>{if(stageDir)try{fs.rmSync(stageDir,{recursive:true,force:
 }
 
 // 1. cloud render (stream progress through; capture for the s3 URI)
-// suite defaults: 1080p25 (channel policy 2026-07-09), quality high — pass flags to override
+// suite defaults: 1080p, quality high (channel policy 2026-07-09). These are FIXED, not defaults to
+// override — the argv guard above rejects every flag, so any change is a deliberate policy edit.
 const defaults = ["--quality","high","--width","1920","--height","1080"];
 // lambda supports fps 24/30/60 only (25 rejected). Compositions are time-based, so 30fps
 // output keeps timing/AV sync exact — but NEVER mix lambda (30fps) and local (25fps)
@@ -181,7 +190,9 @@ console.log(`✔ verified: ${got.toFixed(2)}s${expected ? ` (expected ${expected
 // 4. empty S3 (renders land locally; bucket carries no standing storage cost)
 {
   if(!cleanupS3()){console.error("HARD FAIL: rendered output was downloaded but S3 cleanup failed");process.exit(1);}
-  console.log("✔ S3 output object removed (pass --keep-s3 to retain)");
+  // No --keep-s3 (or any other flag) exists: the argv check above hard-fails on every "--" flag,
+  // so retention is not an option to advertise here.
+  console.log("✔ S3 output object removed");
 }
 
 const episode=(chapterDir.match(/[\\/](EP\d{3})[\\/]/i)||[])[1]?.toUpperCase();const inputFingerprint=chapterFingerprint(ROOT,chapterDir);if(!episode||!inputFingerprint){console.error("HARD FAIL: cannot bind Lambda render to episode inputs");process.exit(1);}

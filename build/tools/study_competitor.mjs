@@ -31,7 +31,7 @@ autoLogInvocation("study_competitor.mjs", process.argv.slice(2));
 const argv = process.argv.slice(2);
 const urls = argv.filter(a => /^https?:/.test(a));
 const get = (f, d) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : d; };
-if (!urls.length) { console.error('usage: study_competitor.mjs <youtube-url> [<url2> ...] [--slug name] [--i-have-permission]'); process.exit(2); }
+if (!urls.length) { console.error('usage: study_competitor.mjs <youtube-url> [<url2> ...] [--slug name] [--sub-langs "en.*,de.*"] [--i-have-permission]'); process.exit(2); }
 if (argv.includes("--video") && !argv.includes("--i-have-permission")) {
   console.error("REFUSED: --video without --i-have-permission. YouTube ToS prohibit downloading content except where authorized or with the rights-holder's permission. If the user has permission, re-run with --i-have-permission (logged to the invocation ledger); otherwise study via metadata + transcript + the vidIQ/Nexlev watch tools.");
   process.exit(1);
@@ -63,14 +63,22 @@ const videos = [];
 // unsanitized value (e.g. "../../etc") would let a caller write outside briefs/.
 let slug = get("--slug", null);
 if (slug) slug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32);
+// Subtitle languages are a per-study input, not a property of this tool: studying a French or
+// Japanese channel used to require editing the code. Default keeps the previous behaviour.
+const SUB_LANGS = get("--sub-langs", "en.*,de.*");
 for (const url of urls) {
   console.log(`\n━━━ fetching metadata + auto-subs: ${url}`);
   const meta = JSON.parse(yt(["-J", "--no-download", url]));
   slug ||= (meta.channel || meta.uploader || "channel").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32);
-  const base = path.join(OUT, `study_${slug}`, (meta.id || String(videos.length)));
+  // meta.id comes from third-party metadata and is interpolated straight into a filesystem path,
+  // exactly like --slug above -- sanitize it the same way so a hostile/odd id can never write
+  // outside briefs/study_<slug>/.
+  // (case is preserved: YouTube ids are case-sensitive, so lowercasing could collide two videos.)
+  const videoDir = String(meta.id || "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || String(videos.length);
+  const base = path.join(OUT, `study_${slug}`, videoDir);
   fs.mkdirSync(base, { recursive: true });
   try {
-    yt(["--skip-download", "--write-auto-subs", "--write-subs", "--sub-langs", "en.*,de.*", "--sub-format", "vtt", "-o", path.join(base, "subs"), url], { stdio: "pipe" });
+    yt(["--skip-download", "--write-auto-subs", "--write-subs", "--sub-langs", SUB_LANGS, "--sub-format", "vtt", "-o", path.join(base, "subs"), url], { stdio: "pipe" });
   } catch { console.error("WARN: no subtitles available"); }
 
   // per-section scene-cut measurement (needs a permitted reference copy)
@@ -127,8 +135,30 @@ const dna = {
   styleProfileBase: null,
   originality: { improvements: "what we will do BETTER than this channel", copyNever: ["footage", "script wording", "narrator voice", "branded graphics", "music", "recurring character designs", "exact title-card layouts"] },
 };
+// The per-channel copy is the durable one: briefs/edit_dna_v2.json is a fixed path, so studying a
+// second channel used to overwrite (and permanently lose) the first channel's completed DNA. Keep
+// writing the fixed path — the storyboard stage and PRODUCTION_MASTER.md both name it — but treat
+// it as "the channel most recently studied" and keep the authoritative copy beside that channel's
+// material. An already-completed per-channel file is never clobbered by a fresh empty template.
+const channelDnaPath = path.join(OUT, `study_${slug}`, "edit_dna_v2.json");
 const dnaPath = path.join(OUT, "edit_dna_v2.json");
+fs.mkdirSync(path.dirname(channelDnaPath), { recursive: true });
+if (fs.existsSync(channelDnaPath)) console.error(`NOTE: ${path.relative(ROOT, channelDnaPath)} already exists and was left untouched — delete it to re-template this channel.`);
+else fs.writeFileSync(channelDnaPath, JSON.stringify(dna, null, 2));
+// Preserve whatever the fixed path currently holds: if it is a DIFFERENT channel's study (the
+// agent completes the nulls in place, so it may be finished work), park it under that channel's
+// own directory before this run overwrites it.
+if (fs.existsSync(dnaPath)) {
+  let priorSlug = null;
+  try { priorSlug = JSON.parse(fs.readFileSync(dnaPath, "utf8")).slug || null; } catch { /* unparseable — fall through, nothing identifiable to preserve */ }
+  if (priorSlug && priorSlug !== slug) {
+    const priorPath = path.join(OUT, `study_${priorSlug}`, "edit_dna_v2.json");
+    fs.mkdirSync(path.dirname(priorPath), { recursive: true });
+    fs.copyFileSync(dnaPath, priorPath);
+    console.error(`NOTE: preserved the previous study (${priorSlug}) at ${path.relative(ROOT, priorPath)} before overwriting ${path.relative(ROOT, dnaPath)}.`);
+  }
+}
 fs.writeFileSync(dnaPath, JSON.stringify(dna, null, 2));
 console.log(`\nmaterial → briefs/study_${slug}/`);
-console.log(`EDIT_DNA v2 template → ${path.relative(ROOT, dnaPath)}  (agent completes the nulls, storyboard consumes)`);
+console.log(`EDIT_DNA v2 template → ${path.relative(ROOT, dnaPath)} (current study) + ${path.relative(ROOT, channelDnaPath)} (per-channel, kept across studies)  (agent completes the nulls, storyboard consumes)`);
 if (!PERMITTED) console.log("(no reference downloads — section cut metrics need user-supplied reference files or --i-have-permission)");

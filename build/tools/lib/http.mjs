@@ -13,7 +13,11 @@ dns.setDefaultResultOrder("ipv4first");
 // TwelveLabs' /tasks endpoint, which blocks synchronously on large remote video_url files
 // (a ~44min/570MB file exceeded 300s before ever returning response headers) and threw
 // UND_ERR_HEADERS_TIMEOUT well before our own longer per-call timeout ever got a chance to
-// fire. Raise the ceiling globally; individual calls still bound overall wait via timeoutMs.
+// fire. Raise the ceiling globally; a call's own timeoutMs bounds the wait for response HEADERS
+// (request() clears its abort timer once headers land, deliberately: a legitimate 500MB media
+// download runs far longer than download()'s 60s timeoutMs). Body transfer is bounded instead by
+// this dispatcher's bodyTimeout, which is an inter-chunk idle timeout -- a stalled stream aborts,
+// a slow-but-progressing one does not.
 setGlobalDispatcher(new Agent({headersTimeout: 900_000, bodyTimeout: 900_000}));
 
 const SECRET_QUERY_KEYS = /^(?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)$/i;

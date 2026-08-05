@@ -156,11 +156,13 @@ for (const it of itemsSorted) {
 // ── Patch data.mjs source ─────────────────────────────────────────────────────
 let src = dataSrc0;
 // A) item lines: rewrite announce/end/src on the line carrying `n: X,`
+const patchedItems = new Set();
 src = src.split("\n").map(line => {
   const nm = line.match(/\bn:\s*(\d+)\s*,/);
   if (!nm || !/\bannounce\s*:/.test(line)) return line;
   const s = snapped.get(parseInt(nm[1], 10));
   if (!s) return line;
+  patchedItems.add(parseInt(nm[1], 10));
   let out = line
     .replace(/\bannounce:\s*[\d.]+/, `announce: ${s.announce}`)
     .replace(/\bend:\s*[\d.]+/, `end: ${s.end}`)
@@ -169,6 +171,7 @@ src = src.split("\n").map(line => {
   return out;
 }).join("\n");
 // A2) chapter lines: rewrite start/end by chapter id
+const patchedChapters = new Set();
 src = src.split("\n").map(line => {
   // QUOTE-STYLE FIX (2026-07-20, same bug as pipeline.contract.mjs's identical regex): data.mjs's
   // CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded double-quotes
@@ -178,10 +181,21 @@ src = src.split("\n").map(line => {
   if (!cm) return line;
   const ch = chFinal.find(c => c.id === cm[1]);
   if (!ch) return line;
+  if (/\bstart:\s*[\d.]+/.test(line) && /\bend:\s*[\d.]+/.test(line)) patchedChapters.add(ch.id);
   return line
     .replace(/\bstart:\s*[\d.]+/, `start: ${ch.start}`)
     .replace(/\bend:\s*[\d.]+/, `end: ${ch.end}`);
 }).join("\n");
+// SILENT NO-OP GUARD (same failure class as the 2026-07-20 quote-style fix above): this patcher is
+// line-based, so an item or chapter authored across MULTIPLE lines matches nothing, gets left at
+// its stale draft time, and the run still exits 0 with a snap_report claiming the new values. Every
+// entry we computed a new timestamp for must have been rewritten, or this is a hard failure.
+for (const n of snapped.keys()) {
+  if (!patchedItems.has(n)) failures.push(`item ${n}: no single-line \`n: ${n}, ... announce: ...\` entry found in ${path.relative(ROOT, dataPath)} -- its snapped timestamps were NOT written (multi-line item objects are not supported by this patcher)`);
+}
+for (const ch of chFinal) {
+  if (!patchedChapters.has(ch.id)) failures.push(`chapter ${ch.id}: no single-line \`id: '${ch.id}' ... start: ... end: ...\` entry found in ${path.relative(ROOT, dataPath)} -- its re-derived boundaries were NOT written`);
+}
 
 // A3) TIME WARP for SPECIAL/RECAP: those blocks carry draft times with no cue of their own.
 // The 17 cue-verified item anchors define a piecewise-linear draft→spoken time warp (drift
@@ -189,7 +203,13 @@ src = src.split("\n").map(line => {
 // SPECIAL and RECAP blocks through it. Precision beats: give the entry an explicit `cue:` in
 // data.mjs and it will be word-snapped instead (storyboard engine emits cues for all beats).
 {
-  const anchors = [[0, 0], ...itemsSorted.map(it => [it.announce, snapped.get(it.n).announce]), [dataMod.DURATION ?? 1e9, dataMod.DURATION ?? 1e9]]
+  // DURATION is the warp's final anchor. The old `?? 1e9` sentinel silently turned a missing
+  // DURATION into a nearly-flat interpolation stretching to 1e9 seconds, collapsing every
+  // SPECIAL/RECAP timestamp past the last item onto the last anchor. A warp that cannot be
+  // anchored must fail, not guess.
+  const duration = Number(dataMod.DURATION);
+  if (!Number.isFinite(duration) || duration <= 0) { console.error(`snap: ${path.relative(ROOT, dataPath)} exports no usable DURATION (got ${dataMod.DURATION}) -- the SPECIAL/RECAP time warp has no final anchor`); process.exit(1); }
+  const anchors = [[0, 0], ...itemsSorted.map(it => [it.announce, snapped.get(it.n).announce]), [duration, duration]]
     .sort((a, b) => a[0] - b[0]);
   const warp = (t) => {
     for (let i = 1; i < anchors.length; i++) {

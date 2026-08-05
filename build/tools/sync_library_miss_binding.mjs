@@ -34,6 +34,11 @@ if (!fs.existsSync(INVENTORY_FILE)) throw new Error("missing library_inventory.j
 const plan = read(PLAN_FILE);
 const inventory = read(INVENTORY_FILE);
 const inventorySha256 = sha(INVENTORY_FILE);
+// The restamp below copies these two straight onto every synced doc. If the inventory lacks them,
+// JSON.stringify drops the undefined fields and the doc silently loses its inventory provenance --
+// exactly the kind of by-omission gap that leaves a downstream binding check evaluating nothing.
+if (!inventory.batchHash || !inventory.producerRunId)
+  throw new Error("library_inventory.json is missing batchHash/producerRunId -- re-run `npm run media:library` so the inventory carries its own provenance before restamping bindings against it");
 // Computed once (not per-item): the plan file doesn't change mid-run, so hashing it inside the
 // loop below just re-reads/re-hashes the same ~188-item file hundreds of times for no benefit.
 const planSha256 = sha(PLAN_FILE);

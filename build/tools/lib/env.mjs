@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// Length >= 2 matters: a lone `"` starts and ends with a quote, and slicing it would produce an
+// empty credential instead of the (malformed) literal the file actually contains.
+const isQuoted = (value) =>
+  value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")));
+
 export function loadEnv(root = process.cwd()) {
   const values = {};
   const file = path.join(root, ".env");
@@ -30,14 +35,17 @@ export function loadEnv(root = process.cwd()) {
     const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/);
     if (!match) continue;
     let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    } else {
+    // Strip the inline comment FIRST when the value isn't already a closed quoted string, then
+    // unquote. The previous order tested "quoted?" against the comment-bearing text, so
+    // KEY="secret" # note failed the endsWith('"') test, fell to the comment branch, and left the
+    // quotes on -- callers got the credential as '"secret"' and authentication failed.
+    if (!isQuoted(value)) {
       // Unquoted values may carry a trailing inline comment (dotenv convention: only strip a
       // "#" preceded by whitespace, so values like a URL fragment or API key are not mangled).
       const commentIdx = value.search(/\s#/);
       if (commentIdx !== -1) value = value.slice(0, commentIdx).trim();
     }
+    if (isQuoted(value)) value = value.slice(1, -1);
     values[match[1]] = value;
   }
   return values;

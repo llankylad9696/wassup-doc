@@ -24,7 +24,11 @@ if (!/^EP\d{3}$/.test(String(input.episode || "")) || !Array.isArray(input.items
 const env = loadEnv(ROOT);
 const key = credential(env, "DATA_GOV_API_KEY");
 if (!key) throw new Error("DATA_GOV_API_KEY is required for FoodData Central and recommended for openFDA");
-setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "GroceryVerdict/1.0 research-agent");
+// Same neutral pipeline fallback the other sourcing tools use (fetch_history_media.mjs,
+// fetch_entity_inventory.mjs, preflight_media_sources.mjs) -- a channel brand name here meant any
+// other channel running this shared tool without DOCUMENTARY_USER_AGENT self-identified as
+// GroceryVerdict to every API.
+setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 
 const concrete = value => String(value || "").trim().replace(/\s+/g, " ");
 const hashObject = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
