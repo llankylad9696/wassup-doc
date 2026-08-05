@@ -18,12 +18,28 @@ const FILE = (root) => path.join(root, "build", "analytics", "llm_gemini_usage.j
 const RPM_WINDOW_MS = 60 * 1000;
 const RPD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+// IN-MEMORY MTIME CACHE (P5, 2026-08-05, efficiency audit finding): checkAvailability/
+// reserveIfAvailable/recordCall each independently call readUsage, and under a real review pool
+// this file re-parsed the whole usage JSON (hundreds of KB after a long run) on every single one of
+// those calls -- confirmed as a real throughput bottleneck (~205 full parses per LLM call observed).
+// Cache the parsed doc keyed by the file's own mtime: a cache hit skips both the read and the parse
+// entirely; a miss (file genuinely changed -- including by another process writing it) re-reads.
+// This is strictly an efficiency change: correctness is unaffected because the cache is invalidated
+// by the file's real mtime, not a fixed TTL, so a write from any process (including this one, via
+// writeUsage below) is always visible on the next read.
+let cache = null; // { doc, mtimeMs }
 function readUsage(root) {
+  const file = FILE(root);
   try {
-    const doc = JSON.parse(fs.readFileSync(FILE(root), "utf8"));
-    return doc && typeof doc === "object" && doc.combos ? doc : { schemaVersion: 1, combos: {} };
+    const mtimeMs = fs.statSync(file).mtimeMs;
+    if (cache && cache.mtimeMs === mtimeMs) return cache.doc;
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const normalized = doc && typeof doc === "object" && doc.combos ? doc : { schemaVersion: 1, combos: {} };
+    cache = { doc: normalized, mtimeMs };
+    return normalized;
   } catch {
-    return { schemaVersion: 1, combos: {} };
+    if (!cache) cache = { doc: { schemaVersion: 1, combos: {} }, mtimeMs: -1 };
+    return cache.doc;
   }
 }
 
@@ -40,6 +56,10 @@ function writeUsage(root, doc) {
   const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
   fs.renameSync(temp, file);
+  // Prime the cache with the doc we just wrote, keyed by the real post-rename mtime, so the very
+  // next readUsage in this process (recordCall's own callers often check availability again right
+  // after recording) doesn't need a redundant stat+parse round-trip for content we already have.
+  try { cache = { doc, mtimeMs: fs.statSync(file).mtimeMs }; } catch { /* best-effort priming only */ }
 }
 
 // IN-PROCESS SERIALIZATION (P1b, 2026-08-05): recordCall's readUsage-then-writeUsage is a

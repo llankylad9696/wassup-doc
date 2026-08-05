@@ -10,7 +10,7 @@
 //   which is exactly how Ep007 shipped without inspect ever having run. Mandatory gates must be
 //   unconditional in code, not flag-gated. See LESSONS.md / SUITE_LESSONS.md.)
 // Exit non-zero if ANY gate fails.
-import { spawnSync } from "node:child_process";
+import { spawnSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -727,20 +727,69 @@ ok = run("RENDER SIGNATURE", "node", [path.join(here, "audit_render_signature.mj
   // suite relies on (verified: hyperframes' own buildReport() computes
   // `ok = errorCount===0 && (!strict || warningCount===0)`, and contrast findings print with
   // the error icon, i.e. count as errors).
-  const chapters = fs.readdirSync(chaptersDir).filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html")));
-  for (const ch of chapters) {
-    const dir = path.join(chaptersDir, ch);
-    // BUG FIX (2026-07-20): this call was passing the literal "--strict" flag despite the comment
-    // immediately above stating (correctly, per `hyperframes check --help`: "--strict: Exit
-    // non-zero on warnings too, Default: false") that no --strict is needed -- errorCount already
-    // includes contrast findings and every real defect (e.g. overlapping_clips_same_track), so
-    // omitting --strict here does not let any genuine gate slip through. The stray flag was
-    // instead hard-failing every chapter on Studio-editability-only warnings (missing element
-    // ids, file-too-large / track-too-dense split suggestions, pointer-events-none notices) that
-    // are correctly categorized as warnings by hyperframes itself and carry no render-correctness
-    // implication.
-    ok = run(`hyperframes check ${ch}`, "npx", ["hyperframes", "check", dir]) && ok;
+  // BUG FIX (2026-07-20): this call was passing the literal "--strict" flag despite the comment
+  // immediately above stating (correctly, per `hyperframes check --help`: "--strict: Exit
+  // non-zero on warnings too, Default: false") that no --strict is needed -- errorCount already
+  // includes contrast findings and every real defect (e.g. overlapping_clips_same_track), so
+  // omitting --strict here does not let any genuine gate slip through. The stray flag was
+  // instead hard-failing every chapter on Studio-editability-only warnings (missing element
+  // ids, file-too-large / track-too-dense split suggestions, pointer-events-none notices) that
+  // are correctly categorized as warnings by hyperframes itself and carry no render-correctness
+  // implication.
+  //
+  // PARALLELIZED (P5, 2026-08-05): confirmed live this was the single largest cost in the AUDIT
+  // stage -- 91.8s of a 112.5s total from 8 sequential `hyperframes check` browser spawns.
+  // Chapters are fully independent renders with no shared state, so there is no correctness
+  // reason to serialize them. Uses async spawn() (not the file's usual spawnSync-based run()
+  // helper) with a bounded worker pool -- unbounded concurrency would just trade wall-clock time
+  // for memory pressure, since each spawn is a real headless-browser process.
+  const HYPERFRAMES_CHECK_CONCURRENCY = 3;
+  const quote = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
+  function runHyperframesCheckAsync(label, dir) {
+    return new Promise((resolve) => {
+      console.log(`\n━━━ ${label} ━━━`);
+      const t0 = Date.now();
+      const isWin32Npx = process.platform === "win32";
+      // Same shell:true-with-a-single-manually-quoted-string approach as the file's own run()
+      // helper above, for the identical reason (Windows .cmd shims cannot exec via shell:false,
+      // and shell:true with an args array is unsafe/unquoted per Node's own DEP0190 warning).
+      const child = isWin32Npx
+        ? spawn(["npx.cmd", "hyperframes", "check", dir].map(quote).join(" "), { shell: true, windowsHide: true })
+        : spawn("npx", ["hyperframes", "check", dir], { shell: false });
+      let stdout = "", stderr = "";
+      child.stdout?.on("data", (d) => { stdout += d; });
+      child.stderr?.on("data", (d) => { stderr += d; });
+      let settled = false;
+      child.on("close", (code) => {
+        if (settled) return; settled = true;
+        process.stdout.write(stdout);
+        process.stderr.write(stderr);
+        timings.push(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+        let chapterOk = code === 0;
+        const contrastHits = [...stdout.matchAll(CONTRAST_RE)];
+        if (contrastHits.length) {
+          chapterOk = false;
+          for (const [, text, got, need, t] of contrastHits)
+            console.error(`✘ CONTRAST FAIL [${label} t=${t}s]: "${text}" ${got}:1 (need ${need}:1) — strengthen the card wash/scrim and re-run. No waiver (2026-07-12 hard rule, all projects).`);
+        }
+        resolve(chapterOk);
+      });
+      child.on("error", (error) => { if (settled) return; settled = true; console.error(`✘ SPAWN FAIL [${label}]: ${error.message}`); resolve(false); });
+    });
   }
+  const chapters = fs.readdirSync(chaptersDir).filter(d => fs.existsSync(path.join(chaptersDir, d, "index.html")));
+  let cursor = 0;
+  let hyperframesOk = true;
+  async function checkWorker() {
+    while (cursor < chapters.length) {
+      const ch = chapters[cursor++];
+      const dir = path.join(chaptersDir, ch);
+      const chapterOk = await runHyperframesCheckAsync(`hyperframes check ${ch}`, dir);
+      hyperframesOk = hyperframesOk && chapterOk;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(HYPERFRAMES_CHECK_CONCURRENCY, chapters.length) }, checkWorker));
+  ok = hyperframesOk && ok;
 }
 
 if (timings.length) console.log(`\ngate timings: ${timings.join("  ·  ")}`);

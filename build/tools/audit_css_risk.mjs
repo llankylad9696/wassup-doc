@@ -44,11 +44,18 @@ function checkChapter(file) {
     const s = parseStyle(styleAttr);
 
     // 1. bottom-anchored inside overflow:visible with no height/max-height cap.
-    if (s.position === "absolute" && s.bottom && !s.top && s.overflow !== "hidden" && !s["max-height"] && !s.height) {
+    // DeepSeek sweep fix (2026-08-05): s.bottom was truthy for the STRING "auto" too, which is not
+    // an anchor at all (it's the CSS default/no-op) -- an element with bottom:auto was being flagged
+    // as "bottom-anchored" when it isn't anchored to anything. Exclude the literal "auto" value.
+    if (s.position === "absolute" && s.bottom && s.bottom !== "auto" && !s.top && s.overflow !== "hidden" && !s["max-height"] && !s.height) {
       issues.push(`${label}: bottom-anchored (bottom:${s.bottom}) with no top/height/max-height cap and overflow not hidden — tall content can render above its own box into whatever sits above it (Webber Ep007 post-mortem)`);
     }
     // 2. fixed-width flex child, no min-width:0.
-    if (s.flex && /^0 0 /.test(s.flex) && s.width && !s["min-width"]) {
+    // DeepSeek sweep fix (2026-08-05): the regex required a trailing space + basis after "0 0"
+    // (e.g. "0 0 auto"), missing the equally-valid two-value shorthand "0 0" (meaning grow:0
+    // shrink:0, basis defaults to auto) with no trailing content -- the same real overflow risk,
+    // just a shorter shorthand. \b0\b anchors on the second "0" without requiring anything after it.
+    if (s.flex && /^0\s+0\b/.test(s.flex) && s.width && !s["min-width"]) {
       issues.push(`${label}: flex:${s.flex} with a fixed width but no min-width:0 — flex items default to min-width:auto, so long text WILL overflow the declared width regardless (Webber Ep007 post-mortem round 2)`);
     }
     // 3. fixed-width nowrap text box.

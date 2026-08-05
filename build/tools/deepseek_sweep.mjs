@@ -38,7 +38,14 @@ const FINDINGS_MD = path.join(ROOT, "build", "DEEPSEEK_SWEEP_FINDINGS.md");
 const FINDINGS_JSON = path.join(ROOT, "build", "audit", "deepseek_sweep_findings.json");
 const MODEL = "deepseek-v4-pro"; // strongest model configured in build/config/llm_routing.json's cost table
 const MAX_FILE_CHARS = 60_000; // DeepSeek's context is large, but keep single-call cost/latency bounded
-const CALL_DELAY_MS = 3000; // be a polite, low-volume caller; this is a background sweep, not a race
+// CONCURRENCY (2026-08-05, user-directed: "can you not spawn multiple deepseek agents to run the
+// audit at the same time instead of one that is queued"). Files are independent -- reviewing one
+// has no bearing on another -- so there is no correctness reason to serialize them. Verified against
+// DeepSeek's own current API docs (api-docs.deepseek.com/quick_start/rate_limit, fetched 2026-08-05):
+// deepseek-v4-pro allows up to 500 concurrent requests per account before a 429. 15 stays a small
+// fraction of that headroom while still running the whole ~97-file tree in well under the time one
+// serial pass took, and leaves room for other things sharing the same DEEPSEEK_API_KEY.
+const SWEEP_CONCURRENCY = 15;
 
 const argv = process.argv.slice(2);
 const loop = argv.includes("--loop");
@@ -96,12 +103,16 @@ async function callDeepseek(env, systemText, userText) {
     model: MODEL,
     messages: [{ role: "system", content: systemText }, { role: "user", content: userText }],
     thinking: { type: "enabled" },
-    // BUDGET FIX (confirmed live, first real run): max_tokens caps reasoning_tokens + completion
-    // tokens TOGETHER -- a 3000 budget let thinking consume all 3000 reasoning tokens and leave
-    // 0 for the actual JSON answer (finish_reason:"length", content:""), which silently looked
-    // like "0 findings" instead of a truncated/failed call. 8000 gives real headroom for both a
-    // full reasoning pass over a large file AND the JSON answer.
-    max_tokens: 8000,
+    // BUDGET FIX (confirmed live across two real runs): max_tokens caps reasoning_tokens +
+    // completion tokens TOGETHER, and DeepSeek's own docs (api-docs.deepseek.com/guides/
+    // thinking_mode, fetched 2026-08-05) confirm deepseek-v4-pro maps even reasoning_effort:"low"
+    // to its internal "high" tier -- there is no way to meaningfully shrink reasoning consumption
+    // on this model, only to budget around it. 8000 was still too tight for this repo's larger
+    // audit_*/gen.mjs-scale files (finish_reason:"length", content:"" -- the failure this script
+    // already treats as non-cached/retry-next-pass, but no reason to wait multiple passes for a
+    // budget that's simply too small). 16000 gives real headroom for a full reasoning pass over a
+    // near-MAX_FILE_CHARS file AND the JSON answer.
+    max_tokens: 16000,
     response_format: { type: "json_object" },
   };
   const json = await requestJson(`${base}/chat/completions`, {
@@ -163,34 +174,55 @@ function appendFindingsMd(rel, result) {
   fs.appendFileSync(FINDINGS_MD, block);
 }
 
+// BOUNDED CONCURRENCY POOL: SWEEP_CONCURRENCY workers pull from one shared queue, so files stay
+// independent (no ordering assumption) while the number of simultaneous in-flight DeepSeek calls is
+// capped -- unbounded parallelism across ~97 files would just trade a request queue for a rate-limit
+// queue. Local to this file rather than a new lib/ helper: this is the sweep's only caller, and this
+// project's own convention (build/tools/CLAUDE.md) is to promote to lib/ once a SECOND real caller
+// exists, not speculatively.
+async function reviewOneFile(env, state, absPath) {
+  const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+  const content = fs.readFileSync(absPath, "utf8");
+  const hash = sha256(content);
+  if (!rescanAll && state.files[rel]?.sha256 === hash) return null;
+  try {
+    const result = await reviewFile(env, absPath);
+    appendFindingsMd(rel, result);
+    if (result.error) {
+      // Do NOT cache the hash on a failed/unparseable response -- otherwise a file this call
+      // genuinely failed on (truncation, transient API error mid-parse) would be marked
+      // "reviewed" forever and never get a real review on a later pass.
+      console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
+      return { rel, findingsCount: 0, errored: true };
+    }
+    state.files[rel] = { sha256: hash, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+    writeJson(STATE_FILE, state);
+    console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
+    return { rel, findingsCount: result.findings.length, errored: false };
+  } catch (error) {
+    console.error(`[deepseek_sweep] ${rel}: FAILED -- ${error.message} (will retry next pass, not cached)`);
+    return { rel, findingsCount: 0, errored: true };
+  }
+}
+
 async function sweepOnce(env, state) {
   const files = listToolFiles();
+  let cursor = 0;
   let reviewed = 0, withFindings = 0, totalFindings = 0;
-  for (const absPath of files) {
-    const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
-    const content = fs.readFileSync(absPath, "utf8");
-    const hash = sha256(content);
-    if (!rescanAll && state.files[rel]?.sha256 === hash) continue;
-    try {
-      const result = await reviewFile(env, absPath);
-      reviewed++;
-      if (result.findings.length) { withFindings++; totalFindings += result.findings.length; }
-      appendFindingsMd(rel, result);
-      if (result.error) {
-        // Do NOT cache the hash on a failed/unparseable response -- otherwise a file this call
-        // genuinely failed on (truncation, transient API error mid-parse) would be marked
-        // "reviewed" forever and never get a real review on a later pass.
-        console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
-      } else {
-        state.files[rel] = { sha256: hash, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
-        writeJson(STATE_FILE, state);
-        console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
+  async function worker() {
+    while (cursor < files.length) {
+      const absPath = files[cursor++];
+      const outcome = await reviewOneFile(env, state, absPath);
+      if (outcome) {
+        reviewed++;
+        if (outcome.findingsCount) { withFindings++; totalFindings += outcome.findingsCount; }
       }
-    } catch (error) {
-      console.error(`[deepseek_sweep] ${rel}: FAILED -- ${error.message} (will retry next pass, not cached)`);
+      // Stagger each worker's own next call slightly rather than a global serial delay -- keeps
+      // SWEEP_CONCURRENCY calls genuinely overlapping in flight instead of bursting together.
+      await sleep(500);
     }
-    await sleep(CALL_DELAY_MS);
   }
+  await Promise.all(Array.from({ length: Math.min(SWEEP_CONCURRENCY, files.length) }, worker));
   console.log(`[deepseek_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings.`);
   return reviewed;
 }
