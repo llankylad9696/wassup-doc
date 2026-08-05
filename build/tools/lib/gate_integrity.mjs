@@ -105,7 +105,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/transcript_cue.mjs",
   "build/tools/lib/plan_binding.mjs",
   "build/tools/lib/census_integrity.mjs",
-  "build/tools/lib/grocery_topics.mjs",
+  "build/tools/lib/entity_manifest.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",

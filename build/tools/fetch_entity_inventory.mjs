@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // ENTITY/BRAND INVENTORY (2026-07-30, Phase 2 of the media-first sourcing plan). Runs a broad,
 // per-entity provider search BEFORE/alongside author_grocery_media_plan.mjs's per-beat search,
-// pooling what is genuinely available for each named brand/topic (build/tools/lib/grocery_topics.mjs
-// -- the SAME entity list author_grocery_media_plan.mjs uses, imported once so the two never drift)
+// pooling what is genuinely available for each named brand/topic (build/tools/lib/entity_manifest.mjs
+// -- the SAME entity list author_grocery_media_plan.mjs uses, derived once so the two never drift)
 // so fetch_history_media.mjs's per-item search can warm-start from a real inventory instead of
 // searching cold for every shot that mentions the same brand.
 //
@@ -13,12 +13,12 @@
 //
 // Query ladder (2026-07-30): each entity searches its literal subject first; if that comes back
 // thinner than MIN_CANDIDATES_BEFORE_BROADENING, it automatically re-queries using the entity's own
-// broader thematic `context` text (grocery_topics.mjs already carries this for every entity) --
-// this is the "baking -> cookies -> cake" broadening the user asked for, generalized as "subject,
-// then context" rather than a hand-authored synonym list. A future entity author can extend any
-// TOPICS row with an optional `broaderTerms: [...]` array for a longer ladder; this tool reads it if
-// present and falls back to [subject, context] when absent, so today's 2-rung ladder is not a hard
-// ceiling.
+// broader thematic `context` text (entity_manifest.mjs derives this for every entity from the
+// beat's own queryFamilies) -- this is the "baking -> cookies -> cake" broadening the user asked
+// for, generalized as "subject, then context" rather than a hand-authored synonym list. Since
+// 2026-08-05 every entity also carries a derived `broaderTerms: [...]` ladder (the beat's
+// queryFamilies, ~4 rungs per beat instead of the old shared 2), which this tool reads when
+// present and falls back to [subject, context] when absent.
 //
 // Usage: node build/tools/fetch_entity_inventory.mjs [--limit N]
 import fs from "node:fs";
@@ -32,7 +32,7 @@ import { loadDegradedProviderIds } from "./lib/provider_essentiality.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { TOPICS } from "./lib/grocery_topics.mjs";
+import { loadEntities } from "./lib/entity_manifest.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("fetch_entity_inventory.mjs");
@@ -149,7 +149,10 @@ async function buildEntity(entity) {
 
 async function run() {
   const entities = {};
-  for (const entity of TOPICS) {
+  // DERIVED per episode from the script (see lib/entity_manifest.mjs) -- was a hand-authored,
+  // Grocery-Verdict-specific TOPICS array in shared tool code until 2026-08-05.
+  const manifest = loadEntities({ root: ROOT, episode: EPISODE });
+  for (const entity of manifest) {
     entities[entity.section] = await buildEntity(entity);
     const c = entities[entity.section].candidateCounts;
     console.log(`  ${entity.section}: image=${c.image} video=${c.video} (ladder: ${entities[entity.section].queryLadder.map((r) => r.role).join(" -> ")})`);

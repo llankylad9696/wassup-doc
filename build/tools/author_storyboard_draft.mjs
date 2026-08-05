@@ -42,7 +42,6 @@ const censusPath = path.resolve(ROOT, value("--census", "build/storyboard/media_
 const planPath = path.resolve(ROOT, value("--plan", "build/media_plan.json"));
 const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/history_manifest.json"));
 const musicSelPath = path.resolve(ROOT, value("--music-selections", "assets/audio/music/_review/selections.json"));
-const stylePath = path.resolve(ROOT, "build", "style_profiles", `${value("--style-profile", "listicle_senior")}.json`);
 const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence.json");
 const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
@@ -51,11 +50,31 @@ const outPath = path.resolve(ROOT, value("--out", "build/storyboard/draft_storyb
 const census = readJson(censusPath);
 const plan = readJson(planPath);
 const manifest = readJson(manifestPath);
-const style = readJson(stylePath);
 const intel = readJson(intelPath);
 const documentaryProfile = readJson(documentaryProfilePath);
 const transitionDefault = documentaryProfile.shotRules?.transitionDefault || "hard-cut";
 const channelProfile = readJson(channelProfilePath);
+
+// STYLE PROFILE IS CHANNEL-DERIVED, NOT A CLI DEFAULT (2026-08-05). This file already computed the
+// dominant profile from channel_profile.json's weighted profile_mix -- but only to write the
+// `styleProfile` field and the nicheConfirmation prose. The pacing/shot-range/motion-grammar data
+// actually driving the draft was loaded from `--style-profile`, defaulting to "listicle_senior".
+// A documentary-dominant channel therefore DECLARED "documentary" while being BUILT with listicle
+// pacing -- two copies of "which format is this" drifting apart, this repo's most-repeated failure
+// class (build/tools/CLAUDE.md). The mix is now the single source of truth for both, so a new
+// channel gets its own pacing from its own profile with no code change; --style-profile remains as
+// an explicit override for deliberate one-off experiments, and is reported when used.
+function dominantStyleProfile(mix) {
+  const entries = Object.entries(mix || {}).filter(([, weight]) => Number.isFinite(weight));
+  if (!entries.length) throw new Error("author_storyboard_draft: channel_profile.json has no usable profile_mix -- cannot resolve a style profile (fail closed, never silently assume listicle_senior)");
+  return entries.sort((a, b) => b[1] - a[1])[0][0];
+}
+const styleProfileOverride = value("--style-profile", "");
+const styleProfileId = styleProfileOverride || dominantStyleProfile(channelProfile.profile_mix);
+const stylePath = path.resolve(ROOT, "build", "style_profiles", `${styleProfileId}.json`);
+if (!fs.existsSync(stylePath)) throw new Error(`author_storyboard_draft: style profile "${styleProfileId}" resolved from ${styleProfileOverride ? "--style-profile" : "channel_profile.json profile_mix"} but build/style_profiles/${styleProfileId}.json does not exist`);
+const style = readJson(stylePath);
+console.error(`author_storyboard_draft: style profile "${styleProfileId}" (${styleProfileOverride ? "explicit --style-profile override" : `channel_profile.json profile_mix dominant, confidence ${channelProfile.confidence}`})`);
 const musicSelections = fs.existsSync(musicSelPath) ? readJson(musicSelPath) : null;
 
 const manifestByName = new Map((manifest.assets || []).map((a) => [a.name, a]));
@@ -283,7 +302,7 @@ const bgmFile = bgmFiles.find((f) => f.includes(census.episode?.toLowerCase?.() 
 
 const storyboard = {
   episode: census.episode,
-  styleProfile: Object.entries(channelProfile.profile_mix).sort((a, b) => b[1] - a[1])[0][0],
+  styleProfile: styleProfileId,
   durationSec,
   nicheConfirmation: {
     method: "clear_from_script",

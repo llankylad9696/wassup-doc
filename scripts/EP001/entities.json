@@ -1,0 +1,31 @@
+{
+  "_comment": "Per-episode entity overrides consumed by build/tools/lib/entity_manifest.mjs. Keyed by beat id (scripts/EP001/beats.json). Everything omitted here is DERIVED from beats.json + sources.json; only put a field here when it is genuinely not derivable from the script. The main case is `domain`: a brand's own official website is real-world knowledge that appears in neither the narration nor the citation list, and it is used only for the brand-logo lane. `subject` overrides are for thematic (non-countdown) beats where the opening sentence names no entity. Migrated 2026-08-05 from the retired build/tools/lib/grocery_topics.mjs TOPICS array.",
+
+  "hook": {
+    "domain": "flowersfoods.com",
+    "subject": "major American packaged bread brands"
+  },
+  "item10_wonder_bread": { "domain": "wonderbread.com" },
+  "item09_natures_own": { "domain": "naturesownbread.com" },
+  "item08_sara_lee": { "domain": "saraleebread.com" },
+  "item07_arnold": { "domain": "arnoldbread.com" },
+  "item06_thomas": { "domain": "thomasbreads.com" },
+  "ownership_structure": {
+    "domain": "bimbobakeriesusa.com",
+    "subject": "Bimbo Bakeries and Flowers Foods ownership"
+  },
+  "item04_pepperidge_farm": { "domain": "pepperidgefarm.com" },
+  "item03_oroweat": { "domain": "oroweat.com" },
+  "item02_daves_killer_bread": { "domain": "daveskillerbread.com" },
+  "item01_martins": { "domain": "potatorolls.com" },
+  "best_intro": {
+    "subject": "independent third-party bread testing and certification"
+  },
+  "best03_ezekiel": { "domain": "foodforlife.com" },
+  "best02_one_degree": { "domain": "onedegreeorganics.com" },
+  "best01_silver_hills": { "domain": "silverhillsbakery.ca" },
+  "outro": {
+    "domain": "groceryverdict.com",
+    "subject": "five-ingredient bread rule"
+  }
+}

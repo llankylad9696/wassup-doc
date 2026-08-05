@@ -25,7 +25,7 @@ import path from "node:path";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
-import { TOPICS } from "./lib/grocery_topics.mjs";
+import { loadEntities } from "./lib/entity_manifest.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -37,13 +37,23 @@ const TRANSCRIPT = path.join(ROOT, "videos", EPISODE, "build", "transcript", "TH
 const { words, durationSec } = loadWords(TRANSCRIPT);
 if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
 
-// Every section after the hook MUST carry a cue and MUST resolve against the live transcript,
+// DERIVED, NOT HARDCODED (2026-08-05). This was `import { TOPICS } from "./lib/grocery_topics.mjs"`
+// -- a hand-authored 15-row array of this one episode's brands, living in shared gate-pinned tool
+// code. Shipping episode 2, let alone channel 2, meant editing a tool. The list is now derived per
+// episode from scripts/<EP>/beats.json + sources.json (see lib/entity_manifest.mjs); no niche,
+// brand, or channel string survives in this file's inputs.
+const TOPICS = loadEntities({ root: ROOT, episode: EPISODE, transcript: TRANSCRIPT });
+
+// Every section after the first MUST carry a cue and MUST resolve against the live transcript,
 // in order -- a cue that fails to match is a hard failure (bad cue text or genuine re-timing
 // need), never a segment-index guess. resolveOrderedCues also enforces chronological order:
 // a cue matching before the previous section's cue is exactly as wrong as not matching at all.
+// entity_manifest.mjs already aligned these cues, so this is a deliberate INDEPENDENT re-check of
+// the same fact by the same shared resolver every other timing tool uses -- not redundant work.
 const cueSections = TOPICS.filter(t => t.cue);
 const resolved = resolveOrderedCues(words, cueSections.map(t => ({ id: t.section, cue: t.cue })));
-const boundaryStart = new Map([["hook", 0]]);
+// The opening section starts at t=0 by definition; its id comes from the script, never a literal.
+const boundaryStart = new Map([[TOPICS[0].section, 0]]);
 for (const r of resolved) boundaryStart.set(r.id, r.startSec);
 const sectionOrder = TOPICS.map(t => t.section);
 const sectionEnd = new Map();
