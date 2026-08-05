@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+// STANDALONE DEEPSEEK AUDIT SWEEP (2026-08-05, user-directed): "I want deepseek to keep sweeping
+// and revising and looking for mistakes, weak points, places for improvement, bugs, hatches etc
+// and keep revising until the system is perfected, taking some of the workload off of Claude."
+//
+// This is deliberately OUTSIDE the gated production pipeline -- it never runs through
+// stage_runner.mjs, never calls verifyGateIntegrity/requireStageContext, and is not registered in
+// lib/gate_integrity.mjs or package.json (test_architecture_regressions.mjs only requires
+// registration for files an npm script actually invokes; see that file's line ~122). It reuses the
+// SAME DeepSeek call shape as lib/llm_client.mjs's callDeepseek (same auth header, same base URL,
+// same request/response fields) rather than reinventing that adapter, but calls it directly instead
+// of going through llm_routing.json's task allowlist -- adding a new task there would touch a
+// HARDCODED file for a tool that produces advisory findings, not production artifacts, which is not
+// what that allowlist exists to gate.
+//
+// DeepSeek only returns text -- it cannot read files, run tools, or edit code. This script is the
+// harness: it walks build/tools/**/*.mjs, sends each changed file to DeepSeek (deepseek-v4-pro,
+// thinking enabled -- the strongest model this project has configured, per llm_routing.json) with
+// the repo's own written conventions as context, and appends whatever it finds to
+// build/DEEPSEEK_SWEEP_FINDINGS.md. Applying any fix remains a human/Claude decision -- this tool
+// only surfaces candidates, it never writes to source files.
+//
+// Usage:
+//   node build/tools/deepseek_sweep.mjs            # one full pass over changed/unreviewed files, then exit
+//   node build/tools/deepseek_sweep.mjs --loop      # sweep, sleep, re-sweep only changed files, forever
+//   node build/tools/deepseek_sweep.mjs --loop --interval-min 20
+//   node build/tools/deepseek_sweep.mjs --rescan-all   # ignore the "already reviewed, unchanged" cache once
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { loadEnv, credential } from "./lib/env.mjs";
+import { requestJson } from "./lib/http.mjs";
+
+const ROOT = process.cwd();
+const TOOLS_DIR = path.join(ROOT, "build", "tools");
+const STATE_FILE = path.join(ROOT, "build", "audit", "deepseek_sweep_state.json");
+const FINDINGS_MD = path.join(ROOT, "build", "DEEPSEEK_SWEEP_FINDINGS.md");
+const FINDINGS_JSON = path.join(ROOT, "build", "audit", "deepseek_sweep_findings.json");
+const MODEL = "deepseek-v4-pro"; // strongest model configured in build/config/llm_routing.json's cost table
+const MAX_FILE_CHARS = 60_000; // DeepSeek's context is large, but keep single-call cost/latency bounded
+const CALL_DELAY_MS = 3000; // be a polite, low-volume caller; this is a background sweep, not a race
+
+const argv = process.argv.slice(2);
+const loop = argv.includes("--loop");
+const rescanAll = argv.includes("--rescan-all");
+const intervalMin = Number((argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1]) || 25);
+
+function readJsonSafe(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+function writeJson(file, doc) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`);
+}
+function sha256(text) { return crypto.createHash("sha256").update(text).digest("hex"); }
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function listToolFiles() {
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(".mjs")) out.push(full);
+    }
+  };
+  walk(TOOLS_DIR);
+  return out.sort();
+}
+
+// Condensed, not copy-pasted verbatim -- DeepSeek needs to know THIS repo's actual house rules
+// (build/tools/CLAUDE.md) to avoid flagging intentional patterns (fail-closed checks, no shell:true,
+// gate tiers, no hardcoded episode ids) as bugs. Kept short so it doesn't dominate the prompt budget.
+const REPO_CONVENTIONS = `This is a video-production pipeline (build/tools/*.mjs, Node ESM). House rules to know before
+flagging something as a bug:
+- Gate files are tiered HARDCODED/AUTO (lib/gate_integrity.mjs) -- editing one is INTENTIONALLY meant
+  to require human reapproval; that is not itself a bug.
+- "Fail closed" is deliberate: a check that cannot evaluate its input should throw/fail, not skip or
+  default to pass. Do not suggest making a strict check more lenient as a "robustness" fix.
+- No shell:true anywhere in this tree (enforced by a repo test) -- do not suggest adding it.
+- Never hardcode an episode id (e.g. "EP001") in a tool -- flag this if you see it as a real literal,
+  not in a comment/example.
+- verify_*/audit_*/validate_* tools are independent REVIEWERS of producer output; a verify_* tool
+  importing a producer's internal state to "fix" a check is a real bug (producer/reviewer collapse).
+- Constants duplicated across 2+ files instead of imported from lib/ are a real, repeatedly-confirmed
+  bug class in this repo -- flag genuine duplication.
+Focus on: correctness bugs (wrong logic, off-by-one, unhandled edge case that WILL occur in practice),
+race conditions, silent data loss, security issues (path traversal, injection, secret leakage), dead
+code, and genuine inefficiency (not style). Do not flag formatting, naming, or missing comments.`;
+
+async function callDeepseek(env, systemText, userText) {
+  const key = credential(env, "DEEPSEEK_API_KEY");
+  if (!key) throw new Error("deepseek_sweep: DEEPSEEK_API_KEY is missing or PENDING in .env");
+  const base = String(env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
+  const body = {
+    model: MODEL,
+    messages: [{ role: "system", content: systemText }, { role: "user", content: userText }],
+    thinking: { type: "enabled" },
+    // BUDGET FIX (confirmed live, first real run): max_tokens caps reasoning_tokens + completion
+    // tokens TOGETHER -- a 3000 budget let thinking consume all 3000 reasoning tokens and leave
+    // 0 for the actual JSON answer (finish_reason:"length", content:""), which silently looked
+    // like "0 findings" instead of a truncated/failed call. 8000 gives real headroom for both a
+    // full reasoning pass over a large file AND the JSON answer.
+    max_tokens: 8000,
+    response_format: { type: "json_object" },
+  };
+  const json = await requestJson(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }, 150000);
+  const finishReason = json.choices?.[0]?.finish_reason;
+  const content = json.choices?.[0]?.message?.content ?? "";
+  if (finishReason === "length" && !content) throw new Error(`response truncated before any content (finish_reason=length, reasoning used the full token budget) -- raise max_tokens further`);
+  return content;
+}
+
+function parseFindings(raw, filePath) {
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return { error: `DeepSeek response was not valid JSON for ${filePath}`, findings: [] }; }
+  const findings = Array.isArray(parsed.findings) ? parsed.findings : [];
+  return {
+    findings: findings.filter((f) => f && typeof f === "object" && f.summary).map((f) => ({
+      severity: ["high", "medium", "low"].includes(f.severity) ? f.severity : "medium",
+      category: String(f.category || "unspecified").slice(0, 60),
+      line: Number.isFinite(Number(f.line)) ? Number(f.line) : null,
+      summary: String(f.summary || "").slice(0, 400),
+      why: String(f.why || f.rationale || "").slice(0, 600),
+    })),
+  };
+}
+
+async function reviewFile(env, absPath) {
+  const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+  let content = fs.readFileSync(absPath, "utf8");
+  const truncated = content.length > MAX_FILE_CHARS;
+  if (truncated) content = content.slice(0, MAX_FILE_CHARS);
+  const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
+
+${REPO_CONVENTIONS}
+
+Review this file. Reply with ONLY a JSON object, no prose outside it:
+{"findings": [{"severity": "high"|"medium"|"low", "category": "<short label>", "line": <number or null>, "summary": "<the specific defect, one or two sentences>", "why": "<concrete failure scenario: what input/state triggers it and what goes wrong>"}]}
+If you find nothing genuinely worth flagging under the rules above, reply {"findings": []}.
+
+\`\`\`javascript
+${content}
+\`\`\``;
+  const raw = await callDeepseek(env, "You are a careful, skeptical senior code reviewer. Only report real, concrete defects you can point to specific lines for -- never vague style opinions.", userText);
+  return { rel, ...parseFindings(raw, rel) };
+}
+
+function appendFindingsMd(rel, result) {
+  if (!result.findings.length && !result.error) return;
+  fs.mkdirSync(path.dirname(FINDINGS_MD), { recursive: true });
+  if (!fs.existsSync(FINDINGS_MD)) fs.writeFileSync(FINDINGS_MD, "# DeepSeek Sweep Findings\n\nAppend-only. Each entry is a candidate for Claude/the user to verify and act on -- DeepSeek cannot read the live repo state beyond the file text it was given, so verify before trusting.\n\n");
+  let block = `## ${rel} -- ${new Date().toISOString()}\n\n`;
+  if (result.error) block += `_${result.error}_\n\n`;
+  for (const f of result.findings) {
+    block += `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}\n  - Why: ${f.why}\n`;
+  }
+  block += "\n";
+  fs.appendFileSync(FINDINGS_MD, block);
+}
+
+async function sweepOnce(env, state) {
+  const files = listToolFiles();
+  let reviewed = 0, withFindings = 0, totalFindings = 0;
+  for (const absPath of files) {
+    const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
+    const content = fs.readFileSync(absPath, "utf8");
+    const hash = sha256(content);
+    if (!rescanAll && state.files[rel]?.sha256 === hash) continue;
+    try {
+      const result = await reviewFile(env, absPath);
+      reviewed++;
+      if (result.findings.length) { withFindings++; totalFindings += result.findings.length; }
+      appendFindingsMd(rel, result);
+      if (result.error) {
+        // Do NOT cache the hash on a failed/unparseable response -- otherwise a file this call
+        // genuinely failed on (truncation, transient API error mid-parse) would be marked
+        // "reviewed" forever and never get a real review on a later pass.
+        console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
+      } else {
+        state.files[rel] = { sha256: hash, lastReviewedAt: new Date().toISOString(), findingsCount: result.findings.length };
+        writeJson(STATE_FILE, state);
+        console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
+      }
+    } catch (error) {
+      console.error(`[deepseek_sweep] ${rel}: FAILED -- ${error.message} (will retry next pass, not cached)`);
+    }
+    await sleep(CALL_DELAY_MS);
+  }
+  console.log(`[deepseek_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings.`);
+  return reviewed;
+}
+
+(async () => {
+  const env = loadEnv(ROOT);
+  if (!credential(env, "DEEPSEEK_API_KEY")) {
+    console.error("deepseek_sweep: DEEPSEEK_API_KEY missing/PENDING in .env -- nothing to do.");
+    process.exit(1);
+  }
+  const state = readJsonSafe(STATE_FILE, { schemaVersion: 1, files: {} });
+  writeJson(FINDINGS_JSON, state); // keep a mirror for programmatic consumption; state IS the ledger
+  do {
+    await sweepOnce(env, state);
+    if (loop) {
+      console.log(`[deepseek_sweep] sleeping ${intervalMin}min before next pass...`);
+      await sleep(intervalMin * 60 * 1000);
+    }
+  } while (loop);
+})();

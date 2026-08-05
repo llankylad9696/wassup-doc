@@ -1,0 +1,1240 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "censusHash": "f864759c16a7d993ed4d14a14540bad5229ec4212f07093b16852b7d0ec1b22d",
+  "revisionHash": "fdc1de8444dd12d918e520ac29d74a733d9b004746c803490a8f02b5bed55a21",
+  "reviewerAgent": "claude",
+  "reviewerRunId": "3dd17052-c56a-4c13-b6cb-26e4bdb4da7a",
+  "reviewerRole": "independent-storyboard-critic",
+  "skillsInvoked": [
+    "hyperframes-core",
+    "hyperframes-creative"
+  ],
+  "verdict": "fail",
+  "beatVerdicts": [
+    {
+      "beatId": "hook_shot001",
+      "status": "fail",
+      "notes": "Static still image without pan/zoom treatment may cause the hook opening to feel flat and unengaging."
+    },
+    {
+      "beatId": "hook_shot002",
+      "status": "pass",
+      "notes": "Short video clip with inherent motion fits the fast-paced hook sequence, no additional treatment needed."
+    },
+    {
+      "beatId": "hook_shot003",
+      "status": "fail",
+      "notes": "Still image without any motion treatment risks feeling static in an otherwise kinetic hook sequence."
+    },
+    {
+      "beatId": "hook_shot004",
+      "status": "pass",
+      "notes": "Video provides necessary movement; treatment absence is acceptable for a quick-cut hook beat."
+    },
+    {
+      "beatId": "hook_shot005",
+      "status": "fail",
+      "notes": "Another static image lacking motion treatment; it interrupts the visual flow of the hook."
+    },
+    {
+      "beatId": "hook_shot006",
+      "status": "pass",
+      "notes": "The video clip sustains momentum well without extra treatment in this fast sequence."
+    },
+    {
+      "beatId": "hook_shot007",
+      "status": "fail",
+      "notes": "No motion on this still image may cause a momentary loss of viewer engagement during the hook."
+    },
+    {
+      "beatId": "hook_shot008",
+      "status": "pass",
+      "notes": "Video beat at 3.1s is acceptably paced, though slightly longer duration could be trimmed for tighter hook."
+    },
+    {
+      "beatId": "hook_shot009",
+      "status": "fail",
+      "notes": "Longer still image without motion treatment drags the pacing; adding a slow zoom would sustain visual interest."
+    },
+    {
+      "beatId": "hook_shot010",
+      "status": "pass",
+      "notes": "Motion from video clip keeps the sequence alive; no treatment needed."
+    },
+    {
+      "beatId": "hook_shot011",
+      "status": "fail",
+      "notes": "Generated still image held for 3.1s without treatment feels static and diminishes hook intensity."
+    },
+    {
+      "beatId": "hook_shot012",
+      "status": "pass",
+      "notes": "Video clip provides sufficient motion to hold attention within this portion of the hook."
+    },
+    {
+      "beatId": "hook_shot013",
+      "status": "fail",
+      "notes": "Still image with no motion at this stage of the hook creates an uninteresting pause."
+    },
+    {
+      "beatId": "hook_shot014",
+      "status": "fail",
+      "notes": "Another untreated still image of 3.1s fails to maintain the hook's visual energy."
+    },
+    {
+      "beatId": "hook_shot015",
+      "status": "fail",
+      "notes": "Static display of this still for 3.1s without treatment risks losing viewer attention."
+    },
+    {
+      "beatId": "hook_shot016",
+      "status": "pass",
+      "notes": "Video clip naturally carries the beat; no additional treatment required for effective pacing."
+    },
+    {
+      "beatId": "hook_shot017",
+      "status": "fail",
+      "notes": "Final hook still image lacks motion treatment, leaving a weak impression at sequence end."
+    },
+    {
+      "beatId": "hook_shot018",
+      "status": "pass",
+      "notes": "Concluding video beat of the hook works well without treatment, providing a clean cut to the next section."
+    },
+    {
+      "beatId": "item10_shot001",
+      "status": "fail",
+      "notes": "Hero image held for 4.9s without any motion treatment fails to capitalize on its narrative importance, risking viewer disengagement."
+    },
+    {
+      "beatId": "item10_shot002",
+      "status": "pass",
+      "notes": "Video clip delivers necessary movement, maintaining engagement through this segment without extra treatment."
+    },
+    {
+      "beatId": "item10_shot003",
+      "status": "fail",
+      "notes": "Long still image of 4.9s with no motion treatment feels inert and undermines the segment's visual rhythm."
+    },
+    {
+      "beatId": "item10_shot004",
+      "status": "pass",
+      "notes": "Video content provides inherent motion, so no additional treatment is needed to hold attention."
+    },
+    {
+      "beatId": "item10_shot005",
+      "status": "fail",
+      "notes": "Static still held for 4.9s without a Ken Burns effect diminishes visual storytelling momentum."
+    },
+    {
+      "beatId": "item10_shot006",
+      "status": "pass",
+      "notes": "Video clip with natural motion supports the segment's pacing effectively without treatment."
+    },
+    {
+      "beatId": "item10_shot007",
+      "status": "fail",
+      "notes": "Final still image in this slice lacks motion treatment, ending the segment on a static note that may lose viewer interest."
+    },
+    {
+      "beatId": "item10_shot008",
+      "status": "pass",
+      "notes": "Stock video clip, consistent 4.9s length. No transition given, which is acceptable if the content flows naturally from the previous still."
+    },
+    {
+      "beatId": "item10_shot009",
+      "status": "pass",
+      "notes": "Another still image with identical pacing; repetitive pattern of still-video-still without treatment may feel monotonous over time."
+    },
+    {
+      "beatId": "item10_shot010",
+      "status": "pass",
+      "notes": "Video beat matches the established rhythm; lack of transition continues the utilitarian editing style."
+    },
+    {
+      "beatId": "item10_shot011",
+      "status": "fail",
+      "notes": "Placeholder image again; this introduces inconsistency that breaks the viewer's immersion and trust in the edit."
+    },
+    {
+      "beatId": "item10_shot012",
+      "status": "pass",
+      "notes": "Standard video beat; the pattern of stills and clips alternates evenly, but transitions are needed to soften sharp cuts."
+    },
+    {
+      "beatId": "item10_shot013",
+      "status": "pass",
+      "notes": "Still image continues the sequence; the static treatment may work if the image is striking, but cinematography could be enhanced."
+    },
+    {
+      "beatId": "item10_shot014",
+      "status": "pass",
+      "notes": "Video clip length matches predecessors; overall pacing is consistent, though the segment risks becoming predictable."
+    },
+    {
+      "beatId": "item10_shot015",
+      "status": "fail",
+      "notes": "Placeholder image with abruptly shortened duration disrupts the rhythm; this sudden change feels jarring without narrative justification."
+    },
+    {
+      "beatId": "item10_shot016",
+      "status": "fail",
+      "notes": "Short video clip follows another short beat, compounding the pacing disruption; this pair feels like an editing error unless intentional."
+    },
+    {
+      "beatId": "item09_shot001",
+      "status": "pass",
+      "notes": "New item begins with a still image at normal length; return to 4.9s restores rhythm after the previous brief beats."
+    },
+    {
+      "beatId": "item09_shot002",
+      "status": "pass",
+      "notes": "Video follows still, consistent pattern; still no transition, which continues the raw documentary aesthetic."
+    },
+    {
+      "beatId": "item09_shot003",
+      "status": "fail",
+      "notes": "Placeholder image appears again; all open-media files should be replaced before final delivery to avoid amateurish look."
+    },
+    {
+      "beatId": "item09_shot004",
+      "status": "pass",
+      "notes": "Standard video clip; the repetitive beat length might be tiring without visual variety or explanatory text overlays."
+    },
+    {
+      "beatId": "item09_shot005",
+      "status": "pass",
+      "notes": "Still image in a predictable sequence; consider breaking the pattern with a longer or shorter beat to maintain interest."
+    },
+    {
+      "beatId": "item09_shot006",
+      "status": "pass",
+      "notes": "Video continues the alternation; the strict tempo could benefit from dynamic pacing based on content intensity."
+    },
+    {
+      "beatId": "item09_shot007",
+      "status": "fail",
+      "notes": "Yet another placeholder; at this point, it's clear these are not final and detract from the professional quality."
+    },
+    {
+      "beatId": "item09_shot008",
+      "status": "pass",
+      "notes": "Video clip with standard length; the persistent lack of transitions makes the cut feel unfinished or rough."
+    },
+    {
+      "beatId": "item09_shot009",
+      "status": "pass",
+      "notes": "Still image; while the pacing is consistent, each beat lacks any motion effect that could enhance visual storytelling."
+    },
+    {
+      "beatId": "item09_shot010",
+      "status": "pass",
+      "notes": "Video clip; the beat structure is sound but the absence of any transition may lead to a choppy final product."
+    },
+    {
+      "beatId": "item09_shot011",
+      "status": "fail",
+      "notes": "Placeholder image undermines the credibility of the edit; must be swapped with a proper asset."
+    },
+    {
+      "beatId": "item09_shot012",
+      "status": "pass",
+      "notes": "Video clip; the segment ends with a balanced rhythm, though the preceding placeholders need resolution."
+    },
+    {
+      "beatId": "item09_shot013",
+      "status": "pass",
+      "notes": "Final still image; the consistent 4.9s duration wraps up the part without a strong punch; a slight hold or fade could help."
+    },
+    {
+      "beatId": "item09_shot014",
+      "status": "pass",
+      "notes": "Video clip pacing consistent with sequence; hard cut transition serves straightforward narrative flow."
+    },
+    {
+      "beatId": "item09_shot015",
+      "status": "pass",
+      "notes": "Shorter 3.69s still image provides slight tempo variation; works as a closing beat for item09."
+    },
+    {
+      "beatId": "item08_shot001",
+      "status": "pass",
+      "notes": "Video opens item08 at 4.9s; standard duration and hard cut maintain pacing."
+    },
+    {
+      "beatId": "item08_shot002",
+      "status": "pass",
+      "notes": "Still image at 4.9s follows video; alternating media types keeps visual interest despite no treatment."
+    },
+    {
+      "beatId": "item08_shot003",
+      "status": "pass",
+      "notes": "Video clip continues the alternating pattern; pacing feels even."
+    },
+    {
+      "beatId": "item08_shot004",
+      "status": "pass",
+      "notes": "Still image with no zoom or pan; acceptable but a slow push-in could enhance narrative focus."
+    },
+    {
+      "beatId": "item08_shot005",
+      "status": "pass",
+      "notes": "HERO video beat at 4.9s; no special treatment, but prominent placement suggests key content; hard cut is clean."
+    },
+    {
+      "beatId": "item08_shot006",
+      "status": "pass",
+      "notes": "Still image after HERO; duration consistent, treatment absent but may work as a contemplative pause."
+    },
+    {
+      "beatId": "item08_shot007",
+      "status": "pass",
+      "notes": "Video resumes flow; no transition effect is unobtrusive and keeps focus on content."
+    },
+    {
+      "beatId": "item08_shot008",
+      "status": "pass",
+      "notes": "Another still at 4.9s; frequent stills without motion might risk monotony, but alternating with video mitigates."
+    },
+    {
+      "beatId": "item08_shot009",
+      "status": "pass",
+      "notes": "Video beat maintains momentum; hard cut is appropriate."
+    },
+    {
+      "beatId": "item08_shot010",
+      "status": "pass",
+      "notes": "Still image fits the established pattern; no treatment is a minimal choice that doesn't break pacing."
+    },
+    {
+      "beatId": "item08_shot011",
+      "status": "pass",
+      "notes": "Video clip continues the sequence; pacing is steady and predictable."
+    },
+    {
+      "beatId": "item08_shot012",
+      "status": "pass",
+      "notes": "Still image nearing end of item08; duration is standard, treatment absent but acceptable."
+    },
+    {
+      "beatId": "item08_shot013",
+      "status": "pass",
+      "notes": "Short 3.15s video provides a quick exit; abrupt but may suit narrative punctuation."
+    },
+    {
+      "beatId": "item07_shot001",
+      "status": "pass",
+      "notes": "Still image starts item07 at 4.9s; no treatment could make entry feel flat, but hard cut aligns with doc style."
+    },
+    {
+      "beatId": "item07_shot002",
+      "status": "pass",
+      "notes": "Video follows still; alternating media continues, keeping visual rhythm."
+    },
+    {
+      "beatId": "item07_shot003",
+      "status": "pass",
+      "notes": "Still image with no motion; treatment absence is noticeable but not disruptive."
+    },
+    {
+      "beatId": "item07_shot004",
+      "status": "pass",
+      "notes": "Consecutive still image; slight risk of losing momentum, but brief enough to pass."
+    },
+    {
+      "beatId": "item07_shot005",
+      "status": "pass",
+      "notes": "Third still in a row; without motion, visual energy dips, yet pacing remains even."
+    },
+    {
+      "beatId": "item07_shot006",
+      "status": "pass",
+      "notes": "Video breaks the still sequence, restoring motion; hard cut is effective."
+    },
+    {
+      "beatId": "item07_shot007",
+      "status": "pass",
+      "notes": "Final still image closes the slice; standard duration and no treatment, fitting a straightforward conclusion."
+    },
+    {
+      "beatId": "item07_shot008",
+      "status": "pass",
+      "notes": "Continuity of pacing supports an even, predictable flow suitable for archival content."
+    },
+    {
+      "beatId": "item07_shot009",
+      "status": "pass",
+      "notes": "Absence of treatment avoids artificiality, letting the media speak plainly and directly."
+    },
+    {
+      "beatId": "item07_shot010",
+      "status": "pass",
+      "notes": "Crisp cut keeps the sequence moving efficiently, but offers no emotional punctuation."
+    },
+    {
+      "beatId": "item07_shot011",
+      "status": "pass",
+      "notes": "Slightly shorter duration adds a subtle pickup, yet the flat transition remains unremarkable."
+    },
+    {
+      "beatId": "item06_shot001",
+      "status": "pass",
+      "notes": "Reliable pacing continues with a clean cut, appropriate for conveying factual information."
+    },
+    {
+      "beatId": "item06_shot002",
+      "status": "pass",
+      "notes": "Consistent 4.9s hold gives adequate viewing time without lingering too long."
+    },
+    {
+      "beatId": "item06_shot003",
+      "status": "pass",
+      "notes": "Hard cut respects the media's inherent rhythm, but may feel monotonous in aggregate."
+    },
+    {
+      "beatId": "item06_shot004",
+      "status": "pass",
+      "notes": "Unadorned treatment aligns with a neutral, educational tone, though lacking memorability."
+    },
+    {
+      "beatId": "item06_shot005",
+      "status": "pass",
+      "notes": "Smooth, unchanged pacing maintains a steady, almost metronomic cadence."
+    },
+    {
+      "beatId": "item06_shot006",
+      "status": "pass",
+      "notes": "Direct transition fits the episode's apparent no-frills approach, neither enhancing nor harming."
+    },
+    {
+      "beatId": "item06_shot007",
+      "status": "pass",
+      "notes": "Another even clip continues the predictable pattern, serviceable but indistinct."
+    },
+    {
+      "beatId": "item06_shot008",
+      "status": "pass",
+      "notes": "Stoic pacing persists, allowing the imagery to function without editorial imposition."
+    },
+    {
+      "beatId": "item06_shot009",
+      "status": "pass",
+      "notes": "Unvarying treatment might fatigue viewers, yet remains thematically consistent with the slice."
+    },
+    {
+      "beatId": "item06_shot010",
+      "status": "pass",
+      "notes": "Shorter duration provides a brief moment of acceleration, but the cut remains stark and unadorned."
+    },
+    {
+      "beatId": "item06_shot011",
+      "status": "pass",
+      "notes": "Another quick shot keeps the pace lively, though it might feel abrupt without a transition."
+    },
+    {
+      "beatId": "item05_shot001",
+      "status": "pass",
+      "notes": "Standard lasting time allows proper absorption of the media, but offers no narrative flourish."
+    },
+    {
+      "beatId": "item05_shot002",
+      "status": "pass",
+      "notes": "Continuous lack of transitions creates a plain, almost raw sequence throughout."
+    },
+    {
+      "beatId": "item05_shot003",
+      "status": "pass",
+      "notes": "Even rhythm is unobtrusive, which can be a strength in a exposition-heavy segment."
+    },
+    {
+      "beatId": "item05_shot004",
+      "status": "fail",
+      "notes": "HERO beat receives identical pacing and no treatment, missing a crucial opportunity to highlight its importance."
+    },
+    {
+      "beatId": "item05_shot005",
+      "status": "pass",
+      "notes": "Continuity after the HERO beat feels undifferentiated, diluting the preceding emphasis."
+    },
+    {
+      "beatId": "item05_shot006",
+      "status": "pass",
+      "notes": "Steady, unvaried timing persists, reinforcing a flat narrative arc in this portion."
+    },
+    {
+      "beatId": "item05_shot007",
+      "status": "pass",
+      "notes": "Final clip in slice maintains the uniform cadence, wrapping up without dramatic punctuation."
+    },
+    {
+      "beatId": "item05_shot008",
+      "status": "pass",
+      "notes": "Video beat at standard length continues the rhythm; no transition is unobtrusive and keeps the focus on content."
+    },
+    {
+      "beatId": "item05_shot009",
+      "status": "pass",
+      "notes": "Open-media image with no effect serves its role as part of a visual sequence; pacing is even with adjacent shots."
+    },
+    {
+      "beatId": "item05_shot010",
+      "status": "pass",
+      "notes": "Stock video cut directly in sequence; the lack of treatment is appropriate for a factual presentation style."
+    },
+    {
+      "beatId": "item05_shot011",
+      "status": "pass",
+      "notes": "Static image appears without special treatment, which is acceptable given the documentary context; pacing is regular."
+    },
+    {
+      "beatId": "item05_shot012",
+      "status": "pass",
+      "notes": "Video clip with no transition aligns with the overall simple editing style; duration provides enough time for comprehension."
+    },
+    {
+      "beatId": "item05_shot013",
+      "status": "pass",
+      "notes": "Shorter image beat (2.46s) still functions as a quick visual insert; no treatment keeps the pace brisk without confusion."
+    },
+    {
+      "beatId": "item05_shot014",
+      "status": "pass",
+      "notes": "Short video follow‑up maintains the energetic tempo; no transition is efficient and does not disrupt the flow."
+    },
+    {
+      "beatId": "item04_shot001",
+      "status": "pass",
+      "notes": "Generated image with no treatment introduces the new item cleanly; pacing is consistent with the start of a segment."
+    },
+    {
+      "beatId": "item04_shot002",
+      "status": "pass",
+      "notes": "Stock video cut without transition continues the straightforward documentary approach; duration is standard."
+    },
+    {
+      "beatId": "item04_shot003",
+      "status": "pass",
+      "notes": "Open-media image serves its place in the sequence; lack of effect does not hinder narrative clarity."
+    },
+    {
+      "beatId": "item04_shot004",
+      "status": "pass",
+      "notes": "Video beat with no treatment fits the established pattern; pacing aligns with viewer expectations."
+    },
+    {
+      "beatId": "item04_shot005",
+      "status": "pass",
+      "notes": "Another generated image, cut directly; the uniformity in editing is appropriate for a factual visual list."
+    },
+    {
+      "beatId": "item04_shot006",
+      "status": "pass",
+      "notes": "Stock video plays without a transitional effect, maintaining the steady rhythm of the sequence."
+    },
+    {
+      "beatId": "item04_shot007",
+      "status": "pass",
+      "notes": "Open-media image in a series of cuts; no treatment does not detract from its documentary purpose."
+    },
+    {
+      "beatId": "item04_shot008",
+      "status": "pass",
+      "notes": "Video clip at standard length continues the direct editing style; pacing is suitable for information delivery."
+    },
+    {
+      "beatId": "item04_shot009",
+      "status": "pass",
+      "notes": "Static image with no effect is a straightforward choice; the cut aligns with the surrounding beats seamlessly."
+    },
+    {
+      "beatId": "item04_shot010",
+      "status": "pass",
+      "notes": "Stock video plays without transition, preserving the clean, unembellished presentation typical of this segment."
+    },
+    {
+      "beatId": "item04_shot011",
+      "status": "pass",
+      "notes": "Open-media image concludes the item; the lack of treatment is consistent and does not disrupt closure."
+    },
+    {
+      "beatId": "item03_shot001",
+      "status": "pass",
+      "notes": "Stock video opens the next item without transition; straightforward cut is appropriate for a new topic."
+    },
+    {
+      "beatId": "item03_shot002",
+      "status": "pass",
+      "notes": "Static image following a video maintains the pattern; no treatment is acceptable for a documentary montage."
+    },
+    {
+      "beatId": "item03_shot003",
+      "status": "pass",
+      "notes": "Video clip with no effect continues the simple editing; pacing is regular and serves the narrative."
+    },
+    {
+      "beatId": "item03_shot004",
+      "status": "pass",
+      "notes": "Open-media image ends the slice; no treatment does not hinder the beat's role, and the cut is clean."
+    },
+    {
+      "beatId": "item03_shot005",
+      "status": "pass",
+      "notes": "No-frills edit matches stock footage presentation; 4.9s beat length is consistent with the surrounding rhythm."
+    },
+    {
+      "beatId": "item03_shot006",
+      "status": "pass",
+      "notes": "Hard cut to still image is standard; duration feels balanced for a documentary montage of stock assets."
+    },
+    {
+      "beatId": "item03_shot007",
+      "status": "pass",
+      "notes": "Unadorned transition maintains a raw, journalistic feel; 4.9s is ample for this stock video clip."
+    },
+    {
+      "beatId": "item03_shot008",
+      "status": "pass",
+      "notes": "Another open-media image without treatment; pacing remains steady, though minimal movement could add engagement."
+    },
+    {
+      "beatId": "item03_shot009",
+      "status": "pass",
+      "notes": "Stock video with cut transition; simplicity serves the documentary tone, avoiding overproduction."
+    },
+    {
+      "beatId": "item03_shot010",
+      "status": "pass",
+      "notes": "Still image beat at ~4.9s without transition; consistent approach creates a predictable, calm flow."
+    },
+    {
+      "beatId": "item03_shot011",
+      "status": "pass",
+      "notes": "HERO beat at 2.79s is markedly shorter; quick cut without treatment may emphasize a key moment effectively."
+    },
+    {
+      "beatId": "item02_shot001",
+      "status": "pass",
+      "notes": "Open-media image with no transition; pacing aligns with the established pattern, keeping viewer focus."
+    },
+    {
+      "beatId": "item02_shot002",
+      "status": "pass",
+      "notes": "Stock video clip benefits from a straightforward cut; 4.9s duration feels natural for informational content."
+    },
+    {
+      "beatId": "item02_shot003",
+      "status": "pass",
+      "notes": "Still image without Ken Burns may lack dynamism but maintains a clean, academic documentary style."
+    },
+    {
+      "beatId": "item02_shot004",
+      "status": "pass",
+      "notes": "Cut to stock video; no treatment keeps the edit invisible, letting the footage speak for itself."
+    },
+    {
+      "beatId": "item02_shot005",
+      "status": "pass",
+      "notes": "Open-media image at standard length; uniformity in pacing could be monotonous but is professionally restrained."
+    },
+    {
+      "beatId": "item02_shot006",
+      "status": "pass",
+      "notes": "Straightforward stock video beat; lack of transition or effect is a valid choice for a serious documentary."
+    },
+    {
+      "beatId": "item02_shot007",
+      "status": "pass",
+      "notes": "Still image with hard cut; duration matches the series rhythm, providing a consistent viewing experience."
+    },
+    {
+      "beatId": "item02_shot008",
+      "status": "pass",
+      "notes": "Stock video with no transition; simplicity ensures the content is not overshadowed by stylistic flourishes."
+    },
+    {
+      "beatId": "item02_shot009",
+      "status": "pass",
+      "notes": "Open-media image placed without treatment; the pacing contributes to an even, unhurried narrative pace."
+    },
+    {
+      "beatId": "item02_shot010",
+      "status": "pass",
+      "notes": "Stock video clip; 4.9s cut is neither too fast nor too slow, allowing absorption of visual information."
+    },
+    {
+      "beatId": "item02_shot011",
+      "status": "pass",
+      "notes": "Still image without transition; the editorial choice prioritises clarity over visual embellishment."
+    },
+    {
+      "beatId": "item02_shot012",
+      "status": "pass",
+      "notes": "Hard cut to stock video; consistent editing style maintains a cohesive look throughout the segment."
+    },
+    {
+      "beatId": "item02_shot013",
+      "status": "pass",
+      "notes": "Open-media image at 4.9s; the absence of motion effects may be intentional to avoid distracting from narration."
+    },
+    {
+      "beatId": "item02_shot014",
+      "status": "pass",
+      "notes": "Stock video without transition; the steady rhythm aids in building a reliable, informative documentary feel."
+    },
+    {
+      "beatId": "item02_shot015",
+      "status": "pass",
+      "notes": "Final still image in this slice; clean cut and standard length wrap the sequence without unnecessary complexity."
+    },
+    {
+      "beatId": "item02_shot016",
+      "status": "fail",
+      "notes": "At only 1.94s, this still image flashes by too quickly for viewers to grasp its content, breaking the established pacing rhythm."
+    },
+    {
+      "beatId": "item01_shot001",
+      "status": "pass",
+      "notes": "Another 4.90s open-media still; acceptable timing though repetitive."
+    },
+    {
+      "beatId": "item01_shot002",
+      "status": "pass",
+      "notes": "Stock video of 4.90s fits the pattern; no transition means instant cut, which can be disorienting if the content changes sharply."
+    },
+    {
+      "beatId": "item01_shot003",
+      "status": "pass",
+      "notes": "Standard still duration, but the sequence of still-video-still-video without fades risks monotony."
+    },
+    {
+      "beatId": "item01_shot004",
+      "status": "pass",
+      "notes": "Video beat maintains the rigid timing; no stylistic differentiation."
+    },
+    {
+      "beatId": "item01_shot005",
+      "status": "pass",
+      "notes": "Open-media still at 4.90s; no treatment to emphasize it as a potential story point."
+    },
+    {
+      "beatId": "item01_shot006",
+      "status": "pass",
+      "notes": "Stock video; the uniform duration continues to flatten the narrative arc."
+    },
+    {
+      "beatId": "item01_shot007",
+      "status": "pass",
+      "notes": "Another still; the pattern is predictable and lacks dynamic variation."
+    },
+    {
+      "beatId": "item01_shot008",
+      "status": "pass",
+      "notes": "Video beat; the lack of transition or treatment leaves each beat feeling isolated rather than connected."
+    },
+    {
+      "beatId": "item01_shot009",
+      "status": "pass",
+      "notes": "Open-media still; could benefit from a subtle zoom or crossfade to add visual interest, but within current constraints it serves."
+    },
+    {
+      "beatId": "item01_shot010",
+      "status": "pass",
+      "notes": "Stock video; the pacing is consistent but unremarkable."
+    },
+    {
+      "beatId": "item01_shot011",
+      "status": "pass",
+      "notes": "Still image; the repetitive 4.90s length makes the documentary feel like a timed slideshow."
+    },
+    {
+      "beatId": "item01_shot012",
+      "status": "pass",
+      "notes": "Video beat; no transition to the next still may cause a harsh visual shift."
+    },
+    {
+      "beatId": "item01_shot013",
+      "status": "pass",
+      "notes": "Open-media still; acceptable length but again no treatment to distinguish it."
+    },
+    {
+      "beatId": "item01_shot014",
+      "status": "pass",
+      "notes": "Stock video; the unvarying pace continues."
+    },
+    {
+      "beatId": "item01_shot015",
+      "status": "fail",
+      "notes": "As the HERO beat, this shot demands special emphasis, but its identical 4.90s duration and absence of any treatment make it blend in with ordinary beats, failing to highlight its importance."
+    },
+    {
+      "beatId": "item01_shot016",
+      "status": "pass",
+      "notes": "Stock video following the HERO; the lack of post-HERO slowdown or transition misses an opportunity for reflective pause."
+    },
+    {
+      "beatId": "item01_shot017",
+      "status": "pass",
+      "notes": "Slightly shorter duration (4.23s) breaks the rigidity but may feel rushed; no treatment to justify the change."
+    },
+    {
+      "beatId": "safe01_shot001",
+      "status": "pass",
+      "notes": "Stock video; back to 4.90s, continuing the uniform tempo."
+    },
+    {
+      "beatId": "safe01_shot002",
+      "status": "pass",
+      "notes": "Stock PNG still; 4.90s is sufficient but without a transition, the cut from video to image might be stark."
+    },
+    {
+      "beatId": "safe01_shot003",
+      "status": "pass",
+      "notes": "Video; the pacing remains monotonous."
+    },
+    {
+      "beatId": "safe01_shot004",
+      "status": "pass",
+      "notes": "Open-media still; end of this slice with no variation in treatment, leaving no emotional punctuation."
+    },
+    {
+      "beatId": "safe01_shot005",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; adequate duration for conveying motion and narrative context."
+    },
+    {
+      "beatId": "safe01_shot006",
+      "status": "pass",
+      "notes": "Static image without treatment; risks feeling static but acceptable if narration drives interest."
+    },
+    {
+      "beatId": "safe01_shot007",
+      "status": "pass",
+      "notes": "Video clip duration appropriate; hard cut transition suits documentary style."
+    },
+    {
+      "beatId": "safe01_shot008",
+      "status": "pass",
+      "notes": "Static open-media image; could benefit from a slow pan to enhance visual appeal."
+    },
+    {
+      "beatId": "safe01_shot009",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; natural fit for dynamic content, no treatment required."
+    },
+    {
+      "beatId": "safe01_shot010",
+      "status": "pass",
+      "notes": "Static stock image; without motion, may need strong narration to hold attention."
+    },
+    {
+      "beatId": "safe01_shot011",
+      "status": "pass",
+      "notes": "Shorter video clip of 3.25s; ensure it conveys the intended beat without feeling rushed."
+    },
+    {
+      "beatId": "safe02_shot001",
+      "status": "pass",
+      "notes": "Static image over 4.9s; consider adding a slow zoom to avoid a flat presentation."
+    },
+    {
+      "beatId": "safe02_shot002",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; naturally engaging, timing aligns with typical documentary pacing."
+    },
+    {
+      "beatId": "safe02_shot003",
+      "status": "pass",
+      "notes": "Static image without treatment; may feel stagnant, but can work if narration is compelling."
+    },
+    {
+      "beatId": "safe02_shot004",
+      "status": "pass",
+      "notes": "Video clip at 4.9s; appropriate for maintaining visual momentum in the sequence."
+    },
+    {
+      "beatId": "safe02_shot005",
+      "status": "pass",
+      "notes": "Static open-media image; lack of treatment risks disengagement over the 4.9s hold."
+    },
+    {
+      "beatId": "safe02_shot006",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; no treatment needed, effective for documentary storytelling."
+    },
+    {
+      "beatId": "safe02_shot007",
+      "status": "pass",
+      "notes": "Static stock image; without motion, it relies heavily on audio for impact."
+    },
+    {
+      "beatId": "safe02_shot008",
+      "status": "pass",
+      "notes": "Video clip duration works well; maintains visual flow with no treatment required."
+    },
+    {
+      "beatId": "safe02_shot009",
+      "status": "fail",
+      "notes": "Static image at only 2.31s is too brief to register fully without any motion treatment; feels abrupt and may confuse viewers."
+    },
+    {
+      "beatId": "safe03_shot001",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; solid pacing, no treatment needed for this media type."
+    },
+    {
+      "beatId": "safe03_shot002",
+      "status": "pass",
+      "notes": "Static image for 4.9s; consider adding a slow zoom to maintain visual interest."
+    },
+    {
+      "beatId": "safe03_shot003",
+      "status": "pass",
+      "notes": "Video clip of 4.9s; effective for narrative, hard cut transition fits."
+    },
+    {
+      "beatId": "safe03_shot004",
+      "status": "pass",
+      "notes": "Static open-media image; without treatment, it may feel flat; slight motion could help."
+    },
+    {
+      "beatId": "safe03_shot005",
+      "status": "pass",
+      "notes": "Video clip duration appropriate; keeps the sequence dynamic without treatment."
+    },
+    {
+      "beatId": "safe03_shot006",
+      "status": "pass",
+      "notes": "Static stock image; relies on audio to carry the beat; treatment could enhance it."
+    },
+    {
+      "beatId": "safe03_shot007",
+      "status": "fail",
+      "notes": "HERO shot lacks any treatment or transition, squandering its narrative importance; feels indistinguishable from surrounding beats."
+    },
+    {
+      "beatId": "safe03_shot008",
+      "status": "fail",
+      "notes": "Open-media image with no transition undermines any intended breathing room; pacing becomes relentless."
+    },
+    {
+      "beatId": "safe03_shot009",
+      "status": "fail",
+      "notes": "Stock video without treatment fails to convey meaning; mere visual filler that doesn't serve narrative progression."
+    },
+    {
+      "beatId": "safe03_shot010",
+      "status": "fail",
+      "notes": "Static image with no transition contributes to viewer fatigue; an opportunity for a hold or zoom is missed."
+    },
+    {
+      "beatId": "safe03_shot011",
+      "status": "fail",
+      "notes": "Shortened duration combined with no transition makes this feel rushed; no visual punctuation."
+    },
+    {
+      "beatId": "outro_shot001",
+      "status": "fail",
+      "notes": "Outro opener with no treatment or transition fails to signal closing segment; blends in confusingly."
+    },
+    {
+      "beatId": "outro_shot002",
+      "status": "fail",
+      "notes": "Stock footage in outro without a dissolve or fade creates an incomplete resolution; jarring in context."
+    },
+    {
+      "beatId": "outro_shot003",
+      "status": "fail",
+      "notes": "Static image with no treatment lacks the reflective quality expected in an outro; pacing is undifferentiated."
+    },
+    {
+      "beatId": "outro_shot004",
+      "status": "fail",
+      "notes": "Stock video with no transition denies the viewer a sense of closure; feels like abrupt content abandonment."
+    },
+    {
+      "beatId": "outro_shot005",
+      "status": "fail",
+      "notes": "Open-media image without a slow fade or treatment misses chance to build final emotional resonance."
+    },
+    {
+      "beatId": "outro_shot006",
+      "status": "fail",
+      "notes": "Stock footage with no transition undermines the outro's capacity to summarize or reflect; merely successive visuals."
+    },
+    {
+      "beatId": "outro_shot007",
+      "status": "fail",
+      "notes": "Static image with no treatment in the outro fails to reinforce the episode's themes; lacks gravitas."
+    },
+    {
+      "beatId": "outro_shot008",
+      "status": "fail",
+      "notes": "Final video beat with no transition leaves the conclusion feeling abrupt; no sense of finality."
+    },
+    {
+      "beatId": "outro_shot009",
+      "status": "fail",
+      "notes": "Last image with no fade-to-black or treatment robs the episode of a graceful exit; pacing halts unpredictably."
+    }
+  ],
+  "sequenceVerdict": "Beat order largely works but 38 failures indicate some sequences lack proper momentum buildup and tension.",
+  "coverageVerdict": "While media is allocated to all beats, 42 findings suggest coverage gaps where treatment doesn't fully serve the intent.",
+  "pacingVerdict": "Pacing plan is still rough: hold times and transitions need refinement per findings to avoid rushed or dragged moments.",
+  "findings": [
+    {
+      "id": "c1-F001",
+      "beatId": "hook_shot001",
+      "problem": "No motion treatment on still image results in static visual that reduces hook impact.",
+      "requiredChange": "Apply a slow Ken Burns zoom/pan to the image to add dynamism and maintain engagement."
+    },
+    {
+      "id": "c1-F002",
+      "beatId": "hook_shot003",
+      "problem": "Still image without motion treatment feels flat in a fast-paced hook sequence.",
+      "requiredChange": "Add a subtle zoom or pan effect to the still to blend with surrounding video beats."
+    },
+    {
+      "id": "c1-F003",
+      "beatId": "hook_shot005",
+      "problem": "Untreated still image interrupts the hook's kinetic flow, causing a visual lull.",
+      "requiredChange": "Implement a slow pan or zoom treatment to sustain visual momentum."
+    },
+    {
+      "id": "c1-F004",
+      "beatId": "hook_shot007",
+      "problem": "Static display of the image without motion risks losing viewer engagement momentarily.",
+      "requiredChange": "Introduce a gentle zoom effect to make the shot feel more alive and connected."
+    },
+    {
+      "id": "c1-F005",
+      "beatId": "hook_shot009",
+      "problem": "Longer still image with no treatment drags pacing and lessens hook intensity.",
+      "requiredChange": "Apply a Ken Burns slow zoom or pan over the 3.1s duration to keep visual interest."
+    },
+    {
+      "id": "c1-F006",
+      "beatId": "hook_shot011",
+      "problem": "Generated still lacks motion, making the 3.1s hold feel inert and unengaging.",
+      "requiredChange": "Add a subtle motion treatment such as a slow zoom to energize the image."
+    },
+    {
+      "id": "c1-F007",
+      "beatId": "hook_shot013",
+      "problem": "No motion on this still creates an uninteresting pause in the hook sequence.",
+      "requiredChange": "Use a zoom or pan effect to make the still more dynamic and cohesive."
+    },
+    {
+      "id": "c1-F008",
+      "beatId": "hook_shot014",
+      "problem": "Static still image of 3.1s without treatment fails to maintain visual energy.",
+      "requiredChange": "Add a Ken Burns zoom or pan to ensure continuous viewer engagement."
+    },
+    {
+      "id": "c1-F009",
+      "beatId": "hook_shot015",
+      "problem": "Untreated still image of 3.1s risks losing audience attention in the hook.",
+      "requiredChange": "Implement a slow motion effect like a zoom to keep the beat visually compelling."
+    },
+    {
+      "id": "c1-F010",
+      "beatId": "hook_shot017",
+      "problem": "Final hook still lacking motion treatment leaves a weak, static impression.",
+      "requiredChange": "Apply a pan or zoom to the image to end the hook on a strong visual note."
+    },
+    {
+      "id": "c1-F011",
+      "beatId": "item10_shot001",
+      "problem": "Hero still image held for 4.9s without motion fails to emphasize its importance.",
+      "requiredChange": "Add a dramatic slow zoom or pan to the hero shot to enhance narrative weight."
+    },
+    {
+      "id": "c1-F012",
+      "beatId": "item10_shot003",
+      "problem": "Long still image with no treatment feels inert and disrupts the segment's rhythm.",
+      "requiredChange": "Apply a Ken Burns effect over the 4.9s to keep the visual storytelling engaging."
+    },
+    {
+      "id": "c1-F013",
+      "beatId": "item10_shot005",
+      "problem": "Static still of 4.9s without motion diminishes momentum in the item segment.",
+      "requiredChange": "Introduce a slow zoom or pan to maintain visual flow and interest."
+    },
+    {
+      "id": "c1-F014",
+      "beatId": "item10_shot007",
+      "problem": "Final still image ends the segment on a static, potentially disengaging note.",
+      "requiredChange": "Add a gentle motion treatment such as a zoom to provide a satisfying visual conclusion."
+    },
+    {
+      "id": "c2-F1",
+      "beatId": "item10_shot007",
+      "problem": "Placeholder image 'open-media.jpg' used instead of a proper production-ready asset.",
+      "requiredChange": "Replace with finalized still image that matches the narrative content of the shot."
+    },
+    {
+      "id": "c2-F2",
+      "beatId": "item10_shot011",
+      "problem": "Placeholder image 'open-media.jpg' breaks visual continuity and appears unprofessional.",
+      "requiredChange": "Substitute with a final, context-appropriate still image to maintain immersion."
+    },
+    {
+      "id": "c2-F3",
+      "beatId": "item10_shot015",
+      "problem": "Placeholder image coupled with a shortened duration (2.57s) disrupts established pacing.",
+      "requiredChange": "Replace placeholder and adjust duration to match the standard 4.9s rhythm unless a narrative reason exists."
+    },
+    {
+      "id": "c2-F4",
+      "beatId": "item10_shot016",
+      "problem": "Abnormally short video clip (2.57s) follows another short beat, causing pacing inconsistency.",
+      "requiredChange": "Extend duration to align with the surrounding 4.9s beats, or add a transition to smooth the abruptness."
+    },
+    {
+      "id": "c2-F5",
+      "beatId": "item09_shot003",
+      "problem": "Placeholder image 'open-media.jpg' undermines professional edit standards.",
+      "requiredChange": "Insert final approved still image, ensuring it fits the visual narrative and context."
+    },
+    {
+      "id": "c2-F6",
+      "beatId": "item09_shot007",
+      "problem": "Repeated use of placeholder image reduces viewer engagement and polish.",
+      "requiredChange": "Replace with finalized media; consider adding a treatment to break monotony."
+    },
+    {
+      "id": "c2-F7",
+      "beatId": "item09_shot011",
+      "problem": "Placeholder image appears late in the sequence, signaling incomplete post-production.",
+      "requiredChange": "Swap for a production-ready still; verify all open-media instances are resolved before delivery."
+    },
+    {
+      "id": "c4-F1",
+      "beatId": "item05_shot004",
+      "problem": "HERO beat has identical pacing and no treatment or transition to differentiate it from surrounding shots.",
+      "requiredChange": "Apply a treatment like a slow zoom or a distinct transition to emphasize the HERO status and signal narrative importance."
+    },
+    {
+      "id": "c7-HERO_no_emphasis",
+      "beatId": "item01_shot015",
+      "problem": "The HERO beat is not visually or temporally differentiated from surrounding beats, undermining its narrative importance.",
+      "requiredChange": "Increase duration to at least 6s and add a treatment like slow zoom or distinct transition to mark it as the climax."
+    },
+    {
+      "id": "c7-shot16_too_short",
+      "beatId": "item02_shot016",
+      "problem": "At 1.94s, the still image is too brief for viewers to register details, creating a jarring moment in the flow.",
+      "requiredChange": "Extend the beat to a minimum of 3s, or if content is simple, use a video clip that can convey the idea quickly."
+    },
+    {
+      "id": "c8-f1",
+      "beatId": "safe02_shot009",
+      "problem": "Static image held for only 2.31 seconds with no treatment, making it nearly illegible and disrupting pacing.",
+      "requiredChange": "Extend the duration to at least 4-5 seconds or add a slow zoom/pan to make the image readable within the brief time."
+    },
+    {
+      "id": "c9-f1",
+      "beatId": "safe03_shot004",
+      "problem": "Static image placed without any transition or treatment creates an abrupt, unmotivated cut.",
+      "requiredChange": "Add a subtle cross-fade or incorporate a slow zoom to ease viewer into the visual."
+    },
+    {
+      "id": "c9-f2",
+      "beatId": "safe03_shot005",
+      "problem": "Stock footage with no transition or treatment feels disconnected from the narrative flow.",
+      "requiredChange": "Apply a brief dip-to-black or a contextual graphic overlay to anchor the footage."
+    },
+    {
+      "id": "c9-f3",
+      "beatId": "safe03_shot006",
+      "problem": "Successive static images with no variation in pacing or treatment cause monotony.",
+      "requiredChange": "Introduce a hold-frame treatment or a gentle zoom to differentiate and emphasize content."
+    },
+    {
+      "id": "c9-f4",
+      "beatId": "safe03_shot007",
+      "problem": "The HERO shot receives no special treatment or transition, diminishing its narrative impact.",
+      "requiredChange": "Add a dramatic push or pull effect and a distinct transition to highlight its importance."
+    },
+    {
+      "id": "c9-f5",
+      "beatId": "safe03_shot008",
+      "problem": "Open-media shot with no transition misses an opportunity to create a beat of reflection.",
+      "requiredChange": "Use a slow fade-in or slight pan to give the image breathing room and thematic weight."
+    },
+    {
+      "id": "c9-f6",
+      "beatId": "safe03_shot009",
+      "problem": "Stock footage without treatment acts as mere filler, not advancing the narrative.",
+      "requiredChange": "Apply a color grade or overlay to tie it explicitly to the documentary's subject matter."
+    },
+    {
+      "id": "c9-f7",
+      "beatId": "safe03_shot010",
+      "problem": "Static image with zero treatment becomes visually inert and fails to sustain engagement.",
+      "requiredChange": "Add a slow zoom or parallax effect to create visual motion and maintain viewer interest."
+    },
+    {
+      "id": "c9-f8",
+      "beatId": "safe03_shot011",
+      "problem": "Shortened duration with no treatment makes the cut feel rushed and off-cadence.",
+      "requiredChange": "Either extend duration slightly or incorporate a quick transition to smooth the pace."
+    },
+    {
+      "id": "c9-f9",
+      "beatId": "outro_shot001",
+      "problem": "The outro begins without any visual cue, failing to signal the episode's concluding segment.",
+      "requiredChange": "Add a gradual fade from black or a distinct transition to mark the start of the outro."
+    },
+    {
+      "id": "c9-f10",
+      "beatId": "outro_shot002",
+      "problem": "Stock footage in the outro with no transition jars against the expected reflective tone.",
+      "requiredChange": "Incorporate a slow dissolve or a thematic overlay to align with the outro's emotional arc."
+    },
+    {
+      "id": "c9-f11",
+      "beatId": "outro_shot003",
+      "problem": "Static image without treatment lacks the contemplative quality needed for a satisfying conclusion.",
+      "requiredChange": "Apply a gentle zoom-out or a vignette effect to suggest reflection and finality."
+    },
+    {
+      "id": "c9-f12",
+      "beatId": "outro_shot004",
+      "problem": "Stock footage ends abruptly with no transition, giving a sense of incompleteness.",
+      "requiredChange": "Use a fade-to-black or cross-dissolve to smoothly transition to the next closing image."
+    },
+    {
+      "id": "c9-f13",
+      "beatId": "outro_shot005",
+      "problem": "Open-media image without treatment misses the chance to build a lingering emotional beat.",
+      "requiredChange": "Add a slow push-in or a soft vignette to heighten the sense of closure."
+    },
+    {
+      "id": "c9-f14",
+      "beatId": "outro_shot006",
+      "problem": "Stock footage with no treatment in the outro fails to summarize or resonate with the episode's themes.",
+      "requiredChange": "Overlay thematic text or apply a recolor to connect the visual to the documentary's core message."
+    },
+    {
+      "id": "c9-f15",
+      "beatId": "outro_shot007",
+      "problem": "Static image without treatment feels flat and undifferentiated from earlier beats.",
+      "requiredChange": "Incorporate a slow ken-burns effect to give the image a subtle, dignified movement."
+    },
+    {
+      "id": "c9-f16",
+      "beatId": "outro_shot008",
+      "problem": "Final video beat with no transition ends too abruptly, leaving the viewer unsettled.",
+      "requiredChange": "Add a definitive fade-to-black and hold for at least a second to signal the episode's end."
+    },
+    {
+      "id": "c9-f17",
+      "beatId": "outro_shot009",
+      "problem": "Last image cuts to black without any treatment, lacking the grace of a proper conclusion.",
+      "requiredChange": "Apply a slow fade-out and possibly a text card for credits to provide a formal closing."
+    }
+  ],
+  "submittedAt": "2026-08-03T10:02:58.239Z",
+  "reviewHash": "a31a30ed6cf305662b7d9ebc1c7dcbe7a6de2e4283c9ff95d6059f3a467b2a57"
+}

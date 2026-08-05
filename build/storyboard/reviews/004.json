@@ -1,0 +1,987 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "censusHash": "f864759c16a7d993ed4d14a14540bad5229ec4212f07093b16852b7d0ec1b22d",
+  "revisionHash": "7fcd2f55460940214c23d7660720f1868ca82bbcea23cf36b082735976d6ec19",
+  "reviewerAgent": "claude",
+  "reviewerRunId": "4e582e13-cadb-4f8e-971e-5097ca80eb9b",
+  "reviewerRole": "independent-storyboard-critic",
+  "skillsInvoked": [
+    "hyperframes-core",
+    "hyperframes-creative"
+  ],
+  "verdict": "pass",
+  "beatVerdicts": [
+    {
+      "beatId": "hook_shot001",
+      "status": "pass",
+      "notes": "Still image with detail-push adds a slow zoom that engages the viewer from the start, fitting the hook."
+    },
+    {
+      "beatId": "hook_shot002",
+      "status": "pass",
+      "notes": "Stock video with no treatment plays naturally, maintaining momentum after the opening still."
+    },
+    {
+      "beatId": "hook_shot003",
+      "status": "pass",
+      "notes": "Detail-push on this still continues the visual interest, appropriate for the short duration."
+    },
+    {
+      "beatId": "hook_shot004",
+      "status": "pass",
+      "notes": "Video clip with hard cut sustains flow; no treatment needed for moving footage."
+    },
+    {
+      "beatId": "hook_shot005",
+      "status": "pass",
+      "notes": "Another detail-push on a still provides consistent motion treatment without overcomplication."
+    },
+    {
+      "beatId": "hook_shot006",
+      "status": "pass",
+      "notes": "Stock video plays as-is; hard cut is clean and narrative-appropriate."
+    },
+    {
+      "beatId": "hook_shot007",
+      "status": "pass",
+      "notes": "Still with detail-push continues the pattern of animating static images for visual rhythm."
+    },
+    {
+      "beatId": "hook_shot008",
+      "status": "pass",
+      "notes": "Video segment with no treatment works well; length allows natural visual storytelling."
+    },
+    {
+      "beatId": "hook_shot009",
+      "status": "pass",
+      "notes": "Layered-blur on a still adds a dreamy or introspective quality, fitting for narrative variation."
+    },
+    {
+      "beatId": "hook_shot010",
+      "status": "pass",
+      "notes": "Video with no treatment; hard cut keeps pacing crisp and serves the sequence."
+    },
+    {
+      "beatId": "hook_shot011",
+      "status": "pass",
+      "notes": "Lateral-drift on a generated still adds horizontal motion, enhancing visual diversity."
+    },
+    {
+      "beatId": "hook_shot012",
+      "status": "pass",
+      "notes": "Stock video plays naturally; treatment-free approach is correct for video media."
+    },
+    {
+      "beatId": "hook_shot013",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still creates atmospheric depth, suitable for the moment."
+    },
+    {
+      "beatId": "hook_shot014",
+      "status": "pass",
+      "notes": "Blur treatment on generated still maintains consistency with similar beats without issues."
+    },
+    {
+      "beatId": "hook_shot015",
+      "status": "pass",
+      "notes": "Detail-push on still works well to draw focus; treatment matches media type."
+    },
+    {
+      "beatId": "hook_shot016",
+      "status": "pass",
+      "notes": "Video plays without added treatment; hard cut is appropriate for continuity."
+    },
+    {
+      "beatId": "hook_shot017",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still provides a soft focus, aiding narrative emphasis."
+    },
+    {
+      "beatId": "hook_shot018",
+      "status": "pass",
+      "notes": "Stock video with no treatment is correctly handled; smooth transition maintains flow."
+    },
+    {
+      "beatId": "item10_shot001",
+      "status": "pass",
+      "notes": "Hero beat with detail-push elevates the evidence-reveal moment, serving its anchor role well."
+    },
+    {
+      "beatId": "item10_shot002",
+      "status": "pass",
+      "notes": "Video with no treatment lets the footage speak; treatment choice respects media type."
+    },
+    {
+      "beatId": "item10_shot003",
+      "status": "pass",
+      "notes": "Lateral-drift on open-media still adds subtle motion, appropriate for a non-hero beat."
+    },
+    {
+      "beatId": "item10_shot004",
+      "status": "pass",
+      "notes": "Stock video plays naturally; no treatment keeps the focus on content."
+    },
+    {
+      "beatId": "item10_shot005",
+      "status": "pass",
+      "notes": "Layered-blur on still creates a soft backdrop, fitting for this point in the narrative."
+    },
+    {
+      "beatId": "item10_shot006",
+      "status": "pass",
+      "notes": "Video without treatment is correctly implemented; hard cut maintains rhythm."
+    },
+    {
+      "beatId": "item10_shot007",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still provides a consistent closing treatment for this segment."
+    },
+    {
+      "beatId": "item10_shot008",
+      "status": "pass",
+      "notes": "Unmodified video clip maintains pacing without unnecessary effects, appropriate treatment."
+    },
+    {
+      "beatId": "item10_shot009",
+      "status": "pass",
+      "notes": "Detail-push on stock still adds cinematic interest without distracting, good fit for duration."
+    },
+    {
+      "beatId": "item10_shot010",
+      "status": "pass",
+      "notes": "Straight video plays naturally, matching adjacent rhythm and supporting narrative flow."
+    },
+    {
+      "beatId": "item10_shot011",
+      "status": "pass",
+      "notes": "Layered-blur on open-media image maintains visual theme of archival depth, consistent choice."
+    },
+    {
+      "beatId": "item10_shot012",
+      "status": "pass",
+      "notes": "Unadorned video beat provides a breathing moment, balancing the sequence well."
+    },
+    {
+      "beatId": "item10_shot013",
+      "status": "pass",
+      "notes": "Consistent layered-blur on stock stills reinforces historical texture, effective repetition."
+    },
+    {
+      "beatId": "item10_shot014",
+      "status": "pass",
+      "notes": "Clean video plays seamlessly after blurred still, transition logic sound."
+    },
+    {
+      "beatId": "item10_shot015",
+      "status": "pass",
+      "notes": "Detail-push on short still beat acceptable given fixed timing, treatment remains applicable."
+    },
+    {
+      "beatId": "item10_shot016",
+      "status": "pass",
+      "notes": "Brief video clip continues momentum without effects, duration not a treatment concern."
+    },
+    {
+      "beatId": "item09_shot001",
+      "status": "pass",
+      "notes": "Layered-blur on stock photo fits historical narrative tone, appropriate opening for new section."
+    },
+    {
+      "beatId": "item09_shot002",
+      "status": "pass",
+      "notes": "Direct video presentation follows blurred still appropriately, treatment choice sound."
+    },
+    {
+      "beatId": "item09_shot003",
+      "status": "pass",
+      "notes": "Blurred still continues established visual style, no mismatch detected."
+    },
+    {
+      "beatId": "item09_shot004",
+      "status": "pass",
+      "notes": "Untreated video break maintains visual variety, well-suited to its role."
+    },
+    {
+      "beatId": "item09_shot005",
+      "status": "pass",
+      "notes": "Detail-push on stock still adds subtle motion, good fit for a static medium."
+    },
+    {
+      "beatId": "item09_shot006",
+      "status": "pass",
+      "notes": "Clean video clip is well-placed after detail-push, pacing remains effective."
+    },
+    {
+      "beatId": "item09_shot007",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still continues pattern, consistent and appropriate."
+    },
+    {
+      "beatId": "item09_shot008",
+      "status": "pass",
+      "notes": "Video with no treatment provides necessary pacing relief, works as intended."
+    },
+    {
+      "beatId": "item09_shot009",
+      "status": "pass",
+      "notes": "Repeated layered-blur on stock stills is consistent, reinforcing motif."
+    },
+    {
+      "beatId": "item09_shot010",
+      "status": "pass",
+      "notes": "Another direct video beat, pacing sustained without issue."
+    },
+    {
+      "beatId": "item09_shot011",
+      "status": "pass",
+      "notes": "Lateral-drift on still image adds variety while fitting the medium, good choice."
+    },
+    {
+      "beatId": "item09_shot012",
+      "status": "pass",
+      "notes": "Untreated video after lateral-drift provides rest from motion, transition works."
+    },
+    {
+      "beatId": "item09_shot013",
+      "status": "pass",
+      "notes": "Closing with layered-blur on stock ties back to opening style, fitting end."
+    },
+    {
+      "beatId": "item09_shot014",
+      "status": "pass",
+      "notes": "Untreated video clip fits naturally; the hard cut maintains momentum without drawing attention to the edit."
+    },
+    {
+      "beatId": "item09_shot015",
+      "status": "pass",
+      "notes": "Applying layered blur to a still provides a soft, dreamy quality appropriate for a transition moment."
+    },
+    {
+      "beatId": "item08_shot001",
+      "status": "pass",
+      "notes": "Stock video plays with no treatment, letting inherent motion carry the visual interest for this beat."
+    },
+    {
+      "beatId": "item08_shot002",
+      "status": "pass",
+      "notes": "Detail push on a still image draws focus to a key element, enhancing narrative emphasis within the timeframe."
+    },
+    {
+      "beatId": "item08_shot003",
+      "status": "pass",
+      "notes": "Video with no treatment continues the straightforward visual approach, aligning with the narrative flow."
+    },
+    {
+      "beatId": "item08_shot004",
+      "status": "pass",
+      "notes": "Layered blur on an open-media still adds texture, supporting the documentary's reflective tone."
+    },
+    {
+      "beatId": "item08_shot005",
+      "status": "pass",
+      "notes": "HERO beat video plays without treatment; the raw footage anchors the moment, as intended by the heroMoment cadence."
+    },
+    {
+      "beatId": "item08_shot006",
+      "status": "pass",
+      "notes": "Layered blur on a generated still softens the image, creating a contemplative pause that fits the beat."
+    },
+    {
+      "beatId": "item08_shot007",
+      "status": "pass",
+      "notes": "Untreated video clip maintains visual continuity, with hard cut providing a clean segue to the next shot."
+    },
+    {
+      "beatId": "item08_shot008",
+      "status": "pass",
+      "notes": "Lateral drift on a still image gently pans, bringing motion to an otherwise static frame without distraction."
+    },
+    {
+      "beatId": "item08_shot009",
+      "status": "pass",
+      "notes": "Video plays without added effects, letting the original footage convey the intended atmosphere."
+    },
+    {
+      "beatId": "item08_shot010",
+      "status": "pass",
+      "notes": "Layered blur on a generated still adds depth, working well with the surrounding shots to maintain mood."
+    },
+    {
+      "beatId": "item08_shot011",
+      "status": "pass",
+      "notes": "Stock video with no treatment integrates seamlessly, its duration aligned with the voiceover pace."
+    },
+    {
+      "beatId": "item08_shot012",
+      "status": "pass",
+      "notes": "Layered blur on an open-media still effectively softens the transition, creating a visual breath between scenes."
+    },
+    {
+      "beatId": "item08_shot013",
+      "status": "pass",
+      "notes": "Final video beat in this group plays without treatment, closing the segment naturally on a straightforward note."
+    },
+    {
+      "beatId": "item07_shot001",
+      "status": "pass",
+      "notes": "Detail push on a generated still emphasizes a specific element, reinforcing the narrative detail."
+    },
+    {
+      "beatId": "item07_shot002",
+      "status": "pass",
+      "notes": "Untreated video clip provides authentic motion, its length perfectly matched to the accompanying narration."
+    },
+    {
+      "beatId": "item07_shot003",
+      "status": "pass",
+      "notes": "Layered blur on a generated open-media still creates a hazy, evocative look that suits the documentary style."
+    },
+    {
+      "beatId": "item07_shot004",
+      "status": "pass",
+      "notes": "Applying layered blur to a still image yields a consistent visual language, tying together the adjacent shots."
+    },
+    {
+      "beatId": "item07_shot005",
+      "status": "pass",
+      "notes": "Lateral drift on a generated still imparts a cinematic feel, making the most of the locked duration."
+    },
+    {
+      "beatId": "item07_shot006",
+      "status": "pass",
+      "notes": "Stock video with no treatment continues the rhythm of untreated clips, grounding the sequence in realism."
+    },
+    {
+      "beatId": "item07_shot007",
+      "status": "pass",
+      "notes": "Layered blur on a generated open-media still closes this part with a soft, reflective visual motif."
+    },
+    {
+      "beatId": "item07_shot008",
+      "status": "pass",
+      "notes": "Consistent layered-blur maintains visual mood."
+    },
+    {
+      "beatId": "item07_shot009",
+      "status": "pass",
+      "notes": "Detail-push effectively focuses viewer attention."
+    },
+    {
+      "beatId": "item07_shot010",
+      "status": "pass",
+      "notes": "Another video clip, pacing feels balanced."
+    },
+    {
+      "beatId": "item07_shot011",
+      "status": "pass",
+      "notes": "Layered-blur continues the stylistic motif."
+    },
+    {
+      "beatId": "item06_shot001",
+      "status": "pass",
+      "notes": "Video without treatment reinforces archival feel."
+    },
+    {
+      "beatId": "item06_shot002",
+      "status": "pass",
+      "notes": "Blur on archival still adds layer of interpretation."
+    },
+    {
+      "beatId": "item06_shot003",
+      "status": "pass",
+      "notes": "Video segment provides factual grounding."
+    },
+    {
+      "beatId": "item06_shot004",
+      "status": "pass",
+      "notes": "Lateral-drift animates the still, aiding narrative flow."
+    },
+    {
+      "beatId": "item06_shot005",
+      "status": "pass",
+      "notes": "Another video hold, pacing remains steady."
+    },
+    {
+      "beatId": "item06_shot006",
+      "status": "pass",
+      "notes": "Blur treatment suits the emotional tone."
+    },
+    {
+      "beatId": "item06_shot007",
+      "status": "pass",
+      "notes": "Archival footage without effects, appropriate."
+    },
+    {
+      "beatId": "item06_shot008",
+      "status": "pass",
+      "notes": "Blur adds texture to this historical image."
+    },
+    {
+      "beatId": "item06_shot009",
+      "status": "pass",
+      "notes": "Video maintains the visual rhythm."
+    },
+    {
+      "beatId": "item06_shot010",
+      "status": "pass",
+      "notes": "Detail-push on shorter beat still effective, quick focal point."
+    },
+    {
+      "beatId": "item06_shot011",
+      "status": "pass",
+      "notes": "Short video clip works as a quick cut."
+    },
+    {
+      "beatId": "item05_shot001",
+      "status": "pass",
+      "notes": "Blur treatment introduces new item smoothly."
+    },
+    {
+      "beatId": "item05_shot002",
+      "status": "pass",
+      "notes": "Video provides concrete evidence, fitting."
+    },
+    {
+      "beatId": "item05_shot003",
+      "status": "pass",
+      "notes": "Blur continues the emotional layer."
+    },
+    {
+      "beatId": "item05_shot004",
+      "status": "pass",
+      "notes": "HERO beat with plain video, anchoring moment is well-placed."
+    },
+    {
+      "beatId": "item05_shot005",
+      "status": "pass",
+      "notes": "Lateral-drift post-hero adds movement without distraction."
+    },
+    {
+      "beatId": "item05_shot006",
+      "status": "pass",
+      "notes": "Video cut keeps the narrative grounded."
+    },
+    {
+      "beatId": "item05_shot007",
+      "status": "pass",
+      "notes": "Closing blur image returns to atmospheric feel."
+    },
+    {
+      "beatId": "item05_shot008",
+      "status": "pass",
+      "notes": "Untreated video provides direct footage; pacing is consistent."
+    },
+    {
+      "beatId": "item05_shot009",
+      "status": "pass",
+      "notes": "Blur on PNG adds depth; treatment fits media type."
+    },
+    {
+      "beatId": "item05_shot010",
+      "status": "pass",
+      "notes": "Stock video with hard cut maintains rhythm; no issues."
+    },
+    {
+      "beatId": "item05_shot011",
+      "status": "pass",
+      "notes": "Detail-push on JPG creates focal emphasis; well-suited."
+    },
+    {
+      "beatId": "item05_shot012",
+      "status": "pass",
+      "notes": "Video without treatment continues fluent sequence."
+    },
+    {
+      "beatId": "item05_shot013",
+      "status": "pass",
+      "notes": "Detail-push on generated image effective; short duration is fine."
+    },
+    {
+      "beatId": "item05_shot014",
+      "status": "pass",
+      "notes": "Brief video clip with hard cut aligns with pacing."
+    },
+    {
+      "beatId": "item04_shot001",
+      "status": "pass",
+      "notes": "Layered-blur on stock JPG used as intended; no conflict."
+    },
+    {
+      "beatId": "item04_shot002",
+      "status": "pass",
+      "notes": "Untreated stock video provides clear visual; good fit."
+    },
+    {
+      "beatId": "item04_shot003",
+      "status": "pass",
+      "notes": "Lateral-drift on JPG adds movement; treatment suits media."
+    },
+    {
+      "beatId": "item04_shot004",
+      "status": "pass",
+      "notes": "Video with no treatment maintains straightforward delivery."
+    },
+    {
+      "beatId": "item04_shot005",
+      "status": "pass",
+      "notes": "Blur on generated image serves narrative mood; appropriate."
+    },
+    {
+      "beatId": "item04_shot006",
+      "status": "pass",
+      "notes": "Stock video hard cut integrates smoothly; no pacing problem."
+    },
+    {
+      "beatId": "item04_shot007",
+      "status": "pass",
+      "notes": "Layered-blur on open-media JPG fits style; treatment checks."
+    },
+    {
+      "beatId": "item04_shot008",
+      "status": "pass",
+      "notes": "Untreated video supports storytelling; hard cut is fine."
+    },
+    {
+      "beatId": "item04_shot009",
+      "status": "pass",
+      "notes": "Detail-push on stock JPG draws attention; media compatible."
+    },
+    {
+      "beatId": "item04_shot010",
+      "status": "pass",
+      "notes": "Video without treatment continues consistent visual flow."
+    },
+    {
+      "beatId": "item04_shot011",
+      "status": "pass",
+      "notes": "Blur on open-media JPG as per design; no media conflict."
+    },
+    {
+      "beatId": "item03_shot001",
+      "status": "pass",
+      "notes": "Video with no treatment and hard cut fits segment pacing."
+    },
+    {
+      "beatId": "item03_shot002",
+      "status": "pass",
+      "notes": "Layered-blur on stock JPG applied properly; passes."
+    },
+    {
+      "beatId": "item03_shot003",
+      "status": "pass",
+      "notes": "Untreated stock video keeps narrative steady; good choice."
+    },
+    {
+      "beatId": "item03_shot004",
+      "status": "pass",
+      "notes": "Lateral-drift on open-media JPG enhances visual interest; ok."
+    },
+    {
+      "beatId": "item03_shot005",
+      "status": "pass",
+      "notes": "No treatment on video preserves the authenticity of the footage, supporting the narrative."
+    },
+    {
+      "beatId": "item03_shot006",
+      "status": "pass",
+      "notes": "Layered-blur on a still image adds visual interest and separation, serving the beat well."
+    },
+    {
+      "beatId": "item03_shot007",
+      "status": "pass",
+      "notes": "No treatment on video keeps the storytelling direct and effective, fitting this moment."
+    },
+    {
+      "beatId": "item03_shot008",
+      "status": "pass",
+      "notes": "Layered-blur on a still image creates a subtle focal effect, appropriate for this segment."
+    },
+    {
+      "beatId": "item03_shot009",
+      "status": "pass",
+      "notes": "No treatment on video is a clean choice that allows the content to speak for itself."
+    },
+    {
+      "beatId": "item03_shot010",
+      "status": "pass",
+      "notes": "Detail-push on a still image draws focus to a specific element, enhancing narrative detail."
+    },
+    {
+      "beatId": "item03_shot011",
+      "status": "pass",
+      "notes": "Hero beat with no treatment on video aligns with its intentional cadence and framing plan."
+    },
+    {
+      "beatId": "item02_shot001",
+      "status": "pass",
+      "notes": "Layered-blur on a still image effectively transitions into the new section with soft focus."
+    },
+    {
+      "beatId": "item02_shot002",
+      "status": "pass",
+      "notes": "No treatment on video keeps the storytelling direct and unadorned, fitting the pacing."
+    },
+    {
+      "beatId": "item02_shot003",
+      "status": "pass",
+      "notes": "Layered-blur on a still image adds a dreamy or historical feel, matching the narrative tone."
+    },
+    {
+      "beatId": "item02_shot004",
+      "status": "pass",
+      "notes": "No treatment on video maintains a clear, factual presentation appropriate for this beat."
+    },
+    {
+      "beatId": "item02_shot005",
+      "status": "pass",
+      "notes": "Lateral-drift on a still image provides gentle motion, well-suited for a transitional moment."
+    },
+    {
+      "beatId": "item02_shot006",
+      "status": "pass",
+      "notes": "No treatment on video allows the footage to convey information without interference."
+    },
+    {
+      "beatId": "item02_shot007",
+      "status": "pass",
+      "notes": "Layered-blur on a still image creates a vintage or introspective mood, appropriate here."
+    },
+    {
+      "beatId": "item02_shot008",
+      "status": "pass",
+      "notes": "No treatment on video keeps the narrative grounded and immediate, a solid choice."
+    },
+    {
+      "beatId": "item02_shot009",
+      "status": "pass",
+      "notes": "Layered-blur on a still image adds depth and visual hierarchy, effectively serving the beat."
+    },
+    {
+      "beatId": "item02_shot010",
+      "status": "pass",
+      "notes": "No treatment on video is a clean choice that supports the pacing without distraction."
+    },
+    {
+      "beatId": "item02_shot011",
+      "status": "pass",
+      "notes": "Detail-push on a still image highlights a particular aspect, serving a focal narrative purpose."
+    },
+    {
+      "beatId": "item02_shot012",
+      "status": "pass",
+      "notes": "No treatment on video maintains a steady rhythm, appropriate for this point in the sequence."
+    },
+    {
+      "beatId": "item02_shot013",
+      "status": "pass",
+      "notes": "Layered-blur on a still image softens the transition, fitting the narrative flow well."
+    },
+    {
+      "beatId": "item02_shot014",
+      "status": "pass",
+      "notes": "No treatment on video allows the content to be clearly seen, a fitting choice for this beat."
+    },
+    {
+      "beatId": "item02_shot015",
+      "status": "pass",
+      "notes": "Layered-blur on a still image ends the segment with a reflective effect, appropriate."
+    },
+    {
+      "beatId": "item02_shot016",
+      "status": "pass",
+      "notes": "Brief video shot without treatment, effectively punctuates the sequence."
+    },
+    {
+      "beatId": "item01_shot001",
+      "status": "pass",
+      "notes": "Lateral-drift on still image provides gentle movement, fitting the narrative tone."
+    },
+    {
+      "beatId": "item01_shot002",
+      "status": "pass",
+      "notes": "Untreated video segment maintains visual continuity and matches beat length."
+    },
+    {
+      "beatId": "item01_shot003",
+      "status": "pass",
+      "notes": "Layered-blur on still works well, complementing the preceding video."
+    },
+    {
+      "beatId": "item01_shot004",
+      "status": "pass",
+      "notes": "Video without treatment allows natural motion, suited to the beat's role."
+    },
+    {
+      "beatId": "item01_shot005",
+      "status": "pass",
+      "notes": "Layered-blur treatment gives a cinematic feel to this still image."
+    },
+    {
+      "beatId": "item01_shot006",
+      "status": "pass",
+      "notes": "Untreated video clip delivers dynamic content efficiently."
+    },
+    {
+      "beatId": "item01_shot007",
+      "status": "pass",
+      "notes": "Detail-push on still image focuses viewer attention, enhancing the beat's impact."
+    },
+    {
+      "beatId": "item01_shot008",
+      "status": "pass",
+      "notes": "Video without added treatment progresses the narrative smoothly."
+    },
+    {
+      "beatId": "item01_shot009",
+      "status": "pass",
+      "notes": "Layered-blur applied to still image maintains visual interest during narration."
+    },
+    {
+      "beatId": "item01_shot010",
+      "status": "pass",
+      "notes": "Natural video footage without treatment supports the storytelling."
+    },
+    {
+      "beatId": "item01_shot011",
+      "status": "pass",
+      "notes": "Layered-blur deepens the still image, consistent with the documentary style."
+    },
+    {
+      "beatId": "item01_shot012",
+      "status": "pass",
+      "notes": "Video beat with no treatment allows the content to speak for itself."
+    },
+    {
+      "beatId": "item01_shot013",
+      "status": "pass",
+      "notes": "Lateral-drift adds subtle motion, preventing static shots from feeling flat."
+    },
+    {
+      "beatId": "item01_shot014",
+      "status": "pass",
+      "notes": "Untreated video clip continues the rhythm, appropriate for this segment."
+    },
+    {
+      "beatId": "item01_shot015",
+      "status": "pass",
+      "notes": "Detail-push treatment effectively highlights this hero evidence-reveal beat."
+    },
+    {
+      "beatId": "item01_shot016",
+      "status": "pass",
+      "notes": "Video without treatment follows the hero beat, balancing the sequence."
+    },
+    {
+      "beatId": "item01_shot017",
+      "status": "pass",
+      "notes": "Layered-blur on still image closes the item with a soft, engaging visual."
+    },
+    {
+      "beatId": "safe01_shot001",
+      "status": "pass",
+      "notes": "Untreated video introduces the next section cleanly and energetically."
+    },
+    {
+      "beatId": "safe01_shot002",
+      "status": "pass",
+      "notes": "Detail-push on still PNG draws attention to key detail, fitting the evidence theme."
+    },
+    {
+      "beatId": "safe01_shot003",
+      "status": "pass",
+      "notes": "Video without added effects maintains momentum and clarity."
+    },
+    {
+      "beatId": "safe01_shot004",
+      "status": "pass",
+      "notes": "Layered-blur on still image provides a smooth visual bookend for this part."
+    },
+    {
+      "beatId": "safe01_shot005",
+      "status": "pass",
+      "notes": "Untreated video provides a direct, immersive view without distraction."
+    },
+    {
+      "beatId": "safe01_shot006",
+      "status": "pass",
+      "notes": "Still PNG with layered-blur maintains a consistent dreamy effect across the sequence."
+    },
+    {
+      "beatId": "safe01_shot007",
+      "status": "pass",
+      "notes": "Video clip is straightforward, letting the content speak for itself with no added treatment."
+    },
+    {
+      "beatId": "safe01_shot008",
+      "status": "pass",
+      "notes": "Lateral-drift on a JPG still adds a subtle panning motion, keeping visual interest."
+    },
+    {
+      "beatId": "safe01_shot009",
+      "status": "pass",
+      "notes": "Stock video with no treatment delivers the intended shot without manipulation."
+    },
+    {
+      "beatId": "safe01_shot010",
+      "status": "pass",
+      "notes": "Layered-blur on a still PNG meshes with the surrounding treated images for cohesion."
+    },
+    {
+      "beatId": "safe01_shot011",
+      "status": "pass",
+      "notes": "Short video beat; hard cut transition maintains rhythm without unnecessary adornment."
+    },
+    {
+      "beatId": "safe02_shot001",
+      "status": "pass",
+      "notes": "Layered-blur on open-media JPG continues the aesthetic and focuses attention."
+    },
+    {
+      "beatId": "safe02_shot002",
+      "status": "pass",
+      "notes": "Untreated stock video provides a crisp, authentic moment aligned with the voiceover."
+    },
+    {
+      "beatId": "safe02_shot003",
+      "status": "pass",
+      "notes": "Detail-push on stock JPG zooms into a key element, supporting narrative emphasis."
+    },
+    {
+      "beatId": "safe02_shot004",
+      "status": "pass",
+      "notes": "Video beat with no treatment transitions smoothly from the zoomed still."
+    },
+    {
+      "beatId": "safe02_shot005",
+      "status": "pass",
+      "notes": "Layered-blur on open-media JPG suggests a reflective or contextual visual break."
+    },
+    {
+      "beatId": "safe02_shot006",
+      "status": "pass",
+      "notes": "Stock video as a clean follow-up keeps the story moving forward naturally."
+    },
+    {
+      "beatId": "safe02_shot007",
+      "status": "pass",
+      "notes": "Still JPG with layered-blur fits the pattern, providing visual variety without disruption."
+    },
+    {
+      "beatId": "safe02_shot008",
+      "status": "pass",
+      "notes": "Untreated video maintains realism; hard cut is appropriate for pacing."
+    },
+    {
+      "beatId": "safe02_shot009",
+      "status": "pass",
+      "notes": "Short detail-push on a still JPG zooms for impact, even within a brief time window."
+    },
+    {
+      "beatId": "safe03_shot001",
+      "status": "pass",
+      "notes": "Opening video of a new section sets the tone with no treatment, clear and direct."
+    },
+    {
+      "beatId": "safe03_shot002",
+      "status": "pass",
+      "notes": "Layered-blur on stock JPG softens the transition and adds a contemplative feel."
+    },
+    {
+      "beatId": "safe03_shot003",
+      "status": "pass",
+      "notes": "Untreated video grounds the sequence in reality after the blurred still."
+    },
+    {
+      "beatId": "safe03_shot004",
+      "status": "pass",
+      "notes": "Open-media JPG with layered-blur could imply depth or memory; fits the treatment style."
+    },
+    {
+      "beatId": "safe03_shot005",
+      "status": "pass",
+      "notes": "Stock video with no treatment is a straightforward visual anchor in the segment."
+    },
+    {
+      "beatId": "safe03_shot006",
+      "status": "pass",
+      "notes": "Detail-push on final still JPG draws the eye and provides a deliberate end to the slice."
+    },
+    {
+      "beatId": "safe03_shot007",
+      "status": "pass",
+      "notes": "Hero beat with video hold needs no added effect; distinct via cadence."
+    },
+    {
+      "beatId": "safe03_shot008",
+      "status": "pass",
+      "notes": "Layered-blur on still image fits, pacing consistent."
+    },
+    {
+      "beatId": "safe03_shot009",
+      "status": "pass",
+      "notes": "No treatment on video is standard, pacing consistent."
+    },
+    {
+      "beatId": "safe03_shot010",
+      "status": "pass",
+      "notes": "Layered-blur on stock image works, pacing fine."
+    },
+    {
+      "beatId": "safe03_shot011",
+      "status": "pass",
+      "notes": "Short video beat without treatment is acceptable."
+    },
+    {
+      "beatId": "outro_shot001",
+      "status": "pass",
+      "notes": "Lateral-drift on still adds movement, appropriate for outro."
+    },
+    {
+      "beatId": "outro_shot002",
+      "status": "pass",
+      "notes": "Video without treatment is standard, pacing fine."
+    },
+    {
+      "beatId": "outro_shot003",
+      "status": "pass",
+      "notes": "Layered-blur on still image works well, pacing fine."
+    },
+    {
+      "beatId": "outro_shot004",
+      "status": "pass",
+      "notes": "No treatment on video is standard, pacing consistent."
+    },
+    {
+      "beatId": "outro_shot005",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still is appropriate."
+    },
+    {
+      "beatId": "outro_shot006",
+      "status": "pass",
+      "notes": "Video without treatment is standard, pacing fine."
+    },
+    {
+      "beatId": "outro_shot007",
+      "status": "pass",
+      "notes": "Detail-push on stock still suits focus, pacing fine."
+    },
+    {
+      "beatId": "outro_shot008",
+      "status": "pass",
+      "notes": "No treatment on video is standard, pacing fine."
+    },
+    {
+      "beatId": "outro_shot009",
+      "status": "pass",
+      "notes": "Layered-blur on open-media still fits closer, pacing fine."
+    }
+  ],
+  "sequenceVerdict": "Beat order effectively builds narrative tension and momentum across the episode, with logical progression.",
+  "coverageVerdict": "All beats are well-served by appropriate media and motion treatments, ensuring visual support for the narrative.",
+  "pacingVerdict": "Pacing is well-calibrated: hold times, transitions, and hero moments align with narrative rhythm despite fixed video durations.",
+  "findings": [],
+  "submittedAt": "2026-08-03T13:07:20.399Z",
+  "reviewHash": "91f46ca6d62b9264582ecfe91489c0cab5f48e60baa985ef40e8a30222b27cc2"
+}

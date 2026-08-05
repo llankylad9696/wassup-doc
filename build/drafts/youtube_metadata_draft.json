@@ -1,0 +1,90 @@
+{
+  "titleOptions": [
+    "The 10 Worst Bread Brands in America (And the 2 Companies Behind Them)",
+    "Why Your 'Healthy' Bread Is a Lie: 10 Worst Supermarket Loaves",
+    "Exposed: The 10 Worst Bread Brands – America's Bread Aisle Is a Duopoly"
+  ],
+  "description": "The bread aisle is the most deceptive section of the grocery store. In this countdown, we expose the 10 worst supermarket bread brands in the US—from Wonder Bread to the 'artisan' Dave's Killer Bread. You'll see the hidden ownership: Mexico City's Grupo Bimbo controls Sara Lee, Arnold, Oroweat, Thomas's, Entenmann's, Ball Park, and dozens more, while Pepperidge Farm belongs to Campbell's. We break down misleading front-of-pack claims, reveal common additives like DATEM and calcium propionate, and end on a genuinely useful note: 3 cleaner alternatives and a simple 5-ingredient rule (flour, water, salt, yeast, oil). This is not about fear-mongering—it's about teaching you to read past the marketing. Watch to reclaim your sandwich.",
+  "chapters": [
+    {
+      "label": "Intro: The Bread Aisle Decoy",
+      "approxSec": 0
+    },
+    {
+      "label": "#10: Wonder Bread Classic White",
+      "approxSec": 60
+    },
+    {
+      "label": "#9: Nature's Own Honey Wheat",
+      "approxSec": 120
+    },
+    {
+      "label": "#8: Sara Lee Soft Smooth",
+      "approxSec": 180
+    },
+    {
+      "label": "#7: Arnold Country White",
+      "approxSec": 240
+    },
+    {
+      "label": "#6: Thomas's English Muffins",
+      "approxSec": 300
+    },
+    {
+      "label": "#5: The Ownership Structure Revealed",
+      "approxSec": 360
+    },
+    {
+      "label": "#4: Pepperidge Farm Farmhouse",
+      "approxSec": 420
+    },
+    {
+      "label": "#3: Arnold Whole Wheat (Arrow)",
+      "approxSec": 480
+    },
+    {
+      "label": "#2: Dave's Killer Bread",
+      "approxSec": 540
+    },
+    {
+      "label": "#1: Martin's Potato Bread",
+      "approxSec": 600
+    },
+    {
+      "label": "3 Safer Alternatives",
+      "approxSec": 660
+    },
+    {
+      "label": "The 5-Ingredient Real Bread Rule",
+      "approxSec": 720
+    }
+  ],
+  "thumbnailCopy": [
+    "Bread Busted: 10 Worst Loaves",
+    "How Many Additives?",
+    "Your Bread is a Duopoly"
+  ],
+  "tags": [
+    "bread countdown",
+    "worst bread brands",
+    "Grupo Bimbo",
+    "Dave's Killer Bread",
+    "Martin's Potato Bread",
+    "ultra-processed food",
+    "additives",
+    "food industry",
+    "grocery expose",
+    "Bimbo Bakeries",
+    "Calcium propionate",
+    "DATEM"
+  ],
+  "pinnedCommentDraft": "Did we get the ranking right? What bread do you eat? Comment below—we'll reply with the label analysis for any brand you name.",
+  "authoredBy": {
+    "provider": "deepseek",
+    "model": "deepseek-v4-flash",
+    "thinking": false,
+    "promptSha256": "0be2b56e24cd4d06e1d851bf8fb0d066877932e8f8037f631e6dd7a5a04f5d76",
+    "requestId": "8226abec-5e60-4404-a3a2-b22c782f3c8b",
+    "costUsd": 0.00028994000000000003
+  }
+}

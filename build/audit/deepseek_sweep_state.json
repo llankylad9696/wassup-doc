@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "files": {
+    "build/tools/audit_crossref.mjs": {
+      "sha256": "ee20a25c44917220c0a9e313470009193303c104f4a208f8d0f68beb16ac73b6",
+      "lastReviewedAt": "2026-08-05T10:18:39.858Z",
+      "findingsCount": 3
+    }
+  }
+}

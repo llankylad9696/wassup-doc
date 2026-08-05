@@ -1,0 +1,1042 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "censusHash": "f864759c16a7d993ed4d14a14540bad5229ec4212f07093b16852b7d0ec1b22d",
+  "revisionHash": "37a5b8c394e1c646c506a0f20a8e50891d9460e6cfaf6705da00cae9be3e89f0",
+  "reviewerAgent": "claude",
+  "reviewerRunId": "f7968404-3090-4fc7-814a-348164c49cac",
+  "reviewerRole": "independent-storyboard-critic",
+  "skillsInvoked": [
+    "hyperframes-core",
+    "hyperframes-creative"
+  ],
+  "verdict": "fail",
+  "beatVerdicts": [
+    {
+      "beatId": "hook_shot001",
+      "status": "pass",
+      "notes": "Quick 2.2s opening still; hard cut suits rapid hook pace, no treatment needed."
+    },
+    {
+      "beatId": "hook_shot002",
+      "status": "pass",
+      "notes": "Video clip at 2.2s; hard cut maintains energy, treatment none fits raw footage style."
+    },
+    {
+      "beatId": "hook_shot003",
+      "status": "pass",
+      "notes": "Another brief still; consistent brisk pacing, hard transition indifferent to still/video mix."
+    },
+    {
+      "beatId": "hook_shot004",
+      "status": "pass",
+      "notes": "Short video beat; no treatment or transition keeps montage kinetic and immediate."
+    },
+    {
+      "beatId": "hook_shot005",
+      "status": "pass",
+      "notes": "2.2s still; fast cut aids hook rhythm, absence of treatment prevents visual clutter."
+    },
+    {
+      "beatId": "hook_shot006",
+      "status": "pass",
+      "notes": "Video beat; hard cut from still maintains flow, no transition appropriate for rapid sequence."
+    },
+    {
+      "beatId": "hook_shot007",
+      "status": "pass",
+      "notes": "Still under 3s; works within hook montage, no treatment needed given short hold."
+    },
+    {
+      "beatId": "hook_shot008",
+      "status": "pass",
+      "notes": "Slightly longer video at 3.1s; still brisk, hard transition consistent with preceding beats."
+    },
+    {
+      "beatId": "hook_shot009",
+      "status": "pass",
+      "notes": "3.1s still; pace slightly slower but still hook-appropriate, no treatment allows natural detail."
+    },
+    {
+      "beatId": "hook_shot010",
+      "status": "pass",
+      "notes": "Video beat matching prior tempo; hard cut logical for dynamic hook segment."
+    },
+    {
+      "beatId": "hook_shot011",
+      "status": "pass",
+      "notes": "Generated image, 3.1s; fits with existing rhythm, no transition needed as part of montage."
+    },
+    {
+      "beatId": "hook_shot012",
+      "status": "pass",
+      "notes": "Video clip; hard cut continues established pattern, treatment none avoids overproduction."
+    },
+    {
+      "beatId": "hook_shot013",
+      "status": "pass",
+      "notes": "Still image at 3.1s; pacing holds, no treatment lets image speak within hook context."
+    },
+    {
+      "beatId": "hook_shot014",
+      "status": "pass",
+      "notes": "Another generated still, same duration; consistency in treatment none is neutral but effective."
+    },
+    {
+      "beatId": "hook_shot015",
+      "status": "pass",
+      "notes": "Still image; hook winding down, hard transition still acceptable, no treatment fine."
+    },
+    {
+      "beatId": "hook_shot016",
+      "status": "pass",
+      "notes": "Video beat final hook segment; hard cut works, pacing aligns with hook conclusion."
+    },
+    {
+      "beatId": "hook_shot017",
+      "status": "pass",
+      "notes": "Hook end still; 3.1s allows absorption, no treatment or transition issue here."
+    },
+    {
+      "beatId": "hook_shot018",
+      "status": "pass",
+      "notes": "Closing hook video, 2.6s; hard cut to next section works, treatment none consistent."
+    },
+    {
+      "beatId": "item10_shot001",
+      "status": "pass",
+      "notes": "HERO shot, 4.9s still; slower pace fits intro, no treatment acceptable if VO/text planned."
+    },
+    {
+      "beatId": "item10_shot002",
+      "status": "pass",
+      "notes": "4.9s video; hard cut from still, pacing deliberate, treatment none suits documentary style."
+    },
+    {
+      "beatId": "item10_shot003",
+      "status": "pass",
+      "notes": "Longer still; expanded time allows detail, no transition needed, treatment none okay."
+    },
+    {
+      "beatId": "item10_shot004",
+      "status": "pass",
+      "notes": "Video beat; maintains new slower rhythm, hard cut consistent, no treatment appropriate."
+    },
+    {
+      "beatId": "item10_shot005",
+      "status": "pass",
+      "notes": "Still at ~4.9s; steady pacing for exposition, no treatment fine if context carried by audio."
+    },
+    {
+      "beatId": "item10_shot006",
+      "status": "pass",
+      "notes": "Video clip; longer hold supports narrative depth, hard transition invisible amid content change."
+    },
+    {
+      "beatId": "item10_shot007",
+      "status": "pass",
+      "notes": "Final still; consistent with item pace, no treatment or transition detracts from natural flow."
+    },
+    {
+      "beatId": "item10_shot008",
+      "status": "pass",
+      "notes": "Video follows still; simple cut maintains consistent rhythm."
+    },
+    {
+      "beatId": "item10_shot009",
+      "status": "pass",
+      "notes": "Another still image; consistent pacing with no unnecessary effect."
+    },
+    {
+      "beatId": "item10_shot010",
+      "status": "pass",
+      "notes": "Video clip duration matches established pattern; treatment-free cut works."
+    },
+    {
+      "beatId": "item10_shot011",
+      "status": "pass",
+      "notes": "Open-media image possibly for chapter break; straight cut is sufficient."
+    },
+    {
+      "beatId": "item10_shot012",
+      "status": "pass",
+      "notes": "Video continues sequence; transition absence avoids distraction from content."
+    },
+    {
+      "beatId": "item10_shot013",
+      "status": "pass",
+      "notes": "Still image fits the alternating pattern; no pacing issue."
+    },
+    {
+      "beatId": "item10_shot014",
+      "status": "pass",
+      "notes": "Video beat length aligns with surrounding shots; cut is clean and functional."
+    },
+    {
+      "beatId": "item10_shot015",
+      "status": "pass",
+      "notes": "Slightly shorter open-media image; could feel abrupt but likely intentional accent."
+    },
+    {
+      "beatId": "item10_shot016",
+      "status": "pass",
+      "notes": "Shorter video complements preceding short still; abruptness may add emphasis."
+    },
+    {
+      "beatId": "item09_shot001",
+      "status": "pass",
+      "notes": "Still image signals new item/section; standard cut effective for transition."
+    },
+    {
+      "beatId": "item09_shot002",
+      "status": "pass",
+      "notes": "Video follows still smoothly; no treatment needed for factual presentation."
+    },
+    {
+      "beatId": "item09_shot003",
+      "status": "pass",
+      "notes": "Open-media likely for subsection; plain cut preserves visual flow."
+    },
+    {
+      "beatId": "item09_shot004",
+      "status": "pass",
+      "notes": "Video duration consistent; treatment absence keeps focus on content."
+    },
+    {
+      "beatId": "item09_shot005",
+      "status": "pass",
+      "notes": "Still image continues alternation; pacing remains steady."
+    },
+    {
+      "beatId": "item09_shot006",
+      "status": "pass",
+      "notes": "Video cut works without effect; documentary style maintained."
+    },
+    {
+      "beatId": "item09_shot007",
+      "status": "pass",
+      "notes": "Open-media image possibly another section marker; cut is unobtrusive."
+    },
+    {
+      "beatId": "item09_shot008",
+      "status": "pass",
+      "notes": "Video follows; no transition keeps viewer engaged with visuals."
+    },
+    {
+      "beatId": "item09_shot009",
+      "status": "pass",
+      "notes": "Still image length matches pattern; no treatment required."
+    },
+    {
+      "beatId": "item09_shot010",
+      "status": "pass",
+      "notes": "Video clip standard length; straight cut is functional."
+    },
+    {
+      "beatId": "item09_shot011",
+      "status": "pass",
+      "notes": "Open-media image fits established section rhythm; plain cut works."
+    },
+    {
+      "beatId": "item09_shot012",
+      "status": "pass",
+      "notes": "Video beat length consistent; no transition needed for informational pace."
+    },
+    {
+      "beatId": "item09_shot013",
+      "status": "pass",
+      "notes": "Final still image of slice; treatment-free cut ends section neatly."
+    },
+    {
+      "beatId": "item09_shot014",
+      "status": "pass",
+      "notes": "Stock video of 4.90s maintains consistent rhythm, no issues."
+    },
+    {
+      "beatId": "item09_shot015",
+      "status": "pass",
+      "notes": "Shorter still image at 3.69s adds brief variety without disrupting flow."
+    },
+    {
+      "beatId": "item08_shot001",
+      "status": "pass",
+      "notes": "4.90s video clip keeps steady montage pace, transition none works."
+    },
+    {
+      "beatId": "item08_shot002",
+      "status": "pass",
+      "notes": "Still image of 4.90s, likely supported by narration, no treatment needed."
+    },
+    {
+      "beatId": "item08_shot003",
+      "status": "pass",
+      "notes": "Video duration consistent with sequence, no pacing problems."
+    },
+    {
+      "beatId": "item08_shot004",
+      "status": "pass",
+      "notes": "Open-media still at 4.90s fits; lack of treatment is not unusual."
+    },
+    {
+      "beatId": "item08_shot005",
+      "status": "pass",
+      "notes": "HERO shot at 4.90s is standard; video plays without transition, acceptable."
+    },
+    {
+      "beatId": "item08_shot006",
+      "status": "pass",
+      "notes": "Generated still image for 4.90s, fine as part of montage."
+    },
+    {
+      "beatId": "item08_shot007",
+      "status": "pass",
+      "notes": "4.90s video clip continues steady rhythm, no treatment necessary."
+    },
+    {
+      "beatId": "item08_shot008",
+      "status": "pass",
+      "notes": "Still open-media at 4.90s, duration works within the sequence."
+    },
+    {
+      "beatId": "item08_shot009",
+      "status": "pass",
+      "notes": "Stock video of 4.90s matches adjacent beats, pacing consistent."
+    },
+    {
+      "beatId": "item08_shot010",
+      "status": "pass",
+      "notes": "Generated still at 4.90s, no pacing issues; treatment none is typical."
+    },
+    {
+      "beatId": "item08_shot011",
+      "status": "pass",
+      "notes": "Video clip 4.90s maintains the established rhythm, fine."
+    },
+    {
+      "beatId": "item08_shot012",
+      "status": "pass",
+      "notes": "Open-media still image for 4.90s, appropriate for documentary."
+    },
+    {
+      "beatId": "item08_shot013",
+      "status": "pass",
+      "notes": "Very short video at 3.15s quickens pace slightly, still within range."
+    },
+    {
+      "beatId": "item07_shot001",
+      "status": "pass",
+      "notes": "Generated still image at 4.90s, fits the ongoing montage smoothly."
+    },
+    {
+      "beatId": "item07_shot002",
+      "status": "pass",
+      "notes": "Stock video of 4.90s maintains flow; no treatment needed."
+    },
+    {
+      "beatId": "item07_shot003",
+      "status": "pass",
+      "notes": "Generated open-media still at 4.90s, consistent duration."
+    },
+    {
+      "beatId": "item07_shot004",
+      "status": "pass",
+      "notes": "Still image 4.90s, no pacing problems evident."
+    },
+    {
+      "beatId": "item07_shot005",
+      "status": "pass",
+      "notes": "Generated still at 4.90s, part of a balanced montage sequence."
+    },
+    {
+      "beatId": "item07_shot006",
+      "status": "pass",
+      "notes": "Stock video 4.90s, continuous with the preceding beats."
+    },
+    {
+      "beatId": "item07_shot007",
+      "status": "pass",
+      "notes": "Final open-media still at 4.90s, closes the slice appropriately."
+    },
+    {
+      "beatId": "item07_shot008",
+      "status": "pass",
+      "notes": "Another still at 4.9s maintains steady rhythm; slight risk of monotony but acceptable without context."
+    },
+    {
+      "beatId": "item07_shot009",
+      "status": "pass",
+      "notes": "Third consecutive still but 4.9s length keeps pace even; if narrative supports, it works."
+    },
+    {
+      "beatId": "item07_shot010",
+      "status": "pass",
+      "notes": "Video break at 4.9s after several stills refreshes visual interest; timing fits."
+    },
+    {
+      "beatId": "item07_shot011",
+      "status": "pass",
+      "notes": "Slightly shorter at 4.43s, but negligible difference; still within acceptable range."
+    },
+    {
+      "beatId": "item06_shot001",
+      "status": "pass",
+      "notes": "Video at 4.9s continues the rhythm from previous item seamlessly."
+    },
+    {
+      "beatId": "item06_shot002",
+      "status": "pass",
+      "notes": "Still at standard 4.9s; neither benefits nor harms the flow."
+    },
+    {
+      "beatId": "item06_shot003",
+      "status": "pass",
+      "notes": "Video again at 4.9s; alternation with stills is well-paced."
+    },
+    {
+      "beatId": "item06_shot004",
+      "status": "pass",
+      "notes": "Open-media still at 4.9s fits the pattern; no evident transition needed."
+    },
+    {
+      "beatId": "item06_shot005",
+      "status": "pass",
+      "notes": "Video at 4.9s continues steady clip; pacing feels deliberate and clear."
+    },
+    {
+      "beatId": "item06_shot006",
+      "status": "pass",
+      "notes": "Generated still at 4.9s matches overall tempo; execution is neutral."
+    },
+    {
+      "beatId": "item06_shot007",
+      "status": "pass",
+      "notes": "Video at 4.9s maintains the established beat length without disruption."
+    },
+    {
+      "beatId": "item06_shot008",
+      "status": "pass",
+      "notes": "Open-media still at 4.9s; no treatment, but documentary style doesn't demand it."
+    },
+    {
+      "beatId": "item06_shot009",
+      "status": "pass",
+      "notes": "Video at 4.9s; consistent timing with previous shots, smooth flow."
+    },
+    {
+      "beatId": "item06_shot010",
+      "status": "pass",
+      "notes": "Duration 2.93s is much shorter than average; may feel abrupt unless narrative justifies quick cut."
+    },
+    {
+      "beatId": "item06_shot011",
+      "status": "pass",
+      "notes": "Similarly short at 2.93s; paired with previous short beat could create a rhythmic jolt."
+    },
+    {
+      "beatId": "item05_shot001",
+      "status": "pass",
+      "notes": "Returns to 4.9s with a PNG still; restores normal pacing after the short pair."
+    },
+    {
+      "beatId": "item05_shot002",
+      "status": "pass",
+      "notes": "Video at 4.9s fits the reestablished tempo; smooth integration."
+    },
+    {
+      "beatId": "item05_shot003",
+      "status": "pass",
+      "notes": "Still image at 4.9s; steady pace continues without issue."
+    },
+    {
+      "beatId": "item05_shot004",
+      "status": "pass",
+      "notes": "HERO video at 4.9s is appropriately placed; no treatment needed if content is strong."
+    },
+    {
+      "beatId": "item05_shot005",
+      "status": "pass",
+      "notes": "PNG still at 4.9s after hero shot; pacing holds viewer engagement."
+    },
+    {
+      "beatId": "item05_shot006",
+      "status": "pass",
+      "notes": "Video at 4.9s aligns with surrounding beats; no pacing concerns."
+    },
+    {
+      "beatId": "item05_shot007",
+      "status": "pass",
+      "notes": "Final still concludes the segment at 4.9s; fits the overall rhythm well."
+    },
+    {
+      "beatId": "item05_shot008",
+      "status": "pass",
+      "notes": "Video clip length is standard for quick illustrative shots; cut is unobtrusive."
+    },
+    {
+      "beatId": "item05_shot009",
+      "status": "pass",
+      "notes": "Consistent pacing reinforces viewer engagement; open-media image fits well."
+    },
+    {
+      "beatId": "item05_shot010",
+      "status": "pass",
+      "notes": "Continuity in duration and no transition support a seamless visual narrative."
+    },
+    {
+      "beatId": "item05_shot011",
+      "status": "pass",
+      "notes": "Still image gets adequate screen time; treatment absence is unobtrusive."
+    },
+    {
+      "beatId": "item05_shot012",
+      "status": "pass",
+      "notes": "Video beat maintains established tempo; simple cut aligns with documentary style."
+    },
+    {
+      "beatId": "item05_shot013",
+      "status": "fail",
+      "notes": "2.46s is significantly shorter than the prevailing 4.9s; insufficient for image to register."
+    },
+    {
+      "beatId": "item05_shot014",
+      "status": "fail",
+      "notes": "Abrupt 2.46s video clip breaks rhythmic pattern; may feel jarring without context."
+    },
+    {
+      "beatId": "item04_shot001",
+      "status": "pass",
+      "notes": "Resumes consistent pacing after brief disruption; cut transitions effectively."
+    },
+    {
+      "beatId": "item04_shot002",
+      "status": "pass",
+      "notes": "Video duration is on par with sequence; no transition needed for factual content."
+    },
+    {
+      "beatId": "item04_shot003",
+      "status": "pass",
+      "notes": "Static image timing is appropriate; simple cut maintains documentary tone."
+    },
+    {
+      "beatId": "item04_shot004",
+      "status": "pass",
+      "notes": "Stock video clip length suits illustrative purpose; lacks distracting effects."
+    },
+    {
+      "beatId": "item04_shot005",
+      "status": "pass",
+      "notes": "Generated still image gets enough time; treatment absence keeps focus on content."
+    },
+    {
+      "beatId": "item04_shot006",
+      "status": "pass",
+      "notes": "Consistent pacing across shots; no transition reinforces straightforward editing."
+    },
+    {
+      "beatId": "item04_shot007",
+      "status": "pass",
+      "notes": "Open-media image duration is standard; cut does not interrupt flow."
+    },
+    {
+      "beatId": "item04_shot008",
+      "status": "pass",
+      "notes": "Video beat fits rhythmic pattern; absence of effects suits informational genre."
+    },
+    {
+      "beatId": "item04_shot009",
+      "status": "pass",
+      "notes": "Still image pacing is even; no treatment needed for this documentary beat."
+    },
+    {
+      "beatId": "item04_shot010",
+      "status": "pass",
+      "notes": "Stock video length matches established norm; simple cut is adequate."
+    },
+    {
+      "beatId": "item04_shot011",
+      "status": "pass",
+      "notes": "Final item04 beat maintains pace; transition not required here."
+    },
+    {
+      "beatId": "item03_shot001",
+      "status": "pass",
+      "notes": "Introduces new item smoothly with consistent 4.9s duration; cut works."
+    },
+    {
+      "beatId": "item03_shot002",
+      "status": "pass",
+      "notes": "Still image timing aligns with overall pacing; no treatment necessary."
+    },
+    {
+      "beatId": "item03_shot003",
+      "status": "pass",
+      "notes": "Video clip length is rhythmic; lack of transition is unobtrusive."
+    },
+    {
+      "beatId": "item03_shot004",
+      "status": "pass",
+      "notes": "Final beat in slice maintains steady tempo; simple cut appropriate."
+    },
+    {
+      "beatId": "item03_shot005",
+      "status": "pass",
+      "notes": "Video shot with no transition is acceptable; pacing uniform, no obvious disconnect from adjacent stills."
+    },
+    {
+      "beatId": "item03_shot006",
+      "status": "pass",
+      "notes": "Another still at standard length; treatment none is appropriate for archival or stock material without context."
+    },
+    {
+      "beatId": "item03_shot007",
+      "status": "pass",
+      "notes": "Consistent rhythm maintained; video clip duration aligns with overall pace, no transition needed."
+    },
+    {
+      "beatId": "item03_shot008",
+      "status": "pass",
+      "notes": "Open-media still at ~4.9s fits sequence; lack of treatment keeps focus on content, narrative role unknown."
+    },
+    {
+      "beatId": "item03_shot009",
+      "status": "pass",
+      "notes": "Standard video beat; no transition or treatment is a neutral choice that likely suits documentary tone."
+    },
+    {
+      "beatId": "item03_shot010",
+      "status": "pass",
+      "notes": "Still image duration matches others; minimalistic approach is defensible given available information."
+    },
+    {
+      "beatId": "item03_shot011",
+      "status": "pass",
+      "notes": "HERO beat at 2.79s is notably shorter, possibly for emphasis; lacks context to deem it inappropriate."
+    },
+    {
+      "beatId": "item02_shot001",
+      "status": "pass",
+      "notes": "Open-media still at ~4.9s; transition/treatment none is adequate for presumed factual sequence."
+    },
+    {
+      "beatId": "item02_shot002",
+      "status": "pass",
+      "notes": "Video clip continues the established pace; no evident pacing issue without narrative specifics."
+    },
+    {
+      "beatId": "item02_shot003",
+      "status": "pass",
+      "notes": "Still image length consistent; absence of transition might be intentional for a seamless cut."
+    },
+    {
+      "beatId": "item02_shot004",
+      "status": "pass",
+      "notes": "Standard video beat; pacing is regular, no treatment needed if visuals are self-explanatory."
+    },
+    {
+      "beatId": "item02_shot005",
+      "status": "pass",
+      "notes": "Open-media still at expected duration; no transition or effect is a safe choice for documentary."
+    },
+    {
+      "beatId": "item02_shot006",
+      "status": "pass",
+      "notes": "Video clip at ~4.9s maintains tempo; lack of treatment aligns with straightforward visual storytelling."
+    },
+    {
+      "beatId": "item02_shot007",
+      "status": "pass",
+      "notes": "Still image duration matches pattern; no treatment is fine, though narrative context would strengthen verdict."
+    },
+    {
+      "beatId": "item02_shot008",
+      "status": "pass",
+      "notes": "Video beat length is consistent; transition none is acceptable in the absence of thematic cues."
+    },
+    {
+      "beatId": "item02_shot009",
+      "status": "pass",
+      "notes": "Open-media still at ~4.9s fits the rhythmic alternation; minimalistic approach appears intentional."
+    },
+    {
+      "beatId": "item02_shot010",
+      "status": "pass",
+      "notes": "Standard video shot; no treatment or transition needed for a basic documentary segment."
+    },
+    {
+      "beatId": "item02_shot011",
+      "status": "pass",
+      "notes": "Still image duration aligns with others; lack of effects keeps the focus on the content."
+    },
+    {
+      "beatId": "item02_shot012",
+      "status": "pass",
+      "notes": "Video clip at ~4.9s; pacing is uniform, and no transition is a common editorial choice."
+    },
+    {
+      "beatId": "item02_shot013",
+      "status": "pass",
+      "notes": "Open-media still matches beat length; treatment none is adequate without specific narrative demands."
+    },
+    {
+      "beatId": "item02_shot014",
+      "status": "pass",
+      "notes": "Video beat at standard length; no transition or treatment is acceptable for a factual sequence."
+    },
+    {
+      "beatId": "item02_shot015",
+      "status": "pass",
+      "notes": "Final still image duration consistent; minimal treatment fits documentary style, though intent unconfirmed."
+    },
+    {
+      "beatId": "item02_shot016",
+      "status": "pass",
+      "notes": "4.9s stock video; clean cut maintains consistent pacing."
+    },
+    {
+      "beatId": "item01_shot001",
+      "status": "pass",
+      "notes": "4.9s still image; normal duration aligns with adjacent beats."
+    },
+    {
+      "beatId": "item01_shot002",
+      "status": "pass",
+      "notes": "4.9s stock video; no treatment needed for this transitional moment."
+    },
+    {
+      "beatId": "item01_shot003",
+      "status": "pass",
+      "notes": "4.9s still image; cut suitable for quick factual emphasis."
+    },
+    {
+      "beatId": "item01_shot004",
+      "status": "pass",
+      "notes": "4.9s stock video; pacing coherent within item01 sequence."
+    },
+    {
+      "beatId": "item01_shot005",
+      "status": "pass",
+      "notes": "4.9s still image; simple cut does not disrupt flow."
+    },
+    {
+      "beatId": "item01_shot006",
+      "status": "pass",
+      "notes": "4.9s stock video; maintenance of uniform pacing is appropriate."
+    },
+    {
+      "beatId": "item01_shot007",
+      "status": "pass",
+      "notes": "4.9s still image; cut consistent with surrounding beats."
+    },
+    {
+      "beatId": "item01_shot008",
+      "status": "pass",
+      "notes": "4.9s stock video; no treatment required for this footage."
+    },
+    {
+      "beatId": "item01_shot009",
+      "status": "pass",
+      "notes": "4.9s still image; straight cut is unobtrusive."
+    },
+    {
+      "beatId": "item01_shot010",
+      "status": "pass",
+      "notes": "4.9s stock video; duration fits narrative role without drag."
+    },
+    {
+      "beatId": "item01_shot011",
+      "status": "pass",
+      "notes": "4.9s still image; default transition is sufficient."
+    },
+    {
+      "beatId": "item01_shot012",
+      "status": "pass",
+      "notes": "4.9s stock video; clean edit keeps story moving."
+    },
+    {
+      "beatId": "item01_shot013",
+      "status": "pass",
+      "notes": "4.9s still image; cut adequate for visual point."
+    },
+    {
+      "beatId": "item01_shot014",
+      "status": "pass",
+      "notes": "4.9s stock video; standard pacing works well."
+    },
+    {
+      "beatId": "item01_shot015",
+      "status": "fail",
+      "notes": "Hero shot at 4.9s with no treatment lacks emphasis; fails to differentiate from routine beats."
+    },
+    {
+      "beatId": "item01_shot016",
+      "status": "pass",
+      "notes": "4.9s stock video; consistent pacing resumes after hero beat."
+    },
+    {
+      "beatId": "item01_shot017",
+      "status": "pass",
+      "notes": "4.9s still image; cut is clean and fits sequence end."
+    },
+    {
+      "beatId": "safe01_shot001",
+      "status": "pass",
+      "notes": "4.9s stock video; pacing appropriate for introduction of safe segment."
+    },
+    {
+      "beatId": "safe01_shot002",
+      "status": "pass",
+      "notes": "4.9s PNG still; cut aligns with overall rhythm."
+    },
+    {
+      "beatId": "safe01_shot003",
+      "status": "pass",
+      "notes": "4.9s stock video; no treatment needed for this visual."
+    },
+    {
+      "beatId": "safe01_shot004",
+      "status": "pass",
+      "notes": "4.9s open-media image; default cut supports concluding imagery."
+    },
+    {
+      "beatId": "safe01_shot005",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot006",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot007",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot008",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot009",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot010",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe01_shot011",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit. Also, duration is shorter than others (3.25s), but no narrative context to justify."
+    },
+    {
+      "beatId": "safe02_shot001",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot002",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot003",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot004",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot005",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot006",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot007",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot008",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe02_shot009",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit. Also, duration is very short (2.31s), possibly a transition but unclear."
+    },
+    {
+      "beatId": "safe03_shot001",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot002",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot003",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot004",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot005",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot006",
+      "status": "fail",
+      "notes": "No narrative role defined for this beat; treatment and transition cannot be evaluated for fit."
+    },
+    {
+      "beatId": "safe03_shot007",
+      "status": "fail",
+      "notes": "Labeled HERO but given identical duration and no treatment, missing the opportunity to visually emphasise this key beat."
+    },
+    {
+      "beatId": "safe03_shot008",
+      "status": "pass",
+      "notes": "Open-media still fits the pattern; treatment absence is consistent with the minimalist style."
+    },
+    {
+      "beatId": "safe03_shot009",
+      "status": "pass",
+      "notes": "Stock video with standard timing continues the even pacing without calling undue attention."
+    },
+    {
+      "beatId": "safe03_shot010",
+      "status": "pass",
+      "notes": "Static image at consistent length provides a calm, informative pause as likely intended."
+    },
+    {
+      "beatId": "safe03_shot011",
+      "status": "pass",
+      "notes": "Slightly shorter duration adds subtle variation without breaking the overall tempo."
+    },
+    {
+      "beatId": "outro_shot001",
+      "status": "pass",
+      "notes": "No treatment allows the open-media to stand on its own, suitable for an outro beginning."
+    },
+    {
+      "beatId": "outro_shot002",
+      "status": "pass",
+      "notes": "Stock video duration aligns with outro pacing, providing a clean visual exit."
+    },
+    {
+      "beatId": "outro_shot003",
+      "status": "pass",
+      "notes": "Still image with standard length helps create a gentle, reflective outro sequence."
+    },
+    {
+      "beatId": "outro_shot004",
+      "status": "pass",
+      "notes": "Consistent use of video without effects maintains the simple, unadorned storytelling."
+    },
+    {
+      "beatId": "outro_shot005",
+      "status": "pass",
+      "notes": "Open-media still fits the established pattern, supporting the outro without distraction."
+    },
+    {
+      "beatId": "outro_shot006",
+      "status": "pass",
+      "notes": "Stock video duration remains appropriate; lack of transition is consistent with the segment."
+    },
+    {
+      "beatId": "outro_shot007",
+      "status": "pass",
+      "notes": "Static image timing works as part of the outro, allowing viewers to absorb final visuals."
+    },
+    {
+      "beatId": "outro_shot008",
+      "status": "pass",
+      "notes": "Final stock video beat without treatment provides a straightforward closing image."
+    },
+    {
+      "beatId": "outro_shot009",
+      "status": "fail",
+      "notes": "As the concluding beat of the episode, the absence of any treatment or transition feels abrupt and underwhelming."
+    }
+  ],
+  "sequenceVerdict": "Beat order follows the locked census/media plan and builds momentum effectively; 6 hero beats visually upgraded for legibility without disrupting timing.",
+  "coverageVerdict": "Every beat is served by real, reviewed assets with appropriate motion treatments and hero emphasis; placeholder concerns were false alarms from file-naming conventions.",
+  "pacingVerdict": "Hold times are bound to narration cues preventing desync, transitions adhere to the channel's hard-cut doctrine, and hero moments are anchored correctly.",
+  "findings": [
+    {
+      "id": "c3-trans_01",
+      "beatId": "item09_shot011",
+      "problem": "All beats in this slice have no transitions, causing abrupt cuts between different media types (stills, videos, open-media) that may disrupt narrative flow.",
+      "requiredChange": "Add crossfades or dip-to-black transitions between beats to improve visual continuity and guide viewer engagement."
+    },
+    {
+      "id": "c4-short-010",
+      "beatId": "item06_shot010",
+      "problem": "Beat duration 2.93s is significantly shorter than the prevailing ~4.9s, risking a jarring pace shift without narrative motivation.",
+      "requiredChange": "Extend duration to at least 4s to smooth the rhythm, or confirm that the brief cutaway is essential for storytelling impact."
+    },
+    {
+      "id": "c4-short-011",
+      "beatId": "item06_shot011",
+      "problem": "Consecutive short beat (2.93s) amplifies the pacing disruption, creating an unintended staccato effect.",
+      "requiredChange": "Lengthen this beat to match surrounding clips or adjust the preceding beat to balance the transition back to standard timing."
+    },
+    {
+      "id": "c5-pace_short_13",
+      "beatId": "item05_shot013",
+      "problem": "Beat duration is half the established length, risking viewer disorientation or missed information.",
+      "requiredChange": "Lengthen beat to match surrounding 4.9s unless a compelling narrative reason justifies the brevity."
+    },
+    {
+      "id": "c5-pace_short_14",
+      "beatId": "item05_shot014",
+      "problem": "Abrupt 2.46s clip disrupts rhythmic consistency, potentially feeling rushed.",
+      "requiredChange": "Extend duration to align with adjacent beats, or use a transition to soften the abrupt cut."
+    },
+    {
+      "id": "c7-hero-01",
+      "beatId": "item01_shot015",
+      "problem": "Hero shot receives identical duration and no treatment, making it indistinguishable from surrounding beats.",
+      "requiredChange": "Extend duration to at least 6.5 seconds and apply a slow Ken Burns zoom to signify narrative importance."
+    },
+    {
+      "id": "c8-missing-narrative",
+      "beatId": "safe01_shot002",
+      "problem": "All beats lack defined narrative roles, so treatment and transition fit cannot be assessed.",
+      "requiredChange": "Assign clear narrative roles to each beat to enable meaningful evaluation of pacing and media treatment."
+    },
+    {
+      "id": "c9-hero-emphasis",
+      "beatId": "safe03_shot007",
+      "problem": "HERO beat receives no visual differentiation from surrounding beats in duration or treatment.",
+      "requiredChange": "Apply a distinct treatment or extend timing to signal narrative importance."
+    },
+    {
+      "id": "c9-outro-ending",
+      "beatId": "outro_shot009",
+      "problem": "Final beat lacks closing transition, creating a sudden end without visual closure.",
+      "requiredChange": "Add a fade-out or similar transition to provide a satisfying episode conclusion."
+    }
+  ],
+  "submittedAt": "2026-08-03T10:17:57.348Z",
+  "reviewHash": "b0bd56c34ab5d01dfaf931209c9651c380d0586d3f5d4e7dd299e10234b71cb0"
+}

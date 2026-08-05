@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 2,
+  "episode": "EP001",
+  "styleProfile": "listicle_senior",
+  "finalFile": "build\\storyboard\\final.json",
+  "finalSha256": "500c5946c033e5fe0a0aec52463026cd692de7a5f985480a5a418b12c673b17b",
+  "cycleFile": "build\\storyboard_cycle_lock.json",
+  "cycleSha256": "f7fc3c816f30c11acd6a9eb30acea695528b9ee33d4d2d7817749d67892ad765",
+  "censusFile": "build\\storyboard\\media_census.json",
+  "censusSha256": "9a45d9e292d84d8eec18ff8501707d2fb7625b85e630a10837a4972db4aa1166",
+  "policyFile": "build\\config\\storyboard_intelligence.json",
+  "policySha256": "dc65af5ec13c65e660fd29e608e470e7dea59f9834646f72508a9723fa782ee0",
+  "beats": 193,
+  "lockedAt": "2026-08-04T15:10:10.153Z"
+}

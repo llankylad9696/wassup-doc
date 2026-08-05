@@ -1,0 +1,129 @@
+{
+  "episode": "EP001",
+  "transcript": "videos\\EP001\\build\\transcript\\TH_Converted.json",
+  "transcriptHash": "621dd6dad7cb6fe1",
+  "generatedAt": "2026-08-04T15:22:06.382Z",
+  "items": [
+    {
+      "n": 10,
+      "cue": "Number 10. Wonder Bread Classic White.",
+      "matchedWords": "Number 10. Wonder Bread Classic White.",
+      "announce": 48.99
+    },
+    {
+      "n": 9,
+      "cue": "Number 9. Nature's Own Honey Wheat.",
+      "matchedWords": "Number 9. Nature's Own Honey Wheat.",
+      "announce": 122.73
+    },
+    {
+      "n": 8,
+      "cue": "Number 8. Sara Lee Soft Smooth.",
+      "matchedWords": "Number 8. Sara Lee Soft Smooth.",
+      "announce": 195.02
+    },
+    {
+      "n": 7,
+      "cue": "Number seven, Arnold Country White.",
+      "matchedWords": "Number 7. Arnold Country White.",
+      "announce": 256.97
+    },
+    {
+      "n": 6,
+      "cue": "Thomas's Original English Muffins.",
+      "matchedWords": "Thomas's Original English Muffins.",
+      "announce": 310.4
+    },
+    {
+      "n": 5,
+      "cue": "Number five, the ownership structure.",
+      "matchedWords": "Number 5: The Ownership Structure.",
+      "announce": 360.36
+    },
+    {
+      "n": 4,
+      "cue": "Number four, Pepperidge Farm Farmhouse Soft White.",
+      "matchedWords": "Number 4. Pepperidge Farm Farmhouse Soft White.",
+      "announce": 424.08
+    },
+    {
+      "n": 3,
+      "cue": "Number 3. Arrow Wheat Whole Wheat.",
+      "matchedWords": "Number 3. Arrow Wheat Whole Wheat.",
+      "announce": 477.95
+    },
+    {
+      "n": 2,
+      "cue": "Number two, Dave's Killer Bread.",
+      "matchedWords": "Number 2. Dave's Killer Bread.",
+      "announce": 529.74
+    },
+    {
+      "n": 1,
+      "cue": "1. Martin's Potato Bread.",
+      "matchedWords": "1. Martin's Potato Bread.",
+      "announce": 605.18
+    },
+    {
+      "n": 101,
+      "cue": "Best option number 3. Food for Life's Ezekiel Bread.",
+      "matchedWords": "Best option number 3. Food for Life's Ezekiel Bread.",
+      "announce": 687.81
+    },
+    {
+      "n": 102,
+      "cue": "Best option number 2. One Degree Organics.",
+      "matchedWords": "Best option number 2. One Degree Organics.",
+      "announce": 740.06
+    },
+    {
+      "n": 103,
+      "cue": "Best option number 1, Silver Hills Sprouted Bakery.",
+      "matchedWords": "Best option number 1, Silver Hills Sprouted Bakery.",
+      "announce": 781.57
+    }
+  ],
+  "legacySnaps": 0,
+  "chapters": [
+    {
+      "id": "ch0_intro",
+      "start": 0,
+      "end": 48.99
+    },
+    {
+      "id": "ch1_items_10_9",
+      "start": 48.99,
+      "end": 195.02
+    },
+    {
+      "id": "ch2_items_8_7_6",
+      "start": 195.02,
+      "end": 360.36
+    },
+    {
+      "id": "ch3_items_5_4_3",
+      "start": 360.36,
+      "end": 529.74
+    },
+    {
+      "id": "ch4_item_2",
+      "start": 529.74,
+      "end": 605.18
+    },
+    {
+      "id": "ch5_item_1",
+      "start": 605.18,
+      "end": 687.81
+    },
+    {
+      "id": "ch6_safe_picks",
+      "start": 687.81,
+      "end": 834.44
+    },
+    {
+      "id": "ch7_outro",
+      "start": 834.44,
+      "end": 878.19
+    }
+  ]
+}

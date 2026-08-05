@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "createdAt": "2026-08-04T16:18:45.820Z",
+  "source": "assets/TH_Converted.mp3",
+  "sourceSha256": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43",
+  "mode": "vo-only",
+  "entries": [
+    {
+      "id": "ch0_intro",
+      "start": 0,
+      "end": 48.99,
+      "durationSeconds": 49.031837,
+      "file": "videos/EP001/chapters/ch0_intro/input-audio.mp3",
+      "outputSha256": "733c694326932ed2778371e4cd4d747a280f0d8f764095548cbf1f167f95eeaf"
+    },
+    {
+      "id": "ch1_items_10_9",
+      "start": 48.99,
+      "end": 195.02,
+      "durationSeconds": 146.076735,
+      "file": "videos/EP001/chapters/ch1_items_10_9/input-audio.mp3",
+      "outputSha256": "0e095c2fd8398478b630ef12f6429f43489e8f6ec8931887ee7a9a93f78bd2d9"
+    },
+    {
+      "id": "ch2_items_8_7_6",
+      "start": 195.02,
+      "end": 360.36,
+      "durationSeconds": 165.381224,
+      "file": "videos/EP001/chapters/ch2_items_8_7_6/input-audio.mp3",
+      "outputSha256": "4454299a1d589d3d9b6dc443c3d5995d0881a30c7bf29e0790be49e8ba1db0e1"
+    },
+    {
+      "id": "ch3_items_5_4_3",
+      "start": 360.36,
+      "end": 529.74,
+      "durationSeconds": 169.430204,
+      "file": "videos/EP001/chapters/ch3_items_5_4_3/input-audio.mp3",
+      "outputSha256": "ea0fa1189196b0a7a1a17249a9d1591e1b09808152b3d22a1b264e060232df21"
+    },
+    {
+      "id": "ch4_item_2",
+      "start": 529.74,
+      "end": 605.18,
+      "durationSeconds": 75.467755,
+      "file": "videos/EP001/chapters/ch4_item_2/input-audio.mp3",
+      "outputSha256": "d8197a3516eabbcd1b25f7e67852fb2affc8b80704aa0d78b18051b18fe67101"
+    },
+    {
+      "id": "ch5_item_1",
+      "start": 605.18,
+      "end": 687.81,
+      "durationSeconds": 82.677551,
+      "file": "videos/EP001/chapters/ch5_item_1/input-audio.mp3",
+      "outputSha256": "323dec409b45166247b3f54207900aab03e7487d31317c27fcc163fa355ded07"
+    },
+    {
+      "id": "ch6_safe_picks",
+      "start": 687.81,
+      "end": 834.44,
+      "durationSeconds": 146.677551,
+      "file": "videos/EP001/chapters/ch6_safe_picks/input-audio.mp3",
+      "outputSha256": "b473af2074e3bdd087b382394684359ba419145a5561474963de16a1da44355e"
+    },
+    {
+      "id": "ch7_outro",
+      "start": 834.44,
+      "end": 878.19,
+      "durationSeconds": 43.781224,
+      "file": "videos/EP001/chapters/ch7_outro/input-audio.mp3",
+      "outputSha256": "6fdbfca7bec40121a508875d04c845c750b438c95444889b36a9f8a7a33e8828"
+    }
+  ]
+}
