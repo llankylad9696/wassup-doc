@@ -35,6 +35,28 @@ function loadProfile(root) {
 
 const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 
+/** The dominant component of the channel's weighted profile_mix -- the single answer to "which
+ *  format is this channel", used to pick pacing, shot ranges and motion grammar.
+ *
+ *  CONSOLIDATED HERE 2026-08-06. There were FOUR copies of this decision: author_storyboard_draft.mjs
+ *  computed it properly from the mix, while author_grocery_media_plan.mjs wrote the literal
+ *  "listicle_senior" into every plan and plan_structure.mjs fell back to the same literal. storyboard.mjs
+ *  then hard-fails when styleProfile is not the dominant mix component -- so a documentary-dominant
+ *  channel would have had its plan declare listicle_senior and be refused at the storyboard gate, or
+ *  worse, be built with the wrong pacing. "Two copies of a check drifting apart is this repo's single
+ *  most repeated failure" (build/tools/CLAUDE.md); this one had four.
+ *
+ *  FAIL CLOSED: never silently assume a default profile. Guessing the format is how a channel ends up
+ *  declaring one identity and being built with another. */
+export function dominantStyleProfile(root = process.cwd()) {
+  const profile = loadProfile(root);
+  const entries = Object.entries(profile.profile_mix || {}).filter(([, weight]) => Number.isFinite(weight));
+  if (!entries.length) {
+    throw new Error(`channel_framing: ${CHANNEL_PROFILE_REL} has no usable profile_mix, so the style profile cannot be resolved. Author the weighted mix rather than defaulting to any one format.`);
+  }
+  return entries.sort((a, b) => b[1] - a[1])[0][0];
+}
+
 /** Editorial framing for this channel: what register the material should sit in, and who it is for.
  *  Both descriptors are prose fragments meant to be interpolated into a reviewer prompt. */
 export function channelFraming(root = process.cwd()) {

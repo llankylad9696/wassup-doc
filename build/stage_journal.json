@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-06T19:34:16.925Z",
+  "updatedAt": "2026-08-06T20:07:33.616Z",
   "lastCompleted": {
     "runId": "62363511-8d51-4201-ad2e-82baef6757d4",
     "stage": "production-mode",
@@ -83,6 +83,77 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
+      "stage": "structure-planning",
+      "status": "started",
+      "agent": "claude",
+      "episode": null,
+      "pid": 19356,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T20:07:33.409Z",
+      "updatedAt": "2026-08-06T20:07:33.410Z",
+      "next": "draft the storyboard against the derived structure, not a fixed template",
+      "command": [
+        "node",
+        "build/tools/plan_structure.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
+        "approvedScript": "structure:plan",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
+      "stage": "structure-planning",
+      "status": "failed",
+      "agent": "claude",
+      "episode": null,
+      "pid": 19356,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T20:07:33.409Z",
+      "updatedAt": "2026-08-06T20:07:33.616Z",
+      "next": "draft the storyboard against the derived structure, not a fixed template",
+      "command": [
+        "node",
+        "build/tools/plan_structure.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
+        "approvedScript": "structure:plan",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
-  ]
+  ],
+  "lastFailure": {
+    "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
+    "stage": "structure-planning",
+    "status": "failed",
+    "agent": "claude",
+    "episode": null,
+    "pid": 19356,
+    "parentRunId": null,
+    "startedAt": "2026-08-06T20:07:33.409Z",
+    "updatedAt": "2026-08-06T20:07:33.616Z",
+    "next": "draft the storyboard against the derived structure, not a fixed template",
+    "command": [
+      "node",
+      "build/tools/plan_structure.mjs",
+      "EP001"
+    ],
+    "details": {
+      "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
+      "approvedScript": "structure:plan",
+      "allowDescendants": true
+    },
+    "error": "command exited 1",
+    "failedAt": "2026-08-06T20:07:33.616Z"
+  }
 }

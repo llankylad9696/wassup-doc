@@ -32,6 +32,7 @@
 // copy the same object verbatim to build/storyboard/final.json for the last/clean revision.
 import fs from "node:fs";
 import path from "node:path";
+import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -64,13 +65,11 @@ const channelProfile = readJson(channelProfilePath);
 // class (build/tools/CLAUDE.md). The mix is now the single source of truth for both, so a new
 // channel gets its own pacing from its own profile with no code change; --style-profile remains as
 // an explicit override for deliberate one-off experiments, and is reported when used.
-function dominantStyleProfile(mix) {
-  const entries = Object.entries(mix || {}).filter(([, weight]) => Number.isFinite(weight));
-  if (!entries.length) throw new Error("author_storyboard_draft: channel_profile.json has no usable profile_mix -- cannot resolve a style profile (fail closed, never silently assume listicle_senior)");
-  return entries.sort((a, b) => b[1] - a[1])[0][0];
-}
+// The local copy of this derivation moved to lib/channel_framing.mjs on 2026-08-06: it had grown to
+// four copies across this file, author_grocery_media_plan.mjs and plan_structure.mjs, two of them
+// literal "listicle_senior" defaults. The comment above is exactly why that matters.
 const styleProfileOverride = value("--style-profile", "");
-const styleProfileId = styleProfileOverride || dominantStyleProfile(channelProfile.profile_mix);
+const styleProfileId = styleProfileOverride || dominantStyleProfile(ROOT);
 const stylePath = path.resolve(ROOT, "build", "style_profiles", `${styleProfileId}.json`);
 if (!fs.existsSync(stylePath)) throw new Error(`author_storyboard_draft: style profile "${styleProfileId}" resolved from ${styleProfileOverride ? "--style-profile" : "channel_profile.json profile_mix"} but build/style_profiles/${styleProfileId}.json does not exist`);
 const style = readJson(stylePath);

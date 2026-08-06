@@ -26,6 +26,7 @@ import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
+import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -34,6 +35,18 @@ const OUT = path.join(ROOT, "build", "media_plan.json");
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
 if (!EPISODE) throw new Error("author_grocery_media_plan: could not resolve an active episode id (declare build/production_mode.json, or pass EPxxx / set EPISODE_ID) -- this tool must never fall back to a hardcoded episode");
 const TRANSCRIPT = path.join(ROOT, "videos", EPISODE, "build", "transcript", "TH_Converted.json");
+// Channel identity, resolved once and fail-closed rather than written in as literals -- see
+// lib/channel_framing.mjs. PLAN_PROFILE_ID reads the documentary profile's own id so the plan and
+// that config cannot disagree about which profile the episode was planned against.
+const STYLE_PROFILE_ID = dominantStyleProfile(ROOT);
+const PLAN_PROFILE_ID = (() => {
+  const file = path.join(ROOT, "build", "config", "documentary_profile.json");
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`author_media_plan: cannot read build/config/documentary_profile.json (${error.message}) -- it carries the profile id this plan records`); }
+  if (!doc.id) throw new Error("author_media_plan: build/config/documentary_profile.json has no \"id\" -- the plan's profile field has no source to take");
+  return doc.id;
+})();
 const { words, durationSec } = loadWords(TRANSCRIPT);
 if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
 
@@ -464,9 +477,13 @@ for (const [globalIndex, shot] of shots.entries()) {
 const plan = {
   schemaVersion: 3,
   episode: EPISODE,
-  profile: "grocery-verdict-consumer-expose",
+  // Both were literals (2026-08-06). `profile` duplicated build/config/documentary_profile.json's own
+  // id -- read it from there instead of keeping a second copy that can drift -- and `styleProfile`
+  // hardcoded "listicle_senior" for every channel, which storyboard.mjs then refuses whenever the
+  // channel's dominant profile_mix component is anything else.
+  profile: PLAN_PROFILE_ID,
   durationSec: round(durationSec),
-  styleProfile: "listicle_senior",
+  styleProfile: STYLE_PROFILE_ID,
   planningEvidence: {
     transcript: path.relative(ROOT, TRANSCRIPT).replaceAll("\\", "/"),
     targetCadence: "1.5-3.5 seconds through the opening, then approximately 4.9 seconds in the body",
