@@ -1,0 +1,11 @@
+# PowerShell scripts are byte-sensitive on this machine.
+#
+# Windows PowerShell 5.1 reads a BOM-less file as ANSI (Windows-1252), not UTF-8. A single non-ASCII
+# character inside a double-quoted string then decodes to three garbage bytes and the parser reports
+# "the string is missing the terminator" — which is exactly how
+# build/tools/rewrite_history_drop_media.ps1 failed on its first run.
+#
+# The fix was ASCII-only content plus a UTF-8 BOM. `-text` stops git from applying any eol or
+# encoding normalisation to these files, so the bytes that were verified to parse are the bytes that
+# reach disk on the next checkout.
+*.ps1 -text

@@ -1,4 +1,4 @@
-# ONE-OFF HISTORY REWRITE — drops re-acquirable media from git history.
+﻿# ONE-OFF HISTORY REWRITE -- drops re-acquirable media from git history.
 #
 # WHY: ~1.9GB of the repo is episode media, competitor reference downloads, and cached library
 # media committed in earlier sessions. All of it is re-fetchable (stock APIs, yt-dlp, Vecteezy Pro
@@ -16,7 +16,7 @@
 # There is no remote, so nothing needs force-pushing and no collaborator is affected.
 #
 # POWERSHELL, NOT BASH. The earlier .sh version failed because `bash` on this machine resolves to
-# WSL, where a `C:/...` path does not exist — the script's own guard correctly refused rather than
+# WSL, where a `C:/...` path does not exist -- the script's own guard correctly refused rather than
 # rewriting history against a path it could not verify. This version runs in the shell the repo is
 # actually driven from.
 #
@@ -48,7 +48,7 @@ if (-not (Test-Path $Backup)) {
 
 $dirty = git status --porcelain
 if (-not [string]::IsNullOrWhiteSpace($dirty)) {
-  Write-Error "Working tree is dirty. Commit or stash first — a rewrite on a dirty tree loses the changes."
+  Write-Error "Working tree is dirty. Commit or stash first -- a rewrite on a dirty tree loses the changes."
   exit 1
 }
 
@@ -56,7 +56,7 @@ Write-Host "`nBefore:"
 git count-objects -vH | Select-String "size-pack"
 
 # --invert-paths: every --path/--path-glob below is REMOVED from all history.
-# These are path patterns, not file contents — the working-tree files stay on disk untouched.
+# These are path patterns, not file contents -- the working-tree files stay on disk untouched.
 # Only what git stores is affected.
 #
 # Deliberately path filters rather than a size threshold: above 2MB everything is media EXCEPT
@@ -82,7 +82,7 @@ $filterArgs = @(
 )
 & python @filterArgs
 if ($LASTEXITCODE -ne 0) {
-  Write-Error "git-filter-repo failed (exit $LASTEXITCODE). History is unchanged — filter-repo does not partially apply. Nothing to undo."
+  Write-Error "git-filter-repo failed (exit $LASTEXITCODE). History is unchanged -- filter-repo does not partially apply. Nothing to undo."
   exit 1
 }
 
