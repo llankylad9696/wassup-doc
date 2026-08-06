@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { activeAdjudications, lineStatesClaim } from "./adjudications.mjs";
 
 const MATCH_TOLERANCE_MS = 2000;
 
@@ -83,7 +84,12 @@ export function outstandingFindings(root) {
   const current = [];
   let superseded = 0;
   let fixedSinceReview = 0;
+  let adjudicatedCount = 0;
   const bySweep = {};
+  // Throws on a malformed register rather than defaulting to "suppress nothing": a register that
+  // silently fails open would quietly resurrect adjudicated noise, and one that fails closed would
+  // quietly bury real findings. Both are worse than stopping.
+  const { live: adjudicated, lapsed } = activeAdjudications(root);
 
   for (const sweep of SWEEPS) {
     const findingsPath = path.join(root, sweep.findings);
@@ -110,23 +116,33 @@ export function outstandingFindings(root) {
         fixedSinceReview += 1;
         continue;
       }
-      const findingCount = block.body.split("\n").filter((line) => SEVERITY_RE.test(line)).length;
+      const findingLines = block.body.split("\n").filter((line) => SEVERITY_RE.test(line));
+      // ADJUDICATED FALSE POSITIVES (2026-08-06) are dropped per-CLAIM, not per-file, so adjudicating
+      // one wrong claim about a file leaves every other claim about it outstanding. An adjudication
+      // only counts while the file's bytes are unchanged since it was made -- see adjudications.mjs
+      // for why that keeps this from becoming a way to wave real bugs through.
+      const adjudicatedClaims = adjudicated.get(block.file);
+      const liveLines = adjudicatedClaims
+        ? findingLines.filter((line) => !adjudicatedClaims.some((claim) => lineStatesClaim(line, claim)))
+        : findingLines;
+      adjudicatedCount += findingLines.length - liveLines.length;
+      const findingCount = liveLines.length;
       // A block with no severity-tagged lines is an error notice (a truncated API response), not a
       // finding. It must not hold the loop hostage -- the sweep retries those on its own.
       if (!findingCount) continue;
-      current.push({ ...block, sweep: sweep.name, model: record.model, findingCount });
+      current.push({ ...block, sweep: sweep.name, model: record.model, findingCount, body: liveLines.join("\n") });
       mine += findingCount;
     }
     bySweep[sweep.name] = { current: mine, unreadable: false };
   }
 
-  return { current, superseded, fixedSinceReview, bySweep };
+  return { current, superseded, fixedSinceReview, adjudicated: adjudicatedCount, lapsedAdjudications: lapsed, bySweep };
 }
 
 export function outstandingSummary(root) {
-  const { current, bySweep } = outstandingFindings(root);
+  const { current, bySweep, adjudicated, lapsedAdjudications } = outstandingFindings(root);
   const total = current.reduce((sum, block) => sum + block.findingCount, 0);
-  return { total, files: current.length, bySweep };
+  return { total, files: current.length, adjudicated, lapsedAdjudications: lapsedAdjudications.length, bySweep };
 }
 
 export { SEVERITY_RE };

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "_what": "Sweep findings verified against the actual code and judged NOT to be defects. See build/audit/adjudications.mjs for why this register cannot be used to wave a real bug through: every entry is bound to the file's sha256 at adjudication time, so any edit to the file lapses the judgement, and a substantive `because` is mandatory.",
+  "_notAResolutionLedger": "Nothing here claims work was done. A REAL bug is still cleared only by changing the bytes, exactly as outstanding_findings.mjs intends. These are claims that were wrong on arrival.",
+  "adjudications": [
+    {
+      "file": "build/tools/lib/transcript_cue.mjs",
+      "fileSha256": "3a45b7f3849b859d696c9a146d326b76b3a48c34129c0bd77966d0c251b45dde",
+      "claim": "Segment word extraction uses `w.word` but AssemblyAI word objects use the `text` field, causing every word to be skipped and the transcript to be reported as having zero words.",
+      "because": "transcribe_aai.mjs:160 normalises AssemblyAI's raw `text` into `word` when it writes the transcript (`cur.words.push({ start, end, word: ` ${w.text}` })`), and its header at line 5 documents the written shape as `words[].start/end/word`. The consumer is reading the shape this repo actually writes. The reviewer saw the consumer in isolation and inferred the provider's raw shape instead. If transcription ever moves off transcribe_aai.mjs this lapses automatically, because that is a change to a different file and this entry is bound to transcript_cue.mjs's bytes -- so re-check the writer then.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/tts_ai33.mjs",
+      "fileSha256": "6601fb958ef171db576eb3b56b6f27d98c02ed57e7faf2802a3892c4f5edaf7e",
+      "claim": "ABBREV_SENTINEL is set to a space character, so after sentence splitting, replaceAll(ABBREV_SENTINEL, '.') replaces every space in each sentence with a period, corrupting the narration text.",
+      "because": "ABBREV_SENTINEL is U+0000, not U+0020. Verified by reading the code point directly rather than the rendered line: rendered output displays a NUL byte as a space, which is what produced this finding. NUL cannot occur in a script file, so the unconditional restore can only ever match what the protect step wrote. The reported failure mode is real IF the sentinel were a space -- it is worth re-checking on any edit to this line, which is exactly what the fileSha256 binding forces.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/audit_content_dupe.mjs",
+      "fileSha256": "a8b9c5f922f5966279f0cea859a9c9bafe9ab7bf27a3d012e1a23ed99869beac",
+      "claim": "The termination lookahead in hostRe requires the next card-host/cc-bar to have exactly `class=\"card-host\"` or `class=\"cc-bar\"` (no extra classes) due to `\\b\"` after the class name.",
+      "because": "The pattern at line 72 is \\bclass=\"(?:card-host|cc-bar)\\b -- the word boundary follows the class NAME, not a closing quote, so class=\"card-host clip storyboard-media\" matches on the boundary between 't' and the space. The described defect is the pre-fix form of this regex; the comment at lines 69-71 records that exact fix landing and names the storyboard-media case as its motivation.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/lib/stage_context.mjs",
+      "fileSha256": "6f6764b8ac985c9827dbfc7c9027a87367ee5c2f57fe65dd26777c65e92fae56",
+      "claim": "Age check assumes active.updatedAt/startedAt are date strings; if they are Unix timestamps (numbers), Date.parse returns NaN and the check always fails.",
+      "because": "The premise is right and the conclusion is backwards. A NaN age makes `age>=0 && age<=120000` false, which makes requireStageContext REFUSE. Failing closed on an input it cannot evaluate is this repo's stated rule (build/tools/CLAUDE.md: a check that cannot evaluate its input must FAIL). It is also unreachable in practice: the journal writer emits ISO strings only, confirmed against build/stage_journal.json. A change that made this fail OPEN would be the defect.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/stage_status.mjs",
+      "fileSha256": "4299f53fcd230c01905e9f70935ebe6ba3fadca451bbdcf425f2e7e9bf2d1696",
+      "claim": "The `drifted` logic treats a missing pin (pinnedHash null) as drift when AGENTS.md exists, falsely reporting that gated commands will refuse. It should treat null pin as 'not pinned' rather than 'drifted'.",
+      "because": "The report is accurate, so there is nothing to correct. gate_integrity.mjs:420 compares man.files[rel] against the live hash for the union of both key sets, so an unpinned HARDCODED file (undefined !== hash) counts as drift and hard-fails every gated command -- deliberately; the message at line 409 states that deletion is itself drift. AGENTS.md is HARDCODED, so 'gated commands will refuse until user reapproval' is what would actually happen. Treating a null pin as 'not pinned' would make this status tool disagree with the gate it reports on.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    }
+  ]
+}
