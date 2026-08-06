@@ -73,8 +73,12 @@ console.log("goes unused must be a deliberate choice, not ignorance. (master §2
 H("API SOURCES (keys in .env — all verified sources)");
 const env = fs.existsSync(path.join(ROOT, ".env")) ? fs.readFileSync(path.join(ROOT, ".env"), "utf8") : "";
 /* Provider inventory is single-sourced from build/config/provider_registry.json. */
+// Key names come from provider_registry.json and are interpolated into a RegExp, so they must be
+// escaped (2026-08-06): an unescaped '.' in a key like "API.KEY" is a wildcard, and "APIXKEY=..."
+// in .env would then satisfy the presence test -- a genuinely missing credential reported READY.
+const escapeRe = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 for (const provider of JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8")).providers) {
-  const missing = provider.keys.filter(key => !new RegExp(`^${key}=.+$`, "m").test(env) || new RegExp(`^${key}=PENDING\\s*$`, "m").test(env));
+  const missing = provider.keys.filter(key => !new RegExp(`^${escapeRe(key)}=.+$`, "m").test(env) || new RegExp(`^${escapeRe(key)}=PENDING\\s*$`, "m").test(env));
   const state = missing.length ? (provider.required ? "MISSING/REQUIRED" : "PENDING/OPTIONAL") : "READY";
   console.log(`  ${state}  ${provider.name} - ${provider.capabilities.join(", ")} (${provider.route})${missing.length ? `; missing ${missing.join(", ")}` : ""}`);
 }
@@ -85,7 +89,12 @@ for (const f of list("build/style_profiles", [".json"])) {
   try {
     const prof = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "style_profiles", f), "utf8"));
     console.log(`  ${prof.id.padEnd(18)} cuts/min=${(prof.pacing?.cutsPerMinute || []).join("-")}  hook<=${prof.hook?.coldOpenMaxSec}s  — detect: ${(prof.detect || []).slice(0, 2).join(" | ")}`);
-  } catch {}
+  } catch (error) {
+    // Was a bare `catch {}`: a corrupt profile simply vanished from the briefing, so the agent
+    // picked from a silently-shortened list and only discovered the file was unusable much later,
+    // at storyboard.mjs's hard failure. Briefing exists to report readiness -- say it out loud.
+    console.log(`  ${f.padEnd(18)} ⚠ UNUSABLE — ${error.message} (storyboard.mjs will hard-fail if this profile is selected)`);
+  }
 }
 console.log("  Detect the format/audience from the script if unstated; the storyboard MUST declare");
 console.log("  styleProfile (storyboard.mjs rejects drafts without one). A competitor EDIT_DNA in");

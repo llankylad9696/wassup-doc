@@ -29,6 +29,14 @@ if (inventory.schemaVersion !== 1 || !planBindingValid(inventory, PLAN) || !inve
 if (runId === inventory.producerRunId) throw new Error("owned-library review must be a separate machine-issued stage from inventory generation");
 if (review.schemaVersion !== 1 || review.batchHash !== inventory.batchHash || review.reviewerRole !== "independent-media-critic" || !review.items) throw new Error("library_review.json must bind the current inventory and declare independent-media-critic");
 
+// Hoisted out of the per-item loop (2026-08-06): the inventory file was re-read and re-SHA-256'd,
+// and the plan's relative path recomputed, once for EVERY owned-library item, even though all three
+// are constant for the whole run. On a plan with ~200 owned-library items that is ~200 redundant
+// full reads and digests of the same file.
+const INVENTORY_SHA = sha(INVENTORY);
+const PLAN_REL = path.relative(ROOT, PLAN);
+const INVENTORY_REL = path.relative(ROOT, INVENTORY);
+const PLAN_BINDING = stampPlanBinding(PLAN);
 const errors = [], evidenceWrites = [], selectedEntries = [], evidencePathsSeen = new Set();
 for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
   const record = inventory.items?.[item.name], verdict = review.items?.[item.name];
@@ -47,7 +55,7 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
     // otherwise possible here. Fail closed instead.
     if (evidencePathsSeen.has(expected)) errors.push(`${item.name}: evidence filename ${path.relative(ROOT, expected)} collides with another item's sanitized name -- rename one of the colliding items`);
     evidencePathsSeen.add(expected);
-    evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: path.relative(ROOT, PLAN), ...stampPlanBinding(PLAN), inventory: path.relative(ROOT, INVENTORY), inventorySha256: sha(INVENTORY), inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
+    evidenceWrites.push({file: expected, document: {schemaVersion: 1, status: "verified-local-miss", itemName: item.name, allocationId: item.allocationId, rung: Number(item.rung), plan: PLAN_REL, ...PLAN_BINDING, inventory: INVENTORY_REL, inventorySha256: INVENTORY_SHA, inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", searchedRoots: inventory.searchedRoots, candidateCount: candidates.length, rejected: reviewed, reason: verdict.reason, nextRung: Number(item.rung) + 1, reviewedAt: new Date().toISOString()}});
   } else if (item.outcome === "owned-selected") {
     const candidate = candidates.find(row => row.id === verdict.pick);
     if (!candidate) { errors.push(`${item.name}: selected file is not a compatible current-inventory candidate`); continue; }
@@ -61,7 +69,7 @@ for (const item of plan.items.filter(entry => entry.tier === "owned-library")) {
     }
     if (path.resolve(ROOT, item.file || "") !== path.resolve(ROOT, candidate.file)) errors.push(`${item.name}: plan file does not match reviewed candidate`);
     if (path.resolve(ROOT, item.manifest || "") !== MANIFEST || item.manifestName !== item.name) errors.push(`${item.name}: owned selection must use assets/library/library_manifest.json and its plan item name`);
-    selectedEntries.push({name: item.name, beatId: item.beatId, file: candidate.file, fileSha256: candidate.fileSha256, source: "owned-library", sourceId: candidate.id, license: "user-owned", rightsEvidence: selection.rightsEvidence, verifiedContent: selection.verifiedContent, mustShowEvidence: selection.mustShowEvidence, mustAvoidEvidence: selection.mustAvoidEvidence, actionVisibleFrom:selection.actionVisibleFrom,actionVisibleUntil:selection.actionVisibleUntil,hasCameraMotion:selection.hasCameraMotion,creditedExcerpt:candidate.creditedExcerpt||null,creditText:selection.creditText||null,creditPosition:selection.creditPosition||null,creditEntireExcerpt:selection.creditEntireExcerpt===true,relevance: {scorecard: selection.scorecard, reason: selection.reason, reviewedBy: agent}, inventoryBatchHash: inventory.batchHash, inventoryFileSha256: sha(INVENTORY), inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, selectedAt: new Date().toISOString()});
+    selectedEntries.push({name: item.name, beatId: item.beatId, file: candidate.file, fileSha256: candidate.fileSha256, source: "owned-library", sourceId: candidate.id, license: "user-owned", rightsEvidence: selection.rightsEvidence, verifiedContent: selection.verifiedContent, mustShowEvidence: selection.mustShowEvidence, mustAvoidEvidence: selection.mustAvoidEvidence, actionVisibleFrom:selection.actionVisibleFrom,actionVisibleUntil:selection.actionVisibleUntil,hasCameraMotion:selection.hasCameraMotion,creditedExcerpt:candidate.creditedExcerpt||null,creditText:selection.creditText||null,creditPosition:selection.creditPosition||null,creditEntireExcerpt:selection.creditEntireExcerpt===true,relevance: {scorecard: selection.scorecard, reason: selection.reason, reviewedBy: agent}, inventoryBatchHash: inventory.batchHash, inventoryFileSha256: INVENTORY_SHA, inventoryProducerRunId: inventory.producerRunId, reviewerAgent: agent, reviewerRunId: runId, selectedAt: new Date().toISOString()});
   } else errors.push(`${item.name}: owned-library rung must be documented-miss or owned-selected`);
 }
 if (errors.length) throw new Error(`OWNED LIBRARY REVIEW REFUSED:\n- ${errors.join("\n- ")}`);

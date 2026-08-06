@@ -30,6 +30,15 @@ export function reuseAllowed(owners, name) {
 // string, or a cross-batch history_manifest row with no ordering info) cannot be spacing-checked and
 // is skipped rather than treated as a false violation.
 export const MIN_REUSE_GAP = 4;
+
+// SHORTLIST WIDTH (2026-08-06): the producer (author_stock_shortlist.mjs) and the authoritative
+// gate (verify_media_review.mjs) each carried their OWN copy of "how wide may a shortlist be", and
+// they already drifted apart once for real -- the producer widened 4->6/7 to fix a confirmed
+// attrition failure while the gate stayed at 5, so every batch that reached a documented-miss item
+// was silently capped below the width the producer had deliberately chosen. Same bug class as
+// MAX_ASSET_REUSE above; one definition, imported by both.
+export const SHORTLIST_MAX = 6;              // ordinary item
+export const SHORTLIST_MAX_LIKELY_MISS = 7;  // zero-clean-candidate item: already gets +1 of headroom
 export function spacingAllowed(owners, name, position) {
   const list = Array.isArray(owners) ? owners : [];
   if (!Number.isFinite(position)) return true;

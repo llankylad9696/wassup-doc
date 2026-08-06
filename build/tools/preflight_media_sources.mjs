@@ -147,6 +147,11 @@ else{
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
   const payload={schemaVersion:3,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded};
-  const temp=`${STAMP}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
+  // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
+  // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the
+  // next run that the OS happens to hand the same pid dies on an unhandled EEXIST from "wx" --
+  // permanently unable to stamp. "wx" is kept (it is what makes a concurrent writer collide loudly
+  // instead of interleaving); randomness just makes the name genuinely unique per attempt.
+  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${results.length}/${enabled.length} routes authenticated with expected response shapes${degraded.length?`, ${degraded.length} degraded-and-non-essential provider(s) excluded (see DEGRADED lines above)`:""}. Stamp expires in 4 hours.`);
 }

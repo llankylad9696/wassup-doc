@@ -8,9 +8,62 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 const ROOT = process.cwd();
 const SCORE_FIELDS = ["narrativeFit", "emotionalArc", "motifContinuity", "transitionFit", "narrationCompatibility", "editability", "quality"];
 
+// PORTABILITY (2026-08-06). Three things here were channel choices frozen into gated tool code:
+//   - which cue MODES get field validation (only the three this channel uses; any new mode the
+//     policy declared got the generic checks and nothing else, silently),
+//   - the loudness/ducking/tempo/narration-density ranges,
+//   - the wording that a "silence" cue's reason must contain.
+// All three now come from build/config/music_scoring_policy.json (the file that already owns
+// allowedCueModes, requiredCueFields and mixDefaults), defaulting to exactly today's values so this
+// channel is unchanged. A malformed override throws rather than falling back -- an unreadable limit
+// must not quietly reinstate a different channel's ceiling.
+const DEFAULT_LIMITS = {
+  integratedLufsMin: -35, integratedLufsMax: -18,
+  narrationDuckingDbMin: -18, narrationDuckingDbMax: -4,
+  tempoBpmMin: 30, tempoBpmMax: 220,
+};
+const DEFAULT_NARRATION_DENSITY = ["low", "medium", "high"];
+const DEFAULT_SILENCE_REASON = "silence|breath|pause|impact|absence";
+function numericLimits(policy) {
+  const limits = {...DEFAULT_LIMITS};
+  for (const key of Object.keys(DEFAULT_LIMITS)) {
+    const configured = policy.limits?.[key];
+    if (configured === undefined) continue;
+    if (!Number.isFinite(Number(configured))) throw new Error(`music_scoring_policy.json limits.${key} must be a number`);
+    limits[key] = Number(configured);
+  }
+  return limits;
+}
+function stringList(policy, key, fallback) {
+  const configured = policy[key];
+  if (configured === undefined) return fallback;
+  if (!Array.isArray(configured) || !configured.length || configured.some(v => typeof v !== "string" || !v.trim())) {
+    throw new Error(`music_scoring_policy.json ${key} must be a non-empty array of non-empty strings`);
+  }
+  return configured;
+}
+
 export function validateMusicPlan(plan, root = ROOT) {
   const policy = readJson(path.join(root, "build", "config", "music_scoring_policy.json"));
+  const limits = numericLimits(policy);
+  const narrationDensities = stringList(policy, "allowedNarrationDensity", DEFAULT_NARRATION_DENSITY);
+  let silenceReasonRe;
+  try { silenceReasonRe = new RegExp(policy.silenceReasonPattern || DEFAULT_SILENCE_REASON, "i"); }
+  catch (error) { throw new Error(`music_scoring_policy.json silenceReasonPattern is not a valid regular expression (${error.message})`); }
+  // Per-mode required fields, data-driven. sunoRequiredFields is the legacy single-mode form and is
+  // still honoured as the "suno-generated" entry.
+  const modeFields = {...(policy.modeRequiredFields || {})};
+  if (policy.sunoRequiredFields && !modeFields["suno-generated"]) modeFields["suno-generated"] = policy.sunoRequiredFields;
+  // FAIL CLOSED: a mode the policy ALLOWS but for which nothing here knows any field contract would
+  // otherwise pass with only the generic checks -- i.e. adding a mode to allowedCueModes would
+  // silently create an unvalidated lane. Modes with built-in semantic checks below are exempt.
+  const MODES_WITH_BUILTIN_CHECKS = new Set(["suno-generated", "owned-library", "silence"]);
   const errors = [];
+  for (const mode of policy.allowedCueModes || []) {
+    if (!MODES_WITH_BUILTIN_CHECKS.has(mode) && !Array.isArray(modeFields[mode])) {
+      errors.push(`policy allows cue mode "${mode}" but declares no modeRequiredFields["${mode}"] -- a mode with no field contract cannot be validated`);
+    }
+  }
   if (!/^EP\d{3}$/.test(String(plan.episode || ""))) errors.push("episode must match EP###");
   for (const skill of ["media-use", "premium-video-production"]) if (!(plan.skillsInvoked || []).includes(skill)) errors.push(`skillsInvoked missing ${skill}`);
   if (String(plan.motifBible?.primaryMotif || "").length < 24) errors.push("motifBible.primaryMotif is too thin");
@@ -35,12 +88,13 @@ export function validateMusicPlan(plan, root = ROOT) {
     if (priorEnd !== null && Math.abs(cue.startSec - priorEnd) > 0.05) errors.push(`${label}: timeline has an unplanned gap/overlap after ${priorEnd}s; represent silence as an explicit cue`);
     priorEnd = cue.endSec;
     if (String(cue.narrativeFunction || "").length < 24 || String(cue.reason || "").length < 30) errors.push(`${label}: narrativeFunction/reason is too thin`);
-    if (!["low", "medium", "high"].includes(cue.narrationDensity)) errors.push(`${label}: narrationDensity must be low, medium, or high`);
+    if (!narrationDensities.includes(cue.narrationDensity)) errors.push(`${label}: narrationDensity must be ${narrationDensities.join(", ")}`);
     for (const key of ["start", "peak", "end"]) if (!Number.isFinite(cue.intensity?.[key]) || cue.intensity[key] < 0 || cue.intensity[key] > 10) errors.push(`${label}: intensity.${key} must be 0-10`);
+    // Per-mode required fields for EVERY mode the policy declares, not just suno.
+    for (const field of modeFields[cue.mode] || []) if (cue[field] === undefined || cue[field] === null || cue[field] === "") errors.push(`${label}: ${cue.mode} cue missing ${field}`);
     if (cue.mode === "suno-generated") {
-      for (const field of policy.sunoRequiredFields) if (cue[field] === undefined || cue[field] === null || cue[field] === "") errors.push(`${label}: Suno cue missing ${field}`);
       const bpm = cue.tempoBpm || {};
-      if (![bpm.min, bpm.target, bpm.max].every(Number.isFinite) || bpm.min > bpm.target || bpm.target > bpm.max || bpm.min < 30 || bpm.max > 220) errors.push(`${label}: tempoBpm requires sensible min <= target <= max`);
+      if (![bpm.min, bpm.target, bpm.max].every(Number.isFinite) || bpm.min > bpm.target || bpm.target > bpm.max || bpm.min < limits.tempoBpmMin || bpm.max > limits.tempoBpmMax) errors.push(`${label}: tempoBpm requires sensible min <= target <= max within ${limits.tempoBpmMin}-${limits.tempoBpmMax}`);
       if (!Array.isArray(cue.instrumentation) || cue.instrumentation.length < 2) errors.push(`${label}: instrumentation needs at least two elements`);
       if (!Array.isArray(cue.avoid) || !cue.avoid.some(value => /vocal|lyric/i.test(value))) errors.push(`${label}: avoid[] must explicitly prohibit vocals/lyrics`);
       if (cue.makeInstrumental === false) errors.push(`${label}: vocals are prohibited`);
@@ -49,10 +103,10 @@ export function validateMusicPlan(plan, root = ROOT) {
       if (!cue.file || !fs.existsSync(path.resolve(root, cue.file))) errors.push(`${label}: owned-library file is missing`);
       if (String(cue.rightsEvidence || "").length < 12) errors.push(`${label}: owned-library rightsEvidence is missing`);
     }
-    if (cue.mode === "silence" && !String(cue.reason || "").match(/silence|breath|pause|impact|absence/i)) errors.push(`${label}: silence cue reason must explain the intentional absence of score`);
+    if (cue.mode === "silence" && !silenceReasonRe.test(String(cue.reason || ""))) errors.push(`${label}: silence cue reason must explain the intentional absence of score`);
     const mix = {...policy.mixDefaults, ...(cue.mix || {})};
-    if (!Number.isFinite(mix.integratedLufs) || mix.integratedLufs > -18 || mix.integratedLufs < -35) errors.push(`${label}: integratedLufs must leave documentary narration headroom`);
-    if (!Number.isFinite(mix.narrationDuckingDb) || mix.narrationDuckingDb > -4 || mix.narrationDuckingDb < -18) errors.push(`${label}: narrationDuckingDb must be between -18 and -4`);
+    if (!Number.isFinite(mix.integratedLufs) || mix.integratedLufs > limits.integratedLufsMax || mix.integratedLufs < limits.integratedLufsMin) errors.push(`${label}: integratedLufs must be between ${limits.integratedLufsMin} and ${limits.integratedLufsMax} to leave narration headroom`);
+    if (!Number.isFinite(mix.narrationDuckingDb) || mix.narrationDuckingDb > limits.narrationDuckingDbMax || mix.narrationDuckingDb < limits.narrationDuckingDbMin) errors.push(`${label}: narrationDuckingDb must be between ${limits.narrationDuckingDbMin} and ${limits.narrationDuckingDbMax}`);
   }
   if (errors.length) throw new Error(`MUSIC PLAN FAIL:\n- ${errors.join("\n- ")}`);
   return {cues: plan.cues.length, generated: plan.cues.filter(cue => cue.mode === "suno-generated").length, scoreFields: SCORE_FIELDS};

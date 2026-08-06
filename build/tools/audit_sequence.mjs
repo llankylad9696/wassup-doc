@@ -34,9 +34,22 @@ const MAX_CONSECUTIVE_STILLS = Number(intel.timeline?.sameVisualTypeConsecutiveM
 const isVideo = (m) => m?.mediaType === "video" || /\.(mp4|mov|webm)$/i.test(m?.file || "");
 const isStill = (m) => m?.motionTreatment !== "animated-graphic" && (m?.mediaType === "image" || /\.(png|jpe?g|webp|gif)$/i.test(m?.file || ""));
 const FETCHED = new Set(["pexels", "pixabay", "stock", "openmedia", "archive", "nasa"]);
-const LOCATION_WORDS = ["kitchen", "hospital", "supermarket", "office", "clinic", "pharmacy", "living room",
+// PORTABILITY (2026-08-06): this vocabulary decides which adjacent beats get the same-location
+// WARN, and it was a hardcoded English+German health/home list -- a true-crime channel's
+// "courtroom"/"precinct"/"crime scene" or a finance channel's "trading floor"/"bank" adjacency was
+// simply invisible, and the German entries are inert for any non-German channel. The list is now
+// per-channel DATA in the config this file already reads (storyboard_intelligence.json ->
+// timeline.locationKeywords). Absent = the defaults below, so this channel is unchanged; present
+// but malformed is a hard FAIL, because a silently-ignored keyword list is a silently-dead warn.
+const DEFAULT_LOCATION_WORDS = ["kitchen", "hospital", "supermarket", "office", "clinic", "pharmacy", "living room",
   "bedroom", "bathroom", "restaurant", "park", "street", "laboratory", "gym", "waiting room", "küche",
   "krankenhaus", "apotheke", "praxis", "wohnzimmer"];
+const configuredLocationWords = intel.timeline?.locationKeywords;
+if (configuredLocationWords !== undefined && (!Array.isArray(configuredLocationWords) || !configuredLocationWords.length || configuredLocationWords.some(w => typeof w !== "string" || !w.trim()))) {
+  console.error("audit_sequence: build/config/storyboard_intelligence.json timeline.locationKeywords must be a non-empty array of non-empty strings");
+  process.exit(1);
+}
+const LOCATION_WORDS = (configuredLocationWords || DEFAULT_LOCATION_WORDS).map(w => w.toLowerCase());
 
 // creator lookup from stock manifest (same-creator adjacency)
 const creatorOf = (() => {

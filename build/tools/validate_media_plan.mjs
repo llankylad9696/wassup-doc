@@ -11,6 +11,7 @@ const value = flag => { const index = args.indexOf(flag); return index >= 0 ? ar
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
 const API_TIERS = apiTiers(ROOT);
+const intelligence = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8"));
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
@@ -86,9 +87,29 @@ else {
 // at render time. Enforced HERE too, at plan-validation time, so a plan is never allowed to reach
 // storyboarding/sourcing without enough hook allocations already planned -- this must not be
 // discovered late at gen.mjs. No flag or override bypasses this; fix the plan's hook beats.
-const HOOK_MIN_ALLOCATIONS = 5;
-const hookAllocationIds = new Set((plan.items || []).filter(item => /^(hook_|subscribe_ask)/.test(item.beatId || "")).map(item => item.allocationId));
-if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has only ${hookAllocationIds.size} distinct allocation(s) across hook_*/subscribe_ask beats; gen.mjs requires at least ${HOOK_MIN_ALLOCATIONS} distinct concrete visuals -- add more hook sub-segment allocations before sourcing/storyboarding, not after`);
+// DERIVED, NOT FIXED (2026-08-06): this was the literal 5, obtained by evaluating
+// ceil((107.6-60.8)/10) for ONE episode's hook and freezing the answer. A shorter hook then
+// over-required visuals and a longer one under-required them -- the constant encoded an episode,
+// not a rule. Compute the same expression from THIS plan's actual hook window instead; the
+// seconds-per-visual divisor (the real rule, mirroring gen.mjs's hook sub-segment cadence) is the
+// only number left, and it is overridable per channel in storyboard_intelligence.json.
+const hookItems = (plan.items || []).filter(item => /^(hook_|subscribe_ask)/.test(item.beatId || ""));
+const hookAllocationIds = new Set(hookItems.map(item => item.allocationId));
+const hookStarts = hookItems.map(item => Number(item.timelineStartSec)).filter(Number.isFinite);
+const hookEnds = hookItems.map(item => Number(item.timelineEndSec)).filter(Number.isFinite);
+const configuredHookCadence = intelligence.timeline?.hookSecondsPerVisual;
+if (configuredHookCadence !== undefined && (!Number.isFinite(Number(configuredHookCadence)) || Number(configuredHookCadence) <= 0)) {
+  throw new Error("storyboard_intelligence.json timeline.hookSecondsPerVisual must be a positive number");
+}
+const HOOK_SECONDS_PER_VISUAL = configuredHookCadence === undefined ? 10 : Number(configuredHookCadence);
+if (!hookStarts.length || !hookEnds.length) {
+  // Fail closed: with no measurable hook window there is no way to know how many visuals it needs.
+  errors.push("no hook_*/subscribe_ask allocation carries finite timelineStartSec/timelineEndSec -- the hook visual-density floor cannot be evaluated");
+} else {
+  const hookSpanSec = Math.max(...hookEnds) - Math.min(...hookStarts);
+  const hookMinAllocations = Math.max(1, Math.ceil(hookSpanSec / HOOK_SECONDS_PER_VISUAL));
+  if (hookAllocationIds.size < hookMinAllocations) errors.push(`hook window spans ${hookSpanSec.toFixed(1)}s but has only ${hookAllocationIds.size} distinct allocation(s) across hook_*/subscribe_ask beats; gen.mjs requires a fresh concrete visual roughly every ${HOOK_SECONDS_PER_VISUAL}s, i.e. at least ${hookMinAllocations} -- add more hook sub-segment allocations before sourcing/storyboarding, not after`);
+}
 
 // 2026-07-18 hardcoded, no-escape-hatch rule (calibrated after this session's EP021 multi-clip
 // b-roll work -- three separate failed attempts to get this right the first time, see git history
@@ -108,6 +129,18 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
 // run the actual pipeline once, record real needed-segment counts from audit_layout.mjs's ITEM
 // B-ROLL FLOOR output, and refit. No flag or override bypasses this; fix the plan's per-item
 // allocation count before sourcing, not after.
+// The three numbers in the estimate below (coverage factor, panel cap, minimum) were regression-fit
+// against ONE channel's real items. They stay as documented defaults but are now overridable in
+// storyboard_intelligence.json (timeline.brollFloor) so a channel whose audit_layout.mjs numbers
+// differ can recalibrate in DATA, exactly as the comment above instructs, instead of editing this
+// gated validator. A present-but-malformed override throws rather than falling back (2026-08-06).
+const DEFAULT_BROLL_FLOOR = {coverageFactor: 0.38, panelMaxSec: 8, minimumSegments: 4};
+const BROLL_FLOOR = {...DEFAULT_BROLL_FLOOR};
+for (const [key, configured] of Object.entries(intelligence.timeline?.brollFloor || {})) {
+  if (!(key in DEFAULT_BROLL_FLOOR)) throw new Error(`storyboard_intelligence.json timeline.brollFloor.${key} is not a recognised setting`);
+  if (!Number.isFinite(Number(configured)) || Number(configured) <= 0) throw new Error(`storyboard_intelligence.json timeline.brollFloor.${key} must be a positive number`);
+  BROLL_FLOOR[key] = Number(configured);
+}
 {
   const dataMjsPath = path.join(ROOT, "build", "data.mjs");
   if (fs.existsSync(dataMjsPath)) {
@@ -141,7 +174,7 @@ if (hookAllocationIds.size < HOOK_MIN_ALLOCATIONS) errors.push(`hook window has 
       // the per-item b-roll floor would then silently pass for that item).
       if (!Number.isFinite(windowEnd) || !Number.isFinite(it.announce)) { errors.push(`item${n}: cannot compute its b-roll floor window -- build/data.mjs is missing a finite exit/end or announce for this item`); continue; }
       const rawWindow = Math.max(3, windowEnd - it.announce);
-      const needSegments = Math.max(4, Math.ceil((rawWindow * 0.38) / 8));
+      const needSegments = Math.max(BROLL_FLOOR.minimumSegments, Math.ceil((rawWindow * BROLL_FLOOR.coverageFactor) / BROLL_FLOOR.panelMaxSec));
       const itemPrefix = `item${String(n).padStart(2, "0")}_`;
       // 2026-07-21 (incident remediation): this used to also require
       // item.productionClass === "sourced-b-roll", a value author_grocery_media_plan.mjs never

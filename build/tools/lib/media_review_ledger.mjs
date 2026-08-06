@@ -99,12 +99,35 @@ export function lookupLedgerVerdict(root, { provider, providerId, contentSha256,
 // Append/overwrite this candidate+requirement verdict. Best-effort: a write failure here must never
 // fail the review it is recording -- callers should call this after the real work is already done
 // and already flushed to selections.json.
+// Both writers below are read-modify-write on one shared file, and llm_review_media.mjs reviews
+// candidates concurrently -- without serialization two workers read the same doc, each add their
+// own entry, and the second rename discards the first worker's entry entirely (2026-08-06). Same
+// mkdir-lock primitive lib/gate_integrity.mjs uses; mkdir is atomic on POSIX and NTFS. The deadline
+// is short and throws on expiry, which the callers' existing try/catch turns into "skip this
+// ledger write" -- correct for a cache: a missed write costs one extra real review, never a wrong
+// verdict.
+function withLedgerLock(file, fn) {
+  const lockDir = `${file}.lock`;
+  fs.mkdirSync(path.dirname(lockDir), { recursive: true });
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try { fs.mkdirSync(lockDir); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (Date.now() > deadline) throw new Error("media_review_ledger lock busy past 5s");
+    }
+  }
+  try { return fn(); }
+  finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
+}
+
 export function recordLedgerVerdict(root, { provider, providerId, contentSha256, record, verdict, episodeId }) {
   if (!provider || (!providerId && !contentSha256)) return;
   const signature = intentSignature(record);
   const key = ledgerKey({ provider, providerId, contentSha256, signature });
   const file = ledgerPath(root);
   try {
+    withLedgerLock(file, () => {
     const doc = readLedger(root);
     const prior = doc.entries[key];
     doc.entries[key] = {
@@ -123,6 +146,7 @@ export function recordLedgerVerdict(root, { provider, providerId, contentSha256,
     const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
     fs.renameSync(temp, file);
+    });
   } catch {
     /* ledger is a time/quota optimization, not a correctness gate -- never throw from here */
   }
@@ -134,14 +158,16 @@ export function markLedgerReused(root, ledgerKey) {
   if (!ledgerKey) return;
   const file = ledgerPath(root);
   try {
-    const doc = readLedger(root);
-    if (!doc.entries[ledgerKey]) return;
-    doc.entries[ledgerKey].reuseCount = (doc.entries[ledgerKey].reuseCount || 0) + 1;
-    doc.entries[ledgerKey].lastReusedAt = new Date().toISOString();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
-    fs.renameSync(temp, file);
+    withLedgerLock(file, () => {
+      const doc = readLedger(root);
+      if (!doc.entries[ledgerKey]) return;
+      doc.entries[ledgerKey].reuseCount = (doc.entries[ledgerKey].reuseCount || 0) + 1;
+      doc.entries[ledgerKey].lastReusedAt = new Date().toISOString();
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+      fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
+      fs.renameSync(temp, file);
+    });
   } catch {
     /* best-effort counter, never throw */
   }

@@ -179,6 +179,13 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
 // instead of tracker.fail() -- one source of truth so the two sides can never drift apart.
 export const REVIEW_YIELD_EXIT_CODE = 42;
 
+// Same reason (2026-08-06): reset_episode.mjs WRITES this stage name into the journal it rewrites,
+// and stage_runner.mjs READS it to recognise that the journal was deliberately wiped by an accepted
+// final reset (so it must not re-add a completion entry for a run that no longer exists). The
+// literal lived independently in both files -- rename it in one and the other silently stops
+// recognising the terminal state, leaving a phantom entry in a freshly reset journal.
+export const TERMINAL_RESET_STAGE = "accepted-final-reset";
+
 export function readStageJournal(root=process.cwd()) {
   const file=path.join(root,"build","stage_journal.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,"utf8")) : initial(root);
@@ -200,6 +207,12 @@ export function stageTrustworthy(stage,{root=process.cwd()}={}) {
     if (active.stage !== stage || active.status === "parked") continue;
     const age=Date.now()-Date.parse(active.updatedAt || active.startedAt || 0);
     if (age > STALE_MS || !isAlive(active.pid)) return {ok:false,reason:`stage "${stage}" has a STALE/INTERRUPTED active run ${active.runId} in build/stage_journal.json -- its output cannot be trusted until the idempotent stage is rerun (see build/STAGE_STATUS.md)`};
+    // A FRESH, still-running run used to fall straight through to the history check below, where
+    // its own "started"/"running" event is not "failed"/"interrupted" -- so an unfinished stage was
+    // reported TRUSTWORTHY and a consumer could bind to a half-written artifact (2026-08-06). In
+    // progress is not the same as finished cleanly. The one exception is this very process asking
+    // about its own stage (STAGE_RUN_ID), which is a self-check, not a concurrent producer.
+    if (active.runId !== String(process.env.STAGE_RUN_ID || "")) return {ok:false,reason:`stage "${stage}" has run ${active.runId} still IN PROGRESS (heartbeat ${active.updatedAt}) -- wait for it to complete; its output is not final yet`};
   }
   const events=(journal.history || []).filter(e=>e.stage===stage).sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
   const last=events[events.length-1];

@@ -8,8 +8,18 @@ export function chapterFingerprint(root,chDir){
   root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
   const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),refs=new Set([indexFile,inputFile,...(fs.existsSync(pkgFile)?[pkgFile]:[])]);
-  for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']|url\(["']?([^"')]+)["']?\)/gi)){
-    const ref=(match[1]||match[2]||"").trim();
+  // TRANSITIVE CSS (2026-08-06): the fingerprint only ever walked references made by index.html
+  // itself. If a chapter ever links a stylesheet, everything that stylesheet references (a
+  // background image, a font, an @import) was invisible -- change one of those and the fingerprint
+  // is unchanged, so the render cache serves a stale video. This producer currently inlines all CSS
+  // (no .css reference exists in generated chapters today), so this is a hole being closed before
+  // it is hit, not a live bug. Queue-driven so a stylesheet chain of any depth is covered; the refs
+  // set doubles as the visited set, so an @import cycle terminates.
+  const pending=[{source:html,baseDir:chDir}];
+  while(pending.length){
+  const {source,baseDir}=pending.shift();
+  for(const match of source.matchAll(/(?:src|href)=["']([^"']+)["']|url\(["']?([^"')]+)["']?\)|@import\s+["']([^"']+)["']/gi)){
+    const ref=(match[1]||match[2]||match[3]||"").trim();
     // BUG FIX (2026-07-20): the outer url("data:image/svg+xml,...") in .grain's inline SVG
     // texture is skipped correctly (data: prefix), but the regex's non-nesting url(...) match
     // ALSO separately finds the INNER SVG-internal filter='url(%23n)' reference nested inside
@@ -18,10 +28,12 @@ export function chapterFingerprint(root,chDir){
     // only matched a literal leading "#", not its percent-encoded form, so "%23n" slipped through
     // and failed fs.existsSync() as a bogus "missing local render input". Skip that form too.
     if(!ref||/^(?:https?:|data:|#|%23)/i.test(ref))continue;
-    const clean=ref.split(/[?#]/)[0].replaceAll("/",path.sep),file=path.resolve(/^(?:assets|fonts|vendor)[\\/]/i.test(clean)?root:chDir,clean);
+    const clean=ref.split(/[?#]/)[0].replaceAll("/",path.sep),file=path.resolve(/^(?:assets|fonts|vendor)[\\/]/i.test(clean)?root:baseDir,clean);
     if(!file.startsWith(root+path.sep))throw new Error(`${path.basename(chDir)} render reference escapes project root: ${ref}`);
     if(!fs.existsSync(file)||!fs.statSync(file).isFile())throw new Error(`${path.basename(chDir)} references missing local render input: ${ref}`);
+    if(!refs.has(file)&&/\.css$/i.test(file))pending.push({source:fs.readFileSync(file,"utf8"),baseDir:path.dirname(file)});
     refs.add(file);
+  }
   }
   const rows=[...refs].sort().map(file=>`${path.relative(root,file).replaceAll("\\","/")}:${sha256File(file)}`);
   return crypto.createHash("sha256").update(rows.join("\n")).digest("hex");

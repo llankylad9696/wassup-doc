@@ -28,6 +28,14 @@ const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
 const OUT = path.join(REVIEW_ROOT, "library_review.json");
 
 const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+// The EPISODE argument used to be validated and then never used again -- build/media_plan.json is
+// the single active episode's plan, so invoking this tool with one episode id while a DIFFERENT
+// episode's plan sat in build/ authored documented-miss verdicts against the wrong plan silently.
+// Bind the argument to the plan it is actually about (2026-08-06).
+if (String(plan.episode || "").toUpperCase() !== EPISODE.toUpperCase()) {
+  console.error(`author_library_review: asked for ${EPISODE} but build/media_plan.json is ${plan.episode || "(no episode field)"} -- refusing to author verdicts against another episode's plan`);
+  process.exit(1);
+}
 const inventory = JSON.parse(fs.readFileSync(INVENTORY, "utf8"));
 const ownedItems = plan.items.filter(item => item.tier === "owned-library");
 
@@ -62,13 +70,24 @@ if (manualReviewNeeded.length) {
 // candidates, and this tool must never discard that manual work -- it only ever fills in the
 // zero-candidate documented-miss entries it is responsible for.
 let existingItems = {};
+let priorBatchHash = null;
 if (fs.existsSync(OUT)) {
   try {
     const prior = JSON.parse(fs.readFileSync(OUT, "utf8"));
     if (prior && prior.items && typeof prior.items === "object") existingItems = prior.items;
+    priorBatchHash = prior?.batchHash ?? null;
   } catch { /* corrupt/unreadable prior file -- proceed with a fresh document */ }
 }
-const mergedItems = { ...existingItems, ...items };
+// PRECEDENCE FIX (2026-08-06): this used to spread `items` LAST, so the generic auto-authored
+// documented-miss verdict overwrote whatever was already recorded for that item -- including a
+// verdict a human had hand-written for a zero-candidate item (a real reason naming what was
+// searched for and why nothing local qualifies). That is exactly the manual work the comment above
+// promises never to discard. An existing entry now wins... unless the prior document was written
+// for a DIFFERENT inventory batch, in which case it describes a superseded candidate set and must
+// be regenerated rather than silently carried forward as if it still applied.
+const priorIsStale = priorBatchHash !== inventory.batchHash;
+const mergedItems = priorIsStale ? { ...existingItems, ...items } : { ...items, ...existingItems };
+if (priorIsStale && Object.keys(existingItems).length) console.error(`AUTHOR LIBRARY REVIEW: prior library_review.json was authored for batch ${priorBatchHash ?? "(none)"} but the inventory is batch ${inventory.batchHash} -- regenerating this tool's documented-miss verdicts over the stale ones.`);
 
 const document = {
   schemaVersion: 1,

@@ -69,8 +69,12 @@ for (const it of ITEMS) {
 }
 
 // Cross-check the STORYBOARD's own beat timing, not just data.mjs's item-level summary. gen.mjs
-// places footage using build/storyboard/final.json's beats[], grouped by the item/hook/safe
-// prefix in their beatId -- if the storyboard drifted independently of data.mjs (exactly what
+// places footage using build/storyboard/final.json's beats[], grouped by the item/safe prefix in
+// their beatId -- hook beats are deliberately NOT grouped here (the comment used to claim they
+// were): the cross-check compares each group's first beat against data.mjs's ITEMS[].announce, and
+// data.mjs has no announce entry for the hook, so there is nothing transcript-verified to compare a
+// hook beat against. Hook timing is covered by the item-level cue checks above, not here
+// -- if the storyboard drifted independently of data.mjs (exactly what
 // happened in the incident: data.mjs could be hand-corrected while the storyboard underneath it
 // stayed stale), item cards and their footage would go out of sync with each other even though
 // data.mjs alone looks correct.
@@ -109,7 +113,12 @@ if (fs.existsSync(finalPath)) {
       errors.push(`item ${it.n}: storyboard beat ${first.id} starts at ${first.timelineStartSec}s but data.mjs (transcript-verified) announce is ${it.announce}s (drift ${drift.toFixed(1)}s) — storyboard has not been re-timed to match the verified narration position`);
   }
 } else {
-  console.error("TRANSCRIPT SYNC: no build/storyboard/final.json yet — item-level check only (storyboard cross-check skipped)");
+  // FAIL CLOSED (2026-08-06): this used to print a note and PASS. A truth gate that cannot perform
+  // its storyboard cross-check has not verified anything about the storyboard, and a missing
+  // final.json at this point is a production error, not a benign state -- guard_snap.mjs, the only
+  // caller, hard-requires final.json a few lines after invoking this tool, so a genuine run always
+  // has one and nothing legitimate is blocked by refusing here.
+  errors.push("build/storyboard/final.json is missing — the storyboard/transcript cross-check could not be performed, so timing sync is UNVERIFIED (lock the storyboard first)");
 }
 
 if (errors.length) {

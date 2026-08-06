@@ -2053,3 +2053,858 @@ _DeepSeek response was not valid JSON for build/tools/transcribe_aai.mjs_
 - **[medium, line 211] data loss**: The build directory cleanup uses `lower.includes(epKey)` to delete any file containing the episode id as a substring, which can remove unrelated files that happen to match (e.g., a file named 'step001_notes.md' when EP is 'EP001').
   - Why: The condition `lower.includes(epKey)` is overly broad. If a file in build/ has a name that incidentally contains the episode id in a non-episode-specific way, it will be silently deleted, violating the intent to only remove episode-specific build products.
 
+## build/tools/media_census.mjs -- 2026-08-05T17:30:14.734Z
+
+- **[high] path traversal**: The generated attestation's manifest path is resolved with path.resolve without validation against the project root, unlike other paths checked with inside().
+  - Why: A crafted generated_review_attestation.json can set manifest to an arbitrary file path (e.g. ../../../../etc/passwd). The script will then read that file via sha() and statSync(), allowing an oracle to test file existence/hash and potentially leaking hash information in the census output.
+- **[medium] incorrect manifest binding**: For owned-library documented misses, the evidence file (not an asset manifest) is added to the manifests Map and later included in manifestBindings.
+  - Why: The census output will list the evidence file as a manifest binding, misleading downstream consumers who expect only actual asset manifests. This could cause false validation failures or incorrect processing based on the non-manifest file.
+- **[low] temp file collision**: The temporary output file is written with flag 'wx' and never cleaned up on failure, so a stale temp file from a crashed run causes the next run to throw an error.
+  - Why: If the process is interrupted after writing the temp file (e.g. between writeFileSync and rename), the next invocation will fail with EEXIST, blocking the tool unnecessarily.
+
+## build/tools/opencode_sweep.mjs -- 2026-08-05T17:30:36.334Z
+
+- **[medium, line 58] duplicated constant**: The REPO_CONVENTIONS text is duplicated verbatim from deepseek_sweep.mjs instead of being imported from a shared lib.
+  - Why: The project rules explicitly flag constants duplicated across 2+ files as a bug class. This large string is copy-pasted between two independent sweep tools; if the conventions need to change (e.g., a new house rule), one copy will drift, causing inconsistent review instructions and potentially missing or false findings.
+- **[low, line 38] input validation**: Invalid --interval-min values (e.g., 'abc') produce NaN, which is passed to sleep() causing immediate loop with no delay.
+  - Why: If a user passes --interval-min=abc, Number('abc') becomes NaN. In loop mode, await sleep(NaN * 60000) calls setTimeout with NaN, which is treated as 0ms, so the sweep tight-loops and burns quota against the shared OpenCode key without the intended pause.
+
+## build/tools/storyboard_advisor.mjs -- 2026-08-05T17:30:58.219Z
+
+- **[high, line 115] incorrect bare-TH classification**: isBareTH() only checks b.type, ignoring cardType and segments, so beats with a cardType or segments that provide visual coverage are incorrectly counted as bare talking-head time.
+  - Why: A beat like {cue: '...', cardType: 'list-reveal'} or one with segments containing media has b.type undefined, so isBareTH returns true. This inflates bareTHSoFar, causing the TH BUDGET advisor to suggest broll/takeover for beats that already have full visual coverage, producing false advisory warnings.
+- **[medium, line 160] card variety miscounting**: cardTypeOf() returns b.cardType || b.type, so a beat with type 'talkinghead' is counted as a typed beat in the CARD VARIETY check, and the variety suggestion may fire for non-card types.
+  - Why: If a draft has many talking-head beats (type 'talkinghead') but few actual cards, typeCounts will treat talkinghead as one of the 'typed beats' and may trigger 'CARD VARIETY' suggestions to use an under-used card type on a beat that is a talking head, which is misleading and not grounded in card usage.
+
+## build/tools/chroma_key.mjs -- 2026-08-05T17:31:15.832Z
+
+_DeepSeek response was not valid JSON for build/tools/chroma_key.mjs_
+
+
+## build/tools/credentials_status.mjs -- 2026-08-05T21:35:02.421Z
+
+- **[high, line 26] portability**: The final console.log hardcodes the channel name 'Wassup Doc' in the message about where credentials live.
+  - Why: To ship a different episode/channel, this message would need manual editing; it should be generic (e.g., 'the .env file').
+
+## build/tools/audit_layout.mjs -- 2026-08-05T21:35:27.351Z
+
+- **[high, line 340] portability**: Hardcoded episode-specific forbidden strings in GATE 2M (e.g. "3,000 year-old honey", "beans can") are baked into the audit tool, so any other episode's rendered HTML that legitimately contains these phrases will fail, and genuinely stale content for other topics is never caught.
+  - Why: Running this audit for a finance or true-crime episode triggers false FAILs on unrelated text, and the check is useless for all episodes except the honey one. These strings must come from per-episode data (e.g. build/audit_rules.json or a dedicated config).
+- **[high, line 520] producer/reviewer collapse**: The asset-utilization block (GATE 2C) imports build/data.mjs (the producer's internal storyboard state) to diff planned assets against generated HTML, breaching the reviewer independence rule.
+  - Why: The audit is supposed to review generated output only; reading data.mjs couples it to the producer's private data structure, so any change to how data.mjs declares assets silently changes audit results, and the check cannot be trusted as an independent review.
+- **[medium, line 20] portability**: FFPROBE_PATH and FFMPEG_PATH default to Windows-specific binary paths (node_modules/ffprobe-static/bin/win32/... and ffmpeg.exe), making the tool fail on macOS/Linux unless the env vars are set.
+  - Why: On a non-Windows developer machine running the pipeline unchanged, execFileSync throws because the default path doesn't exist, causing the audit to fail or skip critical checks (e.g. B-ROLL WINDOW, SLICE) with cryptic errors.
+- **[medium, line 90] portability**: Face-zone rectangle (FACE = {x1:580,x2:1340,topHalf:540}) and caption quiet-zone floor (CAPTION_QUIET_ZONE_Y = 930) are hardcoded to this channel's talking-head framing and caption size, with no per-channel override.
+  - Why: A different channel with a different host position or caption height will hit false FAILs (or false passes) on the FACE-ZONE and CAPTION QUIET ZONE gates. These should be derived from per-channel config (e.g. build/audit_geometry.json or channel_profile.json), not hardcoded.
+
+## build/tools/audit_render_signature.mjs -- 2026-08-05T21:35:35.940Z
+
+- **[high, line 19] portability**: Hardcoded competitor-derived ceilings (CUT_PACING) and fixed accent budget (ACCENT_BUDGET) are channel/brand-specific constants baked into shared tool code, not read from per-episode or per-channel configuration.
+  - Why: If the brand system (production/BRAND_SYSTEM.md) changes or the tool is used for a different channel/niche, these numbers would be wrong; the tool would need to be hand-edited, violating the requirement that only per-episode data differs between runs.
+- **[high, line 32] portability**: The tool reads build/storyboard_compiled.json from the current working directory (ROOT/build) but takes chaptersDir as an argument, assuming a specific repo layout where the compiled storyboard is always at the root build folder.
+  - Why: For episodes that have their own build directories (e.g., videos/EPxxx/build), this path will point to the wrong or missing file, causing the tool to fail or audit the wrong episode's data; it should derive the compiled path from the episode directory or accept it as an argument.
+- **[low, line 91] portability**: The accent-counting regexes are tightly coupled to gen.mjs's exact GSAP output strings; any change to gen.mjs's implementation (e.g., variable names, easing strings) will silently break the counts.
+  - Why: This ties the audit to a specific producer implementation and is not robust across code evolution; a minor change in gen.mjs would cause under/over-counting without any error, potentially letting a budget violation pass or failing a compliant episode.
+
+## build/tools/author_grocery_media_plan.mjs -- 2026-08-05T21:35:38.028Z
+
+- **[high] portability**: Hardcoded grocery/bread-specific vocabulary permeates query templates, stopwords, mustShow/mustAvoid strings, and documentary search passes (e.g., 'grocery shelf', 'bread aisle', 'shopper reading bread label', 'pastry, croissant, cake', 'American bread market'), making this tool unusable for any other niche or channel.
+  - Why: A true-crime or finance episode would generate nonsensical search queries and review criteria; the tool must be hand-edited for every non-grocery topic, violating the requirement that it run unchanged across niches.
+- **[high] portability**: plan.profile is hardcoded as 'grocery-verdict-consumer-expose' and styleProfile as 'listicle_senior' rather than being derived from channel_profile.json or per-episode data.
+  - Why: Shipping a different channel requires editing this shared tool to change these identifiers; they encode one channel's identity in code.
+- **[medium] necessity**: The mediaType 'brand-logo' is never produced by shotClass (it only returns 'document', 'image', or 'video'), yet searchTerms, mustShow, brandName, and ladderFor all contain dead branches for it.
+  - Why: These branches are unreachable at runtime, adding bloat and misleading future maintainers; the entire brand-logo path is dead code.
+
+## build/tools/audit_readability.mjs -- 2026-08-05T21:35:43.831Z
+
+- **[high, line 23] duplicate-constants**: READ_CPS, READ_PAD, READ_FLOOR are hardcoded here and must stay in sync with build/gen.mjs's readHold(), but they are not imported from a shared lib.
+  - Why: If someone changes the reading-speed constants in build/gen.mjs (e.g., to 15 CPS) but not here, the audit will use stale values, causing dwell-time checks to pass cards that are actually on-screen too briefly (or fail valid ones). This is a real drift risk given the explicit 'must stay in sync' comment.
+- **[medium, line 54] regex-over-restrictive**: The hostRe regex requires a style attribute on the card-host div; cards without a style attribute will not be matched at all.
+  - Why: If any card-host element lacks a style attribute (e.g., it is positioned via classes or defaults), that card is silently omitted from the audit. Its dwell time and overlap with others are never checked, so a chapter with an unreadable overlap could pass the gate.
+- **[medium, line 58] fragile-type-detection**: Type extraction relies on a brittle regex that can misidentify the card type, and falls back to stripping digits from the card ID, which may produce an incorrect type.
+  - Why: If the inner HTML of a card-host doesn't match the expected structure (e.g., the first nested div is a header/decoration), the regex may capture a wrong class name like 'header' instead of the real type. That card could then be classified as non-readable, bypassing both dwell-time and simultaneous-readable checks, allowing genuinely unreadable cards to pass the audit.
+
+## build/tools/deepseek_sweep.mjs -- 2026-08-05T21:35:49.416Z
+
+- **[medium] dead output / mislabeled file**: writeJson(FINDINGS_JSON, state) writes the review state (file hashes) to build/audit/deepseek_sweep_findings.json, but the file is never updated with the actual findings produced by the sweep, and nothing in this script reads it back.
+  - Why: Any consumer (tool, report, or human) expecting deepseek_sweep_findings.json to contain the findings will instead see the state ledger, and since the file is never appended to, it becomes stale and useless after the first pass -- it is both mislabeled and dead output.
+
+## build/tools/cutout.mjs -- 2026-08-05T21:35:55.872Z
+
+- **[high, line 153] correctness**: QA check fails any cutout with less than 5% transparent pixels, even if it has real alpha and was copied unchanged, causing false failures for tightly framed subjects.
+  - Why: A product shot with real alpha where the subject fills 99% of the frame (e.g., a bottle with a tiny background) has pctTransparent ~0.01 (<0.05). Since pctTransparent >=0.005 it does not trigger removal, it gets copied, then QA flags it as FAIL, exiting non-zero and forcing unnecessary regeneration of a perfect cutout.
+- **[medium, line 126] correctness**: The needsRemoval condition treats any image with pctTransparent < 0.005 as needing background removal even if it has a real alpha channel, triggering unnecessary hyperframes processing.
+  - Why: A valid cutout with a very thin transparent border (common for anti-aliased edges) may have pctTransparent slightly below 0.005, e.g., a 2000x2000 image with a 1-pixel border (about 0.2% transparent). The script runs hyperframes remove-background, which could alter the alpha, degrade quality, and even introduce spills, all without need.
+- **[low, line 36] correctness**: fs.statSync on input files is not wrapped in a try-catch, so a non-existent file throws an uncaught exception instead of a clear error message.
+  - Why: If the user passes a path that doesn't exist (typo or stale reference), fs.statSync throws immediately, outputting a raw stack trace instead of a friendly usage error. The script should catch this and print a clear message, as it does for other input validation.
+
+## build/tools/audit_css_risk.mjs -- 2026-08-05T21:35:57.541Z
+
+- **[high, line 40] correctness**: The regex that extracts style attributes only matches double-quoted values (style="..."), so inline styles using single quotes are never inspected.
+  - Why: If any chapter's index.html uses single-quoted style attributes (valid HTML), the gate will not detect the anti-patterns and will pass, when it should fail. This violates the fail-closed principle: the tool silently skips the style content instead of flagging it as unanalyzable.
+- **[medium, line 63] correctness**: The fixed-width checks (flex and nowrap patterns) treat `width: auto` as a fixed width, producing false positives.
+  - Why: An element with `flex:0 0 auto; width:auto;` or `white-space:nowrap; width:auto;` will be flagged as a fixed-width overflow risk even though `auto` is not a fixed width. This causes the gate to reject a chapter that is actually safe, breaking the build unnecessarily.
+
+## build/tools/author_stock_shortlist.mjs -- 2026-08-05T21:35:59.186Z
+
+- **[medium, line 91] correctness**: Gap detection fails when the total number of deduplicated candidates is less than the limit; a beat with fewer than limit candidates doesn't record a gap, so the shortlist can silently fall below the review floor and cause verify_media_review.mjs to fail later.
+  - Why: For a beat with deduped.length=3 and limit=6, unclaimed.length=3, so `unclaimed.length < Math.min(limit, deduped.length)` evaluates to `3 < 3` (false) and no gap is recorded. The picks list has only 3 ids, which fails the required minimum of 4 scored candidates in review.mjs, but no gap triggers a broadened re-search.
+
+## build/tools/author_storyboard_draft.mjs -- 2026-08-05T21:36:01.415Z
+
+- **[high, line 146] portability**: Motion rationale for layered-blur uses a hardcoded rule key "product/food still" from the style profile, which will not exist in profiles for other niches (e.g., true-crime, finance), causing the rationale string to contain "undefined".
+  - Why: For a channel whose style profile lacks a 'product/food still' motionGrammar rule (likely any non-food niche), every non-hero image beat not selected for parallax, contextual-evidence, or collage builds a rationale like 'undefined -- applied to this ... still'. This corrupts the storyboard output and requires editing this .mjs to ship a different niche, violating the portability rule.
+- **[high, line 101] portability**: The literal-evidence detection regex is explicitly tailored to food labels/ingredients/nutrition facts; it will never match genuine literal evidence in other niches (e.g., a police report, a financial statement, a court document).
+  - Why: For a true-crime or finance episode, manifest relevance reasons describing a real literal document (e.g., 'mugshot shows visible date', 'ledger lists transactions') will not satisfy LITERAL_EVIDENCE_RE, so the contextual-evidence treatment is never assigned even when the asset genuinely qualifies. This biases the tool to food episodes and forces per-niche regex edits, contradicting the requirement that shared tool code be unchanged across niches.
+
+## build/tools/compile_storyboard.mjs -- 2026-08-05T21:36:02.186Z
+
+- **[low, line 35] NECESSITY**: The mediaRows equality check in --verify is redundant with the finalSha256 and storyboardLockSha256 checks.
+  - Why: In the verify condition, checking saved.finalSha256 === finalSha256 and saved.storyboardLockSha256 === lockSha256 already guarantees the storyboard and lock files are unchanged, so mediaRows (which are derived from final and lock) must be identical. The additional JSON.stringify comparison can only fail if the hash checks pass, which would require a SHA-256 collision, so this assertion cannot fail independently and duplicates an existing guarantee.
+
+## build/tools/author_library_review.mjs -- 2026-08-05T21:36:10.884Z
+
+- **[high, line 71] CORRECTNESS**: The merge at line 71 overwrites any existing library_review.json entry for a zero-candidate owned-library item with the auto-authored generic documented-miss verdict, silently discarding any manual review a human may have already written for that item.
+  - Why: If a human previously hand-authored a detailed reason or a different verdict for an item that has zero local candidates, a subsequent run of this tool will replace that entry with the generic reason because items (which contains only zero-candidate documented-miss entries) is spread after existingItems, giving it precedence. This loses manual work, contradicting the tool's stated intent to never discard manual work.
+- **[high, line 22] PORTABILITY**: The tool reads EPISODE but never uses it to locate per-episode files; it always reads hardcoded build/media_plan.json and assets/history/_review/library_inventory.json.
+  - Why: Running the tool with an EPISODE argument such as EP001 while the current build/media_plan.json is from EP002 (or any other episode) will author documented-miss verdicts against the wrong plan and inventory, silently corrupting the review for the intended episode. The tool should incorporate EPISODE into the paths, e.g., build/<EP>/media_plan.json, but does not.
+- **[low, line 4] PORTABILITY**: The comment references 'author_grocery_media_plan.mjs', a niche-specific tool name, which ties the pipeline to a grocery channel.
+  - Why: This pipeline is intended to be generic across episodes and niches. The presence of a niche-specific tool name in shared tool code implies that the codebase itself is not fully generic and would need hand-editing to support a true-crime or finance channel, even though the code here is generic.
+
+## build/tools/ec2_render.mjs -- 2026-08-05T21:36:11.688Z
+
+- **[medium, line 114] correctness**: Unconditional copy of input-video.mp4 without existence check
+  - Why: If a chapter lacks input-video.mp4, the script throws an ENOENT and the whole render fails, even though the chapter might be composited without a pre-existing video.
+- **[low, line 116] correctness**: Asset reference regex does not strip query strings or fragments
+  - Why: If an asset URL includes ?v=123 or #fragment, the captured path includes it, fs.realpathSync fails, and staging aborts for the whole chapter.
+
+## build/tools/briefing.mjs -- 2026-08-05T21:36:12.016Z
+
+- **[medium, line 77] Correctness**: Provider key names are interpolated into regular expressions without escaping, so keys containing regex metacharacters (e.g., '.', '+', '*') cause the check to match unintended strings.
+  - Why: A key like 'API.KEY' would generate ^API.KEY=.+$ which matches 'APIXKEY=value', so a missing key could be reported as READY (or vice versa), silently hiding a configuration gap.
+- **[medium, line 88] Silent data loss**: The try/catch around style-profile JSON parsing swallows all errors, so a malformed profile is silently omitted from the briefing output.
+  - Why: If build/style_profiles/<file>.json is corrupt, the briefing does not list it and gives no warning; the user later hits a hard failure in storyboard.mjs, but the briefing gave no signal that the profile is unusable, violating the 'fail closed' ethos for a display step that should surface readiness.
+
+## build/tools/audit_prose.mjs -- 2026-08-05T21:36:12.829Z
+
+- **[high, line 67] portability**: Hard-coded German vocabulary (Platzhalter, einfügen, abgelehnt, etc.) in META_PATTERNS and VOICE_PATTERNS ties the tool to English/German-only channels.
+  - Why: A French or Spanish channel would ship with production metadata on screen because these patterns would never match, defeating the gate's purpose.
+- **[high, line 141] portability**: Hard-coded copy field list (orgDetail, sub, store, caption, copy, line1, line2, title, desc, body, quote) assumes a specific data.mjs schema.
+  - Why: If an episode's viewer-facing text is stored under a different field name (e.g., 'description' or 'headline'), the gate silently skips it, allowing meta-prose to slip through.
+- **[high, line 47] portability**: Hard-coded list of final.json/review.json keys (rationale, spoken_summary, reuseRationale, thematicReason, query, visual_intent) assumes a rigid producer schema.
+  - Why: If the producer renames or adds fields (e.g., 'creativeSummary' instead of 'rationale'), those strings are never collected for cross-match, so verbatim production text on screen is not caught.
+- **[medium, line 122] portability**: SVG reference regex only matches paths containing 'assets', 'brand', or 'branding' as the first component.
+  - Why: An SVG stored under 'images/' or 'media/' would never be opened, so its text content and overflow heuristic are not checked, potentially leaving meta-vocabulary or overflow undetected.
+- **[medium, line 60] correctness**: META_PATTERNS include generic words ('storyboard', 'candidate', 'variant') that can legitimately appear in viewer-facing content for certain topics.
+  - Why: A documentary about filmmaking would show 'storyboard' on screen and be falsely flagged, blocking publication of an otherwise valid episode.
+- **[low, line 87] dead code**: Unused variable `vbM` computed from an alternate viewBox regex.
+  - Why: The result is never used; the code only relies on `vbW`. This is harmless but unnecessary work.
+
+## build/tools/audit_crossref.mjs -- 2026-08-05T21:36:22.984Z
+
+- **[high, line 77] correctness**: Number comparison is string-based after only stripping commas, so numerically equal values with different decimal precision (e.g., '1.5' vs '1.50') are treated as different, causing false failures.
+  - Why: If a stat value is '1.5' and the script or transcript contains '1.50', the normalized strings differ ('1.5' vs '1.50') and the check fails, blocking an episode that actually has the number in the source.
+- **[medium, line 49] correctness**: The entire script file is scanned for numbers, including non-spoken content like stage directions, so a stat can be falsely verified by a number that appears only in a stage direction or annotation.
+  - Why: A script may contain a stage direction such as 'CUT TO: 30 seconds later' – if a stat says '30', the tool sees '30' in the script and passes, even though '30' was never spoken, allowing a fabricated stat to slip through.
+- **[medium, line 44] correctness**: The fallback script search matches any file with 'script' in the name and the EP code, which could include research notes or other non-script documents that contain numbers, falsely verifying stats.
+  - Why: If the canonical script is missing but a file like 'EP001_script_notes.md' exists in the root, it will be included as a script source, and any numbers in those notes (e.g., research data) would be added to sourceNumbers, allowing a fabricated stat to pass if it matches a number in the notes.
+
+## build/tools/generate_image_ai33.mjs -- 2026-08-05T21:36:23.938Z
+
+- **[medium, line 36] portability**: Hardcoded aspect ratio and resolution in image generation request.
+  - Why: The tool forces every generated image to be 16:9 4K, ignoring any per-packet or channel-profile settings. To ship an episode that requires a different aspect ratio (e.g., 9:16 for shorts) or resolution, this shared tool must be hand-edited, violating the requirement that only per-episode data differ between runs.
+- **[low, line 12] portability**: Usage error message hardcodes 'npm.cmd', a Windows-specific command.
+  - Why: On Unix/macOS, running this tool would print a misleading command that uses 'npm.cmd' instead of 'npm', confusing users. The correct command should be platform-agnostic.
+
+## build/tools/audit_sequence.mjs -- 2026-08-05T21:36:30.719Z
+
+- **[medium, line 37] PORTABILITY**: Hardcoded LOCATION_WORDS array mixes English and German and is not configurable, tying the audit to a specific channel/niche.
+  - Why: For a true-crime or finance episode, locations like 'courtroom', 'bank', 'classroom' are missing, so the same-location-keyword warn silently misses relevant adjacency. The German words (küche, krankenhaus, etc.) are inert for any non-German channel, and the list will need hand-editing for other niches, violating the requirement that shared tool code run unchanged across episodes.
+- **[low, line 68] NECESSITY**: The consecutive-stills hard check is redundant with storyboard.mjs's validateBeats(), which already enforces the same rule using the same config value.
+  - Why: The comment states that storyboard.mjs's validateBeats() already uses the same MAX_CONSECUTIVE_STILLS value. Since audit_sequence.mjs is wired into the lock and validateBeats() runs there as well, any violation is guaranteed to be caught earlier; this check can never be the first to fail and duplicates existing enforcement without adding a new guarantee.
+
+## build/tools/chroma_key.mjs -- 2026-08-05T21:36:30.872Z
+
+- **[high, line 126] correctness**: Self-verification only checks a lower bound on keyed fraction (>=3%), so severely over-keyed images pass as successful.
+  - Why: A product fully or mostly matching the key color (e.g., a green apple on green background) will have near 100% of pixels keyed, keyedFraction=1.0, which passes. The output becomes fully or mostly transparent, and the pipeline continues as if the cutout is valid, silently losing the product. Also, a large key-colored object on a non-key background can exceed 3% and pass, producing a cutout with a hole in the object.
+
+## build/tools/analyze_reference_videos.mjs -- 2026-08-05T21:36:31.777Z
+
+- **[high, line 28] correctness**: sampleWindows first window uses fixed length 90 even for videos shorter than 90s, and for videos shorter than 60s all windows start at 0, causing the same cuts to be counted in multiple windows.
+  - Why: For a 30s video, sampleWindows becomes [{0,90},{0,30},{0,30},{0,30},{0,30}]. sampledSeconds sums window.length (90+30+30+30+30=210) instead of the actual 30s decoded, so estimatedCuts is undercounted (cuts/210*duration vs /30). Also perWindowShots includes each cut in all overlapping windows, inflating the shot-length sample and skewing average/median shot seconds.
+
+## build/tools/audit_all.mjs -- 2026-08-05T21:36:32.177Z
+
+- **[high, line 310] CORRECTNESS**: Episode directory case sensitivity is handled inconsistently: the script explicitly supports case-insensitive episode dirs (e.g., Ep008 vs EP008), but the render-plan and snap attestation comparisons treat episode strings case-sensitively.
+  - Why: When an episode directory is named with a non-uppercase prefix (e.g., videos/Ep008), `ep` becomes 'Ep008'. If render_plan.json or snap_report.json store the episode as 'EP008', the strict `!==` comparison fails, causing a false PROVENANCE FAIL and blocking an otherwise valid audit.
+- **[low, line 60] NECESSITY / BLOAT**: The contrast-scanning block inside the `run()` helper is unreachable: it triggers only when `label` matches /hyperframes check/, but no call to `run()` in this file uses such a label.
+  - Why: The conditional `if (/hyperframes check/.test(label))` is dead code, since all `run()` invocations use labels like 'LAYOUT', 'SPELLCHECK', etc. The hyperframes check runs via the separate async worker, which already scans for contrast. This adds confusion and is a maintenance burden.
+- **[medium, line 450] PORTABILITY**: The tool-invocation ledger cross-check only inspects history_manifest.json, despite its comment stating it should cross-check all fetched tiers (pexels, pixabay, openmedia, archive, logos).
+  - Why: If another episode or channel uses any of the other fetched source manifests, their entries are never verified against the invocation ledger. A hand-written or copy-pasted entry in those manifests would pass undetected, violating the gate's stated purpose and creating a provenance gap.
+
+## build/tools/fetch_entity_inventory.mjs -- 2026-08-05T21:36:34.662Z
+
+- **[high, line 156] CORRECTNESS**: Overwrites earlier entity inventory when two entities share the same section
+  - Why: If the manifest contains multiple entities with the same `section` (e.g., two brands in the same product category), the loop assigns to `entities[entity.section]` repeatedly, silently discarding all but the last. The final `entity_inventory.json` then lacks candidates for the earlier entities, so `fetch_history_media.mjs` cannot warm-start from them and the inventory under-reports availability.
+
+## build/tools/episode_metrics.mjs -- 2026-08-05T21:36:36.648Z
+
+- **[high, line 130] portability**: The tool hardcodes niche-specific logic: it looks for productionClass values 'product-proof' and 'source-document', reports a fixed target band [40,60], and uses a marker string 'realBrandFootageSharePct' that only make sense for a product/grocery review channel.
+  - Why: For a true-crime or finance episode, the media_plan.json will not define these production classes, so realBrandFootageShare() reports 0% or null, and the target band is meaningless. This forces hand-editing of shared tool code to ship a different niche, violating the requirement that build/tools/*.mjs remain niche-agnostic.
+- **[medium, line 47] correctness**: lastStatus and lastAgent are taken from the last element of the 'attempts' array, but the array order is not guaranteed to be chronological because journal.active is an object whose values are iterated in insertion order, which may not reflect start times.
+  - Why: If multiple active runs exist for the same stage (e.g., two concurrent attempts), the last one in the array might not be the most recently started attempt, so the reported lastStatus/lastAgent could be stale or incorrect.
+
+## build/tools/audit_visual.mjs -- 2026-08-05T21:36:42.399Z
+
+- **[high, line 139] correctness**: Luminance sampling averages over the entire crop region, which includes text pixels, so the measured 'background' luminance is a blend of text and background, not the true background.
+  - Why: For a card with white text on a dark background, the average luminance is pulled up by the text, so the computed contrast ratio is lower than the real contrast, causing a false FAIL for a legible frame; conversely, dark text on light background can be pulled down, causing a false PASS for an illegible frame.
+- **[high, line 49] portability**: Hardcoded regexes KNOWN_CHROME_IDS and KNOWN_MEDIA_IDS and the full-frame detection regex assume this producer's element naming conventions (bg-video, stinger, wash, rail, railfill, railknob, brvid, tkobr, sbmedia, hookmedia, closemedia).
+  - Why: Any other channel or template uses different id/class names for the same functional elements (e.g., 'bgvideo', 'broll', 'media'), so these elements will not be recognized as known chrome/media and will be flagged as UNKNOWN FULL-FRAME TYPE, causing the gate to FAIL on every chapter for a valid production.
+- **[medium, line 97] portability**: The broll-caption card type gets a hardcoded sampling rectangle (l:60, t:820, w:1150, h:110) that mirrors the exact CSS of this producer's .broll-caption class.
+  - Why: If a different channel's b-roll caption uses a different position or size (say, centered, or full-width), the sampler will measure the wrong region (e.g., raw B-roll or the gradient fade), yielding a misleading contrast ratio and either a false FAIL or a false PASS.
+- **[medium, line 135] portability**: Hardcoded FRAME_W=1920 and FRAME_H=1080, and the fullFrame check in parseFullFrameUnknowns (line 59) also hardcodes 1920px/100% and 1080px/100%.
+  - Why: If any episode is rendered at a different resolution (e.g., 4K or square), the clamp/crop logic and the full-frame detection will be wrong: cards near edges will be cropped incorrectly, and full-frame elements with width:100% and height:100% will not be recognized as full-frame, so they will be skipped and not fail-closed.
+
+## build/tools/audit_gate_security.mjs -- 2026-08-05T21:36:43.654Z
+
+- **[high, line 113] correctness**: The scanner for untracked production targets only looks at the first non-flag token after the interpreter, so a flag that takes a value (e.g. `--config file.json`) will make that value be mistaken for the target and skip the real `build/...` target, leaving it unchecked.
+  - Why: An untracked build script can be added to package.json and executed via a flag, bypassing the gate-tier check, because the audit fails to scan past flag arguments to the actual target.
+- **[low, line 20] correctness**: The audit reads several critical files at the top (gate_integrity.mjs, stage_runner.mjs, etc.) and will throw a synchronous exception if any is missing, producing a stack trace instead of the expected JSON report with a `FAIL` status.
+  - Why: If a required file is deleted or renamed, the audit cannot report the missing file as a finding; it crashes, which may be mistaken for a different failure in CI.
+
+## build/tools/generate_image_pollinations.mjs -- 2026-08-05T21:36:48.058Z
+
+- **[medium, line 62] data-loss**: No validation that packet.episode and packet.beatId are present before using them in the output filename.
+  - Why: If a packet omits either field, the filename becomes 'undefined_undefined.jpg', causing collisions and silent overwrites across different packets.
+- **[low, line 62] data-loss**: Output filename is not unique per generation (no seed or timestamp), so re-running with the same packet overwrites the previous image.
+  - Why: Re-running the tool for the same episode/beat produces a different random seed but writes to the same path, silently replacing the earlier image.
+
+## build/tools/audit_content_dupe.mjs -- 2026-08-05T21:36:50.349Z
+
+_DeepSeek response was not valid JSON for build/tools/audit_content_dupe.mjs_
+
+
+## build/tools/fetch_history_media.mjs -- 2026-08-05T21:36:51.570Z
+
+- **[high, line 234] portability**: The entitySection extraction assumes beatId always contains "_shot" (".split("_shot")[0]"), tying this generic tool to the specific author_grocery_media_plan.mjs naming convention.
+  - Why: If any episode's plan uses a different beatId format (e.g., a true-crime or finance channel that doesn't use the '_shot' suffix), entitySection resolves to the whole beatId or empty string, so entity_inventory.json lookups silently miss all pooled candidates, degrading sourcing coverage without any error.
+- **[medium, line 179] correctness**: persistStripCandidate writes strip_progress.json with writeJson but never awaits it, and the shared stripProgress object is mutated before each write, so concurrent workers can lose updates.
+  - Why: With STRIPS_CONCURRENCY=8, multiple workers call persistStripCandidate near-simultaneously; a later write can serialize a snapshot that lacks an earlier worker's entry, so strip_progress.json can become incomplete. On resume (materializeStrips reads this file), missing entries mean those candidates are re-materialized, wasting network/CPU time; in the worst case the file is left with only a subset of entries, undermining the checkpoint's purpose.
+
+## build/tools/generate_sfx_ai33.mjs -- 2026-08-05T21:36:51.969Z
+
+- **[medium, line 29] missing validation**: The manifest is written with `episode: plan.episode` without checking that `plan.episode` exists and is a non-empty string.
+  - Why: If a plan file without an `episode` field is passed (e.g., produced by a buggy or nonstandard generator), the generated manifest will contain `episode: undefined`, which can break downstream consumers that expect a string ID.
+- **[low, line 16] concurrency**: The loop processes each cue sequentially, awaiting the API call, poll, and download for each cue one at a time.
+  - Why: All cues are independent I/O operations; running them serially increases wall-clock time linearly with the number of cues, and a large plan could take much longer than necessary, slowing the production pipeline without any correctness benefit.
+
+## build/tools/audit_semantic_frames.mjs -- 2026-08-05T21:37:02.640Z
+
+- **[medium] correctness**: The transcript file used for cue anchoring is not included in sourceHashes during frame extraction.
+  - Why: If the transcript (videos/<EP>/build/transcript/audio.json) is modified after frame extraction, the verification step will not detect it because only final.json, data.mjs, and storyboard_lock.json are hashed. Since the beat windows are derived from the transcript, a changed transcript could lead to reviewing frames that correspond to different windows, yet verification would still pass.
+- **[medium] portability**: Transcript parsing logic is duplicated from lib/transcript_cue.mjs instead of reusing it.
+  - Why: The code manually parses segments/words from the transcript to derive cue start times, duplicating the canonical loadWords() logic. Any change to lib/transcript_cue.mjs (e.g., format handling) would need to be mirrored here, risking divergence and subtle bugs in a shared tool that must work across all episodes.
+- **[medium] portability**: Regexes for parsing chapters and items from build/data.mjs are duplicated from pipeline.contract.mjs.
+  - Why: The chapter and item parsing regexes are identical to those in pipeline.contract.mjs (as noted in the comment). If the data.mjs format ever changes, both files must be updated in sync; missing one update would cause a tool to silently fail or produce wrong results. This duplication is a known bug class in this repo.
+- **[low] correctness**: The mtime freshness check can fail spuriously when the review sheet is touched without content change.
+  - Why: The verification compares pass.mtimeMs < sheet.mtimeMs to enforce that the pass postdates the sheet. If the sheet's mtime is updated (e.g., by a backup or file sync) without changing its content, the hash check still passes, but this mtime check fails, causing a false verification failure. The hash check already catches content changes, making this redundant and potentially harmful.
+
+## build/tools/lib/files.mjs -- 2026-08-05T21:37:03.754Z
+
+- **[high, line 31] security**: assertInside uses path.resolve which does not resolve symlinks, allowing a symlink inside the root to point outside and bypass the containment check.
+  - Why: If an attacker can place a symlink (e.g., scripts/EP001/evil -> /etc/passwd) inside the project root, assertInside(root, 'scripts/EP001/evil') would resolve to a path inside root and pass, but subsequent reads/writes via that path would access the external target, violating the security boundary.
+
+## build/tools/lib/handoff_guard.mjs -- 2026-08-05T21:37:05.047Z
+
+- **[high, line 32] race condition**: The read-modify-write of handoff_authorization.json is not atomic, allowing concurrent invocations to both pass the usedTools check and overwrite each other's updates.
+  - Why: If two Guarded tools are invoked in parallel (e.g., by a parallel build step), both read the same grant file with usedTools not containing either scriptName. Both pass the check and each write a new grant with its own script appended. The last rename wins, so one tool's usage is lost, permitting that tool to be called again within the same stage and violating the one-use-per-token guarantee.
+
+## build/tools/lib/production_ready.mjs -- 2026-08-05T21:37:08.073Z
+
+- **[medium, line 5] portability**: Hardcoded preflight script 'preflight_documentary.mjs' ties the production-ready gate to the documentary niche.
+  - Why: If the pipeline is run for a non-documentary episode (e.g., true-crime or finance), this function still invokes the documentary-specific preflight, which may contain niche-specific checks or omit others, forcing hand-editing of shared tool code to ship a different video.
+
+## build/tools/lib/face_check.mjs -- 2026-08-05T21:37:10.692Z
+
+- **[high, line 55] portability**: Default `maxFaceAreaFraction` is hardcoded to 0.10 instead of being read from per-episode config.
+  - Why: The comment says the default matches the policy in `build/config/youtube_transformative_policy.json`, but the value is a literal. If an episode sets a different threshold (e.g., 0.15), any caller that omits the second argument will still use 0.10, leading to incorrect accept/reject decisions for face detection.
+
+## build/tools/lib/batch_hash.mjs -- 2026-08-05T21:37:11.021Z
+
+- **[medium, line 75] Necessity / Bloat**: computeItemHash recomputes the entire immutableBatchPayload for each call, building the full payload (all items and their candidates) even when only one item is needed. If a caller loops over many items to compare per-item hashes, this becomes O(n^2) work.
+  - Why: A tool that calls computeItemHash for each item (e.g., to detect which items changed) will repeatedly construct the entire payload for all items, causing unnecessary CPU and memory usage. The cost is proportional to the number of items times the total payload size, which could be significant for large plans.
+
+## build/tools/lib/freshness.mjs -- 2026-08-05T21:37:20.484Z
+
+- **[high, line 19] correctness**: checkStampFreshness returns status "missing" when the JSON file exists but the freshness date field is absent, conflating a truly absent stamp file with a malformed one.
+  - Why: A gate that treats "missing" as 'no stamp needed' (e.g., first run or optional stamping) will incorrectly pass when the stamp file exists but lacks the expected date field, allowing a stale or never-verified external dependency to go unchecked. This violates the fail-closed rule: a check that cannot evaluate its input should fail, not skip.
+
+## build/tools/lib/llm_rate_tracker.mjs -- 2026-08-05T21:37:23.598Z
+
+- **[high] correctness**: releaseReservation pops the last in-flight entry without verifying it matches the caller's reservation, so concurrent async tasks that reserve and finish out of order can leave one reservation leaked and another removed prematurely.
+  - Why: If task A reserves (pushes A), task B reserves (pushes B), then A finishes and calls release, it pops B, leaving A's slot reserved even though A's call is done. A subsequent reserve check will see A's phantom reservation and may falsely rate-limit; if B fails without releasing, A's slot persists until process exit, permanently blocking that combo.
+
+## build/tools/lambda_render.mjs -- 2026-08-05T21:37:24.741Z
+
+- **[high, line 129] portability**: Hardcoded render defaults (quality high, 1920x1080, 30fps, chunk-size 60, max-parallel-chunks 4) are baked into the shared tool, making it specific to one channel's rendering policy.
+  - Why: A different channel or episode may require a different resolution, frame rate, or chunking strategy (e.g. 24fps, 720p). These values cannot be overridden because the tool hard-fails on any flags (line 35), so the only way to change them is to edit this shared build tool, violating the requirement that only per-episode data differ.
+- **[high, line 108] correctness**: The .mp4→webm conversion loop only processes top-level files in the staging directory, missing videos in subdirectories.
+  - Why: If a chapter references a video in a subdirectory (e.g. <video src='videos/clip.mp4'>), that file is not in the top-level stageDir, so it is not converted to .webm. The HTML patching (line 120) still replaces the filename with .webm, but the .webm file doesn't exist, causing the Lambda render to fail (or hang) with a missing-file error.
+- **[medium, line 78] portability**: The reference regex only captures paths under assets/fonts/vendor, so other relative paths (e.g. 'videos/input.mp4') are not staged for upload.
+  - Why: The staging logic assumes all referenced assets live in those three directories. If a chapter uses any other directory structure (e.g. a 'media/' folder), the referenced file is not copied to the staging dir, causing the Lambda job to report a missing file. This makes the tool dependent on the project's specific asset layout.
+- **[low, line 35] correctness**: The tool hard-fails on any '--' flag, yet later prints 'pass --keep-s3 to retain' (line 184), which is contradictory and misleading.
+  - Why: A user seeing the cleanup message may try to run with --keep-s3 to retain the S3 object, but that flag causes an immediate hard exit (status 2) due to the flag check on line 35, so the option is not actually available. The message should be removed or the flag policy adjusted.
+
+## build/tools/guard_snap.mjs -- 2026-08-05T21:37:25.210Z
+
+- **[medium, line 38] error handling**: In reportValid(), the code assumes build/snap_report.json parses to an object; if it contains valid JSON that is not an object (e.g., null), accessing rep.episode throws a TypeError and crashes with an unhandled exception instead of a controlled die message.
+  - Why: If snap_report.json contains exactly 'null' (e.g., a corrupt or empty state), the line 'if (rep.episode !== EP)' throws 'Cannot read properties of null (reading "episode")', so the guard fails with a raw stack trace rather than the intended diagnostic, violating the fail-closed doctrine with an unhelpful error.
+
+## build/tools/lib/env.mjs -- 2026-08-05T21:37:26.173Z
+
+- **[high, line 35] correctness**: Quoted values with an inline comment are not unquoted.
+  - Why: For a line like KEY="secret" # comment, the else branch strips the comment but leaves the surrounding quotes intact, so the parsed value becomes '"secret"' instead of 'secret'. Callers then receive a credential with literal quote characters, causing authentication or other direct-use failures.
+- **[medium, line 17] correctness**: Multi-line value continuation stops at any line containing a quote character, not just the true closing quote.
+  - Why: If a quoted multi-line value contains an internal quote on a non-closing line (e.g. KEY="he said \"hi\"
+more"), the loop terminates early because `rest.includes(q)` becomes true on that line, truncating the value and causing silent data loss.
+
+## build/tools/generate_music_ai33.mjs -- 2026-08-05T21:37:29.276Z
+
+- **[medium, line 33] portability**: Prompt hardcodes "Instrumental documentary underscore" as a fixed style prefix, which is not derived from the episode's channel profile and may be inappropriate for non-documentary niches.
+  - Why: To ship a finance or true-crime video, an engineer would have to hand-edit this shared tool to change the genre style, violating the rule that only per-episode data should differ between runs.
+- **[medium, line 73] performance**: Candidate generation loops over each cue and each index sequentially, awaiting API creation, polling, and download for every candidate before moving to the next, even though all these I/O operations are independent.
+  - Why: A plan with 10 cues and 2 candidates per cue would make 20 sequential API round-trips and downloads, each potentially taking up to 45 minutes, turning what could be a parallel batch into many hours of serial wall-clock time.
+
+## build/tools/lib/census_integrity.mjs -- 2026-08-05T21:37:35.042Z
+
+- **[medium, line 25] Correctness - input validation**: verifyCensusFresh throws an unhandled TypeError on malformed census fields instead of returning error strings.
+  - Why: If census.manifestBindings is not an array (e.g., a string) or any path field (census.plan, census.providerPreflight, etc.) is not a string, the for-of loop or path.resolve throws, crashing the verifier rather than returning a 'missing/changed/unbound' error. This violates the function's contract of returning an errors array and the fail-closed principle in a non-graceful way.
+
+## build/tools/lib/media_review_ledger.mjs -- 2026-08-05T21:37:36.454Z
+
+- **[high, line 88] race condition**: Ledger writes are read-modify-write without any lock, so concurrent processes can lose updates.
+  - Why: Two beats running in parallel both read the same ledger file, each add/update their own entry, then both rename their temp files; the last rename silently discards the other's writes. If the two writes are for the same candidate+requirement key (e.g., a parallel re-review triggered by a cache miss), the retained verdict may be the opposite of what the other reviewer concluded, and a future run will replay that stale/wrong verdict because the ledger treats it as authoritative and skips a real review.
+
+## build/tools/lib/plan_binding.mjs -- 2026-08-05T21:37:49.554Z
+
+- **[medium, line 50] security**: Path traversal via symlink in supersession ledger: snapshotPath is only checked lexically against root, but fs.statSync and fs.readFileSync follow symlinks, so a symlink inside the repo pointing outside bypasses the root containment check.
+  - Why: An attacker with write access to the repo (e.g., via a malicious commit) could add a ledger entry with fromSnapshot pointing to a symlink that resolves to an arbitrary file outside the repo. The code's startsWith check passes because the symlink path is under root; the file content is then read and its content hash compared, potentially bypassing the binding check or leaking file existence/hash information.
+
+## build/tools/lib/stage_journal.mjs -- 2026-08-05T21:37:55.283Z
+
+- **[high, line 78] correctness**: Lock file is never refreshed during the critical section, so a long-running mutate() can have its lock removed by another process after 120s, leading to concurrent write corruption.
+  - Why: If a mutate() call (e.g., a stage that performs heavy work in fn) exceeds 120 seconds, another process waiting on the lock will see the lock as stale (mtime > 120s), delete it, and acquire a new lock while the first process is still active. Both will then write to stage_journal.json, causing lost updates or corrupt JSON.
+- **[high, line 187] correctness**: stageTrustworthy() returns ok:true when a stage has an active, fresh run that is still in progress, incorrectly treating its output as trustworthy.
+  - Why: The loop over active runs only returns false if the run is stale or dead. If a stage was started recently and is still alive (heartbeating), the function proceeds to check history. If the last history event is 'started' or 'running', it returns ok:true. This could cause a downstream consumer to trust a partial artifact produced by an unfinished run, e.g., a producer killed mid-write that flushes a valid but incomplete file.
+
+## build/tools/llm_review_frames.mjs -- 2026-08-05T21:37:55.658Z
+
+- **[high, line 32] bypassable independence check**: The independence check between producerRunId and reviewerRunId is skipped entirely when STAGE_RUN_ID is unset, since reviewerRunId becomes an empty string and the condition `reviewerRunId && sheet.producerRunId && reviewerRunId === sheet.producerRunId` evaluates to false.
+  - Why: A user can run this tool manually without setting STAGE_RUN_ID, producing a PASS file that does not satisfy the independence requirement. This subverts the anti-rubber-stamp control, allowing the same run to be both extraction producer and reviewer undetected. The fail-closed principle demands that a missing required environment variable cause a hard failure, not a silent bypass.
+- **[medium, line 52] hardcoded media mime type**: The tool hardcodes `mimeType: "image/png"` when sending the frame to the LLM, but it never checks the actual file format of `frame.frame`.
+  - Why: If the frame extraction produces JPEG, WebP, or any other format (which is plausible for a generic pipeline), the LLM receives the binary with a wrong MIME type, potentially causing rejection, misprocessing, or hallucinated descriptions. The tool should infer the MIME type from the file extension or use a format-agnostic upload, and fail if the format is unsupported.
+
+## build/tools/llm_draft_text.mjs -- 2026-08-05T21:38:00.362Z
+
+- **[high, line 108] correctness**: Missing LLM call in runDocConsolidation: result is null so result.text throws TypeError, making --type doc-consolidation unusable.
+  - Why: When running `node build/tools/llm_draft_text.mjs --type doc-consolidation ...`, the loop never invokes runLlmTask/callDraft; it directly reads result.text with result initialized to null, causing a crash before any consolidation happens.
+- **[high, line 28] portability**: Hardcoded genre-specific language ('documentary', 'SCRIPT_RESEARCH_CONTRACT.md') in shared tool prompts ties the pipeline to one niche.
+  - Why: The script-section and youtube-metadata prompts contain 'documentary' and reference a specific contract file; to ship a true-crime or finance episode, a developer must hand-edit these prompts, violating the requirement that tools run unchanged across niches.
+
+## build/tools/lib/review.mjs -- 2026-08-05T21:38:01.234Z
+
+- **[high, line 13] correctness**: reuseAllowed returns true whenever the asset already appears in the owners list, regardless of how many times it has been used, so MAX_ASSET_REUSE=3 is never enforced.
+  - Why: With owners=[{name:'a'},{name:'a'},{name:'a'}] and name='a', the function returns true for a 4th use, allowing the same media to appear more than the permitted 3 times.
+- **[high, line 27] correctness**: spacingAllowed skips the gap check for any previous owner with the same asset name, so adjacent or close reuse is never rejected.
+  - Why: With owners=[{name:'a',position:1}], name='a', position=2, the condition o.name===name returns true, so the gap of 1 (< MIN_REUSE_GAP=4) is accepted, violating the spacing rule.
+
+## build/tools/lib/http.mjs -- 2026-08-05T21:38:01.804Z
+
+- **[medium, line 96] timeout scope**: The `timeoutMs` passed to `request()` only bounds the time to receive response headers; the body is streamed without any per-call timeout, relying solely on the global 15-minute `bodyTimeout` set on the undici dispatcher. This contradicts the comment claiming individual calls bound overall wait via `timeoutMs`.
+  - Why: A caller using `download()` with a 60s timeout expects the entire download to abort after 60s, but if the server sends headers quickly and then stalls mid-body, the download can hang for up to 15 minutes, tying up resources and misleading the caller about the actual timeout.
+- **[low, line 99] redirect override**: `request()` unconditionally sets `redirect: "follow"`, overriding any `redirect` option the caller passes. This prevents callers from controlling redirect behavior (e.g., to avoid following redirects to unintended hosts).
+  - Why: A caller that needs to handle redirects manually (for security or to capture the final URL) cannot do so because their `redirect: "manual"` or `"error"` is silently replaced with `"follow"`, potentially causing the request to follow a redirect they wanted to intercept.
+
+## build/tools/lib/provider_clients.mjs -- 2026-08-05T21:38:05.955Z
+
+- **[high, line 42] correctness**: providerCacheFile cache key omits per-request options like youtubeMaxDurationSec, so cached results for one item are incorrectly reused for another item with different duration limits.
+  - Why: For YouTube search, the result depends on item.youtubeMaxDurationSec. If item A (max=180) caches first, item B (max=300) will get the same cached result, permanently missing videos between 181-300s. If item A has 300 and item B 180, cached results include too-long videos that later fail at materialization.
+- **[medium, line 65] portability**: RELEVANCE_STOPWORDS contains niche-specific vocabulary (e.g., 'grocery', 'aisle', 'shopping', 'consumer', 'food') that is not generic to all video niches, forcing hand-editing for different topics.
+  - Why: For a finance or true-crime episode, these words are irrelevant, but if a food-related query contains them, they are stripped from relevance terms, causing false negatives and potentially accepting irrelevant results. The list must be manually pruned per niche, violating the run-unchanged requirement.
+- **[low, line 305] portability**: Default youtubeMaxDurationSec of 180 seconds is a user-specific workflow choice that silently encodes one channel's preference into shared tooling.
+  - Why: The comment says it matches the user's demonstrated manual workflow, not a generic default. For other channels/episodes that need longer source videos, the default would incorrectly exclude them unless every item explicitly overrides youtubeMaxDurationSec, which is easy to miss.
+
+## build/tools/lib/render_fingerprint.mjs -- 2026-08-05T21:38:06.799Z
+
+- **[high, line 21] Correctness**: Percent-encoded fragment references (e.g., `#` as `%23`) are not stripped, causing spurious missing-file errors.
+  - Why: A valid HTML reference like `href="style.css%23theme"` is treated as a file literally named `style.css%23theme`; the split only occurs on literal `?` and `#`, so `%23` remains in the path, and fs.existsSync fails, throwing an error even though `style.css` exists.
+- **[medium, line 11] Correctness**: Fingerprint only includes direct HTML references; assets referenced from included CSS files are not added.
+  - Why: If index.html references `style.css`, then `style.css` references `image.png` via `url(image.png)`, and `image.png` changes without `style.css` changing, the fingerprint remains unchanged, so the render cache is not invalidated, yielding stale output.
+
+## build/tools/lib/invocation_log.mjs -- 2026-08-05T21:38:07.110Z
+
+- **[medium, line 25] NECESSITY/BLOAT**: The full O(n) chain validation is still performed on every mutate call, so the pipeline remains O(n^2) overall despite the comment claiming only tail validation.
+  - Why: With hundreds of tool invocations during an episode run, each invocation re-walks the entire log via validateChain(log) at line 25, defeating the intended optimization in the comment and causing quadratic time growth.
+- **[medium, line 34] CORRECTNESS**: The temp file name is based solely on process.pid, which can be reused after a crash, causing a stale temp file to trigger EEXIST and abort the write.
+  - Why: If a previous process crashes after writing temp but before rename, a later process with the same PID will fail to open the temp file with flag 'wx', breaking the log write.
+- **[low, line 22] CORRECTNESS**: The 30-second staleness threshold for the lock file can break mutual exclusion if a mutate operation takes longer than 30 seconds.
+  - Why: If a processes holds the lock for more than 30 seconds (e.g., due to OS pause or slow filesystem), another process will consider the lock stale, remove it, and acquire it, leading to concurrent writes and possible ledger corruption.
+
+## build/tools/lib/llm_limits.mjs -- 2026-08-05T21:38:09.659Z
+
+- **[medium, line 50] correctness**: chunkWithOverlap silently accepts non-array input and returns [list] instead of failing, leading to downstream processing errors.
+  - Why: If a caller passes a non-array (e.g., a string) to chunkWithOverlap, the early return produces an array containing that value as a single chunk. Subsequent code expecting an array of chunks will receive a single non-array element, causing incorrect iteration or crashes. This violates the repo's fail-closed principle; the function should throw on non-array input.
+
+## build/tools/lib/entity_manifest.mjs -- 2026-08-05T21:38:10.926Z
+
+- **[high, line 36] correctness**: ORDINAL_PREFIX regex strips leading adjectives like 'best', 'top', 'worst', 'safest' without requiring an ordinal number, mangling the derived subject.
+  - Why: Any beat narration beginning with 'The best' (e.g., 'The best bread for toast is Rye') has 'The best' stripped, leaving 'bread for toast is Rye' as the subject, which is not the named entity. This will occur across all niches and corrupt the entity manifest for most episodes.
+- **[medium, line 72] correctness**: selfDomain uses a loose substring match (compact.includes(name) || name.includes(compact)) that can attribute an unrelated host as the brand's own domain.
+  - Why: For subject 'Apple' and citation host 'pineapple.com', name='pineapple' includes compact='apple', so it returns pineapple.com as Apple's domain. Similarly, subject 'Ace' and host 'racecar.com' would falsely match. This produces wrong logo-lane data silently when the override file is absent.
+- **[medium, line 129] silent data loss**: The `exact` field is hard-limited to the first three visualAnchors, dropping any additional anchors that are required on screen.
+  - Why: If a beat has more than three visualAnchors (e.g., a shot list of 5 required elements), the extra ones are silently omitted from the entity manifest. Downstream consumers expecting all anchors for the proof-shot check will miss required on-screen text, causing media-plan gaps without any error.
+- **[low, line 112] edge case**: A non-first beat with empty narration (visual-only beat) will fail with a misleading error, as alignCue cannot match an empty string.
+  - Why: If any beat after the first has no narration (e.g., a purely visual transition), opening is '', alignCue returns null, and the code throws 'opening sentence ... does not appear in the transcript', aborting the entire pipeline even though the beat is valid. The error message does not indicate the actual cause (missing narration).
+
+## build/tools/lib/stage_context.mjs -- 2026-08-05T21:38:16.691Z
+
+- **[medium, line 12] CORRECTNESS**: Age check assumes active.updatedAt/startedAt are date strings; if they are Unix timestamps (numbers), Date.parse returns NaN and the check always fails.
+  - Why: If the writer of build/stage_journal.json stores timestamps as epoch milliseconds (a common format), Date.parse(number) converts to '1700000000000' which yields NaN, so age becomes NaN, the condition `age >= 0 && age <= 120000` is false, and requireStageContext exits even though the capability is valid.
+
+## build/tools/lib/gate_integrity.mjs -- 2026-08-05T21:38:19.921Z
+
+- **[high, line 109] portability**: Grocery-specific file names are hardcoded in GATE_FILES_HARDCODED and GATE_FILES_AUTO, tying the pipeline to the grocery niche.
+  - Why: The pipeline is required to run unchanged for any niche (true-crime, finance, etc.), but the integrity manifest hardcodes grocery-specific files like 'author_grocery_media_plan.mjs', 'test_grocery_sourcing.mjs', 'prepare_grocery_episode.mjs', 'grocery_evidence_sources.json', and 'research_grocery_evidence.mjs'. Shipping a non-grocery episode would require hand-editing these lists, violating the portability requirement.
+- **[high, line 206] correctness**: Reviewer tools (llm_review_media.mjs, llm_review_frames.mjs, llm_review_audio.mjs) are placed in the AUTO tier instead of HARDCODED, allowing them to be self-repinned without user approval.
+  - Why: The design states that judges/validators must be HARDCODED and only producers may self-repin. By placing review tools in AUTO, an agent can modify these tools (which judge producer output) and auto-approve the change, silently weakening the checks. This violates the fail-closed integrity model.
+
+## build/tools/media_library.mjs -- 2026-08-05T21:38:25.553Z
+
+- **[high, line 28] portability**: The STOPWORDS set contains niche-specific vocabulary (food/cooking: 'kitchen', 'pantry', 'food', 'fresh', etc.) that is not generic across episodes.
+  - Why: For a true-crime or finance episode, subject terms like 'pantry' or 'fresh' would be stripped by tagsFor(), causing findMatches() to miss relevant library entries. This hardcodes a particular niche into shared tool code and would require manual editing to support other content.
+- **[medium, line 96] correctness**: In registerEntry(), when an existing file is found, timesReused is set to (existing.timesReused || 1) instead of incrementing.
+  - Why: Re-registering the same file (e.g., for a different beat) should increment the reuse count, but if timesReused is already 2, it stays 2 instead of becoming 3. This corrupts reuse statistics used for tracking and reporting.
+
+## build/tools/lib/sourcing_policy.mjs -- 2026-08-05T21:38:30.830Z
+
+- **[high, line 18] portability/correctness**: QUERY_STOPWORDS contains domain-specific words like 'food' and 'kitchen' that strip core subject terms from queries.
+  - Why: A query 'food review' is reduced to a single term ('review') and fails the `queryTerms.length < 2` check in validateSearchPasses, rejecting a legitimate query for the intended grocery pipeline; a true-crime query 'kitchen evidence' fails similarly. The stopword list hardcodes a niche vocabulary and violates portability.
+- **[medium, line 30] portability**: QUERY_FILLER includes niche words like 'consumer', 'genuine', 'truthful' that are removed from query construction in shortQuery.
+  - Why: A narrative phrase like 'genuine official report' would have 'genuine' and 'official' removed, degrading search results for a true-crime or other non-grocery episode; the list is not derived from per-episode data.
+
+## build/tools/lib/transcript_cue.mjs -- 2026-08-05T21:38:36.009Z
+
+- **[high, line 44] CORRECTNESS**: Segment word extraction uses `w.word` but AssemblyAI word objects use the `text` field, causing every word to be skipped and the transcript to be reported as having zero words.
+  - Why: For any AssemblyAI-shaped transcript (the format this library is designed for), `seg.words` contains objects like `{ text, start, end }`. Accessing `w.word` yields `undefined`, so the `if (text)` guard filters out all words, `words` becomes empty, and `loadWords` throws 'transcript ... produced zero words', breaking every caller (author_grocery_media_plan.mjs, snap_timestamps.mjs, etc.) on the very first cue resolution.
+- **[medium, line 81] CORRECTNESS**: Number-word equivalence is incomplete: only single words `one`..`twenty` and `thirty` are mapped, and multi-word numbers like 'twenty five' are tokenized into two tokens so they never match a digit string like '25'.
+  - Why: Cues and transcripts are tokenized on whitespace. A cue 'Item 25' becomes `['25']`, while a transcript saying 'Item twenty five' becomes `['twenty','five']` which normalizes to `['20','5']`. Since `eq` only compares token-to-token, `'25'` never matches `'20'` or `'5'`, and the cue fails to resolve. Given the incident mentions up to a 194-beat storyboard, such ranked-list cues are common and this will cause hard failures.
+
+## build/tools/preflight_documentary.mjs -- 2026-08-05T21:38:36.503Z
+
+- **[high, line 15] PORTABILITY**: Hardcoded niche word 'Documentary' in error and fail messages (lines 15 and 24).
+  - Why: A true-crime or finance episode would see 'Documentary provider preflight failed' and 'documentary configuration failure(s)' - the tool must be generic across niches.
+- **[high, line 22] CORRECTNESS**: production_mode.json is only checked for existence, not required fields mode and episode.
+  - Why: A file like {"mode":"preview"} passes preflight, allowing production without an episode identifier, violating fail-closed.
+- **[medium, line 11] CORRECTNESS**: validateArchitecture(ROOT) runs before the diagnostic branch, so --diagnostic can still throw and never print its message.
+  - Why: If validateArchitecture fails, the diagnostic mode exits before the intentional 'diagnostic only' message, defeating its purpose of a non-authoritative check.
+
+## build/tools/llm_triage_candidates.mjs -- 2026-08-05T21:38:42.466Z
+
+_DeepSeek response was not valid JSON for build/tools/llm_triage_candidates.mjs_
+
+
+## build/tools/llm_review_audio.mjs -- 2026-08-05T21:38:46.909Z
+
+- **[high, line 66] CORRECTNESS**: Hardcoded MIME type 'audio/mpeg' for all audio files regardless of actual format.
+  - Why: The tool reads any audio file from the manifest/plan and sends it with mimeType 'audio/mpeg'. If the episode uses WAV, OGG, or another format, the LLM API will fail to process it or misinterpret the audio, causing a runtime error or incorrect review. This is a concrete failure for any non-MP3 audio file.
+- **[medium, line 137] PORTABILITY**: Filter hardcodes the music generation mode to 'suno-generated', silently skipping cues with other modes.
+  - Why: The music review pipeline only processes plan cues where row.mode === 'suno-generated'. If the channel switches to a different music generation service (e.g., 'udio-generated'), those cues are silently excluded from review, and the tool produces an incomplete review without any warning or error, compromising the pipeline's generality.
+
+## build/tools/llm_draft_storyboard.mjs -- 2026-08-05T21:38:48.256Z
+
+- **[high, line 102] correctness**: The synthesis prompt interpolates census.durationSec without validating it exists, so a missing field becomes 'undefined' in the LLM prompt.
+  - Why: If the media census is malformed or lacks durationSec, the tool still runs and sends 'duration undefined s' to the LLM, which may then produce a review based on a nonsensical duration, silently corrupting the review draft.
+- **[medium, line 67] portability**: The prompt hardcodes the format label 'documentary' (also 'documentary Lower-third/rank-card style' on line 87), assuming every episode is a documentary.
+  - Why: For a true-crime or finance channel, 'documentary' is inaccurate and the style description is domain-specific, so this shared tool would need hand-editing to ship a different niche.
+- **[low, line 120] necessity/bloat**: The loop awaits each chunk's LLM call sequentially though the chunk calls are independent.
+  - Why: This serializes independent I/O, slowing the tool; the chunk calls could run concurrently with Promise.all to reduce wall-clock time.
+
+## build/tools/prepare_grocery_episode.mjs -- 2026-08-05T21:38:50.707Z
+
+- **[high, line 75] correctness**: Audio destination is hardcoded to 'assets/TH_Converted.mp3', causing cross-episode overwrites.
+  - Why: If EP001 is prepared, then EP002 is prepared with --replace, the audio file is overwritten with EP002's audio, invalidating EP001's intake record checksum. Even without --replace, a second episode fails because the destination exists, forcing --replace and risking data loss.
+- **[high, line 96] portability**: Channel name is hardcoded to 'Grocery Verdict' in the intake record and success message (line 121).
+  - Why: To ship an episode for a different channel, this string must be edited manually, violating the requirement that only per-episode data differ. The tool should derive the channel from channel_profile.json or accept it as a parameter.
+- **[medium, line 15] portability**: Gate integrity call and tool name hardcode 'prepare_grocery_episode.mjs', tying the tool to a specific niche.
+  - Why: If the pipeline is reused for another niche (e.g., true-crime), this tool would need to be renamed and the gate call updated, and a new tool would have to be created for each niche. The file name and gate check should be generic or derived from configuration.
+
+## build/tools/prepare_concat.mjs -- 2026-08-05T21:38:51.934Z
+
+- **[high, line 28] correctness**: The tool hardcodes the provenance and fingerprint paths to a per-chapter subdirectory, but also allows render files to be top-level '<id>_rendered.mp4'. For chapters using the top-level layout, the subdirectory may not exist, causing 'render provenance missing' or a fingerprint failure.
+  - Why: When a chapter's render is discovered via the second candidate (top-level file), the code still looks for 'chaptersRoot/<id>/render_provenance.json' and calls chapterFingerprint on that subdirectory. If the episode's render tool outputs only the top-level file, the directory doesn't exist, so the tool throws and the build fails immediately.
+
+## build/tools/refresh_provider_docs.mjs -- 2026-08-05T21:38:56.425Z
+
+- **[medium, line 30] dead code / incorrect main-module detection**: The main-module check has a broken first condition: `file://${process.argv[1]}` is not a valid file URL and never equals `import.meta.url`, so it is always false. The `endsWith` check is the only working guard, meaning if the script is renamed, the tool will not run even when invoked directly.
+  - Why: If an operator renames `refresh_provider_docs.mjs` (e.g., to `refresh_docs.mjs`) for any reason, the `endsWith` check fails and the first condition is false, so the tool exits without refreshing docs, silently leaving reviewedAt stale.
+
+## build/tools/llm_review_media.mjs -- 2026-08-05T21:38:56.455Z
+
+- **[high, line 240] portability**: Prompt text hardcodes niche content: 'general adult grocery-shopping audience' and 'consumer-investigation documentary' make the tool specific to that niche.
+  - Why: For a true-crime or finance episode, these strings are incorrect and would instruct the LLM with misleading scoring criteria, requiring manual code edits to ship a different video.
+- **[high, line 310] correctness**: No validation that parsed JSON contains a valid scorecard object before use.
+  - Why: If the model returns valid JSON but omits the scorecard or gives non-numeric fields, scoreCandidate(parsed.scorecard) throws an uncaught exception, aborting the entire --all run and losing all previously processed items.
+- **[medium, line 370] performance**: Serial loop over candidate reviews within an item; each await blocks on the LLM call.
+  - Why: When an item has multiple shortlisted candidates, each review is an independent LLM call, but they are awaited sequentially, adding latency. The tool already imports runWithConcurrency and could parallelize these calls without extra dependencies.
+
+## build/tools/media_library_census.mjs -- 2026-08-05T21:38:56.564Z
+
+- **[high, line 68] path traversal**: The walk function follows symlinked directories without verifying that the target remains inside the project root, allowing external directories to be inventoried.
+  - Why: If any configured library root contains a symlink to a directory outside ROOT (e.g., /etc), the tool will traverse it and include its files in the inventory, leaking file names, sizes, and hashes.
+- **[high, line 33] portability**: The compatible() function hardcodes a mapping of media types (map, document, sfx, ambience, foley) to concrete media kinds, which is specific to this pipeline's niche.
+  - Why: A plan item with mediaType 'b-roll' or 'interview' would never match any actual kind (video/image/audio/document), so candidateIds will be empty, breaking inventory for other channels and causing downstream failures.
+- **[low, line 39] correctness**: The inside() function flags a root symlink pointing to the project root itself as an escape, throwing even though that is not outside the project.
+  - Why: A legitimate library root that is a symlink to ROOT would be rejected with the misleading error 'library root escapes project via symlink', causing the tool to fail unnecessarily.
+
+## build/tools/preflight.mjs -- 2026-08-05T21:39:01.983Z
+
+- **[high, line 168] PORTABILITY**: Hardcoded channel identifier 'TQP' in suite parity check name and comment ties the tool to a specific project.
+  - Why: The check name 'suite parity with canonical (TQP)' and the comment 'parent TQP checkout' contain a literal channel label. Any other channel using this shared tool must hand-edit these strings, violating the portability requirement.
+- **[medium, line 19] PORTABILITY**: Windows npx fallback uses a hardcoded path to npx-cli.js that may not exist on all Windows Node.js installations.
+  - Why: The path 'node_modules/npm/bin/npx-cli.js' is constructed relative to process.execPath. On nvm-windows or portable Node.js installs, npm may be located elsewhere, causing spawnSync to fail and the doctor check to falsely fail even though npx is available.
+- **[medium, line 115] CORRECTNESS**: Provider API key check requires length >= 10, rejecting valid shorter keys.
+  - Why: A provider may legitimately issue a key shorter than 10 characters (e.g., a 6-character test key). The check `v.trim().length >= 10` would fail that key, causing preflight to report a missing credential even though the key is valid. It should check for non-empty only.
+- **[high, line 157] CORRECTNESS**: Font availability regex only matches single-quoted URLs with a leading 'assets/fonts/' or 'fonts/' prefix.
+  - Why: The regex `/src:url\('((?:assets\/)?fonts\/[^']+)'\)/g` does not match double-quoted URLs, paths without a leading 'assets/', or relative paths like '../fonts/'. If gen.mjs uses a different format, missing font files will not be detected, silently bypassing the no-fallback hard gate.
+
+## build/tools/prepare_gpt_image_prompt.mjs -- 2026-08-05T21:39:02.225Z
+
+- **[high, line 30] portability**: Hardcoded photorealistic documentary style in realism/negatives arrays ignores channel profile's visual style.
+  - Why: For a finance channel whose profile specifies a clean 3D illustration style, the prompt will still demand 'photoreal documentary reconstruction' and forbid 'illustration', producing an image at odds with the channel's brand. Editing the tool per channel is required.
+- **[high, line 50] portability**: Hardcoded aspect ratio and resolution (16:9 1920x1080) in the prompt, ignoring profile.target.
+  - Why: If the channel profile sets target to e.g. '9:16 1080x1920' for Shorts, the prompt still forces 16:9 1920x1080, so the generated image won't match the required format. The value should be derived from the profile, not hardcoded.
+- **[medium, line 18] correctness**: Placeholder regex over the entire brief JSON rejects legitimate scene descriptions containing 'TBD', 'TODO', or 'PLACEHOLDER' as ordinary words.
+  - Why: A scene description like 'The character reads a TODO list on the desk' triggers the check even though the brief is fully resolved, throwing an error and blocking a valid episode. This is an unhandled edge case in natural language text.
+
+## build/tools/refresh_capabilities.mjs -- 2026-08-05T21:39:07.152Z
+
+- **[low, line 31] portability**: Hardcoded PRICING map ties tool to specific model names (deepseek-v4-flash, gemini-3.6-flash, etc.). A routing config using an unlisted model produces pricing:null in the output doc, which could break downstream cost consumers.
+  - Why: If llm_routing.json is edited to use a model not in PRICING (e.g., 'deepseek-v5'), the written provider_capabilities.json will have pricing:null. Any tool that expects a numeric price (e.g., a cost estimator) may treat null as 0 or throw, and this file must be hand-edited to add the new model's pricing.
+- **[low, line 55] bloat**: Serial loop probes each model sequentially, though probes are independent I/O operations.
+  - Why: With N models, the tool takes sum of all probe latencies. Using Promise.allSettled would run probes concurrently, cutting total runtime roughly to the slowest probe, with no behavioral change to the fail-closed logic.
+
+## build/tools/production_mode.mjs -- 2026-08-05T21:39:13.288Z
+
+- **[low, line 58] NECESSITY / BLOAT**: Unreachable warning condition in the --reapprove-gates path.
+  - Why: The guard at line 47 exits unless agent is exactly 'user', so the subsequent `if (agent !== "user")` at line 58 is always false and the warning can never execute.
+
+## build/tools/register_generated_image.mjs -- 2026-08-05T21:39:14.329Z
+
+- **[medium, line 27] correctness**: Incomplete packet validation: only episode, beatId, and prompt are checked, but the manifest entry also reads quality, historicalConstraints, sourceNotes, and priorMissEvidence without validation.
+  - Why: A packet missing one of these fields (e.g., quality) will copy the image, then write a manifest entry with undefined values. Downstream tools like media:generated-register may choke on undefined quality or similar, and the file is already orphaned.
+- **[medium, line 35] portability**: Disclosure text and duration are hardcoded as 'Recreated with AI' and 'entire beat' instead of being read from the channel profile's disclosure configuration.
+  - Why: A different channel or niche wanting a different disclosure label (e.g., 'AI-assisted reconstruction') or a different exposure time (e.g., 'first 3 seconds') would require editing this shared build tool, violating the rule that only per-episode data differs between runs.
+
+## build/tools/media_census.mjs -- 2026-08-05T21:39:15.389Z
+
+- **[high, line 20] correctness/security**: Preflight expiry check uses Date.parse(preflight.expiresAt) without verifying the value is a valid date; an invalid or missing expiresAt yields NaN, making the comparison false and the check pass.
+  - Why: If build/media_preflight_pass.json has an unparseable expiresAt (e.g. a typo or empty string), the preflight is accepted as uncompromised even though it cannot be verified, violating the fail-closed rule and allowing an expired/stale preflight to gate downstream work.
+- **[medium] portability**: Hardcoded 6.05-second limit for credited commentary excerpts is not derived from any config or channel profile.
+  - Why: A different YouTube channel or episode with a different fair-use or licensing policy would need to hand-edit build/tools/media_census.mjs to change this limit, rather than updating per-episode data under build/config/.
+- **[medium] necessity/bloat**: Serial awaits of sharp(file).metadata() inside the per-item loop process generated images one at a time even though the reads are independent.
+  - Why: For a large plan with many generated images, this unnecessarily stalls the census on sequential I/O; the calls could be issued concurrently (e.g. via Promise.all) to reduce wall-clock time without changing correctness.
+- **[low] correctness**: The attestation check computes sha(path.join(REVIEW,'selections.json')) without first verifying the file exists; if selections.json is missing, the tool crashes with an opaque fs error instead of a clear census failure.
+  - Why: An incomplete review stage (attestation present but selections.json deleted) causes an unhandled ERR_ENOENT at sha() rather than the intended 'independent media review attestation is missing...' diagnostic.
+
+## build/tools/research_grocery_evidence.mjs -- 2026-08-05T21:39:15.849Z
+
+- **[high, line 27] Portability**: Default user agent string hardcodes 'GroceryVerdict/1.0 research-agent', tying the shared tool to a specific channel/brand.
+  - Why: If another channel runs this tool without setting DOCUMENTARY_USER_AGENT, the code will use a hardcoded brand name, requiring a hand-edit to ship a different video.
+
+## build/tools/resolve_review_gaps.mjs -- 2026-08-05T21:39:19.283Z
+
+- **[high, line 66] CORRECTNESS**: The check `record.outcome !== "selected"` prevents processing of items that actually need resourcing; review-quality gaps likely have outcome 'needsResourcing', so the script will never auto-resolve them.
+  - Why: For a gap where no candidate cleared the review floor, the record outcome is likely 'needsResourcing', not 'selected'; the condition skips those, leaving the gap unresolved and the script reporting 'nothing to do' or leaving them in stillUnresolved.
+- **[high, line 89] CORRECTNESS**: The script claims all configured providers were attempted without verifying that the already-fetched candidates actually cover all enabled providers, producing a false attestation.
+  - Why: An item may have been searched with only one provider before a gap was recorded; the script converts it to documented-miss and sets allConfiguredProvidersAttempted:true, which verify_media_review.mjs may accept even though the search was incomplete.
+- **[low, line 31] NECESSITY / BLOAT**: The `--episode` argument is declared but never used.
+  - Why: Dead parameter; no functionality depends on it.
+
+## build/tools/register_generated_media.mjs -- 2026-08-05T21:39:23.867Z
+
+- **[high, line 31] fail-closed**: Dimension floor check silently skipped when policy missing width/height fields
+  - Why: If generated_image_profile.json lacks minimumLandscapeWidth/minimumPortraitWidth/minimumLandscapeHeight/minimumPortraitHeight, widthFloor and heightFloor become undefined, so the comparisons with metadata.width/height evaluate false and no error is raised, allowing images of any size to be registered.
+- **[medium, line 31] data-loss**: entry.name overwritten with item.manifestName which may be undefined
+  - Why: If a plan item provides only a file and no manifestName, the file-based match succeeds and then entry.name = item.manifestName sets it to undefined, corrupting the manifest entry and potentially breaking downstream tools expecting a string.
+- **[low, line 31] fail-closed**: Prompt length check uses lenient default when policy.minimumPromptCharacters missing
+  - Why: The expression Number(policy.minimumPromptCharacters||80) defaults to 80, so a policy omitting the field still allows prompts of 80 chars; also 0 is treated as missing, using 80 instead of 0.
+
+## build/tools/opencode_sweep.mjs -- 2026-08-05T21:39:26.672Z
+
+- **[low, line 88] correctness: line number handling**: parseFindings misclassifies null/missing line numbers as 0 because Number(null) is 0 and Number.isFinite(Number(null)) is true.
+  - Why: When the AI returns a finding without a line number (common for whole-file issues), the code sets line: null to line: 0, which could mislead humans and tools that interpret line 0 as a specific location, causing false attribution.
+- **[medium, line 140] correctness: prompt injection through code block delimiters**: reviewFile wraps the file content in a markdown code block using triple backticks, so if the file itself contains a triple backtick sequence (e.g., inside a template literal), it prematurely closes the code block and corrupts the prompt sent to the AI.
+  - Why: A subject file containing ``` (three backticks) anywhere in its text will break the fenced code block in the prompt. The AI may then misinterpret the remainder, produce malformed JSON, or fail to review the code correctly, causing false or missing findings.
+
+## build/tools/register_credited_excerpt.mjs -- 2026-08-05T21:39:30.965Z
+
+- **[high, line 56] race condition**: Manifest update is a non-atomic read-modify-write, so concurrent runs can lose entries.
+  - Why: Two simultaneous invocations read the same existing manifest, each add their own entry, then each writes a temp and renames; the last rename overwrites the other, dropping one excerpt from the manifest.
+- **[medium, line 42] portability**: Output resolution and frame rate are hardcoded (1920x1080, fps=30), and verification is hardcoded to the same in line 52.
+  - Why: For a different channel or use case that requires a different output format, the script must be hand-edited instead of reading the value from per-channel data (e.g., channel_profile).
+- **[low, line 30] portability**: Episode ID is enforced to match exactly /^EP\d{3}$/, which is a hardcoded format not derived from data.
+  - Why: If any episode uses a different ID scheme (e.g., EP0001 or a season-prefixed ID), the script rejects it, forcing a code change for that episode.
+- **[low, line 58] race condition**: The manifest temp file name is based only on process.pid; a stale file from a previous run with the same pid will cause a spurious failure.
+  - Why: If a previous crash left `manifest.<pid>.tmp` and the same pid is reused, `fs.writeFileSync` with flag 'wx' throws, breaking the registration with no cleanup.
+
+## build/tools/refresh_episode_cursor.mjs -- 2026-08-05T21:39:39.338Z
+
+- **[high, line 210] portability**: Hardcoded 'npm.cmd' in exactCommand and nextAction makes the cursor command Windows-only.
+  - Why: On Unix-like systems (macOS/Linux), running this tool yields an exactCommand and nextAction instructing agents to execute 'npm.cmd run history:strips', which fails because the executable is 'npm'. This breaks the pipeline on non-Windows environments.
+- **[medium, line 161] portability**: Hardcoded default of 15% edit-handle reserve and comparison target of 4 per allocation encode one channel's choice.
+  - Why: These constants are baked into shared tool code. A different channel or episode may require a different reserve percentage or comparison count, but changing them would require editing this .mjs file, violating the principle that only per-episode data should differ.
+
+## build/tools/slice_episode.mjs -- 2026-08-05T21:39:45.746Z
+
+- **[high, line 10] portability**: CHAPTERS is statically imported from ../data.mjs without verifying it belongs to the EPISODE_ID being processed, so running for a different episode can use the wrong chapter definitions.
+  - Why: If build/data.mjs contains chapters for EP001 and the tool is invoked with EP002 (or EPISODE_ID from env), it will slice EP002 using EP001's chapter timings, producing wrong output. The script only extracts EPISODE_ID from the header of that file, but does not validate the exported CHAPTERS match.
+- **[medium, line 91] correctness**: The output size threshold of 100,000 bytes is applied unconditionally, rejecting valid short slices especially in vo-only mode.
+  - Why: A vo-only slice of a 2-second chapter at 128kbps is ~32KB, which is below 100,000 bytes, so the script will falsely report an empty output and abort, blocking an otherwise valid run.
+
+## build/tools/slice_source.mjs -- 2026-08-05T21:39:54.219Z
+
+- **[high, line 64] correctness**: The `-to` option is placed before `-i` in the ffmpeg command, which is non-standard and can cause ffmpeg to ignore the stop time, producing a clip from `-ss` to the end of the source.
+  - Why: On ffmpeg versions that interpret `-to` as an input option or ignore it when before `-i`, the output duration does not match the requested interval, so `verify()` fails and the re-encode attempt also fails, causing the tool to exit non-zero without producing the intended clip.
+- **[low, line 96] correctness**: The manifest file is read with JSON.parse without error handling; if the file is corrupt or empty (e.g., from a previous interrupted write), the script throws an uncaught exception instead of a clean diagnostic.
+  - Why: If `build/slice_manifest.json` exists but is malformed JSON, `JSON.parse` throws and the process crashes with a stack trace, breaking the pipeline rather than failing closed with a clear message.
+
+## build/tools/test_execution_blueprint.mjs -- 2026-08-05T21:39:54.661Z
+
+- **[high, line 120] portability**: The episode-neutrality sweep only matches the literal 'EP001'; any hardcoded EP002/EP003/etc. passes the test.
+  - Why: When a future episode hardcodes its own id (e.g. 'EP002') in build/tools logic, this test will not flag it, defeating the gate's purpose.
+- **[medium, line 18] correctness**: stage.requires is only checked to be an array, not that each entry refers to a valid stage id.
+  - Why: A stage with requires: ["S99"] where S99 doesn't exist would pass the test, allowing a broken execution map through.
+
+## build/tools/sync_suite.mjs -- 2026-08-05T21:39:56.472Z
+
+- **[high, line 16] PORTABILITY**: CANONICAL is a hardcoded absolute Windows path (C:\Users\munya\Desktop\TQP hyper).
+  - Why: On any machine other than this specific user's Windows desktop, path.join(CANONICAL, ...) resolves to a non-existent directory, so the sync and any preflight check that reads this constant will fail or misbehave.
+- **[medium, line 86] NECESSITY / BLOAT**: The entire sync loop is unreachable because SIBLINGS is empty; the early exit on line 83 makes lines 86 onward dead code.
+  - Why: Since SIBLINGS is hardcoded to [], the for loop over SIBLINGS never executes, so the file-copy and package.json update logic is never run. This dead code adds maintenance burden and confusion without providing any behavior.
+
+## build/tools/stage_status.mjs -- 2026-08-05T21:39:58.258Z
+
+- **[medium, line 20] correctness**: The `drifted` logic treats a missing pin (pinnedHash null) as drift when AGENTS.md exists, falsely reporting that gated commands will refuse. It should treat null pin as 'not pinned' rather than 'drifted'.
+  - Why: If build/gate_manifest.json exists but has no 'AGENTS.md' entry, liveHash is a hash, pinnedHash is null, so drifted=true. The tool prints 'DRIFTED -- gated commands will refuse', but gate_integrity would not refuse because AGENTS.md is not in the manifest. This misleads the user into unnecessary reapproval.
+
+## build/tools/stage_runner.mjs -- 2026-08-05T21:39:58.408Z
+
+- **[medium, line 90] portability**: Hardcoded stage name 'accepted-final-reset' in the close handler conditionally suppresses journal completion for any successful child exit if the journal's last completed stage is that name.
+  - Why: If a different episode's pipeline does not define a stage with this exact name, the condition is never true, so the special case never triggers. Conversely, if a stage with this name exists but is not actually the final reset, a successful exit would bypass tracker.complete(), leaving the journal entry unmarked and confusing the next run.
+- **[medium, line 16] correctness**: The tokenize() function mishandles escaped double quotes in package.json script strings, toggling quoted state on every bare double quote and throwing 'unterminated quote' for valid commands like `echo "hello"` when the script JSON contains backslash-escaped quotes.
+  - Why: Any npm script containing a double quote inside a quoted argument (e.g. `node build/tools/stage_runner.mjs -- echo "a\"b"`) will cause approvedInvocation() to fail with an unterminated quote error, aborting the stage before it runs, even though the script is syntactically valid.
+
+## build/tools/test_provider_contracts.mjs -- 2026-08-05T21:40:00.857Z
+
+- **[medium, line 24] portability**: Hardcoded exception for pixabay provider in host check ties the shared tool to a specific provider.
+  - Why: If the pipeline is used for a different project or the provider registry changes, this condition would need to be edited manually to remove or modify the pixabay exception, violating the rule that shared tool code must not contain per-provider hardcoding.
+- **[medium, line 29] correctness**: JSON.stringify comparison of normalizedEnvelope is order-sensitive and type-sensitive, potentially causing false failures.
+  - Why: If contracts.normalizedEnvelope is an object with the same keys (e.g., {candidates:..., totalAvailable:..., next:..., responseShape:...}) instead of an array, the string comparison will always differ from the expected array literal, causing the test to fail even though the contract is semantically correct. Also, if the order of array elements changes, it fails even if all required elements are present.
+- **[low, line 22] correctness**: Host consistency check is skipped for endpoints that are not https.
+  - Why: If any provider's contract.endpoint uses http:// (which might occur for internal/testing endpoints), the hostname and registry host mismatch will not be detected, allowing a configuration error to pass unnoticed. The check should apply regardless of the protocol.
+- **[low, line 16] correctness**: No check that contracts exist only for providers in the registry; orphan contracts are silently ignored.
+  - Why: A stale or erroneous provider_contracts.json could define a contract for a provider that has been removed from provider_registry.json. Since the loop iterates only over registry.providers, this orphan contract would never be validated or flagged, leaving inconsistent configuration undetected.
+
+## build/tools/study_competitor.mjs -- 2026-08-05T21:40:07.196Z
+
+- **[high, line 77] correctness**: Section boundaries for body and final_60s are miscomputed for videos shorter than 180s, producing empty sections and incorrect shot metrics.
+  - Why: For a 120s video, body is defined as [120, max(120,60)] = [120,120] (empty) and final_60s as [max(120,60)=120, 120] (also empty). For a 150s video, final_60s becomes [120,150], only covering 30s instead of the last 60s. This causes cut-rate and shot-length stats to be null/absent for short videos, corrupting per-section DNA aggregates.
+- **[high, line 137] portability / data loss**: The output file briefs/edit_dna_v2.json is overwritten on every run regardless of slug, so studying a second channel destroys the previous channel's DNA.
+  - Why: Running the tool on Channel A writes briefs/edit_dna_v2.json; running it on Channel B writes to the same path. The Channel A DNA is permanently lost, so the pipeline cannot maintain per-channel edit DNA profiles without manual renaming.
+- **[medium, line 45] portability**: Subtitle download languages are hardcoded to 'en.*,de.*', tying the tool to English/German channels.
+  - Why: A channel in French or Japanese will never have its subtitles fetched even if they exist, and the user must edit the code to change the language list. This violates the requirement that only per-episode data should differ.
+- **[low, line 48] security**: meta.id is interpolated into the filesystem path without sanitization, allowing path traversal if a YouTube video ID contained ../ or similar.
+  - Why: Though YouTube IDs are currently alphanumeric, a crafted or history-changing ID could cause writes outside the intended briefs directory, potentially overwriting arbitrary files (e.g., if meta.id = '../../../etc/foo').
+
+## build/tools/snapshot_regression.mjs -- 2026-08-05T21:40:10.990Z
+
+- **[high, line 27] baseline collision**: Baseline directory is episode-independent, so running for a different episode overwrites the same baseline files (e.g., 'chapter1.png') and can incorrectly compare against another episode's snapshots.
+  - Why: For EP001, a baseline for chapter 'intro_body' is saved to build/analytics/snapshot_baseline/intro_body.png. For EP002, the same path is used, so the new episode's render is compared against EP001's baseline, causing false drift or false clean results. Baseline must include the episode id (e.g., in a subdirectory) to keep episodes isolated.
+- **[high, line 39] command injection**: On Windows, chapter names are passed to a shell via a manually built command string that only quotes whitespace, not shell metacharacters, allowing arbitrary command execution.
+  - Why: If a chapter directory name contains characters like '&', ';', '|', '$', or backticks, they are interpreted by the shell because `shell:true` is used and only whitespace is quoted. A malicious or accidental name such as 'foo&calc.exe' would execute additional commands. This is a privilege escalation risk when the tool runs on untrusted directory listings.
+- **[medium, line 115] fail-closed incomplete**: The tool only fails when zero beats are captured; if some beats error and others are clean, it exits successfully, masking incomplete validation.
+  - Why: If one chapter fails to produce a snapshot (e.g., missing index.html or capture error), the loop pushes an error status and continues. The final check only fails if `checkedCount === 0`. With one error and two clean targets, the tool prints 'SNAPSHOT REGRESSION: 2 beat(s) checked, no unexpected drift.' and exits 0, whereas a fail-closed policy should fail whenever any target cannot be evaluated, because the regression claim is unverified for that beat.
+
+## build/tools/verify_handoff_authorization.mjs -- 2026-08-05T21:40:13.876Z
+
+- **[medium, line 7] correctness**: The script uppercases the command-line episode but compares it strictly to grant.episode without normalizing that value, so a lowercase grant will cause a false block.
+  - Why: If requireHandoffOrDeclare returns an episode string in lowercase (e.g., 'ep001') and the argument is 'EP001', the strict inequality fails even though they are the same episode, blocking a valid handoff that should pass.
+
+## build/tools/storyboard.mjs -- 2026-08-05T21:40:14.482Z
+
+- **[medium] correctness**: literalness_limit is only checked for substance, not for valid values.
+  - Why: The beat schema defines literalness_limit as one of exact_only|adjacent_allowed|metaphor_allowed, but the validator only requires a substantive string. An author can write "some words" and pass, yet downstream code expects a specific enum, causing logic errors or silent misinterpretation.
+- **[medium] correctness**: nicheConfirmation.method is not validated against allowed set unless confidence is low.
+  - Why: The schema requires method to be clear_from_script|explicit_user_input|competitor_edit_dna, but the code only enforces this when confidence is low. With high/medium confidence, an arbitrary method string (e.g. "guessed") passes, weakening the pass-0 gate that the method is meant to enforce.
+- **[low] necessity**: Duplicate constant FRESH_FETCH_SOURCES re-declares the same set as FETCHED_TIER_SOURCES.
+  - Why: FRESH_FETCH_SOURCES is defined later in the file with exactly the same members as FETCHED_TIER_SOURCES. Reusing the existing constant would avoid the duplication and prevent divergence if the tier list changes in the future.
+
+## build/tools/sync_library_miss_binding.mjs -- 2026-08-05T21:40:20.281Z
+
+- **[medium, line 57] CORRECTNESS**: inventory.batchHash and inventory.producerRunId are written to the doc without validating their presence in the inventory.
+  - Why: If the inventory file lacks these fields (e.g., a schema change or an older version), the values become undefined and JSON.stringify omits them, leaving the synced doc without fields that downstream consumers may require, causing a runtime failure later (e.g., in media_census).
+- **[low, line 55] NECESSITY / BLOAT**: The special case `(doc.candidateCount === 0 && freshCandidateIds.length === 0)` is redundant and unreachable as a separate condition.
+  - Why: When both are zero, the first condition already holds ([] === []), so this extra OR condition never adds a true branch. It can be removed without changing behavior, trimming unnecessary code.
+
+## build/tools/test_grocery_sourcing.mjs -- 2026-08-05T21:40:20.957Z
+
+- **[medium, line 7] portability**: The test hard-codes grocery-specific content (baking soda, bread, croissant) in shared tool code, tying the pipeline to one niche.
+  - Why: build/tools/test_grocery_sourcing.mjs is shared tooling, but its fixture and assertions are specific to a bread/grocery episode. To ship a true-crime or finance episode, either this test must be hand-edited or it misleadingly couples the tool to grocery content, violating the rule that only per-episode data should differ.
+
+## build/tools/reset_episode.mjs -- 2026-08-05T21:40:22.107Z
+
+- **[high, line 56] portability**: Hardcoded 'nanobanana_prompts_' file name pattern ties this shared reset tool to a specific channel/brand.
+  - Why: Running this tool for a different channel (e.g., a true-crime or finance episode) would never match that file name pattern, so if the pipeline uses a differently-named prompts file it won't be removed, leaving episode-specific state behind — and the literal name must be hand-edited to ship another show.
+- **[medium, line 12] necessity**: KEEP_INPUTS and PURGE_FINAL are hardcoded to false, making all branches depending on them unreachable dead code.
+  - Why: The script purports to support redo and purge-final modes but the constants are constant, so the conditional checks (e.g., `if(KEEP_INPUTS...)` and `if(PURGE_FINAL...)`) never execute; this dead code adds maintenance cost and confusion.
+
+## build/tools/triage_findings.mjs -- 2026-08-05T21:40:36.280Z
+
+- **[high, line 195] correctness**: Whole-file sha256 is used to mark a sweep block as fixed, so any edit to the file—even one unrelated to the reported finding—suppresses that finding from the output.
+  - Why: If a file is edited for any reason after the sweep, the sha256 no longer matches the state record, and `currentBlocks` increments `fixedSinceReview` and skips the block. A finding that was never addressed is then silently omitted from the current-findings list, so a developer can miss a real bug.
+
+## build/tools/validate_architecture.mjs -- 2026-08-05T21:40:37.139Z
+
+- **[high, line 11] portability**: Required files list hardcodes grocery-specific tool names.
+  - Why: The `required` array includes `build/tools/research_grocery_evidence.mjs` and `build/tools/test_grocery_sourcing.mjs`. For a true-crime, finance, or any non-grocery episode, these tools will not exist, and the validation will throw `missing ...`, forcing the maintainer to edit this shared tool to ship a different video.
+- **[medium, line 27] portability**: Hardcoded image provider route names in the validation logic.
+  - Why: The check `imageProfile.routes?.["codex-in-house"]` and `imageProfile.routes?.["ai33-api"]` assumes these exact provider keys exist. A channel using different image generation services (e.g., a custom or third-party provider) will have different route names, causing the validation to fail with 'Codex in-house GPT Image 2 route or imagegen skill is missing' even though the architecture is correct for that channel.
+
+## build/tools/storyboard_advisor.mjs -- 2026-08-05T21:40:44.623Z
+
+- **[high, line 131] portability**: Hardcoded niche-specific vocabulary and theme query templates (OBJECT_WORDS, THEME_LEXICON, THEME_VISUALS) are baked into shared tool code, making the advisor unable to serve other channels/niches without editing these arrays.
+  - Why: For a finance or gaming episode, these lexicons would produce irrelevant content suggestions (e.g., 'family struggling through a difficult dinner') and miss the actual subject matter, so a developer must hand-edit these arrays for every new niche shipment, violating the portability requirement.
+- **[medium, line 75] portability**: Hook window is hardcoded to 30 seconds instead of being read from the style profile or channel profile, so the pacing advice silently assumes a single channel's hook rule.
+  - Why: If a different channel's profile defines a different hook duration (e.g., 15s or 60s), the advisor will misjudge which beats are in the hook zone and give incorrect pacing-fit suggestions; there is no way to override 30s without editing this .mjs.
+
+## build/tools/validate_script_package.mjs -- 2026-08-05T21:40:52.968Z
+
+- **[high, line 12] correctness**: The placeholder regex includes the pattern <[^>]+> which matches any HTML-like tag, not just placeholders.
+  - Why: A script containing a legitimate HTML tag (e.g., <br>, <i>) or a URL wrapped in angle brackets will be flagged as containing an unresolved placeholder, causing the validation to fail and blocking the package.
+
+## build/tools/tts_ai33.mjs -- 2026-08-05T21:40:54.113Z
+
+- **[high, line 30] correctness**: ABBREV_SENTINEL is set to a space character, so after sentence splitting, replaceAll(ABBREV_SENTINEL, '.') replaces every space in each sentence with a period, corrupting the narration text.
+  - Why: Any script containing spaces (e.g., 'Dr. Smith') will become 'Dr.Smith' and every space becomes a period, producing garbled and unnatural TTS input.
+- **[medium, line 65] necessity**: Serial awaits in the loop over independent TTS requests unnecessarily slow down synthesis.
+  - Why: Each narration chunk is an independent API call; running them sequentially adds latency that could be avoided with concurrency, but no correctness issue.
+
+## build/tools/validate_music_plan.mjs -- 2026-08-05T21:40:55.561Z
+
+- **[high, line 43] portability**: Mode-specific validation is hardcoded for only 'suno-generated', 'owned-library', and 'silence'. The policy can declare other allowed modes, but the tool will not apply any mode-specific field checks for them.
+  - Why: If a channel's music_scoring_policy.json introduces a new mode (e.g., 'licensed-library') with required fields defined in the policy, validateMusicPlan will only check the generic fields and never enforce the mode-specific requirements. To support the new mode, build/tools/validate_music_plan.mjs must be hand-edited, violating the requirement that only per-episode data differs.
+- **[medium, line 67] portability**: Mixing and tempo limits are hardcoded (integratedLufs -35..-18, narrationDuckingDb -18..-4, tempo 30..220, narrationDensity low/medium/high). These should be driven by build/config/music_scoring_policy.json to allow per-channel customization.
+  - Why: A channel with different loudness or tempo standards (e.g., a finance channel using quieter mixes) cannot change these ranges without editing the shared tool code. The policy file already contains mixDefaults, so the valid ranges should similarly come from the policy rather than being hardcoded.
+- **[low, line 69] portability**: Hardcoded 'documentary' in an error message and a silence-reason regex containing niche-specific words ('impact', 'absence') assume a documentary-style narration.
+  - Why: For a non-documentary channel (e.g., a true-crime channel), the error message 'must leave documentary narration headroom' is misleading, and a silence cue with reason 'quiet' would be rejected even if it is appropriate, forcing unnecessary plan edits or tool modification.
+
+## build/tools/run_episode.mjs -- 2026-08-05T21:41:01.040Z
+
+- **[medium, line 53] portability**: Episode ID regex requires exactly three digits, so episodes with different digit counts are rejected.
+  - Why: If a per-episode dataset ever uses an ID like EP1 or EP1234, the script exits with a usage error and the pipeline cannot run without editing the source.
+- **[low, line 228] correctness**: Final media verification trusts the recorded sha256 when file size and mtime match exactly, which can mask a file modification that preserves those metadata values.
+  - Why: A corrupted or tampered final MP4 that retains the same size and mtime as the verified version would pass the freshness check, risking delivery of bad output.
+
+## build/tools/verify_final_media.mjs -- 2026-08-05T21:41:04.404Z
+
+- **[medium, line 36] race condition**: The shared pass file build/final_media_pass.json is written without any locking; concurrent verification of two episodes (e.g., parallel pipeline runs) will overwrite each other's pass data, losing one episode's verification result.
+  - Why: If two episodes finish verification at roughly the same time, each creates a unique temp file but then renames over the same pass file atomically; the last rename wins, silently discarding the other episode's pass record. Downstream tools reading this file would then see only one episode's verification result, potentially causing incorrect gating or reporting.
+
+## build/tools/state.mjs -- 2026-08-05T21:41:05.173Z
+
+- **[high, line 116] correctness**: Regex uses `\b` after the subject, breaking when the subject ends with a non-word character (e.g., punctuation).
+  - Why: For a step named 'fix!', startRe won't match the START line, so starts is empty and the hard gate refuses a legitimate 'done' with 'no STEP/RENDER START logged'. The same pattern in upsertChecklist (line 133) fails to match the existing checklist line, causing duplicate entries.
+- **[high, line 169] portability**: Hardcoded 'canonical TQP hyper' in SUITE_LESSONS.md header binds the pipeline to a specific channel/project.
+  - Why: When shipping a different channel, this content is incorrect and must be hand-edited; it belongs in per-episode/config data, not in shared build/tools/state.mjs.
+
+## build/tools/test_architecture_regressions.mjs -- 2026-08-05T21:41:14.578Z
+
+- **[high, line 120] portability**: Hardcoded channel name 'Wassup Doc' in assertion, along with other channel names, makes the test fail for any other YouTube channel.
+  - Why: If the pipeline is used for a different channel, the assertion checks that sync_suite.mjs contains 'Wassup Doc' and not 'Webber hyper' or 'Herzchild hyper', forcing a code edit to ship a different video.
+- **[high, line 229] portability**: Console log contains 'TQP' channel acronym, coupling the script's output to a specific channel.
+  - Why: The success message prints 'TQP ARCHITECTURE REGRESSION PASS' which is channel-specific and would be incorrect for any other channel, requiring code change.
+- **[medium, line 123] portability**: Hardcoded script name 'test:grocery' in allowedDirect set, implying a niche-specific test that may not exist for other channels.
+  - Why: The package.json scan only permits certain scripts to run directly, including 'test:grocery'. For a non-grocery channel, this script likely would not be present, causing the test to fail until the set is edited.
+
+## build/tools/wm_login.mjs -- 2026-08-05T21:41:15.736Z
+
+- **[medium, line 18] correctness**: Incorrect escaping of dollar signs in setEnv: replacing each '$' with '$$$$' doubles every '$' in the written value.
+  - Why: If a token contains a '$', the escaped value will contain two '$' for each one, corrupting the token when written to .env. The correct replacement is '$$'.
+- **[medium, line 82] portability**: Hardcoded user-specific message about a past password incident printed for every user.
+  - Why: The tool is shared across episodes/users, but always warns 'your password was previously shared in an AI chat', which is false for other users and ties the tool to one person's history; it should not be in generic code.
+
+## build/tools/verify_generated_media.mjs -- 2026-08-05T21:41:17.866Z
+
+- **[high, line 20] portability**: Scorecard thresholds and weights are hardcoded in the reviewer instead of read from build/config/generated_image_profile.json.
+  - Why: To ship a different channel with different quality standards, a developer must hand-edit this shared .mjs tool, violating the rule that only per-episode data config should vary.
+- **[medium, line 22] correctness**: Manifest update is not concurrency-safe: two simultaneous review runs can silently lose one run's approvals.
+  - Why: Each run reads the original manifest, modifies entries, and writes via temp+rename; the last writer overwrites the other's changes, so a reviewer's approved entries disappear even though its attestation claims success.
+- **[low, line 20] necessity**: sharp.metadata() is awaited serially for every item in a for-of loop.
+  - Why: With many generated images each sharp call is independent I/O; running them sequentially extends runtime unnecessarily. Promise.all would preserve behavior and reduce wall-clock time.
+
+## build/tools/validate_credited_excerpts.mjs -- 2026-08-05T21:41:18.114Z
+
+- **[high, line 41] correctness**: Policy numeric fields (maximumClipSeconds, maximumTotalSecondsPerSourcePerEpisode, maximumEpisodeRuntimeShare) are used without validating they exist; if missing, comparisons with NaN silently pass, so limits are not enforced.
+  - Why: If build/config/credited_excerpt_policy.json omits maximumClipSeconds, sourceDuration>Number(policy.maximumClipSeconds) becomes sourceDuration>NaN which is false, so overly long clips pass. The same failure applies to maximumTotalSecondsPerSourcePerEpisode (line 54) and maximumEpisodeRuntimeShare (line 57).
+- **[high, line 49] portability**: Hardcoded check that video width exactly 1920 and height exactly 1080; this forces all credited clips to be 1080p regardless of policy.
+  - Why: If a future episode uses 4K or 720p clips, this check will always fail, and the only way to fix it is to edit this tool. The policy should specify allowed resolutions instead.
+- **[medium, line 17] portability**: Hardcoded regex /^EP\d{3}$/ for episode identifiers; this restricts episodes to exactly three digits and prefix 'EP'.
+  - Why: Episodes beyond EP999 or with a different naming scheme (e.g., EP1000 or EP-001) will be rejected, and the tool must be hand-edited to accommodate them.
+- **[low, line 13] portability**: Hardcoded Windows-specific path to ffprobe-static (win32/x64/ffprobe.exe); on non-Windows platforms this won't exist and will silently fall back to system ffprobe.
+  - Why: On Linux/macOS, the tool will not use the bundled ffprobe-static and may use a different ffprobe version, leading to inconsistent behavior between environments. The path should be platform-aware.
+
+## build/tools/verify_sfx_review.mjs -- 2026-08-05T21:41:18.345Z
+
+- **[medium, line 1] correctness**: Review file is not verified against the manifest being reviewed; an obsolete review can pass.
+  - Why: If the manifest is regenerated (e.g., new audio file paths) but cue names remain the same, a previously approved review (with scores 8-10) would still pass because the tool only checks that each cue has a review entry, not that the review's producerRunId or manifest hash matches the current manifest. This can approve SFX that were never actually auditioned in their current form.
+
+## build/tools/storyboard_cycle.mjs -- 2026-08-05T21:41:20.749Z
+
+- **[low, line 76] redundant check**: The lock function checks that hash(read(FINAL).beats) equals hash(last.storyboard?.beats), and then later checks the full storyboard hash (which includes beats). The first check is redundant.
+  - Why: The full storyboard hash comparison already covers beats, so the earlier beats-only check adds no additional protection. It duplicates the guarantee and is waste.
+- **[medium, line 67] race condition / data loss**: In the lock function, if reading the lock file throws (e.g., a transient I/O error), stale is set to true and the lock file is removed, potentially deleting a valid lock.
+  - Why: A momentary filesystem read error could cause the removal of a lock that is actually still in effect, allowing another process to proceed concurrently and break mutual exclusion, leading to conflicting writes or state corruption.
+
+## build/tools/verify_transcript_sync.mjs -- 2026-08-05T21:41:21.712Z
+
+- **[high, line 99] Fail-open on missing storyboard**: When build/storyboard/final.json does not exist, the gate prints a skip message and passes instead of failing.
+  - Why: The tool is designed as a fail-closed truth gate, but a missing storyboard (a production error) causes the storyboard cross-check to be skipped, so a render could proceed without verifying storyboard timing sync.
+- **[medium, line 91] Hook beats not checked despite claim**: The comment says beats are grouped by item/hook/safe prefix, but the grouping only handles item and safe prefixes, ignoring hook beats.
+  - Why: If hook beats drift in timing, they won't be cross-checked against the transcript, potentially allowing a desync to go unnoticed and affecting scene placement.
+
+## build/tools/validate_media_plan.mjs -- 2026-08-05T21:41:23.216Z
+
+- **[high, line 144] portability**: Hardcoded factor 0.38 and thresholds for b-roll floor are calibrated to EP021 pantry items and will not generalize to other episodes.
+  - Why: For a different episode with different segment timing, the estimate may be too low (gate passes but audit fails later) or too high (rejects valid plans), requiring per-episode hand-tuning.
+- **[medium, line 89] portability**: Hardcoded HOOK_MIN_ALLOCATIONS=5 based on a specific episode's hook window (107.6-60.8) will not adapt to varying hook durations.
+  - Why: A longer hook window may require more than 5 distinct allocations while a shorter one may need fewer; the fixed constant will either under-require or over-require for other episodes.
+- **[high, line 113] correctness**: B-roll floor check is skipped entirely when build/data.mjs does not exist, violating the fail-closed policy.
+  - Why: If data.mjs is missing, the plan passes validation even though the check cannot be evaluated, allowing under-provisioned b-roll that will fail later in audit_layout.mjs.
+
+## build/tools/verify_narration_review.mjs -- 2026-08-05T21:41:32.035Z
+
+- **[high, line 1] path traversal**: The manifest and review paths are resolved but not restricted to the project root; only the audio file is checked with inside().
+  - Why: An attacker who can control --manifest could point it to an arbitrary file (e.g., /etc/foo.json). The script will read it, and if it passes validation, overwrite it with status approved, and also create an attestation file outside the project. This enables unintended file modification outside the pipeline workspace.
+
+## build/tools/verify_library_review.mjs -- 2026-08-05T21:41:34.278Z
+
+- **[low, line 50] repeated work**: The INVENTORY file is re-read and re-hashed for every item in the loop, and path.relative(ROOT, PLAN) is recomputed each time, despite being constant for the run.
+  - Why: For a plan with many owned-library items, this causes avoidable redundant disk reads and SHA-256 computations, slowing the tool. The values should be hoisted before the loop.
+
+## build/tools/youtube_meta.mjs -- 2026-08-05T21:41:55.257Z
+
+- **[high, line 104] Correctness**: The transcript attestation requires engine === "assemblyai-v2" and non-empty segments[], making the whisper.cpp adapter (lines 110-111) unreachable and causing a hard fail when a whisper-format transcript is selected.
+  - Why: If build/th_audio.wav.json (listed as a candidate at line 99) exists with the whisper.cpp format {transcription:[{offsets:{from,to},text}]}, it will fail the attestation check at line 104 because engine is not "assemblyai-v2", so the adapter intended to handle it never runs and the pipeline exits with HARD FAIL.
+- **[low, line 124] Necessity / Bloat**: The else branch that logs "transcript ... has no segments[] — SRT skipped" is unreachable because the attestation at line 104 guarantees segments[] is non-empty.
+  - Why: Since the attestation at line 104 throws if segments is missing or empty, segs.length is always > 0 at line 112, so the else at line 124 never executes; the check is dead code.
+

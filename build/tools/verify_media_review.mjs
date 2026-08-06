@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
+import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 
 const ROOT = process.cwd();
@@ -49,7 +49,9 @@ const errors = [];
 // match the producer's actual intentional width -- instead of shrinking the producer to match a
 // cap that was never validated against real attrition data -- is the repeatable fix: it holds for
 // every future episode's shortlist sizing without the two files drifting apart again.
-const SELECTED_SHORTLIST_MAX = 7;
+// 2026-08-06: no longer a local literal. The cap and the producer's own width are now the SAME
+// imported constant (lib/review.mjs), so the drift documented above cannot recur silently.
+const SELECTED_SHORTLIST_MAX = SHORTLIST_MAX_LIKELY_MISS;
 const selectedCandidateOwners = new Map();
 const selectedContentOwners = new Map();
 // REUSE SPACING (2026-07-31, user-directed): "spaced out adequately so that they arent back to
@@ -91,7 +93,7 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const position = beatPosition.get(name);
   const priorOwners = selectedCandidateOwners.get(selection.pick) || [];
   if (!reuseAllowed(priorOwners, name)) {
-    errors.push(`${name}: pick ${selection.pick} already used by ${priorOwners.length} other beat(s) (${priorOwners.map(ownerName).join(", ")}), at Grocery Verdict's ${MAX_ASSET_REUSE}-use-per-episode cap`);
+    errors.push(`${name}: pick ${selection.pick} already used by ${priorOwners.length} other beat(s) (${priorOwners.map(ownerName).join(", ")}), at the ${MAX_ASSET_REUSE}-use-per-episode cap`);
   } else if (!spacingAllowed(priorOwners, name, position)) {
     errors.push(`${name}: pick ${selection.pick} is used by another beat too close in sequence (${priorOwners.map(ownerName).join(", ")}) -- reused media must be at least ${MIN_REUSE_GAP} beats apart so repeats aren't back-to-back`);
   } else if (!priorOwners.some((o) => ownerName(o) === name)) {

@@ -19,7 +19,27 @@ const args = process.argv.slice(2);
 
 function value(name) {
   const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : "";
+  if (index < 0) return "";
+  const next = args[index + 1];
+  // A missing value used to swallow the NEXT FLAG as the value: `--audio --script foo.md` set the
+  // audio path to the literal "--script" and produced "audio file not found: <cwd>\--script"
+  // instead of the usage message. Treat a flag-shaped token as no value at all.
+  if (next === undefined || next.startsWith("--")) return "";
+  return next;
+}
+
+// The channel name is channel DATA, not a constant: it used to be the literal "Grocery Verdict" in
+// the intake record and the success banner, so shipping another show meant editing this gated tool.
+// production/CHANNEL_PROFILE.md is the channel's own identity file (HARDCODED gate data) and
+// already carries it. No name there is a hard failure -- stamping an intake record with an unknown
+// channel is worse than refusing to stage one.
+function channelName() {
+  const file = path.join(ROOT, "production", "CHANNEL_PROFILE.md");
+  let text = "";
+  try { text = fs.readFileSync(file, "utf8"); } catch (error) { fail(`cannot read production/CHANNEL_PROFILE.md for the channel name (${error.message})`); }
+  const match = text.match(/^[-*]\s*Name:\s*(.+?)\s*$/m);
+  if (!match) fail("production/CHANNEL_PROFILE.md has no \"- Name: <channel>\" line -- the intake record must record a real channel");
+  return match[1];
 }
 
 function fail(message, code = 2) {
@@ -54,7 +74,7 @@ const replace = args.includes("--replace");
 
 if (!episode || !audioInput || !scriptInput) {
   fail(
-    'usage: npm.cmd run prepare:episode -- EP001 --audio "C:\\path\\voice.mp3" --script "C:\\path\\script.md" [--replace]',
+    'usage: npm.cmd run prepare:episode -- <EPxxx> --audio "C:\\path\\voice.mp3" --script "C:\\path\\script.md" [--replace]',
   );
 }
 
@@ -81,6 +101,25 @@ const existing = destinations.filter((file) => fs.existsSync(file));
 if (existing.length && !replace) {
   fail(`episode intake already exists; inspect it or rerun with --replace:\n${existing.join("\n")}`);
 }
+// assets/TH_Converted.mp3 is the pipeline-wide "current episode audio" path (lib/episode_mode.mjs
+// resolves it for every downstream tool), so it is deliberately NOT per-episode. The hazard that
+// creates: --replace overwrites it, and any EARLIER episode's intake record still names that exact
+// path with the old sha256 -- so that episode's integrity record silently starts describing a
+// different file. Refuse rather than corrupt it; the earlier episode must be finished and reset
+// (reset_episode.mjs) before the next one is staged.
+if (replace && fs.existsSync(audioDestination)) {
+  const audioRel = path.relative(ROOT, audioDestination).replaceAll("\\", "/");
+  const currentSha = sha256(audioDestination);
+  const intakeDir = path.join(ROOT, "build", "intake");
+  for (const entry of fs.existsSync(intakeDir) ? fs.readdirSync(intakeDir) : []) {
+    if (!entry.endsWith(".json") || entry.toUpperCase() === `${episode}.json`.toUpperCase()) continue;
+    let prior = null;
+    try { prior = JSON.parse(fs.readFileSync(path.join(intakeDir, entry), "utf8")); } catch { continue; }
+    if (prior?.inputs?.audio?.file === audioRel && prior.inputs.audio.sha256 === currentSha) {
+      fail(`${entry} still binds ${audioRel} by sha256; overwriting it would silently invalidate ${prior.episode || entry}'s intake record. Finish and reset that episode first (npm run reset:episode).`);
+    }
+  }
+}
 
 atomicCopy(audioSource, audioDestination);
 fs.mkdirSync(path.dirname(scriptDestination), { recursive: true });
@@ -93,7 +132,7 @@ fs.renameSync(narrationTemporary, narrationDestination);
 
 const record = {
   schemaVersion: 1,
-  channel: "Grocery Verdict",
+  channel: channelName(),
   episode,
   preparedAt: new Date().toISOString(),
   inputs: {
@@ -118,7 +157,7 @@ const record = {
 };
 atomicJson(intakeDestination, record);
 
-console.log(`GROCERY VERDICT INTAKE READY: ${episode}`);
+console.log(`${record.channel.toUpperCase()} INTAKE READY: ${episode}`);
 console.log(`audio  -> ${audioDestination}`);
 console.log(`script -> ${scriptDestination}`);
 console.log(`voice  -> ${narrationDestination}`);

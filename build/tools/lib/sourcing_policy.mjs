@@ -18,12 +18,38 @@ export const MIN_QUERIES_PER_PASS = 2;
 
 const PLACEHOLDER = /(?:contextual\s+visual\s+evidence|query\s*family|family\s*\d+|placeholder|\btbd\b|\btodo\b|<[^>]+>|\[insert|(?:^|\s)item\d+[_-])/i;
 const INTERNAL_WORKFLOW_TOKEN = /(?:\b(?:ep|doc)\d{3,4}\b|\bitem\d+\b|\b(?:v|version)\d+\b|\b(?:api|selected|candidate|allocation|rung|tier|provider)\b)/i;
-const QUERY_STOPWORDS = new Set([
+// PORTABILITY (2026-08-06): these two vocabularies are subtractive -- every word in them is
+// REMOVED from provider queries, and QUERY_STOPWORDS additionally gates query-quality validation.
+// Several entries are this channel's SUBJECT matter, not universal noise: strip "food" and
+// "kitchen" and the query "food review" collapses to one term and is rejected by
+// validateSearchPasses' two-term floor, while a true-crime channel's "kitchen evidence" is
+// mutilated the same way. They now default to the lists below (this channel unchanged) and can be
+// replaced per channel via build/config/documentary_sourcing_policy.json's queryStopwords /
+// queryFiller. Malformed = hard throw: silently falling back to another niche's stopword list is
+// precisely the failure this override exists to prevent.
+const DEFAULT_QUERY_STOPWORDS = [
   "about", "after", "again", "against", "before", "between", "close", "context", "contextual",
   "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen",
   "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock",
   "that", "their", "these", "this", "those", "video", "videos", "visual", "with",
-]);
+];
+const DEFAULT_QUERY_FILLER = [
+  "and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing",
+  "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful",
+  "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category",
+];
+function configuredVocabulary(key, fallback) {
+  let policy = null;
+  try { policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "documentary_sourcing_policy.json"), "utf8")); }
+  catch { return new Set(fallback); } // absent/unreadable policy file is handled by its own gates
+  const configured = policy?.[key];
+  if (configured === undefined) return new Set(fallback);
+  if (!Array.isArray(configured) || !configured.length || configured.some(word => typeof word !== "string" || !word.trim())) {
+    throw new Error(`documentary_sourcing_policy.json ${key} must be a non-empty array of non-empty strings`);
+  }
+  return new Set(configured.map(word => word.toLowerCase()));
+}
+const QUERY_STOPWORDS = configuredVocabulary("queryStopwords", DEFAULT_QUERY_STOPWORDS);
 
 function meaningfulTerms(value, minLen = 4) {
   return [...new Set(String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= minLen && !QUERY_STOPWORDS.has(term)))];
@@ -34,11 +60,7 @@ function meaningfulTerms(value, minLen = 4) {
 // on. Kept separate from QUERY_STOPWORDS because that set also gates query-quality VALIDATION
 // (validateSearchPasses below); conflating the two would let a query pass validation with fewer
 // real terms than intended.
-const QUERY_FILLER = new Set([
-  "and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing",
-  "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful",
-  "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category",
-]);
+const QUERY_FILLER = configuredVocabulary("queryFiller", DEFAULT_QUERY_FILLER);
 
 // Condense a long narrative/descriptive phrase (authored for narration or mustShow context, e.g.
 // "American shopper comparing bread packages and ingredient labels in a grocery aisle") into a

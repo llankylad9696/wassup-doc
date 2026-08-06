@@ -5,11 +5,18 @@ import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 const ROOT=process.cwd();verifyGateIntegrity("validate_script_package.mjs");
-const episode=String(process.argv[2]||"").toUpperCase();if(!/^EP\d{3}$/.test(episode)) throw new Error("Usage: npm.cmd run script:validate -- EP001");
+const episode=String(process.argv[2]||"").toUpperCase();if(!/^EP\d{3}$/.test(episode)) throw new Error("Usage: npm.cmd run script:validate -- <EPxxx>");
 const dir=path.join(ROOT,"scripts",episode);const required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json"];
 const errors=[];for(const name of required) if(!fs.existsSync(path.join(dir,name))) errors.push(`missing scripts/${episode}/${name}`);
 if(errors.length) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${errors.join("\n- ")}`);
-for(const name of required){const text=fs.readFileSync(path.join(dir,name),"utf8");if(/\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<[^>]+>/i.test(text)) errors.push(`${name} contains unresolved placeholder text`)}
+// The angle-bracket arm used to be a bare `<[^>]+>`, i.e. ANY tag-like token -- so a script.md
+// containing ordinary markdown/HTML (`<br>`, `<em>`, an autolinked `<https://example.com>`, an
+// email in angle brackets) was rejected as "unresolved placeholder text" and the whole package was
+// blocked over legitimate prose (2026-08-06). Match placeholder-shaped brackets only: exclude
+// common inline HTML tags (opening or closing) and bracketed URLs/emails, keep everything else
+// (`<insert the brand>`, `<NAME>`, `<EPxxx>`) failing as before.
+const PLACEHOLDER_RE=/\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
+for(const name of required){const text=fs.readFileSync(path.join(dir,name),"utf8");if(PLACEHOLDER_RE.test(text)) errors.push(`${name} contains unresolved placeholder text`)}
 const beats=readJson(path.join(dir,"beats.json")),sources=readJson(path.join(dir,"sources.json")),pronunciations=readJson(path.join(dir,"pronunciations.json"));
 if(!Array.isArray(beats.beats)||!beats.beats.length) errors.push("beats.json requires beats[]");
 if(!Array.isArray(sources.sources)||!sources.sources.length) errors.push("sources.json requires sources[]");

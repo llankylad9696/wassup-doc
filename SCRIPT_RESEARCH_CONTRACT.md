@@ -1,29 +1,129 @@
 # Script and research contract
 
 The active production agent owns the final validated script package. It must make
-the Grocery Verdict episode sourceable before storyboarding begins, identically in
-Claude and Codex.
+the episode sourceable **and drawable** before storyboarding begins, identically in
+Claude and Codex, for every channel on this pipeline.
+
+## Why this contract changed (2026-08-06)
+
+The previous version already asked for dates, locations, "geography/map", and
+"scale, comparison". `beats.json` had nowhere to put any of it: every typed entity
+collapsed into `visualAnchors`, a flat array of search phrases
+(`["Wonder Bread package", "grocery store bread aisle shelf"]`). The information was
+specified and then discarded by the schema.
+
+Two measured consequences:
+
+- **Scenes could not be drawn.** `lib/scene_router.mjs` scores 16 designed scene kinds
+  against a beat's bound data. On the first full episode, `stat-reveal`,
+  `comparison-bars` and `share-donut` all sat at **0.00 data completeness** — not
+  because the facts were absent from the script, but because no field held them in a
+  machine-readable form. 3 of 31 designed beats could route to a real scene; the other
+  28 fell to a text card.
+- **Queries matched keywords, not meaning.** Untyped anchors give the media search no
+  way to tell an organization from an object from a place, so a query for a brand and a
+  query for a shelf are built the same way.
+
+Both are the same root cause, and one schema fixes both.
+
+## Per-beat deliverables
 
 For each narration beat, provide:
 
 - `beat_id`, chapter, approximate spoken duration, and narration text.
 - Claim type: verified fact, attributed interpretation, quotation, reconstruction, or transition.
 - Claim sources: primary URLs/records where possible, publication/title, access date, and confidence.
-- Concrete visual anchors: people, organizations, dates, locations, objects, documents, vehicles, architecture, actions, and consequences.
-- Query families rather than one brittle query: exact entity/event, broader context, object/action, location/date, archival synonyms, and language variants when useful.
-- Desired media function: evidence, action b-roll, geography/map, atmosphere, explanation, identity, scale, comparison, or emotional consequence.
-- Rights expectation: public domain/open archive first for historical evidence; stock for generic contemporary actions; generation last.
+- **`anchors` — typed, not flattened.** Keys: `orgs`, `people`, `places`, `dates`,
+  `objects`, `documents`, `actions`. `visualAnchors` and `queryFamilies` remain for
+  search-phrase authoring; `anchors` is what the system reasons over.
+- Query families rather than one brittle query: exact entity/event, broader context,
+  object/action, location/date, archival synonyms, and language variants when useful.
+- Desired media function: evidence, action b-roll, geography/map, atmosphere,
+  explanation, identity, scale, comparison, or emotional consequence.
+- Rights expectation: public domain/open archive first for historical evidence; stock
+  for generic contemporary actions; generation last.
 - Pronunciations for names, places, acronyms, foreign phrases, and archival quotations.
-- Editorial risk: disputed fact, graphic imagery, reenactment risk, anachronism risk, or missing primary evidence.
+- Editorial risk: disputed fact, graphic imagery, reenactment risk, anachronism risk,
+  or missing primary evidence.
 
-The script must not:
+## `claims` — structured facts the system can draw
+
+Optional per beat. When a beat asserts something with structure, record it here as data
+so a designed scene can render it instead of a text card. Every claim carries a
+`sourceId` resolving into `sources.json`.
+
+**An uncited structured claim is invalid and must be rejected**, exactly as an uncited
+number on screen is. This block must never become a route around `audit_crossref.mjs`.
+
+| field | shape | feeds |
+|---|---|---|
+| `stat` | `{value, unit, label, sourceId}` | `stat-reveal` |
+| `series` | `[{label, value, sourceId}]`, 2–8 | `comparison-bars` |
+| `parts` + `partsSumToWhole` | `[{label, value, sourceId}]`, 2–6 | `share-donut` |
+| `datedEvents` | `[{date, label, sourceId}]`, 3–8 | `timeline` |
+| `processSteps` | `[string]`, 3–6 | `process-steps` |
+| `processChain` | `[string]`, 3–7 | `supply-chain-flow` |
+| `place` / `from` / `to` / `geoPoints` | place names, resolved at plan time | `map-locator`, `map-route`, `globe-orbit` |
+| `regionalData` | `[{region, value, sourceId}]`, 3+ | `map-choropleth` |
+| `quote` + `attribution` | strings + `sourceId` | `quote-card` |
+| `brands` | `[string]`, 3–12 | `logo-grid` |
+| `labelRegion` + `callout` | `{x,y,w,h}` + string | `label-callout` |
+
+Omit a field rather than approximating it. A partially-bound kind is correctly
+ineligible and the beat records a coverage deficit; a fabricated value renders a scene
+that looks authoritative and is wrong.
+
+## `audioMoments` — audio the script plans for, not audio bolted on
+
+Optional per beat. Declares a point where a real recording would land harder than
+describing it: an archival advertisement, an interview grab, a newsreel line.
+
+```
+{ "kind": "archival-ad" | "interview" | "newsreel" | "ambient",
+  "intent": "why this lands here",
+  "reserveSec": 4.0,
+  "mustHear": "what must be audible for the moment to work",
+  "sourceHint": "where it likely exists",
+  "required": false }
+```
+
+**This must be authored at script time, not retrofitted.** A four-second archival grab
+needs a four-second hole in the narration. Written afterwards, the VO either talks over
+the recording (wasting it) or leaves a gap it was never shaped for (reading as a
+mistake).
+
+Rules:
+
+- Narration must remain coherent when a reservation goes **unfilled** — sourcing may
+  find nothing that verifies. An unfilled reservation closes and the narration bridges
+  it. `required: true` is only for a beat that cannot work without the recording, and
+  it blocks the episode if unfilled.
+- A filled reservation is verified before use: the clip's own audio is transcribed
+  (`transcribe_aai.mjs`) and matched against `mustHear` semantically, and the clip
+  clears the same independent-review floor as any other media. Relevance is proven, not
+  assumed.
+- Rights follow the audio, not the video. Public-domain archives first.
+
+## Editorial integrity: sound that implies events
+
+Ambience inherent to the depicted scene (machinery, crowd, traffic, room tone) is
+ordinary coverage.
+
+An **event sound** — gunshot, explosion, scream, impact — may only be used when the
+event is established in that beat's narration or a cited source. Laying an event sound
+under footage where the event did not occur fabricates evidence. This is checkable
+against `claims` and `sourceIds`, and is enforced rather than left to per-episode
+judgement.
+
+## The script must not
 
 - Use vague filler that cannot be visualized or verified.
 - Present generated imagery or synthetic dialogue as authentic archival evidence.
 - Invent quotations, dates, ranks, locations, or causal claims.
 - Force the storyboard to use the same visual repeatedly because the prose lacks distinct anchors.
+- Record a structured claim without a resolving `sourceId`.
 
-The minimum deliverables per episode are:
+## Minimum deliverables per episode
 
 - `scripts/EPxxx/script.md`
 - `scripts/EPxxx/beats.json`
@@ -31,4 +131,12 @@ The minimum deliverables per episode are:
 - `scripts/EPxxx/pronunciations.json`
 - `metadata/EPxxx/youtube.md`
 
-Storyboarding is blocked until these files agree on beat IDs and all factual narration has source coverage.
+Storyboarding is blocked until these files agree on beat IDs and all factual narration
+has source coverage.
+
+## Backward compatibility
+
+`anchors`, `claims` and `audioMoments` are additive. An episode authored under the
+previous contract still validates and still renders — it simply binds fewer scene kinds
+and reserves no audio moments, and the resulting coverage deficits are recorded rather
+than hidden.

@@ -106,6 +106,13 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/plan_binding.mjs",
   "build/tools/lib/census_integrity.mjs",
   "build/tools/lib/entity_manifest.mjs",
+  // Designed-scene subsystem (2026-08-06). HARDCODED because these decide what a beat RENDERS AS:
+  // scene_router picks the kind, scene_bindings decides what data is real enough to bind, and
+  // claims_schema is the shared definition the producer and the script gate both read. Weakening any
+  // of the three would let an unbound or fabricated scene render while every check still says PASS.
+  "build/tools/lib/scene_router.mjs",
+  "build/tools/lib/scene_bindings.mjs",
+  "build/tools/lib/claims_schema.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",
@@ -133,6 +140,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/documentary_sourcing_policy.json",
   "build/config/provider_docs_audit.json",
   "build/config/provider_contracts.json",
+  "build/config/designed_scene_kinds.json",
   "build/config/credited_excerpt_policy.json",
   "build/config/youtube_transformative_policy.json",
   "build/config/grocery_evidence_sources.json",

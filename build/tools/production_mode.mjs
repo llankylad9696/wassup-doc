@@ -55,7 +55,11 @@ if (argv.includes("--reapprove-gates")) {
     outputSummary: `GATE BASELINE RE-PINNED by agent-env "${agent}" — reason: ${reason}` });
   console.log(`✔ gate baseline re-pinned (${Object.keys(doc.files).length} files) at ${doc.pinnedAt}`);
   console.log(`  attribution: PRODUCTION_AGENT="${agent}" — logged to build/tool_invocation_log.json.`);
-  if (agent !== "user") console.error(`  ⚠ LOUD NOTICE: this re-approval was NOT run with PRODUCTION_AGENT=user. If an agent ran this on its own initiative, that is a hard conduct violation — review the ledger and the gate diff NOW.`);
+  // (A "not run as PRODUCTION_AGENT=user" warning used to sit here. It could never print: the
+  // guard above exits unless agent === "user", so reaching this line already proves the opposite.
+  // A safety notice that cannot fire implies a path that does not exist -- removed 2026-08-06.
+  // The real refusal, its ledger entry, and pinGateManifest()'s own requireInteractiveUser() are
+  // the enforcement.)
   process.exit(0);
 }
 

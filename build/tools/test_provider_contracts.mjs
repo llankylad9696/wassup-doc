@@ -19,11 +19,22 @@ export function testProviderContracts(root = process.cwd()) {
     for (const field of requiredFields) { const v = contract[field]; if (v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) errors.push(`${provider.id}: contract.${field} missing`); }
     const declared = new Set(contract.mediaTypes || []);
     for (const capability of provider.capabilities || []) if (!declared.has(capability)) errors.push(`${provider.id}: registry capability ${capability} absent from contract.mediaTypes`);
-    if (/^https:\/\//.test(contract.endpoint) && provider.host !== "agent-integrated") {
+    // http:// endpoints are checked too (2026-08-06): the pattern was https-only, so an internal or
+    // test endpoint declared over http silently skipped host verification entirely. Non-URL
+    // endpoint descriptors (yt-dlp invocation, agent-integrated) match neither scheme and are
+    // still excluded, as before.
+    // The `provider.id === "pixabay" && contractHost === "pixabay.com"` escape hatch that used to
+    // live on this line is gone: the registry now records pixabay's host as pixabay.com, so the
+    // exception matched nothing -- it was dead provider-specific special-casing in shared code.
+    if (/^https?:\/\//.test(contract.endpoint) && provider.host !== "agent-integrated") {
       const contractHost = new URL(contract.endpoint.replace(/\{[^}]+\}/g,"search")).hostname;
-      if (contractHost !== provider.host && !(provider.id === "pixabay" && contractHost === "pixabay.com")) errors.push(`${provider.id}: contract host ${contractHost} differs from registry host ${provider.host}`);
+      if (contractHost !== provider.host) errors.push(`${provider.id}: contract host ${contractHost} differs from registry host ${provider.host}`);
     }
   }
+  // Orphan contracts: the loop above walks the REGISTRY, so a contract left behind for a provider
+  // that has since been removed was never looked at -- stale config that nothing validates and
+  // nothing would notice. Contracts and registry must be exactly the same provider set.
+  for (const id of Object.keys(contracts.providers || {})) if (!registryIds.has(id)) errors.push(`${id}: provider_contracts.json defines a contract with no provider_registry.json entry`);
   for (const provider of sourceProviders) if (!adapters.has(provider.id)) errors.push(`${provider.id}: enabled search provider has no executable adapter`);
   for (const adapter of adapters) if (!registryIds.has(adapter)) errors.push(`${adapter}: executable adapter has no registry entry`);
   if (JSON.stringify(contracts.normalizedEnvelope) !== JSON.stringify(["candidates","totalAvailable","next","responseShape"])) errors.push("normalized provider envelope contract changed or is incomplete");

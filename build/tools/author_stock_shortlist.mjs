@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { MAX_ASSET_REUSE, MIN_REUSE_GAP, reuseAllowed, spacingAllowed } from './lib/review.mjs';
+import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed } from './lib/review.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -68,7 +68,9 @@ for(const [name,record] of Object.entries(data.items)){
   // (85/159 reviewed items failing "record at least 3 comparative rejected candidates" in one run,
   // each shortlisted 4 but only 2-3 ever scored). Widen to 6 (7 for likely-miss items, which already
   // got +1) so a typical 1-2 casualty still leaves >=4 reviewable.
-  const limit=likelyMiss?Math.min(7,candidates.length):Math.min(6,candidates.length);
+  // Widths live in lib/review.mjs (2026-08-06) so verify_media_review.mjs's cap and this
+  // producer's width are literally the same number and cannot drift apart again.
+  const limit=likelyMiss?Math.min(SHORTLIST_MAX_LIKELY_MISS,candidates.length):Math.min(SHORTLIST_MAX,candidates.length);
   const ordered=[
     ...clean,
     ...candidates.filter(candidate=>candidate.relevanceWarning),

@@ -41,8 +41,18 @@ function lock(){
   // genuinely, currently locked) is left in place and refused; anything else is recognized as
   // stale and removed automatically before proceeding.
   if(fs.existsSync(LOCK)){
-    let stale=true;
-    try{const existing=read(LOCK),currentCensusHash=fs.existsSync(CENSUS)?read(CENSUS).censusHash:null;stale=existing.censusHash!==currentCensusHash;}catch{stale=true;}
+    // "Cannot read it" is NOT "it is stale" (2026-08-06). The catch used to set stale=true for any
+    // failure, so a transient I/O error while reading the lock (or the census) deleted a lock that
+    // was in force, letting a second process proceed concurrently. Only a lock that is provably
+    // stale -- readable, with a censusHash that no longer matches -- is removed; an unreadable lock
+    // is a refusal the operator must look at.
+    let stale=false;
+    try{
+      const existing=read(LOCK),currentCensusHash=fs.existsSync(CENSUS)?read(CENSUS).censusHash:null;
+      stale=existing.censusHash!==currentCensusHash;
+    }catch(error){
+      throw new Error(`storyboard cycle lock exists but could not be read to decide whether it is stale (${error.message}); inspect build/storyboard_cycle_lock.json rather than proceeding -- refusing to delete a lock that may still be in force`);
+    }
     if(!stale)throw new Error("storyboard cycle lock already exists and matches current content");
     fs.rmSync(LOCK,{force:true});
   }

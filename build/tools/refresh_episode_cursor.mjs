@@ -3,6 +3,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { planContentHash } from "./lib/plan_binding.mjs";
+import { minimumComparisons } from "./lib/sourcing_policy.mjs";
+
+// The cursor prints commands for the operator/agent to run. "npm.cmd" is the Windows shim only --
+// on macOS/Linux the executable is "npm", so the emitted exactCommand/nextAction were literally
+// unrunnable there (2026-08-06).
+const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
 
 const root = resolve(import.meta.dirname, "../..");
 const readJson = (rel, fallback = null) => {
@@ -152,21 +158,39 @@ const remainingAllocationIds =
     : [];
 
 const videoSeconds = plannedSecondsByMediaType.video || 0;
+// EDIT-HANDLE RESERVE: how much longer than the planned interval a downloaded clip must be so the
+// editor has trim handles. 15% is this channel's choice, not a law -- it was baked into this gated
+// tool in two places (the multiplier and the reported percentage, which could drift apart) and had
+// to be hand-edited to ship a channel with a different convention. Optional override lives with the
+// other sourcing policy DATA; malformed = throw, never a silent fall-back to another channel's
+// number (2026-08-06).
+const sourcingPolicy = readJson("build/config/documentary_sourcing_policy.json", {});
+const configuredReserve = sourcingPolicy?.videoHandleReservePercent;
+if (configuredReserve !== undefined && (!Number.isFinite(Number(configuredReserve)) || Number(configuredReserve) < 0)) {
+  throw new Error("documentary_sourcing_policy.json videoHandleReservePercent must be a non-negative number");
+}
+const videoHandleReservePercent = configuredReserve === undefined ? 15 : Number(configuredReserve);
+// Comparison target per allocation is NOT a local literal any more: lib/sourcing_policy.mjs's
+// minimumComparisons() is the one definition every gate already enforces (and it is tier-aware --
+// logo-api items need 2, not 4), so a hardcoded 4 here both duplicated it and overstated the target
+// for logo allocations.
+const comparisonTargets = primary.map((item) => minimumComparisons(item));
+const candidateTargetTotal = comparisonTargets.reduce((sum, n) => sum + n, 0);
 const acquisitionBudget = {
   episodeDurationSec: round(episodeDurationSec),
   visualPrimaryRequiredSec: round(episodeDurationSec),
   plannedSecondsByMediaType,
   videoUsableRequiredSec: round(videoSeconds),
-  videoDownloadTargetSec: round(videoSeconds * 1.15),
-  videoHandleReservePercent: 15,
+  videoDownloadTargetSec: round(videoSeconds * (1 + videoHandleReservePercent / 100)),
+  videoHandleReservePercent,
   allocationCount: primary.length,
-  comparisonTargetPerAllocation: 4,
-  candidateTargetTotal: primary.length * 4,
+  comparisonTargetPerAllocation: comparisonTargets.length ? Math.max(...comparisonTargets) : 0,
+  candidateTargetTotal,
   gapSeconds: round(gapSeconds),
   overlapSeconds: round(overlapSeconds),
   planIsGapFree: gapSeconds < 0.001 && overlapSeconds < 0.001,
   rule:
-    "Fetch against the complete episode plan. Do not descend, storyboard, or render until every allocation has enough reviewed usable media for its full interval; video downloads include 15% edit handles and still/document allocations cover their exact planned seconds.",
+    `Fetch against the complete episode plan. Do not descend, storyboard, or render until every allocation has enough reviewed usable media for its full interval; video downloads include ${videoHandleReservePercent}% edit handles and still/document allocations cover their exact planned seconds.`,
   autonomousRecovery: {
     trigger:
       "Any allocation has insufficient reviewed usable duration, failed relevance, failed rights, failed technical QA, or a still hold longer than the active style-profile maximum.",
@@ -207,13 +231,13 @@ const cursorDocument = {
       progress?.updatedAt || activeMatch?.[5]?.trim() || completedMatch?.[3]?.trim() || null,
     exactCommand:
       activeMatch && activeStage?.script
-        ? `npm.cmd run ${activeStage.script}`
+        ? `${NPM} run ${activeStage.script}`
         : currentShortlist && activeStage?.script
-          ? `npm.cmd run ${activeStage.script}`
+          ? `${NPM} run ${activeStage.script}`
         : activeStage?.next
           ? map.stages.find((stage) => stage.id === activeStage.next)?.command ||
             (map.stages.find((stage) => stage.id === activeStage.next)?.script
-              ? `npm.cmd run ${map.stages.find((stage) => stage.id === activeStage.next).script}`
+              ? `${NPM} run ${map.stages.find((stage) => stage.id === activeStage.next).script}`
               : null)
           : null,
     nextStageId: activeStage?.next || null,
@@ -252,9 +276,9 @@ const cursorDocument = {
     activeMatch?.[2] === "RUNNING"
       ? "Do not duplicate this stage. Monitor the heartbeat and item cursor; if stale, apply the recovery rules in PRODUCTION_EXECUTION_BLUEPRINT.md."
       : currentShortlist
-        ? "S13 is ready. Run npm.cmd run history:strips to materialize the exact current shortlist; then inspect visible evidence in a separate review stage."
+        ? `S13 is ready. Run ${NPM} run history:strips to materialize the exact current shortlist; then inspect visible evidence in a separate review stage.`
         : completedImmutableCandidates
-        ? "Candidate batch is complete and immutable. Continue at S13: author the minimal comparative shortlist, then run npm.cmd run history:strips."
+        ? `Candidate batch is complete and immutable. Continue at S13: author the minimal comparative shortlist, then run ${NPM} run history:strips.`
         : activeStage?.next
           ? `Continue at ${activeStage.next} only after the current stage evidence passes.`
         : "Resolve the first incomplete stage from PIPELINE_STATE.md and the execution map.",

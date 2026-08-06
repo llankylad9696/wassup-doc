@@ -6,6 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+// TERMINAL_RESET_STAGE is the sentinel stage name this tool writes and stage_runner.mjs reads to
+// recognise a deliberately-wiped journal. It used to be an independent string literal in each file
+// (2026-08-06).
+import {TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),EP=(args.find(value=>/^(?:EP|Ep)\d{3,4}$/.test(value))||"").toUpperCase();
 verifyGateIntegrity("reset_episode.mjs");
@@ -54,7 +58,12 @@ for(const entry of fs.readdirSync(ROOT,{withFileTypes:true})){
   if(!entry.isFile())continue;const target=path.join(ROOT,entry.name);
   if(inputPattern.test(entry.name)&&!KEEP_INPUTS)rm(target,"episode input");
   else if(new RegExp(`${EP}.*script|script.*${EP}`,"i").test(entry.name)&&/\.(md|txt|docx)$/i.test(entry.name)&&!KEEP_INPUTS)rm(target,"episode script");
-  else if(entry.name.toLowerCase()===`nanobanana_prompts_${epKey}.md`||/\.(log|tmp)$/i.test(entry.name))rm(target,"episode prompt/log");
+  // Any episode-scoped image-prompt markdown at the repo root, not one hardcoded generator's file
+  // name (2026-08-06). This used to match only "nanobanana_prompts_<ep>.md", so a channel whose
+  // prompt sheet is named for a different image model left that file behind on every reset -- and
+  // the literal had to be hand-edited to ship such a channel. Still episode-scoped (the name must
+  // contain this episode's id) and still limited to .md at the root, so nothing unrelated matches.
+  else if((/prompts?[_-]/i.test(entry.name)&&/\.md$/i.test(entry.name)&&entry.name.toLowerCase().includes(epKey))||/\.(log|tmp)$/i.test(entry.name))rm(target,"episode prompt/log");
 }
 for(const entry of fs.existsSync(path.join(ROOT,"assets"))?fs.readdirSync(path.join(ROOT,"assets"),{withFileTypes:true}):[])if(entry.isFile()&&inputPattern.test(entry.name)&&!KEEP_INPUTS)rm(path.join(ROOT,"assets",entry.name),"episode input in assets");
 
@@ -131,9 +140,9 @@ if(fs.existsSync(archiveDir))rm(archiveDir,"old local episode archive (archives 
 
 if(!DRY){
   const resetAt=new Date().toISOString(),journalFile=path.join(ROOT,"build","stage_journal.json"),statusFile=path.join(ROOT,"build","STAGE_STATUS.md");
-  const journal={schemaVersion:1,project:path.basename(ROOT),episode:null,updatedAt:resetAt,lastCompleted:{stage:"accepted-final-reset",status:"completed",agent:process.env.PRODUCTION_AGENT||"user-shell",episode:EP,completedAt:resetAt,next:"declare production mode for the next episode"},active:{},history:[]};
+  const journal={schemaVersion:1,project:path.basename(ROOT),episode:null,updatedAt:resetAt,lastCompleted:{stage:TERMINAL_RESET_STAGE,status:"completed",agent:process.env.PRODUCTION_AGENT||"user-shell",episode:EP,completedAt:resetAt,next:"declare production mode for the next episode"},active:{},history:[]};
   const journalTemp=`${journalFile}.${process.pid}.tmp`;fs.writeFileSync(journalTemp,`${JSON.stringify(journal,null,2)}\n`,{flag:"wx"});fs.renameSync(journalTemp,journalFile);
-  const status=`# STAGE STATUS — ${path.basename(ROOT)}\nUpdated: ${resetAt}\n\n## Last completed\n- accepted-final-reset by ${process.env.PRODUCTION_AGENT||"user-shell"} at ${resetAt}\n- Next: declare production mode for the next episode\n\n## Active or interrupted work\n- none\n`;
+  const status=`# STAGE STATUS — ${path.basename(ROOT)}\nUpdated: ${resetAt}\n\n## Last completed\n- ${TERMINAL_RESET_STAGE} by ${process.env.PRODUCTION_AGENT||"user-shell"} at ${resetAt}\n- Next: declare production mode for the next episode\n\n## Active or interrupted work\n- none\n`;
   const statusTemp=`${statusFile}.${process.pid}.tmp`;fs.writeFileSync(statusTemp,status,{flag:"wx"});fs.renameSync(statusTemp,statusFile);
   const stateFile=path.join(ROOT,"PIPELINE_STATE.md");
   fs.writeFileSync(stateFile,`# PIPELINE_STATE — ${path.basename(ROOT)}\nLast updated: ${new Date().toISOString()}\n\n## Episode in flight: ${KEEP_INPUTS?`${EP} — redo inputs retained`:"idle — awaiting next episode"}\n\n## Live log (machine-appended)\n- [${new Date().toISOString()}] RESET [${process.env.PRODUCTION_AGENT||"user-shell"}]: ${EP} cleared; exact final ${PURGE_FINAL?"purged":"preserved"}; fetched/generated media removed; no local archive retained.\n`);

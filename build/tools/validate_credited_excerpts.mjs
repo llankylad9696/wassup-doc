@@ -10,10 +10,31 @@ const value=flag=>{const index=args.indexOf(flag);return index>=0?String(args[in
 const POLICY_FILE=path.join(ROOT,"build","config","credited_excerpt_policy.json"),MANIFEST=path.join(ROOT,"assets","credited_excerpts","manifest.json");
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const substantive=(input,length)=>String(input||"").trim().length>=length;
-const FFPROBE=[process.env.FFPROBE_PATH,path.join(ROOT,"node_modules","ffprobe-static","bin","win32","x64","ffprobe.exe"),path.join(ROOT,"..","node_modules","ffprobe-static","bin","win32","x64","ffprobe.exe")].filter(Boolean).find(file=>fs.existsSync(file))||"ffprobe";
+// Platform-aware bundled ffprobe (2026-08-06): the two candidate paths were win32/x64/ffprobe.exe
+// literals, so on macOS/Linux neither existed and this silently fell through to whatever "ffprobe"
+// is on PATH -- a different build than the one the pin guarantees, i.e. different probe behaviour
+// between environments for a rights-enforcement gate.
+const FFPROBE_BIN=`ffprobe${process.platform==="win32"?".exe":""}`;
+const FFPROBE=[process.env.FFPROBE_PATH,path.join(ROOT,"node_modules","ffprobe-static","bin",process.platform,process.arch,FFPROBE_BIN),path.join(ROOT,"..","node_modules","ffprobe-static","bin",process.platform,process.arch,FFPROBE_BIN)].filter(Boolean).find(file=>fs.existsSync(file))||"ffprobe";
 verifyGateIntegrity("validate_credited_excerpts.mjs");
 if(!fs.existsSync(POLICY_FILE))throw new Error("credited excerpt policy missing");
 const policy=JSON.parse(fs.readFileSync(POLICY_FILE,"utf8")),episode=value("--episode").toUpperCase();
+// FAIL CLOSED on a policy that cannot express its own limits (2026-08-06). Every numeric limit
+// below is used as `x > Number(policy.field)`, and a missing field makes that `x > NaN`, which is
+// ALWAYS false -- so an omitted maximumClipSeconds did not fail the run, it silently removed the
+// clip-length cap entirely, and likewise for the per-source total and the runtime share. A rights
+// gate whose limits are absent must refuse, not pass everything.
+for(const field of ["maximumClipSeconds","maximumTotalSecondsPerSourcePerEpisode","maximumEpisodeRuntimeShare"]){
+  if(!Number.isFinite(Number(policy[field]))||Number(policy[field])<=0)throw new Error(`credited_excerpt_policy.json: ${field} must be a positive number -- an absent limit silently disables the check it governs`);
+}
+// Allowed frame sizes are policy DATA, defaulting to this channel's 1080p contract. The check used
+// to hardcode width===1920 && height===1080, so a channel delivering 4K or vertical could never
+// register a compliant excerpt without editing this gated tool.
+const DEFAULT_ALLOWED_RESOLUTIONS=[{width:1920,height:1080}];
+const allowedResolutions=policy.allowedResolutions===undefined?DEFAULT_ALLOWED_RESOLUTIONS:policy.allowedResolutions;
+if(!Array.isArray(allowedResolutions)||!allowedResolutions.length||allowedResolutions.some(r=>!Number.isInteger(r?.width)||!Number.isInteger(r?.height)||r.width<=0||r.height<=0))throw new Error("credited_excerpt_policy.json: allowedResolutions must be a non-empty array of {width,height} positive integers");
+const resolutionAllowed=(width,height)=>allowedResolutions.some(r=>r.width===width&&r.height===height);
+const allowedResolutionLabel=allowedResolutions.map(r=>`${r.width}x${r.height}`).join(", ");
 if(episode&&!/^EP\d{3}$/.test(episode))throw new Error("--episode must be EP###");
 if(!fs.existsSync(MANIFEST)){
   const root=path.join(ROOT,"assets","credited_excerpts");
@@ -46,7 +67,7 @@ for(const entry of manifest.assets||[]){
   const probe=spawnSync(FFPROBE,["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",file],{encoding:"utf8",windowsHide:true,shell:false});
   let info={};try{info=JSON.parse(probe.stdout||"{}");}catch{}
   const duration=Number(info.format?.duration||0),video=(info.streams||[]).find(stream=>stream.codec_type==="video"),audio=(info.streams||[]).find(stream=>stream.codec_type==="audio");
-  if(probe.status!==0||!video||video.width!==1920||video.height!==1080||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==Boolean(entry.sourceAudioRetained))errors.push(`${label}: media decode/frame/duration/audio contract failed`);
+  if(probe.status!==0||!video||!resolutionAllowed(video.width,video.height)||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==Boolean(entry.sourceAudioRetained))errors.push(`${label}: media decode/frame/duration/audio contract failed (allowed frame sizes: ${allowedResolutionLabel})`);
   if(!Number.isFinite(Number(entry.durationSec)))errors.push(`${label}: durationSec missing or not a number`);
   else if(Math.abs(duration-Number(entry.durationSec))>0.1)errors.push(`${label}: recorded duration drifted`);
   const totalKey=`${entry.episode}\0${entry.sourceVideoId}`,total=(totals.get(totalKey)||0)+duration;totals.set(totalKey,total);

@@ -24,7 +24,12 @@ const ACCEPT = process.argv.includes("--accept");
 const EPISODE = episodeFrom(ROOT, process.argv.find(a => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "");
 if (!EPISODE) { console.error("snapshot_regression: no declared episode — run `npm run mode -- <mode> --episode EPxxx` first, or pass EPxxx"); process.exit(2); }
 const CHAPTERS_DIR = path.join(ROOT, "videos", EPISODE, "chapters");
-const BASELINE_DIR = path.join(ROOT, "build", "analytics", "snapshot_baseline");
+// Baselines are PER EPISODE (2026-08-06). The directory used to be episode-independent while the
+// file name is just the chapter name, so two episodes with a chapter called "ch1_items_10_9" wrote
+// to the same baseline PNG: the second episode either silently overwrote the first's golden frame
+// or, worse, was diffed against it and reported drift (or clean) against completely unrelated
+// footage. The whole point is comparing an episode to ITS own accepted render.
+const BASELINE_DIR = path.join(ROOT, "build", "analytics", "snapshot_baseline", EPISODE);
 const MAD_THRESHOLD = 6; // matches audit_all.mjs's NEAR-DUPE threshold: below this, visually the same frame
 
 // Same audited fix as render_chapter.mjs's sh(): spawnSync(exe,args,{shell:false}) throws EINVAL
@@ -112,9 +117,14 @@ async function main() {
     console.log(line);
   }
   const drifted = results.filter(r => r.status === "DRIFT");
-  const checkedCount = results.length - results.filter(r => r.status === "error").length;
+  const errored = results.filter(r => r.status === "error");
+  const checkedCount = results.length - errored.length;
   if (drifted.length) { console.error(`\nSNAPSHOT REGRESSION FAIL: ${drifted.length} beat(s) drifted unexpectedly.`); process.exitCode = 1; }
   else if (!results.length || checkedCount === 0) { console.error(`\nSNAPSHOT REGRESSION FAIL: 0/${results.length} beat(s) could be captured — regression could not be verified (fail-closed).`); process.exitCode = 1; }
+  // ANY uncaptured target is a failure, not just all of them (2026-08-06). With 1 error and 2 clean
+  // targets this printed "2 beat(s) checked, no unexpected drift" and exited 0 -- a pass claim
+  // covering a beat that was never actually compared. Fail closed per target, not per run.
+  else if (errored.length) { console.error(`\nSNAPSHOT REGRESSION FAIL: ${errored.length} of ${results.length} beat(s) could not be captured (${errored.map(r => r.label).join(", ")}) — those beats are unverified, so this run cannot claim "no drift".`); process.exitCode = 1; }
   else console.log(`\nSNAPSHOT REGRESSION: ${checkedCount} beat(s) checked, no unexpected drift.`);
 }
 

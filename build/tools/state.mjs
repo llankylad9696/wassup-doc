@@ -107,7 +107,11 @@ function requireRealWork(subject, status, evidence, commit, auto) {
   // Anchoring to the FIRST (oldest) match — the original bug here — lets stale evidence from an
   // abandoned earlier attempt satisfy the freshness check for a "done" claimed much later.
   // Anchor to the MOST RECENT START instead, matching what "this step" actually means on retry.
-  const startRe = new RegExp(`\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})\\] (?:STEP|RENDER) START \\[.+?\\]: ${escSubject}\\b`, "g");
+  // End-of-token lookahead instead of \b (2026-08-06): \b requires a WORD character on one side,
+  // so a subject ending in punctuation ("fix!", "render (ch3)") never matched its own START line --
+  // and this gate then refused a legitimate "done" with "no STEP/RENDER START logged". The
+  // lookahead still prevents "fix" from matching a START line for "fixture".
+  const startRe = new RegExp(`\\[(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})\\] (?:STEP|RENDER) START \\[.+?\\]: ${escSubject}(?![\\w-])`, "g");
   const starts = [...stateTxt.matchAll(startRe)].map(m => new Date(m[1].replace(" ", "T") + ":00Z").getTime());
   if (!starts.length) {
     console.error(`✘ REFUSED: no STEP/RENDER START logged for "${subject}" — a "done" claim requires a real START entry to check evidence freshness against. Hard gate, no exceptions.`);
@@ -124,7 +128,9 @@ function requireRealWork(subject, status, evidence, commit, auto) {
 function upsertChecklist(file, section, key, line) {
   let txt = fs.readFileSync(file, "utf8");
   if (!txt.includes(`## ${section}`)) { appendSection(file, section, line); return; }
-  const re = new RegExp(`^- \\[.\\] ${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b.*$`, "m");
+  // Same \b -> end-of-token fix as requireRealWork's startRe: a key ending in punctuation never
+  // matched its existing checklist line, so every update appended a duplicate entry instead.
+  const re = new RegExp(`^- \\[.\\] ${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-]).*$`, "m");
   if (re.test(txt)) fs.writeFileSync(file, txt.replace(re, line).replace(/^Last updated:.*$/m, `Last updated: ${ts()}`));
   else appendSection(file, section, line);
 }
@@ -160,7 +166,9 @@ if (cmd === "step") {
     // project outside ROOT (this repo split off to its own .git on 2026-07-22), which put
     // evidence somewhere this repo's own git history and gate hashing could never see it.
     const target = path.join(ROOT, "SUITE_LESSONS.md");
-    ensure(target, `# SUITE_LESSONS — shared across ALL channels (synced from canonical TQP hyper)\n# Suite-relevant lessons: tooling, render environment, pipeline classes.\n\n## Errors\n\n## Fixes\n`);
+    // Header text names no specific channel (2026-08-06): "canonical TQP hyper" was one project's
+    // name written into a file this shared tool creates for every channel.
+    ensure(target, `# SUITE_LESSONS — shared across ALL channels (synced from the canonical suite checkout)\n# Suite-relevant lessons: tooling, render environment, pipeline classes.\n\n## Errors\n\n## Fixes\n`);
     appendSection(target, level === "fix" ? "Fixes" : "Errors", `- [${ts()}] ${subject} (from ${path.basename(ROOT)})`);
   } else {
     if (level === "error") appendSection(LESSONS, "Errors", `- [${ts()}] ${subject}`);

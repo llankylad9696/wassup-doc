@@ -40,6 +40,10 @@ function reportValid() {
   if (!fs.existsSync(reportPath)) return "no build/snap_report.json";
   let rep;
   try { rep = JSON.parse(fs.readFileSync(reportPath, "utf8")); } catch { return "snap_report.json unreadable"; }
+  // A file containing literal `null` (or a bare array/string) parses fine but is not a report:
+  // without this, `rep.episode` threw a raw TypeError stack instead of this guard's own diagnostic,
+  // so a corrupt-but-parseable state failed unhelpfully rather than telling the operator to re-snap.
+  if (!rep || typeof rep !== "object" || Array.isArray(rep)) return "snap_report.json is not a report object";
   if (rep.episode !== EP) return `snap_report is for ${rep.episode}, current episode is ${EP}`;
   if (rep.transcriptHash !== liveHash()) return "transcript changed since snap ran (hash mismatch)";
   // Every reported announce must appear verbatim in data.mjs on its item's line

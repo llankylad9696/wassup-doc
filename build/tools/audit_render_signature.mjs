@@ -18,9 +18,18 @@ const chaptersDir = args.find((a) => !a.startsWith("--"));
 if (!chaptersDir) { console.error("usage: audit_render_signature.mjs <chaptersDir>"); process.exit(2); }
 const ROOT = process.cwd();
 
+// PORTABILITY (2026-08-06): these ceilings were measured from THIS channel's 5 reference videos,
+// so they are channel data, not universal truth -- a finance or true-crime channel with a slower
+// (or faster) house rhythm would have had to hand-edit this gated .mjs to ship. They now ship as
+// documented DEFAULTS and can be overridden per channel by build/config/render_signature_profile.json
+// (optional; absent = these defaults). The override is VALIDATED, not merged blindly: a file that
+// exists but is unreadable/malformed/has a non-positive number is a hard FAIL, never a silent
+// fall-back to the defaults -- an unparseable ceiling file must not quietly reinstate the ceilings
+// the channel was trying to replace.
+//
 // Competitor-derived ceilings (production/BRAND_SYSTEM.md "Competitor-derived contract",
 // 2026-07-20 TwelveLabs Pegasus analysis of 5 reference channels). Ceilings, not floors/targets.
-const CUT_PACING = {
+const DEFAULT_CUT_PACING = {
   bodyMedianMaxSec: 4.2,   // measured range 1.8-4.2s; the upper bound is the ceiling to enforce
   coldOpenFloorSec: 1.2,   // fastest observed reference cold-open median; nothing may cut faster
   staticHoldMaxSec: 8.7,   // "no held static shot exceeds ~8.7s anywhere in any reference video"
@@ -30,7 +39,36 @@ const CUT_PACING = {
 // whip pan via ACCENT_ITEM_PICKS, capped at 2 each) = 6 total, regardless of episode length —
 // matches BRAND_SYSTEM.md's qualitative "a handful of times per episode total" ceiling without
 // claiming a false numeric precision the capped-at-10 TwelveLabs search-hit counts can't support.
-const ACCENT_BUDGET = { radialblur: 1, lightleak: 1, glitch: 2, whippan: 2, total: 6 };
+const DEFAULT_ACCENT_BUDGET = { radialblur: 1, lightleak: 1, glitch: 2, whippan: 2, total: 6 };
+
+const PROFILE = path.join(ROOT, "build", "config", "render_signature_profile.json");
+function loadProfile() {
+  if (!fs.existsSync(PROFILE)) return { CUT_PACING: DEFAULT_CUT_PACING, ACCENT_BUDGET: DEFAULT_ACCENT_BUDGET };
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(PROFILE, "utf8")); }
+  catch (error) { throw new Error(`build/config/render_signature_profile.json exists but is unreadable (${error.message}) -- fix or delete it; a malformed ceiling override must not silently fall back to the built-in defaults it was written to replace`); }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error("build/config/render_signature_profile.json must be a JSON object");
+  const positive = (value, where) => {
+    if (value === undefined) return null; // key omitted -> keep the default for that key only
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) throw new Error(`build/config/render_signature_profile.json ${where} must be a positive number, got ${JSON.stringify(value)}`);
+    return n;
+  };
+  const CUT_PACING = {...DEFAULT_CUT_PACING}, ACCENT_BUDGET = {...DEFAULT_ACCENT_BUDGET};
+  for (const key of Object.keys(DEFAULT_CUT_PACING)) {
+    const n = positive(doc.cutPacing?.[key], `cutPacing.${key}`);
+    if (n !== null) CUT_PACING[key] = n;
+  }
+  for (const key of Object.keys(DEFAULT_ACCENT_BUDGET)) {
+    const n = positive(doc.accentBudget?.[key], `accentBudget.${key}`);
+    if (n !== null) ACCENT_BUDGET[key] = n;
+  }
+  // An unknown key is a typo, and a typo in a ceiling file is a silently-unenforced ceiling.
+  for (const key of Object.keys(doc.cutPacing || {})) if (!(key in DEFAULT_CUT_PACING)) throw new Error(`build/config/render_signature_profile.json cutPacing.${key} is not a recognised ceiling`);
+  for (const key of Object.keys(doc.accentBudget || {})) if (!(key in DEFAULT_ACCENT_BUDGET)) throw new Error(`build/config/render_signature_profile.json accentBudget.${key} is not a recognised budget`);
+  return { CUT_PACING, ACCENT_BUDGET };
+}
+const { CUT_PACING, ACCENT_BUDGET } = loadProfile();
 
 let ok = true;
 const fail = (msg) => { ok = false; console.error(`✘ RENDER SIGNATURE FAIL: ${msg}`); };

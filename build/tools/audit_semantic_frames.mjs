@@ -22,6 +22,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -133,23 +134,19 @@ if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs
 const trP = path.join(ROOT, "videos", EP, "build", "transcript", "audio.json");
 let words = [];
 if (fs.existsSync(trP)) {
-  try {
-    const tr = JSON.parse(fs.readFileSync(trP, "utf8"));
-    // Format-based (not magnitude-heuristic) unit resolution, matching lib/transcript_cue.mjs's
-    // canonical loadWords(): segments[].words[].start is already in seconds (AssemblyAI); a
-    // ">10000 means ms" guess mis-normalizes both very long real-second videos and the first ~10s
-    // of a ms-timestamped file.
-    if (Array.isArray(tr.segments)) {
-      for (const seg of tr.segments) for (const w of seg.words || [])
-        words.push({ t: w.start ?? w.t ?? 0, w: String(w.text ?? w.word ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
-    } else if (Array.isArray(tr.transcription)) {
-      for (const seg of tr.transcription) for (const tok of seg.tokens || [])
-        words.push({ t: (tok.offsets?.from ?? 0) / 1000, w: String(tok.text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") });
-    }
-  } catch {}
+  // 2026-08-06: this file used to carry its OWN copy of the segments[]/transcription[] parsing and
+  // its own word normalization, "matching" lib/transcript_cue.mjs's canonical loadWords() only by
+  // convention -- the exact two-implementations-of-one-rule drift that lib/transcript_cue.mjs's
+  // own header says caused the EP001 74-second timing incident. Call the canonical loader instead,
+  // and normalize cue tokens with the same tokenize() it normalizes words with, so the two sides of
+  // the comparison can no longer diverge. A transcript that exists but cannot be loaded is
+  // reported, not swallowed: it degrades to the locked timelineStartSec fallback below, and any
+  // beat that fallback cannot cover is already a hard fail at the coverage check.
+  try { words = loadWords(trP).words.map(w => ({ t: w.start, w: w.norm })); }
+  catch (error) { console.error(`⚠ SEMANTIC QA: transcript ${path.relative(ROOT, trP)} unusable for cue anchoring (${error.message}) -- falling back to locked storyboard timings`); }
 }
 const findCueStart = (cue) => {
-  const target = String(cue || "").toLowerCase().split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean).slice(0, 5);
+  const target = tokenize(String(cue || "")).slice(0, 5);
   if (target.length < 3 || !words.length) return null;
   for (let i = 0; i + target.length <= words.length; i++) {
     let ok = true;
@@ -235,7 +232,11 @@ for (const w of windows) {
 }
 if (fails) { console.error(`\n✘ ${fails} frame(s) could not be extracted — coverage must be 100%`); process.exit(1); }
 const sourceHashes = {};
-for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json")]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
+// trP (the word-level transcript) is hashed too as of 2026-08-06: every non-item beat's review
+// WINDOW is derived from it by cue search, so a transcript edited after extraction silently moves
+// the windows the reviewer's verdicts were bound to, while --verify -- which only hashed
+// final.json/data.mjs/storyboard_lock.json -- still reported the sources unchanged.
+for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json"), trP]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
 // producerRunId (CONTROL #4): this is the extraction/producer half's stage identity. --verify below
 // refuses if the reviewer's STAGE_RUN_ID matches this one.
 const producerRunId = String(process.env.STAGE_RUN_ID || "");

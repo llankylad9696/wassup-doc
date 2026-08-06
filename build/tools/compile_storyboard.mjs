@@ -12,7 +12,12 @@ const die=m=>{console.error(`compile_storyboard: ${m}`);process.exit(1);};
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const read=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){die(`${path.relative(ROOT,file)} unreadable: ${error.message}`);}};
 const norm=value=>String(value||"").replaceAll("\\","/");
-const atomic=(file,value)=>{const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
+// Temp name carries random bytes as well as the pid (2026-08-06): a pid-only name means a run
+// killed between writeFileSync and renameSync leaves <file>.<pid>.tmp behind, and the next run the
+// OS hands that recycled pid dies on an unhandled EEXIST from "wx" -- permanently unable to
+// compile. "wx" is kept (it is what makes a genuinely concurrent writer collide loudly instead of
+// interleaving); the randomness only makes the name unique per attempt.
+const atomic=(file,value)=>{const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
 
 if(!fs.existsSync(FINAL)||!fs.existsSync(LOCK))die("final storyboard and schema-v2 lock are required");
 const final=read(FINAL),lock=read(LOCK),finalSha256=sha(FINAL),lockSha256=sha(LOCK);

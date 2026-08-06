@@ -21,14 +21,29 @@ const run = (cmd, args) => {
   // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
   // npm's JavaScript entrypoint directly so this probe remains shell-free.
   if (cmd === "npx" && process.platform === "win32") {
-    const npxCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+    // npm does not always live beside node.exe: nvm-windows, Volta, and portable/zip installs put
+    // it elsewhere, and this path was assumed to exist unconditionally -- so the probe spawned a
+    // non-existent script and the check FAILED even though npx worked fine. Try the known layouts
+    // and only then give up with a diagnosable result instead of a mystery non-zero status.
+    const candidates = [
+      path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js"),
+      path.join(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npx-cli.js"),
+      path.join(ROOT, "node_modules", "npm", "bin", "npx-cli.js"),
+    ];
+    const npxCli = candidates.find(file => fs.existsSync(file));
+    if (!npxCli) return { status: 1, stdout: "", stderr: `npx-cli.js not found near ${process.execPath}; searched: ${candidates.join(", ")}` };
     return spawnSync(process.execPath, [npxCli, ...args], { shell: false, encoding: "utf8", timeout: 120000 });
   }
   return spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
 };
 const runDirect = (cmd, args) => spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
-const bundledFfmpeg = path.join(ROOT, "node_modules", "ffmpeg-static", "ffmpeg.exe");
-const bundledFfprobe = path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", "x64", "ffprobe.exe");
+// Platform-aware bundled-binary paths (2026-08-06). These were hardcoded to ffmpeg.exe and
+// bin/win32/x64/ffprobe.exe, so on macOS/Linux existsSync() was always false and the bundled
+// fallback could never satisfy the check even though ffmpeg-static/ffprobe-static ship a valid
+// binary for those platforms -- preflight failed on a machine that was actually fine.
+const EXE = process.platform === "win32" ? ".exe" : "";
+const bundledFfmpeg = path.join(ROOT, "node_modules", "ffmpeg-static", `ffmpeg${EXE}`);
+const bundledFfprobe = path.join(ROOT, "node_modules", "ffprobe-static", "bin", process.platform, process.arch, `ffprobe${EXE}`);
 const ffmpegReady = run("ffmpeg", ["-version"]).status === 0 || (fs.existsSync(bundledFfmpeg) && runDirect(bundledFfmpeg, ["-version"]).status === 0);
 const ffprobeReady = run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0);
 
@@ -54,6 +69,7 @@ const OPTIONAL = /kokoro|musicgen|docker/i;
 const PIN_LAG_OK = /^version$/i;
 const doc = run("npx", ["hyperframes", "doctor", "--json"]);
 let requiredFails = null;
+let doctorParseError = "";
 try {
   const j = JSON.parse((doc.stdout || "").replace(/^﻿/, ""));
   requiredFails = j.checks.filter(c => !c.ok && !OPTIONAL.test(c.name) && !PIN_LAG_OK.test(c.name) && !/optional/i.test(c.detail || ""))
@@ -62,7 +78,12 @@ try {
     console.log(`i  doctor: ${c.name} — pin intentionally lags npm latest (bump is a scheduled event, master §12)`);
   for (const c of j.checks.filter(c => !c.ok && !requiredFails.includes(c)))
     console.log(`i  doctor optional: ${c.name} — ${c.detail || ""} (unused fallback, by design)`);
-} catch {}
+} catch (error) {
+  // Was a bare `catch {}`: the only surviving symptom was the generic "doctor output unparseable"
+  // detail, with nothing about WHAT came back. Keep the reason so a malformed/prefixed stdout is
+  // diagnosable instead of a dead end.
+  doctorParseError = `${error.message}; first 200 chars of stdout: ${JSON.stringify((doc.stdout || "").slice(0, 200))}`;
+}
 // HyperFrames 0.7.26 on native Windows can abort `doctor --json` before emitting JSON when
 // Docker is absent, even though Docker is optional for this pipeline. Prove the same required
 // capabilities directly instead of letting an optional Docker probe make preflight unusable.
@@ -83,7 +104,7 @@ if (requiredFails === null && process.platform === "win32") {
   console.log("i  doctor JSON unavailable because optional Docker is absent; required checks verified directly");
 }
 check("hyperframes doctor (required checks)", requiredFails !== null && requiredFails.length === 0,
-  requiredFails === null ? "doctor output unparseable" : requiredFails.map(c => c.name).join(", "));
+  requiredFails === null ? `doctor output unparseable${doctorParseError ? ` — ${doctorParseError}` : ""}` : requiredFails.map(c => c.name).join(", "));
 
 // 4. full skill set installed AND current (incl. hyperframes-keyframes)
 const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animation",
@@ -150,12 +171,18 @@ const providerRegistry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/confi
 try { const providerContracts=testProviderContracts(ROOT);check("provider registry/contracts/adapters coherent",true,`${providerContracts.contracts} contracts / ${providerContracts.adapters} adapters`); }
 catch(error){ check("provider registry/contracts/adapters coherent",false,error.message); }
 const providerKeys = [...new Set(providerRegistry.providers.filter(p => p.required).flatMap(p => p.keys))];
+// Key names are interpolated into a RegExp, so escape them (2026-08-06): an unescaped "." in a
+// registry key name is a wildcard, and a DIFFERENT line in .env could satisfy the match, reporting
+// a missing credential as resolvable.
+const escapeRe = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 for (const k of [...providerKeys, "ASSEMBLYAI_API_KEY"]) {
-  const v = process.env[k] || (envTxt.match(new RegExp(`^${k}=(.+)$`, "m")) || [])[1] || "";
-  // Europeana issued keys may be exactly 10 characters (the live probe confirms
-  // this value is accepted); require non-empty credentials rather than an
-  // arbitrary length that rejects a valid provider key.
-  check(`${k} resolvable`, v.trim().length >= 10);
+  const v = process.env[k] || (envTxt.match(new RegExp(`^${escapeRe(k)}=(.+)$`, "m")) || [])[1] || "";
+  // Europeana issued keys may be exactly 10 characters (the live probe confirms this value is
+  // accepted); require non-empty credentials rather than an arbitrary length that rejects a valid
+  // provider key. The code said >= 10 while this comment said non-empty -- the comment was the
+  // intent, and >= 10 would reject a legitimately shorter token (2026-08-06). Whether a key
+  // actually WORKS is proven by the live probe in preflight_media_sources.mjs, not by its length.
+  check(`${k} resolvable`, v.trim().length > 0);
 }
 const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools/preflight_media_sources.mjs")]);
 check("full media provider suite reachable", mediaPreflight.status === 0,
@@ -210,18 +237,34 @@ for (const d of ["assets/sfx", "assets/bgm", "assets/cutouts"])
 const genPath = path.join(ROOT, "build", "gen.mjs");
 if (fs.existsSync(genPath)) {
   const gen = fs.readFileSync(genPath, "utf8");
-  const missing = [...gen.matchAll(/src:url\('((?:assets\/)?fonts\/[^']+)'\)/g)]
-    .map(m => m[1]).filter(rel => !fs.existsSync(path.join(ROOT, rel)));
-  check("generator fonts all present", missing.length === 0,
-    missing.length ? `MISSING: ${[...new Set(missing)].join(", ")} — install the real files (fontsource/Google TTFs), never rely on fallback` : "");
+  // The old pattern only matched SINGLE-quoted urls whose path began with "fonts/" or
+  // "assets/fonts/". Any other shape gen.mjs might emit (double quotes, unquoted, "../fonts/", a
+  // different directory) matched nothing, and matching nothing looked exactly like "all fonts
+  // present" -- a no-fallback hard gate that silently passes is the failure mode this whole file
+  // exists to prevent. Match any local (non-http/data) font url in a src:url(...), and fail closed
+  // when the generator declares @font-face rules but this scan resolves zero of them.
+  const refs = [...gen.matchAll(/src:\s*url\((['"]?)([^'")]+)\1\)/g)]
+    .map(m => m[2].trim())
+    .filter(ref => ref && !/^(?:https?:|data:)/i.test(ref));
+  const missing = refs.filter(rel => !fs.existsSync(path.resolve(ROOT, rel.replace(/^\.\//, ""))));
+  const declaresFonts = /@font-face/.test(gen);
+  check("generator fonts all present", missing.length === 0 && !(declaresFonts && refs.length === 0),
+    missing.length ? `MISSING: ${[...new Set(missing)].join(", ")} — install the real files (fontsource/Google TTFs), never rely on fallback`
+      : declaresFonts && refs.length === 0 ? "gen.mjs declares @font-face but no local src:url() font path could be parsed — this check cannot evaluate anything; fix the scan before trusting it"
+      : `${refs.length} font file(s) verified`);
 }
 
 // 8. suite parity — shared tools + pin must match the canonical project (upgrade propagation,
 // master §12). A drifted sibling fails until `npm run sync` has pushed the upgrade here.
+// The check name and comment used to name one specific channel ("TQP"), which is wrong text on
+// every other channel using this shared tool. Label it with whatever the configured canonical
+// checkout actually is (2026-08-06). Declared outside the try so the catch below can use it too.
+let canonicalLabel = "the canonical suite";
 try {
   const { CANONICAL, SHARED, SIBLINGS } = await import("./sync_suite.mjs");
+  canonicalLabel = path.basename(path.resolve(CANONICAL)) || canonicalLabel;
   // A standalone channel with no sibling targets is already its own canonical suite. Do not
-  // compare its intentionally channel-specific implementation to the parent TQP checkout.
+  // compare its intentionally channel-specific implementation to the parent canonical checkout.
   if (SIBLINGS.length > 1 && path.resolve(ROOT).toLowerCase() !== path.resolve(CANONICAL).toLowerCase()) {
     const drifted = SHARED.filter(rel => {
       const a = path.join(CANONICAL, rel), b = path.join(ROOT, rel);
@@ -230,10 +273,10 @@ try {
     });
     const canonPin = JSON.parse(fs.readFileSync(path.join(CANONICAL, "package.json"), "utf8")).devDependencies.hyperframes;
     if (pin !== canonPin) drifted.push(`hyperframes pin (${pin} ≠ canonical ${canonPin})`);
-    check("suite parity with canonical (TQP)", drifted.length === 0,
+    check(`suite parity with canonical (${canonicalLabel})`, drifted.length === 0,
       drifted.length ? `drifted: ${drifted.join(", ")} — run npm run sync` : "");
   }
-} catch (e) { check("suite parity with canonical (TQP)", false, e.message); }
+} catch (e) { check(`suite parity with canonical (${canonicalLabel})`, false, e.message); }
 
 let fail = 0;
 for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘"}  ${r.name}${r.detail ? "  — " + r.detail : ""}`); }

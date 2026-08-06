@@ -121,12 +121,50 @@ function rationaleFor(item, manifestEntry) {
 //      read as one unvarying treatment. detail-push and lateral-drift now render as genuinely
 //      different camera motion in gen.mjs (2026-07-20 fix) -- previously both fell into gen.mjs's
 //      shared else-branch and were visually identical despite the rotation here.
-const THEMATIC_FALLBACK_RE = /truthfully carries|category-?level|category context|without impersonating|thematic/i;
-const LITERAL_EVIDENCE_RE = /label (?:is |reads?|shows?|visible)|ingredient (?:list|panel)|nutrition facts|legible|readable text|reads clearly/i;
+// PORTABILITY (2026-08-06): these two cue sets decide whether an asset gets the archival
+// contextual-evidence treatment, and the literal set below is written in FOOD vocabulary
+// ("ingredient list", "nutrition facts"). On a true-crime or finance channel a genuinely literal
+// piece of evidence -- "the police report's case number is legible", "the filing's line items read
+// clearly" -- would still match the niche-neutral half of the pattern, but nothing niche-specific
+// would ever fire, so those channels could never reach contextual-evidence for their own document
+// classes. The defaults below stay exactly as they were (this channel's behavior is unchanged);
+// a channel that needs its own vocabulary now supplies it in its style profile as
+// motionGrammar.evidenceCues.{literal,thematicFallback} (arrays of regex source strings) instead of
+// hand-editing this gated tool. A present-but-malformed block is a hard FAIL, never a silent
+// fall-back to this channel's food vocabulary -- silently using the wrong niche's cue list is the
+// exact failure this override exists to prevent.
+const DEFAULT_THEMATIC_FALLBACK = ["truthfully carries", "category-?level", "category context", "without impersonating", "thematic"];
+const DEFAULT_LITERAL_EVIDENCE = ["label (?:is |reads?|shows?|visible)", "ingredient (?:list|panel)", "nutrition facts", "legible", "readable text", "reads clearly"];
+function cueRegex(configured, fallback, where) {
+  if (configured === undefined) return new RegExp(fallback.join("|"), "i");
+  if (!Array.isArray(configured) || !configured.length || configured.some(p => typeof p !== "string" || !p.trim())) {
+    throw new Error(`author_storyboard_draft: style profile motionGrammar.evidenceCues.${where} must be a non-empty array of non-empty regex source strings`);
+  }
+  try { return new RegExp(configured.join("|"), "i"); }
+  catch (error) { throw new Error(`author_storyboard_draft: style profile motionGrammar.evidenceCues.${where} is not a valid regular expression (${error.message})`); }
+}
+const THEMATIC_FALLBACK_RE = cueRegex(style.motionGrammar?.evidenceCues?.thematicFallback, DEFAULT_THEMATIC_FALLBACK, "thematicFallback");
+const LITERAL_EVIDENCE_RE = cueRegex(style.motionGrammar?.evidenceCues?.literal, DEFAULT_LITERAL_EVIDENCE, "literal");
 function isLiteralEvidence(manifestEntry) {
   const reason = manifestEntry?.relevance?.reason || "";
   if (!reason || THEMATIC_FALLBACK_RE.test(reason)) return false;
   return LITERAL_EVIDENCE_RE.test(reason);
+}
+// PORTABILITY (2026-08-06): the layered-blur rationale used to index the style profile's rules by
+// the literal key "product/food still", which exists ONLY in listicle_senior.json. Every other
+// profile (documentary, true_crime, explainer -- all shipped in build/style_profiles/) has a rule
+// covering the same treatment under its own niche-appropriate key ("single flattened editorial
+// still", "single flattened location or evidence photo", "single flattened photo"), so a non-food
+// channel emitted the string "undefined -- applied to this ... still" into every such beat's
+// motionRationale. Look the rule up by the TREATMENT it prescribes instead of by one channel's key
+// name; if the profile has no rule mentioning the treatment at all, say so plainly rather than
+// interpolating undefined.
+function ruleTextFor(treatment) {
+  const rules = style.motionGrammar?.rules || {};
+  for (const [key, text] of Object.entries(rules)) {
+    if (typeof text === "string" && text.includes(treatment)) return `${key}: ${text}`;
+  }
+  return `profile "${style.id}" declares no motionGrammar rule mentioning ${treatment}`;
 }
 const MOTION_ALT_IMAGE = ["detail-push", "lateral-drift"];
 // Counts CONSECUTIVE IMAGE beats regardless of productionClass -- resets only when a video or
@@ -215,7 +253,7 @@ const beats = allocations.map((allocation, index) => {
         : pick.treatment === "collage-build"
         ? `3-5 distinct already-reviewed real images support a genuine collage moment for this recap/re-hook beat per image_treatment_policy.json's selectionOrder; provenance-frame modifier applied since these are independently-sourced images of mixed native resolution (image_treatment_policy.json modifiers.provenance-frame).`
         : pick.treatment === "layered-blur"
-        ? `${style.motionGrammar.rules["product/food still"]} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
+        ? `${ruleTextFor("layered-blur")} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
         : `Restrained alternate (${pick.treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
     }
   }

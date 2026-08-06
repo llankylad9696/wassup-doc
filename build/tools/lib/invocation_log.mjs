@@ -31,7 +31,11 @@ function mutate(fn){
     // entries link correctly to the already-validated prefix, instead of re-walking everything.
     let previous=state.lastHash;
     for(let i=beforeLen;i<log.length;i++){const entry=log[i];if(entry.prevHash!==previous||entry.entryHash!==digest(payload(entry)))throw new Error(`tool invocation ledger hash chain is invalid at entry ${i}`);previous=entry.entryHash;}
-    const temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
+    // Random suffix, not the pid alone (2026-08-06): a run killed between write and rename leaves
+    // <file>.<pid>.tmp behind, and the next process the OS hands that recycled pid dies on an
+    // unhandled EEXIST from "wx" -- permanently unable to write the ledger, which every gated tool
+    // treats as a hard failure. "wx" stays; only the name is made unique per attempt.
+    const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
   }finally{try{fs.closeSync(fd);}catch{}fs.rmSync(lock,{force:true});}
 }
 

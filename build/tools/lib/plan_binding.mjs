@@ -99,9 +99,17 @@ function supersessionCovers(record, planPath, root) {
   const rootWithSep = root.endsWith(path.sep) ? root : root + path.sep;
   if (!snapshotPath.startsWith(rootWithSep)) return false; // ledger entry points outside the repo -- reject, never resolve
   try {
-    if (!fs.statSync(snapshotPath).isFile()) return false; // malformed ledger entry (directory, etc.) -- fail closed, don't throw
-    if (sha256File(snapshotPath) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
-    return planContentHashFile(snapshotPath) === planContentHashFile(planPath);
+    // The startsWith check above is LEXICAL. statSync/readFileSync follow symlinks, so a link
+    // committed inside the repo that resolves outside it passed that check and was then read and
+    // hashed (2026-08-06). Resolve the real path and re-apply containment before touching the file;
+    // realpathSync throws for a dangling link, which the catch below turns into a refusal.
+    const realSnapshot = fs.realpathSync(snapshotPath);
+    const realRoot = fs.realpathSync(root);
+    const realRootWithSep = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep;
+    if (!realSnapshot.startsWith(realRootWithSep)) return false;
+    if (!fs.statSync(realSnapshot).isFile()) return false; // malformed ledger entry (directory, etc.) -- fail closed, don't throw
+    if (sha256File(realSnapshot) !== hop.fromPlanSha256) return false; // snapshot tampered or missing
+    return planContentHashFile(realSnapshot) === planContentHashFile(planPath);
   } catch { return false; }
 }
 

@@ -10168,5 +10168,105 @@
     "outputSummary": "uncaught: gate reapproval requires committed, clean files; commit and review these changes first:\nM build/tools/audit_all.mjs\n M build/tools/audit_content_dupe.mjs\n M build/tools/audit_crossref.mjs\n M build/tools/audit_css_risk.mjs\n M build/tools/audit_gate_security.mjs\n M build/tools/audit_layout.mjs\n M build/tools/audit_prose.mjs\n M build/tools/audit_render_signature.mjs\n M build/tools/audit_semantic_frames.mjs\n M build/tools/audit_sequence.mjs\n M build/tools/audit_text.mjs\n M build/tools/audi",
     "prevHash": "05332854ec87cf5bc9513abec10b74696051e9683cb6a7243e82dfd54bb60029",
     "entryHash": "44c4bb5fc64343db9b18476021fa1480d669f4784b23489eeef463f1f217f499"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason chunk1-3 sweep triage (commit c07a9b0): 44 verified fixes incl. final_acceptance reset deleting the accepted final, gate_integrity autoRepin ledger race, transcript_cue wrong-timestamp resolution, census_integrity path escape, run_episode failed-final-media reported as suc",
+    "startedAt": "2026-08-05T17:29:56.940Z",
+    "finishedAt": "2026-08-05T17:30:02.570Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: chunk1-3 sweep triage (commit c07a9b0): 44 verified fixes incl. final_acceptance reset deleting the accepted final, gate_integrity autoRepin ledger race, transcript_cue wrong-timestamp resolution, census_integrity path escape, run_episode failed-final-media reported as success",
+    "prevHash": "44c4bb5fc64343db9b18476021fa1480d669f4784b23489eeef463f1f217f499",
+    "entryHash": "953715af875a4735c4d75eff478c4353bcbe6f211af5554499a9673a7a896309"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason chunk1-3 sweep triage (commit c07a9b0): 44 verified fixes incl. final_acceptance reset deleting the accepted final, gate_integrity autoRepin ledger race, transcript_cue wrong-timestamp resolution, census_integrity path escape, run_episode failed-final-media reported as suc",
+    "startedAt": "2026-08-05T17:29:56.940Z",
+    "finishedAt": "2026-08-05T17:30:02.591Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "953715af875a4735c4d75eff478c4353bcbe6f211af5554499a9673a7a896309",
+    "entryHash": "d8157942e591e5cb329d2d8441cc2fcc419082cc2617dab5294eb3a7dcd58e24"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:26:13.774Z",
+    "finishedAt": "2026-08-05T21:26:13.785Z",
+    "exitCode": 1,
+    "outputSummary": "REFUSED non-user gate re-approval attempt by agent-env \"\" — reason: Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "prevHash": "d8157942e591e5cb329d2d8441cc2fcc419082cc2617dab5294eb3a7dcd58e24",
+    "entryHash": "0724f4fc877cd86da4c1eaad01cc251987d3ebe17f2a9ae047f3a205a01eb320"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:26:13.774Z",
+    "finishedAt": "2026-08-05T21:26:13.799Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "0724f4fc877cd86da4c1eaad01cc251987d3ebe17f2a9ae047f3a205a01eb320",
+    "entryHash": "6747a86a967d7db77d6056ff90256d575976e14de8121785512931772e7812eb"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:41:50.795Z",
+    "finishedAt": "2026-08-05T21:41:50.809Z",
+    "exitCode": 1,
+    "outputSummary": "REFUSED non-user gate re-approval attempt by agent-env \"\" — reason: Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "prevHash": "6747a86a967d7db77d6056ff90256d575976e14de8121785512931772e7812eb",
+    "entryHash": "22c1865a3c35837842f056bb01f882bd4733f42718808c3daad4c49b3f280af1"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:41:50.795Z",
+    "finishedAt": "2026-08-05T21:41:50.820Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "22c1865a3c35837842f056bb01f882bd4733f42718808c3daad4c49b3f280af1",
+    "entryHash": "0cc194791927a69bc4746a4eb8916b0ac0d779567aeb25ab069b1308b3e51e72"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:42:09.304Z",
+    "finishedAt": "2026-08-05T21:42:09.316Z",
+    "exitCode": 1,
+    "outputSummary": "REFUSED non-user gate re-approval attempt by agent-env \"\" — reason: Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "prevHash": "0cc194791927a69bc4746a4eb8916b0ac0d779567aeb25ab069b1308b3e51e72",
+    "entryHash": "1ddd13b8af731d877e68acb3e4d9a8d1ab53ac215d41e3fae6bc2040d1123f69"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Genericize entity list: derive per-episode from beats.json+sources.json (retires hardcoded grocery_topics.mjs); resolve style profile from channel_profile.json profile_mix instead of a listicle_senior CLI default",
+    "startedAt": "2026-08-05T21:42:09.304Z",
+    "finishedAt": "2026-08-05T21:42:09.328Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "1ddd13b8af731d877e68acb3e4d9a8d1ab53ac215d41e3fae6bc2040d1123f69",
+    "entryHash": "8fea87937e3a7a6c0b2e7b8332d109f969c72801ded2478a51304fbe2df6a567"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason entity-manifest-derived-per-episode-from-beats.json-retires-hardcoded-grocery_topics.mjs-and-style-profile-now-from-channel_profile-profile_mix-not-listicle_senior-CLI-default",
+    "startedAt": "2026-08-05T21:43:13.382Z",
+    "finishedAt": "2026-08-05T21:43:19.653Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: entity-manifest-derived-per-episode-from-beats.json-retires-hardcoded-grocery_topics.mjs-and-style-profile-now-from-channel_profile-profile_mix-not-listicle_senior-CLI-default",
+    "prevHash": "8fea87937e3a7a6c0b2e7b8332d109f969c72801ded2478a51304fbe2df6a567",
+    "entryHash": "220af6a3bb047d69840b3fae19da82d8599623f913d5f1987f92a80fd01496db"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason entity-manifest-derived-per-episode-from-beats.json-retires-hardcoded-grocery_topics.mjs-and-style-profile-now-from-channel_profile-profile_mix-not-listicle_senior-CLI-default",
+    "startedAt": "2026-08-05T21:43:13.382Z",
+    "finishedAt": "2026-08-05T21:43:19.677Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "220af6a3bb047d69840b3fae19da82d8599623f913d5f1987f92a80fd01496db",
+    "entryHash": "51b917a95bd0f802a106ad31ac22c3b26476ba9791e448448c29caa121a2b9f8"
   }
 ]

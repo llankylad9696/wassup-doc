@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // YouTube packaging — PRODUCTION_MASTER.md §9.
-// Usage: EPISODE_ID=EP018 npm run ytmeta  [-- --transcript build/th_audio.json]
+// Usage: EPISODE_ID=<EPxxx> npm run ytmeta  [-- --transcript build/th_audio.json]
 // Emits videos/<EP>/YOUTUBE.md (chapter timestamps + Pexels attribution) and
-// videos/<EP>/<EP>.srt from the whisper transcript (segments[]), if available.
+// videos/<EP>/<EP>.srt from the attested AssemblyAI transcript (segments[]).
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -93,23 +93,44 @@ fs.writeFileSync(path.join(BASE, "YOUTUBE.md"),
   `# ${EP} — YouTube packaging\n\n## Chapters (paste into description)\n${lines.join("\n")}\n${attrib}`);
 console.log(`YOUTUBE.md written (${lines.length} chapters, total ${hhmmss(t)})`);
 
-// SRT from whisper transcript
+// SRT from the attested AssemblyAI transcript
 const tPathArg = argv.includes("--transcript") ? argv[argv.indexOf("--transcript") + 1] : null;
-const tPath = [tPathArg, path.join(ROOT, "build", "th_audio.json"),
+// CANDIDATE SELECTION vs ATTESTATION (2026-08-06). This used to take the FIRST candidate path that
+// merely EXISTS and then hard-fail if it did not attest engine=assemblyai-v2 -- so a stale
+// non-AssemblyAI file earlier in the list (e.g. a leftover build/th_audio.wav.json from the retired
+// local-transcription path) shadowed a perfectly good AssemblyAI transcript further down and killed
+// the run. Pick the first candidate that actually SATISFIES the attestation; the attestation itself
+// is unchanged and still mandatory, and the per-candidate reasons are reported when none qualifies.
+const tCandidates = [tPathArg, path.join(ROOT, "build", "th_audio.json"),
   path.join(ROOT, "build", "th_audio.wav.json"), path.join(BASE, "transcript.json"),
   path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"),
   path.join(ROOT, "videos", EP, "build", "transcript", "audio.json")]
-  .filter(Boolean).find(p => fs.existsSync(p));
-if(!tPath){console.error("HARD FAIL: current AssemblyAI transcript JSON is mandatory for SRT generation");process.exit(1);}
-{const attestation=JSON.parse(fs.readFileSync(tPath,"utf8"));if(attestation.engine!=="assemblyai-v2"||!Array.isArray(attestation.segments)||!attestation.segments.length){console.error("HARD FAIL: transcript must attest engine=assemblyai-v2 and contain non-empty segments[]");process.exit(1);}}
-if (tPath) {
-  const tr = JSON.parse(fs.readFileSync(tPath, "utf8"));
-  // whisper.cpp native format adapter (EP018 debug log, Issue 6): `hyperframes transcribe`
-  // writes <name>.wav.json with { transcription: [{ offsets:{from,to} (ms), text }] } —
-  // adapt on the fly to segments[] so ytmeta never needs a manual pre-step.
-  const segs = tr.segments || tr.chunks ||
-    (tr.transcription || []).map(t => ({ start: t.offsets.from / 1000, end: t.offsets.to / 1000, text: (t.text || "").trim() }));
-  if (segs.length) {
+  .filter(Boolean).filter(p => fs.existsSync(p));
+let tPath = null, tDoc = null;
+const tRejections = [];
+for (const candidate of tCandidates) {
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(candidate, "utf8")); }
+  catch (error) { tRejections.push(`${path.relative(ROOT, candidate)}: unreadable (${error.message})`); continue; }
+  if (doc.engine !== "assemblyai-v2") { tRejections.push(`${path.relative(ROOT, candidate)}: engine=${doc.engine || "(none)"} , not assemblyai-v2`); continue; }
+  if (!Array.isArray(doc.segments) || !doc.segments.length) { tRejections.push(`${path.relative(ROOT, candidate)}: no non-empty segments[]`); continue; }
+  tPath = candidate; tDoc = doc; break;
+}
+if (!tPath) {
+  // NO SILENT DEGRADATION (master §14): the SRT is a deliverable and the transcript is mandatory
+  // at §2.2. An existing stale EP.srt is NOT a substitute -- it may describe different audio.
+  console.error(`✘ HARD FAIL: no attested AssemblyAI transcript for SRT generation. Run: npm run transcribe${tRejections.length ? `\n  candidates rejected:\n   - ${tRejections.join("\n   - ")}` : ""}`);
+  process.exit(1);
+}
+{
+  const tr = tDoc;
+  // segments[] is guaranteed non-empty by the attestation above, so the whisper.cpp
+  // transcription[]/chunks[] adapter that used to sit here -- and the "no segments[], SRT skipped"
+  // branch that followed it -- were both unreachable: any whisper-format file is rejected as a
+  // candidate before reaching this point. Removed rather than left as decorative dead shims for a
+  // format this pipeline retired (2026-08-06).
+  const segs = tr.segments;
+  {
     const srtTime = (x) => {
       const ms = Math.round((x % 1) * 1000);
       const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), s = Math.floor(x % 60);
@@ -121,14 +142,7 @@ if (tPath) {
     }).join("\n");
     fs.writeFileSync(path.join(BASE, `${EP}.srt`), srt);
     console.log(`${EP}.srt written (${segs.length} segments) from ${path.basename(tPath)}`);
-  } else console.log(`transcript ${path.basename(tPath)} has no segments[] — SRT skipped`);
-} else if (fs.existsSync(path.join(BASE, `${EP}.srt`))) {
-  console.log(`${EP}.srt already exists — keeping it (no source transcript JSON found to regenerate from)`);
-} else {
-  // NO SILENT DEGRADATION (master §14): the SRT is a deliverable; a missing transcript is a
-  // pipeline violation (transcript is mandatory at §2.2), not a skippable nicety.
-  console.error("✘ HARD FAIL: no transcript found — SRT is mandatory. Run: npx hyperframes transcribe TH_Converted.mp3 --model <model>");
-  process.exit(1);
+  }
 }
 
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),finalFile=path.join(BASE,`${EP}_FINAL.mp4`),youtubeFile=path.join(BASE,"YOUTUBE.md"),srtFile=path.join(BASE,`${EP}.srt`);

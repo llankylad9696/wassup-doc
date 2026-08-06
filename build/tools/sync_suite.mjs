@@ -13,7 +13,13 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("sync_suite.mjs");
 
-export const CANONICAL = "C:\\Users\\munya\\Desktop\\TQP hyper";
+// PORTABILITY (2026-08-06): this was the literal absolute path of one developer's Windows desktop
+// checkout, so on any other machine (or any other channel) path.join(CANONICAL, ...) pointed at a
+// directory that does not exist. This project is standalone -- it IS its own canonical suite -- so
+// the default is now the repo root, and a real multi-project setup points SUITE_CANONICAL_ROOT at
+// the parent checkout instead. Behaviour is unchanged today: SIBLINGS is empty, so both the sync
+// path below and preflight.mjs's parity check remain no-ops either way.
+export const CANONICAL = process.env.SUITE_CANONICAL_ROOT || path.resolve(fileURLToPath(import.meta.url), "..", "..", "..");
 export const SIBLINGS = [];
 // Files identical across all projects (channel-specific configs are NOT in this list:
 // spell_config.json, audit_geometry.json, gen.mjs, final_concat.sh stay per-project).

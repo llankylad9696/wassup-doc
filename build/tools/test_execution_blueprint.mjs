@@ -37,6 +37,15 @@ for (const stage of map.stages || []) {
 }
 for (const stage of map.stages || []) {
   if (stage.next && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
+  // requires[] was only checked to BE an array; its contents were never resolved, so a typo'd or
+  // deleted stage prerequisite (requires:["S99"]) passed the gate and the dependency graph was a
+  // lie. Entries are a mixed grammar: real stage ids, optionally qualified ("S08:fresh"), plus
+  // non-stage prerequisites naming an artifact or a human action ("music:validate",
+  // "user-confirmation-1"). Only the S-shaped ones are resolvable here; resolve those.
+  for (const required of stage.requires || []) {
+    const base = String(required).split(":")[0];
+    if (/^S\d{2}$/.test(base) && !ids.has(base)) fail.push(`${stage.id}: requires unknown stage ${required}`);
+  }
 }
 for (const rel of map.resumeReadOrder || []) {
   const file = rel.split("#")[0];
@@ -109,13 +118,28 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/lib/plan_binding.mjs", // incident-remediation comment header
   "build/tools/lib/transcript_cue.mjs", // incident-remediation comment header
   "build/tools/test_execution_blueprint.mjs", // this file's own check implementation
-  "build/tools/validate_script_package.mjs", // usage-string EXAMPLE argument in help text
   "build/tools/storyboard_cycle.mjs", // comment citing the EP001 incident that motivated a widened rule
   "build/tools/lib/provider_clients.mjs", // comment noting a defect is masked today only because EP001 has zero of a certain case (a live-risk callout, not a hardcode)
   "build/tools/tts_ai33.mjs", // usage-string EXAMPLE argument in help text
   "build/tools/verify_media_review.mjs", // comment citing a specific EP001-shipped defect that motivated this gate
   "build/tools/verify_transcript_sync.mjs", // incident-remediation comment header
   "build/config/generated_image_profile.json", // dated policy-change annotation (channel-wide policy, not per-episode logic)
+  // Surfaced 2026-08-06 when this sweep was widened from the single literal "EP001" to any EP###.
+  // All prose about PAST episodes' incidents (EP018/EP020/EP021), reviewed one by one; none is
+  // logic, and each cites the real run that motivated the rule it sits above.
+  "build/tools/audit_all.mjs", // comments citing EP020/EP021 post-mortems, and a casing example for cross-channel id handling
+  "build/tools/audit_layout.mjs", // usage-string EXAMPLE path plus comments citing EP018/EP020/EP021-confirmed defects
+  "build/tools/audit_prose.mjs", // header naming the EP021 materializer incident this audit exists for
+  "build/tools/lib/gate_integrity.mjs", // header narrating the EP021 gate-editing incident that created the tiering
+  "build/tools/slice_episode.mjs", // comments citing the removed EP020 default and its post-mortem
+  "build/tools/snap_timestamps.mjs", // comment citing an EP021-measured card-growth case
+  "build/tools/validate_media_plan.mjs", // comments citing EP021-observed segment data as the calibration source
+  "build/config/provider_docs_audit.json", // dated change-log prose citing the runs that prompted each provider rule
+  // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
+  // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
+  // that motivated their guards. The measurements are worth keeping; naming the episode is not. They
+  // now say "the first full episode" and pass this sweep on their own, which is the outcome this
+  // allow-list should be pushing every file toward -- an entry here is a concession, not a fix.
 ]);
 
 function walkFiles(dir, matcher) {
@@ -136,7 +160,12 @@ for (const file of sweepTargets) {
   const rel = file.slice(root.length + 1).replaceAll("\\", "/");
   if (EPISODE_LITERAL_ALLOWLIST.has(rel)) continue;
   const text = readFileSync(file, "utf8");
-  if (/\bEP001\b/.test(text)) fail.push(`${rel} hardcodes EP001 (not on the documented prose allow-list -- fix the logic or add a justified allow-list entry)`);
+  // ANY episode literal, not just EP001 (2026-08-06): the sweep matched the single literal "EP001",
+  // so the moment a future episode baked in its OWN id -- EP002, EP014 -- this gate waved it
+  // through, defeating the entire point of an episode-neutrality check. The allow-list is unchanged
+  // (its entries are prose citing a specific past episode) and still governs the whole class.
+  const hit = text.match(/\bEP\d{3}\b/);
+  if (hit) fail.push(`${rel} hardcodes ${hit[0]} (not on the documented prose allow-list -- fix the logic or add a justified allow-list entry)`);
 }
 for (const reusable of [
   ["CONTINUE_HERE.md", continueHere],
@@ -144,7 +173,8 @@ for (const reusable of [
   ["production/EXECUTION_MAP.json", mapText],
   ["build/tools/refresh_episode_cursor.mjs", read("build/tools/refresh_episode_cursor.mjs")],
 ]) {
-  if (/\bEP001\b/.test(reusable[1])) fail.push(`${reusable[0]} hardcodes EP001`);
+  const hit = reusable[1].match(/\bEP\d{3}\b/);
+  if (hit) fail.push(`${reusable[0]} hardcodes ${hit[0]}`);
 }
 
 if (fail.length) {

@@ -22,10 +22,27 @@ export function validateArchitecture(root = process.cwd()) {
   const skillNames = [...new Set(Object.values(routing.stages || {}).flat().map(value => String(value).split(":")[0]))];
   for (const name of skillNames) if (!fs.existsSync(path.join(root, ".agents", "skills", name, "SKILL.md"))) errors.push(`project-local skill missing: ${name}`);
 
+  // IMAGE ROUTES, DATA-DRIVEN (2026-08-06). This used to demand two specific route KEYS
+  // ("codex-in-house", "ai33-api") by name, so a channel wired to different image generators failed
+  // architecture validation even though its setup was complete -- and, in the other direction, the
+  // third route this profile already declares (pollinations-api) was validated by nothing at all.
+  // The profile is channel DATA; the rule is that EVERY route it declares must actually be backed
+  // by something on this machine: either the skill it names, or the generator tool for its provider.
   const imageProfile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
-  const codexSkill = path.join(process.env.USERPROFILE || os.homedir() || "", ".codex", "skills", ".system", "imagegen", "SKILL.md");
-  if (!imageProfile.routes?.["codex-in-house"] || !fs.existsSync(codexSkill)) errors.push("Codex in-house GPT Image 2 route or imagegen skill is missing");
-  if (!imageProfile.routes?.["ai33-api"] || !fs.existsSync(path.join(root, "build", "tools", "generate_image_ai33.mjs"))) errors.push("AI33 GPT Image 2 route is missing");
+  const imageRouteEntries = Object.entries(imageProfile.routes || {});
+  if (!imageRouteEntries.length) errors.push("generated_image_profile.json declares no image-generation routes");
+  const home = process.env.USERPROFILE || os.homedir() || "";
+  for (const [routeName, route] of imageRouteEntries) {
+    if (route?.requiredSkill) {
+      const skillFile = path.join(home, ".codex", "skills", ".system", String(route.requiredSkill), "SKILL.md");
+      if (!fs.existsSync(skillFile)) errors.push(`image route ${routeName} requires the "${route.requiredSkill}" skill, which is not installed (${skillFile})`);
+      continue;
+    }
+    const provider = String(route?.provider || "");
+    if (!provider) { errors.push(`image route ${routeName} declares neither requiredSkill nor provider -- nothing can execute it`); continue; }
+    const tool = path.join(root, "build", "tools", `generate_image_${provider}.mjs`);
+    if (!fs.existsSync(tool)) errors.push(`image route ${routeName} names provider "${provider}" but build/tools/generate_image_${provider}.mjs does not exist`);
+  }
 
   const providerTest = path.join(root,"build","tools","test_provider_contracts.mjs");
   if (!fs.existsSync(providerTest)) errors.push("provider contract test is missing");
@@ -53,7 +70,7 @@ export function validateArchitecture(root = process.cwd()) {
     if (secretPatterns.some(pattern => pattern.test(text))) errors.push(`${relative} appears to contain a secret value`);
   }
   if (errors.length) throw new Error(`ARCHITECTURE FAIL:\n- ${errors.join("\n- ")}`);
-  return {files: required.length, skills: skillNames.length, imageRoutes: 2};
+  return {files: required.length, skills: skillNames.length, imageRoutes: imageRouteEntries.length};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

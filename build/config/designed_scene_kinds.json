@@ -1,0 +1,664 @@
+{
+  "schemaVersion": 1,
+  "_doc": [
+    "DESIGNED SCENE KINDS (2026-08-06). Before this file existed, 'designed-takeover' was documented",
+    "everywhere as first-class native motion-graphics coverage and implemented as exactly ONE template:",
+    "gen.mjs emitDesignedCardSegment() -- gradient background, headline, optional subhead, fade in/out.",
+    "The first full episode rendered 31 of 193 beats (16% of runtime) through it, and all 31 designRationale strings say",
+    "the same thing ('two widened searches failed'), i.e. it was the sourcing ladder's dump bucket, not a",
+    "creative choice.",
+    "",
+    "A 'kind' is a scene the system can DRAW because the beat carries bindable structured data. Eligibility",
+    "is a function of AVAILABLE BOUND DATA, never of episode/topic/channel -- that is what makes this file",
+    "portable. A true-crime episode and a finance episode reach the same kinds through the same predicates;",
+    "only profileWeights and the style profile's own vocabulary differ.",
+    "",
+    "FAIL CLOSED: a kind whose `requires` cannot be satisfied from real bound data is NOT eligible. The",
+    "router must never invent a value to make a kind fit. When no kind is eligible the beat falls to",
+    "`text-card` AND the router records a real coverage deficit -- a silent fallback is how 16% happened.",
+    "",
+    "Registered in lib/gate_integrity.mjs (HARDCODED tier) alongside the other build/config policy files."
+  ],
+  "renderers": {
+    "hyperframes": {
+      "_doc": "Default. Emitted inline by build/gen.mjs as DOM/SVG/canvas + GSAP, so the scene lives directly on the episode timeline: no extra process, no extra render pass, no asset registration. Everything 2D belongs here.",
+      "available": true,
+      "capabilities": [
+        "dom",
+        "svg",
+        "canvas",
+        "gsap",
+        "d3",
+        "maplibre"
+      ]
+    },
+    "remotion": {
+      "_doc": "Second renderer, wired as a SCENE COMPILER -- it renders one scene to a standalone asset which then enters the normal media pipeline with provenance and a content hash. It never renders a chapter or the episode. That boundary is deliberate: a Remotion scene exits as a media.file, so media_census / verify_final_media / audit_semantic_frames / prepare_concat all cover it unchanged. Earns its place only where gen.mjs genuinely cannot go -- 3D, sub-scene transitions, or React components meant to be reused across channels.",
+      "available": false,
+      "blockedBy": "requires remotion core + @remotion/renderer + @remotion/bundler (only @remotion/three and @remotion/transitions are installed), plus a provider_registry entry with contract and verify gate per CLAUDE.md rule 5",
+      "capabilities": [
+        "react",
+        "three",
+        "transitions",
+        "per-frame"
+      ],
+      "provenanceFields": [
+        "remotionVersion",
+        "compositionId",
+        "compositionSha256"
+      ]
+    },
+    "manim": {
+      "_doc": "Opt-in per channel via the style profile's `manimEnabled` flag -- never a suite default. Best-in-class for mathematical/scientific construction, but drags in Python + LaTeX and renders out of band. A grocery channel will never reach for it; a physics or finance channel would live on it.",
+      "available": false,
+      "blockedBy": "python + manim + LaTeX toolchain not installed; enable per channel in build/style_profiles/<profile>.json",
+      "capabilities": [
+        "math",
+        "constructive-animation"
+      ]
+    }
+  },
+  "bindingSources": {
+    "_doc": "Where the router is allowed to read structured data from. Anything not listed here is not bindable, and a kind requiring it is not eligible. Keeps binding auditable and stops kinds from silently depending on episode-shaped files.",
+    "items": "build/data.mjs ITEMS[] -- n, name, sub, org, orgDetail, store, stat",
+    "entities": "build/tools/lib/entity_manifest.mjs loadEntities() -- section, subject, exact, context, broaderTerms",
+    "sources": "scripts/<EPxxx>/sources.json -- claim evidence, citations, dates, places",
+    "beat": "build/storyboard/final.json beat -- id, cue, visual_intent, narrativeRole, heroMoment, timing",
+    "brand": "logo-dev / brandfetch registered assets for a named org",
+    "geo": "plan-time geocode cache (build/task_cache/geocode.json), resolved from a place name in sources or entities"
+  },
+  "routing": {
+    "_doc": "How the router chooses. Deterministic: score every eligible kind, take the highest, break ties by the order kinds appear in this file so a given beat always resolves the same way across reruns (snapshot_regression depends on this).",
+    "fallbackKind": "text-card",
+    "fallbackRecordsDeficit": true,
+    "minDataCompleteness": 1,
+    "maxConsecutiveSameKind": 2,
+    "minSeparationSecSameKind": 45,
+    "scoreWeights": {
+      "dataCompleteness": 0.4,
+      "profileWeight": 0.3,
+      "narrativeRoleMatch": 0.2,
+      "varietyBonus": 0.1
+    },
+    "_capDoc": "maxPerEpisode: some scenes are singular by nature. An ownership graph derives from episode-GLOBAL data (data.mjs org/orgDetail), so it is bindable on every beat -- measured on the first full episode, it took 30 of 31 designed beats once rank-card was correctly gated. Availability is not appropriateness. A kind at its cap is ineligible, and the beat records the deficit like any other."
+  },
+  "kinds": [
+    {
+      "id": "rank-card",
+      "class": "quantitative",
+      "renderer": "hyperframes",
+      "_doc": "The listicle backbone. A ranked entry with its position, name and one-line verdict. Needs no external media at all, which is exactly why a countdown episode should never fall to a text card for a rank beat.",
+      "requires": {
+        "rank": "number",
+        "name": "string",
+        "subtitle": "string?"
+      },
+      "bind": {
+        "rank": "items.n",
+        "name": "items.name",
+        "subtitle": "items.sub"
+      },
+      "narrativeRoles": [
+        "rank-reveal",
+        "designed-takeover",
+        "item-announce"
+      ],
+      "durationSec": [
+        1.2,
+        2.6
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics",
+        "animate-text"
+      ]
+    },
+    {
+      "id": "stat-reveal",
+      "class": "quantitative",
+      "renderer": "hyperframes",
+      "_doc": "One number that carries a claim, with its unit, label and citation. `source` is REQUIRED: an uncited number on screen is the exact failure audit_crossref.mjs exists to catch, and this kind must not become a way to route around it.",
+      "requires": {
+        "value": "number",
+        "label": "string",
+        "source": "string"
+      },
+      "bind": {
+        "value": "items.stat.value",
+        "label": "items.stat.label",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "authority-promise",
+        "designed-takeover",
+        "evidence"
+      ],
+      "durationSec": [
+        2,
+        4
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics",
+        "animate-text"
+      ],
+      "maxPerEpisode": 6
+    },
+    {
+      "id": "comparison-bars",
+      "class": "quantitative",
+      "renderer": "hyperframes",
+      "_doc": "Two to eight labelled values side by side. d3-scale/d3-shape; d3 is already a dependency and currently imported nowhere.",
+      "requires": {
+        "series": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 8,
+          "of": {
+            "label": "string",
+            "value": "number"
+          }
+        },
+        "source": "string"
+      },
+      "bind": {
+        "series": "items[].stat",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3,
+        6
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 4
+    },
+    {
+      "id": "share-donut",
+      "class": "quantitative",
+      "renderer": "hyperframes",
+      "_doc": "Parts of a whole -- market share, category split. Only eligible when the parts genuinely sum to the whole; a donut of unrelated values misrepresents the data.",
+      "requires": {
+        "parts": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 6,
+          "of": {
+            "label": "string",
+            "value": "number"
+          }
+        },
+        "sumsToWhole": true,
+        "source": "string"
+      },
+      "bind": {
+        "parts": "items[].stat",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "context",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3,
+        5.5
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "ownership-graph",
+      "class": "relational",
+      "renderer": "hyperframes",
+      "_doc": "Who owns whom. The first full episode alone has 13 brands across 9 parent companies (data.mjs org/orgDetail) and an explicit ownership_structure beat that currently renders as a text card. Layered layout (dagre) rather than force simulation -- force layouts are seed-sensitive and would break deterministic re-render.",
+      "requires": {
+        "nodes": {
+          "type": "array",
+          "minLength": 3
+        },
+        "edges": {
+          "type": "array",
+          "minLength": 2
+        }
+      },
+      "bind": {
+        "nodes": "items.name + items.org",
+        "edges": "items.name -> items.org",
+        "detail": "items.orgDetail"
+      },
+      "narrativeRoles": [
+        "ownership-structure",
+        "context",
+        "designed-takeover",
+        "re-hook"
+      ],
+      "durationSec": [
+        4,
+        8
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 2
+    },
+    {
+      "id": "supply-chain-flow",
+      "class": "relational",
+      "renderer": "hyperframes",
+      "_doc": "Directed flow between stages -- source to processor to shelf. Distinct from process-steps: this one is about actors and hand-offs, not about a sequence of actions.",
+      "requires": {
+        "stages": {
+          "type": "array",
+          "minLength": 3,
+          "maxLength": 7
+        }
+      },
+      "bind": {
+        "stages": "sources.processChain"
+      },
+      "narrativeRoles": [
+        "context",
+        "evidence",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        4,
+        8
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 2
+    },
+    {
+      "id": "timeline",
+      "class": "sequential",
+      "renderer": "hyperframes",
+      "_doc": "Dated events on an axis. Requires real dates from sources.json -- an undated 'timeline' is a list and should route to process-steps instead.",
+      "requires": {
+        "events": {
+          "type": "array",
+          "minLength": 3,
+          "maxLength": 8,
+          "of": {
+            "date": "string",
+            "label": "string"
+          }
+        }
+      },
+      "bind": {
+        "events": "sources.datedEvents"
+      },
+      "narrativeRoles": [
+        "context",
+        "origins",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        4.5,
+        9
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics",
+        "animate-text"
+      ],
+      "maxPerEpisode": 2
+    },
+    {
+      "id": "process-steps",
+      "class": "sequential",
+      "renderer": "hyperframes",
+      "_doc": "Ordered steps in a process, built up one at a time. Mermaid (MIT, renders to SVG in-browser) is an option here for flow shapes beyond a simple chain.",
+      "requires": {
+        "steps": {
+          "type": "array",
+          "minLength": 3,
+          "maxLength": 6
+        }
+      },
+      "bind": {
+        "steps": "sources.processSteps"
+      },
+      "narrativeRoles": [
+        "explainer",
+        "context",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        4,
+        8
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "map-locator",
+      "class": "geographic",
+      "renderer": "hyperframes",
+      "_doc": "MapLibre GL JS (BSD-3) over Protomaps tiles (PROTOMAPS_API_KEY). Rendered in-browser, so it lives on the HyperFrames timeline natively -- no second renderer needed for 2D maps. DETERMINISM: capture must not begin until MapLibre's 'idle' event fires (all tiles loaded AND painted); animated camera moves additionally require a plan-time .pmtiles bbox extract so no tile is fetched during frame capture.",
+      "requires": {
+        "place": "string",
+        "coords": {
+          "lat": "number",
+          "lon": "number"
+        }
+      },
+      "bind": {
+        "place": "entities.subject | sources.place",
+        "coords": "geo.cache"
+      },
+      "narrativeRoles": [
+        "context",
+        "origins",
+        "evidence",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3,
+        6
+      ],
+      "informational": true,
+      "captureGate": "maplibre-idle",
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 5
+    },
+    {
+      "id": "map-route",
+      "class": "geographic",
+      "renderer": "hyperframes",
+      "_doc": "Origin to destination, drawn as an arc. Matches the `map-route` motion treatment that build/style_profiles/documentary.json already declares and nothing implements.",
+      "requires": {
+        "from": {
+          "lat": "number",
+          "lon": "number"
+        },
+        "to": {
+          "lat": "number",
+          "lon": "number"
+        }
+      },
+      "bind": {
+        "from": "geo.cache",
+        "to": "geo.cache"
+      },
+      "narrativeRoles": [
+        "context",
+        "movement",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3.5,
+        7
+      ],
+      "informational": true,
+      "captureGate": "maplibre-idle",
+      "requiresExtract": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "map-choropleth",
+      "class": "geographic",
+      "renderer": "hyperframes",
+      "_doc": "Regional values shaded across an area. Natural Earth (public domain) geometry via topojson-client; values must be cited like any other stat.",
+      "requires": {
+        "regions": {
+          "type": "array",
+          "minLength": 3,
+          "of": {
+            "region": "string",
+            "value": "number"
+          }
+        },
+        "source": "string"
+      },
+      "bind": {
+        "regions": "sources.regionalData",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "context",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3.5,
+        7
+      ],
+      "informational": true,
+      "captureGate": "maplibre-idle",
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "globe-orbit",
+      "class": "geographic",
+      "renderer": "remotion",
+      "_doc": "3D globe with an orbiting camera resolving to a named location or tracing real arcs. First kind with a genuine claim on Remotion: @remotion/three is already installed and per-frame 3D is where GSAP-in-gen.mjs runs out of road. MUST bind real geography -- an orbit that resolves to nothing is generic filler and fails the filler budget by design, which is the whole point of separating genericFillerShare from informationalMotionShare.",
+      "requires": {
+        "points": {
+          "type": "array",
+          "minLength": 1,
+          "of": {
+            "lat": "number",
+            "lon": "number",
+            "label": "string"
+          }
+        }
+      },
+      "bind": {
+        "points": "geo.cache"
+      },
+      "narrativeRoles": [
+        "cold-open",
+        "context",
+        "movement",
+        "re-hook"
+      ],
+      "durationSec": [
+        2.5,
+        6
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "logo-grid",
+      "class": "identity",
+      "renderer": "hyperframes",
+      "_doc": "Named brands as their actual logos, revealed in sequence or grid. logo-dev and brandfetch are both credentialed and registered providers; a brand-list beat currently renders brand NAMES as text while their logos sit one API call away.",
+      "requires": {
+        "brands": {
+          "type": "array",
+          "minLength": 3,
+          "maxLength": 12
+        },
+        "assets": "resolved"
+      },
+      "bind": {
+        "brands": "items.name | items.org",
+        "assets": "brand.logoDev | brand.brandfetch"
+      },
+      "narrativeRoles": [
+        "context",
+        "ownership-structure",
+        "designed-takeover",
+        "re-hook"
+      ],
+      "durationSec": [
+        2.5,
+        5.5
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ],
+      "maxPerEpisode": 3
+    },
+    {
+      "id": "label-callout",
+      "class": "identity",
+      "renderer": "hyperframes",
+      "_doc": "A real product label or document with the relevant region highlighted and pushed into. Overlaps the existing document-push/contextual-evidence treatments; this kind exists for when the CALLOUT is the scene rather than a treatment applied to a b-roll still.",
+      "requires": {
+        "image": "string",
+        "region": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "calloutText": "string"
+      },
+      "bind": {
+        "image": "beat.media.file",
+        "calloutText": "items.store"
+      },
+      "narrativeRoles": [
+        "label-evidence",
+        "evidence",
+        "product-proof"
+      ],
+      "durationSec": [
+        4.5,
+        8
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics"
+      ]
+    },
+    {
+      "id": "quote-card",
+      "class": "editorial",
+      "renderer": "hyperframes",
+      "_doc": "An attributed quotation from a cited source. Attribution is REQUIRED -- an unattributed quote on screen is the same integrity failure as an uncited stat.",
+      "requires": {
+        "quote": "string",
+        "attribution": "string",
+        "source": "string"
+      },
+      "bind": {
+        "quote": "sources.quote",
+        "attribution": "sources.author",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "authority-promise",
+        "designed-takeover"
+      ],
+      "durationSec": [
+        3.5,
+        7
+      ],
+      "informational": true,
+      "skills": [
+        "motion-graphics",
+        "animate-text"
+      ],
+      "maxPerEpisode": 4
+    },
+    {
+      "id": "text-card",
+      "class": "editorial",
+      "renderer": "hyperframes",
+      "_doc": "The existing emitDesignedCardSegment template, kept ONLY as the explicit last resort. Reaching it is a recorded coverage deficit, not a neutral outcome: informational:false means it counts against genericFillerShare, so an episode that leans on it fails its own budget instead of quietly shipping 16% gradient cards.",
+      "requires": {
+        "cardHeadline": "string"
+      },
+      "bind": {
+        "cardHeadline": "beat.media.cardHeadline",
+        "cardClaim": "beat.media.cardClaim"
+      },
+      "narrativeRoles": [
+        "*"
+      ],
+      "durationSec": [
+        1.2,
+        4
+      ],
+      "informational": false,
+      "skills": [
+        "animate-text"
+      ]
+    }
+  ],
+  "profileWeights": {
+    "_doc": "Per style profile, how strongly each kind is preferred when several are eligible. Absent kind = weight 1.0 (eligible, unweighted). 0 = never route here for this profile. This is the whole portability story: a new channel ships a style profile and a weights block, not new code.",
+    "listicle_senior": {
+      "rank-card": 2,
+      "logo-grid": 1.6,
+      "comparison-bars": 1.4,
+      "ownership-graph": 1.4,
+      "stat-reveal": 1.3,
+      "label-callout": 1.3,
+      "share-donut": 1.1,
+      "timeline": 0.7,
+      "globe-orbit": 0.5,
+      "map-choropleth": 0.8,
+      "text-card": 0.2
+    },
+    "documentary": {
+      "timeline": 2,
+      "map-route": 1.8,
+      "map-locator": 1.7,
+      "quote-card": 1.6,
+      "ownership-graph": 1.4,
+      "map-choropleth": 1.4,
+      "globe-orbit": 1.2,
+      "process-steps": 1.1,
+      "rank-card": 0.4,
+      "logo-grid": 0.6,
+      "text-card": 0.2
+    },
+    "true_crime": {
+      "timeline": 2,
+      "map-locator": 1.8,
+      "quote-card": 1.7,
+      "map-route": 1.5,
+      "ownership-graph": 1.4,
+      "supply-chain-flow": 1,
+      "rank-card": 0.3,
+      "logo-grid": 0.3,
+      "share-donut": 0.5,
+      "text-card": 0.2
+    },
+    "explainer": {
+      "process-steps": 2,
+      "comparison-bars": 1.7,
+      "stat-reveal": 1.6,
+      "share-donut": 1.5,
+      "supply-chain-flow": 1.4,
+      "timeline": 1.1,
+      "rank-card": 0.6,
+      "text-card": 0.2
+    }
+  }
+}

@@ -29,6 +29,32 @@ let CONTRAST = { types: {} };
 const contrastPath = path.join(ROOT, "build", "audit_contrast.json");
 if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...JSON.parse(fs.readFileSync(contrastPath, "utf8")) };
 
+// PORTABILITY (2026-08-06): three things in this gate used to be this producer's conventions baked
+// into gated tool code -- the render canvas size, the id patterns that identify chrome/media
+// elements, and one card type's sampling rectangle. Any other channel whose gen.mjs names its
+// background video "bgvideo" instead of "bg-video", or renders 4K or square, would have had every
+// chapter FAIL on "UNKNOWN FULL-FRAME TYPE" (or be cropped wrongly) with no fix short of editing
+// this file. All three are now optional, VALIDATED keys in build/audit_contrast.json -- the gate
+// DATA file this tool already reads. Absent = the defaults below (this channel unchanged); present
+// but malformed is a hard exit, never a silent fall-back to another channel's conventions.
+const DEFAULT_FRAME = { width: 1920, height: 1080 };
+const DEFAULT_CHROME_IDS = "^(bg-video|stinger|wash|grain|rail|railfill|railknob)$";
+const DEFAULT_MEDIA_IDS = "^(brvid|tkobr\\d+_\\d+|sbmedia\\d+_\\d+|hookmedia_\\d+|closemedia_\\d+)";
+const bad = (message) => { console.error(`audit_visual: build/audit_contrast.json ${message}`); process.exit(2); };
+const positiveInt = (value, where, fallback) => {
+  if (value === undefined) return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) bad(`${where} must be a positive integer, got ${JSON.stringify(value)}`);
+  return n;
+};
+const configuredRegex = (value, where, fallback) => {
+  if (value === undefined) return new RegExp(fallback);
+  if (typeof value !== "string" || !value.trim()) bad(`${where} must be a non-empty regular-expression source string`);
+  try { return new RegExp(value); } catch (error) { bad(`${where} is not a valid regular expression (${error.message})`); }
+};
+const FRAME_W = positiveInt(CONTRAST.frame?.width, "frame.width", DEFAULT_FRAME.width);
+const FRAME_H = positiveInt(CONTRAST.frame?.height, "frame.height", DEFAULT_FRAME.height);
+
 function relLuminance(hex) {
   const n = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255)
@@ -46,8 +72,8 @@ function contrastRatio(hex1, hex2) {
 // SKIPPED, which is exactly the hole the fabricated storyboard plates sailed through. Now every
 // full-frame timed element is enumerated; a type with no contrast entry and no known-chrome
 // classification is a FAIL, not a skip.
-const KNOWN_CHROME_IDS = /^(bg-video|stinger|wash|grain|rail|railfill|railknob)$/;
-const KNOWN_MEDIA_IDS = /^(brvid|tkobr\d+_\d+|sbmedia\d+_\d+|hookmedia_\d+|closemedia_\d+)/;
+const KNOWN_CHROME_IDS = configuredRegex(CONTRAST.knownChromeIds, "knownChromeIds", DEFAULT_CHROME_IDS);
+const KNOWN_MEDIA_IDS = configuredRegex(CONTRAST.knownMediaIds, "knownMediaIds", DEFAULT_MEDIA_IDS);
 function parseFullFrameUnknowns(html) {
   const unknowns = [];
   const elRe = /<(div|img|video)([^>]*class="[^"]*\bclip\b[^"]*"[^>]*data-start="[\d.]+"[^>]*)>/g;
@@ -56,7 +82,7 @@ function parseFullFrameUnknowns(html) {
     const attrs = m[2];
     const styleM = attrs.match(/style="([^"]*)"/);
     const style = styleM ? styleM[1] : "";
-    const fullFrame = (/width:\s*(?:1920px|100%)/.test(style) && /height:\s*(?:1080px|100%)/.test(style))
+    const fullFrame = (new RegExp(`width:\\s*(?:${FRAME_W}px|100%)`).test(style) && new RegExp(`height:\\s*(?:${FRAME_H}px|100%)`).test(style))
       || /inset:\s*0(?:px)?(?:\s|;|$)/.test(style);
     if (!fullFrame) continue;
     const id = (attrs.match(/id="([^"]+)"/) || [])[1] || "";
@@ -96,7 +122,15 @@ function parseChapter(file) {
     // the gradient itself fades to fully transparent past 65% width (see gen.mjs .broll-caption) —
     // sampling out to the full 1800px width catches that see-through zone (raw bright B-roll, no
     // cream text there either) and skews the average light. Restrict to the solid-backing portion.
-    if (type === "broll-caption") rect = { l: 60, t: 1080 - 150 - 110, w: 1150, h: 110 };
+    // The override rectangle is per-type gate DATA (audit_contrast.json types.<type>.sampleRect),
+    // not a constant: it mirrors one channel's CSS for that card type, so the next channel needs
+    // its own numbers, not an edit here. A partially-specified rect is a hard exit -- a rect with a
+    // missing side would silently sample a meaningless region and report a confident ratio.
+    const sampleRect = CONTRAST.types[type]?.sampleRect;
+    if (sampleRect !== undefined) {
+      if (!sampleRect || typeof sampleRect !== "object" || ["l", "t", "w", "h"].some(k => !Number.isFinite(Number(sampleRect[k])))) bad(`types.${type}.sampleRect must be an object with finite numeric l, t, w and h`);
+      rect = { l: Number(sampleRect.l), t: Number(sampleRect.t), w: Number(sampleRect.w), h: Number(sampleRect.h) };
+    }
     if (rect.w < 50 || rect.h < 50) continue;
     cards.push({ id: m[1], type, start: parseFloat(m[2]), dur: parseFloat(m[3]), ...rect });
   }
@@ -134,16 +168,23 @@ for (const ch of chapters) {
       // Clamp width/height (not just left/top) to the 1920x1080 render canvas -- a card near the
       // right/bottom edge otherwise produces a crop that extends past the frame and sharp.extract()
       // throws, turning a perfectly fine near-edge card into a spurious "could not sample" failure.
-      const FRAME_W = 1920, FRAME_H = 1080;
       const l = Math.max(0, c.l + c.w * 0.15), t = Math.max(0, c.t + c.h * 0.15);
       const w = Math.max(1, Math.min(Math.round(c.w * 0.7), FRAME_W - Math.round(l)));
       const h = Math.max(1, Math.min(Math.round(c.h * 0.7), FRAME_H - Math.round(t)));
       const { data, info } = await sharp(framePath).extract({ left: Math.round(l), top: Math.round(t), width: w, height: h })
         .greyscale().raw().toBuffer({ resolveWithObject: true });
-      let sum = 0;
-      for (let i = 0; i < data.length; i++) sum += data[i];
-      const avgLum = sum / data.length / 255; // 0=black, 1=white
-      const bgHexFromLum = `#${Math.round(avgLum * 255).toString(16).padStart(2, "0").repeat(3)}`;
+      // BACKGROUND ESTIMATOR (2026-08-06): this used to take the MEAN of the crop, but the crop
+      // necessarily contains the card's TEXT as well as its background, so the mean is a blend of
+      // the two -- white text on a dark plate pulled the "background" luminance up and understated
+      // the real contrast (false FAIL), dark text on a light plate pulled it down and overstated it
+      // (false PASS, the more dangerous direction for a legibility gate). Text is a minority of the
+      // pixels in a card's central inset, so the MEDIAN lands on actual background rather than on a
+      // text/background average. Same threshold, same comparison -- only the measurement is fixed.
+      const sorted = Uint8Array.from(data).sort(); // copy, then TypedArray numeric sort
+      const medianLum = (sorted.length % 2
+        ? sorted[(sorted.length - 1) / 2]
+        : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) / 255; // 0=black, 1=white
+      const bgHexFromLum = `#${Math.round(medianLum * 255).toString(16).padStart(2, "0").repeat(3)}`;
       const cc = CONTRAST.types[c.type];
       const ratio = contrastRatio(cc.fg, bgHexFromLum);
       const threshold = cc.threshold ?? 4.5;
