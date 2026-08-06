@@ -63,8 +63,34 @@ export function claimKey(text) {
  *  shorter than MIN_CLAIM_CHARS is rejected), a match still requires the file's bytes to be unchanged,
  *  and matching is per-line so only the adjudicated claim is dropped. */
 const MIN_CLAIM_CHARS = 60;
+
+// TOKEN OVERLAP, not substring containment (2026-08-06, second revision -- the first was wrong and
+// the sweep proved it within the hour). A re-review restates the same claim in different words:
+//   stored: "ABBREV_SENTINEL is set to a space character, so after sentence splitting,
+//            replaceAll(ABBREV_SENTINEL, '.') replaces every space in each sentence with a period..."
+//   re-run: "ABBREV_SENTINEL is a space character, so every space in the script is replaced with a
+//            period after sentence splitting, corrupting the narration text."
+// Same claim, no substring relationship. Containment matched neither, so 7 of 8 adjudications
+// silently stopped applying the moment the sweep re-reviewed those files -- the register looked fine
+// and did nothing, which is the worst way for a suppression mechanism to fail.
+//
+// Overlap is measured over the CLAIM's distinctive tokens: what fraction of them the finding line
+// also uses. Short connective words carry no signal and are dropped so they cannot inflate a match.
+// The threshold is deliberately high, and a match still requires the same file with unchanged bytes,
+// so two genuinely different claims about one file do not collapse into each other -- verified
+// against the real pair above, where the second finding on that same file (an English-only
+// abbreviation list) must NOT match and does not.
+const CLAIM_OVERLAP_THRESHOLD = 0.7;
+const STOPWORDS = new Set("a an the is are was were be been being to of in on at by for with and or so that this these those it its as if then than which when after before from into over under not no but do does did have has had will would can could should may might must every each all any some other more most very just only also there their they them we our you your he she his her i".split(" "));
+const distinctiveTokens = (text) => new Set(normalizeClaim(text).split(" ").filter((t) => t.length > 2 && !STOPWORDS.has(t)));
+
 export function lineStatesClaim(line, normalizedClaim) {
-  return normalizeClaim(line).includes(normalizedClaim);
+  const claimTokens = distinctiveTokens(normalizedClaim);
+  if (!claimTokens.size) return false;
+  const lineTokens = distinctiveTokens(line);
+  let shared = 0;
+  for (const token of claimTokens) if (lineTokens.has(token)) shared += 1;
+  return shared / claimTokens.size >= CLAIM_OVERLAP_THRESHOLD;
 }
 
 export function readAdjudications(root) {

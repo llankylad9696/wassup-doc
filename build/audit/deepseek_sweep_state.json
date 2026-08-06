@@ -2,40 +2,40 @@
   "schemaVersion": 1,
   "files": {
     "build/tools/audit_crossref.mjs": {
-      "sha256": "e5595f782f95963d3dcbf77160e148b4a358525d53e45f906eaa82fbcaa1d57d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:22.986Z",
-      "findingsCount": 3
+      "sha256": "57bc6d5a5771ce0b7b6b8455966f2b640d2b3f595a469efdcb43224688fc8dad",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:50.371Z",
+      "findingsCount": 1
     },
     "build/tools/audit_css_risk.mjs": {
-      "sha256": "1655e4f268d1a435f978b9c111de9e14911cb6af3594cc970caf94c68cc1c291",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:57.541Z",
+      "sha256": "33611f167ca202791d26fb4c97151f496fb4910182627316d58863add5a8eb8c",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:31.291Z",
       "findingsCount": 2
     },
     "build/tools/audit_prose.mjs": {
-      "sha256": "6cdfe38b8b440166e7aeaae2d7504fc306eff71b7ef376d2d77c52ec884ee8e1",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:12.829Z",
-      "findingsCount": 6
+      "sha256": "e10db565b9c026d738b38a6a277cadf01c967795eee4cd62f7d0ff33436daa9c",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:23.475Z",
+      "findingsCount": 2
     },
     "build/tools/audit_readability.mjs": {
-      "sha256": "403a973c91e969118cbf604bff1fc000cac4aad7e348ca29248700f8c2a542ce",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:43.831Z",
-      "findingsCount": 3
+      "sha256": "05033bfb8571c16173215c483c30ad5af53d09b474c1650231253be993a17383",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:43.639Z",
+      "findingsCount": 4
     },
     "build/tools/audit_render_signature.mjs": {
-      "sha256": "1041576621b4854d705e100cb7de20640774ee205d1c89b9d4a8936f70374f4f",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:35.940Z",
+      "sha256": "fb92d867f7515ebcb25ebe5deaa7565dbcf912a29de53be127e6c39761cda1d3",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:47.231Z",
       "findingsCount": 3
     },
     "build/tools/audit_visual.mjs": {
-      "sha256": "ea8b953560ba9b977298b7882ae1132f6404720bfa6fc8ed317b701361237ef5",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:42.400Z",
-      "findingsCount": 4
+      "sha256": "33841ca3fa01c103512623ffce1700b71b0e7acf9df48f8008283699d20dc57a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:03.446Z",
+      "findingsCount": 3
     },
     "build/tools/author_grocery_media_plan.mjs": {
       "sha256": "059a59bc93c1fa7848d079ba79179ac6b48519b5906531e5fc876446f8829d83",
@@ -44,86 +44,87 @@
       "findingsCount": 3
     },
     "build/tools/author_library_review.mjs": {
-      "sha256": "fd414a7d60acb8272e199b1f4ea289182bbfd996b2e9337fbd900a1280a03f30",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:10.884Z",
-      "findingsCount": 3
-    },
-    "build/tools/audit_sequence.mjs": {
-      "sha256": "1a7bb1cb46272fb3688c3feea186ecf65afbe2aca19919974f3f11cb7aa7e992",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:30.720Z",
-      "findingsCount": 2
-    },
-    "build/tools/compile_storyboard.mjs": {
-      "sha256": "57ec6d704c7607cff1ff443598c89feb717579927e52441db2048cafc1c141a3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:02.186Z",
+      "sha256": "df967f5ea55e864fcc43e2acc27fbfb4d12b180ce364b78748a62e495ad05ea3",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:31.566Z",
       "findingsCount": 1
     },
+    "build/tools/audit_sequence.mjs": {
+      "sha256": "a80bd95cfe4735d9cd7348ba26113d426bdda37b1b84dadd2ba7735be36027e7",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:40.845Z",
+      "findingsCount": 1
+    },
+    "build/tools/compile_storyboard.mjs": {
+      "sha256": "c3a4b4acd3fd49775a50fcb8428436db4d057d97035acb6f8cf6aa3127cbeb79",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:41.610Z",
+      "findingsCount": 0
+    },
     "build/tools/author_storyboard_draft.mjs": {
-      "sha256": "d0fb5921261ff2f2c98b2020cf1f6f4a33089b2f4ac9a6885254366fd4e03b95",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:01.416Z",
+      "sha256": "2fdf988f2a2dc4d0e2554b3668ee5f0b081504fd1c595ef26955cc208c0c4fa1",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:13.302Z",
       "findingsCount": 2
     },
     "build/tools/audit_semantic_frames.mjs": {
-      "sha256": "bee9c4a064137811ba273962daba5c34f70f5f0b9aa941208aa2026c1bc79b00",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:02.640Z",
-      "findingsCount": 4
-    },
-    "build/tools/credentials_status.mjs": {
-      "sha256": "86924dc3e69426fc09d9efc7deca1dc960c3822d0bb44ee81f027db02afbf32a",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:02.431Z",
-      "findingsCount": 1
-    },
-    "build/tools/episode_metrics.mjs": {
-      "sha256": "8c5f92e5a55fe2b2a497a65e9131f0848da0409195f8531246ff84f1997665ae",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:36.648Z",
-      "findingsCount": 2
-    },
-    "build/tools/briefing.mjs": {
-      "sha256": "bb1a0b11aae0eac5dee499d677813a02b42f34eb7b94d7a475abf3b9d8c8d1cf",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:12.017Z",
-      "findingsCount": 2
-    },
-    "build/tools/cutout.mjs": {
-      "sha256": "2bf419ac6495a5570a8c75fe6a696c01bb134abf467944700bb2b26a4f153899",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:55.873Z",
+      "sha256": "d7b83e644eeb8b565dbc6cc57c041f972fa76bb6f798005854358068bc81a60f",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:44.131Z",
       "findingsCount": 3
     },
-    "build/tools/ec2_render.mjs": {
-      "sha256": "de44d083d39f493c399e444e146e6ccce4d4b42b10389b83cb0bb56ab49b9626",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:11.688Z",
+    "build/tools/credentials_status.mjs": {
+      "sha256": "0661624ccc6ff26b9754bb24f47265c1a64ab69430dc0ab5196fc715ad40d74d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:37.536Z",
       "findingsCount": 2
+    },
+    "build/tools/episode_metrics.mjs": {
+      "sha256": "1ed1c33d19c2482448cfcf378a41d310587a2ff97431023685f1f6f8584492a7",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:06.747Z",
+      "findingsCount": 1
+    },
+    "build/tools/briefing.mjs": {
+      "sha256": "d41f65c13eae573d83947a44dce01616cf1ac1d06a7b0cb2090de1438f8ea058",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:09.823Z",
+      "findingsCount": 1
+    },
+    "build/tools/cutout.mjs": {
+      "sha256": "57f087ed7d846bdbc310159cf3c17042a2d90790703c23e7399f3d741e3446f9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:51.429Z",
+      "findingsCount": 1
+    },
+    "build/tools/ec2_render.mjs": {
+      "sha256": "ba1e51d5cba3a43c8c97efa068d9fb64f267022118ec2168f1ad528739a32ee1",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:14.592Z",
+      "findingsCount": 4
     },
     "build/tools/audit_content_dupe.mjs": {
       "sha256": "a8b9c5f922f5966279f0cea859a9c9bafe9ab7bf27a3d012e1a23ed99869beac",
-      "lastReviewedAt": "2026-08-05T16:51:05.676Z",
-      "findingsCount": 1
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:29.196Z",
+      "findingsCount": 3
     },
     "build/tools/analyze_reference_videos.mjs": {
-      "sha256": "8f536e8657f2f17835362751f2ba88c5ec0fb259edfe575dcc20760974166c65",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:31.778Z",
+      "sha256": "2594c88017c8efe8fbb331bb2ed63cf6fd8af2ad651069148677c6e79ecbd722",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:45.866Z",
       "findingsCount": 1
     },
     "build/tools/chroma_key.mjs": {
-      "sha256": "561e732c51789b62505eb8104976601d1d689f1b3695a6e78527ad4d9e1e56ee",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:30.873Z",
-      "findingsCount": 1
+      "sha256": "b9100232836cb9cfab383b41e02fc55e77ae0b1bafe5534580f8cc3a2dbfe3b1",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:20.152Z",
+      "findingsCount": 0
     },
     "build/tools/fetch_entity_inventory.mjs": {
-      "sha256": "a2c6774c2c2c17370bed89cbc1a00e6a639c4cf81777eacd82437e0e6a7fd414",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:34.663Z",
+      "sha256": "3caa5080052e488fd2f0867d256ca0616d4d483e75b44729da5c8c58ace81501",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:00.197Z",
       "findingsCount": 1
     },
     "build/tools/audit_all.mjs": {
@@ -134,33 +135,33 @@
     },
     "build/tools/lib/episode_mode.mjs": {
       "sha256": "b0f6413b7f72c06db75ac626c67dca99923f7f5ebdd89da6f4a20f6be6895247",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:33.397Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:57.895Z",
+      "findingsCount": 1
     },
     "build/tools/generate_sfx_ai33.mjs": {
-      "sha256": "400feb95243a677fdcafd814b7f39c40b4dcc94225969babac698c139fd51a8f",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:51.970Z",
-      "findingsCount": 2
+      "sha256": "fd2c5530070db94b33aaf03e7fdf9c67e8d8d0531bc187062cb7469cb1c714ae",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:37.681Z",
+      "findingsCount": 3
     },
     "build/tools/lib/gate_integrity.mjs": {
-      "sha256": "2c8031dadd21ab9279d60a2d53207af08847439e69d3661ef85b1fff6bac2806",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:19.922Z",
-      "findingsCount": 2
+      "sha256": "42ace79236bdb443f44b3ff6ce168e2f14b279e548efd38e04c518b271d4f73e",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:17.373Z",
+      "findingsCount": 1
     },
     "build/tools/lib/env.mjs": {
-      "sha256": "f7c86998ffbcc07b6e36fb1c95004b4b8707ef3d2b4a3f1da411db3fa9160acd",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:26.174Z",
-      "findingsCount": 2
+      "sha256": "13b56891ce1cfeb9bbb0c27ad48bbef9cabaee00c83de390ee2c34c43f9ff15c",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:51.555Z",
+      "findingsCount": 1
     },
     "build/tools/gemini_key_status.mjs": {
       "sha256": "12916694f5d7a806ddebcd7c35e9f40d7869d2c59277ed69444e1dfa8836070d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:59.120Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:43.961Z",
+      "findingsCount": 1
     },
     "build/tools/lib/grocery_topics.mjs": {
       "sha256": "8488416fa8e70adb0c737e307261d55c141505afb9bb70419df3275be7e76716",
@@ -168,238 +169,238 @@
       "findingsCount": 0
     },
     "build/tools/guard_snap.mjs": {
-      "sha256": "d07a5b3ae0097d177691e15bc8370d3cb68e0d03e0a47cffd81de461247c0f17",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:25.210Z",
+      "sha256": "4444e8d56c6697835a9157b5fa6a20036df113641e25360b5950f9705ea90634",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:10.104Z",
       "findingsCount": 1
     },
     "build/tools/lib/freshness.mjs": {
-      "sha256": "809a53edfe1171c37266ab8437f1e72feb93701f0113dbd7883b540fe288d64d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:20.485Z",
+      "sha256": "f812120191967dbe73f151f5139707493c47418f7d54f26250604b5c3788ee61",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:54.661Z",
       "findingsCount": 1
     },
     "build/tools/lib/files.mjs": {
-      "sha256": "2c1601fe634f0e71de1a30f38e56d021172c003fcd67556173492a5ac1b6914d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:03.754Z",
+      "sha256": "f404e90243e6b2367029dd64fbd3cc08a5b06c60a2a1a461df17a4d0a27baa5a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:55.592Z",
       "findingsCount": 1
     },
     "build/tools/lib/handoff_guard.mjs": {
-      "sha256": "c9a869790ce1d779e6ac05e8bb5f3152fa770a457d1a3308d606b5194634fc76",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:05.047Z",
+      "sha256": "329f4c801e2c32baff81b7e2afa2aedbbe61c57e6bf16734dfb63831f0c48c03",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:29.268Z",
       "findingsCount": 1
     },
     "build/tools/lib/census_integrity.mjs": {
-      "sha256": "a76e73082b7711a2991e5838d50425d686799a6cf17cce43d3fa440ea86bff1e",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:35.042Z",
+      "sha256": "aa75fc24e4251bab8f5f2198545c65232535f451e642597d88e6e11c8101fa1e",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:38.534Z",
       "findingsCount": 1
     },
     "build/tools/lib/production_ready.mjs": {
       "sha256": "00a53690a7b972fe8eaea9d16e1aed76df78935aa86644840e9a8780ab8d6b9e",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:08.074Z",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:06.407Z",
       "findingsCount": 1
     },
     "build/tools/lib/render_fingerprint.mjs": {
-      "sha256": "04c15fa3d5c069c38a37b54519eff9f9f72cfb8cff16d2fc695b611dfde111e4",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:06.800Z",
-      "findingsCount": 2
-    },
-    "build/tools/llm_draft_text.mjs": {
-      "sha256": "7a1357d4ad2ffaaaf38da9b8d6cd5257a1775edb1173d88f6e6cbfd5e8dd2ccb",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:00.363Z",
-      "findingsCount": 2
-    },
-    "build/tools/refresh_provider_docs.mjs": {
-      "sha256": "5b6fccd93217d5394a8a82493f63dc5fa6620478f089488a561d91cba964e1bc",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:56.426Z",
+      "sha256": "ef784e1254397dfb148cd60c8c96eff613ad070ed0ea89210bb386fb65dedf6d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:42.216Z",
       "findingsCount": 1
     },
+    "build/tools/llm_draft_text.mjs": {
+      "sha256": "4f465a9165ff3c2526a5730e8aee6703f63c7903f5b3bff7b5aa080d322b9ead",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:04.209Z",
+      "findingsCount": 1
+    },
+    "build/tools/refresh_provider_docs.mjs": {
+      "sha256": "1769f85ba220e89bec1b0474bf89f45b658023167fcb70ee3ff76fd088880d9c",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:50.089Z",
+      "findingsCount": 0
+    },
     "build/tools/register_generated_media.mjs": {
-      "sha256": "c3e2933a536d8d8e185a5a390056f534a686a32a547ec8cf7cf3fbfcd7803a49",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:23.868Z",
-      "findingsCount": 3
+      "sha256": "2050dbf82df3fae927d2b4fe45eefec2e17a3ab607d19b70f20d957951eaa3bb",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:28.040Z",
+      "findingsCount": 2
     },
     "build/tools/register_generated_image.mjs": {
-      "sha256": "46c62f45ae4f9f02b8c3f06668cfd6faab60a5042ade6c9f89e2a75d810fbc7c",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:14.330Z",
+      "sha256": "e1cf60a8cd9a555a3cf005647fbf972c977023fa8f7d7ad4c2b95c6d03aa527d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:53.814Z",
       "findingsCount": 2
     },
     "build/tools/test_grocery_sourcing.mjs": {
       "sha256": "a83fdf0377a736669ffeca5b793d501d7421d857f4d7160d11408b4fdaec4082",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:20.958Z",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:41.379Z",
       "findingsCount": 1
     },
     "build/tools/stage_status.mjs": {
       "sha256": "4299f53fcd230c01905e9f70935ebe6ba3fadca451bbdcf425f2e7e9bf2d1696",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:58.260Z",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:47.344Z",
       "findingsCount": 1
     },
     "build/tools/snapshot_regression.mjs": {
-      "sha256": "4d8d3255cf1e85ab836e33dc21c21b6de1cbc583c7726cfa5eaf0bed589c3019",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:10.991Z",
-      "findingsCount": 3
+      "sha256": "b797ffd60cc553ed0c1f7b2880b624620de0f0b9db282d1cf10fe20995d67648",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:25.308Z",
+      "findingsCount": 1
     },
     "build/tools/sync_suite.mjs": {
-      "sha256": "f70bd03d0465f89482047383f00df99ae716821e6b041bacb1a2a83ebb7e2668",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:56.474Z",
-      "findingsCount": 2
+      "sha256": "8dc644adb193c3c1e4509463a3f349e25ac4b0c7cf5cfe7cb6a6616340776338",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:14.609Z",
+      "findingsCount": 0
     },
     "build/tools/verify_final_media.mjs": {
       "sha256": "95f09a5257a672852049765cbe2a90cf41ed1cd52b2bb32180d3b5d9a5da269f",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:04.406Z",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:37.049Z",
       "findingsCount": 1
     },
     "build/tools/wm_login.mjs": {
-      "sha256": "46e24b83be136a6397a97ddfa78d34e69ec52f0212fc8862b57577d0f55121b1",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:15.738Z",
+      "sha256": "f21aa05f5ebc8d5109384eba175adc3b6e764cea2ff0a310bb13ac4fc81dfe70",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:50:06.379Z",
       "findingsCount": 2
     },
     "build/tools/verify_transcript_sync.mjs": {
-      "sha256": "4c72f7be890d36338bd735160e9a8614c8dd949fb847466f6282c0570c4a0e35",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:21.713Z",
-      "findingsCount": 2
-    },
-    "build/tools/verify_narration_review.mjs": {
-      "sha256": "33546d2647b2957b91b1ae9310e6e6eb77d9ee52d2bec503f8b2cdefef71416a",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:32.036Z",
+      "sha256": "a31deb1729178dc1798a39567661e6fdea2d51cba1f6019726cb754624b0cb67",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:50:31.150Z",
       "findingsCount": 1
     },
+    "build/tools/verify_narration_review.mjs": {
+      "sha256": "a9b8b214d2905708e458c5ce9b5d1069d7dadd554d5f17f95c4e17f9f68d5750",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:31.559Z",
+      "findingsCount": 0
+    },
     "build/tools/verify_sfx_review.mjs": {
-      "sha256": "ce0202bcad6d0b2c491f5f38a22af646024ed49aa6d217dadeb079a8fc80fe1d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:18.346Z",
+      "sha256": "2a27fce07d1c2c334d5ca200c027afd67a166a5d4862f631206efe8128312dee",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:44.309Z",
       "findingsCount": 1
     },
     "build/tools/audit_gate_security.mjs": {
-      "sha256": "c9d6335a7e882d3e5895c255e1029de19d29d0e3c9a6111391ff8a009a20b445",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:43.655Z",
-      "findingsCount": 2
+      "sha256": "eb5ad8314436bf84144190712ce78fabf805d9e6375b15675f1c38cadb01a488",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:31.707Z",
+      "findingsCount": 4
     },
     "build/tools/deepseek_sweep.mjs": {
-      "sha256": "bce5c5ea65394eca283ef4510a9afe1196ea32f5f2b0b0ebfa83a19fc852c4c0",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:49.417Z",
+      "sha256": "39e833b069f0b446ad3c4d2704d945cdb1f6c7f0bc3e147e6171f4b5de96e9e5",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:11.643Z",
       "findingsCount": 1
     },
     "build/tools/audit_text.mjs": {
       "sha256": "dad8b01dbdbdd5ff4dd51d5b5304f8534dc0564dc668ac6a115afccb90a76b6e",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:17.670Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:30.615Z",
+      "findingsCount": 1
     },
     "build/tools/generate_image_ai33.mjs": {
-      "sha256": "228c6f06461b1e1527fcaeda66c53449312d46b50f1b7cbfe78995075ad0ab2d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:23.938Z",
-      "findingsCount": 2
+      "sha256": "2f40635efe447e084099e800a8ccb34b45c7182945fe99a6477b753679f386d0",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:59.236Z",
+      "findingsCount": 0
     },
     "build/tools/audit_layout.mjs": {
-      "sha256": "758a7a430976ba990a88122c9fe6135bb0c13c85cb78c8152eca4743daafb9cf",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:27.353Z",
+      "sha256": "4d23f5a911ffdc3621b29d849ee83ab4ed8ef684207a1fce7c39a64ff9569d86",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:36.178Z",
       "findingsCount": 4
     },
     "build/tools/lib/batch_hash.mjs": {
-      "sha256": "5d7812be54426aec7456b5a7a95b7df2a7860bfc482ba08a8aaaf76ed1066461",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:11.022Z",
-      "findingsCount": 1
-    },
-    "build/tools/generate_image_pollinations.mjs": {
-      "sha256": "a43e1bf54576e28fdb08893bd0bd862cf3a33478f4ba9fb34a2b52f3800ab21a",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:48.059Z",
+      "sha256": "67e260116c82d273fb93b5b62e9d7bb643784890a1fbabce7aa135eb395b1749",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:15.602Z",
       "findingsCount": 2
     },
+    "build/tools/generate_image_pollinations.mjs": {
+      "sha256": "2d3ea9fdcc176ba3e676f234cff9b4485d8489a36b337b8f4687dd78c6d20eb8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:16.620Z",
+      "findingsCount": 1
+    },
     "build/tools/author_stock_shortlist.mjs": {
-      "sha256": "dca929100a822dc640220aaafa76f37a00c555ab3fc479bab18f4743a928bdb9",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:35:59.188Z",
+      "sha256": "2bbb88e713267dba9182cc4c1614674890ce92972622f400297a334d6c313d37",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:43:16.459Z",
       "findingsCount": 1
     },
     "build/tools/lib/face_check.mjs": {
-      "sha256": "76c4f00e5d145027aff1f41fc28fbf5f9bafea320a8db01db54ca7df567c56f6",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:10.693Z",
+      "sha256": "283cfc553a2c8e89e413a44b9b5e6e0f9b37d1fe548c5b6dbca730ad89693237",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:50.637Z",
       "findingsCount": 1
     },
     "build/tools/lib/plan_binding.mjs": {
-      "sha256": "11313a427864817cc319de40fa831e91d611dd8826a80a03f5a7164fe00b8406",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:49.554Z",
+      "sha256": "052ba0f01730c4122efc89e0d52a6585fac9a87c0ade25674297750ca13ab4d6",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:57.270Z",
       "findingsCount": 1
     },
     "build/tools/lib/media_review_ledger.mjs": {
-      "sha256": "50eee7c198136ef87f3db04504d7e5f5ff93499291d4c2fb0e9d8a71b7c81ae3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:36.455Z",
+      "sha256": "5dc96b79db1fe7629d91a9f8b5807cee125a3058a30127cd32958d5a524170ca",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:59.071Z",
       "findingsCount": 1
     },
     "build/tools/lib/ai33_client.mjs": {
       "sha256": "14071741ebc3f7ed0f541652bdbe9c00a1998b1a882d214a8927a7248f5200e2",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:45.613Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:16.787Z",
+      "findingsCount": 1
     },
     "build/tools/lib/llm_limits.mjs": {
-      "sha256": "7092e888b94bf85deda72fcb4f6ff234033c10c3ccf1554a95821ddcb67d88e2",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:09.663Z",
+      "sha256": "7fc9e860f22d15a24a684b6841b5d8089ffc78f2c607633f3e7d61c329c54786",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:55.320Z",
       "findingsCount": 1
     },
     "build/tools/lib/stage_context.mjs": {
       "sha256": "6f6764b8ac985c9827dbfc7c9027a87367ee5c2f57fe65dd26777c65e92fae56",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:16.692Z",
-      "findingsCount": 1
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:56.298Z",
+      "findingsCount": 0
     },
     "build/tools/lib/invocation_log.mjs": {
-      "sha256": "0a539f7755b22eb4446de1ba32afa3fba105b38939cba19366bc820f4b11a12b",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:07.111Z",
-      "findingsCount": 3
+      "sha256": "96c2434cd4415c716dabf2f95813cef0c519c7200abb7bf7d7317299bdbcd363",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:29.868Z",
+      "findingsCount": 1
     },
     "build/tools/generate_music_ai33.mjs": {
-      "sha256": "9b7968a23909a1b8ad461f6319ca6eafe3ba44114d112f2902bc8a808053d394",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:29.276Z",
-      "findingsCount": 2
+      "sha256": "15599678a0ff9e54f4a757163e338ab4908b11193553daa4faf709fc3a4701f2",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:44.135Z",
+      "findingsCount": 1
     },
     "build/tools/llm_draft_storyboard.mjs": {
-      "sha256": "7cffac5fe4587c851ef54188824b898cd2c59c95c34566e21f0323d41c20dae2",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:48.256Z",
+      "sha256": "10e8a134c2f550286fe8424cb47056d67dff7aa7016023f5c8359e0cb3a563c7",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:31.175Z",
       "findingsCount": 3
     },
     "build/tools/lib/llm_rate_tracker.mjs": {
-      "sha256": "b8b62d2ef293c150db6655c1717a91ab745f68efe64f8808fbce09c6ef7160d3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:23.599Z",
-      "findingsCount": 1
+      "sha256": "a74b5a7ca3db18f1639fd68110875ada149316667f3f9848c9ca8e519008fe95",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:38.487Z",
+      "findingsCount": 4
     },
     "build/tools/lib/stage_journal.mjs": {
-      "sha256": "81be0e57cbb8cec505b348e46afe9178dfe8d83a5203f470691e2652e92ce1e9",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:55.284Z",
-      "findingsCount": 2
+      "sha256": "a4a3994ceb233111cd8aaae70b194c41aca32a3d328824b17ebac15ec547efd9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:31.054Z",
+      "findingsCount": 1
     },
     "build/tools/lib/llm_client.mjs": {
       "sha256": "c22a2af2860067a56f904766a2ea1aaf80000cf31058ed74f44c8b16026c0486",
@@ -408,110 +409,111 @@
     },
     "build/tools/final_acceptance.mjs": {
       "sha256": "daeaac8e4c309b1e3192bfe3345c553daa6ffd535e8227cb2553506f03b992ea",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:09.866Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:40.358Z",
+      "findingsCount": 3
     },
     "build/tools/lib/provider_essentiality.mjs": {
       "sha256": "c4c0ef4107aa0c4614ab6f63321b8bb94e3b30e9dbb8842eb470e394e68d98e1",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:39.327Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:59.326Z",
+      "findingsCount": 1
     },
     "build/tools/lambda_render.mjs": {
-      "sha256": "cbefd180a67a2d8cc5595e522a8617a7bc33b8467c1146bec14057f1b511c012",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:24.742Z",
+      "sha256": "e5e04e4dcc6d30006856e45d4e73e39f996cfc89d5476b9fd6f3703d90d5ceac",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:56.183Z",
       "findingsCount": 4
     },
     "build/tools/llm_review_frames.mjs": {
-      "sha256": "4f3f503f29157b64515c00200e38ed2080909f7060690081276f27f0c07d99e8",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:37:55.659Z",
-      "findingsCount": 2
+      "sha256": "ec3fd9d4e46d3b45fb4afc15fdec4c4c6699d740dc4b79906deb122d76781f99",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:19.820Z",
+      "findingsCount": 3
     },
     "build/tools/preflight_documentary.mjs": {
-      "sha256": "e83c92f8b9cfe0c87abd726458cdf34d3dc1e1cce2fc5211890c4577a4885d31",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:36.503Z",
-      "findingsCount": 3
+      "sha256": "2a2b52b853031ea47bd8f9cd4c31e9af0dc2da7c911ccffccab83be09eb0ba17",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:26.305Z",
+      "findingsCount": 0
     },
     "build/tools/lib/provider_clients.mjs": {
-      "sha256": "e832c350092811cae5eda614e6ad9b73f586b2d8eaeea4f99e2820c211e61efc",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:05.955Z",
-      "findingsCount": 3
+      "sha256": "30f65c0387bd73e06238e8349cced7e02e348abb14ddff36c518b72240381101",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:48.116Z",
+      "findingsCount": 2
     },
     "build/tools/lib/http.mjs": {
-      "sha256": "6bf94a0886b077cd38dd5b694418cc85043be96d0c8d79317b8a5691e267a440",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:01.805Z",
-      "findingsCount": 2
+      "sha256": "9e56bcda0009108f5d3f754482eb1b4dc0c2cbb7bc407f12a55417d4ba0f272e",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:53.027Z",
+      "findingsCount": 3
     },
     "build/tools/lib/sourcing_policy.mjs": {
-      "sha256": "3250138132e02b313e510d9e1d3feeb495df60cabe831b1a6d05471b451b4701",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:30.830Z",
-      "findingsCount": 2
+      "sha256": "f3f2add93d68aed9880c63753036cdf3e9d6ece850b1dd6b9ecef2a02393b713",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:56.792Z",
+      "findingsCount": 1
     },
     "build/tools/llm_review_audio.mjs": {
-      "sha256": "ea6e40c3042ec6865b1bda74d10725f9064adfc7e83fca7b004da527f23bd288",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:46.910Z",
-      "findingsCount": 2
+      "sha256": "d0ae9b2270308d75da0a4827dd9a27cff95aa18473ff3366214aee59112a6530",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:59.763Z",
+      "findingsCount": 3
     },
     "build/tools/prepare_grocery_episode.mjs": {
-      "sha256": "75e2d6c87f0722560247208ee7d373797855aee17e080e8ffca8ee725e21a32f",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:50.709Z",
-      "findingsCount": 3
+      "sha256": "fed678bd5313681ea3343ec3128ab95e32fdeb803015d2b970dc9ad72fdec6e8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:20.468Z",
+      "findingsCount": 1
     },
     "build/tools/prepare_gpt_image_prompt.mjs": {
-      "sha256": "6bb879f7031620a04a2f509d55f1980e61aa58c3f47d7ab63e1cfddd27b47b33",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:02.226Z",
-      "findingsCount": 3
+      "sha256": "96391209f4309c6c586ed91c6f1d3c5d9fa28b39e467bc7f1080fe22cce227f5",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:21.248Z",
+      "findingsCount": 1
     },
     "build/tools/lib/transcript_cue.mjs": {
-      "sha256": "3a45b7f3849b859d696c9a146d326b76b3a48c34129c0bd77966d0c251b45dde",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:36.009Z",
-      "findingsCount": 2
+      "sha256": "781fed8d47d731151c781a07eea5236b37a73c759845af7d8f555ce6dc2619c6",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:10.975Z",
+      "findingsCount": 0
     },
     "build/tools/lib/review.mjs": {
-      "sha256": "1a618da5ee76a526ab1f535fbec0bd68d87bb6cd61d19af2b5234a10dcc0bac4",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:01.235Z",
+      "sha256": "c90ccec3295ee2899ccda9fc0cdc255c7bebe747b4573fa99335f649e0ec45b9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:00.652Z",
       "findingsCount": 2
     },
     "build/tools/refresh_capabilities.mjs": {
-      "sha256": "482fe5a0c29ca5c78ece270dde7ce999001e5bc40801f7db48e13d4e872c3310",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:07.153Z",
-      "findingsCount": 2
-    },
-    "build/tools/media_library.mjs": {
-      "sha256": "9d7aa40683725d8ff39b8e7d288e23bdf53f5bb6cb822651031b2b19db20c009",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:25.554Z",
-      "findingsCount": 2
-    },
-    "build/tools/media_library_census.mjs": {
-      "sha256": "404a73fda20805eeee0d4c63f049ce5b38151fffb5605416b958affa041227aa",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:56.565Z",
-      "findingsCount": 3
-    },
-    "build/tools/prepare_concat.mjs": {
-      "sha256": "c6952ac3ebb87eab8dd9da9e3a76cf900be392d4ad9bf8b72fe230033e45c5be",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:51.935Z",
+      "sha256": "be263a28ffd6b12322e2d8ea9d5a1bffd86a8ade819b0cdc08392e99a79869da",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:39.831Z",
       "findingsCount": 1
     },
-    "build/tools/llm_triage_candidates.mjs": {
-      "sha256": "4415df24d0a663489b7c81d54ec2325686729e296b024ff68e7da5a5e8bb1c2a",
-      "lastReviewedAt": "2026-08-05T17:11:53.930Z",
+    "build/tools/media_library.mjs": {
+      "sha256": "23abc3786cfc5adb83cf703a9c34edefb4ad0f07240ffc44ed1ac1d948a29327",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:52.091Z",
       "findingsCount": 3
+    },
+    "build/tools/media_library_census.mjs": {
+      "sha256": "0ce5d5bf1c12c0e01845049ee8eac5718e4cbf64256d37416f433883916b7b82",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:00.054Z",
+      "findingsCount": 1
+    },
+    "build/tools/prepare_concat.mjs": {
+      "sha256": "1b72010d2f5fb09e674c9eeb1ffd71eb25f9be689f73ed73fc532bd99ff0bffa",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:13.948Z",
+      "findingsCount": 2
+    },
+    "build/tools/llm_triage_candidates.mjs": {
+      "sha256": "29a703c2a656a39a80203b0b53a92063a6e76c4139ef5b2af9e21c4fccf7f67a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:45.932Z",
+      "findingsCount": 2
     },
     "build/tools/reset_episode.mjs": {
       "sha256": "eede17dfc13635d4b43bb44d9d7e7f8dc809b1d6736e7543dbd71a899160ebf4",
@@ -520,9 +522,9 @@
       "findingsCount": 2
     },
     "build/tools/preflight.mjs": {
-      "sha256": "ac10a55390f92c2881e30ec513d0b427c1d0201d612c8cfe9a1a3ff13d25fb2e",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:01.984Z",
+      "sha256": "90447ee4f654ed98ed4be2eadb7ca0a4cbb8f5ff9c604ee39eb135f1199bcabb",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:05.510Z",
       "findingsCount": 4
     },
     "build/tools/llm_review_media.mjs": {
@@ -532,81 +534,82 @@
       "findingsCount": 3
     },
     "build/tools/production_mode.mjs": {
-      "sha256": "c152ef2359867358fced7d3adef3692909e2ed4e005a401c151688ab4032f8db",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:13.289Z",
-      "findingsCount": 1
+      "sha256": "c18492925729e749bfadd2b5fc9f6b9e0334b4b9c8b831cc695dd1121c4341d8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:35.823Z",
+      "findingsCount": 0
     },
     "build/tools/research_grocery_evidence.mjs": {
-      "sha256": "99101363766cefc41bcca910946da4c13fbf047cb11b16d1bc4f64f7379553d6",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:15.849Z",
+      "sha256": "aad474359fe24c7e1d9d008fb049b0f2200d6ec8f50f4b1d871c53eb4d998185",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:51.739Z",
       "findingsCount": 1
     },
     "build/tools/register_credited_excerpt.mjs": {
-      "sha256": "4961c61d70814e68f4dc5812f6986fbf6bf9c160d4ed996d04bf790ff9888b48",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:30.966Z",
-      "findingsCount": 4
+      "sha256": "1e3e51467f375e8dc25ffbeb6e7aa9f4dab486a245d8ac0b1de1591d47371dd6",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:39.998Z",
+      "findingsCount": 5
     },
     "build/tools/slice_episode.mjs": {
-      "sha256": "2bf5f5a6d6cc15dc991bab4fa13ef0574f59b8bbc372188945c0aa37cf146229",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:45.746Z",
+      "sha256": "6f432657a753fd4b0fef3601a89ea5c37d9c1bed48dec20bdb7e17a552999942",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:14.135Z",
       "findingsCount": 2
     },
     "build/tools/media_census.mjs": {
-      "sha256": "33afe55722d0d739dc514cb0f193a5dbc83856aa178d44e480ac38123bc5cd44",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:15.390Z",
-      "findingsCount": 4
+      "sha256": "5f956a9dc1bf562d7577dea6d6545e8c6b2b9ff10ef3550071aae45f05fd376d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:00.152Z",
+      "findingsCount": 0
     },
     "build/tools/refresh_episode_cursor.mjs": {
-      "sha256": "4e86a991ee43a9ab0226bb0a027721c24513acfee0ce617bebc1259e769c5e34",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:39.338Z",
+      "sha256": "ba77344474aae5b521923dc820286fee4cb699dd915c960f48463e24ac9abe1a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:07.960Z",
       "findingsCount": 2
     },
     "build/tools/resolve_review_gaps.mjs": {
-      "sha256": "9da685b31f93dab63b9cb22762c8411f546cc5b97ad52018cb023decb68da9d3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:19.284Z",
-      "findingsCount": 3
+      "sha256": "e92624771d9d99c08dff76f861c04951c039fd685ef0c3454da2bbdf165fa1c4",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:00.548Z",
+      "findingsCount": 1
     },
     "build/tools/validate_music_plan.mjs": {
-      "sha256": "44e260463f77d342345af2cbf9d61c6fb46520a97a70f8ff83020228253ce148",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:55.562Z",
-      "findingsCount": 3
+      "sha256": "2150de02412c3d9c5d4ed8d04e000369b1cfc505dbd706b43483c8b3f9e781ad",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:35.018Z",
+      "findingsCount": 0
     },
     "build/tools/test_provider_contracts.mjs": {
-      "sha256": "e76cb1355d8c85cceb505f6525af5dc80559443631476fdd4cbb9a8f685ad849",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:00.858Z",
-      "findingsCount": 4
+      "sha256": "611102cf24d55c82c5fc6bcefdf53a5a1b61d4ccf3a7cc2800e17019dc1d8cc8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:34.002Z",
+      "findingsCount": 1
     },
     "build/tools/render_chapter.mjs": {
-      "sha256": "06291a22cf2e3c492dbe9d49226088ad8fa02fb9824028b348c87f8a0f617d31",
-      "lastReviewedAt": "2026-08-05T16:52:10.022Z",
-      "findingsCount": 2
+      "sha256": "4fbd5ba503d0a06af24dcf5622d8b378cac56be66a55830fb2379b40dacbb14d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:36.599Z",
+      "findingsCount": 3
     },
     "build/tools/stage_runner.mjs": {
-      "sha256": "5085edc4328b3b256c437d64edd06c873cce28070a8f56f47f0f4b6cd1b77cbb",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:58.409Z",
-      "findingsCount": 2
+      "sha256": "7dbb0aa6ecc0e5edb7f4c3d6de3585b3a81654cf64d6f574cef4c68a7e3d6bb4",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:01.520Z",
+      "findingsCount": 1
     },
     "build/tools/slice_source.mjs": {
-      "sha256": "45f71dde12eae13b9cdc93af99c80152a1af2704bd63e36f10c0baafd1249a55",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:54.220Z",
+      "sha256": "644a9498196c2417eb6dc9a10fd34537feefd9b0eed5f0c1cb32abf4e1b746b9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:03.790Z",
       "findingsCount": 2
     },
     "build/tools/transcribe_aai.mjs": {
       "sha256": "5554964080d254b30ce0e8092f20827a78163a4ffcce24500dec130d1def3b9d",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:59.963Z",
-      "findingsCount": 0
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:49.268Z",
+      "findingsCount": 2
     },
     "build/tools/run_episode.mjs": {
       "sha256": "fa4db55daf6243c0f9495c848dab8391e4d5050b414dfd0e3cd4f80d2e586b40",
@@ -615,88 +618,88 @@
       "findingsCount": 2
     },
     "build/tools/storyboard_advisor.mjs": {
-      "sha256": "c8d003109dbc31e47c9df59bfe877f4f8f9c61f1b5bafd1faba58d00dda3e4bd",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:44.624Z",
+      "sha256": "fa20a50a0c98203fdc83f228a05b14ffa4174a9db8cd109dd0159fb9be8474a9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:33.968Z",
       "findingsCount": 2
     },
     "build/tools/storyboard.mjs": {
-      "sha256": "22afa16a5bcb1c5368063513f9d368cff38da1b88c2ee4ce03ec88f9377393da",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:14.483Z",
-      "findingsCount": 3
+      "sha256": "1e588ad99144c1cbc57c72bc929f902030663a247a9710ef700054901b81ddaa",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:11.929Z",
+      "findingsCount": 2
     },
     "build/tools/state.mjs": {
-      "sha256": "5273a7ee6a3e22cb1d83b9ca9539c2a136bf2d190bedcd907003c0b2aacdd4c6",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:05.174Z",
-      "findingsCount": 2
+      "sha256": "6ca294b2e63bbbdbf3320f3dfd3001379418d27a502b7127e045bd4bff8f4c4d",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:34.199Z",
+      "findingsCount": 1
     },
     "build/tools/test_execution_blueprint.mjs": {
-      "sha256": "e7e5f0d9883a73bc132a012c7abadbe770e1642a869300d1d81d497a2cc012f3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:54.662Z",
-      "findingsCount": 2
+      "sha256": "6f888829394b740e08dd1a74c32aeef5b7aa21b361c256134e4de774fb2a909f",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:27.830Z",
+      "findingsCount": 1
     },
     "build/tools/validate_architecture.mjs": {
-      "sha256": "1ccf6590ba5550ee80fa6303e004ab0e7e99857078addcf0ef92e0565061dd91",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:37.140Z",
-      "findingsCount": 2
+      "sha256": "057f6236baa9ff7661943e7972c7a6baa0f1ce3241c3d9892703aa4c72921e50",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:19.670Z",
+      "findingsCount": 5
     },
     "build/tools/sync_library_miss_binding.mjs": {
-      "sha256": "cf145a5dd1cf1393fe5e21b8512dfa5c0af7e77a6ec2fd8d97c74f1e05bf0e03",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:20.282Z",
-      "findingsCount": 2
+      "sha256": "2b5475c61ddd9d4afa524150b8706dcfba86f671e68aabdd9ba5b5bea7d57fd2",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:22.371Z",
+      "findingsCount": 0
     },
     "build/tools/verify_handoff_authorization.mjs": {
-      "sha256": "39eb0f61e37dd6f0f14c4009204ede7e8c0afb9b9b121846f00b95beb8eee657",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:13.878Z",
+      "sha256": "20e1f00d023692f3ddffcc472ee2224d41775dd1ab4d81cabe338d07ead853a9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:17.428Z",
       "findingsCount": 1
     },
     "build/tools/study_competitor.mjs": {
-      "sha256": "ab50ddbded9fe6e7f90aa748696345e1a41088b3c99e6eea1b1ca6c244983acc",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:07.197Z",
-      "findingsCount": 4
+      "sha256": "21265669777636423cf435bebc3d334cb03473ea5e2da38fea3c490b5d8edad0",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:46.499Z",
+      "findingsCount": 2
     },
     "build/tools/validate_credited_excerpts.mjs": {
-      "sha256": "fa2a1880268016c23f90c49e4268926ac03aad8c38ee3d6deda6772217de5201",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:18.115Z",
+      "sha256": "ed9183df7339876f252298988ddc25280e493596818305545e06dbd7f84b4936",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:00.939Z",
       "findingsCount": 4
     },
     "build/tools/storyboard_cycle.mjs": {
-      "sha256": "eaf02ff750128bd9468984ddd48b90ef6cd8a03dc93e36f4bd56061bb6609e20",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:20.750Z",
-      "findingsCount": 2
+      "sha256": "016a2aa0651fc7ab19ac12540a669ab65088b3e60fb6d66595dac88589797c8c",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:46.739Z",
+      "findingsCount": 1
     },
     "build/tools/tts_ai33.mjs": {
       "sha256": "6601fb958ef171db576eb3b56b6f27d98c02ed57e7faf2802a3892c4f5edaf7e",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:54.114Z",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:17.831Z",
       "findingsCount": 2
     },
     "build/tools/validate_media_plan.mjs": {
-      "sha256": "2797f58901fcc7b77f8f2cae0407b99f3d53de04e8ac9df2072518c834832f43",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:23.217Z",
+      "sha256": "81d10c6e2587be53c7cf27228b58cda88905f1a1eaaff49d88efb65eef25ec18",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:55.656Z",
       "findingsCount": 3
     },
     "build/tools/verify_generated_media.mjs": {
-      "sha256": "485f00b0db1ab5ae21b463f345423e87e19a6d9aaab9d6a1799abd927de578ab",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:17.867Z",
-      "findingsCount": 3
+      "sha256": "7ecc6e863251cb93e8c210d421a0106fac3b84cbdee6fdf9c575dc6687cf4a89",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:25.859Z",
+      "findingsCount": 2
     },
     "build/tools/youtube_meta.mjs": {
-      "sha256": "14338dd59707ae33986122be17bae2661057af2116b74c19ebe6de8502b2f2f1",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:55.258Z",
-      "findingsCount": 2
+      "sha256": "83ef76184772e730e82aa53e24ecac8735c36d60cb509c896ddcf97d32ed2a0a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:50:09.700Z",
+      "findingsCount": 0
     },
     "build/tools/verify_music_review.mjs": {
       "sha256": "99484affe21158fdddc1551576891aabb22d5c664ab9d3240bd393d2cc533ef9",
@@ -705,61 +708,136 @@
       "findingsCount": 0
     },
     "build/tools/validate_script_package.mjs": {
-      "sha256": "e44d75c3e76cbf0fd1b03162989ac3d0f7952a0f3de77caf928bb11cfbebdb38",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:52.969Z",
-      "findingsCount": 1
+      "sha256": "cddda260cc16e65613f4f212398f2ad83e4e279485f0b9d4e2fa09cbf0c2746a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:39.082Z",
+      "findingsCount": 3
     },
     "build/tools/verify_media_review.mjs": {
-      "sha256": "e32d12de3bf08a1ff3e43e05e70eb7f5a926286a3391d3cffc828d3f69ac448b",
-      "lastReviewedAt": "2026-08-05T11:27:57.918Z",
-      "findingsCount": 3
+      "sha256": "780fb0d83b049e9ac58c03945fde9970b6a907befb0059539255ed2964ab56a0",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:50:07.041Z",
+      "findingsCount": 2
     },
     "build/tools/fetch_history_media.mjs": {
-      "sha256": "cea78385ad8052be3ce376accd7eea133254b71d86cfec1fae36e85b756d8fc9",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:36:51.571Z",
-      "findingsCount": 2
+      "sha256": "8c8940c908b05049d1cb78794f615a58eebe7a8f2dea9ac423428f043663ad3f",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:47.597Z",
+      "findingsCount": 1
     },
     "build/tools/snap_timestamps.mjs": {
-      "sha256": "5c5475e423921ad96d38ccfe2912798d219ebaf58440b6275f0cab48e55a0b9a",
-      "lastReviewedAt": "2026-08-05T16:53:06.871Z",
-      "findingsCount": 1
-    },
-    "build/tools/verify_library_review.mjs": {
-      "sha256": "186211508917a9e7262b93b13cd70210c750d98a80f45af743aece1d057fe1bc",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:34.278Z",
-      "findingsCount": 1
-    },
-    "build/tools/test_architecture_regressions.mjs": {
-      "sha256": "54c75799c595deaf9f536c89db316eabbc9392a78ac9b903847e98968148adc5",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:41:14.579Z",
+      "sha256": "61f64492ad81e0dc3584513af7ffb6ec2983d48a24f0e038b5fbf1d3c7fcda40",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:14.414Z",
       "findingsCount": 3
     },
-    "build/tools/preflight_media_sources.mjs": {
-      "sha256": "f09876e99f4b88bbd5f4bca0c3fd2929f30468fb10e23138a27be438074eb83d",
-      "lastReviewedAt": "2026-08-05T17:12:25.172Z",
+    "build/tools/verify_library_review.mjs": {
+      "sha256": "8b260feacf66211c6237391ef956386fe929d91f42a0638c7ea4a1cdcd4dcbc8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:50:03.672Z",
       "findingsCount": 2
     },
+    "build/tools/test_architecture_regressions.mjs": {
+      "sha256": "50da616345c6bfcb45e4494347cc5010c22bc9f212e88be6428e87bc8937c089",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:41.469Z",
+      "findingsCount": 5
+    },
+    "build/tools/preflight_media_sources.mjs": {
+      "sha256": "6e73247283ba91742caabeb712912da738a25842b6168f9bb22e0e1cf7105080",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:48:09.063Z",
+      "findingsCount": 4
+    },
     "build/tools/triage_findings.mjs": {
-      "sha256": "3ce23c9b1aefc515dfad168db0d007e7f3b709b2ad6ac82620c91c7bc02163f3",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:40:36.280Z",
+      "sha256": "83568bfc0c2933833f158dcf8914552e48eb07e84d440118061af2e7401918c9",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:22.718Z",
       "findingsCount": 1
     },
     "build/tools/opencode_sweep.mjs": {
-      "sha256": "1a349c00de825f54be2b98a17879b72e5b0eb85fac3a9c6970cb51f590c5a623",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:39:26.673Z",
+      "sha256": "2b8d20f771e4a0ec8d42ae83bd4a337d0db48d02d144cf68c2565b92229b726a",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:14.447Z",
       "findingsCount": 2
     },
     "build/tools/lib/entity_manifest.mjs": {
-      "sha256": "b2fa156132884ac90912bc94b6d3ae6d71d7c5243d43f95e04516208420b8667",
-      "briefHash": "034f2d123a6e",
-      "lastReviewedAt": "2026-08-05T21:38:10.928Z",
-      "findingsCount": 4
+      "sha256": "0bb474a294e4f41aa1d90de50f61ec08a2817a4ca815bc7cf6c09746d8e0456e",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:48.996Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/channel_framing.mjs": {
+      "sha256": "f68d6d1b84dbbbb66605544d46e48de02cd1cf3c9a626e57b3067d0c69d5e05b",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:44:11.223Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/media_geometry.mjs": {
+      "sha256": "75114a0cf82b680d8a618453876bc27d1aa05193e5e91272617e30287476d9fc",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:41.505Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/claims_schema.mjs": {
+      "sha256": "f09b867f08bf653093c73372e828d17aba0a1a036c85271143f0913234b9fa55",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:41.670Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/structure_envelope.mjs": {
+      "sha256": "130dcfb0f22da2b2b90dc354481aa33e5fc238dafb31cebac5ab18356c902a4b",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:45:53.563Z",
+      "findingsCount": 1
+    },
+    "build/tools/lib/scene_router.mjs": {
+      "sha256": "04677bc2bf7f208e92e323e0c0bae12d50c67347eb72886cb9a84883d15c4ec1",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:02.777Z",
+      "findingsCount": 1
+    },
+    "build/tools/measure_script_shape.mjs": {
+      "sha256": "92379c238a17f45e7479c56d9a61713b79beddc6a1280bd51237ef6f0230aada",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:05.560Z",
+      "findingsCount": 0
+    },
+    "build/tools/lib/script_shape.mjs": {
+      "sha256": "fcd2c6a446375aee05c5ae043a44334ad4c6b31496c8ef87ea6a56023302aefc",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:12.843Z",
+      "findingsCount": 2
+    },
+    "build/tools/lib/scene_bindings.mjs": {
+      "sha256": "4fd3a365b4b47ace6dbd93ee859542fb6deb1aec1a182096b45018941da5e72f",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:24.227Z",
+      "findingsCount": 3
+    },
+    "build/tools/normalize_backdrops.mjs": {
+      "sha256": "08d1fa00973a80bee0c875344113c4f8ff38fa1864d734272f54cc6640ac92e8",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:41.372Z",
+      "findingsCount": 2
+    },
+    "build/tools/plan_structure.mjs": {
+      "sha256": "b653a692b43590e49aebef0d57494675c06aaa32d39e656213d88680f57df7a2",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:46:59.102Z",
+      "findingsCount": 3
+    },
+    "build/tools/measure_media_geometry.mjs": {
+      "sha256": "0f6b56c8db72c2232ed8122251946ce9e65783b9c52d3256e7241960766b1753",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:47:01.963Z",
+      "findingsCount": 2
+    },
+    "build/tools/test_sfx_library.mjs": {
+      "sha256": "b915ecc145ea8ff5e86d1fab04c68bcd130088f2f2a0222763aad4d444e9d340",
+      "briefHash": "e6e600d66297",
+      "lastReviewedAt": "2026-08-06T20:49:02.109Z",
+      "findingsCount": 2
     }
   }
 }
