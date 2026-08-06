@@ -2,15 +2,87 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-06T19:20:00.000Z",
+  "updatedAt": "2026-08-06T19:34:16.925Z",
   "lastCompleted": {
-    "stage": "accepted-final-reset",
+    "runId": "62363511-8d51-4201-ad2e-82baef6757d4",
+    "stage": "production-mode",
     "status": "completed",
-    "agent": "user-shell",
-    "episode": "EP001",
-    "completedAt": "2026-08-06T19:20:00.000Z",
-    "next": "declare production mode for the next episode"
+    "agent": "user",
+    "episode": null,
+    "pid": 25352,
+    "parentRunId": null,
+    "startedAt": "2026-08-06T19:34:11.705Z",
+    "updatedAt": "2026-08-06T19:34:16.925Z",
+    "next": "run production preflight",
+    "command": [
+      "node",
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target"
+    ],
+    "details": {
+      "internalTokenHash": "b1d6a92c57996e107e179c7bc6bc0a57ba62fe7f93aafc599c9ee5a0494e15e8",
+      "approvedScript": "mode",
+      "allowDescendants": true
+    },
+    "summary": "command exited 0",
+    "evidence": [],
+    "completedAt": "2026-08-06T19:34:16.925Z"
   },
   "active": {},
-  "history": []
+  "history": [
+    {
+      "runId": "62363511-8d51-4201-ad2e-82baef6757d4",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 25352,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T19:34:11.705Z",
+      "updatedAt": "2026-08-06T19:34:11.705Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target"
+      ],
+      "details": {
+        "internalTokenHash": "b1d6a92c57996e107e179c7bc6bc0a57ba62fe7f93aafc599c9ee5a0494e15e8",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "62363511-8d51-4201-ad2e-82baef6757d4",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 25352,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T19:34:11.705Z",
+      "updatedAt": "2026-08-06T19:34:16.925Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target"
+      ],
+      "details": {
+        "internalTokenHash": "b1d6a92c57996e107e179c7bc6bc0a57ba62fe7f93aafc599c9ee5a0494e15e8",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    }
+  ]
 }

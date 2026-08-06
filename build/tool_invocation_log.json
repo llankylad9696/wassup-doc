@@ -10408,5 +10408,25 @@
     "outputSummary": "",
     "prevHash": "020c3ce7f9cd4ee8449cc3a6e78884328c5c12b8a821bed010e1a1aedbe3beac",
     "entryHash": "99e27e855583e2ce9852611b2740c66edef86dbc050cd4d1b2467fbc2659fe6f"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target",
+    "startedAt": "2026-08-06T19:34:11.742Z",
+    "finishedAt": "2026-08-06T19:34:16.890Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target",
+    "prevHash": "99e27e855583e2ce9852611b2740c66edef86dbc050cd4d1b2467fbc2659fe6f",
+    "entryHash": "7029d3be9e76a75f90c0da4af74f4b47ab3c4e8832c68bcd7820750ed02e2983"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target",
+    "startedAt": "2026-08-06T19:34:11.742Z",
+    "finishedAt": "2026-08-06T19:34:16.901Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7029d3be9e76a75f90c0da4af74f4b47ab3c4e8832c68bcd7820750ed02e2983",
+    "entryHash": "bacaf1d190448a2238cbde00f807d6920225fb2a6613190b9493b2e56a22ff51"
   }
 ]
