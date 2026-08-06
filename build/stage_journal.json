@@ -2,84 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-06T15:29:38.713Z",
+  "updatedAt": "2026-08-06T16:18:09.794Z",
   "lastCompleted": {
-    "runId": "d95a4455-7463-40a3-88a5-851f13126745",
+    "runId": "19c0f0bd-3758-4468-a630-a6271de97a49",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP001",
-    "pid": 27516,
+    "pid": 29596,
     "parentRunId": null,
-    "startedAt": "2026-08-06T15:29:33.740Z",
-    "updatedAt": "2026-08-06T15:29:38.713Z",
+    "startedAt": "2026-08-06T16:18:03.912Z",
+    "updatedAt": "2026-08-06T16:18:09.794Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "inset-card-framing-branded-backdrops-and-stale-doc-clearance"
+      "derived structure planner and script-shape measurement replacing fixed format fractions"
     ],
     "details": {
-      "internalTokenHash": "9c64a7c64ff02ba10af5210f700b7765029fe5114956f350799c651b80b9d2b7",
+      "internalTokenHash": "50e45a15a54c0f43eed72c650c6b0ce520f30f618e5ce8a025ae64ab41dcabfc",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T15:29:38.713Z"
+    "completedAt": "2026-08-06T16:18:09.794Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:47:39.402Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:47:53.938Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
       "stage": "llm-media-review-draft",
@@ -11932,6 +11884,58 @@
       ],
       "details": {
         "internalTokenHash": "9c64a7c64ff02ba10af5210f700b7765029fe5114956f350799c651b80b9d2b7",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "19c0f0bd-3758-4468-a630-a6271de97a49",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 29596,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T16:18:03.912Z",
+      "updatedAt": "2026-08-06T16:18:03.912Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "derived structure planner and script-shape measurement replacing fixed format fractions"
+      ],
+      "details": {
+        "internalTokenHash": "50e45a15a54c0f43eed72c650c6b0ce520f30f618e5ce8a025ae64ab41dcabfc",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "19c0f0bd-3758-4468-a630-a6271de97a49",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 29596,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T16:18:03.912Z",
+      "updatedAt": "2026-08-06T16:18:09.794Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "derived structure planner and script-shape measurement replacing fixed format fractions"
+      ],
+      "details": {
+        "internalTokenHash": "50e45a15a54c0f43eed72c650c6b0ce520f30f618e5ce8a025ae64ab41dcabfc",
         "approvedScript": "mode",
         "allowDescendants": true
       },

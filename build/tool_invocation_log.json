@@ -10348,5 +10348,25 @@
     "outputSummary": "",
     "prevHash": "1d3f73e0db73b969edfe2868108a6d1c9b32dafaf0075234e5ad807f05ab4f08",
     "entryHash": "e644b941467af1a48cf2d5c3f41433f34bb77e20aa91c782c19292e99f11ac35"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason derived structure planner and script-shape measurement replacing fixed format fractions",
+    "startedAt": "2026-08-06T16:18:03.967Z",
+    "finishedAt": "2026-08-06T16:18:09.735Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: derived structure planner and script-shape measurement replacing fixed format fractions",
+    "prevHash": "e644b941467af1a48cf2d5c3f41433f34bb77e20aa91c782c19292e99f11ac35",
+    "entryHash": "3890361ecdbd43c41d1a33dbcdd77a25328e4399af8a4a67065618c25b078b38"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason derived structure planner and script-shape measurement replacing fixed format fractions",
+    "startedAt": "2026-08-06T16:18:03.967Z",
+    "finishedAt": "2026-08-06T16:18:09.762Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3890361ecdbd43c41d1a33dbcdd77a25328e4399af8a4a67065618c25b078b38",
+    "entryHash": "1049a520f750716fc907858239d4d8793bf536e8844346ef08d6746f51e564a0"
   }
 ]
