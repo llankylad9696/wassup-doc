@@ -2,180 +2,34 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-06T18:49:07.043Z",
+  "updatedAt": "2026-08-06T18:52:32.285Z",
   "lastCompleted": {
-    "runId": "206dd718-c401-4cd2-94df-4727d8d98300",
-    "stage": "production-mode",
+    "runId": "c9c42625-c7f4-4965-8e6a-8c88891a581c",
+    "stage": "structure-planning",
     "status": "completed",
-    "agent": "user",
+    "agent": "claude",
     "episode": "EP001",
-    "pid": 19796,
+    "pid": 7556,
     "parentRunId": null,
-    "startedAt": "2026-08-06T17:07:51.722Z",
-    "updatedAt": "2026-08-06T17:07:56.909Z",
-    "next": "run production preflight",
+    "startedAt": "2026-08-06T18:52:32.148Z",
+    "updatedAt": "2026-08-06T18:52:32.285Z",
+    "next": "draft the storyboard against the derived structure, not a fixed template",
     "command": [
       "node",
-      "build/tools/production_mode.mjs",
-      "--reapprove-gates",
-      "--reason",
-      "role-based SFX resolution and owned cue library surviving episode reset"
+      "build/tools/plan_structure.mjs",
+      "EP001"
     ],
     "details": {
-      "internalTokenHash": "8b6321099d0b213708d2bf3c06ac6c5945fcd56fbacdd2e6bd57516e5b4db267",
-      "approvedScript": "mode",
+      "internalTokenHash": "4ae146c20d9259c7c3cd12baeb13650758ece2e7eb25905029c1e0ba406c003c",
+      "approvedScript": "structure:plan",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T17:07:56.909Z"
+    "completedAt": "2026-08-06T18:52:32.285Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:23:23.503Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:23:38.508Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:23:53.513Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:24:08.513Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:24:23.524Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T14:24:38.530Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
       "stage": "llm-media-review-draft",
@@ -11942,6 +11796,154 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "3efbed81-7a52-4721-9542-2e611b42329f",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 28992,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:51:51.213Z",
+      "updatedAt": "2026-08-06T18:51:51.213Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "reset must not sweep channel_profile.json as episode state; adds a permanent-artifact survival check covering owned SFX cues and the channel profile"
+      ],
+      "details": {
+        "internalTokenHash": "c74c68c2c7eea4061eff2899edd38ac0b5fc647a0f9310946e7a007887789735",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "3efbed81-7a52-4721-9542-2e611b42329f",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 28992,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:51:51.213Z",
+      "updatedAt": "2026-08-06T18:51:59.341Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "reset must not sweep channel_profile.json as episode state; adds a permanent-artifact survival check covering owned SFX cues and the channel profile"
+      ],
+      "details": {
+        "internalTokenHash": "c74c68c2c7eea4061eff2899edd38ac0b5fc647a0f9310946e7a007887789735",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "34849ee3-27de-4873-a9f3-a9fdc19c0ff7",
+      "stage": "script-shape",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 14992,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:52:16.807Z",
+      "updatedAt": "2026-08-06T18:52:16.808Z",
+      "next": "plan structure against the measured shape",
+      "command": [
+        "node",
+        "build/tools/measure_script_shape.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "a673e664d142914d99678c155592bc82dde5ea819118382cdef561a619882a03",
+        "approvedScript": "script:shape",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "34849ee3-27de-4873-a9f3-a9fdc19c0ff7",
+      "stage": "script-shape",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 14992,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:52:16.807Z",
+      "updatedAt": "2026-08-06T18:52:16.949Z",
+      "next": "plan structure against the measured shape",
+      "command": [
+        "node",
+        "build/tools/measure_script_shape.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "a673e664d142914d99678c155592bc82dde5ea819118382cdef561a619882a03",
+        "approvedScript": "script:shape",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "c9c42625-c7f4-4965-8e6a-8c88891a581c",
+      "stage": "structure-planning",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 7556,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:52:32.148Z",
+      "updatedAt": "2026-08-06T18:52:32.149Z",
+      "next": "draft the storyboard against the derived structure, not a fixed template",
+      "command": [
+        "node",
+        "build/tools/plan_structure.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "4ae146c20d9259c7c3cd12baeb13650758ece2e7eb25905029c1e0ba406c003c",
+        "approvedScript": "structure:plan",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c9c42625-c7f4-4965-8e6a-8c88891a581c",
+      "stage": "structure-planning",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 7556,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T18:52:32.148Z",
+      "updatedAt": "2026-08-06T18:52:32.285Z",
+      "next": "draft the storyboard against the derived structure, not a fixed template",
+      "command": [
+        "node",
+        "build/tools/plan_structure.mjs",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "4ae146c20d9259c7c3cd12baeb13650758ece2e7eb25905029c1e0ba406c003c",
+        "approvedScript": "structure:plan",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {

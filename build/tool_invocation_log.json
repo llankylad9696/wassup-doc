@@ -10388,5 +10388,25 @@
     "outputSummary": "",
     "prevHash": "66d47c8d22c052556280ed538e6fcdf26144c1ff1c9f26c477f83fe1389dce9d",
     "entryHash": "613a4087b5db79a283c1f2ddbee9d53961f52dc51d0cf94ead459764f99d13f3"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason reset must not sweep channel_profile.json as episode state; adds a permanent-artifact survival check covering owned SFX cues and the channel profile",
+    "startedAt": "2026-08-06T18:51:51.260Z",
+    "finishedAt": "2026-08-06T18:51:59.284Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: reset must not sweep channel_profile.json as episode state; adds a permanent-artifact survival check covering owned SFX cues and the channel profile",
+    "prevHash": "613a4087b5db79a283c1f2ddbee9d53961f52dc51d0cf94ead459764f99d13f3",
+    "entryHash": "020c3ce7f9cd4ee8449cc3a6e78884328c5c12b8a821bed010e1a1aedbe3beac"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason reset must not sweep channel_profile.json as episode state; adds a permanent-artifact survival check covering owned SFX cues and the channel profile",
+    "startedAt": "2026-08-06T18:51:51.260Z",
+    "finishedAt": "2026-08-06T18:51:59.310Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "020c3ce7f9cd4ee8449cc3a6e78884328c5c12b8a821bed010e1a1aedbe3beac",
+    "entryHash": "99e27e855583e2ce9852611b2740c66edef86dbc050cd4d1b2467fbc2659fe6f"
   }
 ]

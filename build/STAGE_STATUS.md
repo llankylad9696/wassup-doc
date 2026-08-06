@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-06T18:49:07.043Z
+Updated: 2026-08-06T18:52:32.285Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- production-mode by user at 2026-08-06T17:07:56.909Z
-- Next: run production preflight
+- structure-planning by claude at 2026-08-06T18:52:32.285Z
+- Next: draft the storyboard against the derived structure, not a fixed template
 
 ## Active or interrupted work
 - none
