@@ -6,8 +6,10 @@ import {createAi33Client} from "./lib/ai33_client.mjs";
 import {readJson, writeJson, safeName, timestamp, sha256File} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {validateMusicPlan} from "./validate_music_plan.mjs";
+import {channelFraming} from "./lib/channel_framing.mjs";
 
 const ROOT = process.cwd();
+const FRAMING = channelFraming(ROOT);
 const args = process.argv.slice(2);
 const value = name => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : ""; };
 const applying = args.includes("--apply-selections");
@@ -30,7 +32,10 @@ fs.mkdirSync(reviewDir, {recursive: true});
 function cuePrompt(cue) {
   const motif = `${cue.motifId} in continuity group ${cue.continuityGroup}`;
   const prompt = [
-    `Instrumental documentary underscore for: ${cue.narrativeFunction}`,
+    // "documentary" was hardcoded here (2026-08-06): every channel on this pipeline got documentary
+    // underscore regardless of format, so a true-crime or explainer episode was scored and generated
+    // against the wrong genre. The channel's own profile already states its format.
+    `Instrumental underscore for ${FRAMING.toneDescriptor}, for: ${cue.narrativeFunction}`,
     `Arc: ${cue.emotionalArc}; intensity ${cue.intensity.start}/10 to ${cue.intensity.peak}/10 to ${cue.intensity.end}/10`,
     `Tempo ${cue.tempoBpm.target} BPM within ${cue.tempoBpm.min}-${cue.tempoBpm.max}; instrumentation: ${cue.instrumentation.join(", ")}`,
     `Motif: ${motif}. Transition in: ${cue.transitionIn}. Transition out: ${cue.transitionOut}`,
