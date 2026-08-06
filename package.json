@@ -107,6 +107,7 @@
     "audit:prose": "node build/tools/stage_runner.mjs prose-audit --next \"fix script package before storyboarding\" -- node build/tools/audit_prose.mjs",
     "image:generate:pollinations": "node build/tools/stage_runner.mjs image-generation --next \"register and independently review generated image\" -- node build/tools/generate_image_pollinations.mjs",
     "media:geometry": "node build/tools/stage_runner.mjs media-geometry --next \"generate the composition only after every asset has a measured framing\" -- node build/tools/measure_media_geometry.mjs",
+    "script:shape": "node build/tools/stage_runner.mjs script-shape --next \"plan structure against the measured shape\" -- node build/tools/measure_script_shape.mjs",
     "structure:plan": "node build/tools/stage_runner.mjs structure-planning --next \"draft the storyboard against the derived structure, not a fixed template\" -- node build/tools/plan_structure.mjs"
   },
   "devDependencies": {

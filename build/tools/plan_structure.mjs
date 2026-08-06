@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { envelopeFrom, reconcileStructure } from "./lib/structure_envelope.mjs";
-import { itemForBeat } from "./lib/scene_bindings.mjs";
+import { measureScriptShape, nearestTurn } from "./lib/script_shape.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -46,57 +46,17 @@ const profile = readJson(`build/style_profiles/${profileId}.json`);
 if (!profile) { console.error(`plan_structure: style profile ${profileId} not found`); process.exit(1); }
 
 // ---------------------------------------------------------------------------------------------
-// SCRIPT SHAPE. Positions come from the script's own running time, accumulated from each beat's
-// declared duration -- not from a section table. A beat with no duration makes every position
-// after it wrong, so that fails rather than being treated as zero.
+// SCRIPT SHAPE. Measured by lib/script_shape.mjs -- the same implementation measure_script_shape.mjs
+// writes its artifact from, so the planner can never disagree with the artifact a human inspected.
+// Positions come from the script's own running time; a beat with no duration makes every position
+// after it wrong, so that throws rather than being treated as zero.
 // ---------------------------------------------------------------------------------------------
-let runtime = 0;
-const timeline = [];
-for (const beat of beats) {
-  const dur = Number(beat.approxDurationSec ?? beat.durationSec);
-  if (!(dur > 0)) {
-    console.error(`plan_structure: beat ${beat.id ?? "(unnamed)"} has no positive duration; every position after it would be wrong.`);
-    process.exit(1);
-  }
-  timeline.push({ id: beat.id, startSec: runtime, durationSec: dur, beat });
-  runtime += dur;
-}
-
-/**
- * Turn candidates: where the story genuinely changes direction. Each carries the evidence that
- * makes it a turn, because a position without a reason is indistinguishable from a template.
- */
-function turnCandidates() {
-  const found = [];
-  for (const entry of timeline) {
-    const { beat } = entry;
-    const text = String(beat.narration || "").toLowerCase();
-    const at = entry.startSec / runtime;
-    const reasons = [];
-
-    // A contradiction or reversal marker in the narration itself.
-    if (/\b(but|however|except|turns out|in fact|actually|the problem is|here'?s the catch)\b/.test(text)) {
-      reasons.push("narration reverses direction");
-    }
-    // A question posed, or answered — open loops are the retention device the profiles name.
-    if (/\?/.test(beat.narration || "")) reasons.push("poses an open question");
-    // Density of cited structured claims: the substantiated moments are where a turn can land
-    // without inventing anything.
-    const claimCount = Object.keys(beat.claims || {}).length;
-    if (claimCount >= 3) reasons.push(`${claimCount} structured claims cluster here`);
-
-    if (reasons.length) found.push({ at, beatId: beat.id, because: reasons.join("; "), weight: reasons.length });
-  }
-  return found;
-}
-
-const candidates = turnCandidates();
-/** Nearest genuine turn to a target position, within a window. Absent = absent; never the closest thing at any distance. */
-function nearestTurn(target, windowFraction = 0.12) {
-  const inWindow = candidates.filter((c) => Math.abs(c.at - target) <= windowFraction);
-  if (!inWindow.length) return null;
-  return inWindow.sort((a, b) => b.weight - a.weight || Math.abs(a.at - target) - Math.abs(b.at - target))[0];
-}
+let shape;
+try { shape = measureScriptShape(beats); }
+catch (err) { console.error(`plan_structure: ${err.message}`); process.exit(1); }
+const runtime = shape.runtimeSec;
+const candidates = shape.turnCandidates;
+const turnNear = (target, windowFraction) => nearestTurn(candidates, target, windowFraction);
 
 // ---------------------------------------------------------------------------------------------
 // ENVELOPES. Until the evidence layer exists these come from the profile's own declared ranges,
@@ -120,7 +80,13 @@ sections.push({
 });
 // First payoff: the promise made in the opening has to be delivered by the profile's ceiling.
 const firstPayoffMax = Number(profile.hook?.firstPayoffMaxSec) || 90;
-const payoffTurn = nearestTurn(firstPayoffMax / runtime, 0.08);
+// The script's own measured payoff outranks a nearby turn: script_shape locates where the opening's
+// promise is actually delivered, which is the thing this section is named after. A turn near the
+// ceiling is the fallback when no payoff could be located.
+const measuredPayoff = shape.payoff && shape.payoff.at <= firstPayoffMax / runtime ? shape.payoff : null;
+const payoffTurn = measuredPayoff
+  ? { at: measuredPayoff.at, beatId: measuredPayoff.beatId, because: `delivers the opening's promise (term overlap ${measuredPayoff.overlap}, lexical)` }
+  : turnNear(firstPayoffMax / runtime, 0.08);
 sections.push({
   id: "first-payoff",
   proposedAt: payoffTurn?.at,
@@ -131,7 +97,7 @@ sections.push({
 // Mid-roll re-hook: the profile states a range; the script decides where inside it.
 if (midRollRange) {
   const target = (midRollRange[0] + midRollRange[1]) / 2;
-  const turn = nearestTurn(target, 0.15);
+  const turn = turnNear(target, 0.15);
   sections.push({
     id: "mid-roll-rehook",
     proposedAt: turn?.at,
@@ -150,16 +116,22 @@ const document = {
   runtimeSec: Number(runtime.toFixed(2)),
   beats: beats.length,
   turnCandidates: candidates.length,
+  // Carried onto the plan so a downstream consumer can tell a plan derived from the cited claims
+  // block apart from one derived from prose keyword matching, without re-reading the shape artifact.
+  structuredTurnShare: shape.structuredTurnShare,
+  narrativeUnits: shape.units.length,
   patternInterruptEverySec: patternInterruptSec || undefined,
   ...result,
 };
 
-const OUT = path.join(ROOT, "build", "structure_plan.json");
+const OUT_DIR = path.join(ROOT, "build", "intelligence");
+fs.mkdirSync(OUT_DIR, { recursive: true });
+const OUT = path.join(OUT_DIR, "structure_plan.json");
 fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`);
 
 if (asJson) { console.log(JSON.stringify(document, null, 2)); }
 else {
-  console.log(`STRUCTURE PLAN (${episode}): ${beats.length} beats, ${runtime.toFixed(0)}s, ${candidates.length} turn candidates → ${path.relative(ROOT, OUT)}`);
+  console.log(`STRUCTURE PLAN (${episode}): ${beats.length} beats, ${runtime.toFixed(0)}s, ${shape.units.length} narrative unit(s), ${candidates.length} turn candidates → ${path.relative(ROOT, OUT)}`);
   for (const s of result.sections) {
     const pos = s.position === null ? "  —  " : `${(s.position * 100).toFixed(1)}%`.padStart(6);
     console.log(`  ${pos}  ${s.id.padEnd(18)} ${s.status.padEnd(17)} ${s.because}`);
@@ -167,6 +139,9 @@ else {
   for (const note of result.scriptNotes) console.log(`  ! ${note}`);
   for (const problem of result.problems) console.log(`  ✗ ${problem}`);
   if (result.lowConfidence.length) console.log(`  note: ${result.lowConfidence.length} section(s) resolved against a low-confidence envelope (profile judgement, not measured outlier data)`);
+  if (candidates.length && shape.structuredTurnShare === 0) {
+    console.log(`  ! no turn is backed by the typed claims block — every position above rests on prose keyword matching (npm run script:shape -- ${episode} for the breakdown)`);
+  }
 }
 
 // Ordering problems are structural corruption, not advice. Unfilled sections are NOT a failure --

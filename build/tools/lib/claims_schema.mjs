@@ -29,7 +29,10 @@ const isNum = (v) => Number.isFinite(v);
 
 // One row per claim field. `min`/`max` are ARRAY LENGTH bounds and mirror the table in
 // SCRIPT_RESEARCH_CONTRACT.md exactly -- if they drift, the contract and the gate disagree.
-const CLAIM_SPECS = {
+// Exported so lib/script_shape.mjs can ask which fields require citation and which carry labelled
+// numbers, instead of keeping a second list of claim field names. Same reason as the header above:
+// a private copy of "what a claim looks like" is the drift this file exists to prevent.
+export const CLAIM_SPECS = {
   stat:         { kind: "object", fields: { value: isNum, unit: isStr, label: isStr }, cited: "self" },
   series:       { kind: "array", min: 2, max: 8, fields: { label: isStr, value: isNum }, cited: "each" },
   parts:        { kind: "array", min: 2, max: 6, fields: { label: isStr, value: isNum }, cited: "each", companion: "partsSumToWhole" },

@@ -1,6 +1,6 @@
 # STRUCTURE_INTELLIGENCE — deriving structure instead of templating it
 
-Status: **design, not built.** Written 2026-08-06.
+Status: **steps 1–2 built, 3–5 outstanding.** Written 2026-08-06.
 Supersedes the fixed-fraction model in `production/FORMAT_DNA.json` once implemented.
 
 ## The problem, stated precisely
@@ -120,12 +120,50 @@ recorded with the comment evidence that caused it. One complaint is noise; a pat
 
 ## Build order
 
-1. `plan_structure.mjs` + the reconciliation schema, running against the style-profile envelope
-   only. No new data sources. This alone removes the hardcoded fractions.
-2. Script-shape measurement from the typed `claims` block.
+1. ~~`plan_structure.mjs` + the reconciliation schema, running against the style-profile envelope
+   only. No new data sources. This alone removes the hardcoded fractions.~~
+   **BUILT** — `build/tools/plan_structure.mjs`, `build/tools/lib/structure_envelope.mjs`.
+2. ~~Script-shape measurement from the typed `claims` block.~~
+   **BUILT** — `build/tools/lib/script_shape.mjs`, `build/tools/measure_script_shape.mjs`
+   (`npm run script:shape -- EPxxx`). See "Signal classes" below.
 3. Evidence layer from outlier + reference-video measurement, with the N=8 confidence floor.
 4. Pain-point mining and the parameter map.
 5. `FORMAT_DNA.json` rewritten from positions to constraints, and
    `storyboard_intelligence.json`'s `shotRangesSec` moved per-profile.
 
 Step 1 is worth doing before any of the data work: it is where the templating actually lives.
+
+## Signal classes — measurement vs. heuristic
+
+Every turn signal `script_shape.mjs` emits carries a `method`, and the two are never averaged into
+an undifferentiated "confidence":
+
+| `method` | Derived from | Weight | Examples |
+|---|---|---|---|
+| `structured` | the typed `claims` block | 2 | a stat contradicting an earlier stat on the same label; a cited-claim density spike ≥1 SD above the episode's own mean |
+| `lexical` | narration prose | 1 | reversal markers; an open question; that question being answered later; sentiment inversion |
+
+A contradiction in the cited data is better evidence of a turn than the word "but", and the weights
+say so. `structuredTurnShare` is carried onto the plan, so a structure derived entirely from prose
+keyword matching is visible as such instead of reading like measurement.
+
+**Uncited claims are excluded from turn weighting.** `SCRIPT_RESEARCH_CONTRACT.md` rejects them
+outright; letting one contribute weight here would let an unsourced assertion move the episode's
+structure — the exact route the contract forbids. They are reported, not counted.
+
+**Density is judged against the episode's own distribution, not a fixed count.** A flat "≥3 claims
+is a cluster" rule marks every beat of a dense episode and none of a sparse one, which makes the
+threshold, rather than the script, decide where the turns are.
+
+### Two diagnoses the artifact reports rather than papering over
+
+- `unitsCollapsed` — every beat fell into one narrative unit because no turn reached weight 2. This
+  is what a script with no authored `claims` block looks like: real, but entirely lexical.
+- `payoffSearch` — when no beat clears the term-overlap floor against the opening, the closest
+  candidate and its score are recorded. "Not located" and "0.14, just under the line" are different
+  findings, and the floor is not lowered to manufacture a hit.
+
+Measured against the paused EP001 beats (16 beats, 754s, no `claims` authored): 8 turn candidates,
+all lexical, `structuredTurnShare` 0, units collapsed to 1, payoff not located (best 0.099). That is
+the correct reading of a script written before the contract existed, and it is exactly the signal
+that authoring `claims` is what upgrades this from heuristic to evidence.

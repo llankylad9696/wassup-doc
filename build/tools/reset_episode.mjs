@@ -133,7 +133,11 @@ if(!DRY){
   // Both are bound to THIS episode's asset set; carrying them forward would let gen.mjs frame a
   // new episode's media against a previous episode's measurements, which is the same stale-artifact
   // class this whole list exists to close.
-  "media_geometry.json","framing_posters"];
+  "media_geometry.json","framing_posters",
+  // Added 2026-08-06 — build/intelligence/ holds script_shape.json and structure_plan.json, both
+  // measured from THIS episode's beats. Carrying them forward would plan a new episode's structure
+  // against a previous script's turns, which is worse than having no plan at all.
+  "intelligence"];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
