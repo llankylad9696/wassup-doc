@@ -10368,5 +10368,25 @@
     "outputSummary": "",
     "prevHash": "3890361ecdbd43c41d1a33dbcdd77a25328e4399af8a4a67065618c25b078b38",
     "entryHash": "1049a520f750716fc907858239d4d8793bf536e8844346ef08d6746f51e564a0"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason role-based SFX resolution and owned cue library surviving episode reset",
+    "startedAt": "2026-08-06T17:07:51.770Z",
+    "finishedAt": "2026-08-06T17:07:56.862Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: role-based SFX resolution and owned cue library surviving episode reset",
+    "prevHash": "1049a520f750716fc907858239d4d8793bf536e8844346ef08d6746f51e564a0",
+    "entryHash": "66d47c8d22c052556280ed538e6fcdf26144c1ff1c9f26c477f83fe1389dce9d"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason role-based SFX resolution and owned cue library surviving episode reset",
+    "startedAt": "2026-08-06T17:07:51.770Z",
+    "finishedAt": "2026-08-06T17:07:56.882Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "66d47c8d22c052556280ed538e6fcdf26144c1ff1c9f26c477f83fe1389dce9d",
+    "entryHash": "613a4087b5db79a283c1f2ddbee9d53961f52dc51d0cf94ead459764f99d13f3"
   }
 ]

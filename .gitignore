@@ -35,7 +35,10 @@ agent/
 # Episode-scoped measured framing (reset_episode.mjs clears these)
 build/media_geometry.json
 build/framing_posters/
-build/intelligence/
+# Only the episode-measured artifacts under build/intelligence/ — NOT the whole directory.
+# channel_profile.json is the channel's permanent audience model and stays tracked.
+build/intelligence/script_shape.json
+build/intelligence/structure_plan.json
 
 # Backdrop library: durable owned Vecteezy Pro media, re-downloadable from the user's account.
 # Checksums + asset ids are recorded in production/BACKDROP_LIBRARY.json, which IS tracked.

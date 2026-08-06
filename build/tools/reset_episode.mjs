@@ -100,6 +100,13 @@ const ownedSfxFiles=(()=>{
   return new Set((doc.cues||[]).map(c=>path.resolve(ROOT,String(c.file||"").replaceAll("\\","/"))));
 })();
 const isOwnedSfx=(target)=>ownedSfxFiles.has(path.resolve(target));
+// Snapshot the permanent cross-episode artifacts BEFORE any sweep runs, so the survival check at the
+// end can tell "this sweep deleted it" from "it was never here" (a brand-new channel has no authored
+// channel_profile.json yet, and that is a valid state briefing.mjs handles by writing a template).
+const permanentRelatives=[
+  ...[...ownedSfxFiles].map(abs=>path.relative(ROOT,abs).replaceAll("\\","/")),
+  "build/intelligence/channel_profile.json",
+].filter(relative=>fs.existsSync(path.join(ROOT,relative)));
 const deletedMediaNames=new Set();
 // FAIL-CLOSED: with no plan on disk the sweep below can only match the epKey prefix, which misses the
 // majority of episode media (assets/history uses hook_*/item*_shot* names). Refuse rather than report a
@@ -148,11 +155,27 @@ if(!DRY){
   // new episode's media against a previous episode's measurements, which is the same stale-artifact
   // class this whole list exists to close.
   "media_geometry.json","framing_posters",
-  // Added 2026-08-06 — build/intelligence/ holds script_shape.json and structure_plan.json, both
-  // measured from THIS episode's beats. Carrying them forward would plan a new episode's structure
-  // against a previous script's turns, which is worse than having no plan at all.
-  "intelligence"];
+  ];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
+
+// build/intelligence/ (2026-08-06) is MIXED scope, so it is swept per-file rather than removed
+// wholesale. It holds episode-measured artifacts (script_shape.json, structure_plan.json — derived
+// from THIS episode's beats; carrying them forward would plan a new episode's structure against a
+// previous script's turns) alongside channel_profile.json, the channel's permanent weighted
+// audience model: git-tracked, hard-required by storyboard.mjs, and NOT regenerable by the pipeline
+// — briefing.mjs only writes an empty template when it is absent, so deleting it costs a
+// hand-authored profile AND hard-fails the next episode's storyboard draft. Listing the directory
+// in buildTargets did exactly that; it is the same permanent-artifact-swept-as-episode-state defect
+// that OWNED_SFX_LIBRARY.json was created to fix, in a second location.
+// FAIL-CLOSED: the keep-set is an explicit allow-list, so any FUTURE file written here is treated
+// as episode state and deleted. A new cross-episode artifact must be added below deliberately;
+// forgetting leaks nothing into the next episode, which is the safe direction to be wrong in.
+const INTELLIGENCE_KEEP=new Set(["channel_profile.json","channel_profile.json.template"]);
+const intelligenceDir=path.join(ROOT,"build","intelligence");
+if(fs.existsSync(intelligenceDir))for(const entry of fs.readdirSync(intelligenceDir,{withFileTypes:true})){
+  if(INTELLIGENCE_KEEP.has(entry.name))continue;
+  rm(path.join(intelligenceDir,entry.name),"episode-measured intelligence artifact");
+}
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
   if(!entry.isFile())continue;const lower=entry.name.toLowerCase();
@@ -171,6 +194,29 @@ if(!DRY){
   fs.writeFileSync(stateFile,`# PIPELINE_STATE — ${path.basename(ROOT)}\nLast updated: ${new Date().toISOString()}\n\n## Episode in flight: ${KEEP_INPUTS?`${EP} — redo inputs retained`:"idle — awaiting next episode"}\n\n## Live log (machine-appended)\n- [${new Date().toISOString()}] RESET [${process.env.PRODUCTION_AGENT||"user-shell"}]: ${EP} cleared; exact final ${PURGE_FINAL?"purged":"preserved"}; fetched/generated media removed; no local archive retained.\n`);
   const remaining=removed.filter(item=>fs.existsSync(path.resolve(ROOT,item.path)));if(remaining.length)throw new Error(`reset incomplete; ${remaining.length} planned artifact(s) remain`);
   const remainingEpisode=fs.existsSync(epDir)?fs.readdirSync(epDir).filter(name=>path.resolve(epDir,name)!==path.resolve(finalFile)):[];if(remainingEpisode.length)throw new Error(`reset incomplete; episode directory still contains: ${remainingEpisode.join(", ")}`);
+}
+
+// PERMANENT-ARTIFACT SURVIVAL CHECK (2026-08-06). Twice now a cross-episode artifact has been swept
+// as episode state and only surfaced at the NEXT episode's render/storyboard: the owned SFX cues
+// gen.mjs names in its own source, and channel_profile.json. Both failures were silent at reset time
+// and loud much later, which is the worst possible ordering. This asserts the outcome directly
+// rather than trusting each sweep's own exemption logic, and it runs in DRY mode too, so a
+// `npm run reset` preview catches a regression before anyone runs the destructive path.
+{
+  // Ancestor-aware: rm() records a DIRECTORY when a whole tree is swept, so an exact-path test would
+  // miss "build/intelligence" taking channel_profile.json down with it -- which is precisely how the
+  // defect this check exists to catch was written in the first place.
+  const plannedRemoval=new Set(removed.map(item=>item.path.replaceAll("\\","/")));
+  const sweptBy=(relative)=>{
+    let cursor=relative;
+    while(cursor&&cursor!=="."){ if(plannedRemoval.has(cursor))return cursor; cursor=path.posix.dirname(cursor); }
+    return null;
+  };
+  const casualties=permanentRelatives
+    .map(relative=>({relative,via:sweptBy(relative)}))
+    .filter(({relative,via})=>via||(!DRY&&!fs.existsSync(path.join(ROOT,relative))))
+    .map(({relative,via})=>via&&via!==relative?`${relative} (via ${via}/)`:relative);
+  if(casualties.length)throw new Error(`RESET BUG: ${casualties.length} permanent cross-episode artifact(s) were swept as episode state: ${casualties.join(", ")}. These are channel-level assets the next episode hard-requires and the pipeline cannot regenerate. Fix the sweep's exemption rather than restoring the files by hand.`);
 }
 
 const bytes=removed.reduce((sum,item)=>sum+item.bytes,0);
