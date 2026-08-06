@@ -1072,6 +1072,58 @@ export function buildChapter(ch){
       body = `<div id="${fgId}" style="position:absolute;inset:-60px;background:url('${esc(asset)}') center/cover no-repeat;will-change:transform;"></div>`;
       const dir = (Math.round(cursor * 10) % 2 === 0) ? 1 : -1; // deterministic alternation by cursor time, not per-render random
       tlines.push(`tl.fromTo('#${fgId}',{x:${(-38*dir).toFixed(1)},scale:1.05},{x:${(38*dir).toFixed(1)},scale:1.08,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    } else if (treatment === "document-push") {
+      // Start wide on the whole page, then push toward the relevant line. The page sits on an
+      // opaque plate, never a blur of itself (media_framing_policy.json): a blurred copy of a
+      // document behind that same document reads as an altered or duplicated record.
+      const region = media.region || media.labelRegion;
+      // Push toward the declared region's centre when the beat named one, otherwise toward the
+      // upper-middle, which is where a scanned document's substantive text almost always sits --
+      // pushing to dead centre on a letterhead lands on whitespace.
+      const fx = region ? (0.5 - (Number(region.x) + Number(region.w) / 2)) * 100 : 0;
+      const fy = region ? (0.5 - (Number(region.y) + Number(region.h) / 2)) * 100 : 8;
+      body = `<div id="${bgId}" style="position:absolute;inset:0;background:linear-gradient(135deg,#241610,#3a2419);"></div>
+        <div id="${fgId}" style="position:absolute;inset:24px;background:#F4F0E8 url('${esc(asset)}') center/contain no-repeat;border:14px solid #F4F0E8;box-shadow:0 30px 90px rgba(0,0,0,.5);will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${fgId}',{scale:1,xPercent:0,yPercent:0},{scale:1.42,xPercent:${fx.toFixed(2)},yPercent:${fy.toFixed(2)},duration:${dur.toFixed(4)},ease:'power1.inOut'},${cursor.toFixed(4)});`);
+    } else if (treatment === "crop-reveal") {
+      // A wipe that uncovers the frame rather than moving it: the image is static and a mask
+      // retreats across it. Reads as "here is the evidence, revealed" -- the opposite intent to
+      // detail-push's "moving in to look closer", and previously rendered as the same thing.
+      body = `<div id="${fgId}" style="position:absolute;inset:0;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);will-change:clip-path;clip-path:inset(0 100% 0 0);"></div>
+        <div id="${id}_edge" style="position:absolute;top:0;bottom:0;left:0;width:5px;background:linear-gradient(180deg,rgba(244,197,108,0),rgba(244,197,108,.9),rgba(244,197,108,0));will-change:transform;opacity:0;"></div>`;
+      const wipe = Math.min(0.9, Math.max(0.45, dur * 0.38));
+      tlines.push(`tl.fromTo('#${fgId}',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${wipe.toFixed(4)},ease:'power2.inOut'},${cursor.toFixed(4)});`);
+      tlines.push(`tl.fromTo('#${id}_edge',{x:0,opacity:.85},{x:1920,opacity:0,duration:${wipe.toFixed(4)},ease:'power2.inOut'},${cursor.toFixed(4)});`);
+    } else if (treatment === "pan-settle") {
+      // Camera arrives already moving and comes to rest, instead of accelerating away from a
+      // standstill. The settle is the whole point, so the ease is decelerating and the motion
+      // stops well before the beat ends -- a pan that is still moving at the cut has not settled.
+      const settle = Math.min(dur * 0.62, Math.max(0.8, dur - 0.5));
+      const dir = (Math.round(cursor * 10) % 2 === 0) ? 1 : -1;
+      body = `<div id="${fgId}" style="position:absolute;inset:-50px;background:url('${esc(asset)}') center/cover no-repeat;will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${fgId}',{x:${(46 * dir).toFixed(1)},scale:1.09},{x:0,scale:1.03,duration:${settle.toFixed(4)},ease:'power3.out'},${cursor.toFixed(4)});`);
+    } else if (treatment === "hold") {
+      // Genuinely still. Reserved for archival film that already carries its own camera movement
+      // and for moments where restraint IS the edit -- documentary.json's motionGrammar calls for
+      // it explicitly. It is exempt from the no-static-still rule by intent, not by oversight.
+      body = `<div id="${fgId}" style="position:absolute;inset:0;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);"></div>`;
+    } else if (treatment === "slow-push") {
+      // The restrained default: a slow centre push, materially gentler than detail-push's
+      // inspection move. These two were byte-identical before this change.
+      body = `<div id="${fgId}" style="position:absolute;inset:0;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);will-change:transform;"></div>`;
+      tlines.push(`tl.fromTo('#${fgId}',{scale:1.01},{scale:1.045,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
+    } else if (treatment !== "detail-push") {
+      // FAIL CLOSED ON AN UNKNOWN TREATMENT (2026-08-06). This branch used to be a bare `else`,
+      // so every treatment without an explicit implementation silently rendered as detail-push --
+      // document-push, crop-reveal, pan-settle, hold, slow-push and map-route were six distinct
+      // labels producing one byte-identical output, while the storyboard's motionRationale
+      // confidently explained why each different treatment had been chosen. The style profiles
+      // declare treatments this file must actually implement; a label with no renderer is a
+      // planning error, not something to paper over with the nearest visual.
+      console.error(`gen: beat ${beatId} declares motionTreatment ${JSON.stringify(treatment)}, which has no renderer in emitStillShowcaseSegment.\n` +
+        `  Implement it, or change the beat to a treatment that exists. Rendering it as detail-push would make the storyboard's motionRationale a lie.` +
+        (treatment === "map-route" ? `\n  NOTE: map-route belongs to the Remotion map lane (see TOOLING_DECISIONS.md); it is not a still treatment.` : ""));
+      process.exit(2);
     } else {
       // detail-push: tighter contain-fit zoom-in, distinct from lateral-drift's cover-crop pan --
       // reads as "moving in to inspect a detail" rather than a lateral camera move.

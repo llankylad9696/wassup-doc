@@ -231,4 +231,35 @@ assert(/HYPERFRAMES_RUN_EPISODE/.test(read("build/final_concat.sh")),"final_conc
 assert(/REVIEW_YIELD_EXIT_CODE/.test(stageJournalSrc)&&/park\(/.test(stageJournalSrc),"stage_journal.mjs must export REVIEW_YIELD_EXIT_CODE and a park() tracker verb for the H1 review yield");
 assert(/REVIEW_YIELD_EXIT_CODE/.test(stageRunnerSrc)&&/tracker\.park\(/.test(stageRunnerSrc),"stage_runner.mjs must call tracker.park() (not tracker.fail()) when a child exits with REVIEW_YIELD_EXIT_CODE");
 
+// MOTION TREATMENT COVERAGE (2026-08-06). Every treatment a style profile offers its author must
+// actually render differently. Before this check, emitStillShowcaseSegment ended in a bare `else`,
+// so document-push, crop-reveal, pan-settle, hold, slow-push and map-route ALL fell through to
+// detail-push -- six labels, one byte-identical output, while each beat's motionRationale
+// explained why its particular treatment had been chosen. The profiles also carried treatments
+// that had never existed at all (ken-burns, retired suite-wide; punch-in, a second name for
+// detail-push; diagram-build and animated-graphic, which are designed-SCENE kinds, not still
+// treatments). A declared-but-unrendered treatment is undetectable in review: the frame looks
+// fine, it is just not the frame the storyboard promised.
+//
+// LANE_ROUTED is the one legitimate exception: a treatment handled by a different renderer rather
+// than by emitStillShowcaseSegment. Each entry must name where it goes. An entry here is a routing
+// fact, not a waiver -- gen.mjs still hard-exits if a beat asks for one before its lane is wired.
+const LANE_ROUTED = new Map([
+  ["map-route", "Remotion map lane (TOOLING_DECISIONS.md) — not a still treatment"],
+]);
+const stillShowcaseSrc = read("build/gen.mjs").split("function emitStillShowcaseSegment")[1] || "";
+assert(stillShowcaseSrc, "gen.mjs must still define emitStillShowcaseSegment");
+assert(!/\n    \} else \{\n      \/\/ detail-push/.test(stillShowcaseSrc) || /treatment !== "detail-push"/.test(stillShowcaseSrc),
+  "emitStillShowcaseSegment must fail closed on an unknown motionTreatment, never fall through to detail-push");
+const implementedTreatments = new Set([...stillShowcaseSrc.matchAll(/treatment === "([a-z0-9.\-]+)"/g)].map((m) => m[1]));
+implementedTreatments.add("detail-push"); // the explicit final branch, matched by name in the guard above
+for (const profileFile of fs.readdirSync(path.join(ROOT, "build/style_profiles"))) {
+  if (!profileFile.endsWith(".json")) continue;
+  const profile = JSON.parse(read(`build/style_profiles/${profileFile}`));
+  for (const treatment of profile.motionGrammar?.treatments || []) {
+    assert(implementedTreatments.has(treatment) || LANE_ROUTED.has(treatment),
+      `style_profiles/${profileFile} offers motionTreatment "${treatment}" but gen.mjs has no renderer for it — implement it, route it in LANE_ROUTED with a destination, or remove it from the profile`);
+  }
+}
+
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);

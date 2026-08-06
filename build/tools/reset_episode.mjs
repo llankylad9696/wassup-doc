@@ -128,7 +128,12 @@ if(!DRY){
   // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
   "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","approved_designed_assets.json","analytics/episode_metrics.json",
   // Added 2026-07-27 (P2f) — new S02/S07 real evidence stamps; must not survive into the next episode's run either.
-  "preflight_pass.json","briefing_ack.json"];
+  "preflight_pass.json","briefing_ack.json",
+  // Added 2026-08-06 — measured per-asset framing and the poster stills cut for contained clips.
+  // Both are bound to THIS episode's asset set; carrying them forward would let gen.mjs frame a
+  // new episode's media against a previous episode's measurements, which is the same stale-artifact
+  // class this whole list exists to close.
+  "media_geometry.json","framing_posters"];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){

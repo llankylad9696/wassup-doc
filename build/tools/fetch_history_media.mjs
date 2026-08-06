@@ -475,6 +475,9 @@ async function buildCandidates() {
 // all blocked the whole --strips run stalls with no error and no checkpoint movement. A timeout
 // leaves status !== 0, so the existing checks below turn it into a real failure.
 const PROBE_TIMEOUT_MS = 60000;
+// 720p: the lowest height that still resolves acceptably when scaled to the 1080p canvas (1.5x).
+// Anything below reads as soft on a TV, which is where this channel's audience actually watches.
+const VIDEO_MIN_HEIGHT = 720;
 const FFMPEG_TIMEOUT_MS = 300000;
 
 function probeDuration(file) {
@@ -762,6 +765,28 @@ async function applySelections() {
         const info = JSON.parse(probe.stdout || "{}");
         const duration = Number(info.format?.duration || 0);
         if (!(duration > 0)) throw new Error(`${job.item.name}: downloaded ${job.selected.mediaType} has no positive duration`);
+        // VIDEO RESOLUTION FLOOR (2026-08-06). Images have had a 1200px width floor since this
+        // tool was written; video had NO floor at all, on either axis. Measured across the first
+        // full episode's locked set: 20 of 77 clips were sub-720p and three were 400x300, which
+        // gen.mjs then upscaled 3.6x to fill a 1080p frame. Nothing caught it, because every gate
+        // downstream only asks whether an asset exists and is on topic -- never whether it has
+        // enough pixels to survive being shown full-frame.
+        //
+        // The floor is on HEIGHT, not width: a 1920x800 letterboxed scan is fine, a 640x480 clip
+        // is not, and a width test passes the second and fails on aspect ratio rather than on the
+        // thing that actually matters. `minHeight` on the plan item overrides for the rare beat
+        // where a genuinely irreplaceable low-resolution archival clip is the point -- in which
+        // case it should be framed as an inset, not stretched full-frame.
+        if (transfer.detectedKind === "video") {
+          const visual = (info.streams || []).find((s) => s.codec_type === "video" && Number(s.height) > 0);
+          if (!visual) throw new Error(`${job.item.name}: downloaded video has no decodable visual stream`);
+          const floor = Number(job.item.minHeight || VIDEO_MIN_HEIGHT);
+          if (Number(visual.height) < floor) {
+            throw new Error(`${job.item.name}: video is ${visual.width}x${visual.height}; height is below the ${floor}px floor. ` +
+              `Upscaling it to the 1080p canvas would ship visibly soft footage. Pick a higher-resolution candidate, ` +
+              `or set minHeight on this allocation and plan it as an inset rather than a full-frame shot.`);
+          }
+        }
         actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};
         if (job.selected.mediaType === "video" && Number.isFinite(job.selection.actionVisibleUntil) && job.selection.actionVisibleUntil > duration + 0.25) throw new Error(`${job.item.name}: reviewed action window exceeds downloaded duration ${duration.toFixed(2)}s`);
         if (job.selected.mediaType === "video" && Array.isArray(job.selection.segments) && job.selection.segments.length) {

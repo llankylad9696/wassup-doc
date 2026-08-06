@@ -31,3 +31,7 @@ build/gate_manifest.json
 # Tool-managed skill lockfile and agent skill mirror (same rationale as .agents/skills/).
 skills-lock.json
 agent/
+
+# Episode-scoped measured framing (reset_episode.mjs clears these)
+build/media_geometry.json
+build/framing_posters/

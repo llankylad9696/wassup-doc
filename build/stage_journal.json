@@ -2,84 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-06T10:35:44.183Z",
+  "updatedAt": "2026-08-06T14:27:28.571Z",
   "lastCompleted": {
-    "runId": "74f59b0a-eef8-423f-abc3-78930ff7296b",
+    "runId": "534414ac-a6fc-4d0c-936d-c9b4aa2172fb",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP001",
-    "pid": 5720,
+    "pid": 22792,
     "parentRunId": null,
-    "startedAt": "2026-08-06T10:35:39.291Z",
-    "updatedAt": "2026-08-06T10:35:44.183Z",
+    "startedAt": "2026-08-06T14:27:22.943Z",
+    "updatedAt": "2026-08-06T14:27:28.571Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "sweep-batch2-72-fixes-plus-designed-scene-subsystem-and-script-claims-contract"
+      "media-framing-subsystem-and-sweep-batch-2-and-designed-scenes"
     ],
     "details": {
-      "internalTokenHash": "cfe6dae06b3cc2e95d99d8cca3807984bc9387263fea52b022bdd845b4db4a75",
+      "internalTokenHash": "8409465bb28af356b07f04c04d707812f8cb38630e8ca179a637dfaa9efd9fb9",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T10:35:44.183Z"
+    "completedAt": "2026-08-06T14:27:28.571Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:25:11.277Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:25:26.280Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
       "stage": "llm-media-review-draft",
@@ -11920,6 +11872,58 @@
       ],
       "details": {
         "internalTokenHash": "cfe6dae06b3cc2e95d99d8cca3807984bc9387263fea52b022bdd845b4db4a75",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "534414ac-a6fc-4d0c-936d-c9b4aa2172fb",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 22792,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T14:27:22.943Z",
+      "updatedAt": "2026-08-06T14:27:22.943Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "media-framing-subsystem-and-sweep-batch-2-and-designed-scenes"
+      ],
+      "details": {
+        "internalTokenHash": "8409465bb28af356b07f04c04d707812f8cb38630e8ca179a637dfaa9efd9fb9",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "534414ac-a6fc-4d0c-936d-c9b4aa2172fb",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 22792,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T14:27:22.943Z",
+      "updatedAt": "2026-08-06T14:27:28.571Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "media-framing-subsystem-and-sweep-batch-2-and-designed-scenes"
+      ],
+      "details": {
+        "internalTokenHash": "8409465bb28af356b07f04c04d707812f8cb38630e8ca179a637dfaa9efd9fb9",
         "approvedScript": "mode",
         "allowDescendants": true
       },
