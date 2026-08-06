@@ -23,6 +23,8 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
+// Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
+import { sha256File } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
 
 const ROOT = process.cwd();
@@ -203,14 +205,17 @@ function writeSummary(stoppedEarly) {
     const st = fs.statSync(finalMp4);
     const passPath=path.join(buildDir,"final_media_pass.json");
     let pass=null;try{pass=JSON.parse(fs.readFileSync(passPath,"utf8"));}catch{}
-    // P5 EFFICIENCY FIX (2026-07-27): re-hashing the whole final MP4 here just to confirm it
-    // matches the pass verify_final_media.mjs ALREADY hashed moments earlier in this same run was
-    // pure waste for the common case. If size AND mtime still match exactly what that pass
-    // recorded, the content is provably unchanged since that hash was taken -- trust it. Any
-    // mismatch (even one byte of drift) falls straight through to the real re-hash, never silently
-    // trusting a stamp that might not match the current file.
-    const sizeMtimeMatch = pass && pass.bytes===st.size && Number.isFinite(pass.mtimeMs) && pass.mtimeMs===st.mtimeMs;
-    const actualSha256 = sizeMtimeMatch ? pass.finalSha256 : crypto.createHash("sha256").update(fs.readFileSync(finalMp4)).digest("hex");
+    // ALWAYS RE-HASH (2026-08-06). The 2026-07-27 shortcut here skipped the hash whenever size and
+    // mtime matched the recorded pass, on the reasoning that the content was then "provably
+    // unchanged". It is not provable -- both are trivially preserved across an in-place edit of the
+    // same byte length, and plenty of ordinary tools restore mtime. Worse, the shortcut made the
+    // check a TAUTOLOGY: actualSha256 was ASSIGNED FROM pass.finalSha256, so the comparison below
+    // compared that value against itself and could not fail. This is the gate that binds the
+    // delivered MP4 to the evidence it was verified against, so it must actually read the bytes.
+    // Cost is one sequential read of the final file, once per run, using the chunked hasher in
+    // lib/files.mjs -- bounded memory regardless of file size, which is why the original memory
+    // concern behind that optimisation no longer applies.
+    const actualSha256 = sha256File(finalMp4);
     if(!pass||pass.episode!==ep||pass.finalSha256!==actualSha256){outputMd = `## Output\nFinal media evidence is missing or stale.\n`;stoppedEarly=true;}
     else outputMd = `## Output\n${finalMp4}\n${(st.size / 1e6).toFixed(0)} MB\nsha256=${pass.finalSha256}\nduration=${pass.durationSeconds}s video=${pass.video.width}x${pass.video.height}/${pass.video.codec} audio=${pass.audio.codec}\n`;
   } else {

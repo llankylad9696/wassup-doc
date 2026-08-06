@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-06T20:07:33.616Z",
+  "updatedAt": "2026-08-06T20:29:23.814Z",
   "lastCompleted": {
-    "runId": "62363511-8d51-4201-ad2e-82baef6757d4",
+    "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": null,
-    "pid": 25352,
+    "pid": 25808,
     "parentRunId": null,
-    "startedAt": "2026-08-06T19:34:11.705Z",
-    "updatedAt": "2026-08-06T19:34:16.925Z",
+    "startedAt": "2026-08-06T20:29:11.869Z",
+    "updatedAt": "2026-08-06T20:29:23.814Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "reset must sweep image briefs and episode task-cache entries, and must not delete the user-only approved_designed_assets.json gate target"
+      "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
     ],
     "details": {
-      "internalTokenHash": "b1d6a92c57996e107e179c7bc6bc0a57ba62fe7f93aafc599c9ee5a0494e15e8",
+      "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T19:34:16.925Z"
+    "completedAt": "2026-08-06T20:29:23.814Z"
   },
   "active": {},
   "history": [
@@ -130,6 +130,58 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 25808,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T20:29:11.869Z",
+      "updatedAt": "2026-08-06T20:29:11.871Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
+      ],
+      "details": {
+        "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 25808,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T20:29:11.869Z",
+      "updatedAt": "2026-08-06T20:29:23.814Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
+      ],
+      "details": {
+        "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {

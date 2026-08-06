@@ -10428,5 +10428,25 @@
     "outputSummary": "",
     "prevHash": "7029d3be9e76a75f90c0da4af74f4b47ab3c4e8832c68bcd7820750ed02e2983",
     "entryHash": "bacaf1d190448a2238cbde00f807d6920225fb2a6613190b9493b2e56a22ff51"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register",
+    "startedAt": "2026-08-06T20:29:11.989Z",
+    "finishedAt": "2026-08-06T20:29:23.693Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register",
+    "prevHash": "bacaf1d190448a2238cbde00f807d6920225fb2a6613190b9493b2e56a22ff51",
+    "entryHash": "166ec6de4d4725f0a53e09c091980c121c67891c023241c462d8b8f75f7ad6f6"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register",
+    "startedAt": "2026-08-06T20:29:11.989Z",
+    "finishedAt": "2026-08-06T20:29:23.750Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "166ec6de4d4725f0a53e09c091980c121c67891c023241c462d8b8f75f7ad6f6",
+    "entryHash": "e65ee54c7130eb00ad434b5a95d752141d95f9e58094fc2fc262d68e0cc2c27d"
   }
 ]

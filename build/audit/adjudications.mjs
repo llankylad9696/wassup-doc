@@ -99,6 +99,18 @@ export function activeAdjudications(root) {
     try { sha = crypto.createHash("sha256").update(fs.readFileSync(abs)).digest("hex"); } catch { /* file gone */ }
     // The judgement was about specific bytes. Different bytes, no judgement.
     if (!sha || sha !== row.fileSha256) { lapsed.push({ ...row, reason: sha ? "file changed since adjudication" : "file no longer exists" }); continue; }
+    // DEPENDS-ON (2026-08-06). Some judgements rest on state in ANOTHER file. "Parallelising these
+    // requests is not worth the 429 risk" is only true while the provider is disabled in
+    // build/config/provider_registry.json -- enable it and the reasoning expires, but the flagged
+    // file's own bytes never changed, so the binding above would keep the adjudication alive on a
+    // premise that is no longer true. Declaring the dependency makes it lapse with its premise.
+    let dependencyBroken = null;
+    for (const dep of row.dependsOn || []) {
+      let depSha = null;
+      try { depSha = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, dep.file))).digest("hex"); } catch { /* gone */ }
+      if (depSha !== dep.sha256) { dependencyBroken = dep.file; break; }
+    }
+    if (dependencyBroken) { lapsed.push({ ...row, reason: `the judgement depended on ${dependencyBroken}, which has changed` }); continue; }
     if (!live.has(rel)) live.set(rel, []);
     live.get(rel).push(normalized);
   }

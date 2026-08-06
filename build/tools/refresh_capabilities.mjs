@@ -92,6 +92,7 @@ const run = async () => {
     throw new Error(`REFRESH FAILED CLOSED -- ${failures.length} routed model(s) are not usable, fix llm_routing.json before any stage runs:\n- ${failures.join("\n- ")}`);
   }
 
+  const unpricedModels = [];
   const doc = {
     schemaVersion: 1,
     checkedAt: DRY_RUN ? null : new Date().toISOString(),
@@ -99,10 +100,19 @@ const run = async () => {
     maxAgeFailDays: MAX_AGE_FAIL_DAYS,
     models: Object.values(results).reduce((acc, r) => {
       acc[r.provider] = acc[r.provider] || {};
-      acc[r.provider][r.model] = { usable: r.usable, checkedAt: r.checkedAt, pricing: PRICING[r.provider]?.[r.model] || null };
+      // A model the routing config uses but PRICING does not list writes pricing:null. That is not a
+      // break -- nothing consumes this field yet -- but a silent null is how a stale price table
+      // stops being noticed. Record WHY it is null so the doc says "unpriced model" rather than
+      // looking like a model that is genuinely free (2026-08-06).
+      const priced = PRICING[r.provider]?.[r.model] || null;
+      if (!priced) unpricedModels.push(`${r.provider}/${r.model}`);
+      acc[r.provider][r.model] = { usable: r.usable, checkedAt: r.checkedAt, pricing: priced, pricingKnown: Boolean(priced) };
       return acc;
     }, {}),
   };
+  if (unpricedModels.length) {
+    console.error(`refresh_capabilities: ${unpricedModels.length} routed model(s) have no entry in the PRICING table and are recorded as pricingKnown:false -- ${unpricedModels.join(", ")}. Add their rates if cost reporting is meant to cover them.`);
+  }
   if (!DRY_RUN) {
     fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
     fs.writeFileSync(OUT_FILE, `${JSON.stringify(doc, null, 2)}\n`);

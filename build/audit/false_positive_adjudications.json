@@ -5,9 +5,9 @@
   "adjudications": [
     {
       "file": "build/tools/lib/transcript_cue.mjs",
-      "fileSha256": "3a45b7f3849b859d696c9a146d326b76b3a48c34129c0bd77966d0c251b45dde",
+      "fileSha256": "781fed8d47d731151c781a07eea5236b37a73c759845af7d8f555ce6dc2619c6",
       "claim": "Segment word extraction uses `w.word` but AssemblyAI word objects use the `text` field, causing every word to be skipped and the transcript to be reported as having zero words.",
-      "because": "transcribe_aai.mjs:160 normalises AssemblyAI's raw `text` into `word` when it writes the transcript (`cur.words.push({ start, end, word: ` ${w.text}` })`), and its header at line 5 documents the written shape as `words[].start/end/word`. The consumer is reading the shape this repo actually writes. The reviewer saw the consumer in isolation and inferred the provider's raw shape instead. If transcription ever moves off transcribe_aai.mjs this lapses automatically, because that is a change to a different file and this entry is bound to transcript_cue.mjs's bytes -- so re-check the writer then.",
+      "because": "transcribe_aai.mjs:160 normalises AssemblyAI's raw `text` into `word` when it writes the transcript (`cur.words.push({ start, end, word: ` ${w.text}` })`), and its header at line 5 documents the written shape as `words[].start/end/word`. The consumer is reading the shape this repo actually writes. The reviewer saw the consumer in isolation and inferred the provider's raw shape instead. If transcription ever moves off transcribe_aai.mjs this lapses automatically, because that is a change to a different file and this entry is bound to transcript_cue.mjs's bytes -- so re-check the writer then. RE-VERIFIED 2026-08-06 after this file was edited to widen NUM_WORDS: the edit did not touch the segment-extraction path, w.word is still what transcribe_aai.mjs writes, and the adjudication correctly lapsed and was re-checked rather than carried over.",
       "verifiedBy": "claude",
       "verifiedAt": "2026-08-06"
     },
@@ -40,6 +40,64 @@
       "fileSha256": "4299f53fcd230c01905e9f70935ebe6ba3fadca451bbdcf425f2e7e9bf2d1696",
       "claim": "The `drifted` logic treats a missing pin (pinnedHash null) as drift when AGENTS.md exists, falsely reporting that gated commands will refuse. It should treat null pin as 'not pinned' rather than 'drifted'.",
       "because": "The report is accurate, so there is nothing to correct. gate_integrity.mjs:420 compares man.files[rel] against the live hash for the union of both key sets, so an unpinned HARDCODED file (undefined !== hash) counts as drift and hard-fails every gated command -- deliberately; the message at line 409 states that deletion is itself drift. AGENTS.md is HARDCODED, so 'gated commands will refuse until user reapproval' is what would actually happen. Treating a null pin as 'not pinned' would make this status tool disagree with the gate it reports on.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/lib/production_ready.mjs",
+      "fileSha256": "00a53690a7b972fe8eaea9d16e1aed76df78935aa86644840e9a8780ab8d6b9e",
+      "claim": "Hardcoded preflight script 'preflight_documentary.mjs' ties the production-ready gate to the documentary niche.",
+      "because": "The claim is that the GATE is tied to a niche. It is not: preflight_documentary.mjs contains no niche-specific logic or content at all (verified by reading it -- grep for grocery/bread/documentary returns only the gate-integrity call and one comment). Its own line 25 records that the string \"Documentary provider preflight failed\" was corrected precisely because it was wrong text on a check every channel runs. The file NAME is a misleading legacy, which is a clarity issue worth a rename, not a portability defect -- nothing about running it constrains the channel.",
+      "dependsOn": [
+        {
+          "file": "build/tools/preflight_documentary.mjs",
+          "sha256": "2a2b52b853031ea47bd8f9cd4c31e9af0dc2da7c911ccffccab83be09eb0ba17"
+        }
+      ],
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/test_grocery_sourcing.mjs",
+      "fileSha256": "a83fdf0377a736669ffeca5b793d501d7421d857f4d7160d11408b4fdaec4082",
+      "claim": "The test hard-codes grocery-specific content (baking soda, bread, croissant) in shared tool code, tying the pipeline to one niche.",
+      "because": "This file is a test, not shared tool code -- it imports node:assert/strict and exercises validateSearchPasses and assessCandidateRelevance. The grocery strings are FIXTURES: input data chosen to drive the libraries under test. Domain-flavoured fixtures do not constrain the pipeline; what must stay portable is lib/sourcing_policy.mjs and lib/provider_clients.mjs, and neither is touched by this test having a baking-soda example. Replacing the fixtures with abstract ones would reduce the test s realism and change nothing about portability.",
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/verify_final_media.mjs",
+      "fileSha256": "95f09a5257a672852049765cbe2a90cf41ed1cd52b2bb32180d3b5d9a5da269f",
+      "claim": "The shared pass file build/final_media_pass.json is written without any locking; concurrent verification of two episodes (e.g., parallel pipeline runs) will overwrite each other's pass data, losing one episode's verification result.",
+      "because": "The scenario requires two episodes verifying at once, which this pipeline does not support: build/production_mode.json declares exactly ONE episode and build/stage_journal.json carries one active run. More importantly it already fails CLOSED if it ever happened -- run_episode.mjs:214 checks pass.episode !== ep before accepting the evidence, so an episode reading another episode pass reports \"Final media evidence is missing or stale\" and stops early rather than accepting the wrong file evidence. The temp file also uses flag:wx, so a collision throws instead of silently corrupting. Latent, unreachable, and safe in the direction that matters.",
+      "dependsOn": [
+        {
+          "file": "build/tools/run_episode.mjs",
+          "sha256": "cdc72ff9e40bee577c76caf96f4e15317a00f3ee9f6e9fb5d1f58fc87bb754fb"
+        }
+      ],
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/tts_ai33.mjs",
+      "fileSha256": "6601fb958ef171db576eb3b56b6f27d98c02ed57e7faf2802a3892c4f5edaf7e",
+      "claim": "Serial awaits in the loop over independent TTS requests unnecessarily slow down synthesis.",
+      "because": "The observation is accurate; acting on it now would be a defect, not a fix. AI33 is enabled:false in build/config/provider_registry.json with status network-unreachable-2026-07-28, so there is no synthesis being slowed. No concurrency ceiling is declared for it anywhere, and this repo has already taken a confirmed live 429 storm from firing independent requests in parallel without one (see the TPM reservation note in lib/llm_rate_tracker.mjs). Parallelising a paid, rate-limited endpoint whose limit is unknown, for a provider that cannot currently be reached, trades a real risk for zero present benefit. The prerequisite is a declared concurrency limit in the provider contract, at which point runWithConcurrency (lib/llm_limits.mjs) applies it in order-preserving fashion, which matters here because parts are concatenated in sequence. Bound to provider_registry.json so enabling AI33 lapses this judgement.",
+      "dependsOn": [
+        {
+          "file": "build/config/provider_registry.json",
+          "sha256": "ddc0cff27350532b3b32ba6b508434349f5a2fd3a3c3a3ae07d1aa4fac019202"
+        }
+      ],
+      "verifiedBy": "claude",
+      "verifiedAt": "2026-08-06"
+    },
+    {
+      "file": "build/tools/refresh_capabilities.mjs",
+      "fileSha256": "be263a28ffd6b12322e2d8ea9d5a1bffd86a8ade819b0cdc08392e99a79869da",
+      "claim": "Serial loop probes each model sequentially, though probes are independent I/O operations.",
+      "because": "Same reasoning as the TTS loop, and weaker still: these probes are live requests to the same rate-limited LLM providers the rate tracker exists to protect, and this is a manually-run diagnostics/doc refresher, not a production stage. Its latency is not on any episode critical path, so the upside is a faster manual command while the downside is 429s against the providers a real run then depends on. Parallelising is only correct once the probes route through the existing per-model RPM/RPD reservation rather than bypassing it.",
       "verifiedBy": "claude",
       "verifiedAt": "2026-08-06"
     }
