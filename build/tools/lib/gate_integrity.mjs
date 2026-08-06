@@ -114,6 +114,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/scene_bindings.mjs",
   "build/tools/lib/claims_schema.mjs",
   "build/tools/lib/media_geometry.mjs",
+  "build/tools/lib/structure_envelope.mjs",
+  "build/tools/plan_structure.mjs",
   "build/tools/measure_media_geometry.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_storyboard_draft.mjs",
