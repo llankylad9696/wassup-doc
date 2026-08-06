@@ -24,8 +24,14 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
+// Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
+// lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
+// than failing. Resolved once at load: it cannot change mid-run, and a missing profile must stop the
+// run before any candidate is scored, not partway through the pool.
+import { channelFraming } from "./lib/channel_framing.mjs";
 
 const ROOT = process.cwd();
+const FRAMING = channelFraming(ROOT);
 const argv = process.argv.slice(2);
 const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
 const NAME = arg("--name");
@@ -250,11 +256,11 @@ Scoring "action" (whether real, visible action/motion relevant to the beat is pr
 sustained relevant motion or human/production action for the whole usable window; 5-7 = some real
 motion is present but brief, partial, or shares the frame with static content; 0-3 = effectively a
 static shot (no meaningful motion) or the motion present is unrelated to the beat.
-` : ""}Scoring "tone" (does the material's mood/register fit a consumer-investigation documentary, not an
+` : ""}Scoring "tone" (does the material's mood/register fit ${FRAMING.toneDescriptor}, not an
 ad or comedy piece): 8-10 = neutral-to-serious editorial tone, no promotional gloss; 5-7 = mostly
 neutral but has a mildly promotional or stylized edge; 0-3 = overtly promotional, comedic, or otherwise
 tonally mismatched to the beat.
-Scoring "audienceFit" (appropriate for a general adult grocery-shopping audience): 8-10 = fully
+Scoring "audienceFit" (appropriate for ${FRAMING.audienceDescriptor}): 8-10 = fully
 appropriate, no distracting or off-putting content; 5-7 = mostly appropriate with a minor distraction
 (odd framing, unrelated background element); 0-3 = contains content that would distract or mislead a
 general audience about the beat's claim.
@@ -321,6 +327,14 @@ async function reviewCandidate(name, record, candidate) {
   let parsed;
   try { parsed = JSON.parse(result.text); }
   catch (error) { return { ok: false, candidate, error: `model did not return valid JSON: ${error.message}` }; }
+  // Valid JSON is not necessarily a verdict OBJECT (2026-08-06). A missing scorecard already fails
+  // closed downstream -- scoreCandidate reads scorecard?.[dimension] and sets valid=false -- so the
+  // real gap here is narrow but genuine: JSON.parse("null") returns null, and reading .scorecard off
+  // it throws an uncaught TypeError instead of returning the {ok:false} the caller knows how to
+  // handle. Reject any non-object shape as a review failure rather than crashing the pool.
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, candidate, error: `model returned JSON that is not a verdict object (got ${Array.isArray(parsed) ? "array" : parsed === null ? "null" : typeof parsed})` };
+  }
 
   // FORCE VERBATIM requirement/exclusion TEXT (2026-07-31): the prompt already shows the model the
   // exact mustShow/mustAvoid strings via JSON.stringify(r) as a template hint, but the model's actual

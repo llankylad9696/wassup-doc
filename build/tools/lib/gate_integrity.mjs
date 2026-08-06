@@ -55,6 +55,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/invocation_log.mjs",
   "build/tools/lib/review.mjs",
   "build/tools/lib/media_review_ledger.mjs",
+  // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
+  // Loosening its fail-closed behaviour would let a run score candidates against a default or empty
+  // framing and still report well-formed passes -- a silent change to what "approved media" means.
+  "build/tools/lib/channel_framing.mjs",
   "build/tools/lib/sourcing_policy.mjs",
   "build/tools/lib/provider_essentiality.mjs",
   "build/tools/lib/render_fingerprint.mjs",
