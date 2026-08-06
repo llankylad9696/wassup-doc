@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+// MEASURE MEDIA GEOMETRY (2026-08-06). Probes the real pixel dimensions of every asset the locked
+// storyboard actually uses and resolves each one's framing per build/config/media_framing_policy.json,
+// writing build/media_geometry.json for gen.mjs and the audit gates to consume.
+//
+// WHY IT IS A SEPARATE STAGE. gen.mjs must stay deterministic and fast: shelling out ~200 ffprobes
+// inside the render path would make the composition's content depend on process timing and on
+// ffprobe's presence, and a probe failure mid-render is unrecoverable. Measuring once, up front,
+// into a hash-checkable artifact keeps the renderer reading numbers instead of measuring them.
+//
+// WHY IT FAILS CLOSED. An asset that cannot be probed gets framing:null and is counted in
+// `unmeasured`. Callers must refuse to render it rather than fall back to a centre crop -- see
+// lib/media_geometry.mjs's header for what a silent centre crop costs on a document or map.
+//
+// Usage: node build/tools/measure_media_geometry.mjs <EPxxx> [--json]
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadFramingPolicy, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const args = process.argv.slice(2);
+const asJson = args.includes("--json");
+const episode = args.find((a) => /^EP\d{3}$/i.test(a))?.toUpperCase();
+if (!episode) {
+  console.error("usage: node build/tools/measure_media_geometry.mjs <EPxxx> [--json]");
+  process.exit(1);
+}
+
+verifyGateIntegrity("measure_media_geometry.mjs");
+
+const policy = loadFramingPolicy(ROOT);
+const OUT = path.join(ROOT, "build", "media_geometry.json");
+
+// Media kind is resolved from the storyboard's own declaration where it exists, because a scanned
+// newspaper and a food photograph are both ".jpg" and only the plan knows which is which. The
+// extension is the last resort, never the first.
+const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
+const declaredKinds = new Map();
+const declaredRegions = new Set();
+if (fs.existsSync(finalPath)) {
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(finalPath, "utf8")); }
+  catch (error) { console.error(`storyboard final.json is unparseable: ${error.message}`); process.exit(1); }
+  for (const beat of doc?.beats || doc?.scenes || []) {
+    const media = beat?.media;
+    if (!media?.file) continue;
+    const key = String(media.file).replaceAll("\\", "/");
+    if (media.mediaKind || media.sourceKind || media.mediaType) {
+      declaredKinds.set(key, String(media.mediaKind || media.sourceKind || media.mediaType).toLowerCase());
+    }
+    if (media.region || media.labelRegion) declaredRegions.add(key);
+  }
+}
+
+// pathToFileURL, not a raw path: Node's ESM loader rejects a Windows absolute path ("c:" is read
+// as an unsupported URL scheme). A bare string works on POSIX and throws here, which is exactly
+// the kind of platform split that only surfaces on the machine that runs the pipeline.
+const data = await import(pathToFileURL(path.join(ROOT, "build", "data.mjs")).href);
+
+// LOCKED_MEDIA_PATHS covers the storyboard's bound media, but gen.mjs also hosts b-roll from
+// assets/stock (ITEMS[].stock) and illustrations from assets/illus, and those hosts need framing
+// for the same reason. Measuring only the locked list would leave gen.mjs's framingFor() failing
+// closed on assets that are legitimately in use, so sweep the media roots as well. Measuring an
+// asset that turns out to be unused is free; missing one that IS used halts the render.
+const MEDIA_ROOTS = ["assets/history", "assets/stock", "assets/illus", "assets/cutouts", "assets/generated", "assets/maps"];
+const VIDEO_EXT = /\.(mp4|mov|webm|mkv|m4v)$/i;
+const MEDIA_EXT = /\.(jpe?g|png|webp|gif|bmp|tiff?|mp4|mov|webm|mkv|m4v)$/i;
+
+function walkMedia(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    // _review/ holds candidate pools and JSON staging, not bound media -- skip it or the sweep
+    // balloons from ~200 files to several thousand rejected candidates.
+    if (entry.isDirectory()) { if (entry.name !== "_review") walkMedia(path.join(dir, entry.name), out); }
+    else if (MEDIA_EXT.test(entry.name)) out.push(path.join(dir, entry.name));
+  }
+  return out;
+}
+
+const discovered = MEDIA_ROOTS.flatMap((rel) => walkMedia(path.join(ROOT, rel)))
+  .map((abs) => path.relative(ROOT, abs).replaceAll("\\", "/"));
+const paths = [...new Set([
+  ...(data.LOCKED_MEDIA_PATHS || []).map((p) => String(p).replaceAll("\\", "/")),
+  ...discovered,
+])].sort();
+if (!paths.length) {
+  console.error("no bound media found in LOCKED_MEDIA_PATHS or the media roots -- gen.mjs would have nothing to host");
+  process.exit(1);
+}
+
+// POSTER FRAMES FOR PILLARBOX/LETTERBOX VIDEO. A blurred backdrop behind a contained clip needs a
+// source to blur. Running a SECOND <video> of the same file as the backdrop would double decode
+// cost on every such beat and put two independently-seeked media elements on one frame, which is
+// exactly the kind of timing coupling that makes a deterministic capture flap. A single still
+// frame is cheaper, cannot drift, and is what the look actually calls for -- the backdrop is a
+// colour-and-shape wash, and animating it would fight the contained clip for attention.
+const POSTER_DIR = path.join(ROOT, "build", "framing_posters");
+
+function extractPoster(absFile, rel, durationSec) {
+  fs.mkdirSync(POSTER_DIR, { recursive: true });
+  // Name by content identity, not by beat: the same clip reused across beats yields one poster.
+  const stat = fs.statSync(absFile);
+  const key = createHash("sha256").update(`${rel}:${stat.size}:${Math.round(durationSec * 1000)}`).digest("hex").slice(0, 16);
+  const out = path.join(POSTER_DIR, `${key}.jpg`);
+  const relOut = path.relative(ROOT, out).replaceAll("\\", "/");
+  if (fs.existsSync(out)) return relOut;
+
+  // Seek to the midpoint: the first frame of a stock clip is frequently a fade-in from black,
+  // which would make the backdrop a black rectangle rather than a wash of the clip's own colour.
+  const seek = durationSec > 0 ? Math.max(0, durationSec / 2) : 0;
+  const run = spawnSync(
+    process.env.FFMPEG_PATH || "ffmpeg",
+    ["-v", "error", "-ss", seek.toFixed(3), "-i", absFile, "-frames:v", "1", "-q:v", "4", "-y", out],
+    { encoding: "utf8" },
+  );
+  if (run.status !== 0 || !fs.existsSync(out)) return null;
+  return relOut;
+}
+
+const assets = {};
+const unmeasured = [];
+const tally = {};
+const upscaleFails = [];
+const posterFailures = [];
+
+for (const rel of paths) {
+  const abs = path.join(ROOT, rel);
+  const probe = probeGeometry(abs);
+  if (probe.error) {
+    unmeasured.push({ file: rel, error: probe.error });
+    assets[rel] = { framing: null, error: probe.error };
+    continue;
+  }
+  const mediaKind = declaredKinds.get(rel) || (/\.(mp4|mov|webm|mkv)$/i.test(rel) ? "video" : "image");
+  const resolved = resolveFraming({
+    width: probe.width,
+    height: probe.height,
+    mediaKind,
+    hasRegion: declaredRegions.has(rel),
+    policy,
+  });
+  tally[resolved.framing] = (tally[resolved.framing] || 0) + 1;
+  if (resolved.upscale === "fail") upscaleFails.push({ file: rel, ratio: Number(resolved.upscaleRatio.toFixed(2)) });
+
+  // Only moving sources that will actually be contained need a poster; a still can blur a scaled
+  // copy of itself directly in CSS with no extra file.
+  //
+  // The discriminator is the container, NOT ffprobe's stream type: ffprobe reports a JPEG as a
+  // codec_type=video mjpeg stream, so `hasVideoStream` is true for every still and routed nine of
+  // them into pointless poster extraction on the first real run.
+  let posterFile;
+  if (VIDEO_EXT.test(rel) && probe.durationSec > 0 && ["pillarbox-blur", "letterbox-blur"].includes(resolved.framing)) {
+    posterFile = extractPoster(abs, rel, probe.durationSec);
+    if (!posterFile) posterFailures.push(rel);
+  }
+
+  assets[rel] = {
+    width: probe.width,
+    height: probe.height,
+    durationSec: probe.durationSec || undefined,
+    mediaKind,
+    framing: resolved.framing,
+    framingReason: resolved.reason,
+    cropLoss: Number(resolved.cropLoss.toFixed(4)),
+    upscaleRatio: Number(resolved.upscaleRatio.toFixed(3)),
+    upscale: resolved.upscale,
+    allowsMotion: resolved.allowsMotion,
+    posterFile,
+  };
+}
+
+const document = {
+  schemaVersion: 1,
+  episode,
+  measuredAt: new Date().toISOString(),
+  policyVersion: policy.schemaVersion,
+  canvas: policy.canvas,
+  totals: {
+    assets: paths.length,
+    unmeasured: unmeasured.length,
+    byFraming: tally,
+    upscaleFails: upscaleFails.length,
+    posterFailures: posterFailures.length,
+  },
+  assets,
+  unmeasured,
+  upscaleFails,
+  posterFailures,
+};
+fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`);
+
+if (asJson) { console.log(JSON.stringify(document.totals, null, 2)); }
+else {
+  console.log(`MEDIA GEOMETRY (${episode}): ${paths.length} assets measured -> ${path.relative(ROOT, OUT)}`);
+  for (const [framing, count] of Object.entries(tally).sort((a, b) => b[1] - a[1])) {
+    const share = ((count / paths.length) * 100).toFixed(1);
+    console.log(`  ${framing.padEnd(16)} ${String(count).padStart(4)}  ${share}%`);
+  }
+  if (upscaleFails.length) console.log(`  ! ${upscaleFails.length} asset(s) exceed the upscale-fail ratio and may not be used full-frame`);
+  if (unmeasured.length) console.log(`  ! ${unmeasured.length} asset(s) could not be measured; these must not render`);
+}
+
+// Unmeasured assets are a hard failure: the whole point is that an unknown source may not be
+// silently centre-cropped. A missing poster is equally fatal for the clip that needed it -- the
+// alternative is falling back to the centre crop this stage exists to prevent. Upscale failures
+// are reported but do not block here: the storyboard gate decides whether the asset is used
+// full-frame or reframed as an inset.
+if (posterFailures.length) {
+  console.error(`  ! ${posterFailures.length} contained clip(s) have no backdrop poster; they cannot be framed without one`);
+}
+if (unmeasured.length || posterFailures.length) process.exit(1);

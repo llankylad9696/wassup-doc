@@ -10268,5 +10268,25 @@
     "outputSummary": "",
     "prevHash": "220af6a3bb047d69840b3fae19da82d8599623f913d5f1987f92a80fd01496db",
     "entryHash": "51b917a95bd0f802a106ad31ac22c3b26476ba9791e448448c29caa121a2b9f8"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason sweep-batch2-72-fixes-plus-designed-scene-subsystem-and-script-claims-contract",
+    "startedAt": "2026-08-06T10:35:39.342Z",
+    "finishedAt": "2026-08-06T10:35:44.150Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: sweep-batch2-72-fixes-plus-designed-scene-subsystem-and-script-claims-contract",
+    "prevHash": "51b917a95bd0f802a106ad31ac22c3b26476ba9791e448448c29caa121a2b9f8",
+    "entryHash": "caf19543e9d719d7feca21c80be200be4d685dad98faace80262443f93d73a0a"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason sweep-batch2-72-fixes-plus-designed-scene-subsystem-and-script-claims-contract",
+    "startedAt": "2026-08-06T10:35:39.342Z",
+    "finishedAt": "2026-08-06T10:35:44.164Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "caf19543e9d719d7feca21c80be200be4d685dad98faace80262443f93d73a0a",
+    "entryHash": "1d9e38d9af41f988a3c28d1f6a4a569b05974b39ce473c1524bce86a01d3a161"
   }
 ]

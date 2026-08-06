@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "canvas": { "width": 1920, "height": 1080 },
+
+  "thresholds": {
+    "negligibleCropLoss": 0.08,
+    "acceptableCropLoss": 0.22,
+    "detailCropMinLongEdgeRatio": 2.0,
+    "upscaleWarnRatio": 1.25,
+    "upscaleFailRatio": 1.6
+  },
+
+  "textBearingKinds": ["document", "map", "screenshot", "newspaper", "chart", "transcript", "blueprint"],
+
+  "framings": {
+    "full-bleed": {
+      "fit": "cover",
+      "when": "the source's aspect ratio is close enough to the canvas that a centre crop loses nothing the frame needed",
+      "backdrop": "none",
+      "allowsMotion": ["slow-push", "lateral-drift", "detail-push", "pan-settle", "hold", "parallax-2.5d", "layered-blur"]
+    },
+    "pillarbox-blur": {
+      "fit": "contain",
+      "axis": "vertical-source",
+      "when": "the source is narrower than the canvas (portrait or square) by more than acceptableCropLoss",
+      "backdrop": "scaled, blurred, darkened copy of the source filling the canvas behind the contained subject",
+      "allowsMotion": ["slow-push", "detail-push", "pan-settle", "hold", "layered-blur"]
+    },
+    "letterbox-blur": {
+      "fit": "contain",
+      "axis": "horizontal-source",
+      "when": "the source is wider than the canvas (panoramic scan, map spread, ultrawide still) by more than acceptableCropLoss",
+      "backdrop": "scaled, blurred, darkened copy of the source filling the canvas behind the contained subject",
+      "allowsMotion": ["lateral-drift", "pan-settle", "hold", "slow-push"]
+    },
+    "document-fit": {
+      "fit": "contain",
+      "when": "the source carries text or cartography a viewer is meant to read, and fits the canvas at a legible size",
+      "backdrop": "opaque paper-stock plate with an evidence border; never a blur of the document itself",
+      "allowsMotion": ["document-push", "crop-reveal", "pan-settle", "hold", "contextual-evidence"],
+      "rule": "A blurred copy of a document behind that same document reads as an altered or duplicated record. Text-bearing sources get an opaque plate, never a blur backdrop."
+    },
+    "detail-crop": {
+      "fit": "region",
+      "when": "the source is text-bearing and at least detailCropMinLongEdgeRatio times the canvas long edge, so a whole-page contain fit renders the text illegible",
+      "backdrop": "opaque paper-stock plate with an evidence border",
+      "allowsMotion": ["document-push", "crop-reveal"],
+      "requires": ["region"],
+      "rule": "Establish the whole page briefly, then push to the declared region at or near 1:1 pixels. Shrinking a 6000px scan to 1420px of canvas and calling it evidence shows the viewer a grey smudge."
+    }
+  },
+
+  "resolutionRules": [
+    "Native pixel dimensions are measured from the real file, never inferred from the provider's metadata or the plan's intent.",
+    "An unmeasurable asset is a planning failure, not a full-bleed default: framing must fail closed rather than silently centre-crop an unknown source.",
+    "Upscaling beyond upscaleWarnRatio is recorded; beyond upscaleFailRatio the asset is rejected for full-frame use and must be reframed as an inset, a collage tile, or re-sourced."
+  ],
+
+  "globalRules": [
+    "Framing answers 'how does this source occupy the frame'; motionTreatment answers 'how does it move'. They are chosen separately and must be compatible per the framing's allowsMotion list.",
+    "Framing is resolved from the asset's measured geometry, not authored by hand -- an author cannot know a fetched scan's pixel dimensions at plan time.",
+    "A blur backdrop is a framing device for photographic sources only. Text-bearing sources use an opaque plate.",
+    "Video is framed by the same rules as stills. A portrait or 4:3 archival clip centre-cropped to 16:9 loses the same evidence a portrait scan would."
+  ]
+}

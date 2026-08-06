@@ -44,6 +44,72 @@ function youtubeCreditFor(assetPath) {
   if (!entry || entry.source !== "youtube") return null;
   return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
 }
+// DIMENSION-AWARE FRAMING (2026-08-06). Every media host in this file used to be a flat
+// `width:1920px;height:1080px;object-fit:cover`, which centre-crops any source that is not 16:9.
+// Measured across the first full episode's 163 locked assets: 19 (11.7%) were being cropped --
+// 800x800 cutouts losing 44% of their height, 4:3 archival clips losing 25%. For a food beauty
+// shot that is ordinary editorial framing; for a document, a map or a product cutout it silently
+// destroys the evidence the beat exists to show, and every gate still passes because the asset IS
+// present and IS on screen.
+//
+// build/media_geometry.json carries the real measured dimensions and the resolved framing per
+// asset (build/tools/measure_media_geometry.mjs). This file reads that decision; it never measures
+// or guesses. An asset missing from the manifest is a hard failure -- falling back to `cover`
+// would reinstate exactly the silent crop this replaces.
+const MEDIA_GEOMETRY_FILE = path.join(ROOT, "build", "media_geometry.json");
+if (!fs.existsSync(MEDIA_GEOMETRY_FILE)) {
+  console.error("gen: build/media_geometry.json is missing — run `npm run media:geometry -- <EPxxx>` before generating.\n" +
+    "  Without measured dimensions every non-16:9 source would be silently centre-cropped.");
+  process.exit(2);
+}
+const MEDIA_GEOMETRY = JSON.parse(fs.readFileSync(MEDIA_GEOMETRY_FILE, "utf8"));
+const CONTAINED_FRAMINGS = new Set(["pillarbox-blur", "letterbox-blur", "document-fit", "detail-crop"]);
+
+function framingFor(assetPath) {
+  const key = String(assetPath).replaceAll("\\", "/").replace(/^\.\//, "");
+  const entry = MEDIA_GEOMETRY.assets?.[key];
+  if (!entry || !entry.framing) {
+    console.error(`gen: ${key} has no measured framing in build/media_geometry.json` +
+      `${entry?.error ? ` (${entry.error})` : ""} — re-run the geometry stage; this asset must not render on a guess.`);
+    process.exit(2);
+  }
+  return entry;
+}
+
+/**
+ * Style for a full-frame media element, honouring the asset's measured framing. A contained
+ * source is centred at its own aspect ratio instead of being cropped to fill.
+ */
+function framedFit(assetPath) {
+  const { framing } = framingFor(assetPath);
+  return CONTAINED_FRAMINGS.has(framing)
+    ? "object-fit:contain"
+    : "object-fit:cover";
+}
+
+/**
+ * Backdrop layer for a contained source, emitted as its own sibling clip sharing the media
+ * element's timing. Photographic sources get a blurred wash of themselves (from a mid-clip poster
+ * frame for video, so there is no second decode and nothing that can drift out of sync). Text
+ * -bearing sources get an opaque plate instead: a blurred copy of a document behind that same
+ * document reads as an altered or duplicated record (media_framing_policy.json).
+ * Returns "" when the asset is full-bleed and needs no backdrop.
+ */
+function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
+  const geometry = framingFor(asset);
+  if (!CONTAINED_FRAMINGS.has(geometry.framing)) return "";
+  const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
+  const box = `position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${zIndex};`;
+
+  if (geometry.framing === "document-fit" || geometry.framing === "detail-crop") {
+    return `<div id="${id}_plate" class="clip" ${timing} style="${box}background:linear-gradient(135deg,#241610,#3a2419);">` +
+      `<div style="position:absolute;inset:0;box-shadow:inset 0 0 180px 70px rgba(16,9,6,.6);"></div></div>`;
+  }
+  const washSrc = geometry.posterFile || asset;
+  return `<div id="${id}_wash" class="clip" ${timing} style="${box}">` +
+    `<div style="position:absolute;inset:-48px;background:url('${esc(washSrc)}') center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(.8);"></div>` +
+    `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,8,.18),rgba(20,12,8,.42));"></div></div>`;
+}
 // FLAT-BEAT-PER-ALLOCATION MODEL (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S22
 // beat-consumption mismatch"). The current S12-S21 pipeline (media_census.mjs, storyboard_cycle.mjs,
 // storyboard.mjs) natively produces ONE beat per census allocation — an item's narration window is
@@ -660,7 +726,11 @@ export function buildChapter(ch){
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`hook storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
-      if(isVideo) hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+      if(isVideo) {
+        const wash = framingBackdrop({id, asset, start: hookCursor, dur: hookDur, track: 2, zIndex: 5});
+        if (wash) hosts.push(wash);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+      }
       else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
       tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${hookCursor.toFixed(4)});`);
       tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(hookCursor+hookDur-.32).toFixed(4)});`);
@@ -785,7 +855,7 @@ export function buildChapter(ch){
       const brD = Q(Math.min(clampBroll(br.stock, br.end - br.start), BROLL_HOLD_MAX, Math.max(1, dur - brE - 0.1)));
       const brId = `pbr_${Math.round(br.start)}`;
       // id uses "brvid" prefix so audit_layout.mjs broll regex (id="brvid[^"]*") picks it up
-      hosts.push(`<video id="brvid_${brId}" class="clip" src="assets/stock/${br.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="25" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:7;visibility:hidden;opacity:0;"></video>`);
+      hosts.push(`<video id="brvid_${brId}" class="clip" src="assets/stock/${br.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="25" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(`assets/stock/${br.stock}`)};z-index:7;visibility:hidden;opacity:0;"></video>`);
       let capHtml = br.caption ? `<div class="broll-caption" data-el="cap">${esc(br.caption)}</div>` : '';
       hosts.push(`<div class="card-host clip" data-card-id="${brId}" data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="26" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;visibility:hidden;opacity:0;"><div class="card" data-card-id="${brId}">${capHtml}</div></div>`);
       tlines.push(`tl.fromTo('#brvid_${brId}',{opacity:0},{opacity:1,duration:0.8,ease:'power2.out'},${brE.toFixed(4)});`);
@@ -806,7 +876,10 @@ export function buildChapter(ch){
       const n = ii + 1; // aibr ids are unique episode-wide (each plate lands in one chapter)
       const ilE = Q(rel(il.start)), ilD = Q(il.end - il.start);
       const capHtml = il.caption ? `<div class="broll-caption">${esc(il.caption)}</div>` : '';
-      hosts.push(`<div class="card-host clip" data-card-id="aibr_${n}" data-start="${ilE.toFixed(4)}" data-duration="${ilD.toFixed(4)}" data-track-index="25" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;overflow:hidden"><img src="assets/illus/${esc(il.file)}" style="width:1920px;height:1080px;object-fit:cover"><div class="broll-tint"></div>${capHtml}</div>`);
+      const ilPath = `assets/illus/${il.file}`;
+      const ilWash = CONTAINED_FRAMINGS.has(framingFor(ilPath).framing)
+        ? `<div style="position:absolute;inset:-48px;background:url('${esc(ilPath)}') center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(.8);"></div>` : "";
+      hosts.push(`<div class="card-host clip" data-card-id="aibr_${n}" data-start="${ilE.toFixed(4)}" data-duration="${ilD.toFixed(4)}" data-track-index="25" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;overflow:hidden">${ilWash}<img src="assets/illus/${esc(il.file)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(ilPath)}"><div class="broll-tint"></div>${capHtml}</div>`);
       // Ken Burns: alternate push-in (1.0→1.08) / pull-out (1.08→1.0) across successive plates
       const kb = n % 2 === 1 ? [1.0, 1.08] : [1.08, 1.0];
       tlines.push(`tl.fromTo('.card-host[data-card-id="aibr_${n}"] img',{scale:${kb[0]}},{scale:${kb[1]},ease:'none',duration:${ilD.toFixed(4)}},${ilE.toFixed(4)});`);
@@ -900,7 +973,9 @@ export function buildChapter(ch){
       const zi = 6;
       const mediaSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? seg.file.replaceAll('\\\\','/') : `assets/stock/${seg.file}`;
       if(seg.type === "video"){
-        hosts.push(`<video id="${id}" class="clip" src="${mediaSrc}" muted playsinline data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:${zi};"></video>`);
+        const segWash = framingBackdrop({id, asset: mediaSrc, start: segE, dur: segD, track, zIndex: zi - 1});
+        if (segWash) hosts.push(segWash);
+        hosts.push(`<video id="${id}" class="clip" src="${mediaSrc}" muted playsinline data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(mediaSrc)};z-index:${zi};"></video>`);
       } else {
         const imageSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? mediaSrc : `assets/illus/${seg.file}`;
         hosts.push(`<div id="${id}" class="clip" data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background-image:url('${imageSrc}');background-size:cover;background-position:center;z-index:${zi};"></div>`);
@@ -1140,7 +1215,9 @@ export function buildChapter(ch){
         const sourceDuration = mediaDur(asset);
         if (sourceDuration == null) throw new Error(`locked storyboard beat ${b.id} video cannot be probed: ${asset}`);
         if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+        const vWash = framingBackdrop({id, asset, start: cursor, dur, track: 2, zIndex: 5});
+        if (vWash) hosts.push(vWash);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
@@ -1196,7 +1273,9 @@ export function buildChapter(ch){
         const sourceDuration = mediaDur(asset);
         if (sourceDuration == null) throw new Error(`locked storyboard beat ${b.id} video cannot be probed: ${asset}`);
         if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`);
+        const vWash = framingBackdrop({id, asset, start: cursor, dur, track: 2, zIndex: 5});
+        if (vWash) hosts.push(vWash);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
@@ -1370,7 +1449,7 @@ export function buildChapter(ch){
       // B-roll video on track 20 — plays behind overlay cards (z-index 5), no card-host needed.
       // Removed card-host: empty 1920x1080 div would trip the takeover-overlap audit gate.
       const brE = Q(brRel), brD = Q(clampBroll(it.stock, brDur));
-      hosts.push(`<video id="brvid${it.n}" class="clip" src="assets/stock/${it.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="20" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:5;visibility:hidden;opacity:0;"></video>`);
+      hosts.push(`<video id="brvid${it.n}" class="clip" src="assets/stock/${it.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="20" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(`assets/stock/${it.stock}`)};z-index:5;visibility:hidden;opacity:0;"></video>`);
       tlines.push(`tl.fromTo('#brvid${it.n}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${brE.toFixed(4)});`);
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);

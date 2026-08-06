@@ -1,0 +1,4825 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP001",
+  "measuredAt": "2026-08-06T14:21:12.792Z",
+  "policyVersion": 1,
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "totals": {
+    "assets": 238,
+    "unmeasured": 0,
+    "byFraming": {
+      "full-bleed": 215,
+      "pillarbox-blur": 23
+    },
+    "upscaleFails": 21,
+    "posterFailures": 0
+  },
+  "assets": {
+    "assets/generated/images/EP001_hook_shot011_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_hook_shot014_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item04_shot001_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item04_shot005_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item05_shot013_open-media.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item06_shot006_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item06_shot010_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot001_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot003_open-media.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot004_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot005_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot007_open-media.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot008_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot009_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item07_shot011_open-media.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item08_shot006_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/generated/images/EP001_item08_shot010_stock.jpg": {
+      "width": 1920,
+      "height": 1088,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.765 matches the canvas within 8%",
+      "cropLoss": 0.0074,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_1_stock.jpg": {
+      "width": 1280,
+      "height": 837,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 14%, within the 22% editorial tolerance",
+      "cropLoss": 0.1398,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_2_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_3_stock.jpg": {
+      "width": 1280,
+      "height": 802,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 10%, within the 22% editorial tolerance",
+      "cropLoss": 0.1022,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_4_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_5_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot001_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot002_stock.mp4": {
+      "width": 1912,
+      "height": 1080,
+      "durationSec": 153.201,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.770 matches the canvas within 8%",
+      "cropLoss": 0.0042,
+      "upscaleRatio": 1.004,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot003_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot004_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 133.861,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot005_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot006_stock.mp4": {
+      "width": 1912,
+      "height": 1080,
+      "durationSec": 153.201,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.770 matches the canvas within 8%",
+      "cropLoss": 0.0042,
+      "upscaleRatio": 1.004,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot007_stock.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 47.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot009_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot010_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 47.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot011_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot012_stock.mp4": {
+      "width": 1912,
+      "height": 1080,
+      "durationSec": 153.201,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.770 matches the canvas within 8%",
+      "cropLoss": 0.0042,
+      "upscaleRatio": 1.004,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot013_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot014_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 95.361,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot015_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot016_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 95.361,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot017_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/hook_shot018_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 47.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot001_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot002_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot002_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 105.021583,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot003_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot004_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 79.781,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot005_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot006_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 30.061,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot007_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 105.021583,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot009_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot010_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 79.781,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot011_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot012_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 105.021583,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot013_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot014_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 79.781,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot015_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot016_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 30.061,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_shot017_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item01_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot001_open-media.jpg": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot002_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 63.141,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot003_stock.jpg": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot004_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 60.081,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot005_open-media.jpg": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 63.141,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot007_stock.jpg": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 60.081,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot009_open-media.jpg": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot010_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 63.141,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot011_stock.jpg": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot012_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 30.081,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot013_open-media.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot014_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 15.001,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot015_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_shot016_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 30.061,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item02_stock.png": {
+      "width": 1280,
+      "height": 720,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot001_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 19.521,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot002_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot003_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 55.240272,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot004_open-media.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot005_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 30.081,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot006_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot007_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 55.240272,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot008_open-media.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot009_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 19.521,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot010_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_shot011_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 55.240272,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item03_stock.jpg": {
+      "width": 1280,
+      "height": 848,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1509,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot001_stock.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot002_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 60.794067,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot003_open-media.jpg": {
+      "width": 1920,
+      "height": 1282,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1576,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot004_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 81.641,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 57.461,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot007_open-media.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 60.794067,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot009_stock.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot010_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 81.641,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_shot011_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item04_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot001_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot001_open-media.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot002_stock.mp4": {
+      "width": 432,
+      "height": 320,
+      "durationSec": 28.142585,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 24% of its height",
+      "cropLoss": 0.2406,
+      "upscaleRatio": 3.375,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/d149e53a9c18c2f5.jpg"
+    },
+    "assets/history/item05_shot003_stock.jpg": {
+      "width": 1880,
+      "height": 1131,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.662 matches the canvas within 8%",
+      "cropLoss": 0.065,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot004_stock.mp4": {
+      "width": 640,
+      "height": 360,
+      "durationSec": 14.419592,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 3,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot005_open-media.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot006_stock.mp4": {
+      "width": 432,
+      "height": 320,
+      "durationSec": 28.142585,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 24% of its height",
+      "cropLoss": 0.2406,
+      "upscaleRatio": 3.375,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/55efd495d813ea11.jpg"
+    },
+    "assets/history/item05_shot007_stock.jpg": {
+      "width": 1880,
+      "height": 1131,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.662 matches the canvas within 8%",
+      "cropLoss": 0.065,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot008_stock.mp4": {
+      "width": 640,
+      "height": 360,
+      "durationSec": 14.419592,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 3,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot009_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot009_open-media.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot009_stock.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot010_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 8.255,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot011_stock.jpg": {
+      "width": 1880,
+      "height": 1131,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.662 matches the canvas within 8%",
+      "cropLoss": 0.065,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot012_stock.mp4": {
+      "width": 640,
+      "height": 360,
+      "durationSec": 14.419592,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 3,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot013_open-media.jpg": {
+      "width": 1920,
+      "height": 1281,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot013_stock.jpg": {
+      "width": 1920,
+      "height": 1307,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 17%, within the 22% editorial tolerance",
+      "cropLoss": 0.1737,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_shot014_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 8.255,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item05_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot001_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 28.16,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot002_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot003_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 59.661,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot004_open-media.jpg": {
+      "width": 1653,
+      "height": 1300,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 28% of its height",
+      "cropLoss": 0.2848,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot005_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 28.16,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot006_stock.jpg": {
+      "width": 1280,
+      "height": 791,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 9%, within the 22% editorial tolerance",
+      "cropLoss": 0.0898,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot007_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 59.661,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot008_open-media.jpg": {
+      "width": 1653,
+      "height": 1300,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 28% of its height",
+      "cropLoss": 0.2848,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot009_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 28.16,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot010_stock.jpg": {
+      "width": 1653,
+      "height": 1300,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 28% of its height",
+      "cropLoss": 0.2848,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_shot011_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 28.16,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item06_stock.jpg": {
+      "width": 1880,
+      "height": 1204,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 12%, within the 22% editorial tolerance",
+      "cropLoss": 0.1217,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot002_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 72.641,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 128.221,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot007_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot008_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 5.84,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot009_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot010_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 72.641,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_shot011_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item07_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot001_stock.mp4": {
+      "width": 400,
+      "height": 300,
+      "durationSec": 32.507937,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 3.6,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/6a08e7021586cedc.jpg"
+    },
+    "assets/history/item08_shot002_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot003_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 15.081,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot004_open-media.jpg": {
+      "width": 1920,
+      "height": 1281,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot005_stock.mp4": {
+      "width": 400,
+      "height": 300,
+      "durationSec": 32.507937,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 3.6,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/d2f83f025739f229.jpg"
+    },
+    "assets/history/item08_shot006_stock.jpg": {
+      "width": 1880,
+      "height": 1245,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1506,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot007_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 118.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot008_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot009_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 118.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot010_stock.jpg": {
+      "width": 1920,
+      "height": 1281,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot011_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 118.166667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot012_open-media.jpg": {
+      "width": 1920,
+      "height": 1536,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 30% of its height",
+      "cropLoss": 0.2969,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item08_shot013_stock.mp4": {
+      "width": 400,
+      "height": 300,
+      "durationSec": 32.507937,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 3.6,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/9d0b092c09e66a61.jpg"
+    },
+    "assets/history/item08_stock.jpg": {
+      "width": 1280,
+      "height": 848,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1509,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot001_stock.jpg": {
+      "width": 1920,
+      "height": 1081,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.776 matches the canvas within 8%",
+      "cropLoss": 0.0009,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot002_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 28.2282,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot003_open-media.jpg": {
+      "width": 1280,
+      "height": 829,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 13%, within the 22% editorial tolerance",
+      "cropLoss": 0.1315,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot004_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 158.581,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot005_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 28.2282,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot007_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot008_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 158.581,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot009_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot010_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 28.2282,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot011_open-media.jpg": {
+      "width": 1880,
+      "height": 1274,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 17%, within the 22% editorial tolerance",
+      "cropLoss": 0.1699,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot011_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot012_stock.mp4": {
+      "width": 1280,
+      "height": 720,
+      "durationSec": 158.581,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot013_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot014_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 28.2282,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot015_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_shot015_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item09_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot001_stock.jpg": {
+      "width": 3264,
+      "height": 2448,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot002_stock.mp4": {
+      "width": 854,
+      "height": 474,
+      "durationSec": 59.801,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.802 matches the canvas within 8%",
+      "cropLoss": 0.0133,
+      "upscaleRatio": 2.278,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot003_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot004_stock.mp4": {
+      "width": 644,
+      "height": 480,
+      "durationSec": 8.289524,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.2453,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/f0d398a7d15418cd.jpg"
+    },
+    "assets/history/item10_shot005_stock.jpg": {
+      "width": 3264,
+      "height": 2448,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot006_stock.mp4": {
+      "width": 854,
+      "height": 474,
+      "durationSec": 59.801,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.802 matches the canvas within 8%",
+      "cropLoss": 0.0133,
+      "upscaleRatio": 2.278,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot007_open-media.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 138.530249,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot009_stock.jpg": {
+      "width": 3264,
+      "height": 2448,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot010_stock.mp4": {
+      "width": 854,
+      "height": 474,
+      "durationSec": 59.801,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.802 matches the canvas within 8%",
+      "cropLoss": 0.0133,
+      "upscaleRatio": 2.278,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot011_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot012_stock.mp4": {
+      "width": 644,
+      "height": 480,
+      "durationSec": 8.289524,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.2453,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/bb55ec3e38319adf.jpg"
+    },
+    "assets/history/item10_shot013_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot014_stock.mp4": {
+      "width": 640,
+      "height": 480,
+      "durationSec": 62.128733,
+      "mediaKind": "video",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 25% of its height",
+      "cropLoss": 0.25,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ],
+      "posterFile": "build/framing_posters/d82b0a1b05f38d7e.jpg"
+    },
+    "assets/history/item10_shot015_open-media.jpg": {
+      "width": 1920,
+      "height": 1371,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 21%, within the 22% editorial tolerance",
+      "cropLoss": 0.2123,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot015_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_shot016_stock.mp4": {
+      "width": 720,
+      "height": 480,
+      "durationSec": 31.230839,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 2.667,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item10_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item11_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item12_stock.jpg": {
+      "width": 1880,
+      "height": 1255,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1574,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/item13_stock.jpg": {
+      "width": 1880,
+      "height": 1254,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1567,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot001_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot002_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 125.241,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot003_stock.jpg": {
+      "width": 1920,
+      "height": 1283,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1582,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot004_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 21.041667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot005_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot006_stock.mp4": {
+      "width": 854,
+      "height": 480,
+      "durationSec": 125.241,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.779 matches the canvas within 8%",
+      "cropLoss": 0.0008,
+      "upscaleRatio": 2.25,
+      "upscale": "fail",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot007_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot008_historical.jpg": {
+      "width": 4959,
+      "height": 7831,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 64% of its height",
+      "cropLoss": 0.6438,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 21.041667,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/outro_shot009_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot001_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 40.721,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot002_stock.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot003_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot003_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 33.761,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot004_open-media.jpg": {
+      "width": 1920,
+      "height": 1275,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1529,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot005_stock.jpg": {
+      "width": 1280,
+      "height": 899,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 20%, within the 22% editorial tolerance",
+      "cropLoss": 0.1991,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot005_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 40.721,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot006_stock.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot007_stock.jpg": {
+      "width": 1280,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot007_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 33.761,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot008_open-media.jpg": {
+      "width": 1920,
+      "height": 1275,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1529,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot009_stock.jpg": {
+      "width": 1280,
+      "height": 853,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1559,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot009_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 40.721,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot010_stock.png": {
+      "width": 800,
+      "height": 800,
+      "mediaKind": "image",
+      "framing": "pillarbox-blur",
+      "framingReason": "source is narrower than the canvas; a centre crop would discard 44% of its height",
+      "cropLoss": 0.4375,
+      "upscaleRatio": 1.35,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot011_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe01_shot011_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 33.761,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot001_open-media.jpg": {
+      "width": 1920,
+      "height": 1278,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1549,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot002_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 32.041,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot003_stock.jpg": {
+      "width": 1280,
+      "height": 854,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1569,
+      "upscaleRatio": 1.5,
+      "upscale": "warn",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot004_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 159.821,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot005_open-media.jpg": {
+      "width": 1920,
+      "height": 1278,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1549,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot006_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 32.041,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot007_stock.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot008_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 159.821,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe02_shot009_open-media.jpg": {
+      "width": 1920,
+      "height": 1278,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1549,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot001_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 52.981,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot002_stock.jpg": {
+      "width": 1920,
+      "height": 1272,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1509,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot003_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 94.401,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot004_open-media.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot005_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 52.981,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot006_stock.jpg": {
+      "width": 1920,
+      "height": 1272,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 15%, within the 22% editorial tolerance",
+      "cropLoss": 0.1509,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot007_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 10.541,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot008_open-media.jpg": {
+      "width": 1920,
+      "height": 1280,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.1563,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot009_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 52.981,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot010_stock.jpg": {
+      "width": 1880,
+      "height": 1253,
+      "durationSec": 0.04,
+      "mediaKind": "image",
+      "framing": "full-bleed",
+      "framingReason": "centre crop loses 16%, within the 22% editorial tolerance",
+      "cropLoss": 0.156,
+      "upscaleRatio": 1.021,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    },
+    "assets/history/safe03_shot011_stock.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 10.541,
+      "mediaKind": "video",
+      "framing": "full-bleed",
+      "framingReason": "aspect 1.778 matches the canvas within 8%",
+      "cropLoss": 0,
+      "upscaleRatio": 1,
+      "upscale": "ok",
+      "allowsMotion": [
+        "slow-push",
+        "lateral-drift",
+        "detail-push",
+        "pan-settle",
+        "hold",
+        "parallax-2.5d",
+        "layered-blur"
+      ]
+    }
+  },
+  "unmeasured": [],
+  "upscaleFails": [
+    {
+      "file": "assets/history/item05_shot002_stock.mp4",
+      "ratio": 3.38
+    },
+    {
+      "file": "assets/history/item05_shot004_stock.mp4",
+      "ratio": 3
+    },
+    {
+      "file": "assets/history/item05_shot006_stock.mp4",
+      "ratio": 3.38
+    },
+    {
+      "file": "assets/history/item05_shot008_stock.mp4",
+      "ratio": 3
+    },
+    {
+      "file": "assets/history/item05_shot012_stock.mp4",
+      "ratio": 3
+    },
+    {
+      "file": "assets/history/item06_shot001_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item06_shot005_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item06_shot009_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item06_shot011_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item08_shot001_stock.mp4",
+      "ratio": 3.6
+    },
+    {
+      "file": "assets/history/item08_shot005_stock.mp4",
+      "ratio": 3.6
+    },
+    {
+      "file": "assets/history/item08_shot013_stock.mp4",
+      "ratio": 3.6
+    },
+    {
+      "file": "assets/history/item10_shot002_stock.mp4",
+      "ratio": 2.28
+    },
+    {
+      "file": "assets/history/item10_shot004_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item10_shot006_stock.mp4",
+      "ratio": 2.28
+    },
+    {
+      "file": "assets/history/item10_shot010_stock.mp4",
+      "ratio": 2.28
+    },
+    {
+      "file": "assets/history/item10_shot012_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item10_shot014_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/item10_shot016_stock.mp4",
+      "ratio": 2.67
+    },
+    {
+      "file": "assets/history/outro_shot002_stock.mp4",
+      "ratio": 2.25
+    },
+    {
+      "file": "assets/history/outro_shot006_stock.mp4",
+      "ratio": 2.25
+    }
+  ],
+  "posterFailures": []
+}
