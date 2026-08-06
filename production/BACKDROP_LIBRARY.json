@@ -83,8 +83,8 @@
       "luminance": 0.11,
       "energy": "high",
       "vignette": true,
-      "sha256": "74253ab3d21c4f83e371b81512973664",
-      "bytes": 2376748
+      "sha256": "bc630d53f88056303c0e3e97b28c360a",
+      "bytes": 2470538
     },
     "digital-grid-black": {
       "kind": "asset-video",
@@ -105,41 +105,41 @@
       "luminance": 0.14,
       "energy": "medium",
       "vignette": true,
-      "sha256": "905eee55a6f848e4e3bd5449d63e94ef",
-      "bytes": 13333868
+      "sha256": "6505d9fe6d77b6a0b306f45705dfc782",
+      "bytes": 667287
     },
     "grayscale-grid-dots": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/grayscale-grid-dots.mov",
+      "file": "assets/vendor/backdrops/grayscale-grid-dots.mp4",
       "loopSec": 20,
       "palette": "neutral",
       "luminance": 0.22,
       "energy": "low",
       "vignette": true,
-      "sha256": "c72b60a28a014b0a0fdab42fb6009dfb",
-      "bytes": 160719284
+      "sha256": "04179d400ff60f91cda5e630e6547092",
+      "bytes": 486519
     },
     "scifi-net-dynamic": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/scifi-net-dynamic.mov",
+      "file": "assets/vendor/backdrops/scifi-net-dynamic.mp4",
       "loopSec": 11.7,
       "palette": "mono",
       "luminance": 0.13,
       "energy": "high",
       "vignette": true,
-      "sha256": "b9802fda06b90ac21edf6a223649a0ec",
-      "bytes": 459298148
+      "sha256": "00216827e85f64bedcad998382a3121a",
+      "bytes": 4042058
     },
     "grid-motion-generic": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/grid-motion-generic.mov",
+      "file": "assets/vendor/backdrops/grid-motion-generic.mp4",
       "loopSec": 20,
       "palette": "neutral",
       "luminance": 0.2,
       "energy": "medium",
       "vignette": true,
-      "sha256": "9f359ec87e85e7719d34dad47d987575",
-      "bytes": 132002212
+      "sha256": "fddb824db8367c09c30ff5161d598525",
+      "bytes": 619837
     },
     "network-nodes-hud": {
       "kind": "asset-video",
@@ -149,8 +149,8 @@
       "luminance": 0.16,
       "energy": "medium",
       "vignette": true,
-      "sha256": "b7f87ffdf51ad39190847e82831195f8",
-      "bytes": 3787784
+      "sha256": "be28039bd2fa96ab5fc916378bb35aca",
+      "bytes": 541571
     },
     "network-lines": {
       "kind": "asset-video",
@@ -171,52 +171,52 @@
       "luminance": 0.86,
       "energy": "medium",
       "vignette": false,
-      "sha256": "26720893ad9c516ace516744fad6a2bc",
-      "bytes": 7801809
+      "sha256": "34a3dc569786360c9bbe2a3f7d25c484",
+      "bytes": 8509914
     },
     "wireframe-white-minimal": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/wireframe-white-minimal.mov",
+      "file": "assets/vendor/backdrops/wireframe-white-minimal.mp4",
       "loopSec": 12,
       "palette": "light",
       "luminance": 0.88,
       "energy": "low",
       "vignette": false,
-      "sha256": "39ef961d633c420508368b35b63ed1a1",
-      "bytes": 787832820
+      "sha256": "41330d56ed15d2a28bd24b1c72c34e6f",
+      "bytes": 5963769
     },
     "tile-blue": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/tile-blue.mov",
+      "file": "assets/vendor/backdrops/tile-blue.mp4",
       "loopSec": 10,
       "palette": "cool",
       "luminance": 0.17,
       "energy": "low",
       "vignette": true,
-      "sha256": "e602bd0c1a5c540e9ed28b68bbaa0efb",
-      "bytes": 81232212
+      "sha256": "dc638e5b700899c5be7fd26773b610ce",
+      "bytes": 438084
     },
     "tile-green": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/tile-green.mov",
+      "file": "assets/vendor/backdrops/tile-green.mp4",
       "loopSec": 10,
       "palette": "warm-safe",
       "luminance": 0.17,
       "energy": "low",
       "vignette": true,
-      "sha256": "bbcbc78c88e01bbf68873889b8f99993",
-      "bytes": 86454596
+      "sha256": "8537aa42da2b744e077ae05b7586703d",
+      "bytes": 380870
     },
     "virtual-space-violet": {
       "kind": "asset-video",
-      "file": "assets/vendor/backdrops/virtual-space-violet.mov",
+      "file": "assets/vendor/backdrops/virtual-space-violet.mp4",
       "loopSec": 30,
       "palette": "cool",
       "luminance": 0.15,
       "energy": "high",
       "vignette": true,
-      "sha256": "6bb750882af7e34114208ab6e87d139e",
-      "bytes": 537039019
+      "sha256": "0101322999a0635141f932f057e2aba9",
+      "bytes": 17316720
     }
   },
   "rights": {
