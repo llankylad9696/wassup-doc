@@ -106,6 +106,8 @@ const isOwnedSfx=(target)=>ownedSfxFiles.has(path.resolve(target));
 const permanentRelatives=[
   ...[...ownedSfxFiles].map(abs=>path.relative(ROOT,abs).replaceAll("\\","/")),
   "build/intelligence/channel_profile.json",
+  // A gate-manifest target: deleting it makes test_architecture_regressions.mjs fail outright.
+  "build/approved_designed_assets.json",
 ].filter(relative=>fs.existsSync(path.join(ROOT,relative)));
 const deletedMediaNames=new Set();
 // FAIL-CLOSED: with no plan on disk the sweep below can only match the epKey prefix, which misses the
@@ -147,7 +149,17 @@ if(!DRY){
 // contrast) silently skip every card and report PASS. They change only when gen.mjs's card set changes.
   const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe",
   // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
-  "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","approved_designed_assets.json","analytics/episode_metrics.json",
+  "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","analytics/episode_metrics.json",
+  // REMOVED 2026-08-06: "approved_designed_assets.json". It is a USER-ONLY allowlist, HARDCODED in
+  // gate_integrity.mjs and asserted as HARDCODED by audit_gate_security.mjs, precisely so an agent
+  // cannot self-approve a designed asset (storyboard.mjs: "agents cannot self-approve (that file is
+  // integrity-pinned)"). Deleting it on reset removed a gate-manifest target, so test_architecture_
+  // regressions.mjs hard-failed on "gate manifest target missing" after every reset. It is also not
+  // reset's file to rewrite: clearing it automatically would be the pipeline mutating a user approval
+  // record, which is the exact thing the pinning forbids. If approvals should be cleared between
+  // episodes, the USER edits it and reapproves -- the same two-key discipline used everywhere else.
+  // Stale entries are harmless in the meantime: they name specific files, and the media they point at
+  // is deleted by this very reset, so media_census/storyboard reject them on provenance anyway.
   // Added 2026-07-27 (P2f) — new S02/S07 real evidence stamps; must not survive into the next episode's run either.
   "preflight_pass.json","briefing_ack.json",
   // Added 2026-08-06 — measured per-asset framing and the poster stills cut for contained clips.
@@ -179,8 +191,22 @@ if(fs.existsSync(intelligenceDir))for(const entry of fs.readdirSync(intelligence
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
   if(!entry.isFile())continue;const lower=entry.name.toLowerCase();
-  if(lower.includes(epKey)||/\.log$/i.test(entry.name)||/\.pid$/i.test(entry.name)||/^RUN_LOG_/i.test(entry.name)||/^_gen_/i.test(entry.name)||/^(?:stock|archive|openmedia|nasa|sfx)_plan.*\.json$/i.test(entry.name)||/^stock-(?:apply|candidates|strips)/i.test(entry.name))rm(path.join(ROOT,"build",entry.name),"episode log/generated helper");
+  // image_brief_*.json added 2026-08-06: these are per-shot generated-image briefs, episode-scoped by
+  // construction (each carries an "episode" field), but named for the BEAT -- image_brief_hook_shot011_stock.json
+  // -- so the epKey test above never matched them and 17 survived a full clear, ready to be picked up
+  // as this episode's briefs by the next run.
+  if(lower.includes(epKey)||/\.log$/i.test(entry.name)||/\.pid$/i.test(entry.name)||/^RUN_LOG_/i.test(entry.name)||/^_gen_/i.test(entry.name)||/^(?:stock|archive|openmedia|nasa|sfx)_plan.*\.json$/i.test(entry.name)||/^stock-(?:apply|candidates|strips)/i.test(entry.name)||/^image_brief_.*\.json$/i.test(entry.name))rm(path.join(ROOT,"build",entry.name),"episode log/generated helper");
 }
+// build/task_cache/ (added 2026-08-06) is a DURABLE provider-response cache, deliberately kept across
+// episodes so an identical request is not paid for twice -- but its per-episode entries are named
+// EP001_hook_shot011_stock.jpg.task.json, and the loop above only reads build/'s TOP LEVEL, so nothing
+// ever swept them. They can never be cache-hit again (the episode id is in the key), so they are pure
+// stale state carrying old prompts and provider payloads forward. Cross-episode entries (llm/ digests
+// keyed by content hash) are genuinely reusable and are left alone -- only names bearing THIS episode's
+// id are removed, which is the same rule the top-level loop applies.
+walkFiles(path.join(ROOT,"build","task_cache"),target=>{
+  if(path.basename(target).toLowerCase().includes(epKey))rm(target,"episode-scoped provider task cache");
+});
 const archiveDir=path.join(ROOT,"build","_archive");
 if(fs.existsSync(archiveDir))rm(archiveDir,"old local episode archive (archives forbidden)");
 
