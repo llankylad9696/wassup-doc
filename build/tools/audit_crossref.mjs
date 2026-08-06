@@ -59,6 +59,12 @@ const transcript = JSON.parse(fs.readFileSync(transcriptPath, "utf8"));
 const transcriptText = (transcript.segments || []).map(s => s.text).join(" ");
 
 const sourceNumbers = new Set([...extractNumbers(scriptText), ...extractNumbers(transcriptText)]);
+// Also index the sources NUMERICALLY. String equality alone treats "1.5" and "1.50" (or "0.5"
+// and ".5" once normalized) as different numbers, so a stat that genuinely IS spoken in the
+// script fails this gate purely on decimal formatting. Numeric equality is the semantics this
+// check actually wants; it can only ever match a value that really occurs in a source.
+const sourceNumeric = new Set();
+for (const n of sourceNumbers) { const v = Number(n); if (Number.isFinite(v)) sourceNumeric.add(v); }
 
 const dataPath = path.join(ROOT, "build", "data.mjs");
 if (!fs.existsSync(dataPath)) { console.error("FAIL: no build/data.mjs"); process.exit(2); }
@@ -74,7 +80,9 @@ for (const it of ITEMS) {
   if (!it.stat || it.stat.value == null) continue;
   const val = String(it.stat.value);
   const valNormalized = val.replace(/,/g, "");
-  if (!sourceNumbers.has(val) && !sourceNumbers.has(valNormalized)) {
+  const valNumeric = Number(valNormalized);
+  const numericHit = Number.isFinite(valNumeric) && sourceNumeric.has(valNumeric);
+  if (!sourceNumbers.has(val) && !sourceNumbers.has(valNormalized) && !numericHit) {
     fails++;
     console.error(`✘ UNVERIFIED STAT: ITEMS[${it.n}].stat.value = ${val}${it.stat.suffix || ""} ("${it.stat.label || ""}") — this number does not appear anywhere in the script or the transcript. Either it's a typo, a fabricated/misremembered figure, or genuinely research-only (not spoken) — verify against the source before shipping.`);
   }

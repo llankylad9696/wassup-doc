@@ -77,7 +77,12 @@ const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
 // Strip only "//" that is preceded by start-of-line or whitespace, so a real code line
 // (e.g. a "https://" or "file://" literal earlier on the same line) can't hide a genuine
 // shell:true from the scan by having its trailing text mistaken for a line comment.
-const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/(^|\s)\/\/[^\n]*/gm,"$1");if(/shell\s*:\s*true|shell\s*:\s*process\.platform/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);
+// The match additionally REQUIRES object-literal position ("{" or "," before the key): the only
+// way this flag reaches spawn/execFile is as a property of the options object, and a bare
+// substring scan also matched shell:true inside prose -- e.g. run_episode.mjs's own error string
+// "cannot run npm without shell:true" -- which failed this test for quoting the rule it obeys.
+// Anything that genuinely sets the option still matches; `//`-stripping above is unchanged.
+const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/(^|\s)\/\/[^\n]*/gm,"$1");if(/[{,]\s*shell\s*:\s*(?:true|process\.platform)/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);
 assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
 
 const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});

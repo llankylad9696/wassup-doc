@@ -83,14 +83,25 @@ for (const rp of [path.join(ROOT, "build", "audit_rules.json"),
     console.log(`audit rules override: ${path.relative(ROOT, rp)} → ${JSON.stringify(o)}`);
   }
 }
-const FACE = { x1: 580, x2: 1340, topHalf: 540, maxW: 540 };
+// Defaults describe THIS channel's talking-head framing. A channel whose host sits elsewhere in
+// frame (or which uses a different caption size) overrides `faceRect` / `captionQuietZoneY` in
+// the same audit_rules.json already merged into FLOOR above — hardcoding them meant every other
+// channel would false-FAIL (or false-PASS) both gates with no way to correct it but editing this
+// shared tool. A present-but-unusable override FAILS rather than silently reverting to default.
+if (FLOOR.faceRect !== undefined && (typeof FLOOR.faceRect !== "object" || FLOOR.faceRect === null || !["x1", "x2", "topHalf", "maxW"].every(k => Number.isFinite(FLOOR.faceRect[k])))) {
+  console.error(`audit_rules.json faceRect must supply finite x1/x2/topHalf/maxW; got ${JSON.stringify(FLOOR.faceRect)}`); process.exit(2);
+}
+if (FLOOR.captionQuietZoneY !== undefined && !Number.isFinite(FLOOR.captionQuietZoneY)) {
+  console.error(`audit_rules.json captionQuietZoneY must be a number; got ${JSON.stringify(FLOOR.captionQuietZoneY)}`); process.exit(2);
+}
+const FACE = FLOOR.faceRect ?? { x1: 580, x2: 1340, topHalf: 540, maxW: 540 };
 // CAPTION QUIET ZONE (production overhaul 2026-07-10, user directive): burned-in captions
 // (.cc-bar, y:1016-1080, 64px) are near-continuously active through any item chapter (VO is
 // essentially always talking) — a card technically clear of the 64px strip but sitting right
 // above it still reads as visually crowded/competing with the caption. Floor is 150px from the
 // bottom (matches Webber hyper's already-adjusted .hookstat precedent, kept uniform across the
 // suite) — no card content (other than the caption itself) may render below y:930.
-const CAPTION_QUIET_ZONE_Y = 1080 - 150; // = 930
+const CAPTION_QUIET_ZONE_Y = FLOOR.captionQuietZoneY ?? (1080 - 150); // = 930
 
 // Optional per-project true-geometry map: build/audit_geometry.json
 //   { "types":      { "numc": {"l":60,"t":80,"w":500,"h":330}, ... },
@@ -515,8 +526,15 @@ for (const ch of chapters) {
     } catch { warns.push(`CUTOUT UNPROBEABLE: ${fname}`); }
   }
 
-  // GATE 2M: stale prior-episode narrative strings in rendered HTML
-  const FORBIDDEN_STRINGS = ["3,000 year-old honey","30 year storage","honey egypt","year-old honey found","honey found still edible","beans can"];
+  // GATE 2M: stale prior-episode narrative strings in rendered HTML. The default list is this
+  // channel's own known-stale phrases; another channel/niche supplies its own via
+  // `staleStrings` in audit_rules.json (same override path as FLOOR above). Baking one
+  // episode's topic words into shared tool code both false-FAILs unrelated episodes that
+  // legitimately use those words and catches nothing at all for every other topic.
+  const FORBIDDEN_STRINGS = FLOOR.staleStrings ?? ["3,000 year-old honey","30 year storage","honey egypt","year-old honey found","honey found still edible","beans can"];
+  if (!Array.isArray(FORBIDDEN_STRINGS) || FORBIDDEN_STRINGS.some(s => typeof s !== "string")) {
+    console.error(`audit_rules.json staleStrings must be an array of strings; got ${JSON.stringify(FLOOR.staleStrings)}`); process.exit(2);
+  }
   const htmlLow = html.toLowerCase();
   for (const s of FORBIDDEN_STRINGS)
     if (htmlLow.includes(s.toLowerCase()))

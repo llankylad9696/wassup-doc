@@ -36,6 +36,15 @@ function parseStyle(styleAttr) {
 function checkChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const issues = [];
+  // FAIL CLOSED on input this analyzer cannot read: the element scan below only understands
+  // style="..." (double-quoted). A single-quoted style='...' attribute is equally valid HTML but
+  // would be skipped in silence, so the chapter would report PASS on styles that were never
+  // examined. Flag it as unanalyzable instead. Script bodies are excluded — GSAP setup code can
+  // legitimately contain quoted markup fragments and is not rendered CSS.
+  const markupOnly = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+  for (const m of markupOnly.matchAll(/<(\w+)[^>]*\bstyle='([^']*)'/g)) {
+    issues.push(`<${m[1]}>: single-quoted inline style (style='${m[2].slice(0, 60)}') — this gate only parses double-quoted style attributes, so these declarations cannot be analyzed. Emit style="..." so the anti-pattern scan can actually read them.`);
+  }
   // Every element with an inline style + an id or data-el, so findings are locatable.
   for (const m of html.matchAll(/<(\w+)([^>]*\bstyle="([^"]*)"[^>]*)>/g)) {
     const [, tag, attrs, styleAttr] = m;
@@ -60,11 +69,14 @@ function checkChapter(file) {
     // (e.g. "0 0 auto"), missing the equally-valid two-value shorthand "0 0" (meaning grow:0
     // shrink:0, basis defaults to auto) with no trailing content -- the same real overflow risk,
     // just a shorter shorthand. \b0\b anchors on the second "0" without requiring anything after it.
-    if (s.flex && /^0\s+0\b/.test(s.flex) && s.width && !s["min-width"]) {
+    // `width:auto` is the CSS no-op, not a fixed width — same "auto is not a value" fix class as
+    // bottom:auto / height:auto above; without this both checks below false-FAIL a safe element.
+    const hasFixedWidth = s.width && s.width !== "auto";
+    if (s.flex && /^0\s+0\b/.test(s.flex) && hasFixedWidth && !s["min-width"]) {
       issues.push(`${label}: flex:${s.flex} with a fixed width but no min-width:0 — flex items default to min-width:auto, so long text WILL overflow the declared width regardless (Webber Ep007 post-mortem round 2)`);
     }
     // 3. fixed-width nowrap text box.
-    if (s["white-space"] === "nowrap" && s.width && !s["overflow-wrap"] && !s["text-overflow"]) {
+    if (s["white-space"] === "nowrap" && hasFixedWidth && !s["overflow-wrap"] && !s["text-overflow"]) {
       issues.push(`${label}: white-space:nowrap on a fixed-width box (width:${s.width}) with no overflow-wrap/text-overflow — a long unbreakable word/phrase runs straight past the box`);
     }
   }

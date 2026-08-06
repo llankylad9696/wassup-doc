@@ -120,7 +120,7 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     else weighted += value * WEIGHTS[dimension] * 10;
   }
   weighted = activeWeight ? weighted / activeWeight : 0;
-  // TOLERANT TIER (2026-07-30, user-directed): a real EP001 run failed 186/193 items against the
+  // TOLERANT TIER (2026-07-30, user-directed): a real episode run failed 186/193 items against the
   // strict floor even where the beat's OWN mustShow text explicitly allowed generic/adjacent footage
   // ("generic food-industry b-roll... ALL acceptable") -- the reviewer was scoring stricter than the
   // criteria it was given. reviewTier:"tolerant" (set by the producer, llm_review_media.mjs, ONLY when

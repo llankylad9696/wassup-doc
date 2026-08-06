@@ -83,16 +83,11 @@ const run = (label, cmd, cmdArgs, opts = {}) => {
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   timings.push(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  let ok = r.status === 0;
-  if (/hyperframes check/.test(label)) {
-    const contrastHits = [...(r.stdout || "").matchAll(CONTRAST_RE)];
-    if (contrastHits.length) {
-      ok = false;
-      for (const [, text, got, need, t] of contrastHits)
-        console.error(`✘ CONTRAST FAIL [${label} t=${t}s]: "${text}" ${got}:1 (need ${need}:1) — strengthen the card wash/scrim and re-run. No waiver (2026-07-12 hard rule, all projects).`);
-    }
-  }
-  return ok;
+  // NOTE: the contrast scan lives in runHyperframesCheckAsync() below, not here — every run()
+  // call site in this file uses a literal label (LAYOUT/SPELLCHECK/...), so the old
+  // `if (/hyperframes check/.test(label))` branch here was unreachable since the check stage was
+  // parallelized onto async spawn(). Keep the scan in exactly one place so it cannot rot.
+  return r.status === 0;
 };
 
 // PIPELINE PROVENANCE GATE (PRODUCTION_MASTER §2, §3, §14)
@@ -107,6 +102,13 @@ let provenanceOk = true;
 if(!fs.existsSync(chaptersDir)||!epMatch||!/^EP\d{3}$/i.test(epMatch[1])){console.error(`✘ PROVENANCE FAIL: chaptersDir must exist under videos/EPxxx/chapters; got ${chaptersDir}`);process.exit(2);}
 if (epMatch) {
   const ep = epMatch[1];
+  // `ep` keeps the on-disk casing (used for paths: TQP writes "EP021", Herzchild "Ep008"), but
+  // every episode-identity ATTESTATION below must compare case-insensitively — the epMatch regex
+  // is /i on purpose, so a snap_report/render_plan/slice-manifest that recorded "EP008" while the
+  // directory is "Ep008" would otherwise raise a false PROVENANCE FAIL on an entirely valid run.
+  // The STORYBOARD lock check further down already normalized; these did not.
+  const epKey = ep.toUpperCase();
+  const sameEpisode = (value) => String(value ?? "").toUpperCase() === epKey;
   // STORYBOARD DELIVERY GATE — STRUCTURAL (2026-07-14 Codex-incident remediation). The prior
   // version of this gate was a class-name blocklist (sbseg_/introseg_): a signature check that
   // an agent trivially defeated by renaming its output class and pointing it at freshly
@@ -208,7 +210,7 @@ if (epMatch) {
       try {
         const rep = JSON.parse(fs.readFileSync(snapPath, "utf8"));
         const hash = crypto.createHash("sha256").update(fs.readFileSync(cueTranscript)).digest("hex").slice(0, 16);
-        if (rep.episode !== ep) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: snap_report is for ${rep.episode}, auditing ${ep}`); }
+        if (!sameEpisode(rep.episode)) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: snap_report is for ${rep.episode}, auditing ${ep}`); }
         else if (rep.transcriptHash !== hash) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: transcript changed since snap (hash ${rep.transcriptHash} vs ${hash}) — re-run snap_timestamps.mjs ${ep}`); }
         else {
           const tr = JSON.parse(fs.readFileSync(cueTranscript, "utf8"));
@@ -389,7 +391,7 @@ if (epMatch) {
     const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),manifestPath=path.join(ROOT_DIR,"build",`chapter_slice_manifest_${ep}.json`);
     let manifest=null;try{manifest=JSON.parse(fs.readFileSync(manifestPath,"utf8"));}catch{}
     const chapterIds=fs.existsSync(chaptersRoot)?fs.readdirSync(chaptersRoot).filter(id=>fs.existsSync(path.join(chaptersRoot,id,"index.html"))).sort():[];
-    if(!manifest||manifest.episode!==ep||!thPath||!fs.existsSync(thPath)||manifest.sourceSha256!==sha(thPath)||!Array.isArray(manifest.entries)||manifest.entries.length!==chapterIds.length){provenanceOk=false;console.error(`\nPROVENANCE FAIL [SLICE HASH]: current source and every chapter slice must be bound by ${path.basename(manifestPath)}`);}
+    if(!manifest||!sameEpisode(manifest.episode)||!thPath||!fs.existsSync(thPath)||manifest.sourceSha256!==sha(thPath)||!Array.isArray(manifest.entries)||manifest.entries.length!==chapterIds.length){provenanceOk=false;console.error(`\nPROVENANCE FAIL [SLICE HASH]: current source and every chapter slice must be bound by ${path.basename(manifestPath)}`);}
     else for(const id of chapterIds){const file=path.join(chaptersRoot,id,sliceFile),entry=manifest.entries.find(item=>item.id===id);if(!entry||!fs.existsSync(file)||entry.outputSha256!==sha(file)){provenanceOk=false;console.error(`PROVENANCE FAIL [SLICE HASH]: ${id} is missing or differs from the exact slice manifest`);}}
   }
   // Unified media evidence replaces the former stock-directory presence check. A folder can
@@ -470,7 +472,7 @@ if (epMatch) {
     } else {
       try {
         const rp = JSON.parse(fs.readFileSync(rpPath, "utf8"));
-        if (rp.episode !== ep) {
+        if (!sameEpisode(rp.episode)) {
           provenanceOk = false;
           console.error(`✘ RENDER-PLAN FAIL: render_plan episode "${rp.episode ?? "(missing)"}" does not match audited episode "${ep}" — regenerate chapters and render_plan together.`);
         }

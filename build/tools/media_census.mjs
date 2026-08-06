@@ -20,7 +20,16 @@ if(!fs.existsSync(PLAN))throw new Error("MEDIA CENSUS BLOCKED: schema-v3 build/m
 for(const file of [PREFLIGHT,REGISTRY,CONTRACTS,DOCS_AUDIT,GENERATED_POLICY])if(!fs.existsSync(file))throw new Error(`MEDIA CENSUS BLOCKED: ${path.relative(ROOT,file)} missing`);
 const plan=read(PLAN),registry=read(REGISTRY),generatedPolicy=read(GENERATED_POLICY),preflight=read(PREFLIGHT);
 if(plan.schemaVersion!==3||!/^EP\d{3}$/i.test(plan.episode||"")||!Array.isArray(plan.items)||!plan.items.length||!(Number(plan.durationSec)>0))throw new Error("media plan must be schemaVersion 3 with EP### episode, positive durationSec, and items[]");
-if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha(REGISTRY)||preflight.contractsSha256!==sha(CONTRACTS)||preflight.providerDocsAuditSha256!==sha(DOCS_AUDIT)||Date.now()>=Date.parse(preflight.expiresAt)||preflight.providers?.some(p=>p.status!=="pass"||p.liveProbe!==true))throw new Error("media provider preflight is expired, incomplete, or stale for current registry/contracts/docs audit");
+// FAIL CLOSED on a preflight this check cannot evaluate. Two of the tests below used to pass on
+// unreadable input rather than fail: an absent/garbled `expiresAt` made Date.parse() return NaN,
+// and `Date.now() >= NaN` is false, so a preflight with NO expiry at all was treated as unexpired
+// forever; and `preflight.providers?.some(...)` short-circuits to undefined (falsy) when
+// `providers` is missing, so a preflight that probed no providers read as "every provider passed".
+// Both are now required to be present and well-formed before they are compared.
+const preflightExpiry=Date.parse(preflight.expiresAt);
+if(!Number.isFinite(preflightExpiry))throw new Error(`media provider preflight has a missing/unparseable expiresAt (${JSON.stringify(preflight.expiresAt)}) -- re-run the provider preflight; an unreadable expiry is never treated as valid`);
+if(!Array.isArray(preflight.providers)||!preflight.providers.length)throw new Error("media provider preflight recorded no providers[] -- there is nothing to attest, so the preflight cannot pass");
+if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha(REGISTRY)||preflight.contractsSha256!==sha(CONTRACTS)||preflight.providerDocsAuditSha256!==sha(DOCS_AUDIT)||Date.now()>=preflightExpiry||preflight.providers.some(p=>p.status!=="pass"||p.liveProbe!==true))throw new Error("media provider preflight is expired, incomplete, or stale for current registry/contracts/docs audit");
 const API_TIERS=apiTiers(ROOT),apiItems=plan.items.filter(item=>API_TIERS.has(item.tier)),hasMisses=apiItems.some(item=>item.outcome==="documented-miss"),hasApiSelected=apiItems.some(item=>item.outcome==="selected"),generatedItems=plan.items.filter(item=>item.outcome==="generated-selected");
 for(const file of apiItems.length?[CANDIDATES,ATTESTATION,...(hasApiSelected?[HISTORY]:[])]:[])if(!fs.existsSync(file))throw new Error(`API media evidence missing: ${path.relative(ROOT,file)}`);
 if(hasMisses)for(const file of [MISSES,SHORTLIST])if(!fs.existsSync(file))throw new Error(`documented miss evidence missing: ${path.relative(ROOT,file)}`);

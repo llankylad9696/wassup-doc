@@ -51,10 +51,14 @@ function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
   const cards = [];
   // BUG FIX (2026-07-20): same defect as audit_layout.mjs -- see its identical fix comment.
-  const hostRe = /<div(?=[^>]*\bclass="card-host\b)(?=[^>]*\bdata-card-id="([^"]*)")(?=[^>]*\bdata-start="([\d.]+)")(?=[^>]*\bdata-duration="([\d.]+)")(?=[^>]*\bstyle="([^"]*)")[^>]*>([\s\S]*?)(?=<div(?=[^>]*\bclass="(?:card-host|cc-bar)\b)|<audio|<\/div>\s*<script|$)/g;
+  // The style attribute used to be required by this pattern but its capture was never read --
+  // so any card-host positioned by class instead of an inline style silently vanished from the
+  // audit and had neither its dwell time nor its overlaps checked. Timing/id attributes are the
+  // only ones this gate actually needs.
+  const hostRe = /<div(?=[^>]*\bclass="card-host\b)(?=[^>]*\bdata-card-id="([^"]*)")(?=[^>]*\bdata-start="([\d.]+)")(?=[^>]*\bdata-duration="([\d.]+)")[^>]*>([\s\S]*?)(?=<div(?=[^>]*\bclass="(?:card-host|cc-bar)\b)|<audio|<\/div>\s*<script|$)/g;
   let m;
   while ((m = hostRe.exec(html))) {
-    const inner = m[5];
+    const inner = m[4];
     const typeM = inner.match(/<div class="card(?: [\w-]+)?"[^>]*>\s*<div class="([a-z][\w-]*)/) ||
                   inner.match(/<div class="(?!card")([a-z][\w-]*)/);
     const type = typeM ? typeM[1] : m[1].replace(/[\d_]+$/, "");
@@ -80,7 +84,14 @@ for (const ch of chapters) {
 
   // Gate 1: dwell time
   for (const c of readable) {
-    if (!c.text) continue;
+    if (!c.text) {
+      // FAIL CLOSED: parseChapter strips <svg> before extracting text, so a readable card whose
+      // copy is drawn entirely as SVG yields "" here. Skipping it silently gave that card zero
+      // dwell scrutiny — a 0.5s statc would have passed the 3.5s floor with no indication it was
+      // never evaluated. A card this gate cannot measure is a failure, not a pass.
+      fails.push(`DWELL UNEVALUATABLE ${c.id}(${c.type}) @${c.start.toFixed(1)}s — readable card exposes no HTML text (copy is inside <svg>?), so its dwell time cannot be checked; render its copy as text nodes or mark the type non-readable in build/audit_geometry.json`);
+      continue;
+    }
     const need = readHold(c.text);
     if (c.dur < need - 0.5) { // 0.5s tolerance absorbs Q()/readRoom() clamp rounding noise
       fails.push(`DWELL ${c.id}(${c.type}) ${c.dur.toFixed(1)}s < ${need.toFixed(1)}s needed for ${c.text.length} chars @${c.start.toFixed(1)}s`);

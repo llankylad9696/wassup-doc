@@ -17,15 +17,31 @@ function fail(id,message,evidence){
   findings.push({severity:"FAIL",id,message,evidence});
 }
 
-const gate=read("build/tools/lib/gate_integrity.mjs");
-const runner=read("build/tools/stage_runner.mjs");
-const context=read("build/tools/lib/stage_context.mjs");
-const handoff=read("build/tools/lib/handoff_guard.mjs");
-const acceptance=read("build/tools/final_acceptance.mjs");
-const reset=read("build/tools/reset_episode.mjs");
-const productionMode=read("build/tools/production_mode.mjs");
-const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
-const youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
+// Every source below is load-bearing for a specific check. A missing/corrupt one must be
+// reported AS a finding in the normal JSON report -- the previous bare reads threw a raw stack
+// trace, so a deleted or renamed gate file looked like a crashed audit in CI rather than the
+// FAIL it actually is.
+let gate,runner,context,handoff,acceptance,reset,productionMode,excerptPolicy,youtubePolicy;
+try{
+  gate=read("build/tools/lib/gate_integrity.mjs");
+  runner=read("build/tools/stage_runner.mjs");
+  context=read("build/tools/lib/stage_context.mjs");
+  handoff=read("build/tools/lib/handoff_guard.mjs");
+  acceptance=read("build/tools/final_acceptance.mjs");
+  reset=read("build/tools/reset_episode.mjs");
+  productionMode=read("build/tools/production_mode.mjs");
+  excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json"));
+  youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
+}catch(error){
+  console.log(JSON.stringify({
+    schemaVersion:1,
+    status:"FAIL",
+    checkedAt:new Date().toISOString(),
+    findingCount:1,
+    findings:[{severity:"FAIL",id:"GATE-SOURCE-UNREADABLE",message:"A file this audit must read is missing or unparseable, so the security posture cannot be evaluated.",evidence:error.message}],
+  },null,2));
+  process.exit(1);
+}
 
 if(/export function pinGateManifest/.test(gate)&&!/requireStageContext\(["']pinGateManifest["']/.test(gate)){
   fail(
@@ -109,11 +125,16 @@ for(const [scriptName,command] of Object.entries(packageJson.scripts||{})){
   const cmd=String(command);
   for(const invocation of cmd.matchAll(interpreterPattern)){
     const rest=cmd.slice(invocation.index+invocation[0].length).trim();
+    // Scan for the first build/-prefixed token, exactly as the comment above describes. Taking
+    // the first NON-FLAG token instead still failed open on any flag that carries a value
+    // (`node --config foo.json build/tools/x.mjs` captured "foo.json", found it non-build/, and
+    // never checked the real target). Stop at a bare `--`: everything past it is the wrapped
+    // child command, which the next interpreter match handles on its own.
     const tokens=rest.split(/\s+/);
-    const targetTok=tokens.find(t=>!t.startsWith("-"));
-    if(!targetTok)continue;
-    const target=targetTok.replaceAll('"',"").replaceAll("\\","/");
-    if(!target.startsWith("build/")||target==="build/tools/stage_runner.mjs")continue;
+    const separator=tokens.indexOf("--");
+    const scanned=separator>=0?tokens.slice(0,separator):tokens;
+    const target=scanned.map(t=>t.replaceAll('"',"").replaceAll("\\","/")).find(t=>t.startsWith("build/"));
+    if(!target||target==="build/tools/stage_runner.mjs")continue;
     if(!tracked.has(target)){
       if(!untrackedTargets.has(target))untrackedTargets.set(target,[]);
       untrackedTargets.get(target).push(scriptName);

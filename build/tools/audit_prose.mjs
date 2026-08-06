@@ -131,7 +131,6 @@ const stripTags = (html) => html
 
 function svgChecks(svgPath, where) {
   let svg; try { svg = fs.readFileSync(svgPath, "utf8"); } catch { return; }
-  const vbM = svg.match(/viewBox="[\d.\s-]*?([\d.]+)\s+[\d.]+"\s*/) || svg.match(/viewBox="[^"]*"/);
   const vbW = (() => { const m = svg.match(/viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+[\d.]+\s*"/); return m ? parseFloat(m[1]) : (svg.match(/\bwidth="(\d+)/) ? parseFloat(svg.match(/\bwidth="(\d+)/)[1]) : null); })();
   const textRe = /<text([^>]*)>([\s\S]*?)<\/text>/gi;
   let m;
@@ -171,7 +170,12 @@ if (fs.existsSync(chaptersDir)) {
       checkVisibleText(t, `${ch.name}/index.html`);
     }
     // referenced local SVGs
-    const svgRefs = new Set([...raw.matchAll(/(?:src|href)="((?:\.\.\/)*(?:assets|brand|branding)[^"]+\.svg)"|url\(['"]?((?:\.\.\/)*(?:assets|brand|branding)[^'")]+\.svg)['"]?\)/gi)]
+    // Any LOCAL svg reference, not just assets/brand/branding-rooted ones: an SVG parked under
+    // images/ or media/ renders exactly the same text on screen, and restricting the scan to
+    // three directory names meant those files were never opened and their meta-prose/overflow
+    // never checked. Remote and inline-data references are skipped (nothing local to read); the
+    // ROOT containment check below still governs what actually gets opened.
+    const svgRefs = new Set([...raw.matchAll(/(?:src|href)="((?!https?:|data:|\/\/)[^"]+\.svg)"|url\(['"]?((?!https?:|data:|\/\/)[^'")]+\.svg)['"]?\)/gi)]
       .map(x => (x[1] || x[2]).replace(/^(\.\.\/)+/, "")));
     for (const rel of svgRefs) {
       const abs = path.join(ROOT, rel);
