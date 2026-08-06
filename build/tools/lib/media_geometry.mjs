@@ -113,6 +113,14 @@ export function resolveFraming({ width, height, mediaKind, textBearing, hasRegio
     : upscaleRatio >= thresholds.upscaleWarnRatio ? "warn" : "ok";
 
   const decide = () => {
+    // A source too small to fill the canvas is not a reject -- it is a source that must not be
+    // BLOWN UP. Stretching a 640x480 clip 2.25x to fill 1080p ships visibly soft footage; showing
+    // it at (or near) its native size on a branded backdrop is what an editor actually does, and
+    // it reads as deliberate rather than degraded. This decision outranks aspect ratio: a small
+    // source's problem is pixels, not shape.
+    if (upscale === "fail") {
+      return ["inset-card", `source is ${width}x${height}; filling the canvas would upscale it ${upscaleRatio.toFixed(2)}x, so it is presented inset on a branded backdrop at close to native size`];
+    }
     if (isText) {
       const longEdgeRatio = Math.max(width, height) / Math.max(canvas.width, canvas.height);
       if (longEdgeRatio >= thresholds.detailCropMinLongEdgeRatio && hasRegion) {

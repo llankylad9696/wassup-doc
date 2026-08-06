@@ -86,7 +86,9 @@ Repeated across the contact sheets:
   make mismatched-resolution sourced clips (BTS footage, promo stock, third-party UGC)
   read as one coherent package rather than a visible seam. Candidate addition to
   `image_treatment_policy.json`'s push/blur/parallax menu as a "unify mixed-provenance
-  sources" preset — not yet implemented in config, flagged here as the doctrine basis.
+  sources" preset — IMPLEMENTED 2026-07-27 as the `provenance-frame` modifier in
+  `build/config/image_treatment_policy.json`, rendered by gen.mjs. This entry is the
+  doctrine basis, not an open item.
 - **Mixed lighting/grade across intercut sources is tolerated, and often reads as
   investigative/authentic rather than a continuity flaw** (Gemini deep-dive, confirmed
   across 3 of 5 competitor channels, 2026-07-27) — locked studio grading is a stylistic

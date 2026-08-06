@@ -10308,5 +10308,25 @@
     "outputSummary": "",
     "prevHash": "e8f24d5c09e540d9f7f6f931c6807ec38e044b6214376ee0d5559ea15453b6cc",
     "entryHash": "000f8f47c2259360e1c1e332f245297cb96dbf1370c93f6d9763b5919dc0690c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason video-resolution-floor-and-distinct-motion-treatments",
+    "startedAt": "2026-08-06T14:55:25.782Z",
+    "finishedAt": "2026-08-06T14:55:31.416Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: video-resolution-floor-and-distinct-motion-treatments",
+    "prevHash": "000f8f47c2259360e1c1e332f245297cb96dbf1370c93f6d9763b5919dc0690c",
+    "entryHash": "d4f260e6e3338df7e696741e80f5673b44969475f61782839bdc5549f53313f9"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason video-resolution-floor-and-distinct-motion-treatments",
+    "startedAt": "2026-08-06T14:55:25.782Z",
+    "finishedAt": "2026-08-06T14:55:31.441Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d4f260e6e3338df7e696741e80f5673b44969475f61782839bdc5549f53313f9",
+    "entryHash": "034b8203d50a780eeb1f18e051ad1b66bd68468c40329f2a2aefb3e298dc90c1"
   }
 ]

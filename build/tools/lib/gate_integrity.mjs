@@ -176,6 +176,11 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // Channel-scoped brand data, deliberately AUTO: re-skinning a new channel must not require a
+  // gate reapproval, which is the whole point of keeping appearance out of build/config/. The
+  // enforcement that matters -- the missing-file and unverified-licence refusals -- lives in
+  // gen.mjs, which is HARDCODED.
+  "production/BACKDROP_LIBRARY.json",
   "build/tools/fetch_entity_inventory.mjs",
   "build/tools/storyboard.mjs",
   "build/tools/storyboard_advisor.mjs",

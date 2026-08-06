@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "_doc": "CHANNEL-SCOPED backdrops for inset media. build/config/media_framing_policy.json defines the framing CLASSES, which are portable across every channel on this pipeline; this file defines what THIS channel's backdrops actually look like. Porting to a new channel means editing this file and nothing else -- no tool reads a colour or an asset path from anywhere but here.",
+
+  "selection": {
+    "_doc": "Backdrops are chosen by the inset media's own character, not at random and not one-per-episode. The first entry whose `when` matches wins; `default` catches the rest. Rotation exists only to stop three consecutive insets sharing a backdrop -- variety is a tiebreak, never the primary reason for a choice.",
+    "default": "perspective-grid",
+    "maxConsecutiveSame": 2,
+    "rules": [
+      { "when": "mediaKind is document, newspaper, blueprint or transcript", "use": "paper-plate" },
+      { "when": "the inset is archival film or a historical still", "use": "soft-vignette" },
+      { "when": "the inset is a product, package or logo cutout", "use": "perspective-grid" }
+    ]
+  },
+
+  "backdrops": {
+    "perspective-grid": {
+      "kind": "procedural",
+      "_doc": "A receding 3D floor grid in the channel's ink colour. Procedural on purpose: it carries no licence, needs no fetch, cannot go missing mid-render, and re-skins to a new channel by changing two token references. Static by default -- a moving grid behind inset footage competes with the footage.",
+      "tokens": { "base": "ink", "line": "signal", "lineOpacity": 0.16 },
+      "geometry": { "horizonY": 0.42, "cellPx": 96, "perspectiveDeg": 62 },
+      "vignette": true
+    },
+    "paper-plate": {
+      "kind": "procedural",
+      "_doc": "Opaque warm plate for text-bearing insets. Never a blur of the document itself -- media_framing_policy.json's document rule applies to inset documents identically.",
+      "tokens": { "base": "paper", "edge": "muted" },
+      "vignette": false
+    },
+    "soft-vignette": {
+      "kind": "procedural",
+      "_doc": "Near-black graded field for archival material, so a small aged frame reads as an artifact under a light rather than a thumbnail on a poster.",
+      "tokens": { "base": "ink" },
+      "vignette": true
+    },
+    "perspective-grid-motion": {
+      "kind": "asset-video",
+      "_doc": "Animated 3D perspective grid tunnel, 1920x1080 @60fps, 20s seamless loop. The moving counterpart to `perspective-grid`, for insets that need more energy than a static field -- a product reveal or a rank beat rather than a document. Lives in assets/vendor/ so it survives episode reset like every other durable owned asset.",
+      "file": "assets/vendor/backdrops/perspective-grid-tunnel-loop.mp4",
+      "loopSec": 20,
+      "tint": "ink",
+      "tintOpacity": 0.45,
+      "vignette": true,
+      "rights": {
+        "source": "Vecteezy",
+        "assetId": "74158902",
+        "licence": "UNVERIFIED — must be recorded before first use",
+        "_doc": "Vecteezy free downloads require attribution; Pro downloads are royalty-free without it. Which one applies here has NOT been confirmed. Until `licence` names the actual grant, this backdrop must not ship: an unverified licence on a element that appears behind many beats is a larger exposure than a single sourced clip, not a smaller one."
+      }
+    },
+    "channel-texture": {
+      "kind": "asset",
+      "_doc": "Optional asset-backed still backdrop. Unset by default: an asset backdrop must be a real licensed file in the rights ledger like any other sourced media, so this stays empty until one is deliberately sourced and credited. A missing file here is a hard failure, never a silent fallback to procedural.",
+      "file": null,
+      "tint": "ink",
+      "tintOpacity": 0.55
+    }
+  },
+
+  "card": {
+    "_doc": "How the inset media itself is presented on top of the backdrop.",
+    "borderPx": 10,
+    "borderToken": "paper",
+    "radiusPx": 14,
+    "shadow": "0 32px 90px rgba(0,0,0,.55)",
+    "entrance": { "type": "rise-settle", "durationSec": 0.52, "fromY": 46, "fromScale": 0.94, "ease": "power3.out" }
+  }
+}

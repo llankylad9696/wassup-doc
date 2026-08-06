@@ -1,5 +1,15 @@
 # MIGRATION_ROADMAP — deferred architecture upgrades (suite-shared, synced)
 
+> **Status correction, 2026-08-06.** This file's framing — "blocked until a ≥8GB VRAM GPU lands" —
+> is no longer accurate for half its table. TwelveLabs covers shot segmentation, multimodal
+> retrieval, reranking, per-shot description and post-render semantic QA as a cloud service with no
+> GPU at all. It does not *replace* them at scale: the free tier is 600 minutes **lifetime per key**,
+> cumulative, non-refunding on delete (see `TOOLING_DECISIONS.md`), so it is wired as tier-2
+> arbitration on contested picks rather than as an indexing stage. Read the rows below as "what a
+> local GPU would buy us that a metered cloud call cannot", not as a queue waiting on hardware.
+> The genuinely GPU-only items remain FAISS/SQLite catalog residency, CLAP audio search, and
+> MediaPipe time-indexed face zones.
+
 Source: the 2026-07 architecture review (`C:\Users\munya\Desktop\Architecture upgrade.md`).
 Everything ADOPTABLE on current hardware was adopted 2026-07-13 in cheap-variant form (see
 PRODUCTION_MASTER §0d). This file is the concrete plan for the items REJECTED purely for

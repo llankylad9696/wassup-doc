@@ -63,7 +63,84 @@ if (!fs.existsSync(MEDIA_GEOMETRY_FILE)) {
   process.exit(2);
 }
 const MEDIA_GEOMETRY = JSON.parse(fs.readFileSync(MEDIA_GEOMETRY_FILE, "utf8"));
-const CONTAINED_FRAMINGS = new Set(["pillarbox-blur", "letterbox-blur", "document-fit", "detail-crop"]);
+const CONTAINED_FRAMINGS = new Set(["pillarbox-blur", "letterbox-blur", "document-fit", "detail-crop", "inset-card"]);
+
+// CHANNEL BACKDROPS for inset media. production/ is the channel-scoped directory, so porting to a
+// new channel means editing BACKDROP_LIBRARY.json and nothing in build/ -- the framing CLASSES in
+// build/config/media_framing_policy.json stay portable, only their appearance is per-channel.
+const BACKDROP_FILE = path.join(ROOT, "production", "BACKDROP_LIBRARY.json");
+if (!fs.existsSync(BACKDROP_FILE)) {
+  console.error("gen: production/BACKDROP_LIBRARY.json is missing — inset media has no channel backdrop to sit on.");
+  process.exit(2);
+}
+const BACKDROPS = JSON.parse(fs.readFileSync(BACKDROP_FILE, "utf8"));
+const BRAND_TOKEN_HEX = {ink:"#0E1626", paper:"#FFFFFF", signal:"#FFC53D", muted:"#5B6472", danger:"#A13036", safe:"#227A50"};
+const tok = (name, fallback = "#0E1626") => BRAND_TOKEN_HEX[name] || fallback;
+
+// Deterministic backdrop pick: driven by the inset's own character per the library's rules, with
+// the cursor breaking ties so two adjacent insets do not share one. Never random -- a random pick
+// makes the composition differ between renders and breaks snapshot regression.
+function chooseBackdrop({mediaKind, cursor}) {
+  const sel = BACKDROPS.selection || {};
+  const kind = String(mediaKind || "").toLowerCase();
+  for (const rule of sel.rules || []) {
+    const target = String(rule.when || "").toLowerCase();
+    if (target.includes("document") && ["document","newspaper","blueprint","transcript","map"].includes(kind)) return rule.use;
+    if (target.includes("archival") && /archival|historical/.test(kind)) return rule.use;
+  }
+  // Alternate between the static and moving grid on a fixed cadence so a run of product insets
+  // does not read as one long identical card.
+  const alternates = [sel.default || "perspective-grid", "perspective-grid-motion"];
+  const pick = alternates[Math.round(cursor) % alternates.length];
+  return BACKDROPS.backdrops?.[pick] ? pick : (sel.default || "perspective-grid");
+}
+
+/** Markup for one backdrop layer, filling the canvas behind an inset card. */
+function backdropLayer(name, {id, start, dur}) {
+  const spec = BACKDROPS.backdrops?.[name];
+  if (!spec) { console.error(`gen: backdrop ${JSON.stringify(name)} is not defined in production/BACKDROP_LIBRARY.json`); process.exit(2); }
+  const vignette = spec.vignette ? `<div style="position:absolute;inset:0;box-shadow:inset 0 0 240px 90px rgba(6,9,16,.72);pointer-events:none;"></div>` : "";
+
+  if (spec.kind === "asset-video" || spec.kind === "asset") {
+    if (!spec.file || !fs.existsSync(path.join(ROOT, spec.file))) {
+      console.error(`gen: backdrop ${JSON.stringify(name)} declares file ${JSON.stringify(spec.file)}, which does not exist. A missing backdrop asset is a hard failure, never a silent fall back to procedural.`);
+      process.exit(2);
+    }
+    if (spec.rights && !/^(cc0|public-domain|royalty-free|owned)/i.test(String(spec.rights.licence || ""))) {
+      console.error(`gen: backdrop ${JSON.stringify(name)} has licence ${JSON.stringify(spec.rights.licence)}. A backdrop appears behind many beats; ship it only once its grant is recorded.`);
+      process.exit(2);
+    }
+    const tint = `<div style="position:absolute;inset:0;background:${tok(spec.tint)};opacity:${spec.tintOpacity ?? 0.45};"></div>`;
+    if (spec.kind === "asset") {
+      return `<div style="position:absolute;inset:0;background:url('${esc(spec.file)}') center/cover no-repeat;"></div>${tint}${vignette}`;
+    }
+    // Offset into the loop by the beat's own start time so consecutive insets do not all show the
+    // same few seconds. Deterministic (a pure function of the cursor) and bounded so a beat can
+    // never seek past the loop's end.
+    const headroom = Math.max(0, (spec.loopSec || 0) - dur - 0.5);
+    const offset = headroom > 0 ? (Math.abs(Math.round(start * 7)) % Math.floor(headroom)) : 0;
+    return `<video id="${id}_bdvid" class="clip" src="${esc(spec.file)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-media-offset="${offset.toFixed(3)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;"></video>${tint}${vignette}`;
+  }
+
+  // Procedural. No licence, no fetch, cannot go missing mid-render, and re-skins to a new channel
+  // by changing token names in the library.
+  if (name === "paper-plate") {
+    return `<div style="position:absolute;inset:0;background:${tok(spec.tokens?.base, "#FFFFFF")};"></div>` +
+      `<div style="position:absolute;inset:0;box-shadow:inset 0 0 0 2px ${tok(spec.tokens?.edge, "#5B6472")}33;"></div>`;
+  }
+  if (name === "soft-vignette") {
+    return `<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%, ${tok(spec.tokens?.base)}CC, #05070C 78%);"></div>${vignette}`;
+  }
+  // perspective-grid: a receding floor built from two repeating gradients on a rotated plane.
+  const g = spec.geometry || {};
+  const line = tok(spec.tokens?.line, "#FFC53D");
+  const cell = g.cellPx || 96;
+  const horizon = ((g.horizonY ?? 0.42) * 100).toFixed(1);
+  const alpha = spec.tokens?.lineOpacity ?? 0.16;
+  return `<div style="position:absolute;inset:0;background:linear-gradient(180deg,${tok(spec.tokens?.base)} 0%,#05070C 100%);"></div>
+    <div style="position:absolute;left:-50%;right:-50%;top:${horizon}%;bottom:-20%;transform:perspective(760px) rotateX(${g.perspectiveDeg || 62}deg);transform-origin:50% 0;background-image:repeating-linear-gradient(90deg,${line}00 0 ${cell - 2}px,${line} ${cell - 2}px ${cell}px),repeating-linear-gradient(0deg,${line}00 0 ${cell - 2}px,${line} ${cell - 2}px ${cell}px);opacity:${alpha};"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,${tok(spec.tokens?.base)}00 55%,#05070C 100%);"></div>${vignette}`;
+}
 
 function framingFor(assetPath) {
   const key = String(assetPath).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -81,10 +158,19 @@ function framingFor(assetPath) {
  * source is centred at its own aspect ratio instead of being cropped to fill.
  */
 function framedFit(assetPath) {
-  const { framing } = framingFor(assetPath);
-  return CONTAINED_FRAMINGS.has(framing)
-    ? "object-fit:contain"
-    : "object-fit:cover";
+  const geometry = framingFor(assetPath);
+  if (geometry.framing !== "inset-card") {
+    return CONTAINED_FRAMINGS.has(geometry.framing) ? "object-fit:contain" : "object-fit:cover";
+  }
+  // Inset: size from the source's OWN pixels, not from the canvas. Scaling past insetMaxUpscale
+  // would reintroduce the softness that routed it here in the first place, and capping the canvas
+  // share keeps a framed card reading as a card rather than as a failed full-frame shot.
+  const card = BACKDROPS.card || {};
+  const maxUp = 1.25, maxShare = 0.72;
+  const scale = Math.min(maxUp, (1920 * maxShare) / geometry.width, (1080 * maxShare) / geometry.height);
+  const w = Math.round(geometry.width * scale), h = Math.round(geometry.height * scale);
+  return `object-fit:contain;width:${w}px;height:${h}px;left:${Math.round((1920 - w) / 2)}px;top:${Math.round((1080 - h) / 2)}px;` +
+    `border:${card.borderPx ?? 10}px solid ${tok(card.borderToken, "#FFFFFF")};border-radius:${card.radiusPx ?? 14}px;box-shadow:${card.shadow || "0 32px 90px rgba(0,0,0,.55)"};box-sizing:border-box`;
 }
 
 /**
@@ -101,6 +187,12 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
   const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
   const box = `position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${zIndex};`;
 
+  if (geometry.framing === "inset-card") {
+    // A source too small for full frame sits at near-native size on a channel backdrop. The card
+    // itself (border, entrance) is emitted with the media; this layer is only what sits behind it.
+    const name = chooseBackdrop({mediaKind: geometry.mediaKind, cursor: start});
+    return `<div id="${id}_inset" class="clip" ${timing} style="${box}">${backdropLayer(name, {id, start, dur})}</div>`;
+  }
   if (geometry.framing === "document-fit" || geometry.framing === "detail-crop") {
     return `<div id="${id}_plate" class="clip" ${timing} style="${box}background:linear-gradient(135deg,#241610,#3a2419);">` +
       `<div style="position:absolute;inset:0;box-shadow:inset 0 0 180px 70px rgba(16,9,6,.6);"></div></div>`;

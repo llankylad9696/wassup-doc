@@ -40,6 +40,15 @@
       "allowsMotion": ["document-push", "crop-reveal", "pan-settle", "hold", "contextual-evidence"],
       "rule": "A blurred copy of a document behind that same document reads as an altered or duplicated record. Text-bearing sources get an opaque plate, never a blur backdrop."
     },
+    "inset-card": {
+      "fit": "native",
+      "when": "the source is too small to fill the canvas without upscaling past upscaleFailRatio, whatever its aspect ratio",
+      "backdrop": "channel-branded backdrop resolved from production/BACKDROP_LIBRARY.json",
+      "allowsMotion": ["hold", "slow-push", "pan-settle", "detail-push"],
+      "rule": "Present at or near native size inside a framed card. Never scale an inset past insetMaxUpscale -- the entire point is that this source cannot survive being enlarged. A small source shown deliberately small reads as an archival artifact; the same source stretched full-frame reads as a mistake.",
+      "insetMaxUpscale": 1.25,
+      "insetMaxCanvasShare": 0.72
+    },
     "detail-crop": {
       "fit": "region",
       "when": "the source is text-bearing and at least detailCropMinLongEdgeRatio times the canvas long edge, so a whole-page contain fit renders the text illegible",

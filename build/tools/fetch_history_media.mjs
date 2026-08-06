@@ -476,8 +476,9 @@ async function buildCandidates() {
 // leaves status !== 0, so the existing checks below turn it into a real failure.
 const PROBE_TIMEOUT_MS = 60000;
 // 720p: the lowest height that still resolves acceptably when scaled to the 1080p canvas (1.5x).
-// Anything below reads as soft on a TV, which is where this channel's audience actually watches.
-const VIDEO_MIN_HEIGHT = 720;
+// Below this a clip is routed to inset framing rather than shown full frame — see the note at the
+// video probe below. This is a ranking/routing threshold, not an acceptance gate.
+const VIDEO_FULL_FRAME_MIN_HEIGHT = 720;
 const FFMPEG_TIMEOUT_MS = 300000;
 
 function probeDuration(file) {
@@ -765,26 +766,28 @@ async function applySelections() {
         const info = JSON.parse(probe.stdout || "{}");
         const duration = Number(info.format?.duration || 0);
         if (!(duration > 0)) throw new Error(`${job.item.name}: downloaded ${job.selected.mediaType} has no positive duration`);
-        // VIDEO RESOLUTION FLOOR (2026-08-06). Images have had a 1200px width floor since this
-        // tool was written; video had NO floor at all, on either axis. Measured across the first
-        // full episode's locked set: 20 of 77 clips were sub-720p and three were 400x300, which
-        // gen.mjs then upscaled 3.6x to fill a 1080p frame. Nothing caught it, because every gate
-        // downstream only asks whether an asset exists and is on topic -- never whether it has
-        // enough pixels to survive being shown full-frame.
+        // VIDEO RESOLUTION: A ROUTING SIGNAL, NOT A REJECTION (2026-08-06, revised same day).
         //
-        // The floor is on HEIGHT, not width: a 1920x800 letterboxed scan is fine, a 640x480 clip
-        // is not, and a width test passes the second and fails on aspect ratio rather than on the
-        // thing that actually matters. `minHeight` on the plan item overrides for the rare beat
-        // where a genuinely irreplaceable low-resolution archival clip is the point -- in which
-        // case it should be framed as an inset, not stretched full-frame.
+        // Video had no resolution check at all, on either axis. Measured across the diagnostic
+        // run: 20 of 77 clips were sub-720p, three at 400x300, which gen.mjs then upscaled 3.6x
+        // onto a 1080p canvas and shipped visibly soft.
+        //
+        // The first version of this check THREW on anything under 720p. That was wrong. A small
+        // clip is not unusable -- it is unusable AT FULL FRAME. The fix belongs in framing, not in
+        // acquisition: lib/media_geometry.mjs routes any source that would upscale past the fail
+        // ratio to `inset-card`, presented near native size on a channel backdrop. Shown small and
+        // deliberately, a 400x300 archival clip reads as an artifact; stretched, it reads as a
+        // mistake. Rejecting it outright would also have thrown away genuinely irreplaceable
+        // archival material for a reason that has a good editorial answer.
+        //
+        // So this records the measurement and warns; it never refuses. The floor still matters for
+        // CANDIDATE RANKING -- given two otherwise equal clips, prefer the one that can run full
+        // frame -- which is a scoring input, not a gate.
         if (transfer.detectedKind === "video") {
           const visual = (info.streams || []).find((s) => s.codec_type === "video" && Number(s.height) > 0);
           if (!visual) throw new Error(`${job.item.name}: downloaded video has no decodable visual stream`);
-          const floor = Number(job.item.minHeight || VIDEO_MIN_HEIGHT);
-          if (Number(visual.height) < floor) {
-            throw new Error(`${job.item.name}: video is ${visual.width}x${visual.height}; height is below the ${floor}px floor. ` +
-              `Upscaling it to the 1080p canvas would ship visibly soft footage. Pick a higher-resolution candidate, ` +
-              `or set minHeight on this allocation and plan it as an inset rather than a full-frame shot.`);
+          if (Number(visual.height) < VIDEO_FULL_FRAME_MIN_HEIGHT) {
+            console.warn(`  note: ${job.item.name} is ${visual.width}x${visual.height} (under ${VIDEO_FULL_FRAME_MIN_HEIGHT}p) — it will be framed as an inset on a branded backdrop rather than shown full frame.`);
           }
         }
         actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};
