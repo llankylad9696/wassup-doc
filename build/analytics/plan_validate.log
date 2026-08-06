@@ -1,5 +1,0 @@
-
-> media:plan
-> node build/tools/stage_runner.mjs media-plan-validation --next "run the owned-library inventory, then the complete provider suite" -- node build/tools/validate_media_plan.mjs
-
-MEDIA PLAN PASS: 386 rungs across 193 allocations, exact 878.190s coverage

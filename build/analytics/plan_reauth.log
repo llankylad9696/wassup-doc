@@ -1,6 +1,0 @@
-
-> media:plan:author
-> node build/tools/stage_runner.mjs media-plan-authoring --next "validate the plan, then fetch history candidates" -- node build/tools/author_grocery_media_plan.mjs
-
-GROCERY MEDIA PLAN AUTHORED: 386 rungs across 193 allocations, 878.19s
-PLANNED VISUAL MIX: image 50.5%, video 49.5%
