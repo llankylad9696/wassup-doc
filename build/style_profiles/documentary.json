@@ -1,25 +1,96 @@
 {
   "id": "documentary",
-  "detect": ["archival", "history of", "in 19\\d\\d", "the story of", "chronological narrative"],
+  "detect": [
+    "archival",
+    "history of",
+    "in 19\\d\\d",
+    "the story of",
+    "chronological narrative"
+  ],
   "audience": "general 25-65",
-  "pacing": { "cutsPerMinute": [3, 6], "takeoverHoldMax": 8, "brollSegmentMax": 12, "thVisibleMin": 0.1, "breathingRoom": "let archival shots run 8-12s; cuts land on narration paragraph boundaries, not mid-sentence" },
-  "hook": { "coldOpenMaxSec": 20, "firstPayoffMaxSec": 90, "device": "in-medias-res moment or striking archival still + one-line stake" },
-  "retention": { "openLoops": "chapter-level questions posed then answered", "patternInterruptEverySec": 60, "midRollReHook": "reveal/turning point at 40-60% mark", "outro": "consequence/legacy beat, loop to opening image" },
+  "pacing": {
+    "cutsPerMinute": [
+      3,
+      6
+    ],
+    "takeoverHoldMax": 8,
+    "brollSegmentMax": 12,
+    "thVisibleMin": 0.1,
+    "breathingRoom": "let archival shots run 8-12s; cuts land on narration paragraph boundaries, not mid-sentence"
+  },
+  "hook": {
+    "coldOpenMaxSec": 20,
+    "firstPayoffMaxSec": 90,
+    "device": "in-medias-res moment or striking archival still + one-line stake"
+  },
+  "retention": {
+    "openLoops": "chapter-level questions posed then answered",
+    "patternInterruptEverySec": 60,
+    "midRollReHook": "reveal/turning point at 40-60% mark",
+    "outro": "consequence/legacy beat, loop to opening image"
+  },
   "sources": {
     "profile": "documentary-evidence-first",
-    "primary": ["nara", "loc.gov", "wikimedia commons", "europeana", "dpla", "smithsonian", "internet-archive", "trove when activated"],
-    "searchDimensions": ["literal subject", "named people and organizations", "event", "date or era", "location", "primary-source artifact", "archival audiovisual", "truthful contextual substitute"],
+    "primary": [
+      "nara",
+      "loc.gov",
+      "wikimedia commons",
+      "europeana",
+      "dpla",
+      "smithsonian",
+      "internet-archive",
+      "trove when activated"
+    ],
+    "searchDimensions": [
+      "literal subject",
+      "named people and organizations",
+      "event",
+      "date or era",
+      "location",
+      "primary-source artifact",
+      "archival audiovisual",
+      "truthful contextual substitute"
+    ],
     "maps": "animated maps for movements/locations",
     "documents": "slow-push document closeups with highlight wipes",
     "hardRule": "Archive, government, museum, newspaper, map, and primary-source records are reviewed before open media or stock. Stock is connective evidence only. Generated reconstruction is last and visibly disclosed."
   },
-  "sfx": { "character": "low, textural (room tone, film crackle, distant ambience)", "densityPerMinute": [1, 3], "avoid": ["cartoon pops", "UI pings"] },
+  "sfx": {
+    "character": "low, textural (room tone, film crackle, distant ambience)",
+    "densityPerMinute": [
+      1,
+      3
+    ],
+    "avoid": [
+      "cartoon pops",
+      "UI pings"
+    ]
+  },
   "bgm": "period-appropriate or neutral orchestral/drone, ducked",
   "typography": "restrained serif/mono citations; dates and places as lower-thirds",
-  "structure": ["cold open at the crisis point", "rewind to origins", "chronological chapters", "turning point", "aftermath", "legacy outro"],
+  "structure": [
+    "cold open at the crisis point",
+    "rewind to origins",
+    "chronological chapters",
+    "turning point",
+    "aftermath",
+    "legacy outro"
+  ],
   "motionGrammar": {
     "_doc": "2026-07-13 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Still-image beats must declare media.motionTreatment from treatments (storyboard.mjs hard-fails). push/zoom on hasCameraMotion:true clips hard-fails.",
-    "treatments": ["hold", "slow-push", "pan-settle", "document-push", "map-route", "crop-reveal", "detail-push", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "treatments": [
+      "hold",
+      "slow-push",
+      "pan-settle",
+      "document-push",
+      "map-route",
+      "crop-reveal",
+      "detail-push",
+      "parallax-2.5d",
+      "contextual-evidence",
+      "layered-blur",
+      "collage-build"
+    ],
     "rules": {
       "verified isolated subject": "parallax-2.5d with restrained depth; never invent missing anatomy or scenery",
       "single flattened editorial still": "layered-blur with restrained opposing drift",
@@ -31,6 +102,110 @@
       "archival film with camera movement": "hold — no additional zoom",
       "screenshot/newspaper evidence": "crop-reveal with source label",
       "transitions": "HARD CUTS are the documentary default — dissolves only for time passage; no universal visible-transition rule"
+    }
+  },
+  "measuredGrammar": {
+    "lane": "archival-documentary",
+    "specimens": [
+      {
+        "videoId": "2ChKCqFnQ90",
+        "channel": "Gilded Metropolis",
+        "subs": 7020,
+        "outlier": 5.7
+      }
+    ],
+    "visualChangesPerMinute": {
+      "atOpen": 11,
+      "atMidBody": 9,
+      "note": "visualChangesPerMinute counts EVERY visual change the analysis saw — a new media asset, a text card, an overlay appearing. It is therefore an UPPER BOUND on cuts, and is not the same measure as this profile's authored pacing.cutsPerMinute. Confirm with build/tools/analyze_reference_videos.mjs frame-differencing over downloaded copies before either number is hardened into an envelope."
+    },
+    "conflictWithAuthoredPacing": {
+      "authoredCutsPerMinute": [
+        3,
+        6
+      ],
+      "measuredVisualChangesPerMinute": [
+        9,
+        11
+      ],
+      "status": "UNRESOLVED — recorded, not applied",
+      "_why": "The authored range is an editorial judgement; the measurement is n=1 and counts a broader event than a cut. Both could be right. Overwriting a locked pacing parameter on this evidence would be exactly the data-filling STRUCTURE_INTELLIGENCE.md exists to prevent. Resolve by frame-differencing, not by picking one."
+    },
+    "transitionMix": {
+      "hardCutShare": 0.15,
+      "dissolveShare": 0.85,
+      "FINDING": "INVERTED against every other lane measured. This lane is DISSOLVE-DOMINANT. The suite-wide 'hard cuts >=78%' doctrine is derived from grocery reference videos and does not apply here — a history episode cut like a product listicle reads as a product listicle."
+    },
+    "assetHoldSec": {
+      "archivalPhoto": [
+        5,
+        8
+      ],
+      "document": [
+        4,
+        6
+      ],
+      "map": [
+        6,
+        10
+      ],
+      "illustration": [
+        5,
+        7
+      ],
+      "chapterCard": [
+        3,
+        4
+      ]
+    },
+    "insetTreatment": {
+      "backdrop": "solid dark canvas with film grain and dust overlay",
+      "decoration": "thin white outline border, square corners, subtle drop shadow",
+      "notBlurred": "side panels are left solid dark, NOT blurred copies — a deliberate divergence from the consumer lane"
+    },
+    "lowResHandling": "shown SMALLER on the dark canvas rather than upscaled, preserving sharpness over frame-fill. Arrived at independently of our inset-card routing rule, and agrees with it.",
+    "annotations": {
+      "present": false,
+      "guidance": "do not add callouts to this lane — the outlier uses none, and they would read as a genre error"
+    },
+    "maps": {
+      "style": "period historical and borough-outline maps",
+      "animation": "static with a colour-coded region highlight; NO animated draw-on routes, no moving pins",
+      "holdSec": [
+        6,
+        10
+      ]
+    },
+    "documents": {
+      "emphasis": "slow zoom into the headline; the rest of the document is NOT dimmed, circled or underlined"
+    },
+    "text": {
+      "wordsAtOnce": [
+        2,
+        8
+      ],
+      "dateStamps": "short badges over the image — 'BY THE 1870S'"
+    },
+    "noAssetFallback": [
+      "period illustrations and engravings",
+      "chapter card over a blurred thematic background",
+      "architectural detail cutaways"
+    ],
+    "provenance": {
+      "measuredAt": "2026-08-06",
+      "source": "research/niche_evidence/niche_evidence.json",
+      "sampling": "research/niche_evidence/sample_set.json",
+      "evidenceConfidence": "low",
+      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+    },
+    "universal": {
+      "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+      "noStaticStills": {
+        "finding": "Not one static photograph was observed in any specimen, in any lane. The stills-led specimen's analysis states it outright: no photo is 100% static.",
+        "implication": "In 2026 long-form, a still with no motion does not read as a stylistic choice — it reads as a stalled player.",
+        "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
+        "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
+      }
     }
   }
 }

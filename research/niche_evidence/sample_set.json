@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "sweptAt": "2026-08-06",
+  "purpose": "Outlier sample set for the STRUCTURE_INTELLIGENCE.md evidence layer (step 3). These are the videos whose visual grammar is measured in treatment_forensics.json. Sampling is recorded here so the measurement can be re-derived or challenged rather than taken on trust.",
+  "method": {
+    "tool": "Nexlev faceless_outliers_videos — semantic (vector) search over title AND transcript",
+    "whyNotKeywordSearch": "search_videos matches video TITLES only. A 'true crime case' keyword query returned Filipino talk radio, a CID drama rerun, and a jackfruit-grafting tutorial in its top 15. Title keywords do not identify a visual format; the transcript-level semantic index does.",
+    "filters": {
+      "minUploadDate": "2026-01-01",
+      "videoType": "long",
+      "isFaceless": true,
+      "isQualified": "true — Nexlev's curated quality flag, which cuts low-effort content",
+      "maxSubscribers": 400000,
+      "minOutlierScore": 2,
+      "minDurationSec": 420
+    },
+    "outlierScoreCaveat": "outlierScore is video views / channel average views. It is a measure of DEVIATION FROM THE CHANNEL'S OWN BASELINE, not of quality or of absolute reach. A 225x score on a 2.4k-sub channel is usually one fluke video, not a repeatable format. The sample below deliberately favours channels with a consistent band (multiple qualifying videos, 3x-40x) over single extreme spikes.",
+    "correlationCaveat": "Everything measured from this set is CORRELATIONAL. These videos over-performed their channel baseline; their cut rate and media treatment did not necessarily cause that. The evidence layer constrains a plausible range. It does not prove a mechanism."
+  },
+
+  "lanes": {
+    "archival-documentary": {
+      "semanticQuery": "narrated historical documentary using archival photographs, newspaper clippings, maps and vintage film footage",
+      "avgSimilarity": 0.70,
+      "videos": [
+        { "videoId": "2ChKCqFnQ90", "title": "The Rise and Fall of Gilded Age Manhattan: New York Documentary", "channel": "Gilded Metropolis", "subs": 7020, "views": 143731, "avgViews": 25218, "outlier": 5.70, "durationSec": 4347, "publishedAt": "2026-03-23", "aiContent": false, "categories": ["history", "investigative documentaries"], "note": "prime exemplar — period photographs plus city maps, the exact media mix our history lane fetches" },
+        { "videoId": "Ng48Y0FmWGA", "title": "Classified Hollywood Archive - 100 Rare Celebrity Photos", "channel": "Rare Story", "subs": 10200, "views": 167545, "avgViews": 26486, "outlier": 6.33, "durationSec": 1200, "publishedAt": "2026-04-08", "aiContent": false, "note": "near-pure STILLS episode — the single best test of how a whole video sustains on photographs alone" },
+        { "videoId": "1kmkW8m41i0", "title": "Theirs Is the Glory 1946 | The True Story of Arnhem", "channel": "Militaria Collectors Network", "subs": 12500, "views": 268235, "outlier": 22.81, "durationSec": 4735, "publishedAt": "2026-02-06", "language": "german", "note": "EXCLUDED from treatment measurement — flagged german, narration cadence not comparable" },
+        { "videoId": "RvYK_iJDtmQ", "title": "D-DAY Through German Eyes", "channel": "WW2 Flavin", "subs": 6190, "views": 143911, "outlier": 4.94, "durationSec": 1855, "publishedAt": "2026-05-19", "aiContent": true, "note": "AI-generated imagery — useful as a CONTRAST case for what generated stills look like at scale, not as a target" },
+        { "videoId": "lr7K4PPmYmg", "title": "The Last Moments Of Elisabeth Becker", "channel": "History of Battlefields", "subs": 7140, "views": 109893, "outlier": 2.31, "durationSec": 614, "publishedAt": "2026-04-10", "aiContent": false },
+        { "videoId": "YGwP1wLzBDg", "title": "What British Soldiers Did When They Caught the Beast of Belsen", "channel": "Timelines of War", "subs": 8189, "views": 141185, "avgViews": 5450, "outlier": 25.91, "durationSec": 1383, "publishedAt": "2026-04-26", "aiContent": true },
+        { "videoId": "Qg2Y98Q36zE", "title": "Masked Killers Thought This 1979 Murder Was Forgotten", "channel": "Total Crime", "subs": 12000, "views": 169864, "avgViews": 4517, "outlier": 37.61, "durationSec": 2803, "publishedAt": "2026-02-21", "aiContent": false, "note": "true-crime archival treatment — case documents, period press" },
+        { "videoId": "g-xHQjV4HhU", "title": "Living in Ireland | How People Live Where Half the Nation Vanished", "channel": "Happy Travel 99", "subs": 7380, "views": 252519, "outlier": 3.74, "durationSec": 2303, "publishedAt": "2026-07-25", "aiContent": false }
+      ]
+    },
+
+    "explainer": {
+      "semanticQuery": "explainer video breaking down how something works using animated diagrams, charts and data visualisation",
+      "avgSimilarity": 0.69,
+      "sampleQualityNote": "This query drifted toward gaming/process-video rather than the diagram-led explainer it asked for, which is itself a finding: the pure animated-diagram explainer is NOT where 2026 small-channel outliers cluster. Treat this lane's n as thin.",
+      "videos": [
+        { "videoId": "vFMnz75y5y4", "title": "The Seven Levels of Worldbuilding", "channel": "Large Lads Studios", "subs": 18500, "views": 719784, "avgViews": 16164, "outlier": 44.53, "durationSec": 1769, "publishedAt": "2026-02-27", "aiContent": false, "note": "strongest explainer outlier in the set — a tiered/level structure, directly relevant to our rank-card grammar" },
+        { "videoId": "usGgol1JJwU", "title": "The Entire History Of Browser Games", "channel": "CRG Explains", "subs": 28300, "views": 863303, "avgViews": 128998, "outlier": 6.69, "durationSec": 1322, "publishedAt": "2026-03-29", "aiContent": false },
+        { "videoId": "kAt1Z215CHw", "title": "Why Video Game Graphics Are Evolving Backwards", "channel": "Nick", "subs": 10600, "views": 411753, "outlier": 2.87, "durationSec": 1959, "publishedAt": "2026-02-01", "aiContent": false, "note": "comparison-heavy — side-by-side visual evidence is the whole argument" },
+        { "videoId": "xyw455piBUE", "title": "How 4 blocks revolutionized Computational Redstone", "channel": "iPlayGames", "subs": 13000, "views": 169025, "outlier": 3.48, "durationSec": 754, "publishedAt": "2026-03-29" },
+        { "videoId": "KQUxJ8kb58c", "title": "How Watermelon Juice Is Made | Automated Factory Tour", "channel": "InsideMaker Lab", "subs": 6610, "views": 485456, "outlier": 14.48, "durationSec": 904, "publishedAt": "2026-03-31", "aiContent": true },
+        { "videoId": "0pNh-FwnoFE", "title": "Inside the Bedroom of a Ship Crossing the Pacific", "channel": "How Ships Work", "subs": 3320, "views": 150444, "outlier": 3.02, "durationSec": 660, "publishedAt": "2026-06-16" }
+      ]
+    },
+
+    "consumer-verdict": {
+      "semanticQuery": "consumer product comparison and ranking, best and worst brands tested, supermarket products reviewed",
+      "avgSimilarity": 0.74,
+      "relevance": "HIGHEST — this is Grocery Verdict's own format. Highest semantic confidence of any lane swept, and it surfaced a channel with three separate qualifying outliers, which is a repeatable format rather than one lucky video.",
+      "videos": [
+        { "videoId": "950Ijp_q4Aw", "title": "We Ranked Australia's Ice Cream Brands From Worst to Best (Based on Real Customer Ratings)", "channel": "Consumer Watch Australia", "subs": 27000, "views": 150995, "avgViews": 31774, "outlier": 15.10, "durationSec": 997, "publishedAt": "2026-04-08", "aiContent": false, "note": "closest single analogue to our format in the entire sweep" },
+        { "videoId": "WUB8tqRanPc", "title": "9 Kmart Kitchen Items Quietly Better Than $300 Brands (And 3 To Avoid)", "channel": "Consumer Watch Australia", "subs": 27000, "views": 111581, "outlier": 11.16, "durationSec": 1146, "publishedAt": "2026-07-13" },
+        { "videoId": "om3w_K6cZYI", "title": "11 Kitchen Brands Sold in Australia to AVOID Right Now (And What to Buy Instead)", "channel": "Consumer Watch Australia", "subs": 27000, "views": 108825, "outlier": 10.88, "durationSec": 1124, "publishedAt": "2026-05-29" },
+        { "videoId": "bj-CdzelbO0", "title": "We Tested Ground Beef From Costco, Walmart, Loblaws, Sobeys & 8 More | Most Failed", "channel": "Broken Canada", "subs": 46900, "views": 213168, "avgViews": 35499, "outlier": 12.92, "durationSec": 1733, "publishedAt": "2026-07-08", "aiContent": false },
+        { "videoId": "oUb1ySSYZYg", "title": "This Is NOT Real Ground Beef (Even Though You Cook With It Every Week)", "channel": "Tasted & Tested", "subs": 67400, "views": 110862, "avgViews": 30559, "outlier": 3.63, "durationSec": 907, "publishedAt": "2026-01-30" },
+        { "videoId": "dPDwV7c58M0", "title": "Testamos Azeites Gallo, Andorinha, Borges e Mais 5 Marcas", "channel": "Verdade Nostálgica", "subs": 24100, "views": 656064, "outlier": 4.79, "durationSec": 816, "publishedAt": "2026-07-21", "language": "portuguese", "note": "EXCLUDED from cadence measurement (portuguese narration); retained for VISUAL treatment, which is language-independent" }
+      ]
+    }
+  },
+
+  "observationsFromSamplingAlone": [
+    "Duration clusters hard by lane. consumer-verdict: 816-1733s (median ~1060s / ~18min). explainer: 660-1959s. archival-documentary is bimodal — a 600-1900s band and a 2800-4700s long-form band. A single global shot-range table cannot serve all three, which is the concrete case for moving shotRangesSec per-profile (STRUCTURE_INTELLIGENCE.md step 5).",
+    "The consumer-verdict lane returned the highest semantic confidence (0.74) AND a channel with three qualifying outliers. Repeatability across a channel's own catalogue is stronger evidence than a single high score.",
+    "Titles in the consumer-verdict lane carry an explicit COUNT and an explicit NEGATIVE ('9 ... And 3 To Avoid', '11 ... to AVOID', 'Most Failed', 'Worst to Best'). Every one of the six pairs a promise with a warning. None is purely positive.",
+    "Two of eight archival-documentary outliers are flagged AI-generated imagery, at 4.94x and 25.91x. Generated stills are not disqualifying in this niche in 2026 — relevant to our own last-resort generation rung, though it says nothing about whether the audience prefers them."
+  ],
+
+  "confidenceFloor": {
+    "rule": "STRUCTURE_INTELLIGENCE.md sets N=8 as the minimum sample for a trustworthy distribution.",
+    "archival-documentary": { "n": 8, "usable": 6, "confidence": "low", "why": "one german and one thin-duration entry removed from cadence measurement" },
+    "explainer": { "n": 6, "usable": 6, "confidence": "low", "why": "below the floor, and the semantic query drifted off the diagram-led format it asked for" },
+    "consumer-verdict": { "n": 6, "usable": 5, "confidence": "low", "why": "below the floor and three of six come from ONE channel, so this is closer to n=3 independent sources" },
+    "honestSummary": "NO lane in this sweep clears N=8 independent sources. Everything derived from it must carry evidenceConfidence 'low' and must not be presented as measured fact. Widening the sample is the first task of any follow-up sweep."
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-08-06",
+  "purpose": "Per-format visual grammar, measured from 2026 small-channel outliers. Consumed by the STRUCTURE_INTELLIGENCE.md evidence layer (build order step 3) and by the media-treatment lane. Sampling method and its limits are in sample_set.json — read that before trusting any number here.",
+
+  "location": {
+    "why": "This file lives in research/ rather than build/intelligence/ because it is CROSS-EPISODE. build/intelligence/ is episode-scoped and cleared by reset_episode.mjs; wiping measured niche evidence on every episode reset would throw away the sweep. It is also not in build/config/ because it is refreshed by re-measurement, and a gate-pinned file would demand user reapproval after every sweep."
+  },
+
+  "howToRead": {
+    "evidenceConfidence": "EVERY lane below is 'low'. No lane reached the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 specimens per lane, not distributions.",
+    "correlational": "These videos over-performed their own channel baseline. Their cut rate and media treatment did not necessarily cause that. Use these as a tolerated RANGE, never as a target to hit.",
+    "measurement": "Visual grammar was read by a multimodal model watching each video (vidIQ vidiq_video_watch / Nexlev watch_youtube_video_and_ask), prompted for counts and timestamps rather than impressions. Shot counts are that model's counts and carry its error; treat a difference of 2-3 shots/min as noise, and a 3x difference as real."
+  },
+
+  "lanes": {
+    "consumer-verdict": {
+      "relevance": "Grocery Verdict's own format.",
+      "specimens": [
+        { "videoId": "950Ijp_q4Aw", "channel": "Consumer Watch Australia", "subs": 27000, "outlier": 15.10 },
+        { "videoId": "bj-CdzelbO0", "channel": "Broken Canada", "subs": 46900, "outlier": 12.92 }
+      ],
+      "cadence": {
+        "shotsPerMinute": { "atOpen": [28, 18], "atMidBody": [22, 28] },
+        "hookDirection": "DIVERGENT — Consumer Watch front-loads (28 shots in the first minute, falling to 22 by 3:00); Broken Canada ramps (18 rising to 28). Both are outliers in the same lane. 'The hook must be the fastest part of the video' is therefore NOT supported."
+      },
+      "transitions": { "hardCutShare": [0.90, 0.81], "otherObserved": ["dissolve", "glitch/flash", "whip", "zoom punch"] },
+      "assetHoldSec": { "productStill": [3, 5], "stockVideo": [2, 4], "screenshot": [2, 6], "document": [3, 5], "logo": [2, 3], "chart": [4, 6], "textCard": [2, 4] },
+      "insetTreatment": {
+        "backdrop": "dark 3D grid, or a blurred enlarged copy of the asset itself",
+        "decoration": "rounded corners plus drop shadow; white border on screenshots",
+        "motion": "slow zoom in/out; logos slide or fade in",
+        "note": "Both specimens independently use a DARK 3D GRID as the default host surface for charts, text cards, logos, maps and any wrong-aspect asset. This is the treatment the backdrop library was built for."
+      },
+      "lowResHandling": "pillarboxed onto the grid backdrop or onto a blurred copy of itself; never stretched. Broken Canada does this for a low-res phone photo, 4:3 archival footage, and a low-res clip — three separate cases in the first four minutes.",
+      "annotations": {
+        "present": true,
+        "styles": ["translucent yellow/green static highlight boxes over ingredient lists and article text", "white leader lines with a text label", "hand-drawn circles in white and red", "yellow highlight circle around a figure on a document"],
+        "tracked": "YES — Broken Canada tracks a leader line to a moving meat package (00:22) and labels machinery on a conveyor (03:06). This is the only lane in the sweep where tracked annotation appears at all."
+      },
+      "dataGraphics": {
+        "chartsUsed": true,
+        "animation": "DIVERGENT — Broken Canada animates bar growth with figures appearing above; Consumer Watch shows a static chart whose numbers do not animate.",
+        "rankingDevice": "horizontal ranked bars, worst grouped at the bottom under a red FAIL bracket (Broken Canada); lower-third bar with a green glow per item (Consumer Watch)"
+      },
+      "text": { "wordsAtOnce": [1, 7], "mirrorsNarration": true, "position": "centre for emphasis, lower third for rankings" },
+      "titleGrammar": "All six sampled titles in this lane pair a promise with a warning and carry an explicit count — '9 ... And 3 To Avoid', '11 ... to AVOID', 'Most Failed', 'Worst to Best'. None is purely positive."
+    },
+
+    "archival-documentary": {
+      "specimens": [ { "videoId": "2ChKCqFnQ90", "channel": "Gilded Metropolis", "subs": 7020, "outlier": 5.70, "durationSec": 4347 } ],
+      "cadence": { "shotsPerMinute": { "atOpen": [11], "atMidBody": [9] }, "note": "roughly a THIRD the cut rate of the consumer lane, and it slows further into the body" },
+      "transitions": {
+        "hardCutShare": [0.15],
+        "dissolveShare": [0.85],
+        "FINDING": "INVERTED against every other lane. This is the single most important result of the sweep. Our locked doctrine of hard cuts >=78% is derived from grocery reference videos and is correct for consumer-verdict, true-crime and explainer — but applying it to an archival documentary would be actively wrong. A history episode cut like a product listicle reads as a product listicle."
+      },
+      "assetHoldSec": { "archivalPhoto": [5, 8], "document": [4, 6], "map": [6, 10], "illustration": [5, 7], "chapterCard": [3, 4] },
+      "insetTreatment": {
+        "backdrop": "solid dark grey/black canvas carrying a film grain and dust overlay",
+        "decoration": "fine thin white outline border, square corners, subtle drop shadow",
+        "motion": "slow push in, slow pull out, or slow horizontal pan",
+        "note": "explicitly NOT blurred side pillars — the panels are left solid dark. A different answer to the same problem the consumer lane solves with blur."
+      },
+      "lowResHandling": "shown as a SMALLER inset on the dark canvas rather than upscaled — preserving sharpness instead of filling the frame. This is exactly the inset-card routing rule, arrived at independently.",
+      "annotations": { "present": false, "note": "no arrows, circles or highlight boxes anywhere in the specimen" },
+      "maps": { "used": true, "style": "period historical maps and borough outline maps", "animation": "static with colour-coded region highlight overlay; NO animated draw-on routes and no moving pins observed", "holdSec": [6, 10] },
+      "documents": { "framing": "inset or zoomed full frame", "emphasis": "slow zoom into the headline section; the rest of the document is NOT dimmed, circled or underlined" },
+      "multiPhoto": "single-image presentation is maintained almost throughout; one stacked panorama layout observed in 44 minutes",
+      "text": { "wordsAtOnce": [2, 8], "style": "white bold sans-serif inside a pink lower-third banner for names; centred chapter cards over a blurred background", "dateStamps": "short badges over the image — 'BY THE 1870S', 'IN JUNE 1869'" },
+      "noAssetFallback": ["generic period illustrations and engravings", "chapter title card over a blurred thematic background", "architectural detail cutaways and wider ambient street photographs"]
+    },
+
+    "stills-led": {
+      "note": "A sub-form worth separating: a video carried almost entirely by photographs. Directly relevant to any episode where sourcing returns stills and no motion.",
+      "specimens": [ { "videoId": "Ng48Y0FmWGA", "channel": "Rare Story", "subs": 10200, "outlier": 6.33 } ],
+      "cadence": { "shotsPerMinute": { "atOpen": [10], "atMidBody": [10] }, "note": "perfectly uniform — no ramp at all, and it still outperformed its channel 6x" },
+      "transitions": { "hardCutShare": [1.0], "dissolveShare": [0.0], "style": "hard cuts masked by a brief fade-to-black/flash. Zero dissolves." },
+      "assetHoldSec": { "photograph": [5, 6] },
+      "insetTreatment": { "backdrop": "solid pure black pillars", "decoration": "NONE — no border, no matte, no drop shadow, no rounded corners", "note": "the plainest treatment in the sweep, and it works. Decoration is not a requirement." },
+      "motionRule": {
+        "FINDING": "EVERY photograph carries continuous motion — a slow push-in or subtle pan. The analysis states plainly that no photo is 100% static. This holds across all five specimens in every lane: not one static still was observed anywhere in the sweep.",
+        "implication": "A static still is not a stylistic choice in 2026 long-form. It reads as a stalled player."
+      },
+      "multiPhoto": "side-by-side and triptych comparison layouts, animating together under one shared slow zoom",
+      "annotations": { "present": false },
+      "text": { "wordsAtOnce": [15, 25], "style": "full sentences, 2-4 lines, bottom-centre, white sans-serif with a black drop shadow, whole caption appears at once and holds for the slide", "FINDING": "the ONLY lane that breaks the 1-8 word rule, because the text IS the content — the viewer reads trivia while looking at the photograph. Text density is bound to format, not to a house style." },
+      "sustainDevices": ["continuous Ken Burns motion on every image", "uniform tight 5-6s rhythm", "a self-contained piece of trivia per photograph", "corner widget and periodic CTA animation"]
+    },
+
+    "true-crime": {
+      "specimens": [ { "videoId": "Qg2Y98Q36zE", "channel": "Total Crime", "subs": 12000, "outlier": 37.61, "durationSec": 2803 } ],
+      "cadence": { "shotsPerMinute": { "atOpen": [22], "atMidBody": [24] }, "note": "near-flat, slightly ramping" },
+      "transitions": { "hardCutShare": [0.78], "dissolveShare": [0.12], "otherObserved": ["glitch / camera-shutter flash at ~10% — a lane-specific device, reading as evidence photography"] },
+      "assetHoldSec": { "casePhoto": [2, 4], "mugshot": [2, 5], "newspaperClipping": [3, 5], "policeRecord": [2.5, 4], "locationFootage": [1.5, 3.5], "textCard": [1.5, 2.5] },
+      "insetTreatment": { "backdrop": "blurred enlarged copy of the asset itself, or a dark ambient background", "decoration": "subtle white matte border with a soft drop shadow; no vignette and no evidence-tag styling", "motion": "slow push-in or static" },
+      "lowResHandling": "blurred enlarged side panels, or inset on a custom dark background; low-res items get a soft glow and high-contrast grading rather than upscaling",
+      "documents": { "framing": "inset", "emphasis": "slow push-in toward the key section, with surrounding elements sometimes dimmed" },
+      "maps": { "used": false, "FINDING": "no maps at all. Location is established by aerial drone footage plus a text stamp ('ALBANY, GEORGIA 2014'). A map is not the only way to place a story, and this lane's outlier chose not to use one." },
+      "chronologyDevice": "date/place stamps over aerial footage. No linear timeline graphic and no corkboard string chart — despite both being the genre cliché.",
+      "annotations": { "present": false },
+      "text": { "wordsAtOnce": [3, 8], "position": "centred or lower third", "animation": "static drop-in or a subtle horizontal line slide-in" },
+      "noAssetFallback": ["cinematic driving footage (dashcam, side mirror)", "aerial drone shots of neighbourhoods", "talking-head interview cutaways", "stylised reenactment"]
+    },
+
+    "explainer": {
+      "specimens": [ { "videoId": "vFMnz75y5y4", "channel": "Large Lads Studios", "subs": 18500, "outlier": 44.53 } ],
+      "sampleWarning": "The semantic query asked for diagram-and-chart-led explainers and the index returned gaming/process content instead. That drift is itself a finding: the animated-diagram explainer is not where 2026 small-channel outliers cluster. This lane is the thinnest in the sweep.",
+      "cadence": { "shotsPerMinute": { "atOpen": [17], "atMidBody": [25] }, "note": "ramps into the body" },
+      "transitions": { "hardCutShare": [0.98], "dissolveShare": [0.015], "note": "the most hard-cut-dominant specimen measured" },
+      "assetHoldSec": { "clipFootage": [1.5, 4], "map": [3, 8], "infographic": [2, 2] },
+      "structureSignposting": {
+        "device": "full-screen chapter card, centred white serif over a dark smoke background, with a recurring smoke/ink transition heralding every section",
+        "holdSec": [1, 2],
+        "FINDING": "section cards hold only 1-2 SECONDS. A structural marker does not need dwell time to work — it needs to be unmistakable and recurring. Our own card floors should not assume a section header needs a long read."
+      },
+      "dataGraphics": { "chartsUsed": "barely — one static infographic held ~2s in a 29-minute video", "sequentialBuild": false, "numberAnimation": false },
+      "annotations": { "present": false },
+      "text": { "wordsAtOnce": [2, 5], "mirrorsNarration": false, "FINDING": "text LABELS the concept rather than repeating the narration — the opposite of the consumer lane, where on-screen text mirrors the voiceover. Whether text should echo or complement the VO is format-bound." },
+      "noAssetFallback": ["atmospheric film and TV b-roll", "concept art and digital maps", "dark textures — smoke, fog, black screens"]
+    }
+  },
+
+  "crossLaneFindings": [
+    {
+      "id": "hard-cut-share-is-not-universal",
+      "severity": "high",
+      "finding": "Dominant-transition share ranges from 0.15 to 0.98 hard cuts across five specimens. Archival documentary is 85% DISSOLVES; explainer is 98% hard cuts. Our locked 'hard cuts >=78%' doctrine is derived from grocery reference videos and holds for consumer-verdict (0.81-0.90), true-crime (0.78) and explainer (0.98) — and is inverted for archival documentary.",
+      "action": "transitionMix must move from a global rule to a per-profile envelope. A global constant here does not enforce quality; it enforces sameness."
+    },
+    {
+      "id": "cadence-varies-threefold",
+      "severity": "high",
+      "finding": "Shots per minute at open: 9-11 (archival), 10 (stills-led), 17 (explainer), 18-28 (consumer-verdict), 22 (true-crime). A single global shotRangesSec cannot serve this spread.",
+      "action": "confirms STRUCTURE_INTELLIGENCE.md step 5 — move shotRangesSec per-profile."
+    },
+    {
+      "id": "hook-is-not-always-the-fastest-part",
+      "severity": "medium",
+      "finding": "Three of five specimens RAMP (Broken Canada 18->28, Large Lads 17->25, Total Crime 22->24) while one front-loads (Consumer Watch 28->22) and one is flat (Rare Story 10->10). Two outliers in the SAME lane disagree.",
+      "action": "do not encode 'the hook is the fastest section' as a rule. Cadence direction is a per-episode decision the script should drive, and the envelope should tolerate both."
+    },
+    {
+      "id": "no-static-stills-anywhere",
+      "severity": "high",
+      "finding": "Across five specimens and every lane, not one static photograph was observed. Rare Story's analysis states it explicitly: no photo is 100% static.",
+      "action": "the strongest and most universal result in the sweep. Motion on every still should be a hard floor, not a default — a still with no motionTreatment should fail rather than render."
+    },
+    {
+      "id": "inset-backdrop-has-four-valid-answers",
+      "severity": "medium",
+      "finding": "Wrong-aspect assets are hosted on: a dark 3D grid (consumer), a blurred enlarged copy of the asset (consumer, true-crime), a solid dark canvas with film grain and a thin white border (archival), and plain solid black pillars with no decoration at all (stills-led). All four are on outlier videos.",
+      "action": "vindicates the portability split — framing CLASS belongs in build/config (portable), backdrop APPEARANCE belongs in production/ (channel-scoped). Also: decoration is optional. The plainest treatment in the sweep still returned 6x."
+    },
+    {
+      "id": "annotations-are-lane-specific",
+      "severity": "medium",
+      "finding": "Annotations appear in the consumer-verdict lane only — and both specimens use them heavily, including genuinely TRACKED leader lines following a moving package. All three of archival-documentary, true-crime and explainer use none whatsoever.",
+      "action": "build the tracked-annotation lane, but gate it per-profile. Putting callouts on an archival documentary would be a genre error, not an upgrade."
+    },
+    {
+      "id": "text-density-is-format-bound",
+      "severity": "medium",
+      "finding": "1-7 words (consumer), 2-8 (archival), 3-8 (true-crime), 2-5 (explainer) — and 15-25 words in full sentences for the stills-led read-along. The consumer lane mirrors the narration; the explainer lane deliberately does not.",
+      "action": "maximumWordsPerCard and 'text mirrors VO' both belong per-profile, not in a house style."
+    },
+    {
+      "id": "the-genre-cliche-is-not-what-outliers-do",
+      "severity": "low",
+      "finding": "The true-crime outlier uses no maps, no timeline graphic and no corkboard string chart. The archival documentary uses no animated map routes. The explainer uses essentially no charts. In each case the expected genre device was absent from the video that over-performed.",
+      "action": "treat capability inventory and format expectation as separate questions. Having a map renderer is not a reason to use a map."
+    }
+  ],
+
+  "limitsOfThisSweep": [
+    "n=1 specimen for archival-documentary, stills-led, true-crime and explainer. Two for consumer-verdict. Nothing here is a distribution.",
+    "Nexlev's watch_youtube_video_and_ask is rate-limited to ONE call per 24 hours on the free plan; the remaining four analyses ran on vidIQ credits at 25 each. A wider sweep is paced by that limit, not by effort.",
+    "Shot counts come from a multimodal model's reading, not from frame-differencing. build/tools/analyze_reference_videos.mjs measures scene changes directly and should be run over downloaded copies to confirm the cadence figures before they harden into envelopes.",
+    "Comment mining (pain points) was not performed in this sweep — that is step 4 and is still outstanding.",
+    "Own-channel retention, the only causal signal available, does not exist yet because nothing has been published."
+  ]
+}

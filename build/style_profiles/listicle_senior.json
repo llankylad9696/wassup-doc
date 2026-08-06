@@ -80,5 +80,140 @@
       "authored chart, diagram, source plate, evidence graphic": "animated-graphic (scale/entry motion is mandatory)",
       "transitions": "gentle dissolves acceptable; hard cuts fine between items — no universal visible-transition rule"
     }
+  },
+  "measuredGrammar": {
+    "lane": "consumer-verdict",
+    "relevance": "Grocery Verdict's own format. Highest semantic confidence in the sweep (0.74), and the only lane with two independent channels measured.",
+    "specimens": [
+      {
+        "videoId": "950Ijp_q4Aw",
+        "channel": "Consumer Watch Australia",
+        "subs": 27000,
+        "outlier": 15.1
+      },
+      {
+        "videoId": "bj-CdzelbO0",
+        "channel": "Broken Canada",
+        "subs": 46900,
+        "outlier": 12.92
+      }
+    ],
+    "visualChangesPerMinute": {
+      "atOpen": [
+        28,
+        18
+      ],
+      "atMidBody": [
+        22,
+        28
+      ],
+      "note": "visualChangesPerMinute counts EVERY visual change the analysis saw — a new media asset, a text card, an overlay appearing. It is therefore an UPPER BOUND on cuts, and is not the same measure as this profile's authored pacing.cutsPerMinute. Confirm with build/tools/analyze_reference_videos.mjs frame-differencing over downloaded copies before either number is hardened into an envelope."
+    },
+    "conflictWithAuthoredPacing": {
+      "authoredCutsPerMinute": [
+        4,
+        8
+      ],
+      "measuredVisualChangesPerMinute": [
+        18,
+        28
+      ],
+      "status": "UNRESOLVED — recorded, not applied",
+      "_why": "The widest gap of any profile: 3-4x. Even allowing that visual changes over-count cuts, a gap this size is unlikely to be entirely definitional. This is the single most important thing for the next sweep to settle, because it is our own lane."
+    },
+    "hookDirection": {
+      "FINDING": "DIVERGENT within the same lane. Consumer Watch front-loads (28 at open falling to 22); Broken Canada ramps (18 rising to 28). Two outliers in one lane disagree.",
+      "guidance": "do not encode 'the hook is the fastest section'. Cadence direction is a per-episode decision the script drives, and the envelope must tolerate both."
+    },
+    "transitionMix": {
+      "hardCutShare": [
+        0.81,
+        0.9
+      ],
+      "otherObserved": [
+        "dissolve",
+        "glitch/flash",
+        "whip",
+        "zoom punch"
+      ]
+    },
+    "assetHoldSec": {
+      "productStill": [
+        3,
+        5
+      ],
+      "stockVideo": [
+        2,
+        4
+      ],
+      "screenshot": [
+        2,
+        6
+      ],
+      "document": [
+        3,
+        5
+      ],
+      "logo": [
+        2,
+        3
+      ],
+      "chart": [
+        4,
+        6
+      ],
+      "textCard": [
+        2,
+        4
+      ]
+    },
+    "insetTreatment": {
+      "backdrop": "dark 3D grid, or a blurred enlarged copy of the asset itself",
+      "decoration": "rounded corners plus drop shadow; white border on screenshots",
+      "motion": "slow zoom in/out; logos slide or fade in",
+      "CONFIRMS": "Both specimens independently use a DARK 3D GRID as the default host for charts, text cards, logos, maps and any wrong-aspect asset. This is precisely what production/BACKDROP_LIBRARY.json was built to provide."
+    },
+    "lowResHandling": "pillarboxed onto the grid backdrop or a blurred copy of itself, never stretched. Broken Canada does this three separate times in its first four minutes.",
+    "annotations": {
+      "present": true,
+      "styles": [
+        "translucent yellow/green static highlight boxes over ingredient lists and article text",
+        "white leader lines with a text label",
+        "hand-drawn circles in white and red",
+        "yellow highlight circle around a figure on a document"
+      ],
+      "tracked": true,
+      "FINDING": "the ONLY lane in the sweep using annotations at all, and Broken Canada genuinely TRACKS a leader line to a moving package (00:22) and labels machinery on a conveyor (03:06). This is the evidence for building the tracked-annotation lane — and for gating it to this profile."
+    },
+    "dataGraphics": {
+      "chartsUsed": true,
+      "animation": "DIVERGENT — Broken Canada animates bar growth with figures appearing above; Consumer Watch's chart numbers do not animate.",
+      "rankingDevice": "horizontal ranked bars with the worst grouped under a red FAIL bracket (Broken Canada); lower-third bar with a green glow per item (Consumer Watch)"
+    },
+    "text": {
+      "wordsAtOnce": [
+        1,
+        7
+      ],
+      "mirrorsNarration": true,
+      "position": "centre for emphasis, lower third for rankings"
+    },
+    "titleGrammar": "all six sampled titles pair a promise with a warning and carry an explicit count — '9 ... And 3 To Avoid', 'Most Failed', 'Worst to Best'. None is purely positive.",
+    "provenance": {
+      "measuredAt": "2026-08-06",
+      "source": "research/niche_evidence/niche_evidence.json",
+      "sampling": "research/niche_evidence/sample_set.json",
+      "evidenceConfidence": "low",
+      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+    },
+    "universal": {
+      "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+      "noStaticStills": {
+        "finding": "Not one static photograph was observed in any specimen, in any lane. The stills-led specimen's analysis states it outright: no photo is 100% static.",
+        "implication": "In 2026 long-form, a still with no motion does not read as a stylistic choice — it reads as a stalled player.",
+        "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
+        "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
+      }
+    }
   }
 }

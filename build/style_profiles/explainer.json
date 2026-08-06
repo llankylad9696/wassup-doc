@@ -80,5 +80,97 @@
       "video already containing camera movement": "hold — no additional zoom",
       "transitions": "hard cuts preferred for pace; no universal visible-transition rule"
     }
+  },
+  "measuredGrammar": {
+    "lane": "explainer",
+    "specimens": [
+      {
+        "videoId": "vFMnz75y5y4",
+        "channel": "Large Lads Studios",
+        "subs": 18500,
+        "outlier": 44.53
+      }
+    ],
+    "sampleWarning": "The semantic query asked for diagram-and-chart-led explainers; the index returned gaming and process content instead. That drift is itself a finding — the animated-diagram explainer is not where 2026 small-channel outliers cluster. Thinnest lane in the sweep.",
+    "visualChangesPerMinute": {
+      "atOpen": 17,
+      "atMidBody": 25,
+      "note": "visualChangesPerMinute counts EVERY visual change the analysis saw — a new media asset, a text card, an overlay appearing. It is therefore an UPPER BOUND on cuts, and is not the same measure as this profile's authored pacing.cutsPerMinute. Confirm with build/tools/analyze_reference_videos.mjs frame-differencing over downloaded copies before either number is hardened into an envelope."
+    },
+    "conflictWithAuthoredPacing": {
+      "authoredCutsPerMinute": [
+        8,
+        14
+      ],
+      "measuredVisualChangesPerMinute": [
+        17,
+        25
+      ],
+      "status": "UNRESOLVED — recorded, not applied"
+    },
+    "transitionMix": {
+      "hardCutShare": 0.98,
+      "dissolveShare": 0.015,
+      "note": "the most hard-cut-dominant specimen measured"
+    },
+    "assetHoldSec": {
+      "clipFootage": [
+        1.5,
+        4
+      ],
+      "map": [
+        3,
+        8
+      ],
+      "infographic": [
+        2,
+        2
+      ]
+    },
+    "structureSignposting": {
+      "device": "full-screen chapter card, centred serif over a dark smoke background, with a recurring smoke/ink transition heralding every section",
+      "holdSec": [
+        1,
+        2
+      ],
+      "FINDING": "section cards hold only 1-2 SECONDS. A structural marker does not need dwell time — it needs to be unmistakable and recurring. Our card floors should not assume a section header needs a long read."
+    },
+    "dataGraphics": {
+      "chartsUsed": "barely — one static infographic held ~2s across 29 minutes",
+      "sequentialBuild": false,
+      "numberAnimation": false
+    },
+    "annotations": {
+      "present": false
+    },
+    "text": {
+      "wordsAtOnce": [
+        2,
+        5
+      ],
+      "mirrorsNarration": false,
+      "FINDING": "text LABELS the concept rather than repeating the narration — the opposite of the consumer lane. Whether text echoes or complements the VO is format-bound, not a house style."
+    },
+    "noAssetFallback": [
+      "atmospheric film and TV b-roll",
+      "concept art and digital maps",
+      "dark textures — smoke, fog, black"
+    ],
+    "provenance": {
+      "measuredAt": "2026-08-06",
+      "source": "research/niche_evidence/niche_evidence.json",
+      "sampling": "research/niche_evidence/sample_set.json",
+      "evidenceConfidence": "low",
+      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+    },
+    "universal": {
+      "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+      "noStaticStills": {
+        "finding": "Not one static photograph was observed in any specimen, in any lane. The stills-led specimen's analysis states it outright: no photo is 100% static.",
+        "implication": "In 2026 long-form, a still with no motion does not read as a stylistic choice — it reads as a stalled player.",
+        "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
+        "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
+      }
+    }
   }
 }

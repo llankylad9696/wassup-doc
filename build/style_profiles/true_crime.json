@@ -1,19 +1,81 @@
 {
   "id": "true_crime",
-  "detect": ["murder|disappearance|case of", "detectives|investigators", "the night of", "evidence|forensic"],
+  "detect": [
+    "murder|disappearance|case of",
+    "detectives|investigators",
+    "the night of",
+    "evidence|forensic"
+  ],
   "audience": "general 20-55, retention-critical",
-  "pacing": { "cutsPerMinute": [5, 10], "takeoverHoldMax": 6, "brollSegmentMax": 8, "thVisibleMin": 0.0, "tension": "cut cadence tightens toward reveals; hold longer on aftermath beats" },
-  "hook": { "coldOpenMaxSec": 12, "firstPayoffMaxSec": 45, "device": "the anomaly — the one detail that doesn't fit, stated in the first two sentences" },
-  "retention": { "openLoops": "withhold the identity/motive; tease evidence items", "patternInterruptEverySec": 35, "midRollReHook": "second twist or contradiction", "outro": "unresolved question or verdict, invite theories in comments" },
-  "sources": { "primary": ["internet-archive newsreels/broadcasts", "loc.gov", "wikimedia commons (locations, portraits)", "openverse", "maps for locations/timelines"], "reenactment": "abstract/atmospheric b-roll (empty streets, slow pans, weather) — never literal staged violence", "documents": "case files, newspaper clippings with redaction/highlight motifs" },
-  "sfx": { "character": "tense, sparse (low pulses, subtle risers, paper/foley)", "densityPerMinute": [2, 4], "avoid": ["comedic", "bright chimes"] },
+  "pacing": {
+    "cutsPerMinute": [
+      5,
+      10
+    ],
+    "takeoverHoldMax": 6,
+    "brollSegmentMax": 8,
+    "thVisibleMin": 0,
+    "tension": "cut cadence tightens toward reveals; hold longer on aftermath beats"
+  },
+  "hook": {
+    "coldOpenMaxSec": 12,
+    "firstPayoffMaxSec": 45,
+    "device": "the anomaly — the one detail that doesn't fit, stated in the first two sentences"
+  },
+  "retention": {
+    "openLoops": "withhold the identity/motive; tease evidence items",
+    "patternInterruptEverySec": 35,
+    "midRollReHook": "second twist or contradiction",
+    "outro": "unresolved question or verdict, invite theories in comments"
+  },
+  "sources": {
+    "primary": [
+      "internet-archive newsreels/broadcasts",
+      "loc.gov",
+      "wikimedia commons (locations, portraits)",
+      "openverse",
+      "maps for locations/timelines"
+    ],
+    "reenactment": "abstract/atmospheric b-roll (empty streets, slow pans, weather) — never literal staged violence",
+    "documents": "case files, newspaper clippings with redaction/highlight motifs"
+  },
+  "sfx": {
+    "character": "tense, sparse (low pulses, subtle risers, paper/foley)",
+    "densityPerMinute": [
+      2,
+      4
+    ],
+    "avoid": [
+      "comedic",
+      "bright chimes"
+    ]
+  },
   "bgm": "dark ambient pulse, drops to silence before reveals",
   "typography": "evidence-tag mono labels, timestamp lower-thirds",
   "compliance": "victims treated with dignity; allegations labeled alleged; source every factual claim on-screen",
-  "structure": ["anomaly cold open", "the normal before", "the event", "investigation beats (evidence items as chapters)", "twist", "resolution/unresolved outro"],
+  "structure": [
+    "anomaly cold open",
+    "the normal before",
+    "the event",
+    "investigation beats (evidence items as chapters)",
+    "twist",
+    "resolution/unresolved outro"
+  ],
   "motionGrammar": {
     "_doc": "2026-07-13 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Still-image beats must declare media.motionTreatment from treatments (storyboard.mjs hard-fails). push/zoom on hasCameraMotion:true clips hard-fails.",
-    "treatments": ["hold", "slow-push", "pan-settle", "document-push", "crop-reveal", "map-route", "detail-push", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"],
+    "treatments": [
+      "hold",
+      "slow-push",
+      "pan-settle",
+      "document-push",
+      "crop-reveal",
+      "map-route",
+      "detail-push",
+      "parallax-2.5d",
+      "contextual-evidence",
+      "layered-blur",
+      "collage-build"
+    ],
     "rules": {
       "emotional/aftermath beat": "restrained hold or very slow push — never fast motion",
       "case file / newspaper clipping": "contextual-evidence, document-push, or crop-reveal with redaction/highlight motif",
@@ -24,6 +86,109 @@
       "map (locations/timeline)": "map-route",
       "atmospheric b-roll with camera movement": "hold — no additional zoom",
       "transitions": "hard cuts tighten tension toward reveals; dissolves only on time skips"
+    }
+  },
+  "measuredGrammar": {
+    "lane": "true-crime",
+    "specimens": [
+      {
+        "videoId": "Qg2Y98Q36zE",
+        "channel": "Total Crime",
+        "subs": 12000,
+        "outlier": 37.61
+      }
+    ],
+    "visualChangesPerMinute": {
+      "atOpen": 22,
+      "atMidBody": 24,
+      "note": "visualChangesPerMinute counts EVERY visual change the analysis saw — a new media asset, a text card, an overlay appearing. It is therefore an UPPER BOUND on cuts, and is not the same measure as this profile's authored pacing.cutsPerMinute. Confirm with build/tools/analyze_reference_videos.mjs frame-differencing over downloaded copies before either number is hardened into an envelope."
+    },
+    "conflictWithAuthoredPacing": {
+      "authoredCutsPerMinute": [
+        5,
+        10
+      ],
+      "measuredVisualChangesPerMinute": [
+        22,
+        24
+      ],
+      "status": "UNRESOLVED — recorded, not applied"
+    },
+    "transitionMix": {
+      "hardCutShare": 0.78,
+      "dissolveShare": 0.12,
+      "laneSpecific": "glitch / camera-shutter flash at ~10%, reading as evidence photography"
+    },
+    "assetHoldSec": {
+      "casePhoto": [
+        2,
+        4
+      ],
+      "mugshot": [
+        2,
+        5
+      ],
+      "newspaperClipping": [
+        3,
+        5
+      ],
+      "policeRecord": [
+        2.5,
+        4
+      ],
+      "locationFootage": [
+        1.5,
+        3.5
+      ],
+      "textCard": [
+        1.5,
+        2.5
+      ]
+    },
+    "insetTreatment": {
+      "backdrop": "blurred enlarged copy of the asset itself, or a dark ambient background",
+      "decoration": "subtle white matte border with a soft drop shadow; no vignette, no evidence-tag styling"
+    },
+    "lowResHandling": "blurred enlarged side panels, or inset on a dark background; low-res items get a soft glow and high-contrast grading rather than upscaling",
+    "documents": {
+      "emphasis": "slow push-in toward the key section, surrounding elements sometimes dimmed"
+    },
+    "maps": {
+      "used": false,
+      "FINDING": "no maps at all. Location is established by aerial footage plus a text stamp ('ALBANY, GEORGIA 2014'). Having a map renderer is not a reason to use a map."
+    },
+    "chronologyDevice": "date/place stamps over aerial footage. No linear timeline graphic and no corkboard string chart, despite both being the genre cliché.",
+    "annotations": {
+      "present": false
+    },
+    "text": {
+      "wordsAtOnce": [
+        3,
+        8
+      ],
+      "animation": "static drop-in or a subtle horizontal line slide-in"
+    },
+    "noAssetFallback": [
+      "cinematic driving footage",
+      "aerial drone shots of neighbourhoods",
+      "talking-head cutaways",
+      "stylised reenactment"
+    ],
+    "provenance": {
+      "measuredAt": "2026-08-06",
+      "source": "research/niche_evidence/niche_evidence.json",
+      "sampling": "research/niche_evidence/sample_set.json",
+      "evidenceConfidence": "low",
+      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+    },
+    "universal": {
+      "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+      "noStaticStills": {
+        "finding": "Not one static photograph was observed in any specimen, in any lane. The stills-led specimen's analysis states it outright: no photo is 100% static.",
+        "implication": "In 2026 long-form, a still with no motion does not read as a stylistic choice — it reads as a stalled player.",
+        "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
+        "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
+      }
     }
   }
 }
