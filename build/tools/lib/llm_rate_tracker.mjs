@@ -148,6 +148,9 @@ export function checkAvailability(root, model, keyIndex, limits) {
 // released (not persisted) once the real call finishes -- recordCall still persists the real entry
 // to the file exactly as before, so cross-process/file-based tracking is unaffected.
 const inFlight = new Map();
+// Monotonic id so releaseReservation can remove the CALLER's entry rather than whichever happens to
+// be last. Process-local and never persisted -- in-flight slots do not outlive the process.
+let reservationSeq = 0;
 function inFlightEntries(key, now) {
   const arr = (inFlight.get(key) || []).filter((e) => now - e.t < RPD_WINDOW_MS);
   inFlight.set(key, arr);
@@ -181,16 +184,29 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
       + reserved.filter((e) => e.t >= now - RPM_WINDOW_MS).reduce((sum, e) => sum + (e.tokens || 0), 0);
     if (tokensThisMinute + estimatedTokens > limits.tpm) return false;
   }
-  reserved.push({ t: now, tokens: estimatedTokens });
+  const id = ++reservationSeq;
+  reserved.push({ t: now, tokens: estimatedTokens, id });
   inFlight.set(key, reserved);
-  return true;
+  return { key, id };
 }
 /** Release an in-process reservation once the real call has resolved (recordCall persists the
- * actual entry separately -- this only frees the temporary in-flight slot). */
-export function releaseReservation(model, keyIndex) {
-  const key = comboKey(model, keyIndex);
-  const arr = inFlight.get(key);
-  if (arr && arr.length) arr.pop();
+ * actual entry separately -- this only frees the temporary in-flight slot).
+ *
+ * TAKES THE HANDLE returned by reserveIfAvailable, not (model, keyIndex) (2026-08-06). It used to
+ * pop() the LAST in-flight entry for the combo, which is only correct if reservations resolve in
+ * the order they were made. They do not: under the 48-lane concurrency pool, a lane that reserved
+ * 100 estimated tokens and finished fast would pop the entry of a lane that reserved 5000 and is
+ * still running. The COUNT stayed balanced, which is why this survived review, but the TOKENS did
+ * not -- the tracker then believed 100 tokens were in flight while 5000 really were, under-reserving
+ * TPM. That is precisely the ceiling this reservation gate was added to defend (see the 2026-07-30
+ * note above: a confirmed live 429 storm). Removing the caller's own entry by id makes the
+ * accounting correct regardless of completion order. */
+export function releaseReservation(handle) {
+  if (!handle || !handle.key || !handle.id) return; // unknown-model reservations hold no slot
+  const arr = inFlight.get(handle.key);
+  if (!arr) return;
+  const at = arr.findIndex((e) => e.id === handle.id);
+  if (at >= 0) arr.splice(at, 1);
 }
 
 /** Timestamp (ms) of the most recent recorded call against this (model, keyIndex) combo, or 0 if

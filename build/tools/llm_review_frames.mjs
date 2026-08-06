@@ -27,7 +27,20 @@ const sheet = JSON.parse(fs.readFileSync(SHEET, "utf8"));
 if (sheet.episode !== EP) { console.error(`review sheet is for ${sheet.episode}, not ${EP}`); process.exit(1); }
 
 const reviewerRunId = String(process.env.STAGE_RUN_ID || "");
-if (reviewerRunId && sheet.producerRunId && reviewerRunId === sheet.producerRunId) {
+// FAIL CLOSED (2026-08-06): this used to read `if (reviewerRunId && sheet.producerRunId && ...)`, so
+// an unset STAGE_RUN_ID made reviewerRunId "" and skipped the independence check altogether -- the
+// one condition under which independence CANNOT be established was the one that waved it through.
+// Same for a sheet with no recorded producerRunId. stage_runner always sets STAGE_RUN_ID, so this
+// costs a correct invocation nothing; it only closes the bypass.
+if (!reviewerRunId) {
+  console.error("llm_review_frames: STAGE_RUN_ID is not set, so this run's independence from the frame-extraction producer cannot be established. Run via the npm script so stage_runner issues a stage identity; do not invoke this tool directly.");
+  process.exit(1);
+}
+if (!sheet.producerRunId) {
+  console.error("llm_review_frames: the review sheet records no producerRunId, so independence cannot be checked. Re-run the frame-extraction step under stage_runner so it stamps its own run id.");
+  process.exit(1);
+}
+if (reviewerRunId === sheet.producerRunId) {
   console.error(`llm_review_frames: this stage run (${reviewerRunId}) is the SAME as the frame-extraction producer run -- independence requires a separate stage_runner invocation; re-run audit_semantic_frames.mjs's extraction step as its own stage, then this tool as another`);
   process.exit(1);
 }

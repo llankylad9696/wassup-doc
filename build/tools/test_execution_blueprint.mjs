@@ -9,7 +9,19 @@ const fail = [];
 const mapText = read("production/EXECUTION_MAP.json");
 const map = JSON.parse(mapText);
 const pkg = JSON.parse(read("package.json"));
-const cursor = JSON.parse(read("build/episode_cursor.json"));
+// EPISODE-SCOPED INPUT (2026-08-06). build/episode_cursor.json is per-episode state that
+// reset_episode.mjs deletes by design, so on a freshly reset workspace -- the normal state before
+// episode 1 -- this used to crash with a raw ENOENT stack trace and take the whole architecture
+// suite down with it. Absence is only VALID when no episode is declared; mid-episode it is a real
+// failure, so this does not become a blanket skip. build/production_mode.json is what declares an
+// episode, so it decides which of the two this is.
+const episodeDeclared = existsSync(resolve(root, "build/production_mode.json"));
+const cursorPath = resolve(root, "build/episode_cursor.json");
+const cursorPresent = existsSync(cursorPath);
+if (episodeDeclared && !cursorPresent) {
+  fail.push("build/episode_cursor.json is missing while an episode is declared in build/production_mode.json -- run refresh_episode_cursor.mjs");
+}
+const cursor = cursorPresent ? JSON.parse(readFileSync(cursorPath, "utf8")) : null;
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const continueHere = read("CONTINUE_HERE.md");
 
@@ -51,20 +63,25 @@ for (const rel of map.resumeReadOrder || []) {
   const file = rel.split("#")[0];
   if (!existsSync(resolve(root, file))) fail.push(`resume file missing: ${file}`);
 }
-for (const required of [
-  "contextFiles",
-  "acquisitionBudget",
-  "itemCursor",
-  "stage",
-  "episode",
-  "planSha256",
-]) {
-  if (cursor[required] == null) fail.push(`cursor missing ${required}`);
-}
 const mapSha = createHash("sha256").update(mapText).digest("hex");
-if (cursor.executionMapSha256 !== mapSha) fail.push("cursor is stale against execution map");
-if (!cursor.acquisitionBudget?.planIsGapFree) fail.push("current plan is not gap-free");
-if (!cursor.acquisitionBudget?.autonomousRecovery) fail.push("coverage recovery policy missing");
+// Cursor-dependent assertions describe the CURRENT episode's plan. With no cursor there is no
+// current episode and nothing to assert; the "is it legitimately absent" question is already
+// answered above, so reaching here with cursor === null means the workspace is genuinely idle.
+if (cursor) {
+  for (const required of [
+    "contextFiles",
+    "acquisitionBudget",
+    "itemCursor",
+    "stage",
+    "episode",
+    "planSha256",
+  ]) {
+    if (cursor[required] == null) fail.push(`cursor missing ${required}`);
+  }
+  if (cursor.executionMapSha256 !== mapSha) fail.push("cursor is stale against execution map");
+  if (!cursor.acquisitionBudget?.planIsGapFree) fail.push("current plan is not gap-free");
+  if (!cursor.acquisitionBudget?.autonomousRecovery) fail.push("coverage recovery policy missing");
+}
 if (!continueHere.includes("build/episode_cursor.json")) fail.push("front door does not require cursor");
 if (!blueprint.includes("Autonomous segment-level coverage recovery")) {
   fail.push("blueprint lacks autonomous coverage recovery");
@@ -182,6 +199,8 @@ if (fail.length) {
   process.exit(1);
 }
 console.log(
-  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, live cursor/map hash, ` +
+  // Do not claim the cursor was verified when there was no cursor to verify -- a test that overstates
+  // what it checked is how a green suite starts meaning nothing.
+  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, ${cursor ? "live cursor/map hash" : "no episode in flight (cursor checks not applicable)"}, ` +
     "episode-neutral entry files, acquisition budget, and recovery policy verified.",
 );

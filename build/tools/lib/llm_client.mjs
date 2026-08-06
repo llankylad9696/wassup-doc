@@ -300,14 +300,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
       recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
-      if (reserved) releaseReservation(model, keyIndex);
+      if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
       recordCall(root, model, keyIndex, 0);
-      if (reserved) releaseReservation(model, keyIndex);
+      if (reserved) releaseReservation(reserved);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
       // disabled (confirmed live 2026-07-30 -- ACCOUNT_STATE_INVALID) returns 401 on EVERY call,

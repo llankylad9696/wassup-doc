@@ -46,11 +46,35 @@ export function sha256File(file) {
   return hash.digest("hex");
 }
 
+// SYMLINK CONTAINMENT (2026-08-06): path.resolve only normalises "..", it does not follow links, so
+// a symlink INSIDE the repo pointing anywhere on disk used to pass this check and let a caller read
+// or write outside the project. Resolving the real path closes that, but realpathSync throws on a
+// path that does not exist yet -- and assertInside is called on OUTPUT paths before they are created
+// (reset_episode's --json-plan, every manifest writer). So walk up to the deepest ancestor that DOES
+// exist, take its real path, and re-attach the not-yet-created tail: the tail cannot itself be a
+// symlink, because it is not on disk.
+function realpathOfDeepestExisting(target) {
+  let head = target;
+  const tail = [];
+  for (;;) {
+    try { return path.join(fs.realpathSync(head), ...tail.reverse()); }
+    catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      const parent = path.dirname(head);
+      if (parent === head) return target; // reached the filesystem root without finding anything real
+      tail.push(path.basename(head));
+      head = parent;
+    }
+  }
+}
 export function assertInside(root, target) {
-  const base = path.resolve(root);
-  const resolved = path.resolve(target);
+  const base = realpathOfDeepestExisting(path.resolve(root));
+  const resolved = realpathOfDeepestExisting(path.resolve(target));
   if (resolved !== base && !resolved.startsWith(`${base}${path.sep}`)) throw new Error(`Path escapes project root: ${target}`);
-  return resolved;
+  // Return the LEXICAL resolution, not the real one: callers use this value to build further paths
+  // and to record artifact locations, and swapping in a link-resolved path would silently rewrite
+  // those. Containment is what this function asserts; it is not a path-canonicaliser.
+  return path.resolve(target);
 }
 
 export function timestamp() {
