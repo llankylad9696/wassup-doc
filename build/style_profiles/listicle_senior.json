@@ -114,12 +114,16 @@
         4,
         8
       ],
-      "measuredVisualChangesPerMinute": [
-        18,
-        28
+      "measuredCutsPerMinute": [
+        4,
+        30.3
       ],
-      "status": "UNRESOLVED — recorded, not applied",
-      "_why": "The widest gap of any profile: 3-4x. Even allowing that visual changes over-count cuts, a gap this size is unlikely to be entirely definitional. This is the single most important thing for the next sweep to settle, because it is our own lane."
+      "measuredMedian": 18.2,
+      "status": "RESOLVED WITH EVIDENCE -- and the answer is that this field was asking the wrong question",
+      "_whatTheEvidenceShows": "Frame-differencing settles the metric objection: these are real cuts, not the broader visual-change count, so the gap is genuine and not definitional. Three of five references run 18-30 cuts/min, 2-4x the authored ceiling of 8. But the two slowest (4.0 and 9.6) sit at or near the authored range, and ALL FIVE are successful outliers in this niche. Cutting rate therefore does not separate what works from what does not -- it varies 7.5x among videos that all worked.",
+      "_whyNotJustWidenIt": "Widening to [4,30] would make the constraint vacuous while looking like a measurement-backed decision. The honest reading is that a narrow authored cuts-per-minute is not supportable by this evidence in either direction: the envelope should constrain the script, and an envelope that admits everything constrains nothing. This is the envelope-inversion principle applied to its own input -- see STRUCTURE_INTELLIGENCE.md.",
+      "_recommendation": "Treat cutsPerMinute as a FLOOR plus a per-episode decision rather than a narrow band: nothing slower than the slowest successful reference (4/min), with the actual rate derived from the script shape and asset mix. That is a change to a gate file and to how the field is consumed, so it is recorded here and left for the user to approve rather than applied.",
+      "confidence": "n=5, one niche, one measurement pass. Below the N=8 floor STRUCTURE_INTELLIGENCE.md sets for treating an outlier distribution as decisive."
     },
     "hookDirection": {
       "FINDING": "DIVERGENT within the same lane. Consumer Watch front-loads (28 at open falling to 22); Broken Canada ramps (18 rising to 28). Two outliers in one lane disagree.",
@@ -214,6 +218,33 @@
         "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
         "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
       }
+    },
+    "frameDifferencedCuts": {
+      "method": "build/tools/analyze_reference_videos.mjs -- ffmpeg select=gt(scene,0.30) over sampled windows, extrapolated to full duration. This is a CUT count, the same measure as pacing.cutsPerMinute, so it is directly comparable in a way visualChangesPerMinute is not.",
+      "measuredAt": "2026-07-18 (analysis), read and compared 2026-08-06",
+      "source": "research/reference_videos/analysis/reference_metrics.json -- 5 full downloaded episodes in this exact niche",
+      "perVideoBodyCutsPerMinute": {
+        "honey": 4,
+        "bread": 9.6,
+        "coffee": 18.2,
+        "fastFood": 26.4,
+        "yogurt": 30.3
+      },
+      "perVideoMedianShotSec": {
+        "honey": 7.37,
+        "bread": 5.17,
+        "coffee": 2.97,
+        "fastFood": 1.77,
+        "yogurt": 1.67
+      },
+      "hookCutsPerMinute": {
+        "honey": 9,
+        "bread": 10,
+        "coffee": 17,
+        "fastFood": 31,
+        "yogurt": 35
+      },
+      "spread": "4.0 to 30.3 cuts/min -- a 7.5x range across five successful references in ONE niche"
     }
   }
 }
