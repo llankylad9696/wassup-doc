@@ -77,22 +77,45 @@ const BACKDROPS = JSON.parse(fs.readFileSync(BACKDROP_FILE, "utf8"));
 const BRAND_TOKEN_HEX = {ink:"#0E1626", paper:"#FFFFFF", signal:"#FFC53D", muted:"#5B6472", danger:"#A13036", safe:"#227A50"};
 const tok = (name, fallback = "#0E1626") => BRAND_TOKEN_HEX[name] || fallback;
 
-// Deterministic backdrop pick: driven by the inset's own character per the library's rules, with
-// the cursor breaking ties so two adjacent insets do not share one. Never random -- a random pick
-// makes the composition differ between renders and breaks snapshot regression.
-function chooseBackdrop({mediaKind, cursor}) {
+// BACKDROP SELECTION. Deterministic by construction -- a random pick would make the composition
+// differ between renders and break snapshot_regression.mjs. Three inputs in priority order:
+// luminance contrast against the inset itself, palette fit to the channel, then rotation purely so
+// adjacent insets differ. Contrast outranks palette because a card that disappears into its
+// background is a worse failure than one that is slightly off-brand.
+let lastBackdrop = null;
+function chooseBackdrop({mediaKind, cursor, meanLuminance}) {
   const sel = BACKDROPS.selection || {};
+  const all = BACKDROPS.backdrops || {};
   const kind = String(mediaKind || "").toLowerCase();
-  for (const rule of sel.rules || []) {
-    const target = String(rule.when || "").toLowerCase();
-    if (target.includes("document") && ["document","newspaper","blueprint","transcript","map"].includes(kind)) return rule.use;
-    if (target.includes("archival") && /archival|historical/.test(kind)) return rule.use;
-  }
-  // Alternate between the static and moving grid on a fixed cadence so a run of product insets
-  // does not read as one long identical card.
-  const alternates = [sel.default || "perspective-grid", "perspective-grid-motion"];
-  const pick = alternates[Math.round(cursor) % alternates.length];
-  return BACKDROPS.backdrops?.[pick] ? pick : (sel.default || "perspective-grid");
+
+  // Text-bearing insets bypass selection entirely: a moving grid behind a document competes with
+  // reading it, which is the whole reason the document is on screen.
+  const override = sel.kindOverrides?.[kind];
+  if (override && all[override]) return override;
+
+  const candidates = Object.entries(all)
+    .filter(([name, spec]) => name !== "paper-plate" && (spec.kind === "procedural" || spec.kind === "asset-video"));
+
+  const scored = candidates.map(([name, spec]) => {
+    let score = 0;
+    // Contrast. Unmeasurable luminance scores 0 here rather than guessing a value, so selection
+    // degrades to palette + rotation instead of confidently choosing badly.
+    if (Number.isFinite(meanLuminance) && Number.isFinite(spec.luminance)) {
+      const separation = Math.abs(meanLuminance - spec.luminance);
+      score += separation >= (sel.minLuminanceSeparation ?? 0.28) ? 2 : separation;
+    }
+    if ((sel.preferredPalettes || []).includes(spec.palette)) score += 0.6;
+    if (name === lastBackdrop) score -= 5;   // never twice running
+    return {name, score};
+  });
+
+  // Deterministic tiebreak on the beat's own start time, so equally-good backdrops still rotate
+  // but the same beat always resolves to the same one.
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const top = scored.filter((s) => s.score >= scored[0].score - 0.01);
+  const pick = top[Math.abs(Math.round(cursor * 3)) % top.length].name;
+  lastBackdrop = pick;
+  return pick;
 }
 
 /** Markup for one backdrop layer, filling the canvas behind an inset card. */
@@ -170,7 +193,12 @@ function framedFit(assetPath) {
   const scale = Math.min(maxUp, (1920 * maxShare) / geometry.width, (1080 * maxShare) / geometry.height);
   const w = Math.round(geometry.width * scale), h = Math.round(geometry.height * scale);
   return `object-fit:contain;width:${w}px;height:${h}px;left:${Math.round((1920 - w) / 2)}px;top:${Math.round((1080 - h) / 2)}px;` +
-    `border:${card.borderPx ?? 10}px solid ${tok(card.borderToken, "#FFFFFF")};border-radius:${card.radiusPx ?? 14}px;box-shadow:${card.shadow || "0 32px 90px rgba(0,0,0,.55)"};box-sizing:border-box`;
+    // Sharp stroke + outer glow + a deep soft shadow: the stroke frames it, the glow lifts it off
+    // the grid, and the shadow is what makes it read as floating above the field rather than
+    // pasted onto it. Both shadow layers are static -- an animated glow behind moving footage
+    // reads as a glitch, and would also be one more thing to keep deterministic.
+    `border:${card.borderPx ?? 3}px solid ${tok(card.borderToken, "#FFC53D")};border-radius:${card.radiusPx ?? 12}px;` +
+    `box-shadow:${[card.glow, card.shadow].filter(Boolean).join(", ") || "0 42px 90px rgba(0,0,0,.62)"};box-sizing:border-box`;
 }
 
 /**
@@ -190,7 +218,7 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
   if (geometry.framing === "inset-card") {
     // A source too small for full frame sits at near-native size on a channel backdrop. The card
     // itself (border, entrance) is emitted with the media; this layer is only what sits behind it.
-    const name = chooseBackdrop({mediaKind: geometry.mediaKind, cursor: start});
+    const name = chooseBackdrop({mediaKind: geometry.mediaKind, cursor: start, meanLuminance: geometry.meanLuminance});
     return `<div id="${id}_inset" class="clip" ${timing} style="${box}">${backdropLayer(name, {id, start, dur})}</div>`;
   }
   if (geometry.framing === "document-fit" || geometry.framing === "detail-crop") {

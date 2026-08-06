@@ -121,6 +121,24 @@ function extractPoster(absFile, rel, durationSec) {
   return relOut;
 }
 
+/**
+ * Mean luminance of a source, 0..1. Used to pick a backdrop that CONTRASTS with the inset so the
+ * card separates from what is behind it -- a dark clip on a dark grid is a card that disappears.
+ * Measured by scaling the whole frame to a single pixel, which is exactly a mean and costs one
+ * cheap ffmpeg call. Returns undefined when it cannot be read; the caller then falls back to
+ * palette-only selection rather than assuming a value and choosing badly on a guess.
+ */
+function meanLuminance(absFile, isVideo, durationSec) {
+  const seek = isVideo && durationSec > 0 ? ["-ss", (durationSec / 2).toFixed(3)] : [];
+  const run = spawnSync(
+    process.env.FFMPEG_PATH || "ffmpeg",
+    ["-v", "error", ...seek, "-i", absFile, "-vf", "scale=1:1", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+    { encoding: "buffer", maxBuffer: 1024 },
+  );
+  if (run.status !== 0 || !run.stdout?.length) return undefined;
+  return Number((run.stdout[0] / 255).toFixed(3));
+}
+
 const assets = {};
 const unmeasured = [];
 const tally = {};
@@ -170,6 +188,11 @@ for (const rel of paths) {
     upscale: resolved.upscale,
     allowsMotion: resolved.allowsMotion,
     posterFile,
+    // Only insets need this -- it exists solely to drive contrast-based backdrop selection, and
+    // measuring all 238 assets would spend an ffmpeg call per file for a value nothing reads.
+    meanLuminance: resolved.framing === "inset-card"
+      ? meanLuminance(abs, VIDEO_EXT.test(rel), probe.durationSec)
+      : undefined,
   };
 }
 

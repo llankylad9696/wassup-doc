@@ -2,84 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-06T14:55:31.471Z",
+  "updatedAt": "2026-08-06T15:29:38.713Z",
   "lastCompleted": {
-    "runId": "202f874b-90e2-47fc-81c8-fd5011e138d4",
+    "runId": "d95a4455-7463-40a3-88a5-851f13126745",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP001",
-    "pid": 13196,
+    "pid": 27516,
     "parentRunId": null,
-    "startedAt": "2026-08-06T14:55:25.723Z",
-    "updatedAt": "2026-08-06T14:55:31.471Z",
+    "startedAt": "2026-08-06T15:29:33.740Z",
+    "updatedAt": "2026-08-06T15:29:38.713Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "video-resolution-floor-and-distinct-motion-treatments"
+      "inset-card-framing-branded-backdrops-and-stale-doc-clearance"
     ],
     "details": {
-      "internalTokenHash": "550230790dbe4fe5045177c9bcfd6e418113aaf08b1f2809616d5aa430359f20",
+      "internalTokenHash": "9c64a7c64ff02ba10af5210f700b7765029fe5114956f350799c651b80b9d2b7",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T14:55:31.471Z"
+    "completedAt": "2026-08-06T15:29:38.713Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:26:11.311Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP001",
-      "pid": 28180,
-      "parentRunId": null,
-      "startedAt": "2026-08-04T13:24:56.170Z",
-      "updatedAt": "2026-08-04T13:34:11.337Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all"
-      ],
-      "details": {
-        "internalTokenHash": "c52e0be53321cbbf7a665820330e644576b07ebafaea90029b796866a1e4741b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "8fe0280e-8f44-4872-870e-02b2d1afd2b0",
       "stage": "llm-media-review-draft",
@@ -11928,6 +11880,58 @@
       ],
       "details": {
         "internalTokenHash": "550230790dbe4fe5045177c9bcfd6e418113aaf08b1f2809616d5aa430359f20",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "d95a4455-7463-40a3-88a5-851f13126745",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 27516,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T15:29:33.740Z",
+      "updatedAt": "2026-08-06T15:29:33.740Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "inset-card-framing-branded-backdrops-and-stale-doc-clearance"
+      ],
+      "details": {
+        "internalTokenHash": "9c64a7c64ff02ba10af5210f700b7765029fe5114956f350799c651b80b9d2b7",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d95a4455-7463-40a3-88a5-851f13126745",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP001",
+      "pid": 27516,
+      "parentRunId": null,
+      "startedAt": "2026-08-06T15:29:33.740Z",
+      "updatedAt": "2026-08-06T15:29:38.713Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "inset-card-framing-branded-backdrops-and-stale-doc-clearance"
+      ],
+      "details": {
+        "internalTokenHash": "9c64a7c64ff02ba10af5210f700b7765029fe5114956f350799c651b80b9d2b7",
         "approvedScript": "mode",
         "allowDescendants": true
       },

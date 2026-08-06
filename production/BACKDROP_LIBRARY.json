@@ -1,68 +1,230 @@
 {
-  "schemaVersion": 1,
-  "_doc": "CHANNEL-SCOPED backdrops for inset media. build/config/media_framing_policy.json defines the framing CLASSES, which are portable across every channel on this pipeline; this file defines what THIS channel's backdrops actually look like. Porting to a new channel means editing this file and nothing else -- no tool reads a colour or an asset path from anywhere but here.",
-
+  "schemaVersion": 2,
+  "_doc": "CHANNEL-SCOPED backdrops for inset media. build/config/media_framing_policy.json defines the framing CLASSES, which are portable across every channel on this pipeline; this file defines what THIS channel may put behind an inset. Porting to a new channel means editing this file and nothing in build/. Every asset here is Vecteezy Pro (royalty-free, no attribution required) and lives in assets/vendor/, which survives episode reset like all durable owned media.",
   "selection": {
-    "_doc": "Backdrops are chosen by the inset media's own character, not at random and not one-per-episode. The first entry whose `when` matches wins; `default` catches the rest. Rotation exists only to stop three consecutive insets sharing a backdrop -- variety is a tiebreak, never the primary reason for a choice.",
-    "default": "perspective-grid",
-    "maxConsecutiveSame": 2,
-    "rules": [
-      { "when": "mediaKind is document, newspaper, blueprint or transcript", "use": "paper-plate" },
-      { "when": "the inset is archival film or a historical still", "use": "soft-vignette" },
-      { "when": "the inset is a product, package or logo cutout", "use": "perspective-grid" }
-    ]
+    "_doc": "A backdrop is CHOSEN, never assigned at random -- a random pick differs between renders and breaks snapshot regression. Three inputs, in priority order: (1) LUMINANCE CONTRAST against the inset's own measured mean luminance, so a dark clip lands on a light field and a light clip on a dark one and the card actually separates from what is behind it; (2) palette fit to the channel's brand tokens; (3) rotation, purely to stop adjacent insets sharing a backdrop. Contrast outranks palette: a card that disappears into its background is a worse failure than one that is slightly off-brand.",
+    "minLuminanceSeparation": 0.28,
+    "maxConsecutiveSame": 1,
+    "preferredPalettes": [
+      "mono",
+      "neutral"
+    ],
+    "kindOverrides": {
+      "_doc": "Text-bearing insets bypass contrast selection entirely: a moving grid behind a document competes with reading it. They get the opaque plate, per media_framing_policy.json's rule that documents never sit on a blur or a busy field.",
+      "document": "paper-plate",
+      "newspaper": "paper-plate",
+      "transcript": "paper-plate",
+      "blueprint": "paper-plate",
+      "map": "paper-plate"
+    }
   },
-
+  "card": {
+    "_doc": "How the inset itself is presented over the backdrop. The stroke plus floating shadow is what makes a small source read as deliberately placed rather than as a thumbnail dropped on a wallpaper.",
+    "borderPx": 3,
+    "borderToken": "signal",
+    "radiusPx": 12,
+    "glow": "0 0 0 1px rgba(255,255,255,.28), 0 0 26px 2px rgba(255,197,61,.34)",
+    "shadow": "0 42px 90px rgba(0,0,0,.62), 0 12px 28px rgba(0,0,0,.45)",
+    "entrance": {
+      "type": "rise-settle",
+      "durationSec": 0.52,
+      "fromY": 46,
+      "fromScale": 0.94,
+      "ease": "power3.out"
+    }
+  },
   "backdrops": {
-    "perspective-grid": {
-      "kind": "procedural",
-      "_doc": "A receding 3D floor grid in the channel's ink colour. Procedural on purpose: it carries no licence, needs no fetch, cannot go missing mid-render, and re-skins to a new channel by changing two token references. Static by default -- a moving grid behind inset footage competes with the footage.",
-      "tokens": { "base": "ink", "line": "signal", "lineOpacity": 0.16 },
-      "geometry": { "horizonY": 0.42, "cellPx": 96, "perspectiveDeg": 62 },
-      "vignette": true
-    },
     "paper-plate": {
       "kind": "procedural",
-      "_doc": "Opaque warm plate for text-bearing insets. Never a blur of the document itself -- media_framing_policy.json's document rule applies to inset documents identically.",
-      "tokens": { "base": "paper", "edge": "muted" },
+      "palette": "light",
+      "luminance": 0.94,
+      "energy": "still",
+      "_doc": "Opaque warm plate for text-bearing insets. Never a blur of the document itself.",
+      "tokens": {
+        "base": "paper",
+        "edge": "muted"
+      },
       "vignette": false
     },
-    "soft-vignette": {
+    "perspective-grid": {
       "kind": "procedural",
-      "_doc": "Near-black graded field for archival material, so a small aged frame reads as an artifact under a light rather than a thumbnail on a poster.",
-      "tokens": { "base": "ink" },
+      "palette": "mono",
+      "luminance": 0.12,
+      "energy": "still",
+      "_doc": "Procedural receding floor grid built from gradients on brand tokens. The zero-dependency default: no licence, no fetch, nothing that can go missing mid-render, and it re-skins to a new channel by changing two token names. Every channel has this even with no assets at all.",
+      "tokens": {
+        "base": "ink",
+        "line": "signal",
+        "lineOpacity": 0.16
+      },
+      "geometry": {
+        "horizonY": 0.42,
+        "cellPx": 96,
+        "perspectiveDeg": 62
+      },
       "vignette": true
     },
     "perspective-grid-motion": {
       "kind": "asset-video",
-      "_doc": "Animated 3D perspective grid tunnel, 1920x1080 @60fps, 20s seamless loop. The moving counterpart to `perspective-grid`, for insets that need more energy than a static field -- a product reveal or a rank beat rather than a document. Lives in assets/vendor/ so it survives episode reset like every other durable owned asset.",
       "file": "assets/vendor/backdrops/perspective-grid-tunnel-loop.mp4",
       "loopSec": 20,
-      "tint": "ink",
-      "tintOpacity": 0.45,
+      "palette": "mono",
+      "luminance": 0.1,
+      "energy": "high",
       "vignette": true,
-      "rights": {
-        "source": "Vecteezy",
-        "assetId": "74158902",
-        "licence": "UNVERIFIED — must be recorded before first use",
-        "_doc": "Vecteezy free downloads require attribution; Pro downloads are royalty-free without it. Which one applies here has NOT been confirmed. Until `licence` names the actual grant, this backdrop must not ship: an unverified licence on a element that appears behind many beats is a larger exposure than a single sourced clip, not a smaller one."
-      }
+      "sha256": "994f03ee5b6d577531307f32b1ed9e56",
+      "bytes": 36562934
     },
-    "channel-texture": {
-      "kind": "asset",
-      "_doc": "Optional asset-backed still backdrop. Unset by default: an asset backdrop must be a real licensed file in the rights ledger like any other sourced media, so this stays empty until one is deliberately sourced and credited. A missing file here is a hard failure, never a silent fallback to procedural.",
-      "file": null,
-      "tint": "ink",
-      "tintOpacity": 0.55
+    "wireframe-floor-scifi": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/wireframe-floor-scifi.mp4",
+      "loopSec": 12,
+      "palette": "mono",
+      "luminance": 0.11,
+      "energy": "high",
+      "vignette": true,
+      "sha256": "74253ab3d21c4f83e371b81512973664",
+      "bytes": 2376748
+    },
+    "digital-grid-black": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/digital-grid-black.mp4",
+      "loopSec": 12,
+      "palette": "mono",
+      "luminance": 0.08,
+      "energy": "medium",
+      "vignette": true,
+      "sha256": "5e37e8e7f7eebfad4002fee149c32885",
+      "bytes": 13284773
+    },
+    "grid-mono-loop": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/grid-mono-loop.mp4",
+      "loopSec": 10,
+      "palette": "mono",
+      "luminance": 0.14,
+      "energy": "medium",
+      "vignette": true,
+      "sha256": "905eee55a6f848e4e3bd5449d63e94ef",
+      "bytes": 13333868
+    },
+    "grayscale-grid-dots": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/grayscale-grid-dots.mov",
+      "loopSec": 20,
+      "palette": "neutral",
+      "luminance": 0.22,
+      "energy": "low",
+      "vignette": true,
+      "sha256": "c72b60a28a014b0a0fdab42fb6009dfb",
+      "bytes": 160719284
+    },
+    "scifi-net-dynamic": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/scifi-net-dynamic.mov",
+      "loopSec": 11.7,
+      "palette": "mono",
+      "luminance": 0.13,
+      "energy": "high",
+      "vignette": true,
+      "sha256": "b9802fda06b90ac21edf6a223649a0ec",
+      "bytes": 459298148
+    },
+    "grid-motion-generic": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/grid-motion-generic.mov",
+      "loopSec": 20,
+      "palette": "neutral",
+      "luminance": 0.2,
+      "energy": "medium",
+      "vignette": true,
+      "sha256": "9f359ec87e85e7719d34dad47d987575",
+      "bytes": 132002212
+    },
+    "network-nodes-hud": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/network-nodes-hud.mp4",
+      "loopSec": 10,
+      "palette": "neutral",
+      "luminance": 0.16,
+      "energy": "medium",
+      "vignette": true,
+      "sha256": "b7f87ffdf51ad39190847e82831195f8",
+      "bytes": 3787784
+    },
+    "network-lines": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/network-lines.mp4",
+      "loopSec": 15,
+      "palette": "cool",
+      "luminance": 0.18,
+      "energy": "medium",
+      "vignette": true,
+      "sha256": "31064b8a4259a2722820c073f10eeaeb",
+      "bytes": 37486782
+    },
+    "white-grid-deformed": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/white-grid-deformed.mp4",
+      "loopSec": 15,
+      "palette": "light",
+      "luminance": 0.86,
+      "energy": "medium",
+      "vignette": false,
+      "sha256": "26720893ad9c516ace516744fad6a2bc",
+      "bytes": 7801809
+    },
+    "wireframe-white-minimal": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/wireframe-white-minimal.mov",
+      "loopSec": 12,
+      "palette": "light",
+      "luminance": 0.88,
+      "energy": "low",
+      "vignette": false,
+      "sha256": "39ef961d633c420508368b35b63ed1a1",
+      "bytes": 787832820
+    },
+    "tile-blue": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/tile-blue.mov",
+      "loopSec": 10,
+      "palette": "cool",
+      "luminance": 0.17,
+      "energy": "low",
+      "vignette": true,
+      "sha256": "e602bd0c1a5c540e9ed28b68bbaa0efb",
+      "bytes": 81232212
+    },
+    "tile-green": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/tile-green.mov",
+      "loopSec": 10,
+      "palette": "warm-safe",
+      "luminance": 0.17,
+      "energy": "low",
+      "vignette": true,
+      "sha256": "bbcbc78c88e01bbf68873889b8f99993",
+      "bytes": 86454596
+    },
+    "virtual-space-violet": {
+      "kind": "asset-video",
+      "file": "assets/vendor/backdrops/virtual-space-violet.mov",
+      "loopSec": 30,
+      "palette": "cool",
+      "luminance": 0.15,
+      "energy": "high",
+      "vignette": true,
+      "sha256": "6bb750882af7e34114208ab6e87d139e",
+      "bytes": 537039019
     }
   },
-
-  "card": {
-    "_doc": "How the inset media itself is presented on top of the backdrop.",
-    "borderPx": 10,
-    "borderToken": "paper",
-    "radiusPx": 14,
-    "shadow": "0 32px 90px rgba(0,0,0,.55)",
-    "entrance": { "type": "rise-settle", "durationSec": 0.52, "fromY": 46, "fromScale": 0.94, "ease": "power3.out" }
+  "rights": {
+    "source": "Vecteezy Pro",
+    "licence": "royalty-free",
+    "attributionRequired": false,
+    "confirmedBy": "user, 2026-08-06",
+    "_doc": "Applies to every asset-video entry above. A licence recorded here is what gen.mjs checks before rendering an asset backdrop; an entry whose grant is not named refuses to render, because a backdrop sits behind many beats and is a larger exposure than any single clip.",
+    "_integrity": "sha256 (first 32 hex) and byte length are recorded per asset so a backdrop can be verified or re-acquired from the Vecteezy Pro account. The binaries are deliberately NOT in git: 2.2GB of video in history is permanent bloat, and these are re-downloadable purchases."
   }
 }

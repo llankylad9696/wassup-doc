@@ -35,3 +35,8 @@ agent/
 # Episode-scoped measured framing (reset_episode.mjs clears these)
 build/media_geometry.json
 build/framing_posters/
+
+# Backdrop library: durable owned Vecteezy Pro media, re-downloadable from the user's account.
+# Checksums + asset ids are recorded in production/BACKDROP_LIBRARY.json, which IS tracked.
+assets/vendor/backdrops/*.mp4
+assets/vendor/backdrops/*.mov
