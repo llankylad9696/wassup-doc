@@ -88,6 +88,18 @@ for(const relative of ["assets/audio/music/music_manifest.json","assets/audio/sf
 
 // Remove all episode-fetched/generated media, including selected API outputs.
 const mediaRoots=["assets/stock","assets/archive","assets/history","assets/openmedia","assets/generated","assets/cutouts","assets/sfx","assets/bgm","assets/audio"];
+// OWNED SFX LIBRARY (2026-08-06). assets/sfx is swept as a media root, but a few cues in it are NOT
+// episode media -- gen.mjs names them in its own source (soft-whoosh, evidence-tick) and cannot
+// render without them. Deleting them on reset broke the next episode's very first render. The
+// library file is the single source of truth for which files are exempt, so adding a cue there
+// protects it here automatically rather than needing a second list to be kept in sync.
+const ownedSfxFiles=(()=>{
+  const file=path.join(ROOT,"production","OWNED_SFX_LIBRARY.json");
+  if(!fs.existsSync(file))throw new Error(`RESET REFUSED: production/OWNED_SFX_LIBRARY.json is missing, so the permanent SFX cues gen.mjs depends on cannot be identified and would be deleted as episode media.`);
+  let doc;try{doc=JSON.parse(fs.readFileSync(file,"utf8"));}catch(e){throw new Error(`RESET REFUSED: production/OWNED_SFX_LIBRARY.json is unreadable (${e.message}); refusing to sweep assets/sfx without knowing which cues are permanent.`);}
+  return new Set((doc.cues||[]).map(c=>path.resolve(ROOT,String(c.file||"").replaceAll("\\","/"))));
+})();
+const isOwnedSfx=(target)=>ownedSfxFiles.has(path.resolve(target));
 const deletedMediaNames=new Set();
 // FAIL-CLOSED: with no plan on disk the sweep below can only match the epKey prefix, which misses the
 // majority of episode media (assets/history uses hook_*/item*_shot* names). Refuse rather than report a
@@ -95,14 +107,16 @@ const deletedMediaNames=new Set();
 if(!planFileCount){
   const preservedRelatives=new Set([...manifestRelatives,"assets/stock/ATTRIBUTION.md"].map(relative=>path.resolve(ROOT,relative)));
   const stranded=[];
-  for(const relative of mediaRoots)walkFiles(path.join(ROOT,relative),target=>{const base=path.basename(target).toLowerCase();if(!base.startsWith(epKey)&&!/^\.gitkeep$/.test(base)&&!preservedRelatives.has(path.resolve(target)))stranded.push(path.relative(ROOT,target));});
+  // isOwnedSfx: a permanent cue is not "stranded episode media", and flagging it here would make
+  // every no-plan reset refuse outright.
+  for(const relative of mediaRoots)walkFiles(path.join(ROOT,relative),target=>{const base=path.basename(target).toLowerCase();if(!base.startsWith(epKey)&&!/^\.gitkeep$/.test(base)&&!isOwnedSfx(target)&&!preservedRelatives.has(path.resolve(target)))stranded.push(path.relative(ROOT,target));});
   if(stranded.length)throw new Error(`RESET REFUSED: no media/audio plan remains in build/, so ${stranded.length} non-episode-prefixed media file(s) cannot be enumerated for deletion (e.g. ${stranded.slice(0,3).join(", ")}). Restore the episode's media_plan.json/music_plan.json/sfx_generation_plan.json before resetting, or the next episode inherits this media.`);
 }
 for(const relative of mediaRoots){
   const dir=path.join(ROOT,relative);
   // `.task.json` sidecars sit beside each generated cue (soft-whoosh.mp3.task.json); match on the cue
   // name so provenance sidecars never outlive the media they describe.
-  walkFiles(dir,target=>{const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(base)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
+  walkFiles(dir,target=>{if(isOwnedSfx(target))return;const base=path.basename(target).toLowerCase(),stem=path.parse(base).name,cueStem=base.replace(/\.(?:mp3|wav|m4a|json)$/,"").replace(/\.task$/,"").replace(/\.(?:mp3|wav|m4a)$/,"");if(base.startsWith(epKey)||pulledNames.has(base)||pulledNames.has(stem)||pulledNames.has(cueStem)){deletedMediaNames.add(base);rm(target,"episode-fetched/generated media");}});
 }
 
 // Prune shared manifests/attribution rows that pointed at removed episode media.

@@ -70,6 +70,7 @@
     "test:providers": "node build/tools/test_provider_contracts.mjs",
     "test:architecture": "node build/tools/test_architecture_regressions.mjs",
     "test:gates": "node build/tools/audit_gate_security.mjs",
+    "test:sfx": "node build/tools/test_sfx_library.mjs",
     "test:grocery": "node build/tools/test_grocery_sourcing.mjs",
     "test:blueprint": "node build/tools/test_execution_blueprint.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-08-06",
+  "channel": "Grocery Verdict",
+
+  "_whyThisFileExists": {
+    "defect": "build/gen.mjs hardcodes the cue names 'soft-whoosh' and 'evidence-tick' at 15+ call sites — they are permanent channel furniture, chosen once in the renderer's own code. Their ONLY approval record, however, was assets/audio/sfx/generated_sfx_manifest.json plus its review attestation, and reset_episode.mjs deletes both by design, on the stated grounds that reviewed-audio artifacts are 'per-episode evidence, never cross-episode library content'.",
+    "consequence": "gen.mjs approvedSfxNames() THROWS when it cannot load that manifest. So after any episode reset — the normal, intended state at the start of every episode — gen.mjs could not render at all until someone regenerated and re-reviewed two cues that were never episode-specific in the first place. A pipeline-blocking bug that only surfaces at render time, on a clean tree.",
+    "foundBy": "the 2026-08-06 history rewrite deleted the manifest as a side effect, which surfaced the dependency early. The reset path would have produced the identical failure on the first EP002 render regardless.",
+    "fix": "separate the two populations. Cues the RENDERER names are owned library content and live here, reviewed once, permanent, surviving reset. Cues an EPISODE generates stay in assets/audio/sfx/ and remain per-episode evidence, correctly deleted on reset. approvedSfxNames() reads the union; the owned library is required, the episode manifest is optional.",
+    "whyNotJustRestoreTheManifest": "that restores the bug. The next reset deletes it again."
+  },
+
+  "_secondDefect": {
+    "problem": "gen.mjs also hardcodes WHICH cue plays WHERE, by filename, at 18 call sites. Every episode of every channel therefore gets 'soft-whoosh' at the same structural moments. That is the same templating this project spent 2026-08-06 removing from structure, still fully intact in audio — and the niche sweep the same day found transition punctuation IS lane-specific (the true-crime outlier spends ~10% of its transitions on a camera-shutter flash that would be absurd in a consumer-verdict episode).",
+    "notTheProblem": "TIMING is already derived, and should not be changed. Calls anchor to computed moments — sfx(tlines, h.e+0.2, ...) means '0.2s after this card ends', not a fixed timecode. What was hardwired is the cue CHOICE.",
+    "fix": "gen.mjs now asks for a ROLE ('transition', 'reveal-stamp', 'impact'). roleBindings below resolve a role to an actual cue, and a style profile may override any role. A documentary and a consumer-verdict episode can punctuate differently without touching the renderer.",
+    "stillOpen": "an episode that wants foley or a one-off cue beyond these roles still has no route in. That belongs with the audioMoments contract in SCRIPT_RESEARCH_CONTRACT.md, which already reserves script-authored audio per beat — the two should meet."
+  },
+
+  "roles": {
+    "transition": "card and section transitions, chapter stingers, full-frame washes",
+    "reveal-stamp": "rank reveals, source-plate reveals, evidence beats",
+    "impact": "heavy punctuation on a reveal. UNBOUND — see unboundRoles below."
+  },
+
+  "roleBindings": {
+    "_default": { "transition": "soft-whoosh", "reveal-stamp": "evidence-tick" },
+    "_perProfile": {
+      "_doc": "Override any role per style profile. An unlisted profile inherits _default. Populate from measured evidence rather than taste — research/niche_evidence/niche_evidence.json records what each lane actually does.",
+      "true_crime": {},
+      "documentary": {},
+      "explainer": {},
+      "listicle_senior": {}
+    }
+  },
+
+  "unboundRoles": {
+    "impact": {
+      "status": "NO CUE, and no call site — nothing resolves this role today",
+      "history": "gen.mjs referenced the filename 'impact-bass-1' at four sites: three stat/rank-reveal accents and one section-wash override. The file arrived with a sibling-channel copy (commit 1433bd1) and was never planned, generated or reviewed — the 2026-07-27 note in gen.mjs records it 'plays in every rank-reveal' with no provenance. The approval gate added then correctly closed that hole but left the call sites, converting a silently-unapproved cue into a hard render failure. An earlier episode reset (commit 22ed9f3) then deleted the file itself, so the accent had already been silent for some time.",
+      "resolution": "All four call sites removed on 2026-08-06 rather than aliased to soft-whoosh. Aliasing would have ADDED a sound that was never actually heard — the file was gone — which is inventing an editorial decision, not preserving one. Removal restores exactly the audible behaviour that already existed. The role is kept documented here so the intent is recoverable: to restore an impact accent on stat reveals, generate and review a real cue, add it to cues[] with roles:['impact'], and bind it under roleBindings.",
+      "lesson": "This cue was deleted by an episode reset while gen.mjs still named it — the same defect this file was created to fix, one round earlier and unnoticed. Any cue the renderer names must live in this library."
+    }
+  },
+
+  "cues": [
+    {
+      "name": "soft-whoosh",
+      "file": "assets/sfx/soft-whoosh.mp3",
+      "sha256": "4b38c0526f51b7cefcd7a61154913923",
+      "bytes": 79104,
+      "durationSec": 3.592,
+      "roles": ["transition"],
+      "status": "approved"
+    },
+    {
+      "name": "evidence-tick",
+      "file": "assets/sfx/evidence-tick.mp3",
+      "sha256": "c3806922c9f8eae4199b17e7bbaca370",
+      "bytes": 9264,
+      "durationSec": 0.978,
+      "roles": ["reveal-stamp"],
+      "status": "approved"
+    }
+  ],
+
+  "review": {
+    "reviewedCueNames": ["soft-whoosh", "evidence-tick"],
+    "reviewedBy": "carried forward from assets/audio/sfx/generated_sfx_review_attestation.json as it stood at commit a115d61, where both cues were status 'approved' AND present in reviewedCueNames",
+    "reviewedAt": "2026-08-06",
+    "integrityNote": "Both files were restored from the pre-rewrite git objects and verified byte-identical by sha256 against the blobs that were under review. The sha256 values above are recorded so a substituted file fails rather than plays.",
+    "producerReviewerSeparation": "PRESERVED. This file does not let a cue self-approve: a name must appear in BOTH cues[] with status 'approved' AND in review.reviewedCueNames, which is the same two-key check gen.mjs applied to the episode manifest and its separate attestation."
+  },
+
+  "rules": [
+    "A cue may be added here only after it has been generated, reviewed, and confirmed — this file is not a bypass around that process, it is a permanent record of its outcome.",
+    "Episode-generated cues do NOT belong here. They stay in assets/audio/sfx/ and are deleted on reset, which is correct.",
+    "If gen.mjs stops referencing a cue by name, remove it from here too — a permanent approval for an unused asset is stale state of exactly the kind this repo keeps having to clear.",
+    "reset_episode.mjs must preserve both this file and every file it names."
+  ]
+}

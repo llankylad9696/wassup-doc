@@ -294,27 +294,99 @@ function sfxDur(file){
 // its review attestation). Fail closed: a cue name must be in the manifest's "approved" cues AND
 // independently confirmed present in the review attestation's reviewedCueNames -- matching this
 // repo's producer!=reviewer pattern rather than trusting the manifest's own status field alone.
+// TWO POPULATIONS (2026-08-06 fix). The check above was written for EPISODE-GENERATED cues and was
+// then applied to cues this file names in its own source. Those are not the same thing:
+//
+//   OWNED LIBRARY  - "soft-whoosh"/"evidence-tick", hardcoded at 15+ sites below. Permanent channel
+//                    furniture. Approval lives in production/OWNED_SFX_LIBRARY.json and SURVIVES reset.
+//   EPISODE CUES   - generated per episode into assets/audio/sfx/. Approval is per-episode evidence
+//                    and reset_episode.mjs correctly deletes it.
+//
+// Reading only the episode manifest meant that after any reset -- the normal state at the start of
+// every episode -- this threw, and gen.mjs could not render at all until two cues that were never
+// episode-specific got regenerated and re-reviewed.
+//
+// Both sources keep the producer!=reviewer two-key check: a name must be status "approved" AND
+// independently listed in a reviewedCueNames set. The owned library is REQUIRED (gen.mjs's own
+// source references it, so its absence is a broken install). The episode manifest is OPTIONAL --
+// an episode that generated no cues of its own is a valid, expected state, not a failure.
+function approvedFromManifest(manifest, reviewedNames, into){
+  const reviewed = new Set(reviewedNames || []);
+  for (const cue of manifest.cues || []) {
+    if (cue.status === "approved" && reviewed.has(cue.name)) into.add(cue.name);
+  }
+  return into;
+}
 let _approvedSfxNames = null;
 function approvedSfxNames(){
   if (_approvedSfxNames) return _approvedSfxNames;
-  const manifestPath = path.join(ROOT, "assets", "audio", "sfx", "generated_sfx_manifest.json");
   const set = new Set();
+
+  const ownedPath = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
   try {
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const attestation = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifest.reviewAttestation), "utf8"));
-    const reviewed = new Set(attestation.reviewedCueNames || []);
-    for (const cue of manifest.cues || []) {
-      if (cue.status === "approved" && reviewed.has(cue.name)) set.add(cue.name);
-    }
+    const owned = JSON.parse(fs.readFileSync(ownedPath, "utf8"));
+    approvedFromManifest(owned, owned.review?.reviewedCueNames, set);
   } catch (e) {
-    throw new Error(`gen: cannot load reviewed SFX manifest/attestation (${manifestPath}): ${e.message} -- refusing to play any SFX without verified provenance`);
+    throw new Error(`gen: cannot load the owned SFX library (${ownedPath}): ${e.message} -- gen.mjs names cues from this library in its own source, so its absence is a broken install, not an empty episode`);
   }
+
+  const manifestPath = path.join(ROOT, "assets", "audio", "sfx", "generated_sfx_manifest.json");
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const attestation = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifest.reviewAttestation), "utf8"));
+      approvedFromManifest(manifest, attestation.reviewedCueNames, set);
+    } catch (e) {
+      // Present but unreadable is corruption, and still fails closed. Only ABSENCE is tolerated.
+      throw new Error(`gen: episode SFX manifest/attestation exists but cannot be read (${manifestPath}): ${e.message} -- refusing to play any SFX without verified provenance`);
+    }
+  }
+
   _approvedSfxNames = set;
   return set;
 }
+// ROLE RESOLUTION (2026-08-06). gen.mjs used to name cue FILES inline -- sfx(t,"soft-whoosh") --
+// so every episode of every channel punctuated identically. The niche sweep the same day measured
+// transition punctuation as lane-specific (the true-crime outlier spends ~10% of its transitions on
+// a shutter-flash that would be absurd in a consumer-verdict episode), so a filename baked into the
+// renderer is a channel-level decision made in the wrong place.
+//
+// Callers now ask for a ROLE and production/OWNED_SFX_LIBRARY.json binds it, with a per-profile
+// override. TIMING is untouched and stays derived from the computed beat -- that part was never the
+// problem.
+let _ownedLibrary = null;
+function ownedSfxLibrary(){
+  if (_ownedLibrary) return _ownedLibrary;
+  const file = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
+  try { _ownedLibrary = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (e) { throw new Error(`gen: cannot load the owned SFX library (${file}): ${e.message}`); }
+  return _ownedLibrary;
+}
+/**
+ * Resolve a semantic cue role to an approved cue name for the active style profile.
+ * Fails closed: an unbound role throws at plan time rather than silently falling back to some other
+ * cue, because a silent fallback invents an editorial decision nobody made.
+ */
+function cue(role){
+  const lib = ownedSfxLibrary();
+  const bindings = lib.roleBindings || {};
+  const profileId = (typeof STYLE_PROFILE_ID !== "undefined" && STYLE_PROFILE_ID) || process.env.STYLE_PROFILE || "";
+  const resolved = (bindings._perProfile?.[profileId] || {})[role] ?? (bindings._default || {})[role];
+  if (!resolved) {
+    const unbound = lib.unboundRoles?.[role];
+    throw new Error(
+      `gen: SFX role ${JSON.stringify(role)} is not bound to a cue` +
+      (profileId ? ` for style profile ${JSON.stringify(profileId)}` : "") +
+      ` in production/OWNED_SFX_LIBRARY.json.` +
+      (unbound ? `\n  ${unbound.status}: ${unbound.resolution}` : "") +
+      `\n  Bind it under roleBindings, or remove the call site.`);
+  }
+  assertSfxApproved(resolved);
+  return resolved;
+}
 function assertSfxApproved(name){
   if (!approvedSfxNames().has(name)) {
-    throw new Error(`gen: SFX cue "${name}" is not in the reviewed+attested manifest (assets/audio/sfx/generated_sfx_manifest.json) -- generate and review it via generate_sfx_ai33.mjs before it can be used in a render.`);
+    throw new Error(`gen: SFX cue "${name}" is not approved in either source -- production/OWNED_SFX_LIBRARY.json (permanent channel cues) or assets/audio/sfx/generated_sfx_manifest.json (this episode's cues). Generate and review it via generate_sfx_ai33.mjs, or add it to the owned library if gen.mjs names it directly.`);
   }
 }
 function mediaDur(relativeFile){
@@ -872,7 +944,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="h1"]',{y:50,opacity:0,duration:0.7,ease:'power3.out'},${A(h.e+0.5)});`);
       tlines.push(`tl.from('${h.csel} [data-el="h2"]',{y:50,opacity:0,duration:0.7,ease:'back.out(1.4)'},${A(h.e+0.8)});`);
       tlines.push(`tl.from('${h.csel} [data-el="sub"]',{y:24,opacity:0,duration:0.6,ease:'power2.out'},${A(h.e+1.3)});`);
-      sfx(tlines, h.e+0.2, "soft-whoosh");
+      sfx(tlines, h.e+0.2, cue("transition"));
     }
     // hook stat
     {const s=SPECIAL.hookStat; const h=host("hook", rel(s.start), Q(s.end-s.start), {l:60,t:670,w:700,h:260}, `
@@ -886,7 +958,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="n"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
-      sfx(tlines, h.e, "soft-whoosh");
+      sfx(tlines, h.e, cue("transition"));
     }
     // intro teaser card (data-driven from SPECIAL.introTeaser)
     if(SPECIAL.introTeaser){ const it2=SPECIAL.introTeaser;
@@ -942,7 +1014,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(srcRel+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(srcRel+0.35)});`);
-      sfx(tlines, srcRel, "evidence-tick");
+      sfx(tlines, srcRel, cue("reveal-stamp"));
     }
     // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
     {const s=SPECIAL.promises;
@@ -1180,7 +1252,7 @@ export function buildChapter(ch){
         const at = Q(cursor + Math.min(i*.42, Math.max(0,dur-1.2)));
         const dir = i % 2 ? 1 : -1;
         tlines.push(`tl.fromTo('#${id}_card${i}',{x:${dir*260},y:80,scale:.82,opacity:0},{x:0,y:0,scale:1,opacity:1,duration:.42,ease:'power3.out'},${at.toFixed(4)});`);
-        sfx(tlines, at, "soft-whoosh", 1);
+        sfx(tlines, at, cue("transition"), 1);
       });
       tlines.push(`tl.fromTo('#${stageId}',{scale:1,x:0},{scale:1.025,x:-10,duration:${dur.toFixed(4)},ease:'none'},${cursor.toFixed(4)});`);
     } else if (treatment === "lateral-drift") {
@@ -1564,7 +1636,7 @@ export function buildChapter(ch){
     // card-entry whoosh here is correct, not a workaround: the chapter's own stinger already
     // provides the audio hit at this exact moment, so a second whoosh on top of it would be
     // both illegal and redundant.
-    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, "soft-whoosh", 2);
+    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, cue("transition"), 2);
     // PHASE-A PACING: all reveals (stat/store + source citation) complete inside the short
     // takeover hold — no long-tail dwell math needed any more, phase B carries the window.
     const hasSecondary = hasStat || !!it.store;
@@ -1577,7 +1649,7 @@ export function buildChapter(ch){
       tlines.push(`tl.fromTo('${h.csel} [data-el="store"]',{scale:0.9,opacity:0},{scale:1,opacity:1,duration:0.45,ease:'back.out(1.5)'},${A(revealStat)});`);
     }
     tlines.push(`tl.fromTo('${h.csel} [data-el="src"]',{y:16,opacity:0},{y:0,opacity:1,duration:0.4,ease:'power2.out'},${A(revealSrc)});`);
-    sfx(tlines, revealSrc, "evidence-tick");
+    sfx(tlines, revealSrc, cue("reveal-stamp"));
     // ===== PHASE B/C: corner chip — small persistent item tag over clean b-roll / TH =====
     // Own track (9) + top-left corner (face-zone and caption-bar safe); fades with the window.
     const chipStart = Q(rel(winStart) + holdA);
@@ -1610,7 +1682,11 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{x:-30,opacity:0,duration:0.4,ease:'power2.out'},${A(h.e+0.1)});`);
       tlines.push(`tl.fromTo('${h.csel} [data-el="b"]',{scale:0.5,opacity:0},{scale:1,opacity:1,duration:0.6,ease:'back.out(1.5)'},${A(h.e+0.2)});`);
       tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.6)});`);
-      sfx(tlines, h.e+0.2, "impact-bass-1");
+      // SFX removed 2026-08-06: this called the "impact" role, which has no approved cue. Its old
+      // literal, "impact-bass-1", arrived with a sibling-channel copy, was never planned/generated/
+      // reviewed (see the approved-SFX gate note above), and an earlier episode reset deleted the
+      // file — so this has been silent for some time regardless. Restoring sound here means
+      // generating and reviewing a real impact cue and binding the role in OWNED_SFX_LIBRARY.json.
     }
     // stock B-roll (plays during the "scenario" portion — first ~6s after number callout)
     if(it.stock){
@@ -1625,7 +1701,7 @@ export function buildChapter(ch){
       tlines.push(`tl.fromTo('#brvid${it.n}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${brE.toFixed(4)});`);
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
-      sfx(tlines, brE+0.1, "soft-whoosh");
+      sfx(tlines, brE+0.1, cue("transition"));
       // it.stock is legacy/currently-unused (every ITEMS entry's stock:[] pool is empty in the
       // current architecture -- the live schema-v3 video path is buildStoryboardSchedule/
       // renderBeatSequence's beat.media rendering above, which is where the real
@@ -1682,7 +1758,7 @@ export function buildChapter(ch){
       const plateRel = rel(plateStart);
       tlines.push(`tl.fromTo('${h.csel} [data-el="plate"]',{x:-40,opacity:0},{x:0,opacity:1,duration:0.55,ease:'power3.out'},${A(plateRel)});`);
       tlines.push(`tl.to('${h.csel} [data-el="plate"]',{opacity:0,duration:0.4,ease:'power2.in'},${A(plateRel+plateDur-0.4)});`);
-      sfx(tlines, h.e+0.1, "soft-whoosh");
+      sfx(tlines, h.e+0.1, cue("transition"));
     }
     // Source citation — Zone C (bottom strip).
     // For fullStat items: delay src until after stat exits to avoid takeover-overlap gate.
@@ -1699,7 +1775,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(h.e+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(h.e+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(h.e+0.35)});`);
-      sfx(tlines, h.e, "evidence-tick");
+      sfx(tlines, h.e, cue("reveal-stamp"));
     }
     // Stat callout — Zone B slot 2 (after plate exits)
     // fullStat: full-frame dark brown takeover (1920×1080, host hidden during stat window)
@@ -1714,7 +1790,7 @@ export function buildChapter(ch){
         life(h,0.4,0.45);
         tlines.push(`tl.fromTo('${h.csel} .statc-full',{scale:0.92,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'power3.out'},${A(h.e+0.05)});`);
         tlines.push(`countup(tl,'${h.csel} [data-el="n"]',${st.value},'${fmt}',0.0,1.2,${A(h.e+0.2)});`);
-        sfx(tlines, h.e+0.05, "impact-bass-1");
+        // SFX removed 2026-08-06 -- unbound "impact" role, no approved cue (see the note near the first removal).
       } else {
         const h=host(`stat${it.n}`, rel(statStart), Q(statDur), {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="stat${it.n}"><div class="statc" data-el="s">
@@ -1780,12 +1856,12 @@ export function buildChapter(ch){
       </div></div>`);
       life(h,0.4,0.45);
       tlines.push(`tl.fromTo('${h.csel} .statc',{x:-40,opacity:0},{x:0,opacity:1,duration:0.5,ease:'power3.out'},${A(h.e+0.05)});`);
-      sfx(tlines, h.e+0.05, "impact-bass-1");
+      // SFX removed 2026-08-06 -- unbound "impact" role, no approved cue (see the note near the first removal).
     }}
   }
 
   // ===== POLL interludes / OUTRO chapter content =====
-  function fullWash(cid, s, cls, innerWrap, animFn, sfxName="soft-whoosh"){
+  function fullWash(cid, s, cls, innerWrap, animFn, sfxRole="transition"){
     const h=host(cid, rel(s.start), Q(s.end-s.start), {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="${cid}"><div class="${cls} full clipwipe" data-el="bg"></div>${innerWrap}</div>`);
     // wipe reveal in, fade out (no explicit visibility tl.set — see life() note above; same
@@ -1800,7 +1876,7 @@ export function buildChapter(ch){
     // keep-out (first/last 0.95s) -- the chapter's own stinger (prio 3, "never moves") already
     // provides the audio hit at this exact moment, so a second whoosh on top would be both
     // illegal (SFX keep-out gate) and redundant. Same doctrine as the item-takeover entry guard.
-    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, sfxName);
+    if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, cue(sfxRole));
   }
 
   // comment-question interlude (full-frame, wherever it falls chapter-wise)
@@ -1861,7 +1937,7 @@ export function buildChapter(ch){
         tlines.push(`tl.from('${h.csel} [data-el="h"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.5)});`);
         tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.5,ease:'power2.out'},${A(h.e+0.9)});`);
         tlines.push(`tl.from('${h.csel} [data-el="s"]',{opacity:0,duration:0.4},${A(h.e+1.1)});`);
-      },"impact-bass-1");
+      });
     }
   }
 
@@ -1943,7 +2019,7 @@ export function buildChapter(ch){
        // mid-fade on whichever recap-item is currently animating in; a shorter window reduces how
        // much of the reveal is spent at partial opacity for any future episode's sample points.
        tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.22,ease:'back.out(1.4)'},${A(at)});`);
-       sfx(tlines, at, "evidence-tick");
+       sfx(tlines, at, cue("reveal-stamp"));
      });
      const out=Q(h.e+h.d-0.45);
      tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
@@ -1970,7 +2046,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
     tlines.push(`tl.from('${h.csel} [data-el="m"]',{opacity:0,x:20,duration:0.8,ease:'power2.out'},${A(h.e+1.3)});`);
-    sfx(tlines, h.e+0.3, "soft-whoosh");
+    sfx(tlines, h.e+0.3, cue("transition"));
     }
   }
 
@@ -2017,7 +2093,7 @@ export function buildChapter(ch){
   // ===== chapter stinger: wash wipes out at head, back in at tail =====
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
   tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
-  sfx(tlines, 0.02, "soft-whoosh", 3);   // chapter stinger head — priority 3, never moves
+  sfx(tlines, 0.02, cue("transition"), 3);   // chapter stinger head — priority 3, never moves
   // Transition-accent at the chapter head only (never the tail -- keeps frequency low, not
   // doubled). isIntroChapter/isSafePicksChapter/isFirstItemsChapter declared once near the top
   // of buildChapter and reused everywhere a chapter's role matters, incl. the INTRO block above.
@@ -2035,7 +2111,7 @@ export function buildChapter(ch){
   // 0/8 chapters, first EP001 run to reach this gate). End it just inside the chapter instead.
   {
     const tailSfxDur = sfxDur("soft-whoosh") ?? 0.45;
-    sfx(tlines, Math.max(0.02, dur - tailSfxDur - 0.05), "soft-whoosh", 3); // chapter stinger tail
+    sfx(tlines, Math.max(0.02, dur - tailSfxDur - 0.05), cue("transition"), 3); // chapter stinger tail
   }
 
   // ===== SFX SCHEDULER (overhaul 2026-07-12, replaces the 0.18s nudge) ==================
