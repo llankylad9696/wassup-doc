@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:08:42.285Z",
+  "updatedAt": "2026-08-07T21:09:17.549Z",
   "lastCompleted": {
     "runId": "010f32c9-703c-4f2d-8981-9a664c0f9691",
     "stage": "production-mode",
@@ -32,85 +32,6 @@
   },
   "active": {},
   "history": [
-    {
-      "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": null,
-      "pid": 21084,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T09:15:43.037Z",
-      "updatedAt": "2026-08-07T09:15:49.675Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
-      ],
-      "details": {
-        "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": null,
-      "pid": 31232,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T10:03:49.688Z",
-      "updatedAt": "2026-08-07T10:03:49.688Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
-      ],
-      "details": {
-        "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": null,
-      "pid": 31232,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T10:03:49.688Z",
-      "updatedAt": "2026-08-07T10:03:55.307Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
-      ],
-      "details": {
-        "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
     {
       "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
       "stage": "production-mode",
@@ -12273,18 +12194,90 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "027018a0-d576-4ba2-9303-1e713542654b",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22476,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:08:56.430Z",
+      "updatedAt": "2026-08-07T21:08:56.430Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "890330f89726cf05372b4c5113c5c9caa1318ebd3f3a38d9610790f90ae41b32",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "027018a0-d576-4ba2-9303-1e713542654b",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22476,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:08:56.430Z",
+      "updatedAt": "2026-08-07T21:09:11.468Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "890330f89726cf05372b4c5113c5c9caa1318ebd3f3a38d9610790f90ae41b32",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "027018a0-d576-4ba2-9303-1e713542654b",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22476,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:08:56.430Z",
+      "updatedAt": "2026-08-07T21:09:17.549Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "890330f89726cf05372b4c5113c5c9caa1318ebd3f3a38d9610790f90ae41b32",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 3",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "5a4853cb-5a40-40c5-bfc0-aa03f1e1debb",
+    "runId": "027018a0-d576-4ba2-9303-1e713542654b",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 25376,
+    "pid": 22476,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:08:41.710Z",
-    "updatedAt": "2026-08-07T21:08:42.285Z",
+    "startedAt": "2026-08-07T21:08:56.430Z",
+    "updatedAt": "2026-08-07T21:09:17.549Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12292,11 +12285,12 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "a6144b15911c1546d0c21841343e454e48d8fc03f6546daebc58c897d52af293",
+      "internalTokenHash": "890330f89726cf05372b4c5113c5c9caa1318ebd3f3a38d9610790f90ae41b32",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
-    "error": "command exited 1",
-    "failedAt": "2026-08-07T21:08:42.285Z"
+    "note": "child process still running",
+    "error": "command exited 3",
+    "failedAt": "2026-08-07T21:09:17.549Z"
   }
 }

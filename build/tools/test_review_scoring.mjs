@@ -619,6 +619,34 @@ check("selection is deterministic across runs", () => {
   assert.equal(first, second, "equal-scoring candidates must break ties by id, not by object order");
 });
 
+
+check("a beat the greedy reviewer called un-sourceable is rescued by scheduling alone", () => {
+  // THE LIVE CASE, reduced. Three beats can legitimately share one asset under a cap of 3, but a
+  // reviewer that assigns beats in order hands it to the first two and then reports the third as
+  // needing "a genuinely distinct query/source" -- a sourcing gap that does not exist. Confirmed
+  // live on item_2_detail_shot001_stock, which the reviewer rejected and which the selector then
+  // assigned its first-choice asset with no quality concession at all.
+  // Beat order is positional, so the three sharers must genuinely sit 4 apart in the episode --
+  // the constraint is about distance on screen, not about which beats happen to want the asset.
+  const names = beatNames(9);
+  const verdicts = {};
+  names.forEach((n, i) => { verdicts[n] = i % 4 === 0 ? [verdict("shared", 95)] : [verdict('private_' + i, 80)]; });
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_FEASIBLE", "three beats sharing one asset at a cap of 3 is feasible, not a sourcing gap");
+  assert.equal(out.selections.filter((s) => s.assetId === "shared").length, 3, "all three sharers get it -- the third is not a sourcing gap");
+  assert.ok(out.selections.every((s) => !s.concededTo), "no beat should have to settle here");
+});
+
+check("a starved beat never blocks the beats that ARE schedulable", () => {
+  // Feasibility must be reported per cause. A beat with no semantically valid candidate is a real
+  // media gap; it must not make the rest of the episode look unschedulable and send the pipeline
+  // off buying footage for beats that were fine.
+  const graph = semanticPassGraph({ good: [verdict("x", 90)], bad: [verdict("y", 20, false)] }, ["good", "bad"]);
+  assert.equal(assignGlobally(graph).status, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
+  const schedulable = graph.filter((b) => b.eligible.length);
+  assert.equal(assignGlobally(schedulable).status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
 if (failures) {
   console.error(`\nREVIEW SCORING TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);
