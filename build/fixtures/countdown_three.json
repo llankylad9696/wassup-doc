@@ -235,6 +235,11 @@
       "height": 1365
     },
     {
+      "id": "tuna-tins-video",
+      "kind": "video",
+      "subject": "canned food stacked on a supermarket shelf"
+    },
+    {
       "id": "tuna-label",
       "kind": "image",
       "for": "item_3_detail",

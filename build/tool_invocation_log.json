@@ -11548,5 +11548,85 @@
     "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
     "prevHash": "f7ad4a85a6327f5af77cde18e5f3327c4b0977dc263e871cfa262077971c1dbf",
     "entryHash": "86581f0f7b2c3dc1de3a7252be15092c1fd86ddfa018474928c8b036e8c93e4b"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T21:25:57.963Z",
+    "finishedAt": "2026-08-07T21:25:57.976Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "86581f0f7b2c3dc1de3a7252be15092c1fd86ddfa018474928c8b036e8c93e4b",
+    "entryHash": "4c2371ba08038dcb35ae755678200e5860ca2197d7bbd543ae3fef4fa656916f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T21:26:22.147Z",
+    "finishedAt": "2026-08-07T21:26:23.028Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4c2371ba08038dcb35ae755678200e5860ca2197d7bbd543ae3fef4fa656916f",
+    "entryHash": "0ab62017a4571a81666d3fce7555aea468bb7edf620866872a9012c96b86546b"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T21:27:21.057Z",
+    "finishedAt": "2026-08-07T21:27:21.539Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0ab62017a4571a81666d3fce7555aea468bb7edf620866872a9012c96b86546b",
+    "entryHash": "edd0c4f6caa36d808745b9f854b2e7125cc16c56fcef40af941c46119516d812"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T21:27:33.470Z",
+    "finishedAt": "2026-08-07T21:27:35.092Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "edd0c4f6caa36d808745b9f854b2e7125cc16c56fcef40af941c46119516d812",
+    "entryHash": "e15e49fa3d919a8a6fdc047bd2d54f0bc9b709ac886e57b21615bba88e55e0a5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T21:27:46.375Z",
+    "finishedAt": "2026-08-07T21:28:00.446Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e15e49fa3d919a8a6fdc047bd2d54f0bc9b709ac886e57b21615bba88e55e0a5",
+    "entryHash": "413a23a018532186f3dca8cd55f1f0448fc43420251ff522ab7f75b3e738dd41"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T21:30:28.043Z",
+    "finishedAt": "2026-08-07T21:30:28.438Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "413a23a018532186f3dca8cd55f1f0448fc43420251ff522ab7f75b3e738dd41",
+    "entryHash": "fb437817e899f838810120cbb1e4949bb0c1e7e0916b5961cfe0718d25552e21"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T21:30:29.412Z",
+    "finishedAt": "2026-08-07T21:30:30.432Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "fb437817e899f838810120cbb1e4949bb0c1e7e0916b5961cfe0718d25552e21",
+    "entryHash": "86ea3ac75ec36aff70c24754caa43e3c06bfd4ee6b787f85cabba9831e96e296"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T21:30:41.360Z",
+    "finishedAt": "2026-08-07T21:30:54.218Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "86ea3ac75ec36aff70c24754caa43e3c06bfd4ee6b787f85cabba9831e96e296",
+    "entryHash": "1064ec80d500853989f82cbe82401b43670000b5460a2f48a885d835d31f7135"
   }
 ]

@@ -4,8 +4,8 @@
   "mediaMode": "real-reviewed-fixture",
   "networkRequired": false,
   "coreCorpusMaxBytes": 26214400,
-  "totalBytes": 10078737,
-  "fetchedAt": "2026-08-07T20:25:27.596Z",
+  "totalBytes": 12664318,
+  "fetchedAt": "2026-08-07T21:30:16.844Z",
   "assets": [
     {
       "fixtureId": "shelf-wide",
@@ -174,6 +174,39 @@
         "verifierModel": "gemini/gemma-4-31b-it",
         "candidatesRejected": 2,
         "verifiedAt": "2026-08-07T20:19:03.933Z"
+      }
+    },
+    {
+      "fixtureId": "tuna-tins-video",
+      "subject": "canned food stacked on a supermarket shelf",
+      "kind": "video",
+      "file": "assets/fixtures/corpus/tuna-tins-video.mp4",
+      "contentHash": "sha256:fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "bytes": 2585581,
+      "width": 1280,
+      "height": 720,
+      "orientationMatched": true,
+      "corpusTier": "core",
+      "sourceProvider": "pexels",
+      "sourceRecord": "https://www.pexels.com/video/shopping-aisle-perspective-on-supermarket-essentials-29376327/",
+      "sourceId": 29376327,
+      "photographer": "Dudubangbang Travel",
+      "photographerUrl": "https://www.pexels.com/@dudubangbang",
+      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-08-07T21:30:16.564Z",
+      "retrievedAt": "2026-08-07T21:30:16.564Z",
+      "durationSec": 10,
+      "intendedTestUse": [
+        "landscape",
+        "video",
+        "canned-food-stacked-on"
+      ],
+      "semanticVerification": {
+        "depicts": true,
+        "observed": "A wide shot of supermarket aisles with shelves fully stocked with various canned and packaged goods.",
+        "reason": "The image clearly shows numerous cans of food organized and stacked on shelves in a supermarket environment.",
+        "verifierModel": "gemini/gemma-4-31b-it",
+        "candidatesRejected": 3,
+        "verifiedAt": "2026-08-07T21:30:16.564Z"
       }
     },
     {

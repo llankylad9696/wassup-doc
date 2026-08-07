@@ -284553,8 +284553,8 @@
       "firstRecordedAt": "2026-08-07T16:09:47.698Z",
       "lastRecordedAt": "2026-08-07T16:09:47.698Z",
       "episodeIds": [],
-      "reuseCount": 9,
-      "lastReusedAt": "2026-08-07T21:15:53.119Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-07T21:31:30.140Z"
     },
     "2f2d458004b89a4aa9f7e799f5fad7464b3d9182d3d95915fdda0a83611bd262": {
       "provider": "fixture-local",
@@ -284783,8 +284783,8 @@
       "firstRecordedAt": "2026-08-07T16:09:50.657Z",
       "lastRecordedAt": "2026-08-07T16:10:27.932Z",
       "episodeIds": [],
-      "reuseCount": 12,
-      "lastReusedAt": "2026-08-07T21:15:52.662Z"
+      "reuseCount": 16,
+      "lastReusedAt": "2026-08-07T21:31:29.001Z"
     },
     "fea4ebd862572bde78546840f4472d09f4b0ecbdb4ef690cddba188b0872c133": {
       "provider": "fixture-local",
@@ -285512,8 +285512,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:44.265Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:28:06.598Z"
     },
     "690d1c6b044c6d9cacd15336ddc1f9f66ed80d7bb40b1788c02ab8a298e06766": {
       "provider": "fixture-local",
@@ -285591,8 +285591,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:47.068Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:00.351Z"
     },
     "d0d388ede982bd69edc64636542f9529c808fe6b6f0b510311151c63e07069ff": {
       "provider": "fixture-local",
@@ -285670,8 +285670,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:42.268Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:30:57.119Z"
     },
     "697cd2e837ff8e743ae0a3ae8243a968d8568af901f131d21e0d1c76d91a3c8f": {
       "provider": "fixture-local",
@@ -286552,8 +286552,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:49.714Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:23.674Z"
     },
     "a6c377b2d055576a01c1ecc1c1a747414d9bac00fe0c56d20be09dc0ad2bf5de": {
       "provider": "fixture-local",
@@ -286867,8 +286867,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:50.572Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:26.088Z"
     },
     "f8acdd756c06e0aab69701612b81b6f8432fc02a91d24848dddf59513696f0fe": {
       "provider": "fixture-local",
@@ -287025,8 +287025,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:51.745Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:26.285Z"
     },
     "e7faf4f1669c9e153c085b47c7e84be9f825e046789f318d715f3cd85f4000b3": {
       "provider": "fixture-local",
@@ -287104,8 +287104,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:46.655Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:01.346Z"
     },
     "9843e1da18a76b1352ac3810672db0866a19ce1a4d6878543f88abdc85ebf56b": {
       "provider": "fixture-local",
@@ -288077,8 +288077,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:51.110Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-07T21:31:24.511Z"
     },
     "a55beed28319a25c66a99f1bac7f1681f3818ab710d046268f468a515a41e695": {
       "provider": "fixture-local",
@@ -289459,8 +289459,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:43.390Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:28:05.030Z"
     },
     "1e2f813f105d6e3ab26e8be0fa62f6a67ddfd6520a8b4be3be4d3c82bfefe5b2": {
       "provider": "fixture-local",
@@ -289542,8 +289542,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:43.849Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:28:05.768Z"
     },
     "237afc2be361cf860ddab87e67dff088b7b4797ee910db5c7715aa696bb14d8a": {
       "provider": "fixture-local",
@@ -290196,8 +290196,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:49.922Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:24.305Z"
     },
     "0f83258b50a23812d2b4033345ea091555785cfcc0cce17d569791000e47cded": {
       "provider": "fixture-local",
@@ -290275,8 +290275,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 7,
-      "lastReusedAt": "2026-08-07T21:15:40.966Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-07T21:30:55.863Z"
     },
     "3480c3a78748d4b176230f8662c7f888ea89ab31da72958bfa466136c00f8fc5": {
       "provider": "fixture-local",
@@ -290358,8 +290358,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 11,
-      "lastReusedAt": "2026-08-07T21:15:49.503Z"
+      "reuseCount": 15,
+      "lastReusedAt": "2026-08-07T21:31:26.475Z"
     },
     "a33da2de65e002644ab20ff3d4a9e9a3772c1c8c2aead268d3f8bea2bab62a4c": {
       "provider": "fixture-local",
@@ -290759,8 +290759,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:54.444Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:27.475Z"
     },
     "81e2299e2a349be3cd8c11e36fe1a94b18a242efe07ef5590b5aacddc6f41fc8": {
       "provider": "fixture-local",
@@ -291001,8 +291001,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:53.984Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:29.842Z"
     },
     "0d20c559f6cdcd40665552afba8705baca07b2ad657fa6453d9acc9b0dafca9b": {
       "provider": "fixture-local",
@@ -291329,8 +291329,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:52.438Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:27.666Z"
     },
     "114a3247b0c417d7af2b47e0a6276a631a1d4ed665d872d7da04b6756d606f6f": {
       "provider": "fixture-local",
@@ -291895,8 +291895,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:49.275Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:25.888Z"
     },
     "faad10ccbc462781811f74bae305584a8bc34ec0d0718c1a6e54c7b21cd9d764": {
       "provider": "fixture-local",
@@ -291974,8 +291974,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:48.847Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:24.716Z"
     },
     "55b84fdbb62cf983d05ceac5040f9d48e5a3218657579d39db723e84e049b1de": {
       "provider": "fixture-local",
@@ -292131,8 +292131,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:55.623Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-07T21:31:32.048Z"
     },
     "3a20eb022bdf7b63eb3b91d0c1924dc511dadfab5f98a8581109049bf42a55d0": {
       "provider": "fixture-local",
@@ -292448,8 +292448,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:41.178Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-07T21:30:56.066Z"
     },
     "0de47cd5cdc15d97a40a27107b10553a8eb59a5cbee9f8d5c7ccd5abe80c53f7": {
       "provider": "fixture-local",
@@ -292531,8 +292531,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:42.474Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-07T21:30:57.326Z"
     },
     "19539d628b98b703f413b9e6a2cd9cb92d43b346b8a63f664e091b09a065e6ec": {
       "provider": "fixture-local",
@@ -292610,8 +292610,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:44.512Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-07T21:30:59.077Z"
     },
     "3a0e9af051fc6480c3cd40187fe3a61bbee35373956952e1f23503c4da27e69a": {
       "provider": "fixture-local",
@@ -292693,8 +292693,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:41.629Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:30:56.482Z"
     },
     "278cb87990d82fa02bde82c4677af3be398727a6ef9d2550de1c1c3fa95d60f6": {
       "provider": "fixture-local",
@@ -292850,8 +292850,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:43.633Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-07T21:30:58.220Z"
     },
     "ac9042b547f509963979e9edbc44607c43d62184a7fc874c74f3cb4df0f888ab": {
       "provider": "fixture-local",
@@ -292933,8 +292933,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 9,
-      "lastReusedAt": "2026-08-07T21:15:45.156Z"
+      "reuseCount": 13,
+      "lastReusedAt": "2026-08-07T21:31:31.631Z"
     },
     "3ffd43fff5e2a44d2b2b103838fccba79731f053117704faebe9f2120f56ad4c": {
       "provider": "fixture-local",
@@ -293016,8 +293016,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-07T21:15:42.910Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-07T21:30:57.684Z"
     },
     "3caf099e4acc7bbba801f85611cc65849ac097e6464dddf1ab06d13a7a3e15f2": {
       "provider": "fixture-local",
@@ -293099,8 +293099,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-07T21:15:46.436Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-07T21:31:31.841Z"
     },
     "dd6852aaea1fbb49c22ff588253b248cbb8ee71f99713f72255412ffd3696766": {
       "provider": "fixture-local",
@@ -293178,8 +293178,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:45.793Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:30:59.784Z"
     },
     "5a09561ef6b53872da4f24d1c750423ea5aa6336d159a95dd4bca8d01ec11258": {
       "provider": "fixture-local",
@@ -293261,8 +293261,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:47.283Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:28:12.158Z"
     },
     "ca241e3a0f7054db2793e09615d817799fec38afc19ad382ca510588d7d7719d": {
       "provider": "fixture-local",
@@ -293340,8 +293340,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:43.149Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:30:57.861Z"
     },
     "6087733e91c4e34f24a19f557094e0402f3fe5f68032cf88f914457eb7697b9e": {
       "provider": "fixture-local",
@@ -293418,8 +293418,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:44.933Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:30:59.487Z"
     },
     "9f938aceded3adc070aabc79ab07991d8962ab939c134f7cc58572d603c45518": {
       "provider": "fixture-local",
@@ -293501,8 +293501,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:45.592Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:01.963Z"
     },
     "c9490f57cdcbbeeae994623e275a3ed85a6851ff70c94ee7703fbc7974c05e10": {
       "provider": "fixture-local",
@@ -293584,8 +293584,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:47.744Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:28:12.891Z"
     },
     "66d98aa73c020c3b91d5c77e512d4b6310d4cdef67502310e9c8c3f93ff0521d": {
       "provider": "fixture-local",
@@ -293663,8 +293663,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:48.402Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-07T21:31:23.483Z"
     },
     "e39843b4cd22791849e94bf61a033d189c59a979fc46e576ecbc4751c8ff7670": {
       "provider": "fixture-local",
@@ -293823,8 +293823,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:48.624Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:24.092Z"
     },
     "fb16e9a3f0a656daed9ae6a980913a1d8e7450ae0dea658b0417bbd3b1759299": {
       "provider": "fixture-local",
@@ -293906,8 +293906,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-07T21:15:46.858Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-07T21:31:02.254Z"
     },
     "4d16f735e3164d6610973bdbb8ca4a1b5a6564ebba25e226b94db086890f4675": {
       "provider": "fixture-local",
@@ -293984,8 +293984,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:46.223Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:31:00.069Z"
     },
     "e7690dbe2f3e1a577f547186d4a7ac2c5d4e9d905e6521c034d2fb71dfac5a5f": {
       "provider": "fixture-local",
@@ -294141,8 +294141,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:50.164Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:24.901Z"
     },
     "e711491a3e4612acb3cff672b7e41431ae8747f8ea9288984f10f8358f38cd51": {
       "provider": "fixture-local",
@@ -294224,8 +294224,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-07T21:15:50.782Z"
+      "reuseCount": 12,
+      "lastReusedAt": "2026-08-07T21:31:26.683Z"
     },
     "e4651f66da48605a6c0df3054c6fd8e8854218117067ef6faefbaca84d358c82": {
       "provider": "fixture-local",
@@ -294303,8 +294303,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-07T21:15:47.503Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-07T21:31:00.640Z"
     },
     "4311f25893348a31815b34ccadfaac8a9a55bb908c5534ae7eab266e41c72660": {
       "provider": "fixture-local",
@@ -294386,8 +294386,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:48.178Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:28:13.688Z"
     },
     "554b543c9cb4943d4603697f8cd9f5531da4b506f708e5ea198b51f4c2c17c18": {
       "provider": "fixture-local",
@@ -294465,8 +294465,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-07T21:15:54.849Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-07T21:31:29.418Z"
     },
     "9e3f96b9507ffe734bfe81b31b1f7e04ac9ddc6217da85c0230fd665230f7017": {
       "provider": "fixture-local",
@@ -294544,8 +294544,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:53.782Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:29.210Z"
     },
     "2a1562d2526acd7cde3a4458e401f8f81ebee22f0d34e041c7481cecc6f9ae04": {
       "provider": "fixture-local",
@@ -294701,8 +294701,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:51.320Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:25.080Z"
     },
     "581a58fb2d307041b9291fcf8a1d5d5447e9dd39f7bc2d7b55e70e3bff9d701a": {
       "provider": "fixture-local",
@@ -294784,8 +294784,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-07T21:15:55.401Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-07T21:31:42.946Z"
     },
     "6dc210d6f5148f845091733ab6c2e85b2e7e40796229e5ccf537dab2b6d6a367": {
       "provider": "fixture-local",
@@ -294866,8 +294866,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:53.564Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:27.852Z"
     },
     "0b0b01e24bb724def8da2a67f2b3471f279c83701c2ff7bd15074ff88b9becb5": {
       "provider": "fixture-local",
@@ -294945,8 +294945,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:56.150Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:32.258Z"
     },
     "f5694c3beabfff6fc76e712abb586a414eda2b609eea55ca4f46f7b938660bbf": {
       "provider": "fixture-local",
@@ -295028,8 +295028,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:54.647Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:28:26.280Z"
     },
     "ecd82a13626aa2173914ef08f89eae753345271b9d90a4045ff5cfc3f0e8c50a": {
       "provider": "fixture-local",
@@ -295107,8 +295107,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:47.955Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:01.641Z"
     },
     "1a6cf1f1fa372d15c2dab4d68987300f8fd5355816bee1d833d406741929b227": {
       "provider": "fixture-local",
@@ -295268,8 +295268,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:56.453Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:32.479Z"
     },
     "a80f0b38585e83a3409d531163344516fe3db4ed335fddfb594ab88ea23416eb": {
       "provider": "fixture-local",
@@ -295351,8 +295351,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:55.836Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:28:28.685Z"
     },
     "c04b3590c2917a8d29af0d34be7d2270bb6d7f920d5c70404fd4635998ef86a8": {
       "provider": "fixture-local",
@@ -295434,7 +295434,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 0
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T21:31:48.852Z"
     },
     "7647791425c78a19120ddfe616b7df2846fa8d9a30b4e77b8b482c55836151fd": {
       "provider": "fixture-local",
@@ -295515,8 +295516,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-07T21:15:52.870Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-07T21:31:29.613Z"
     },
     "c61342c607710a1a53cc626bba3573c7f70aee1fc083c733eb7b0416d1bfa55e": {
       "provider": "fixture-local",
@@ -295752,8 +295753,8 @@
       "firstRecordedAt": "2026-08-07T20:56:26.024Z",
       "lastRecordedAt": "2026-08-07T20:56:26.024Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:51.970Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T21:28:20.810Z"
     },
     "5844baa94e5a9174086b7b0d3f07a2246c833b3de9fe77b73836d6f9c81ef67d": {
       "provider": "fixture-local",
@@ -295833,8 +295834,8 @@
       "firstRecordedAt": "2026-08-07T20:56:26.459Z",
       "lastRecordedAt": "2026-08-07T20:56:26.459Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:16:09.808Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T21:28:30.202Z"
     },
     "06748486e36ceacc831ae74ea74200f53373b55cfed0ab31dbb18ff06479f454": {
       "provider": "fixture-local",
@@ -295914,8 +295915,8 @@
       "firstRecordedAt": "2026-08-07T20:56:30.290Z",
       "lastRecordedAt": "2026-08-07T20:56:30.290Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:16:12.640Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T21:28:27.873Z"
     },
     "91e47c3a9bd1ba8229c3566cad86d90af0808c2339c10a7ee8d22963d9e8de6c": {
       "provider": "fixture-local",
@@ -295995,8 +295996,8 @@
       "firstRecordedAt": "2026-08-07T20:56:32.592Z",
       "lastRecordedAt": "2026-08-07T20:56:32.592Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:51.535Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:31:26.870Z"
     },
     "85c86fafbd7d4904dff66c4e938d890ecab4d3c1563674a5050faf5cea93e0fb": {
       "provider": "fixture-local",
@@ -296072,8 +296073,8 @@
       "firstRecordedAt": "2026-08-07T20:57:01.984Z",
       "lastRecordedAt": "2026-08-07T20:57:01.984Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:54.217Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:31:30.354Z"
     },
     "f71747557a5cbdd02bbae7b051124c8058915480472704d13e1aadc57c329914": {
       "provider": "fixture-local",
@@ -296149,8 +296150,8 @@
       "firstRecordedAt": "2026-08-07T20:57:07.530Z",
       "lastRecordedAt": "2026-08-07T20:57:07.530Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:42.679Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:30:57.504Z"
     },
     "48fae4471ba0da7598a1cfc602206f636a4aff768e8aa40970369c5ce40a7042": {
       "provider": "fixture-local",
@@ -296226,8 +296227,8 @@
       "firstRecordedAt": "2026-08-07T20:57:57.681Z",
       "lastRecordedAt": "2026-08-07T20:57:57.681Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:44.055Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:30:58.658Z"
     },
     "a39668881b3179e40336d8a2b318f58fb91d8171cfa744ead0f2b5d8b8d3ada8": {
       "provider": "fixture-local",
@@ -296303,8 +296304,8 @@
       "firstRecordedAt": "2026-08-07T20:58:30.882Z",
       "lastRecordedAt": "2026-08-07T20:58:30.882Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T21:15:55.166Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T21:31:30.560Z"
     },
     "832741c6ce707e2c0766f4c8e368434d958363eff9b29647a6f68794ddc7b015": {
       "provider": "fixture-local",
@@ -296384,7 +296385,8 @@
       "firstRecordedAt": "2026-08-07T21:16:09.598Z",
       "lastRecordedAt": "2026-08-07T21:16:09.598Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T21:31:32.689Z"
     },
     "0787f5fb086085df9b12740a881b84001fbb45a5d067c0de1a8789a3ad04b30e": {
       "provider": "fixture-local",
@@ -296464,7 +296466,8 @@
       "firstRecordedAt": "2026-08-07T21:16:12.395Z",
       "lastRecordedAt": "2026-08-07T21:16:12.395Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T21:31:30.769Z"
     },
     "0be9b88df0e4d58acd9155968f400272cf9c7b50043208210614300350822e57": {
       "provider": "fixture-local",
@@ -296544,7 +296547,8 @@
       "firstRecordedAt": "2026-08-07T21:16:15.647Z",
       "lastRecordedAt": "2026-08-07T21:16:15.648Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T21:28:27.077Z"
     },
     "c61dadcdc75ef6949bf70f1e2034a604b2882e1dfba2e3c6d5e06971c7f9b98e": {
       "provider": "fixture-local",
@@ -296619,6 +296623,646 @@
       },
       "firstRecordedAt": "2026-08-07T21:16:37.904Z",
       "lastRecordedAt": "2026-08-07T21:16:37.904Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T21:31:23.883Z"
+    },
+    "c9c71500a833c6a090653664831dbf4896ee29f336eedc5b738a40a6fe6aeca2": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "91fb8c3f3a7ef1afb84ea9b747e7cbdc21d7aa1ee143187f5a472310d1504b5a",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 8,
+            "action": 7,
+            "tone": 8,
+            "audienceFit": 8,
+            "editability": 8,
+            "quality": 8
+          },
+          "reason": "The clip provides truthful grocery store category b-roll showing canned food shelves and supermarket aisles, fully fitting the allowed generic context requirements for the beat.",
+          "verifiedContent": "A first-person view from a shopping cart moving down a supermarket aisle with canned and packaged food items stacked on store shelves.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a tin of canned tuna on a shelf / canned fish; tinned food shelf / a tin of canned tuna on a shelf; stacked tuna tins -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a tin of canned tuna on a shelf specifically is not required",
+              "evidence": "Canned goods and packaged items stacked along supermarket shelves are visible as the cart rolls down the aisle."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Real grocery store aisle environment with authentic retail shelving."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Clean 16:9 widescreen landscape framing suitable for video editing."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastry, croissant, or cake is featured in this grocery aisle footage."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific product or brand is falsely named or singled out as a specific canned tuna brand."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "All text and packaging shown are standard, real-world supermarket signage and goods."
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product or a nutrition label photographed close up) presented as a tin of canned tuna on a shelf",
+              "verifiedAbsent": true,
+              "evidence": "No shopper reaching for close-up nutrition labels or misleading single product focus is present."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "2ecf911820982f8fbc46fa9652742c523d7d7d7c9603ef5f05325373a07472a8",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 78,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:22.898Z",
+      "lastRecordedAt": "2026-08-07T21:31:31.413Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "0a3c2932a20b3af5e7169550b6b46650eb29544ef4206c75d73f687d1819c790": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "9d2d5d36be28d941abdb7b6006969c4f9bc3c97240a059bc265e8b071d599a98",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 8,
+            "action": 6,
+            "tone": 9,
+            "audienceFit": 9,
+            "editability": 9,
+            "quality": 8
+          },
+          "reason": "The video provides genuine grocery store aisle footage from a shopping cart perspective, matching the requested category context and beat requirements for introductory listicle footage.",
+          "verifiedContent": "A point-of-view camera perspective attached to a shopping cart moving forward down a supermarket aisle filled with canned goods and packaged shelf-stable items.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a shopper reaching for a product / shopper choosing product; hand picking groceries / a shopper reaching for a product; a hand lifting a package off a shelf -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a shopper reaching for a product specifically is not required",
+              "evidence": "A wide view of supermarket shelves lined with canned products and boxed items from a moving shopping cart."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Real supermarket aisle environment with real packaged goods and price tags."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Clean 16:9 widescreen 1080p framing centered down the aisle walkway."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastry, croissant, or cake is featured in this aisle."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific brand is falsely presented as a different named subject."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Real shelf packaging text and category signs like 'Gluten Free' are visible."
+            },
+            {
+              "exclusion": "another episode brand (a wide supermarket aisle or a tin of canned tuna on a shelf) presented as a shopper reaching for a product",
+              "verifiedAbsent": true,
+              "evidence": "No specific episode brand is mischaracterized; generic store context is shown."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "9e80b9ec7edc1d44a89f5efb28c0154dfc9153b5ca299898bb834400bade3ebc",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The clip shows a first-person camera shot moving a shopping cart through a fully stocked supermarket aisle, providing authentic grocery retail context that fits the beat.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 79.5,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:25.698Z",
+      "lastRecordedAt": "2026-08-07T21:31:25.698Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "e3ff200fd67f9c1a3e7d48c44eac0a35fcef0585f6ae9669f2047e98fb13af26": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "760d73b7054212e779f3d4255de0da3b1b37d18157d7bfb267a5d787ddcc7259",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 9,
+            "action": 8,
+            "tone": 9,
+            "audienceFit": 9,
+            "editability": 9,
+            "quality": 9
+          },
+          "reason": "The footage perfectly matches the requested wide supermarket aisle context, showing a shopping cart pushing smoothly past grocery shelves stacked with packaged foods.",
+          "verifiedContent": "A point-of-view camera moves forward down a wide supermarket aisle with shelves stacked full of canned and packaged food items.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; grocery shelves / a wide supermarket aisle; shelves stacked with packaged food -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "Shelves on both sides are stacked with canned goods and boxed products in a retail store."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Authentic grocery store aisle with visible category signs like Gluten Free."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Video is in clean 16:9 horizontal format (1920x1080) with clear focus."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastries, croissants, or cakes are shown as bread substitutes."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific brand is falsely represented or named."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "All visible package labeling and aisle signs are authentic and legible."
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "The footage is a genuine wide supermarket aisle POV, not a shopper reaching for a product."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "e918eb3fabf7abaa6e6ce22c7526c335f27df1bae43c4c3d109715c65a071c79",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The clip directly shows a POV tracking shot moving down a wide supermarket grocery aisle lined with stocked food shelves, directly providing the requested grocery visual context.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 88,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:28.791Z",
+      "lastRecordedAt": "2026-08-07T21:31:43.706Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "c2f3db204c008710a317643a787755ba5432b35913bd3ad41a367baea1a44ab6": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "10bb7fc5a4d4dc58185c7624b44d90a50679ebef9625994743b6addb00c1c504",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 8,
+            "action": 6,
+            "tone": 8,
+            "audienceFit": 8,
+            "editability": 8,
+            "quality": 8
+          },
+          "reason": "The clip provides continuous, clean grocery aisle b-roll showing canned food on shelves, which fits the category context requirements defined for this beat.",
+          "verifiedContent": "A point-of-view tracking shot moving down a supermarket aisle with a blue shopping cart handle visible at the bottom, passing shelves filled with canned goods and packaged food items.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a nutrition label photographed close up / nutrition label; food packaging text / a nutrition label photographed close up; small print on a food tin -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a nutrition label photographed close up specifically is not required",
+              "evidence": "Canned goods and packaged foods are visible lined up on supermarket shelves throughout the shot."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Authentic supermarket interior aisle stocked with canned food and shelf-stable groceries."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Full 1920x1080 widescreen footage with consistent forward camera movement."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastry or bakery items are presented in the clip."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific brand is falsely named; general supermarket aisle footage is shown."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Real commercial food tins and boxes on supermarket shelves are visible."
+            },
+            {
+              "exclusion": "another episode brand (a tin of canned tuna on a shelf or a cereal box on a supermarket shelf) presented as a nutrition label photographed close up",
+              "verifiedAbsent": true,
+              "evidence": "The footage is wide aisle b-roll, not framed or presented as a close-up label shot."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "511f1629e223c17379feb6d5fe990d15fcc5c034e14e48a93bd814590416245d",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The clip shows genuine grocery store shelves stocked with canned goods, meeting the explicitly allowed category context criteria for discussing canned food weights.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 76,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:34.746Z",
+      "lastRecordedAt": "2026-08-07T21:31:34.746Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "a56375fd3bdf3644608c6c96c9742eb79ab031cb2f02b5676b8d6ae3d818eb57": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "ea482c9ded4dc83d29b04285272f7ecc1366d32cee29a3052192f7ca818c1db2",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 9,
+            "action": 8,
+            "tone": 9,
+            "audienceFit": 9,
+            "editability": 9,
+            "quality": 9
+          },
+          "reason": "This clip is a perfect fit for the 'tuna/grocery list' context. It shows a literal wide supermarket aisle with shelves containing stacked canned items and general grocery categories, providing authentic, high-quality editorial b-roll to support the shopping narrative.",
+          "verifiedContent": "A first-person view moving down a wide supermarket grocery aisle with shelves of canned food, boxes, and packaged goods on both sides, filmed from a shopping cart perspective.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; product comparison / a wide supermarket aisle; three products side by side -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "A wide supermarket aisle with fully stocked grocery shelves on both sides."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Canned products and boxes of food stacked on grocery store shelves."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The shot is framed cleanly in 16:9 widescreen format."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastries, croissants, or cakes are shown; the aisle contains canned and boxed groceries."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No single brand is falsely highlighted; it represents generic category b-roll as permitted."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "All text and signage visible (e.g., 'Gluten Free') is genuine and legible."
+            },
+            {
+              "exclusion": "another episode brand (water running from a kitchen tap or a supermarket exit) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "The footage is exclusively of a wide supermarket grocery aisle, not an exit or tap."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash",
+            "thinking": false,
+            "promptSha256": "003d252a37a320ef89fb5d6f07ec27c3c4a4cb7510f3ad55846cdae0e22f3e30",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "Although the title mentions 'canned food stacked,' the clip explicitly shows a physical wide supermarket aisle POV shot featuring actual canned food stacks on shelves at the beginning, perfectly matching the grocery category requirements for a shopping list narrative.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 88,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:42.755Z",
+      "lastRecordedAt": "2026-08-07T21:31:42.755Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "5a056ddde98628573da9e613cfbe143cef526fef0dd618f7934d2a862bf4222d": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "0ecc0f4b60cd1055eb25c995ebe01ee8a0daaf4184f987f8a4b4ad08f4a32e14",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 7,
+            "action": 7,
+            "tone": 9,
+            "audienceFit": 9,
+            "editability": 9,
+            "quality": 8
+          },
+          "reason": "The candidate provides authentic supermarket aisle b-roll, meeting the general grocery-category context permitted by the beat requirements to support narration regarding packaged food content.",
+          "verifiedContent": "First-person perspective moving down a supermarket aisle past stacked shelves of packaged grocery foods and canned items.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to spoons of sugar arranged in a row / sugar spoons; sugar quantity / spoons of sugar arranged in a row; a pile of white sugar -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of spoons of sugar arranged in a row specifically is not required",
+              "evidence": "Supermarket shelves stocked with packaged food products line both sides of the aisle."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Real grocery store aisle environment with shopping cart view in motion."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Full HD 1920x1080 horizontal landscape framing throughout the clip."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastry, croissant, cake, or bread substitution is visible."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific product or brand is improperly highlighted or mislabeled."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Real aisle signs and store packaging are visible without fabricated text overlays."
+            },
+            {
+              "exclusion": "another episode brand (a cereal box on a supermarket shelf or a bottle of blue sports drink) presented as spoons of sugar arranged in a row",
+              "verifiedAbsent": true,
+              "evidence": "No specific cereal box or blue sports drink is presented as spoons of sugar."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "3ca1055fedfdc06f20841ab6e5674faf0eef35e78e6df4e5dde6b417f20684f4",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The clip shows authentic footage of a shopping cart moving down a supermarket aisle lined with packaged retail food products, providing genuine grocery store category context.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 78.5,
+        "passesFloor": false,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:44.436Z",
+      "lastRecordedAt": "2026-08-07T21:31:44.436Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "71cad5b0b4d2bdc96d25d1de88ef11744dad3ee91372ffbce6428479d5ac1b0d": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "f97a09411b857f9df1d409371ba099af90934341eef17e2960e5c56e5e445556",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 6,
+            "action": 6,
+            "tone": 7,
+            "audienceFit": 7,
+            "editability": 7,
+            "quality": 7
+          },
+          "reason": "Provides general grocery store context permissible under the beat requirements, featuring smooth camera movement down an aisle.",
+          "verifiedContent": "A point-of-view shot from a shopping cart moving down a supermarket aisle lined with canned and packaged food products.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a bottle of blue sports drink / sports drink bottle; energy drink shelf / a bottle of blue sports drink; sports drinks in a chiller -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a bottle of blue sports drink specifically is not required",
+              "evidence": "Shows general supermarket shelves with retail food goods."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Authentic grocery store aisle environment."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Clean 16:9 widescreen layout."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No bakery items present."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No misleading brand labels shown."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Legitimate store product packaging."
+            },
+            {
+              "exclusion": "another episode brand (spoons of sugar arranged in a row or water running from a kitchen tap) presented as a bottle of blue sports drink",
+              "verifiedAbsent": true,
+              "evidence": "Neither sugar rows nor tap water are shown."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "d2d7ebd2f9c6c9b09ac253952f9fbcb3a7a764c9fb8d828edbbe6cffd8071525",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The clip depicts a shopping cart traversing a supermarket aisle, establishing broad grocery sector context allowed for this beat.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 65,
+        "passesFloor": false,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:47.452Z",
+      "lastRecordedAt": "2026-08-07T21:31:47.452Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "f712cf90d2fa4e7802908aabac814aa30b4783edce39c2241ffe60915f151ee1": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tins-video",
+      "contentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "signature": "dfe8359ee1251b14761ba49ae7932d69ac849017f3febcc9e1be99fa8df30304",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tins-video",
+          "scorecard": {
+            "semantic": 9,
+            "action": 8,
+            "tone": 9,
+            "audienceFit": 9,
+            "editability": 10,
+            "quality": 9
+          },
+          "reason": "This candidate is an excellent fit for the outro beat because it features a shopping cart being pushed through a grocery aisle, satisfying the general grocery-category and shopping trolley guidelines.",
+          "verifiedContent": "POV shot of a blue shopping cart being pushed forward through a well-lit grocery store aisle with stocked shelves.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a supermarket exit / supermarket exit; shopping trolley / a supermarket exit; a shopping trolley being pushed away -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a supermarket exit specifically is not required",
+              "evidence": "A blue shopping trolley handle is visible at the bottom of the frame being pushed forward down the aisle."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Truthful grocery store shelves filled with real canned products and cereal boxes are visible on both sides."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The video is framed in a clean, high-definition landscape ratio of 1920x1080."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastry or bakery items are substituted; only canned items and standard grocery packaging are shown."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific brand is falsely presented as a mismatched subject."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Real shelf tags and authentic retail packaging with legible text are visible."
+            },
+            {
+              "exclusion": "another episode brand (a wide supermarket aisle) presented as a supermarket exit",
+              "verifiedAbsent": true,
+              "evidence": "The footage represents generic grocery context and a trolley, which is explicitly allowed, without misrepresenting it as a physical exit."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:tuna-tins-video)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash",
+            "thinking": false,
+            "promptSha256": "b74d33f1df53011e282b8d26ebc030df52913543d1739e467d6687df6f1a809b",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "Although the search query was for a supermarket exit and the title describes canned food, the actual video displays a shopping cart rolling through a supermarket aisle, which is explicitly approved as acceptable grocery-category context.",
+          "actionVisibleFrom": null,
+          "actionVisibleUntil": null,
+          "hasCameraMotion": true
+        },
+        "weighted": 89.5,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T21:31:48.540Z",
+      "lastRecordedAt": "2026-08-07T21:31:48.540Z",
       "episodeIds": [],
       "reuseCount": 0
     }
