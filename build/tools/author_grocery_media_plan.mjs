@@ -421,9 +421,10 @@ for (const [globalIndex, shot] of shots.entries()) {
       `build/intelligence/channel_profile.json.`);
   const coverageExamples = (semantics.genericCoverageExamples || []).filter(v => String(v || "").trim());
   const alternatives = ["literal brand-specific footage", ...coverageExamples].join(", ");
-  // The beat's OWN anchors lead the phrase, so two beats never receive the same sentence: what this
-  // shot must show is a property of the shot, and the channel vocabulary only frames it.
-  const beatIntent = [shot.topic.subject, ...(shot.visualAnchors || [])].filter(Boolean);
+  // The SHOT's own semantic intent leads the phrase; the channel vocabulary only frames it. Both
+  // fields are already carried on the topic and used elsewhere in this file, so this adds no new
+  // plumbing -- it stops two different shots from receiving one identical generic sentence.
+  const beatIntent = [...new Set([shot.topic.subject, shot.topic.context, shot.topic.exact].filter(Boolean))];
   const permissivePhrase = () => `${semantics.categoryLabel} content plausibly connected to ${beatIntent.join(" / ")} -- ${alternatives}, or general ${semantics.categoryLabel.toLowerCase()} context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`;
   // Still a literal: de-hardcoding the frame size is Phase 4.1 (renderProfile) and threading it
   // here would smuggle unrelated work into a scoped fix.

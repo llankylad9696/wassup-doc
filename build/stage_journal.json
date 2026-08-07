@@ -2,31 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T15:18:14.887Z",
+  "updatedAt": "2026-08-07T15:24:13.415Z",
   "lastCompleted": {
-    "runId": "c60b0ae1-eb7f-4f5c-b2f9-ef577b6470b9",
-    "stage": "history-review-artifacts",
+    "runId": "b0adf211-5f7c-4b14-8b22-794c023060d1",
+    "stage": "media-plan-authoring",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 25612,
+    "pid": 18108,
     "parentRunId": null,
-    "startedAt": "2026-08-07T15:18:01.906Z",
-    "updatedAt": "2026-08-07T15:18:14.887Z",
-    "next": "inspect every preview strip and waveform",
+    "startedAt": "2026-08-07T15:24:13.319Z",
+    "updatedAt": "2026-08-07T15:24:13.415Z",
+    "next": "validate the plan, then fetch history candidates",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--strips"
+      "build/tools/author_grocery_media_plan.mjs"
     ],
     "details": {
-      "internalTokenHash": "72dbe9176a0045a0c1d4e9c98a77db0eb293ffff6e80cb3c748da745d413afad",
-      "approvedScript": "history:strips",
+      "internalTokenHash": "b613e17a1606506f964f17cc569ae38d8d042372be67526b841470082f95b5e0",
+      "approvedScript": "media:plan:author",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T15:18:14.887Z"
+    "completedAt": "2026-08-07T15:24:13.415Z"
   },
   "active": {},
   "history": [
@@ -2705,6 +2704,52 @@
       "details": {
         "internalTokenHash": "72dbe9176a0045a0c1d4e9c98a77db0eb293ffff6e80cb3c748da745d413afad",
         "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "b0adf211-5f7c-4b14-8b22-794c023060d1",
+      "stage": "media-plan-authoring",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18108,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T15:24:13.319Z",
+      "updatedAt": "2026-08-07T15:24:13.320Z",
+      "next": "validate the plan, then fetch history candidates",
+      "command": [
+        "node",
+        "build/tools/author_grocery_media_plan.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "b613e17a1606506f964f17cc569ae38d8d042372be67526b841470082f95b5e0",
+        "approvedScript": "media:plan:author",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "b0adf211-5f7c-4b14-8b22-794c023060d1",
+      "stage": "media-plan-authoring",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18108,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T15:24:13.319Z",
+      "updatedAt": "2026-08-07T15:24:13.415Z",
+      "next": "validate the plan, then fetch history candidates",
+      "command": [
+        "node",
+        "build/tools/author_grocery_media_plan.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "b613e17a1606506f964f17cc569ae38d8d042372be67526b841470082f95b5e0",
+        "approvedScript": "media:plan:author",
         "allowDescendants": true
       },
       "summary": "command exited 0",
