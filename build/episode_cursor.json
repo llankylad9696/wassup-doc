@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-07T10:55:28.608Z",
+  "generatedAt": "2026-08-07T11:04:32.697Z",
   "episode": "EP900",
   "executionMapSha256": "aeb9060f7e97ee6bc2d45d3d06ef0032fcf599686b199a32cb1cc33a9b283d07",
-  "planSha256": null,
+  "planSha256": "e4257c63ee46df4276ef60e5467c8b1ddc0e85ec164b075138bf6d4ff20fb389",
   "stage": {
-    "id": "S01",
-    "name": "production-mode",
+    "id": "S09",
+    "name": "media-plan-validation",
     "status": "PASS",
     "actor": "claude",
     "runId": null,
-    "heartbeat": "2026-08-07T10:55:27.865Z",
-    "exactCommand": "npm.cmd run preflight",
-    "nextStageId": "S02"
+    "heartbeat": "2026-08-07T11:04:11.177Z",
+    "exactCommand": "npm.cmd run media:library",
+    "nextStageId": "S10"
   },
   "itemCursor": {
     "completedItems": 0,
-    "totalItems": 0,
-    "remainingItems": 0,
+    "totalItems": 26,
+    "remainingItems": 26,
     "lastCompletedItem": null,
     "failuresSoFar": 0,
     "remainingAllocationIds": []
@@ -35,19 +35,22 @@
     ],
     "requiredNow": [
       "build/media_plan.json",
-      "build/production_mode.json"
+      "build/media_plan.json"
     ]
   },
   "acquisitionBudget": {
-    "episodeDurationSec": 0,
-    "visualPrimaryRequiredSec": 0,
-    "plannedSecondsByMediaType": {},
-    "videoUsableRequiredSec": 0,
-    "videoDownloadTargetSec": 0,
+    "episodeDurationSec": 59.392,
+    "visualPrimaryRequiredSec": 59.392,
+    "plannedSecondsByMediaType": {
+      "image": 28.025,
+      "video": 31.367
+    },
+    "videoUsableRequiredSec": 31.367,
+    "videoDownloadTargetSec": 36.072,
     "videoHandleReservePercent": 15,
-    "allocationCount": 0,
-    "comparisonTargetPerAllocation": 0,
-    "candidateTargetTotal": 0,
+    "allocationCount": 26,
+    "comparisonTargetPerAllocation": 4,
+    "candidateTargetTotal": 104,
     "gapSeconds": 0,
     "overlapSeconds": 0,
     "planIsGapFree": true,
@@ -74,5 +77,5 @@
       ]
     }
   },
-  "nextAction": "Continue at S02 only after the current stage evidence passes."
+  "nextAction": "Continue at S10 only after the current stage evidence passes."
 }

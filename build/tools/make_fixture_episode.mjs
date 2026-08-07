@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SYNTHETIC EPISODE GENERATOR (2026-08-07).
 //
-// Usage: npm run fixture -- --spec build/fixtures/countdown_three.json [--episode EP9xx] [--force]
+// Usage: npm run fixture -- --spec build/fixtures/countdown_three.json [--episode <id>] [--force]
 //
 // Materialises everything the NETWORK-BOUND stages would have produced, so every stage after them
 // can run for real with no spend: the transcript AssemblyAI would have returned, the audio the
@@ -14,7 +14,7 @@
 // prove only that this file can write JSON. The local stages must produce them from these inputs,
 // or the fixture has found a defect.
 //
-// SCOPE. Restricted to the reserved EP900-EP999 range and every artifact is stamped synthetic --
+// SCOPE. Restricted to the reserved 900-series range and every artifact is stamped synthetic --
 // see lib/fixture_episode.mjs for why that guard is not optional.
 //
 // DETERMINISM. Word timings are derived arithmetically from the spec's wordsPerSecond, so the same

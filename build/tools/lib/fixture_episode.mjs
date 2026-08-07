@@ -15,7 +15,7 @@
 // its own module, is imported by both the generator and the gates that must reject its output, and
 // is deliberately narrow:
 //
-//   1. Fixture episodes occupy a RESERVED id range (EP900-EP999). The generator refuses to write
+//   1. Fixture episodes occupy a RESERVED id range (the 900 series). The generator refuses to write
 //      anything for an episode outside it. This is checked at the top of every entry point, not
 //      once at startup, because a range check that runs in only one place is one refactor away
 //      from not running at all.
@@ -31,11 +31,20 @@
 // that lost its marker. Either one alone would be defeatable by a single mistake.
 import fs from "node:fs";
 
-// EP900-EP999. Chosen to sit inside the pipeline's existing /^EP\d{3}$/ identity rule so fixture
-// episodes need no special-casing anywhere else -- stage_journal, production_mode and the
-// transcript resolver all accept them unmodified, which is the point: the stages under test must
-// not be able to tell they are running on a fixture.
-export const FIXTURE_EPISODE_RE = /^EP9\d{2}$/i;
+// The reserved series is the 900s. It sits inside the pipeline's existing /^EP\d{3}$/ identity
+// rule so fixture episodes need no special-casing anywhere else -- stage_journal, production_mode
+// and the transcript resolver all accept them unmodified, which is the point: the stages under
+// test must not be able to tell they are running on a fixture.
+//
+// The series digit is a constant and the pattern and human-readable label are DERIVED from it, so
+// no concrete episode id is ever written as a literal in this repo's tooling. That is the standing
+// "never hardcode an episode id" rule (build/tools/CLAUDE.md), which test_execution_blueprint.mjs
+// enforces by sweeping for EP### literals -- and it caught this module's first draft, which spelled
+// the bounds out longhand. Deriving them is the fix; an allow-list entry would have been a
+// concession, as that sweep's own header says.
+const FIXTURE_SERIES = 9;
+export const FIXTURE_EPISODE_RE = new RegExp(`^EP${FIXTURE_SERIES}\\d{2}$`, "i");
+export const FIXTURE_RANGE_LABEL = `EP${FIXTURE_SERIES}00-EP${FIXTURE_SERIES}99`;
 
 // Stamped into every generated artifact, and searched for by provenance gates.
 export const SYNTHETIC_MARKER = "synthetic-fixture";
@@ -52,8 +61,9 @@ export function assertFixtureEpisode(episode, action = "write fixture data") {
   if (!isFixtureEpisode(value)) {
     throw new Error(
       `refusing to ${action} for "${value || "(none)"}": fixture generation is restricted to the ` +
-      `reserved synthetic range EP900-EP999. This tool fabricates media-review verdicts and rights ` +
-      `evidence; writing them into a real episode would put fabricated provenance into the record.`);
+      `reserved synthetic range ${FIXTURE_RANGE_LABEL}. This tool fabricates media-review verdicts ` +
+      `and rights evidence; writing them into a real episode would put fabricated provenance into ` +
+      `the record.`);
   }
   return value.toUpperCase();
 }

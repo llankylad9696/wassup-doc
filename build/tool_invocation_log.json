@@ -10598,5 +10598,35 @@
     "outputSummary": "",
     "prevHash": "f9557da23d15d84c47e2effc7cd4d58dce7e2fe8bad964ea2b9a7b380eb80a0b",
     "entryHash": "417802cc8c2efae2e0f995abca1fa17ccfdb1be385352fbf62a972cfae8d4519"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Fixture generator moves HARDCODED to AUTO: it is a producer whose output is judged by HARDCODED validators, and the security boundary (reserved-range refusal, synthetic stamping, rejection of synthetic evidence in a real episode) stays HARDCODED in lib/fixture_episode.mjs;",
+    "startedAt": "2026-08-07T11:02:45.215Z",
+    "finishedAt": "2026-08-07T11:02:51.594Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Fixture generator moves HARDCODED to AUTO: it is a producer whose output is judged by HARDCODED validators, and the security boundary (reserved-range refusal, synthetic stamping, rejection of synthetic evidence in a real episode) stays HARDCODED in lib/fixture_episode.mjs; a per-iteration human reapproval would discourage using the fixture at all",
+    "prevHash": "417802cc8c2efae2e0f995abca1fa17ccfdb1be385352fbf62a972cfae8d4519",
+    "entryHash": "95582488e5bf60c0f08ac5cf40e761447a5ee03f054f1ea1001cc6d65e8ee9fa"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Fixture generator moves HARDCODED to AUTO: it is a producer whose output is judged by HARDCODED validators, and the security boundary (reserved-range refusal, synthetic stamping, rejection of synthetic evidence in a real episode) stays HARDCODED in lib/fixture_episode.mjs;",
+    "startedAt": "2026-08-07T11:02:45.215Z",
+    "finishedAt": "2026-08-07T11:02:51.616Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "95582488e5bf60c0f08ac5cf40e761447a5ee03f054f1ea1001cc6d65e8ee9fa",
+    "entryHash": "9cb61145c028f187f87952f6e427fa48d9819c5baeb86e036353a2c6f3f61203"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T11:03:26.117Z",
+    "finishedAt": "2026-08-07T11:03:28.660Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9cb61145c028f187f87952f6e427fa48d9819c5baeb86e036353a2c6f3f61203",
+    "entryHash": "da4fe7f3852e216e5bc8f44134bbb0e60f253f0f900a4370db988d389b2c1ff8"
   }
 ]

@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T10:56:14.963Z",
+  "updatedAt": "2026-08-07T11:04:32.716Z",
   "lastCompleted": {
-    "runId": "92944d22-4af4-4543-8682-d464a0f728de",
+    "runId": "c3aa21d9-8154-4a7e-b9b8-6893dbe93ef1",
     "stage": "episode-cursor-refresh",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 1536,
+    "pid": 26552,
     "parentRunId": null,
-    "startedAt": "2026-08-07T10:55:28.543Z",
-    "updatedAt": "2026-08-07T10:55:28.621Z",
+    "startedAt": "2026-08-07T11:04:32.634Z",
+    "updatedAt": "2026-08-07T11:04:32.716Z",
     "next": "observational only -- no next pipeline step",
     "command": [
       "node",
       "build/tools/refresh_episode_cursor.mjs"
     ],
     "details": {
-      "internalTokenHash": "191f414dca43f1e6ae4d0aa04eff5627a38faae6eb453597ca1c2ec78ec47438",
+      "internalTokenHash": "46eadcf5644c5b0b208fd4b498ad0c87ec3c0885196e4f4ee7b2eebc809a2ef8",
       "approvedScript": "cursor:refresh",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T10:55:28.621Z"
+    "completedAt": "2026-08-07T11:04:32.716Z"
   },
   "active": {},
   "history": [
@@ -968,6 +968,252 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "74c3e4fd-1494-458c-b393-bcce6a0c51aa",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 29472,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:02:45.168Z",
+      "updatedAt": "2026-08-07T11:02:45.169Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Fixture generator moves HARDCODED to AUTO: it is a producer whose output is judged by HARDCODED validators, and the security boundary (reserved-range refusal, synthetic stamping, rejection of synthetic evidence in a real episode) stays HARDCODED in lib/fixture_episode.mjs; a per-iteration human reapproval would discourage using the fixture at all"
+      ],
+      "details": {
+        "internalTokenHash": "f876f0c10b7077c87b00df3ab8a6f65f0929dc683cbc933fc8a7721b4be870dd",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "74c3e4fd-1494-458c-b393-bcce6a0c51aa",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 29472,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:02:45.168Z",
+      "updatedAt": "2026-08-07T11:02:51.643Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Fixture generator moves HARDCODED to AUTO: it is a producer whose output is judged by HARDCODED validators, and the security boundary (reserved-range refusal, synthetic stamping, rejection of synthetic evidence in a real episode) stays HARDCODED in lib/fixture_episode.mjs; a per-iteration human reapproval would discourage using the fixture at all"
+      ],
+      "details": {
+        "internalTokenHash": "f876f0c10b7077c87b00df3ab8a6f65f0929dc683cbc933fc8a7721b4be870dd",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "52e559fb-530d-4953-a8c7-a1e86e96b247",
+      "stage": "fixture-episode",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13120,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:03:26.014Z",
+      "updatedAt": "2026-08-07T11:03:26.015Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "5bb8d9e48dfba2e701ffef799bcf44fd80e134b526c60d8054956498d5dbaf5d",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "52e559fb-530d-4953-a8c7-a1e86e96b247",
+      "stage": "fixture-episode",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13120,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:03:26.014Z",
+      "updatedAt": "2026-08-07T11:03:28.681Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "5bb8d9e48dfba2e701ffef799bcf44fd80e134b526c60d8054956498d5dbaf5d",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "42de005b-d202-4596-b6b1-83b808e266c2",
+      "stage": "media-plan-authoring",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22276,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:03:48.795Z",
+      "updatedAt": "2026-08-07T11:03:48.796Z",
+      "next": "validate the plan, then fetch history candidates",
+      "command": [
+        "node",
+        "build/tools/author_grocery_media_plan.mjs",
+        "EP900"
+      ],
+      "details": {
+        "internalTokenHash": "8a092fc6aa3fcd4eb226952e36d3a05c7552e36a68f5e6b1654a2717dedbcd0f",
+        "approvedScript": "media:plan:author",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "42de005b-d202-4596-b6b1-83b808e266c2",
+      "stage": "media-plan-authoring",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22276,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:03:48.795Z",
+      "updatedAt": "2026-08-07T11:03:48.883Z",
+      "next": "validate the plan, then fetch history candidates",
+      "command": [
+        "node",
+        "build/tools/author_grocery_media_plan.mjs",
+        "EP900"
+      ],
+      "details": {
+        "internalTokenHash": "8a092fc6aa3fcd4eb226952e36d3a05c7552e36a68f5e6b1654a2717dedbcd0f",
+        "approvedScript": "media:plan:author",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "6994e890-2481-4632-922c-62ca723c6eb8",
+      "stage": "media-plan-validation",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20640,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:04:11.048Z",
+      "updatedAt": "2026-08-07T11:04:11.048Z",
+      "next": "run the owned-library inventory, then the complete provider suite",
+      "command": [
+        "node",
+        "build/tools/validate_media_plan.mjs",
+        "EP900"
+      ],
+      "details": {
+        "internalTokenHash": "0705f186d83e180b7d697c71f4f7e05e55eccf66dce2750cef6b33608f23c44c",
+        "approvedScript": "media:plan",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "6994e890-2481-4632-922c-62ca723c6eb8",
+      "stage": "media-plan-validation",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20640,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:04:11.048Z",
+      "updatedAt": "2026-08-07T11:04:11.177Z",
+      "next": "run the owned-library inventory, then the complete provider suite",
+      "command": [
+        "node",
+        "build/tools/validate_media_plan.mjs",
+        "EP900"
+      ],
+      "details": {
+        "internalTokenHash": "0705f186d83e180b7d697c71f4f7e05e55eccf66dce2750cef6b33608f23c44c",
+        "approvedScript": "media:plan",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "c3aa21d9-8154-4a7e-b9b8-6893dbe93ef1",
+      "stage": "episode-cursor-refresh",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 26552,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:04:32.634Z",
+      "updatedAt": "2026-08-07T11:04:32.635Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "46eadcf5644c5b0b208fd4b498ad0c87ec3c0885196e4f4ee7b2eebc809a2ef8",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c3aa21d9-8154-4a7e-b9b8-6893dbe93ef1",
+      "stage": "episode-cursor-refresh",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 26552,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:04:32.634Z",
+      "updatedAt": "2026-08-07T11:04:32.716Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "46eadcf5644c5b0b208fd4b498ad0c87ec3c0885196e4f4ee7b2eebc809a2ef8",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
