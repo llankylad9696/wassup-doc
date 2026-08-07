@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T11:04:32.716Z",
+  "updatedAt": "2026-08-07T11:18:00.054Z",
   "lastCompleted": {
     "runId": "c3aa21d9-8154-4a7e-b9b8-6893dbe93ef1",
     "stage": "episode-cursor-refresh",
@@ -1214,30 +1214,134 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "eecb198d-6817-4867-9477-de7f865b520e",
+      "stage": "fixture-episode",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30532,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:17:46.429Z",
+      "updatedAt": "2026-08-07T11:17:46.429Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "4b545718db5702491f44b0210ba5d131d7fc9b5e8b2ef7f38877c65dd31ae41c",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "eecb198d-6817-4867-9477-de7f865b520e",
+      "stage": "fixture-episode",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30532,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:17:46.429Z",
+      "updatedAt": "2026-08-07T11:17:46.547Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "4b545718db5702491f44b0210ba5d131d7fc9b5e8b2ef7f38877c65dd31ae41c",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "5286b9d6-170c-47d8-8753-e3d58946945c",
+      "stage": "fixture-episode",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15964,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:17:59.933Z",
+      "updatedAt": "2026-08-07T11:17:59.934Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "8348dec6008058e91b437936b81bfb6598867e78ba7072423065e64df0166151",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "5286b9d6-170c-47d8-8753-e3d58946945c",
+      "stage": "fixture-episode",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15964,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T11:17:59.933Z",
+      "updatedAt": "2026-08-07T11:18:00.054Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "8348dec6008058e91b437936b81bfb6598867e78ba7072423065e64df0166151",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "1d35639b-c4c0-4a99-bf5a-e06ff5c0e105",
-    "stage": "media-plan-authoring",
+    "runId": "5286b9d6-170c-47d8-8753-e3d58946945c",
+    "stage": "fixture-episode",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 21688,
+    "pid": 15964,
     "parentRunId": null,
-    "startedAt": "2026-08-07T10:56:14.883Z",
-    "updatedAt": "2026-08-07T10:56:14.963Z",
-    "next": "validate the plan, then fetch history candidates",
+    "startedAt": "2026-08-07T11:17:59.933Z",
+    "updatedAt": "2026-08-07T11:18:00.054Z",
+    "next": "declare the fixture episode, then run the local stages against it",
     "command": [
       "node",
-      "build/tools/author_grocery_media_plan.mjs",
-      "EP900"
+      "build/tools/make_fixture_episode.mjs",
+      "--spec",
+      "build/fixtures/countdown_three.json",
+      "--force"
     ],
     "details": {
-      "internalTokenHash": "035420bdee35496a0e979b388aa50e65c73bfbefc87801a0e585fc34a859a106",
-      "approvedScript": "media:plan:author",
+      "internalTokenHash": "8348dec6008058e91b437936b81bfb6598867e78ba7072423065e64df0166151",
+      "approvedScript": "fixture",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-07T10:56:14.963Z"
+    "failedAt": "2026-08-07T11:18:00.054Z"
   }
 }

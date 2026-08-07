@@ -401,6 +401,22 @@
       "pagination": "n/a (single-turn generateContent calls)",
       "directMedia": "n/a -- reviews media supplied as inline_data, never returns a media URL",
       "rightsPolicy": "independent review only; a review artifact whose stage requiresVision/requiresAudio is mechanically rejected unless authoredBy.model is in llm_routing.json multimodalModels[]"
+    },
+    "fixture-local": {
+      "endpoint": "(none -- reads build/fixtures/<episode>_manifest.json and the local files it indexes)",
+      "officialDocs": [
+        "build/tools/lib/fixture_episode.mjs",
+        "build/tools/make_fixture_episode.mjs"
+      ],
+      "auth": "none; refuses any episode outside the reserved synthetic range",
+      "mediaTypes": [
+        "video",
+        "image"
+      ],
+      "responseShape": "fixture manifest assets[] (local files, no network)",
+      "pagination": "none; the whole synthetic asset set is ranked by query-term overlap and truncated to limit",
+      "directMedia": "absolute local path in downloadUrl, the same shape library-reuse candidates already use",
+      "rightsPolicy": "synthetic-fixture-no-rights -- these files carry NO rights and must never be published. Deliberately not a real licence string: claiming CC0 or a provider licence would put a false claim in the record. The adapter's reserved-range refusal is what keeps them out of a real episode."
     }
   }
 }

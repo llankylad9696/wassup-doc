@@ -215,6 +215,11 @@ writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), st
     width: a.width,
     height: a.height,
     durationSec: a.durationSec,
+    // What the asset depicts, in words. The fixture-local provider ranks candidates by term
+    // overlap against this; without it every candidate scores zero and the "search" degrades to
+    // alphabetical order, which would hand each beat the same list and make the downstream review
+    // inert -- the exact condition verify_media_review.mjs refuses.
+    subject: a.subject,
   })),
 }, { episode: EP, note: "fabricated provider identity and licence -- these assets carry NO rights and must never be published" }));
 

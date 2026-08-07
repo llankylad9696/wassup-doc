@@ -345,6 +345,20 @@
         "VERIFIED EXACT FREE-TIER LIMITS for gemini-3.6-flash (2026-07-27, read directly from the account's own AI Studio rate-limit dashboard -- NOT the public docs, which do not publish exact numbers): RPM 5, TPM 250,000, RPD 20. The 20-per-day figure is the SAME '20' that appears in every observed 429 message (\"generate_content_free_tier_requests, limit: 20\") -- confirming the cap is a genuine 20 requests/DAY ceiling, not a per-minute burst quota as first assumed. User-supplied figures of 15 RPM / 1,500 RPD (quoted from generic Gemini API docs, not this account's dashboard) do NOT apply to gemini-3.6-flash on this account/tier -- always trust the account dashboard over generic published tier tables when they disagree.",
         "RATE LIMIT INCIDENT HISTORY (2026-07-27, three data points, now fully explained by the 20 RPD figure above): (1) a burst of ~12 rapid-fire calls hit 429 with short retry-after hints (2-58s) and a follow-up call ~1-2 hours later succeeded -- consistent with the day's 20-request budget not yet being exhausted at that point. (2) A later 15-clip run hit sustained 429s with Retry-After CLIMBING (13s->69s+) -- the day's 20 had been spent. (3) A second run on a supposedly separate API key hit the identical exhaustion immediately, because both keys share the same Default Gemini Project's quota. No amount of pacing/backoff fixes an exhausted daily cap; only waiting for the next day's reset (or genuinely provisioning a separate billed GCP project) works. The production path (llm_client.mjs -> lib/http.mjs requestJson) ALREADY has correct 429/Retry-After backoff -- ad hoc research scripts that called the Gemini REST API directly with raw fetch() bypassed that shared retry logic and initially misdiagnosed these as a per-minute burst. Any future ad hoc Gemini call outside the gated task-routing system must go through requestJson, never raw fetch, or it loses this protection. For any workload needing more than ~20 gemini-3.6-flash calls/day, either request a paid-tier quota increase for this project or spread calls across multiple days."
       ]
+    },
+    "fixture-local": {
+      "status": "verified",
+      "docs": [
+        "build/tools/lib/fixture_episode.mjs",
+        "build/tools/make_fixture_episode.mjs"
+      ],
+      "rules": [
+        "no network, no credentials, no rate limit -- reads local files indexed by a fixture manifest",
+        "refuses any episode outside the reserved synthetic range; its assets carry NO rights",
+        "lowest registry priority so it can never outrank a real provider",
+        "ranks by query-term overlap against each asset's subject; a manifest missing subject makes every candidate score zero and degrades the search to alphabetical order, which hands every beat the same list and makes the downstream review inert -- exactly the condition verify_media_review.mjs refuses (found and fixed 2026-08-07)",
+        "returns absolute local paths in downloadUrl, the shape library-reuse candidates already use, so no change to the download path was needed"
+      ]
     }
   },
   "productionServices": {

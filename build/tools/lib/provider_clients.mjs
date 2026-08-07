@@ -7,6 +7,7 @@ import {asUrl, requestJson, download} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {checkFaces} from "./face_check.mjs";
+import {assertFixtureEpisode} from "./fixture_episode.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -704,7 +705,79 @@ async function youtube(query, {limit, mediaType, env, item}) {
   }
 }
 
-const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy, youtube};
+// FIXTURE-LOCAL PROVIDER (2026-08-07). Serves candidates from a synthetic episode's generated
+// media instead of the network, so the REAL sourcing, review and attestation stages can run
+// end-to-end with no spend and no API keys.
+//
+// WHY A PROVIDER AND NOT FABRICATED ARTIFACTS. The alternative was to write candidates.json,
+// selections.json and review_attestation.json directly. That would have meant committing a working
+// recipe for forging the two-key media-review provenance -- the producer/reviewer run-id split that
+// makes a selection trustworthy. Feeding the real producer instead means the attestation is
+// genuinely produced by the real verifier, from genuinely distinct machine-issued run ids, and
+// verify_media_review.mjs is not modified at all. Its checks (including the >90%-identical-score
+// inert-rubric refusal) apply to the fixture exactly as they apply to a real episode.
+//
+// It refuses any episode outside the reserved synthetic range: this adapter returns assets that
+// carry NO rights, so serving them into a real episode would put unlicensed media into a
+// monetised upload.
+async function fixtureLocal(query, {limit, mediaType}) {
+  const root = process.cwd();
+  const declared = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(root, "build", "production_mode.json"), "utf8")).episode || ""; }
+    catch { return ""; }
+  })();
+  const episode = assertFixtureEpisode(process.env.EPISODE_ID || declared, "serve fixture-local candidates");
+  const manifestFile = path.join(root, "build", "fixtures", `${episode}_manifest.json`);
+  if (!fs.existsSync(manifestFile))
+    throw new Error(`fixture-local: no fixture manifest for ${episode} -- run: npm run fixture -- --spec build/fixtures/<spec>.json`);
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  const historyFile = path.join(root, manifest.mediaDir, "history_manifest.json");
+  const assets = JSON.parse(fs.readFileSync(historyFile, "utf8")).assets || [];
+
+  // Rank by real term overlap between the query and the asset's subject, so different beats get
+  // genuinely different candidates in a different order. A provider that returned the same list
+  // for every query would make the downstream review inert, which the verifier would then refuse --
+  // correctly, and for a reason that had nothing to do with the code under test.
+  const terms = relevanceTerms(query);
+  const scored = assets
+    .filter((asset) => !mediaType || asset.mediaType === mediaType)
+    .map((asset) => {
+      const haystack = `${asset.id} ${asset.subject || ""}`.toLowerCase();
+      const hits = terms.filter((term) => haystack.includes(term)).length;
+      return { asset, hits };
+    })
+    .sort((a, b) => b.hits - a.hits || a.asset.id.localeCompare(b.asset.id))
+    .slice(0, Math.max(1, Number(limit) || 10));
+
+  const candidates = scored.map(({ asset }) => {
+    const absolute = path.resolve(root, asset.file);
+    return candidate("fixture-local", query, {
+      providerId: asset.id,
+      title: asset.subject || asset.id,
+      description: `Synthetic fixture asset depicting ${asset.subject || asset.id}.`,
+      mediaType: asset.mediaType,
+      previewUrl: absolute,
+      downloadUrl: absolute,
+      recordUrl: "",
+      creator: "synthetic-fixture-generator",
+      width: asset.width,
+      height: asset.height,
+      duration: asset.durationSec,
+      // Never a real licence string. Claiming CC0 here would put a false licence claim into the
+      // record, and a rights gate that later checks licences against a provider would be right to
+      // reject it. The fixture's own no-rights term is the truthful answer.
+      rawRights: "synthetic-fixture-no-rights",
+      license: "synthetic-fixture-no-rights",
+    });
+  });
+  return providerResult(candidates, {
+    totalAvailable: assets.length,
+    next: null,
+    responseShape: "fixture manifest assets[] (local files, no network)",
+  });
+}
+
+const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
 export async function searchProvider(providerId, query, options) {
