@@ -395,7 +395,15 @@ async function buildCandidates() {
     if (priorRecord && !reusableRecord)
       log(`${item.name}: prior record held only ${(priorRecord.candidates||[]).length} candidate(s), below the comparative floor -- re-searching instead of reusing it`);
     if (reusableRecord && priorRecord.__sourcingKey === sourcingKeyOf(item) && !gapNames.has(item.name)) {
-      sheet.items[item.name] = priorRecord;
+      // REVIEW INTENT IS NOT IN THE SOURCING KEY, SO REUSE MUST RE-APPLY IT (2026-08-07).
+      // actionRequirement governs what the reviewer demands OF a clip, not which clips are worth
+      // fetching, so keying on it would force a full re-fetch for nothing. The cost of leaving it out
+      // is exactly here: a reused record is the PRIOR batch verbatim, so without this the prior
+      // batch's decision silently governs this batch's review. Confirmed live -- 14 reused EP900
+      // records carried no decision at all, and the reviewer fail-closed every one of them to
+      // action-required. Any future field the reviewer reads but sourcing does not key on belongs
+      // in this refresh too.
+      sheet.items[item.name] = { ...priorRecord, actionRequirement: item.actionRequirement };
       reusedNames.add(item.name);
       reusedCount++;
       continue;
