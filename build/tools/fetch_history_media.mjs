@@ -8,7 +8,7 @@ import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
-import {searchProvider} from "./lib/provider_clients.mjs";
+import {searchProvider, providerCorpusFingerprint} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
@@ -349,7 +349,22 @@ async function buildCandidates() {
   // would otherwise never pick up entity_inventory.json's pooled candidates even after the
   // inventory becomes available, since nothing in sourcingKeyOf reflects that this NEW merge step
   // exists -- same precedent as the 5->6 bump above.
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // corpusFingerprint (2026-08-07): the key described the PLAN but never the candidate UNIVERSE, so
+  // a batch stayed "unchanged" through a total change of what the providers could return. Proven by
+  // the fixture: its corpus was swapped from generated placeholders to real media, every key was
+  // byte-identical, and reuse served candidates pointing at deleted files. A candidateRankingVersion
+  // bump fixes that one instance by hand and leaves the next one to be discovered the same way;
+  // folding the fingerprint in makes a changed universe invalidate its own cache. Only providers
+  // with an enumerable LOCAL corpus contribute one -- remote APIs return null and behave as before.
+  const corpusFingerprintOf = item => {
+    const marks = {};
+    for (const provider of relevantProviders(item)) {
+      const mark = providerCorpusFingerprint(provider.id);
+      if (mark) marks[provider.id] = mark;
+    }
+    return Object.keys(marks).length ? marks : null;
+  };
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};

@@ -65,6 +65,45 @@ It is a Phase 3/4 deliverable and is restated here because the optimisation phas
 all without editing universal pipeline code. A new channel needs a profile, a new niche an adapter,
 a new episode only episode inputs.
 
+## Adaptive Creative Director (deferred, but shapes what we must not foreclose)
+
+The end state is not "an autonomous media pipeline". The storyboard/planning layer must become an
+adaptive creative director: the production strategy is RESOLVED, not fixed.
+
+    platform -> channel -> audience -> niche -> format -> language/locale -> episode -> beat
+
+later joined by measured competitor-format evidence, the media/evidence actually available, recent
+visual history, and channel performance history.
+
+That resolved context must be able to influence: story structure, hook strategy, open-loop
+placement and resolution, pacing envelope, information density, scene type, media function, media
+selection, document/still/motion treatment, maps, globes, routes, charts, diagrams, annotation
+style, text animation, captions, SFX, music, transitions, pattern interrupts, and source/evidence
+visibility.
+
+**None of it may be expressed as universal fixed percentages, modulo rotations, fixed timings or
+renderer heuristics.** Those are precisely what Phase 4/5 exist to remove (`author_media_plan`'s
+fixed `2.2/3.1/4.9` pacing and modulo routing, `FORMAT_DNA.json`'s fixed fractions).
+
+Creative actions become **semantic roles** — `timestamp_reveal`, `map_location_ping`, `route_trace`,
+`document_highlight`, `number_reveal`, `quote_type_on`, `timeline_tick`. The channel profile decides
+their visual and audio grammar; episode and beat intelligence decide whether and when each is
+appropriate. **The renderer executes those decisions; it does not invent them.** Any renderer that
+chooses a treatment on its own is a bug against this model.
+
+Competitor research becomes evidence-backed envelopes and priors — measured format, pacing and
+retention patterns from successful videos in the relevant niche/audience/format — never templates
+to copy. Our own repeated YouTube retention evidence supersedes competitor priors wherever we have
+enough of it.
+
+Every meaningful creative decision should eventually retain:
+
+    owner layer + reason + confidence + alternatives/rejections
+
+so the optimisation and analytics loop can explain why a visual or editing decision was made. The
+Phase 3 resolved-context stack already carries `resolutionReasons` per field; that is the seed of
+this, and it must not be dropped for being verbose.
+
 ## Explicitly deferred capability work
 
 UI, EditGraph, LanceDB, OR-Tools sequence optimisation, SAM 2, Depth Anything (Small only — the

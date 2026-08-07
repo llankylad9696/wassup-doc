@@ -7,7 +7,7 @@ import {asUrl, requestJson, download} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {checkFaces} from "./face_check.mjs";
-import {assertFixtureEpisode} from "./fixture_episode.mjs";
+import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -778,6 +778,35 @@ async function fixtureLocal(query, {limit, mediaType}) {
 }
 
 const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+
+// CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
+// any change to what the providers can actually return. That was fine while every provider was a
+// remote API whose corpus we could not enumerate anyway, and it broke the moment a provider gained
+// a local, enumerable corpus: the fixture corpus was swapped from generated placeholders to real
+// media, every sourcing key stayed byte-identical, and the reuse path happily served candidates
+// pointing at files that no longer existed.
+//
+// A provider with an enumerable local corpus returns a fingerprint of it here, and the candidate
+// producer folds that into the item's sourcing key, so a changed candidate universe invalidates its
+// own cache. Providers whose corpus lives behind a remote API return null and keep the previous
+// behaviour -- there is nothing to fingerprint, and pretending otherwise would either invalidate
+// every batch on every run or give a false guarantee.
+export function providerCorpusFingerprint(providerId) {
+  if (providerId !== FIXTURE_PROVIDER_ID) return null;
+  try {
+    const root = process.cwd();
+    const declared = JSON.parse(fs.readFileSync(path.join(root, "build", "production_mode.json"), "utf8")).episode || "";
+    const episode = String(process.env.EPISODE_ID || declared).toUpperCase();
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "build", "fixtures", `${episode}_manifest.json`), "utf8"));
+    const history = fs.readFileSync(path.join(root, manifest.mediaDir, "history_manifest.json"), "utf8");
+    return crypto.createHash("sha256").update(history).digest("hex").slice(0, 16);
+  } catch {
+    // Unreadable corpus is not this function's failure to report -- the adapter itself throws a
+    // precise error when it is actually asked for candidates. Returning a distinct marker keeps the
+    // key honest: "corpus state unknown" must not collide with a real fingerprint.
+    return "unreadable";
+  }
+}
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
 export async function searchProvider(providerId, query, options) {
