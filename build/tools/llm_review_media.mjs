@@ -534,6 +534,10 @@ async function scoreBeat(name) {
   // live: item_2_detail_shot001_stock reviewed three candidates, passed them, and persisted nothing.
   const verdictsOf = (rows) => rows.map((r) => ({
     id: r.candidate.id,
+    // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
+    // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
+    // so a reuse cap counted by id let the same visual appear six times while reporting three.
+    contentHash: r.candidate.reviewEvidence?.artifactSha256 || null,
     weighted: r.weighted,
     passesFloor: r.passesFloor,
     passesTolerance: r.passesTolerance,
@@ -574,15 +578,19 @@ async function scoreBeat(name) {
 // ASSEMBLE THE SELECTION DOCUMENT for a candidate the global selector chose. Deliberately separate
 // from scoring: this invents no judgement and re-opens no media, it only turns an already-scored
 // candidate plus its already-known losers into the evidence-carrying record review.mjs requires.
-function assembleSelection(beat, winnerId) {
+function assembleSelection(beat, winnerId, reviewTier) {
   const { name, scored, results, context } = beat;
-  const { candidates, preclaimed, skipped, mismatched, usingTolerantTier } = context;
+  const { candidates, preclaimed, skipped, mismatched } = context;
   const winner = scored.find((r) => r.candidate.id === winnerId);
   if (!winner) throw new Error(`assembleSelection: "${winnerId}" was never scored for "${name}" -- the selector may only choose from reviewed candidates`);
   // The reuse cap and the minimum gap are enforced by the selector, over the whole video, before
   // this runs. The collision bookkeeping that used to live here decided the edit by scoring order
   // and is gone: it is what reported a schedulable beat as needing a genuinely distinct source.
-  if (usingTolerantTier && !winner.passesFloor) {
+  // THE TIER IS THE SELECTED CANDIDATE'S OWN, passed in by the selector. Deriving it from the beat
+  // pool was wrong: a tolerant candidate can win globally while a strict one exists in the same pool,
+  // and the pool-derived flag then read "strict", producing a record that misstated its own evidence.
+  if (reviewTier === undefined) throw new Error(`assembleSelection: no review tier supplied for "${name}" -- the tier must come from the selected candidate, never be re-inferred here`);
+  if (reviewTier === "tolerant") {
     winner.selection.reviewTier = "tolerant";
     winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
   }
@@ -646,7 +654,23 @@ function assembleSelection(beat, winnerId) {
       failedDimension: "reviewAttemptFailed",
       note: `review attempt did not produce a usable verdict, so this candidate was not scored: ${r.error || r.fallback || "unknown failure"}`,
     }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections];
+  // SHORTLIST EXCLUSIONS, LABELLED AS SUCH (2026-08-07). A three-candidate shortlist leaves only two
+  // reviewed losers, one short of the comparative-evidence floor, which counts against the FULL
+  // candidate batch rather than the shortlist. These candidates were genuinely rejected -- by the
+  // deterministic shortlister, on recorded relevance -- so the evidence is real. It is labelled with
+  // the stage that actually rejected it and is never dressed up as a reviewer verdict: the floor is
+  // there to prove a real comparison happened, and satisfying it with invented review would defeat
+  // the very thing it protects.
+  const consideredIds = new Set([...candidates, ...preclaimed, ...skipped, ...mismatched].map((c) => c.id));
+  const shortlistRejections = (beat.record?.candidates || [])
+    .filter((c) => c.id !== winner.candidate.id && !consideredIds.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      failedDimension: notShortlisted,
+      rejectionStage: shortlist,
+      note: `not shortlisted for this beat: relevance ${c.relevanceScore ?? 0} ranked below the candidates carried forward, so it was excluded deterministically before review and never judged by a reviewer.`,
+    }));
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections, ...shortlistRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection };
 }
@@ -746,7 +770,7 @@ const run = async () => {
 
   // PHASE 3 -- ASSEMBLE. Turn each chosen candidate into its evidence-carrying selection record.
   for (const chosen of assignment.selections) {
-    const assembled = assembleSelection(scoredBeats.get(chosen.name), chosen.assetId);
+    const assembled = assembleSelection(scoredBeats.get(chosen.name), chosen.assetId, chosen.reviewTier);
     selectionDoc.items[chosen.name] = assembled.selection;
     const traded = chosen.concededTo ? ` (second choice; ${chosen.concededTo.preferredId} at ${chosen.concededTo.preferredWeighted.toFixed(1)} went elsewhere to keep the video schedulable)` : "";
     console.log(`  ${chosen.name}: pick ${chosen.assetId} at ${chosen.weighted.toFixed(1)}/100${traded}`);

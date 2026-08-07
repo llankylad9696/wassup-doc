@@ -28,7 +28,12 @@ export function semanticPassGraph(candidateVerdicts, beatOrder) {
     const verdicts = candidateVerdicts?.[name] || [];
     const eligible = verdicts
       .filter((v) => v.passesFloor || v.passesTolerance)
-      .map((v) => ({ id: v.id, weighted: v.weighted, passesFloor: !!v.passesFloor }))
+      .map((v) => {
+        // FAIL CLOSED ON MISSING CONTENT IDENTITY. Falling back to the id here would silently
+        // restore the exact bug this key exists to prevent -- an alias slipping past the reuse cap.
+        if (!v.contentHash) throw new Error(`selection_graph: candidate "${v.id}" for "${name}" carries no reviewed content hash -- reuse and gap cannot be enforced on provenance identity alone`);
+        return { id: v.id, contentHash: v.contentHash, weighted: v.weighted, passesFloor: !!v.passesFloor, passesTolerance: !!v.passesTolerance };
+      })
       // Deterministic: score first, then id. Two runs over the same verdicts must produce the same
       // graph, or every proof built on top of it is measuring luck.
       .sort((a, b) => b.weighted - a.weighted || String(a.id).localeCompare(String(b.id)));
@@ -37,10 +42,14 @@ export function semanticPassGraph(candidateVerdicts, beatOrder) {
   return graph;
 }
 
-const violates = (assignment, order, id) => {
+// KEYED ON CONTENT, NOT ON ID. A viewer sees the same shot twice regardless of which fixture or
+// provider id it arrived under, so repetition is a property of the bytes. Proven live: this corpus
+// holds one video under two ids, and an id-keyed cap represented six uses as two lawful groups of
+// three. The independent verifier already counted by hash and refused the batch, correctly.
+const violates = (assignment, order, contentHash) => {
   let uses = 0;
-  for (const [otherOrder, otherId] of assignment) {
-    if (otherId !== id) continue;
+  for (const [otherOrder, other] of assignment) {
+    if (other.contentHash !== contentHash) continue;
     uses += 1;
     if (uses >= MAX_ASSET_REUSE) return `already used ${MAX_ASSET_REUSE}x`;
     if (Math.abs(otherOrder - order) < MIN_REUSE_GAP) return `used ${Math.abs(otherOrder - order)} beats away, min gap ${MIN_REUSE_GAP}`;
@@ -66,8 +75,8 @@ export function assignGlobally(graph) {
     if (++steps > MAX_SEARCH_STEPS) { exhausted = true; return false; }
     const beat = order[depth];
     for (const candidate of beat.eligible) {
-      if (violates(assignment, beat.order, candidate.id)) continue;
-      assignment.set(beat.order, candidate.id);
+      if (violates(assignment, beat.order, candidate.contentHash)) continue;
+      assignment.set(beat.order, candidate);
       if (solve(depth + 1)) return true;
       assignment.delete(beat.order);
       if (exhausted) return false;
@@ -78,13 +87,15 @@ export function assignGlobally(graph) {
   const ok = solve(0);
   if (ok) {
     const selections = graph.map((beat) => {
-      const id = assignment.get(beat.order);
-      const chosen = beat.eligible.find((c) => c.id === id);
+      const chosen = assignment.get(beat.order);
       const best = beat.eligible[0];
       return {
         name: beat.name,
         order: beat.order,
-        assetId: id,
+        assetId: chosen.id,
+        contentHash: chosen.contentHash,
+        // The tier the SELECTED candidate earned, not the tier its beat pool could have reached.
+        reviewTier: chosen.passesFloor ? "strict" : "tolerant",
         weighted: chosen.weighted,
         // Recorded, not hidden: taking a second-best candidate is a legitimate scheduling outcome,
         // but it must be visible that it happened and by how much quality was traded.
@@ -102,9 +113,9 @@ export function assignGlobally(graph) {
   const starved = graph.filter((b) => !b.eligible.length)
     .map((b) => ({ beat: b.name, reviewed: b.reviewed, reason: b.reviewed ? "every reviewed candidate failed the semantic floors" : "no candidate was reviewed for this beat" }));
   const demand = new Map();
-  for (const beat of graph) for (const c of beat.eligible) demand.set(c.id, (demand.get(c.id) || 0) + 1);
+  for (const beat of graph) for (const c of beat.eligible) demand.set(c.contentHash, (demand.get(c.contentHash) || 0) + 1);
   const constrained = graph
-    .filter((b) => b.eligible.length && b.eligible.every((c) => demand.get(c.id) > MAX_ASSET_REUSE))
-    .map((b) => ({ beat: b.name, contestedBy: b.eligible.map((c) => `${c.id} (wanted by ${demand.get(c.id)} beats, cap ${MAX_ASSET_REUSE})`) }));
+    .filter((b) => b.eligible.length && b.eligible.every((c) => demand.get(c.contentHash) > MAX_ASSET_REUSE))
+    .map((b) => ({ beat: b.name, contestedBy: b.eligible.map((c) => `${c.id} (wanted by ${demand.get(c.contentHash)} beats, cap ${MAX_ASSET_REUSE})`) }));
   return { status: "SEMANTIC_PASS_GRAPH_INFEASIBLE", steps, starvedBeats: starved, oversubscribedBeats: constrained };
 }

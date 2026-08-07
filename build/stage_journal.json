@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:31:49.058Z",
+  "updatedAt": "2026-08-07T21:41:58.401Z",
   "lastCompleted": {
     "runId": "da07a1d2-53fa-4b2d-8d2d-2bdfe3884b27",
     "stage": "llm-media-review-draft",
@@ -31,109 +31,6 @@
   },
   "active": {},
   "history": [
-    {
-      "runId": "5286b9d6-170c-47d8-8753-e3d58946945c",
-      "stage": "fixture-episode",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 15964,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T11:17:59.933Z",
-      "updatedAt": "2026-08-07T11:18:00.054Z",
-      "next": "declare the fixture episode, then run the local stages against it",
-      "command": [
-        "node",
-        "build/tools/make_fixture_episode.mjs",
-        "--spec",
-        "build/fixtures/countdown_three.json",
-        "--force"
-      ],
-      "details": {
-        "internalTokenHash": "8348dec6008058e91b437936b81bfb6598867e78ba7072423065e64df0166151",
-        "approvedScript": "fixture",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "eeb53e1a-cd76-41a8-a8ad-2e6aba55c868",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": "EP900",
-      "pid": 29336,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T11:21:57.200Z",
-      "updatedAt": "2026-08-07T11:21:57.200Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Registers a fixture-local provider serving synthetic episode media from disk, with its required provider contract and docs audit, so the real media producer/reviewer/verifier chain runs with no network and no spend and verify_media_review stays unmodified; plus derives the reserved fixture range instead of hardcoding episode ids"
-      ],
-      "details": {
-        "internalTokenHash": "54fc39c0bcf769642ff3a8ed2d531cfd93e9e72b6e36a46d77a5be486377cd0a",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "eeb53e1a-cd76-41a8-a8ad-2e6aba55c868",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": "EP900",
-      "pid": 29336,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T11:21:57.200Z",
-      "updatedAt": "2026-08-07T11:22:03.881Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Registers a fixture-local provider serving synthetic episode media from disk, with its required provider contract and docs audit, so the real media producer/reviewer/verifier chain runs with no network and no spend and verify_media_review stays unmodified; plus derives the reserved fixture range instead of hardcoding episode ids"
-      ],
-      "details": {
-        "internalTokenHash": "54fc39c0bcf769642ff3a8ed2d531cfd93e9e72b6e36a46d77a5be486377cd0a",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "6e699173-330c-445f-8955-707ec498c26f",
-      "stage": "fixture-episode",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 6552,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:42:43.588Z",
-      "updatedAt": "2026-08-07T13:42:43.589Z",
-      "next": "declare the fixture episode, then run the local stages against it",
-      "command": [
-        "node",
-        "build/tools/make_fixture_episode.mjs",
-        "--spec",
-        "build/fixtures/countdown_three.json",
-        "--force"
-      ],
-      "details": {
-        "internalTokenHash": "d756f9f2d133fc88326d80c8501604c0537aa9bca37d4c5c81a18801c186315a",
-        "approvedScript": "fixture",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
     {
       "runId": "6e699173-330c-445f-8955-707ec498c26f",
       "stage": "fixture-episode",
@@ -12248,18 +12145,110 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "13ba6402-bb8d-4c1c-a066-92a6ebd5d613",
+      "stage": "independent-media-review",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:35:21.290Z",
+      "updatedAt": "2026-08-07T21:35:21.291Z",
+      "next": "apply only this attested immutable selection batch",
+      "command": [
+        "node",
+        "build/tools/verify_media_review.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "1f1da1465ea9b483de5ea86ccc4131b54294bdde488319461da2c743613f54a3",
+        "approvedScript": "history:review",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "13ba6402-bb8d-4c1c-a066-92a6ebd5d613",
+      "stage": "independent-media-review",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:35:21.290Z",
+      "updatedAt": "2026-08-07T21:35:21.461Z",
+      "next": "apply only this attested immutable selection batch",
+      "command": [
+        "node",
+        "build/tools/verify_media_review.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "1f1da1465ea9b483de5ea86ccc4131b54294bdde488319461da2c743613f54a3",
+        "approvedScript": "history:review",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "704b01e6-23e3-4581-80b8-b9a658e8e465",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 32032,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:41:58.168Z",
+      "updatedAt": "2026-08-07T21:41:58.169Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "c97c3efbcd9976a0477cbadffbcacdea8ed8a1228318724cc275edbd30f0e4a5",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "704b01e6-23e3-4581-80b8-b9a658e8e465",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 32032,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:41:58.168Z",
+      "updatedAt": "2026-08-07T21:41:58.401Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "c97c3efbcd9976a0477cbadffbcacdea8ed8a1228318724cc275edbd30f0e4a5",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "59ed7a11-393c-40fb-938f-313b399ae3c9",
+    "runId": "704b01e6-23e3-4581-80b8-b9a658e8e465",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 27292,
+    "pid": 32032,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:28:01.302Z",
-    "updatedAt": "2026-08-07T21:28:30.441Z",
+    "startedAt": "2026-08-07T21:41:58.168Z",
+    "updatedAt": "2026-08-07T21:41:58.401Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12267,12 +12256,11 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "ea907106add018ea9c0ec0a57d3f63ed028f973f31c558d29fb998d9a5f50afa",
+      "internalTokenHash": "c97c3efbcd9976a0477cbadffbcacdea8ed8a1228318724cc275edbd30f0e4a5",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
-    "note": "child process still running",
     "error": "command exited 1",
-    "failedAt": "2026-08-07T21:28:30.441Z"
+    "failedAt": "2026-08-07T21:41:58.401Z"
   }
 }

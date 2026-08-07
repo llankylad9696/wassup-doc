@@ -532,7 +532,7 @@ await checkAsync("a transport fallback is surfaced immediately, not burned throu
 console.log("");
 console.log("GLOBAL SELECTION");
 
-const verdict = (id, weighted, pass = true) => ({ id, weighted, passesFloor: pass, passesTolerance: pass, scorecard: { semantic: pass ? 9 : 3 } });
+const verdict = (id, weighted, pass = true, contentHash = `sha256:${id}`) => ({ id, contentHash, weighted, passesFloor: pass, passesTolerance: pass, scorecard: { semantic: pass ? 9 : 3 } });
 const beatNames = (n) => Array.from({ length: n }, (_, i) => `beat_${String(i).padStart(2, "0")}`);
 
 check("only reviewer-passed candidates enter the graph", () => {
@@ -645,6 +645,64 @@ check("a starved beat never blocks the beats that ARE schedulable", () => {
   assert.equal(assignGlobally(graph).status, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
   const schedulable = graph.filter((b) => b.eligible.length);
   assert.equal(assignGlobally(schedulable).status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
+
+// ---- CONTENT IDENTITY ---------------------------------------------------------------------------
+// A viewer sees the same shot twice regardless of which id it arrived under. This corpus really does
+// hold one video under two fixture ids, and an id-keyed cap represented six uses as two lawful
+// groups of three. history:review counted by hash, refused the batch, and was right.
+console.log("");
+console.log("CONTENT IDENTITY");
+
+const alias = (id, weighted, hash) => verdict(id, weighted, true, hash);
+
+check("two ids sharing one content hash count as ONE media for MAX_ASSET_REUSE", () => {
+  // Six beats, two ids, one set of bytes. Id-keyed counting sees 3+3 and allows it; content-keyed
+  // counting sees 6 against a cap of 3 and refuses. THE LIVE DEFECT.
+  const names = beatNames(6);
+  const verdicts = {};
+  names.forEach((n, i) => { verdicts[n] = [alias(i % 2 ? "alias_a" : "alias_b", 95, "sha256:same-bytes")]; });
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_INFEASIBLE", "aliased ids must not manufacture extra capacity");
+});
+
+check("aliased ids at too-close positions are caught by MIN_REUSE_GAP", () => {
+  const names = beatNames(2);
+  const verdicts = { [names[0]]: [alias("alias_a", 95, "sha256:same-bytes")], [names[1]]: [alias("alias_b", 95, "sha256:same-bytes")] };
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_INFEASIBLE", "adjacent beats sharing bytes under different ids is still a repeat");
+});
+
+check("distinct bytes under similar ids remain independent", () => {
+  // The mirror image: content identity must not over-merge either, or it would invent conflicts.
+  const names = beatNames(2);
+  const verdicts = { [names[0]]: [alias("asset_1", 95, "sha256:aaa")], [names[1]]: [alias("asset_2", 95, "sha256:bbb")] };
+  assert.equal(assignGlobally(semanticPassGraph(verdicts, names)).status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
+check("a candidate with no content hash fails closed instead of falling back to its id", () => {
+  const bad = { id: "no_hash", weighted: 95, passesFloor: true, passesTolerance: true, scorecard: { semantic: 9 } };
+  assert.throws(() => semanticPassGraph({ b: [bad] }, ["b"]), /no reviewed content hash/,
+    "falling back to the id here would silently restore the reuse-cap bypass");
+});
+
+check("the selected candidate's own tier is reported, not the beat pool's best", () => {
+  // A tolerant candidate can win globally while a strict one exists in the same pool -- that is a
+  // legitimate scheduling outcome, but the record must say tolerant or the evidence is false.
+  const names = beatNames(4);
+  const verdicts = {};
+  // Every beat prefers the same strict asset; the cap forces one beat onto its tolerant alternative.
+  names.forEach((n, i) => {
+    verdicts[n] = [verdict("strict_star", 95), { id: `tol_${i}`, contentHash: `sha256:tol_${i}`, weighted: 60, passesFloor: false, passesTolerance: true, scorecard: { semantic: 6 } }];
+  });
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+  for (const s of out.selections) {
+    const expected = s.assetId === "strict_star" ? "strict" : "tolerant";
+    assert.equal(s.reviewTier, expected, `${s.name} selected ${s.assetId} but was marked ${s.reviewTier}`);
+  }
+  assert.ok(out.selections.some((s) => s.reviewTier === "tolerant"), "the cap must have forced at least one tolerant pick");
 });
 
 if (failures) {
