@@ -42,13 +42,17 @@ export const GATE_FILES_HARDCODED = [
   "CLAUDE.md",
   "PRODUCTION_MASTER.md",
   "frame.md",
-  "START_HERE.md",
+  // START_HERE.md and HANDOFF.md were removed 2026-08-07 (build/audit/DOCTRINE_CONFLICTS.md E).
+  // START_HERE's new-episode path merged into CONTINUE_HERE.md, which now covers both entry
+  // routes; HANDOFF.md asserted "EP001 is waiting for gate reapproval" three times, which
+  // PIPELINE_STATE.md had already contradicted. An unpinned HARDCODED file counts as drift by
+  // design (see verifyGateIntegrity below -- "deletion is itself drift"), so these entries are
+  // deleted with the files rather than left dangling.
   "SESSION_START_PROMPT.md",
   "BRIEF.md",
   "RUN_FAILURE_PLAYBOOK.md",
   "SCRIPT_RESEARCH_CONTRACT.md",
   "CAPABILITIES_FOR_CLAUDE.md",
-  "HANDOFF.md",
   "STORYBOARD_WORKFLOW.md",
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",

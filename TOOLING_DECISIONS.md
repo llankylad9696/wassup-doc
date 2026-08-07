@@ -21,20 +21,35 @@ bend:
 
 ---
 
-## Adopted
+## Decisions — with verified status
 
-| Tool | Role | Why it clears the bar |
-|---|---|---|
-| **D3-geo** (`d3-geo`, `d3-scale`, `d3-shape`) | map-locator, map-choropleth, simple map-route; all chart geometry | Pure projection and scale math with no clock, no network and no async load. Emits SVG paths we animate on our own timeline. Deterministic by construction — needs no load gate at all. |
-| **MapLibre GL JS + Protomaps** | maps that genuinely need a basemap raster underneath | Free, no key for MapLibre; Protomaps key already in `.env`. Only used where D3-geo cannot answer, because it reintroduces tile loading. |
-| **CesiumJS** | globe-orbit, space-to-earth, terrain flythrough | Apache 2.0, full camera control over pitch/roll/yaw. The right tool for photoreal orbit; better than globe.gl for that shot. |
-| **Remotion** (`@remotion/renderer`, `@remotion/bundler`) | second renderer, owning the map / globe / 3D scene lane | `delayRender()` / `continueRender()` is a native, first-class solution to the async-load determinism problem we would otherwise hand-build a capture gate for. The local `remotion-maps` skill already ships vetted MapLibre and Cesium techniques. This — not parity with HyperFrames — is the reason Remotion exists in this pipeline. |
-| **React Three Fiber + `@remotion/three`** | 3D artifact/vehicle scenes with part-level highlighting | `<ThreeCanvas>` is frame-synced to Remotion's clock. Strictly better determinism than `<model-viewer>` embedded in HyperFrames, which was the earlier plan. |
-| **`@react-three/drei`** | `useGLTF` loading/caching, `<Stage>` lighting, scripted cameras | Standard R3F helper set; handles Draco-compressed GLTF natively. |
-| **`gltfjsx`** | turns a `.glb` into a typed R3F component | This is what makes "highlight the specific engine on the aircraft" possible: individual meshes become addressable React props instead of an opaque blob. |
-| **`gltf-transform`** | asset compression and cleanup (Draco, texture resize, metadata strip) | Node/TS, scriptable, local, free. Raw museum scans are 50MB+ and will not load in a render worker. |
-| **TwelveLabs** | tier-2 arbitration on contested media picks only | See the budget note below — adopted with a hard ceiling, not as a stage. |
-| **Manim** | mathematical / process animation, per-channel opt-in | Free, deterministic, renders to a file offline. Gated behind a `manimEnabled` style-profile flag so it is only live on channels that want it. |
+> **Corrected 2026-08-07** (`build/audit/DOCTRINE_CONFLICTS.md` §C). This section was headed
+> `## Adopted`, with no caveat, listing tools that are **not installed and not imported**. An
+> agent reading it would reasonably believe a Remotion / 3D / map lane exists and build against
+> it. "Decided we want this" is not "adopted."
+>
+> Status was measured, not asserted: installation from `package.json`, wiring from
+> `grep -rn -E "remotion|@remotion|\bd3\b|three" build/ --include=*.mjs`, which returns **zero
+> matches** across `build/tools/**`, `build/tools/lib/**` and `build/gen.mjs`.
+>
+> Status vocabulary: **production-wired** (imported and reachable from a production stage) ·
+> **staged** (installed, not imported) · **decided** (chosen on the merits, not installed) ·
+> **deferred** · **rejected**. A row may not be called adopted until Phase 7.20's capability
+> registry can point at an implementation file, a test, and a gate.
+
+| Tool | Status | Evidence | Role | Why it clears the bar |
+|---|---|---|---|---|
+| **TwelveLabs** | **production-wired** | referenced in `audit_all.mjs`, `audit_layout.mjs`, `audit_render_signature.mjs`, `lib/http.mjs`; analysis output in `build/analysis/` | tier-2 arbitration on contested media picks only | See the budget note below — adopted with a hard ceiling, not as a stage. **Budget ledger still outstanding.** |
+| **`d3`** | **staged** | installed `^7.9.0`, zero imports | general chart geometry | — |
+| **`@remotion/three`** | **staged, non-functional** | installed `^4.0.499`, zero imports, **and its peers `three` + `@react-three/fiber` are not installed** — it could not run today even if imported | 3D artifact/vehicle scenes | `<ThreeCanvas>` is frame-synced to Remotion's clock. |
+| **`@remotion/transitions`** | **staged** | installed `^4.0.499`, zero imports | scene transitions | — |
+| **`@types/d3`** | **staged, misplaced** | installed as a runtime `dependency`; there is no TypeScript in this repo | — | Move to `devDependencies` or drop (Phase 7.19). |
+| **D3-geo** (`d3-geo`, `d3-scale`, `d3-shape`) | **decided, not installed** | absent from `package.json` | map-locator, map-choropleth, simple map-route | Pure projection and scale math with no clock, no network and no async load. Emits SVG paths we animate on our own timeline. Deterministic by construction. |
+| **MapLibre GL JS + Protomaps** | **decided, not installed** | absent | maps needing a basemap raster | Free, no key for MapLibre; Protomaps key already in `.env`. Only where D3-geo cannot answer, because it reintroduces tile loading. |
+| **CesiumJS** | **decided, not installed** | absent | globe-orbit, space-to-earth, terrain flythrough | Apache 2.0, full camera control over pitch/roll/yaw. |
+| **Remotion renderer** (`@remotion/renderer`, `@remotion/bundler`) | **decided, not installed** | absent | second renderer for the map / globe / 3D lane | `delayRender()`/`continueRender()` natively solves the async-load determinism problem. This — not parity with HyperFrames — is the reason Remotion would exist here. |
+| **React Three Fiber**, **`@react-three/drei`**, **`gltfjsx`**, **`gltf-transform`** | **decided, not installed** | all absent | 3D artifact scenes, GLTF loading, asset compression | Standard R3F toolchain; makes individual meshes addressable rather than an opaque blob. |
+| **Manim** | **decided, not installed** | absent; no `manimEnabled` flag exists in any `build/style_profiles/*.json` | mathematical / process animation, per-channel opt-in | Free, deterministic, renders offline. The style-profile gate described here has not been built. |
 
 ### 3D asset sources — licence-clean tier only
 

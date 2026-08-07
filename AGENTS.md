@@ -23,9 +23,12 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   to run without it. Mid-episode switches only via `--switch --reason "<substantive>"`.
 - `npm run preflight` MUST PASS before any episode work. First choice always — no silent
   fallbacks; the skill invocation map is master §14.
-- Three user-facing stops only: mode declaration, image-prompts (user handoff in claude-only;
-  GPT Image 2.0 generation in codex modes — the SAME prompts .md, same branded/alpha spec),
-  and final-MP4-done.
+- Four intentional user-facing stops: mode declaration; image-prompts (user handoff in
+  claude-only; GPT Image 2.0 generation in codex modes — the SAME prompts .md, same
+  branded/alpha spec); gate reapproval whenever a HARDCODED gate file changes; and final
+  acceptance, which is two separate user messages. A `BLOCKED.md` pause is a fifth, conditional
+  stop. Full classification with code citations: `build/audit/DOCTRINE_CONFLICTS.md` §B.
+  (Corrected 2026-08-07 — this line said three and omitted gate reapproval.)
 - **AUTONOMOUS BY DEFAULT (2026-07-17, user-directed):** every review/audit/verification stage
   NOT listed as one of the three stops above runs autonomously — the agent IS the independent
   reviewer. This includes `media:library-review`, `history:review` (the independent-media-critic

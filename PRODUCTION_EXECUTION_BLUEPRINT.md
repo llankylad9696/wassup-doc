@@ -40,9 +40,11 @@ blueprint > older prose. A conflict is a defect to log and fix, not a choice lef
 - Never edit a HARDCODED gate file without the user's explicit reapproval. Before any gate edit,
   locate the exact path in `build/tools/lib/gate_integrity.mjs`. AUTO files may be repaired,
   tested, committed, and self-repinned.
-- Only three user stops exist: production-mode declaration, image generation handoff in
-  `claude-only`, and final MP4 delivery/acceptance. All other reviews and corrections are
-  autonomous.
+- Four intentional user stops exist: production-mode declaration, image generation handoff in
+  `claude-only`, gate reapproval when a HARDCODED gate file changes, and final MP4
+  delivery/acceptance (two separate messages). A `BLOCKED.md` pause is conditional. All other
+  reviews and corrections are autonomous. Classification with code citations:
+  `build/audit/DOCTRINE_CONFLICTS.md` §B. (Corrected 2026-08-07 — this line said three.)
 - Assembly is always user-owned. The agent prepares and audits everything, then gives the user
   `npm.cmd run run:episode -- EP###`. Afterward the agent reads only
   `build/RUN_SUMMARY.md`.

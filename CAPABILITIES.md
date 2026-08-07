@@ -59,7 +59,10 @@ over next. Everything below is implemented, gate-enforced, and running on a cons
   utilization, provenance/attribution, post-render visual sampling.
 
 ## Interaction contract
-- Two human stops per episode: AI-image prompt handoff, and final render approval.
+- Four intentional human stops per episode: mode declaration, AI-image prompt handoff, gate
+  reapproval when a HARDCODED gate file changes, and final acceptance (two separate messages).
+  Classification with code citations: `build/audit/DOCTRINE_CONFLICTS.md` §B. (Corrected
+  2026-08-07 — this line said two.)
 - Everything else autonomous: state engine (PIPELINE_STATE.md) survives session death;
   LESSONS.md doctrine means no solved problem recurs.
 
@@ -76,7 +79,8 @@ episode (or fully faceless via B-roll+cards only, which the engine already suppo
   alpha-transparent cutout-ready output and filler b-roll stills/diagrams) — same verification
   gates as every other image.
 - **Semantic media direction**: structured semantic beats + query families, 20-50 candidate
-  over-fetch, contact-strip action verification, multidimensional relevance scorecard (total
-  ≥75/100 with hard floors), deterministic sequence auditing, motion grammar per style profile,
+  over-fetch, contact-strip action verification, multidimensional relevance scorecard (weighted
+  total ≥75/100 and semantic ≥8/10, with a recorded tolerant tier at 55/5 when a beat's whole
+  pool misses the strict bar), deterministic sequence auditing, motion grammar per style profile,
   weighted channel/audience profiles, EDIT_DNA v2 multi-video competitor analysis (ToS-safe:
   metadata+transcript by default).

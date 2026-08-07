@@ -1,8 +1,20 @@
-# AWS GUIDE — EC2 Spot rendering (primary) + Lambda (legacy/graphics-only) + account switching
+# AWS GUIDE — remote render options (EC2 Spot, Lambda) + account switching
 One AWS setup serves ALL projects. Referenced from PRODUCTION_MASTER §2.9. Synced by `npm run sync`.
-**EC2 Spot is now the primary render path (flipped 2026-07-10, user directive) — see §2b below.
+
+**Local render is the primary path. EC2 Spot and Lambda are alternates.** Verified against the
+orchestrator: `run_episode.mjs:41` declares the RENDER step as `render_chapter.mjs --all` and
+`:303` invokes it — a local `hyperframes render ... --gpu`. Neither `ec2_render.mjs`
+(`npm run render:spot`) nor `lambda_render.mjs` (`npm run lambda:render`) is on the default
+episode path; both are opt-in commands.
+
+Corrected 2026-08-07 (`build/audit/DOCTRINE_CONFLICTS.md` §F). This header previously read
+"EC2 Spot is now the primary render path (flipped 2026-07-10, user directive)", which
+contradicted `SESSION_START_PROMPT.md`'s note that Spot had since been demoted. The orchestrator
+settles it: SESSION_START_PROMPT was right. The EC2 Spot *architecture* work (self-terminating
+Spot workers) remains a live plan — it is simply not the current default.
+
 Lambda §2/§3 content is kept for historical/graphics-only-composition reference only; it is NOT
-viable for talking-head chapters (architectural ENOSPC ceiling, see §3).**
+viable for talking-head chapters (architectural ENOSPC ceiling, see §3).
 
 ## 1. One-time setup (SSO — no static keys, temporary auto-rotating credentials)
 Prereqs on this machine (installed 2026-07-08 via winget): AWS CLI, AWS SAM CLI, bun.

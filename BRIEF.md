@@ -57,11 +57,21 @@ rule they can use in a real store.
 
 ## Brand
 
-- Navy `#0E1626`
-- Warning red `#E5484D`
-- Safer-pick green `#30A46C`
-- White `#FFFFFF`
-- Highlight yellow `#FFC53D`
+The design tokens in `frame.md` are the source of truth; `build/gen.mjs:77` reads that palette
+into `BRAND_TOKEN_HEX`. This list is a summary — if the two disagree, `frame.md` wins.
+
+- Navy / ink `#0E1626`
+- Warning red / danger `#A13036`
+- Safer-pick green / safe `#227A50`
+- White / paper `#FFFFFF`
+- Highlight yellow / signal `#FFC53D`
+- Muted `#5B6472`
+
+Corrected 2026-08-07 (`build/audit/DOCTRINE_CONFLICTS.md` §F). This list previously gave
+`#E5484D` for warning red and `#30A46C` for safer-pick green. Those are the **pre-2026-07-20**
+values, replaced by a documented contrast fix — `gen.mjs:508` records the originals as failing
+the 3:1 large-text floor. Using the old hexes would reintroduce a WCAG contrast regression the
+renderer already fixed.
 
 The operating specification is in `production/FORMAT_DNA.json`. The competitor
 evidence and methodology are in `research/COMPETITOR_AUDIT.md`.

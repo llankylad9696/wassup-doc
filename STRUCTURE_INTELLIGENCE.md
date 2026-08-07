@@ -1,7 +1,24 @@
 # STRUCTURE_INTELLIGENCE — deriving structure instead of templating it
 
-Status: **steps 1–2 built, 3–5 outstanding.** Written 2026-08-06.
-Supersedes the fixed-fraction model in `production/FORMAT_DNA.json` once implemented.
+Status: **steps 1–2 produce output that nothing consumes; 3–5 outstanding.** Written 2026-08-06,
+status corrected 2026-08-07 (`build/audit/DOCTRINE_CONFLICTS.md` §D).
+
+The earlier header said "steps 1–2 built," which overstates it. Verified:
+
+| Artifact | Producer | Consumers |
+|---|---|---|
+| `build/intelligence/script_shape.json` | `measure_script_shape.mjs` | `plan_structure.mjs`, `lib/claims_schema.mjs`, `lib/gate_integrity.mjs` |
+| `build/intelligence/structure_plan.json` | `plan_structure.mjs` | **none** — only `reset_episode.mjs`, which deletes it |
+
+Nothing on the active storyboard path reads `structure_plan.json`. Step 2 is a dead-end
+producer: it writes a file whose only other reference is its own deletion, so it currently has
+no effect on any rendered output. Wiring the storyboard to consume it is Phase 4.5 of the
+remediation programme.
+
+**`production/FORMAT_DNA.json` therefore remains the operating specification** — it is the model
+actually consumed, and `BRIEF.md` and `CAPABILITIES_FOR_CLAUDE.md` correctly name it as such.
+This document supersedes it only once step 2's output is genuinely wired, not before. Do not
+treat the two as already swapped.
 
 ## The problem, stated precisely
 

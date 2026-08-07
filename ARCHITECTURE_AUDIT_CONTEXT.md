@@ -384,7 +384,7 @@ This is the **first user-facing stop** of every episode. **[V]**
 |---|---|---|
 | Sources | `stage_status.mjs` (`npm run resume`), `state.mjs`, `briefing.mjs`, `refresh_episode_cursor.mjs` | V |
 | State files | `PIPELINE_STATE.md`, `build/STAGE_STATUS.md`, `build/stage_journal.json`, `build/episode_cursor.json` | V |
-| Review yield | `REVIEW_YIELD_EXIT_CODE = 42` — a distinct exit code meaning "paused for human review", not "failed" | V |
+| Review yield | `REVIEW_YIELD_EXIT_CODE = 42` — a distinct exit code meaning "parked for review", not "failed". Emitted at exactly one site, `run_episode.mjs:283`, for the semantic-frame review; consumed by `stage_runner.mjs:93`, which parks rather than fails the journal entry. The review is performed by an **agent**, not a human — the record's own `next` is `agent-review-current-semantic-sheet-then-rerun-wrapper`. **Corrected 2026-08-07; see §12.** | V |
 | Playbook | `RUN_FAILURE_PLAYBOOK.md` (13.3 KB) | V |
 
 ---
@@ -477,7 +477,9 @@ Rate control: `lib/llm_rate_tracker.mjs` (15.7 KB) implements TPM reservation. F
 4. **Final acceptance** — two separate confirmations. **[V]**
 5. **Destructive reset** — acceptance-only. **[V]**
 6. **`BLOCKED.md` fallback approval** — no tool auto-falls-back (contract:7-10). **[V]**
-7. **Every `verify_*` review stage** — exit 42. **[V]**
+7. **`verify_*` refusals** — these `throw`, exiting 1. They are recoverable machine conditions an
+   agent fixes and reruns, **not** human stops. *(Corrected 2026-08-07 — this line previously
+   claimed they exit 42. They contain no `process.exit` at all.)* **[V]**
 
 ---
 
@@ -970,7 +972,7 @@ Ordered by likelihood of being hit in an unattended run.
 | 2 | Gate reapproval | **Stops** — TTY-enforced, user terminal only | `pinGateManifest({reapprove})` | V |
 | 3 | Final acceptance | **Stops** — two separate confirmations | `final_acceptance.mjs` | V |
 | 4 | Image prompt handoff | **Stops** — user supplies images | `prepare_gpt_image_prompt.mjs` | I |
-| 5 | Every `verify_*` review | **Stops** — exit 42 | 8 verify tools | V |
+| 5 | `verify_*` refusal | **Recoverable** — `throw`, exit 1; agent fixes and reruns. *Corrected 2026-08-07: this row claimed "8 verify tools exit 42". False — they contain no `process.exit`. The only emitter of 42 anywhere is `run_episode.mjs:283`, and that yield is an agent review.* | 8 verify tools | V |
 | 6 | `BLOCKED.md` | **Stops** — no auto-fallback by design | contract:359 | V |
 | 7 | Destructive reset | **Stops** — acceptance-only | `reset_episode.mjs` | V |
 | 8 | Sweep `--loop` | **Hangs forever** — no termination, 25-way paid concurrency | `deepseek_sweep.mjs:25,54` | V |

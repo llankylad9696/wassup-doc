@@ -57,7 +57,9 @@ export function validateArchitecture(root = process.cwd()) {
 
   const ignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8").split(/\r?\n/).map(line => line.trim());
   if (!ignore.includes(".env") && !ignore.includes("/.env")) errors.push(".env is not explicitly git-ignored");
-  const scanFiles = required.filter(file => /\.(md|json)$/i.test(file)).concat(["package.json", "START_HERE.md", "HANDOFF.md", "BRIEF.md"]);
+  // START_HERE.md / HANDOFF.md dropped 2026-08-07 with the files themselves; CONTINUE_HERE.md
+  // now carries the new-episode entry path this secret scan used to cover.
+  const scanFiles = required.filter(file => /\.(md|json)$/i.test(file)).concat(["package.json", "CONTINUE_HERE.md", "BRIEF.md"]);
   const secretPatterns = [
     /\bsk_[A-Za-z0-9_-]{20,}\b/,
     /\bBearer\s+[A-Za-z0-9._~-]{40,}\b/i,

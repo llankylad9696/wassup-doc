@@ -71,11 +71,14 @@ export const SHARED = [
   "build/schemas/channel_profile.schema.json", "build/schemas/candidate_score.schema.json",
   "build/schemas/semantic_beats.schema.json", "build/schemas/production_mode.schema.json",
   "build/schemas/render_plan.schema.json", "build/schemas/edit_dna_v2.schema.json",
-  "MIGRATION_ROADMAP.md", "AGENTS.md", "SYSTEM_ARCHITECTURE.md", "CROSS_PROJECT_UPDATE_HANDOFF.md",
+  // SYSTEM_ARCHITECTURE.md, CROSS_PROJECT_UPDATE_HANDOFF.md and SUITE_LESSONS.md were deleted
+  // 2026-08-07 (build/audit/DOCTRINE_CONFLICTS.md E). Harmless while SIBLINGS is empty and this
+  // tool exits early, but a stale name here would silently sync nothing if a sibling returned.
+  "MIGRATION_ROADMAP.md", "AGENTS.md",
   "build/style_profiles/listicle_senior.json", "build/style_profiles/documentary.json",
   "build/style_profiles/true_crime.json", "build/style_profiles/explainer.json",
   "RESOURCES.md", "CAPABILITIES.md", "PRODUCTION_MASTER.md",
-  "hyperframes.json", "SUITE_LESSONS.md", "AWS_GUIDE.md", "SESSION_START_PROMPT.md",
+  "hyperframes.json", "AWS_GUIDE.md", "SESSION_START_PROMPT.md",
   ".hyperframes/lambda-stack-hyperframes-suite.json",
 ];
 // NOTE (2026-07-12): gen.mjs stays per-project (channel-specific), so the guard_snap import,

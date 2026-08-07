@@ -62,10 +62,22 @@ generic filler capped near 3%. Applies to every future Grocery Verdict episode:
    `mustAvoid`-class miss and continue the recovery ladder in `PRODUCTION_EXECUTION_BLUEPRINT.md`
    §2b; do not select it just because it ranked first.
 
-This addendum does not relax any independent-review floor (weighted score >=75, semantic >=8,
-action >=8 for a video pick, mustShow/mustAvoid evidence, rights evidence) — it changes which
-media class an allocation targets when real matching footage does not exist, so every pick that
-is made still passes those floors honestly.
+This addendum does not relax any independent-review floor — it changes which media class an
+allocation targets when real matching footage does not exist, so every pick that is made still
+passes those floors honestly.
+
+The live floors are in `build/tools/lib/review.mjs` `scoreCandidate()` and nowhere else:
+`semantic >= 8` and `weighted >= 75`, with a tolerant tier at `semantic >= 5` / `weighted >= 55`
+usable only when no candidate in a beat's whole reviewed pool clears the strict bar, always
+recorded as `reviewTier:"tolerant"`. `mustShow`/`mustAvoid` evidence and rights evidence remain
+required in both tiers.
+
+**There is no `action` floor and no `audienceFit` floor.** This line asserted `action >= 8`
+until 2026-08-07; that floor was deliberately removed on 2026-07-29 and `action` is now a 20%
+weighted dimension, skipped entirely for non-video media. `LESSONS.md` records why: most video
+beats on this channel are treated category b-roll or push/blur/parallax stills-as-video, so a
+universal action floor was structurally unpassable. Do not reintroduce one without also changing
+the `permissivePhrase` wording in the media-plan author — the two are load-bearing together.
 
 Final acceptance always requires two separate user messages. The first records that the render
 passes; the second confirms permanent workspace reset. Never infer either response or combine

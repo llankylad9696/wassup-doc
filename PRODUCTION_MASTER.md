@@ -76,7 +76,21 @@ exact next action to `build/stage_journal.json` and `build/STAGE_STATUS.md`; eit
 those immediately after `PIPELINE_STATE.md`, so a switch remains possible even mid-command.
 
 ## 0. INTERACTION CONTRACT (hard rule)
-An episode build has exactly THREE user-facing stops:
+
+An episode build has **four** intentional user-facing stops. The authoritative classification —
+including the conditional stops, the machine conditions that are *not* stops, and the code site
+enforcing each — is `build/audit/DOCTRINE_CONFLICTS.md` §B. Corrected 2026-08-07: this section
+said THREE, `AGENTS.md` said three, and `CAPABILITIES.md` said two. All three prose counts had
+drifted, which is why the count now lives in one place with code citations.
+
+The four: **mode declaration** (§0 below), **image-prompt handoff** (claude-only mode),
+**gate reapproval** whenever a HARDCODED gate file changes, and **final acceptance**, which is
+two separate user messages and is never combined or inferred.
+
+Conditional, not counted: a `BLOCKED.md` pause needs recorded user approval when it fires.
+Explicitly NOT user stops: `verify_*` refusals (agent fixes and reruns) and the semantic-frame
+review yield at exit 42 (an agent review — `run_episode.mjs:283` is the only site in the repo
+that emits that code).
 0. **PRODUCTION MODE (FIRST, before any other work — 2026-07-13 dual-agent workflow).** ASK the
    user which mode this production runs in, then record it: `npm run mode -- <claude-only|
    codex-only|claude+codex> --episode EPxxx` → `build/production_mode.json`. This is a HARD
@@ -385,13 +399,28 @@ form (local-model items rejected for hardware → MIGRATION_ROADMAP.md). What is
    `must_show[]`, `avoid[]`, `literalness_limit`, `query_families` (≥2 of literal/situational/
    reaction/detail/metaphorical, each ≥1 substantive query), `required_action` (video).
    storyboard.mjs hard-fails at draft AND final without them. Meaning precedes search.
-2. **Multidimensional scorecard** (schema: `candidate_score.schema.json`) — weights semantic 25 /
-   action 20 / tone 10 / audienceFit 10 / editability 10 / quality 10 (+ continuity 10 /
-   novelty 5 at sequence level); floors semantic≥8, action≥8 (video), audienceFit≥7,
-   editability≥7, quality≥7; total ≥75/100. Enforced at fetch (stock/archive/openmedia
-   `--apply-selections`), storyboard lock, audit_all B-ROLL RELEVANCE, pipeline.contract.
-   NO grandfathering of single-score records. `rejectedCandidates[]` mandatory when
-   candidatesConsidered > picked.
+2. **Multidimensional scorecard** (schema: `candidate_score.schema.json`). The authoritative
+   values live in `build/tools/lib/review.mjs` — `DIMENSIONS`/`WEIGHTS` at the top of the file
+   and the floors inside `scoreCandidate()`/`validateSelection()`. Restated here for reading
+   convenience only; if this block and the code ever disagree, **the code is correct**.
+
+   Weights: semantic 30 / action 20 / editability 15 / quality 15 / tone 10 / audienceFit 10.
+   `action` is skipped entirely for non-video media and the remaining weights are renormalised.
+
+   Floors — **two, and only two**: `semantic >= 8` and `weighted >= 75/100`. A tolerant tier
+   (`semantic >= 5`, `weighted >= 55`) is available only when no candidate in a beat's whole
+   reviewed pool clears the strict bar; it is set by the producer, recorded as
+   `reviewTier:"tolerant"`, and requires an `honestMissNote` of at least 20 characters. It never
+   relaxes `mustAvoid`, which stays hard in both tiers.
+
+   Corrected 2026-08-07 (`build/audit/DOCTRINE_CONFLICTS.md` A). This block previously claimed
+   weights of semantic 25 / editability 10 / quality 10 — none of which match the code — and
+   asserted four floors that do not exist anywhere: `action≥8`, `audienceFit≥7`, `editability≥7`,
+   `quality≥7`. The `action` floor was deliberately removed on 2026-07-29 because most video
+   beats here are treated stills or category b-roll and could never pass it; the other three were
+   never implemented. Enforced at fetch (`--apply-selections`), storyboard lock, audit_all B-ROLL
+   RELEVANCE, and pipeline.contract. NO grandfathering of single-score records.
+   `rejectedCandidates[]` mandatory when candidatesConsidered > picked.
 3. **Candidate volume** — over-fetch 20 (cap 50), metadata+thumbnails only; selection refused
    from a reviewed pool <12 unless `apiTotalResults` proves fewer existed.
 4. **Preview-strip verification** — `npm run stock -- --strips` builds 4-frame ffmpeg contact
