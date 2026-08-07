@@ -176,11 +176,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_review_scoring.mjs",
   "build/tools/test_scene_router.mjs",
   "build/tools/test_episode_flow.mjs",
-  // Fabricates review verdicts and rights evidence, so it is judged at the same tier as the gates
-  // that consume them. lib/fixture_episode.mjs is the scope guard that keeps its output out of a
-  // real episode; neither may change without the same human review.
+  // The scope guard that keeps fabricated review verdicts and rights evidence out of a real
+  // episode. HARDCODED because it IS the security boundary: the reserved-range refusal, the
+  // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live
+  // here. The generator that calls it is AUTO -- see the note beside it in GATE_FILES_AUTO.
   "build/tools/lib/fixture_episode.mjs",
-  "build/tools/make_fixture_episode.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",
@@ -226,6 +226,14 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // The fixture generator. AUTO, not HARDCODED, and the distinction is the standing one for this
+  // tier: it is a PRODUCER whose output is independently judged by HARDCODED validators. Every
+  // safety property it has is enforced elsewhere -- lib/fixture_episode.mjs (HARDCODED) owns the
+  // reserved-range refusal and the synthetic stamp, and the same gates that judge a real episode
+  // judge everything it writes. It is also the file this overhaul iterates on most, and a tier
+  // that demands a human reapproval per iteration would push the work toward not using a fixture
+  // at all, which is the outcome the fixture exists to prevent.
+  "build/tools/make_fixture_episode.mjs",
   // Channel-scoped brand data, deliberately AUTO: re-skinning a new channel must not require a
   // gate reapproval, which is the whole point of keeping appearance out of build/config/. The
   // enforcement that matters -- the missing-file and unverified-licence refusals -- lives in

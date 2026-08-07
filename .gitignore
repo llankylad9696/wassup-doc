@@ -44,3 +44,14 @@ build/intelligence/structure_plan.json
 # Checksums + asset ids are recorded in production/BACKDROP_LIBRARY.json, which IS tracked.
 assets/vendor/backdrops/*.mp4
 assets/vendor/backdrops/*.mov
+
+# Synthetic fixture episodes (make_fixture_episode.mjs). Every one of these is a deterministic
+# regeneration of a tracked spec by a tracked generator, so git gains nothing by carrying the
+# binaries and the churn. Regenerate with: npm run fixture -- --spec build/fixtures/<spec>.json
+# The SPECS in build/fixtures/*.json stay tracked -- they are the fixture's definition.
+assets/fixtures/
+build/fixtures/EP9*_manifest.json
+videos/EP9*/
+scripts/EP9*/
+# Episode audio is source media, re-derivable from the preserved copy; not a git artifact.
+assets/TH_Converted.mp3

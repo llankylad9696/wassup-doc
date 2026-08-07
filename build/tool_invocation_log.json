@@ -10558,5 +10558,45 @@
     "outputSummary": "",
     "prevHash": "c6d0ed824d61a4c97348af019222ac27390d71404666a2ccf891adc26e9758ba",
     "entryHash": "d0c3c4e8d3b95d80cb2c487f600114d42a6a7f9d5872987362220caf252ea1c8"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Adds synthetic fixture-episode generator so local stages can be tested without paid transcription, provider quota or model review; scoped to reserved EP900-999 with synthetic stamping so fabricated rights evidence cannot reach a real episode. Also fixes guard_snap.mjs cras",
+    "startedAt": "2026-08-07T10:51:04.119Z",
+    "finishedAt": "2026-08-07T10:51:09.841Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Adds synthetic fixture-episode generator so local stages can be tested without paid transcription, provider quota or model review; scoped to reserved EP900-999 with synthetic stamping so fabricated rights evidence cannot reach a real episode. Also fixes guard_snap.mjs crashing with a raw ENOENT on missing data.mjs",
+    "prevHash": "d0c3c4e8d3b95d80cb2c487f600114d42a6a7f9d5872987362220caf252ea1c8",
+    "entryHash": "35d3d7b1743f738b668b4a2272b689c68588a152ca0da7be03c32cdcfc8d7e1a"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Adds synthetic fixture-episode generator so local stages can be tested without paid transcription, provider quota or model review; scoped to reserved EP900-999 with synthetic stamping so fabricated rights evidence cannot reach a real episode. Also fixes guard_snap.mjs cras",
+    "startedAt": "2026-08-07T10:51:04.119Z",
+    "finishedAt": "2026-08-07T10:51:09.853Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "35d3d7b1743f738b668b4a2272b689c68588a152ca0da7be03c32cdcfc8d7e1a",
+    "entryHash": "9315c49a0e5900603ee90c6a51170bee267a04132b23bd1d151c0d7085c48b38"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json",
+    "startedAt": "2026-08-07T10:54:59.959Z",
+    "finishedAt": "2026-08-07T10:55:02.893Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "9315c49a0e5900603ee90c6a51170bee267a04132b23bd1d151c0d7085c48b38",
+    "entryHash": "f9557da23d15d84c47e2effc7cd4d58dce7e2fe8bad964ea2b9a7b380eb80a0b"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "claude-only --episode EP900",
+    "startedAt": "2026-08-07T10:55:27.788Z",
+    "finishedAt": "2026-08-07T10:55:27.845Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f9557da23d15d84c47e2effc7cd4d58dce7e2fe8bad964ea2b9a7b380eb80a0b",
+    "entryHash": "417802cc8c2efae2e0f995abca1fa17ccfdb1be385352fbf62a972cfae8d4519"
   }
 ]

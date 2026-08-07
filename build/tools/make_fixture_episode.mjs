@@ -107,6 +107,41 @@ writeJson(transcriptPath, stampSynthetic({
   segments,
 }, { episode: EP, note: "fabricated transcript -- word timings are arithmetic, not measured from audio" }));
 
+// ── 1b. The beat script (scripts/<EP>/beats.json) ────────────────────────────
+// An authored INPUT, like the transcript -- the editorial script is written by a person, not
+// produced by a stage, so the fixture supplies it. Generating it from the same narration the
+// transcript was generated from is the point: entity_manifest.mjs cross-checks every beat's
+// opening sentence against the recording and refuses a script that disagrees with it, so a
+// hand-written fixture script would be one typo away from failing for reasons that have nothing
+// to do with the code under test.
+//
+// approxDurationSec is the line's REAL duration here. entity_manifest scales the script's
+// accumulated durations to the true runtime and flags a beat whose cue lands far from where the
+// script implies; feeding it real durations means that cross-check is exercised at near-zero
+// drift, so any drift it does report came from the matcher rather than from a sloppy fixture.
+const beatsPath = path.join(ROOT, "scripts", EP, "beats.json");
+writeJson(beatsPath, stampSynthetic({
+  episode: EP,
+  title: spec.title || spec.id,
+  beats: lines.map((line) => {
+    if (!Array.isArray(line.visualAnchors) || !line.visualAnchors.length) {
+      console.error(`fixture: narration line ${line.id} has no visualAnchors -- entity_manifest requires them and will refuse the script`);
+      process.exit(2);
+    }
+    return {
+      id: line.id,
+      role: line.role,
+      narration: line.text,
+      approxDurationSec: Math.round((line.endSec - line.startSec) * 100) / 100,
+      visualAnchors: line.visualAnchors,
+      queryFamilies: line.queryFamilies || [],
+      // No citations: the fixture makes no factual claims, so it must not carry source ids that
+      // would imply a document lane it cannot honour.
+      sourceIds: [],
+    };
+  }),
+}, { episode: EP, note: "fabricated beat script generated from the same narration as the transcript" }));
+
 // ── 2. Audio matching the transcript's duration ───────────────────────────────
 // A real mp3 of the right length, so any stage that probes duration gets a truthful answer. Tone
 // rather than silence: a silent track can make an audio-loudness or waveform check pass by having
