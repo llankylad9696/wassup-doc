@@ -67,3 +67,5 @@ assets/TH_Converted.mp3
 # would re-open the stale-state gap closed in 04fb62d.
 build/preflight_pass.json
 build/media_preflight_pass.json
+
+build/_review_*

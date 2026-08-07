@@ -2,31 +2,32 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T16:22:48.993Z",
+  "updatedAt": "2026-08-07T16:27:24.585Z",
   "lastCompleted": {
-    "runId": "190ede40-267a-4d0c-8d40-9001ff9b9b2b",
-    "stage": "history-review-artifacts",
+    "runId": "96eca0d4-74a5-420a-bc8a-a4e4584ee8c3",
+    "stage": "llm-media-review-draft",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 14088,
+    "pid": 22808,
     "parentRunId": null,
-    "startedAt": "2026-08-07T15:59:27.157Z",
-    "updatedAt": "2026-08-07T15:59:33.915Z",
-    "next": "inspect every preview strip and waveform",
+    "startedAt": "2026-08-07T16:27:01.822Z",
+    "updatedAt": "2026-08-07T16:27:02.448Z",
+    "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--strips"
+      "build/tools/llm_review_media.mjs",
+      "--name",
+      "item_1_detail_shot002_stock"
     ],
     "details": {
-      "internalTokenHash": "a5511012da439997bb9f030a2b38e67d2bcff7f7758516bd308271cb1848f88e",
-      "approvedScript": "history:strips",
+      "internalTokenHash": "5fa4d3648b22abf19eb5a4cb16eb1fa5cf15e94c0ad4a03f8b4d98e3fba04fa9",
+      "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T15:59:33.915Z"
+    "completedAt": "2026-08-07T16:27:02.448Z"
   },
   "active": {},
   "history": [
@@ -6429,30 +6430,1403 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "1d3b3a02-347c-492a-b594-c29c94db2f0a",
+      "stage": "history-candidates",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19748,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:24.145Z",
+      "updatedAt": "2026-08-07T16:23:24.145Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "332cd692d173008be755006f2146c61b9dbcc0657a6195116183e9d7631ae34d",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "1d3b3a02-347c-492a-b594-c29c94db2f0a",
+      "stage": "history-candidates",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19748,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:24.145Z",
+      "updatedAt": "2026-08-07T16:23:25.383Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "332cd692d173008be755006f2146c61b9dbcc0657a6195116183e9d7631ae34d",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "d0089351-e42d-4340-ae50-c8e0c55c9546",
+      "stage": "history-review-artifacts",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24436,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:39.897Z",
+      "updatedAt": "2026-08-07T16:23:39.897Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "a936b75000ae3943be1b494a46c79d4cd2f4c95c905c20c47a018b5ad2088feb",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d0089351-e42d-4340-ae50-c8e0c55c9546",
+      "stage": "history-review-artifacts",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24436,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:39.897Z",
+      "updatedAt": "2026-08-07T16:23:46.635Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "a936b75000ae3943be1b494a46c79d4cd2f4c95c905c20c47a018b5ad2088feb",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "1e90102b-4372-4e33-9fea-600cb7cc3ce5",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 29884,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:47.475Z",
+      "updatedAt": "2026-08-07T16:23:47.475Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "26ba369640c72a98104897a148304983c6eaad9cf7ed07bb04bede8bc66ff8d2",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "1e90102b-4372-4e33-9fea-600cb7cc3ce5",
+      "stage": "llm-media-review-draft",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 29884,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:23:47.475Z",
+      "updatedAt": "2026-08-07T16:23:48.123Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "26ba369640c72a98104897a148304983c6eaad9cf7ed07bb04bede8bc66ff8d2",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "802095bc-24ac-46bb-91aa-64ba5be79bb5",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20008,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:26.711Z",
+      "updatedAt": "2026-08-07T16:24:26.712Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot001_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "e08a2672ae3333d8b52419cdc4fc3ea443cc381a94fd2dc90eace11c202be46c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "802095bc-24ac-46bb-91aa-64ba5be79bb5",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20008,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:26.711Z",
+      "updatedAt": "2026-08-07T16:24:27.336Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot001_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "e08a2672ae3333d8b52419cdc4fc3ea443cc381a94fd2dc90eace11c202be46c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "d93b1ba5-b079-4555-b970-f57643c68cb5",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24560,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:34.255Z",
+      "updatedAt": "2026-08-07T16:24:34.255Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "9343e3ac97776e32435ed08f0ea6782c419478e11abb5caceb11c93a26a91418",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d93b1ba5-b079-4555-b970-f57643c68cb5",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24560,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:34.255Z",
+      "updatedAt": "2026-08-07T16:24:34.634Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "9343e3ac97776e32435ed08f0ea6782c419478e11abb5caceb11c93a26a91418",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "5d5cdc09-883a-4a83-adae-4acf589e0b82",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18872,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:41.614Z",
+      "updatedAt": "2026-08-07T16:24:41.615Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "98de038124bacf8881c767764d1473db3d58ef4d4252533355049b07a21aee6f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "5d5cdc09-883a-4a83-adae-4acf589e0b82",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18872,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:41.614Z",
+      "updatedAt": "2026-08-07T16:24:42.247Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "98de038124bacf8881c767764d1473db3d58ef4d4252533355049b07a21aee6f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "50bedac0-3862-4d9d-a0c3-2d72ce8a19d9",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15964,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:49.147Z",
+      "updatedAt": "2026-08-07T16:24:49.147Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot004_stock"
+      ],
+      "details": {
+        "internalTokenHash": "062cc96e9b842305cdccf13e5b1fe8ceb9203b9094443f30b0bf1374fafe8d2c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "50bedac0-3862-4d9d-a0c3-2d72ce8a19d9",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15964,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:49.147Z",
+      "updatedAt": "2026-08-07T16:24:49.508Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "hook_shot004_stock"
+      ],
+      "details": {
+        "internalTokenHash": "062cc96e9b842305cdccf13e5b1fe8ceb9203b9094443f30b0bf1374fafe8d2c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "96771b0e-0baa-4f70-9b0d-1ba0b83f13be",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 788,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:56.407Z",
+      "updatedAt": "2026-08-07T16:24:56.408Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot001_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "2cb16b431f595c5919114157a49aae96e1eef6da28680e542177f89424d7c0c8",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "96771b0e-0baa-4f70-9b0d-1ba0b83f13be",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 788,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:24:56.407Z",
+      "updatedAt": "2026-08-07T16:24:57.021Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot001_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "2cb16b431f595c5919114157a49aae96e1eef6da28680e542177f89424d7c0c8",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "6a3379fd-7069-4e2f-9da8-29a86d387081",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8652,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:03.910Z",
+      "updatedAt": "2026-08-07T16:25:03.911Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "3cad32161c076537cb029f2f83ccea094d6dfb5beb560b61616a0b8b309a27e9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "6a3379fd-7069-4e2f-9da8-29a86d387081",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8652,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:03.910Z",
+      "updatedAt": "2026-08-07T16:25:04.284Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "3cad32161c076537cb029f2f83ccea094d6dfb5beb560b61616a0b8b309a27e9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "87b370d1-f163-4aba-8dd1-dcf98aafc525",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15044,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:11.187Z",
+      "updatedAt": "2026-08-07T16:25:11.188Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "941b01b198cee59ca69f7257f2596f43e88f3434d45df6874bef6e6cafc5b423",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "87b370d1-f163-4aba-8dd1-dcf98aafc525",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15044,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:11.187Z",
+      "updatedAt": "2026-08-07T16:25:11.780Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "promise_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "941b01b198cee59ca69f7257f2596f43e88f3434d45df6874bef6e6cafc5b423",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "067dac84-8acc-4d44-bcf5-1257e8839f8c",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25660,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:18.653Z",
+      "updatedAt": "2026-08-07T16:25:18.653Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "6b9b979c44cdd788ffc1086b200f0cc74e17e804a27c162a4dfe2a173073d3fe",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "067dac84-8acc-4d44-bcf5-1257e8839f8c",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25660,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:18.653Z",
+      "updatedAt": "2026-08-07T16:25:19.024Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "6b9b979c44cdd788ffc1086b200f0cc74e17e804a27c162a4dfe2a173073d3fe",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "742b967a-a03e-4d9d-972e-b1101cb44374",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8832,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:25.891Z",
+      "updatedAt": "2026-08-07T16:25:25.892Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "59eb94b50fef435f5b4818a9e7fef5d92427fc4a8fd556e80ff76582d2563789",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "742b967a-a03e-4d9d-972e-b1101cb44374",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8832,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:25.891Z",
+      "updatedAt": "2026-08-07T16:25:26.506Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "59eb94b50fef435f5b4818a9e7fef5d92427fc4a8fd556e80ff76582d2563789",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "e55be451-a586-4250-9e7c-a64e5e53eabf",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 11092,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:33.423Z",
+      "updatedAt": "2026-08-07T16:25:33.423Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "7b950f63b6aade7487cdbca096129e2bb036f9541d6d6ea67fda45a0957413ee",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "e55be451-a586-4250-9e7c-a64e5e53eabf",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 11092,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:33.423Z",
+      "updatedAt": "2026-08-07T16:25:33.785Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "7b950f63b6aade7487cdbca096129e2bb036f9541d6d6ea67fda45a0957413ee",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "167b9afb-d514-45f1-beb2-8a1e0f02f806",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24480,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:40.675Z",
+      "updatedAt": "2026-08-07T16:25:40.676Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "ce45c160f1f5586a7147a57108ea1ae043c45dc4d67df29c53622e972c28dc9d",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "167b9afb-d514-45f1-beb2-8a1e0f02f806",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24480,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:40.675Z",
+      "updatedAt": "2026-08-07T16:25:41.286Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "ce45c160f1f5586a7147a57108ea1ae043c45dc4d67df29c53622e972c28dc9d",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "d5f87b21-cdc8-4a80-b444-dbd848c5972e",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 14736,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:48.175Z",
+      "updatedAt": "2026-08-07T16:25:48.176Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "9e0c393830bf4fcd6c786ee63b60aca1f6693320db6357e16b68835d12888911",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d5f87b21-cdc8-4a80-b444-dbd848c5972e",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 14736,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:48.175Z",
+      "updatedAt": "2026-08-07T16:25:48.535Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "9e0c393830bf4fcd6c786ee63b60aca1f6693320db6357e16b68835d12888911",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "0946f769-fd3c-4e2d-b449-631ce2535b1c",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 26456,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:55.418Z",
+      "updatedAt": "2026-08-07T16:25:55.419Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot003_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "14cda1a2f864f4e44a609368385bfbaeb3d737225c7891c2aa8fc2ab74188232",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "0946f769-fd3c-4e2d-b449-631ce2535b1c",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 26456,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:25:55.418Z",
+      "updatedAt": "2026-08-07T16:25:56.023Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_3_detail_shot003_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "14cda1a2f864f4e44a609368385bfbaeb3d737225c7891c2aa8fc2ab74188232",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "2af1b3fd-927f-436c-975e-2fce05c71603",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 28516,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:02.889Z",
+      "updatedAt": "2026-08-07T16:26:02.889Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "a3fb9dbed8246c2f43789b134592364b16383f0f246e6018f1304d5450063634",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "2af1b3fd-927f-436c-975e-2fce05c71603",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 28516,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:02.889Z",
+      "updatedAt": "2026-08-07T16:26:03.249Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "a3fb9dbed8246c2f43789b134592364b16383f0f246e6018f1304d5450063634",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "780f2e30-98bc-49bc-8199-64fd20ea4aef",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18872,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:10.171Z",
+      "updatedAt": "2026-08-07T16:26:10.172Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "11e44f65de108038af4eec8b8b5dd2303d7a8bcbc8babfabe414462d64c4506f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "780f2e30-98bc-49bc-8199-64fd20ea4aef",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18872,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:10.171Z",
+      "updatedAt": "2026-08-07T16:26:10.762Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "11e44f65de108038af4eec8b8b5dd2303d7a8bcbc8babfabe414462d64c4506f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "e5e905de-0d2b-40ad-a92e-0a0e58a0a8cd",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 27344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:17.714Z",
+      "updatedAt": "2026-08-07T16:26:17.715Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "13ff961157a176406648973649a33e5dd2915f0efbe8f723fa5975b36a25fec1",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "e5e905de-0d2b-40ad-a92e-0a0e58a0a8cd",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 27344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:17.714Z",
+      "updatedAt": "2026-08-07T16:26:18.072Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "13ff961157a176406648973649a33e5dd2915f0efbe8f723fa5975b36a25fec1",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "dd4a7780-ec36-4e7d-ad23-0859bff2b26f",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13152,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:24.941Z",
+      "updatedAt": "2026-08-07T16:26:24.941Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "177d7fa7f3a945f72b86272308e61da8ffc00996d03c0d3ca7ad4a0930502174",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "dd4a7780-ec36-4e7d-ad23-0859bff2b26f",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13152,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:24.941Z",
+      "updatedAt": "2026-08-07T16:26:25.537Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "177d7fa7f3a945f72b86272308e61da8ffc00996d03c0d3ca7ad4a0930502174",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "f3e2cc7a-bf5e-4cc4-882c-277447bffae6",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20620,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:32.434Z",
+      "updatedAt": "2026-08-07T16:26:32.434Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "c987ca2c3b1c860d40832c7f2ad1db09c906fb84b4a2b8308e509d1cd01c3578",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "f3e2cc7a-bf5e-4cc4-882c-277447bffae6",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20620,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:32.434Z",
+      "updatedAt": "2026-08-07T16:26:32.814Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_2_detail_shot003_stock"
+      ],
+      "details": {
+        "internalTokenHash": "c987ca2c3b1c860d40832c7f2ad1db09c906fb84b4a2b8308e509d1cd01c3578",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "7b85608b-1014-431e-96aa-6ee69fdf3517",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25008,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:39.810Z",
+      "updatedAt": "2026-08-07T16:26:39.811Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "b3257870397b44d49b373e7923f5ffb5decbb1d873e454e16cf6cdb053edf5c9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "7b85608b-1014-431e-96aa-6ee69fdf3517",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25008,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:39.810Z",
+      "updatedAt": "2026-08-07T16:26:40.197Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "b3257870397b44d49b373e7923f5ffb5decbb1d873e454e16cf6cdb053edf5c9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "d82c83d2-acab-4954-bd86-803b0d09863a",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 10916,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:47.137Z",
+      "updatedAt": "2026-08-07T16:26:47.137Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot003_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "eb3e6caba39dff6eb89b32417ee95e1c43f74957a232daf5fc8a1d9bd11166eb",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d82c83d2-acab-4954-bd86-803b0d09863a",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 10916,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:47.137Z",
+      "updatedAt": "2026-08-07T16:26:47.591Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_shot003_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "eb3e6caba39dff6eb89b32417ee95e1c43f74957a232daf5fc8a1d9bd11166eb",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "96ca626f-282a-4b86-a6be-8e1f8700a8d6",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13508,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:54.530Z",
+      "updatedAt": "2026-08-07T16:26:54.530Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "1a0a4765fcf160e41458727b7fe193540a5990230e51fc8d64b03f9f841b8091",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "96ca626f-282a-4b86-a6be-8e1f8700a8d6",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13508,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:26:54.530Z",
+      "updatedAt": "2026-08-07T16:26:54.892Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_detail_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "1a0a4765fcf160e41458727b7fe193540a5990230e51fc8d64b03f9f841b8091",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "96eca0d4-74a5-420a-bc8a-a4e4584ee8c3",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22808,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:01.822Z",
+      "updatedAt": "2026-08-07T16:27:01.823Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_detail_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "5fa4d3648b22abf19eb5a4cb16eb1fa5cf15e94c0ad4a03f8b4d98e3fba04fa9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "96eca0d4-74a5-420a-bc8a-a4e4584ee8c3",
+      "stage": "llm-media-review-draft",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22808,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:01.822Z",
+      "updatedAt": "2026-08-07T16:27:02.448Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "item_1_detail_shot002_stock"
+      ],
+      "details": {
+        "internalTokenHash": "5fa4d3648b22abf19eb5a4cb16eb1fa5cf15e94c0ad4a03f8b4d98e3fba04fa9",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "c72ba5b5-6ed0-4ab8-b299-5a83cbd02785",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:09.376Z",
+      "updatedAt": "2026-08-07T16:27:09.377Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "recap_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "0d89833cab92396712e81e9163d2e6cd83d4d9ef157bd3e674249080b01a57b2",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c72ba5b5-6ed0-4ab8-b299-5a83cbd02785",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18344,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:09.376Z",
+      "updatedAt": "2026-08-07T16:27:09.742Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "recap_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "0d89833cab92396712e81e9163d2e6cd83d4d9ef157bd3e674249080b01a57b2",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "d481e62e-2059-468e-89a4-0226527c008b",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 16404,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:16.675Z",
+      "updatedAt": "2026-08-07T16:27:16.675Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "recap_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "08b1cf7a2cf980fd831b856be9d1e054cfd8d81974005dcdacd501f0480b7207",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "d481e62e-2059-468e-89a4-0226527c008b",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 16404,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:16.675Z",
+      "updatedAt": "2026-08-07T16:27:17.295Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "recap_shot002_open-media"
+      ],
+      "details": {
+        "internalTokenHash": "08b1cf7a2cf980fd831b856be9d1e054cfd8d81974005dcdacd501f0480b7207",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "c9d1531a-5986-4125-8be6-6cf4fddce375",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30468,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:24.219Z",
+      "updatedAt": "2026-08-07T16:27:24.219Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "outro_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "5d4ff3211fd1a75f7d436208c487fd8d3483e222c8e8340d6b1ccb554c2ab168",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c9d1531a-5986-4125-8be6-6cf4fddce375",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30468,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:27:24.219Z",
+      "updatedAt": "2026-08-07T16:27:24.585Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--name",
+        "outro_shot001_stock"
+      ],
+      "details": {
+        "internalTokenHash": "5d4ff3211fd1a75f7d436208c487fd8d3483e222c8e8340d6b1ccb554c2ab168",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "0e17aaa4-3f86-400f-9736-fc4b03e2296c",
-    "stage": "history-candidates",
+    "runId": "c9d1531a-5986-4125-8be6-6cf4fddce375",
+    "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 9260,
+    "pid": 30468,
     "parentRunId": null,
-    "startedAt": "2026-08-07T16:22:48.646Z",
-    "updatedAt": "2026-08-07T16:22:48.993Z",
-    "next": "shortlist current immutable batch",
+    "startedAt": "2026-08-07T16:27:24.219Z",
+    "updatedAt": "2026-08-07T16:27:24.585Z",
+    "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--candidates"
+      "build/tools/llm_review_media.mjs",
+      "--name",
+      "outro_shot001_stock"
     ],
     "details": {
-      "internalTokenHash": "df2490372395f32de811dbc81c990dc9de97c176aa16675b2b681e471f4b507d",
-      "approvedScript": "history:candidates",
+      "internalTokenHash": "5d4ff3211fd1a75f7d436208c487fd8d3483e222c8e8340d6b1ccb554c2ab168",
+      "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-07T16:22:48.993Z"
+    "failedAt": "2026-08-07T16:27:24.585Z"
   }
 }

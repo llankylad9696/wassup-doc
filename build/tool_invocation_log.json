@@ -11138,5 +11138,35 @@
     "outputSummary": "",
     "prevHash": "1f9298a6099f0894b7c77f22e8d64db22cc5507e361c293c61bb86911ad492e5",
     "entryHash": "0d59ad9bdbb0026e855136c8d174287a87fa134fc8c55a8f29445e729381ac52"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/provider_clients.mjs",
+    "startedAt": "2026-08-07T16:23:24.603Z",
+    "finishedAt": "2026-08-07T16:23:24.603Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/lib/provider_clients.mjs",
+    "prevHash": "0d59ad9bdbb0026e855136c8d174287a87fa134fc8c55a8f29445e729381ac52",
+    "entryHash": "4fcb90263f76edd59f1751ba2faca33de1869b94eb48127c4f31ad3844516960"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T16:23:24.611Z",
+    "finishedAt": "2026-08-07T16:23:25.364Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "4fcb90263f76edd59f1751ba2faca33de1869b94eb48127c4f31ad3844516960",
+    "entryHash": "ab55b0c07f88670a46e4d26ef2537294776945a05bc4cd458025d304948cc100"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T16:23:40.211Z",
+    "finishedAt": "2026-08-07T16:23:46.617Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ab55b0c07f88670a46e4d26ef2537294776945a05bc4cd458025d304948cc100",
+    "entryHash": "6c1212ca42a17a0ec02ae25e2525b604e04aae591653d1eb2ce7cb43918232b5"
   }
 ]
