@@ -4,8 +4,8 @@
   "mediaMode": "real-reviewed-fixture",
   "networkRequired": false,
   "coreCorpusMaxBytes": 26214400,
-  "totalBytes": 10557023,
-  "fetchedAt": "2026-08-07T14:52:38.343Z",
+  "totalBytes": 10902297,
+  "fetchedAt": "2026-08-07T15:51:44.970Z",
   "assets": [
     {
       "fixtureId": "shelf-wide",
@@ -461,6 +461,54 @@
         "landscape",
         "image",
         "a-shopping-trolley-being"
+      ]
+    },
+    {
+      "fixtureId": "sports-drink-still",
+      "subject": "a bottle of blue sports drink",
+      "kind": "image",
+      "file": "assets/fixtures/corpus/sports-drink-still.jpg",
+      "contentHash": "sha256:567739216370df8757aa731f86dc7d9c2507c69f7ee982b30adb10241efe5adf",
+      "bytes": 178301,
+      "width": 1880,
+      "height": 1253,
+      "orientationMatched": true,
+      "corpusTier": "core",
+      "sourceProvider": "pexels",
+      "sourceRecord": "https://www.pexels.com/photo/close-up-of-pocari-sweat-bottles-on-stone-surface-30762200/",
+      "sourceId": 30762200,
+      "photographer": "Airam Dato-on",
+      "photographerUrl": "https://www.pexels.com/@airamdphoto",
+      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-08-07T15:51:40.159Z",
+      "retrievedAt": "2026-08-07T15:51:40.159Z",
+      "intendedTestUse": [
+        "landscape",
+        "image",
+        "a-bottle-of-blue"
+      ]
+    },
+    {
+      "fixtureId": "water-tap-still",
+      "subject": "water running from a kitchen tap",
+      "kind": "image",
+      "file": "assets/fixtures/corpus/water-tap-still.jpg",
+      "contentHash": "sha256:59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "bytes": 166973,
+      "width": 1880,
+      "height": 1253,
+      "orientationMatched": true,
+      "corpusTier": "core",
+      "sourceProvider": "pexels",
+      "sourceRecord": "https://www.pexels.com/photo/water-flows-from-the-tap-to-sink-6256/",
+      "sourceId": 6256,
+      "photographer": "Karolina Grabowska www.kaboompics.com",
+      "photographerUrl": "https://www.pexels.com/@karola-g2",
+      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-08-07T15:51:44.715Z",
+      "retrievedAt": "2026-08-07T15:51:44.715Z",
+      "intendedTestUse": [
+        "landscape",
+        "image",
+        "water-running-from-a"
       ]
     }
   ]

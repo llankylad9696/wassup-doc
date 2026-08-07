@@ -340,6 +340,16 @@
       "subject": "a shopping trolley being pushed away",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": "sports-drink-still",
+      "kind": "image",
+      "subject": "a bottle of blue sports drink"
+    },
+    {
+      "id": "water-tap-still",
+      "kind": "image",
+      "subject": "water running from a kitchen tap"
     }
   ]
 }

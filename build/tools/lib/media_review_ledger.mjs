@@ -11,7 +11,7 @@
 // prune list, so it is purely additive and survives every reset untouched.
 //
 // Reuse is intentionally conservative: the lookup key binds provider+providerId (or, as a fallback,
-// the artifact's content sha256) to a normalized signature of the REQUIREMENTS the candidate was
+// the artifact's content sha256 -- see ledgerKey) to a normalized signature of the REQUIREMENTS it was
 // judged against (mediaType + sorted mustShow + sorted mustAvoid), not just the candidate identity
 // alone. The same stock clip can legitimately pass one beat's requirements and fail another's --
 // reusing a verdict is only safe when the requirements it was judged against are the same. A beat
@@ -66,8 +66,25 @@ export function intentSignature(record) {
   return crypto.createHash("sha256").update(payload).digest("hex");
 }
 
+// CANDIDATE IDENTITY MUST INCLUDE CONTENT WHEN CONTENT IS KNOWN (2026-08-07).
+//
+// This was `providerId ? id : sha` -- an either/or, and the id branch won whenever an id existed. A
+// provider id is only a durable identity if that id always denotes the same bytes. For an
+// ENUMERABLE LOCAL provider it does not: the fixture corpus swap earlier today kept every fixtureId
+// while replacing the bytes behind them (placeholder .png -> real Pexels .jpg), which under the old
+// key would have replayed every verdict passed on the placeholders onto entirely different media.
+// That is the same fail-open class as the corpus-fingerprint bug in fetch_history_media.mjs, one
+// layer down, and it is the specific hole that would have let a frozen golden survive a media
+// change it should have been invalidated by.
+//
+// Binding BOTH is strictly stronger and costs nothing: the id keeps distinguishing two candidates
+// that happen to share bytes, and the hash keeps distinguishing two byte-sets that share an id. The
+// sha-only fallback is retained for candidates reviewed before materialization, and the id-only
+// branch survives only when no content hash is known at all -- never as a preference.
 function ledgerKey({ provider, providerId, contentSha256, signature }) {
-  const identity = providerId ? `id:${provider}:${providerId}` : `sha:${contentSha256}`;
+  const identity = contentSha256
+    ? `id:${provider}:${providerId || ""}|sha:${contentSha256}`
+    : `id:${provider}:${providerId}`;
   return crypto.createHash("sha256").update(`${identity}|${signature}`).digest("hex");
 }
 

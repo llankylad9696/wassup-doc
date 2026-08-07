@@ -10,6 +10,10 @@
 // CLAUDE.md and PRODUCTION_MASTER.md both asserted an `action >= 8` floor that was deliberately
 // removed on 2026-07-29, and PRODUCTION_MASTER additionally invented audienceFit/editability/quality
 // floors that have never existed. Prose drifts; this file does not.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import {lookupLedgerVerdict, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
 import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
@@ -290,6 +294,36 @@ check("a single-candidate batch requires no rejections", () => {
 
 check("a missing selection object is reported, not thrown", () => {
   assert.deepEqual(validateSelection(null, { mediaType: "image" }, 1), ["selection missing"]);
+});
+
+// LEDGER IDENTITY: A CACHED VERDICT MUST NOT OUTLIVE THE BYTES IT JUDGED (2026-08-07).
+//
+// The ledger key was `providerId ? id : sha`, so whenever a provider id existed the content hash was
+// ignored entirely. That is only sound if an id always denotes the same bytes -- and for an
+// enumerable local provider it does not. The fixture corpus swap kept every fixtureId while
+// replacing the media behind it, which under the old key replayed placeholder verdicts onto real
+// footage. These checks pin both directions, and both fail against the old either/or key.
+check("ledger: same id, different bytes is a different verdict", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-identity-"));
+  fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
+  const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: ["a competitor logo"] };
+  const base = { provider: "fixture-local", providerId: "tuna-label", record };
+  const verdict = { selection: { note: "judged against the placeholder" } };
+
+  recordLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64), verdict, episodeId: "EP900" });
+  assert.ok(lookupLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64) }), "the verdict must be reusable for the very bytes it judged");
+  assert.equal(lookupLedgerVerdict(root, { ...base, contentSha256: "b".repeat(64) }), null,
+    "a verdict was replayed for the same provider id after the bytes behind it changed -- the ledger key is ignoring content");
+});
+
+check("ledger: different ids sharing bytes stay distinguishable", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-identity-"));
+  fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
+  const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
+  const sha = "c".repeat(64);
+  recordLedgerVerdict(root, { provider: "fixture-local", providerId: "first", contentSha256: sha, record, verdict: { selection: {} }, episodeId: "EP900" });
+  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "second", contentSha256: sha, record }), null,
+    "adding the content hash must not collapse two distinct candidates that happen to share bytes");
 });
 
 if (failures) {
