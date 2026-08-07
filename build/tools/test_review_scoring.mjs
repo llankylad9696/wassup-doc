@@ -326,6 +326,70 @@ check("ledger: different ids sharing bytes stay distinguishable", () => {
     "adding the content hash must not collapse two distinct candidates that happen to share bytes");
 });
 
+// THE ACTION WINDOW BELONGS TO THE BEAT, NOT TO THE FILE TYPE (2026-08-07).
+//
+// validateSelection required a valid actionVisibleFrom/actionVisibleUntil from every video, which
+// silently asserted that video implies a discrete visible action. That is false for the atmospheric
+// and category b-roll making up most video coverage here, and the fixture proved it: 14 video beats
+// were refused for honestly reporting that their clips contained no action. The model's only route
+// through was to invent an interval -- the exact fabrication this gate exists to catch.
+//
+// These pin all four cases. The requirement is NOT weakened: where narration asserts an action the
+// window is still mandatory, and an absent decision still fails closed.
+const videoCandidate = { mediaType: "video", duration: 10, license: "pexels-license", provider: "pexels" };
+const videoSelection = (over = {}) => ({
+  verifiedContent: "a wide shot of a supermarket aisle with shoppers moving through it",
+  rightsVerdict: "pexels-license",
+  rightsEvidence: "pexels record page reviewed",
+  mustShowEvidence: [], mustAvoidEvidence: [],
+  hasCameraMotion: true,
+  ...over,
+});
+const windowErrors = (requirements, selection) =>
+  validateSelection(selection, { ...videoCandidate, ...requirements.candidate }, 1)
+    .filter((e) => /actionVisible/i.test(e));
+
+check("action-required beat + no window -> FAIL", () => {
+  const errors = windowErrors({}, videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }));
+  assert.ok(errors.length, "a beat whose narration asserts an action must still require a real window");
+});
+
+check("action-required beat + valid window -> PASS", () => {
+  const selection = videoSelection({ actionVisibleFrom: 1.2, actionVisibleUntil: 4.6 });
+  const errors = validateSelection(selection, videoCandidate, 1)
+    .filter((e) => /actionVisible/i.test(e));
+  assert.deepEqual(errors, []);
+});
+
+check("contextual beat + no window -> PASS", () => {
+  const selection = videoSelection({ actionVisibleFrom: null, actionVisibleUntil: null });
+  const errors = validateSelection(selection, videoCandidate, 1, { actionRequirement: { mode: "contextual" } })
+    .filter((e) => /actionVisible/i.test(e));
+  assert.deepEqual(errors, [], "a contextual beat must not be forced to produce an action window");
+});
+
+check("contextual beat + fabricated 0/0 window -> treated as no action, not as evidence", () => {
+  // The model reporting 0/0 must not read as "an action visible from 0 to 0". It is an absence.
+  const selection = videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 });
+  const errors = validateSelection(selection, videoCandidate, 1, { actionRequirement: { mode: "contextual" } })
+    .filter((e) => /actionVisible/i.test(e));
+  assert.deepEqual(errors, []);
+});
+
+check("an absent action decision fails closed", () => {
+  // A plan predating typed action intent must not quietly lose the requirement.
+  const errors = validateSelection(videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }), videoCandidate, 1, {})
+    .filter((e) => /actionVisible/i.test(e));
+  assert.ok(errors.length, "no typed decision must behave as action-required, never as contextual");
+});
+
+check("a reported window must still be truthful on a contextual beat", () => {
+  const selection = videoSelection({ actionVisibleFrom: 1, actionVisibleUntil: 99 });
+  const errors = validateSelection(selection, videoCandidate, 1, { actionRequirement: { mode: "contextual" } })
+    .filter((e) => /exceeds candidate duration/i.test(e));
+  assert.ok(errors.length, "a contextual beat does not get to record a window running past the clip");
+});
+
 if (failures) {
   console.error(`\nREVIEW SCORING TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);

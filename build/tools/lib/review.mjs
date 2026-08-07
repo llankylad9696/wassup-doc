@@ -187,8 +187,29 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (!licenseAllowed(selection.rightsVerdict || candidate.license,candidate)) errors.push("rightsVerdict is not allowed for this exact provider and asset class");
   if (String(selection.rightsEvidence || "").trim().length < 12) errors.push("rightsEvidence must identify the record/license evidence reviewed");
   if (candidate.mediaType === "video") {
-    if (!Number.isFinite(selection.actionVisibleFrom) || !Number.isFinite(selection.actionVisibleUntil) || selection.actionVisibleUntil <= selection.actionVisibleFrom) errors.push("video requires a valid actionVisibleFrom/actionVisibleUntil interval");
-    if (Number.isFinite(candidate.duration) && selection.actionVisibleUntil > candidate.duration + 0.25) errors.push(`actionVisibleUntil exceeds candidate duration ${candidate.duration}s`);
+    // THE ACTION WINDOW IS GATED ON THE BEAT'S TYPED INTENT, NOT ON THE FILE TYPE (2026-08-07).
+    //
+    // This required a valid window from every video, full stop. That silently asserted "video
+    // implies a discrete visible action", which is false for the atmospheric and category b-roll
+    // that makes up most video coverage on this channel -- and the fixture proved the cost: 14 video
+    // beats refused for honestly reporting no action window on clips that never contained one. The
+    // model's only way through was to invent an interval, which is precisely the fabricated evidence
+    // this gate exists to catch.
+    //
+    // NOT WEAKENED: where the beat's narration does assert an action, the window is still mandatory
+    // and still bounded by the real duration. What changed is that the requirement now comes from
+    // the episode's own words (media_plan actionRequirement.mode, derived per beat) instead of being
+    // assumed. A beat with no typed decision is treated as action-required -- fail closed, so an
+    // un-migrated or hand-edited plan cannot quietly drop the requirement.
+    const mode = requirements.actionRequirement?.mode;
+    const actionRequired = mode === undefined ? true : mode === "required";
+    const hasWindow = Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil);
+    if (actionRequired && (!hasWindow || selection.actionVisibleUntil <= selection.actionVisibleFrom)) {
+      errors.push(`this beat's narration asserts a visible action, so a valid actionVisibleFrom/actionVisibleUntil interval is required${requirements.actionRequirement?.description ? ` (${requirements.actionRequirement.description})` : ""}`);
+    }
+    // A window that IS reported must be truthful whether or not it was demanded -- a contextual beat
+    // does not get to record an interval running past the end of the clip.
+    if (hasWindow && Number.isFinite(candidate.duration) && selection.actionVisibleUntil > candidate.duration + 0.25) errors.push(`actionVisibleUntil exceeds candidate duration ${candidate.duration}s`);
     if (typeof selection.hasCameraMotion !== "boolean") errors.push("video requires hasCameraMotion boolean");
   }
   if (candidate.mediaType === "audio") {

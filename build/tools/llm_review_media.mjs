@@ -30,6 +30,11 @@ import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./li
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
 
+// TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
+// action intent, or one hand-edited to drop it, must not quietly lose the requirement.
+// See lib/review.mjs for the full incident.
+const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
+
 const ROOT = process.cwd();
 const FRAMING = channelFraming(ROOT);
 const argv = process.argv.slice(2);
@@ -236,6 +241,7 @@ Candidate title/description: "${candidate.title || candidate.description || ""}"
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
+${isVideo && !actionRequiredFor(record) ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequiredFor(record) ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
 ${mustAvoid.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
@@ -279,7 +285,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "scorecard": {"semantic": 0-10, ${isVideo ? '"action": 0-10, ' : ""}"tone": 0-10, "audienceFit": 0-10, "editability": 0-10, "quality": 0-10},
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
-  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
+  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? (actionRequiredFor(record) ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
 }${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source: the window you report IS the exact segment that gets trimmed and used, and it is capped at 9 seconds (youtube_transformative_policy.json maximumClipSeconds). If the relevant action/evidence spans longer than 9s in the source, do NOT report the full span -- pick the single strongest, most self-contained 9-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
@@ -396,22 +402,38 @@ async function reviewCandidate(name, record, candidate) {
       from = Math.max(0, Math.min(from, duration));
       until = Math.max(0, Math.min(until, duration));
     }
-    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) {
-      return { ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration})` };
-    }
-    // ALLOCATION-COVERAGE CHECK (2026-07-31): fetch_history_media.mjs's applySelections() hard-refuses
-    // a video selection whose usable window (actionVisibleUntil - actionVisibleFrom) is shorter than
-    // the beat's actual timeline allocation (timelineEndSec - timelineStartSec) -- this reviewer never
-    // checked that either, so a too-short clip could win here, pass history:review (that gate doesn't
-    // check it), and only fail later at history:apply. Mirror the exact same comparison
-    // (usableSeconds + 0.25 tolerance >= requiredSeconds) here so a too-short pick is an honest
-    // per-candidate failure at review time instead of a doomed winner.
+    // GATED ON THE BEAT'S TYPED INTENT, NOT ON THE FILE TYPE (2026-08-07). An unusable window is
+    // only a failure when the beat's own narration asserts an action. For a contextual beat the
+    // honest answer IS "there is no discrete action here", and refusing it forced the model to
+    // fabricate an interval to get through -- the exact evidence-invention this gate exists to
+    // prevent. The fixture proved the cost: 14 video beats refused for truthfully reporting 0/0.
+    const usableWindow = Number.isFinite(from) && Number.isFinite(until) && until > from;
     const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-    const usableSeconds = until - from;
-    if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && usableSeconds + 0.25 < requiredSeconds) {
-      return { ok: false, candidate, error: `model's usable window (${usableSeconds.toFixed(3)}s) does not cover the full ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
+
+    if (!usableWindow && actionRequiredFor(record)) {
+      return { ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration}) for a beat whose narration asserts a visible action` };
     }
-    selection.actionVisibleFrom = from; selection.actionVisibleUntil = until; selection.hasCameraMotion = parsed.hasCameraMotion;
+
+    if (!usableWindow) {
+      // Record the absence rather than storing 0/0 as though it were an interval. The clip must
+      // still fill the slot; that check simply moves from the window to the clip's own duration.
+      const duration = Number(candidate.duration);
+      if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && Number.isFinite(duration) && duration + 0.25 < requiredSeconds) {
+        return { ok: false, candidate, error: `candidate duration (${duration}s) does not cover the ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
+      }
+      selection.actionVisibleFrom = null;
+      selection.actionVisibleUntil = null;
+      selection.hasCameraMotion = typeof parsed.hasCameraMotion === "boolean" ? parsed.hasCameraMotion : false;
+    } else {
+      // ALLOCATION-COVERAGE CHECK (2026-07-31): applySelections() hard-refuses a video selection
+      // whose usable window is shorter than the beat's timeline allocation. Mirror it here so a
+      // too-short pick fails honestly at review time instead of surviving to history:apply.
+      const usableSeconds = until - from;
+      if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && usableSeconds + 0.25 < requiredSeconds) {
+        return { ok: false, candidate, error: `model's usable window (${usableSeconds.toFixed(3)}s) does not cover the full ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
+      }
+      selection.actionVisibleFrom = from; selection.actionVisibleUntil = until; selection.hasCameraMotion = parsed.hasCameraMotion;
+    }
   }
   if (isAudio) { selection.auditioned = parsed.auditioned; selection.audibleFrom = parsed.audibleFrom; selection.audibleUntil = parsed.audibleUntil; }
   // faceCheckEvidence is real evidence already computed during --strips (fetch_history_media.mjs's

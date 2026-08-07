@@ -67,6 +67,69 @@ const TOPICS = loadEntities({ root: ROOT, episode: EPISODE, transcript: TRANSCRI
 // entity_manifest.mjs already aligned these cues, so this is a deliberate INDEPENDENT re-check of
 // the same fact by the same shared resolver every other timing tool uses -- not redundant work.
 const cueSections = TOPICS.filter(t => t.cue);
+
+// TYPED ACTION INTENT (2026-08-07). Replaces `requiredAction`, which was a single hardcoded
+// sentence ("A shopper, baker, production line, or hands must visibly inspect, compare, handle, or
+// package bread.") written onto EVERY video allocation and read by nothing. Two defects in one
+// field: it named a niche in universal planner code, and being universally identical it could not
+// distinguish anything.
+//
+// It mattered because lib/review.mjs gated the mandatory actionVisibleFrom/actionVisibleUntil window
+// on `candidate.mediaType === "video"` alone. Every video beat therefore had to prove a discrete
+// visible action -- including atmospheric and category b-roll, where this channel's own documented
+// grammar says no such action is expected. The fixture made the cost concrete: 14 video beats were
+// refused for reporting no action window on clips that were never meant to contain one.
+//
+// The distinction belongs to the beat, so it is derived from the beat's OWN narration rather than
+// from media type, filename, or channel prose. The verbs below are language-level physical-action
+// predicates, not domain vocabulary -- they carry no niche and are why "workers remove damaged
+// packages" reads as action-required while "supermarkets moved toward larger suburban stores" does
+// not.
+const PHYSICAL_ACTION_VERBS = [
+  "add", "apply", "assemble", "bake", "boil", "break", "carry", "check", "chop", "clean", "compare",
+  "cook", "cut", "drop", "fill", "grab", "grind", "hand", "handle", "hold", "inspect", "install",
+  "lift", "load", "measure", "mix", "open", "package", "pack", "peel", "pick", "place", "pour",
+  "pull", "push", "put", "reach", "remove", "replace", "scan", "seal", "select", "shake", "slice",
+  "sort", "spread", "stack", "stir", "take", "test", "throw", "tip", "touch", "turn", "unwrap",
+  "weigh", "wipe", "wrap",
+];
+
+/** What this beat needs a video to PROVE, as a typed decision the reviewer can gate on.
+ *
+ *  mode "required"   -- the narration asserts a physical action, so a real visible-action window is
+ *                       mandatory and a candidate without one has not evidenced the claim.
+ *  mode "contextual" -- the beat needs truthful subject/category coverage; demanding a discrete
+ *                       action window would force the model to invent one.
+ *  mode "none"       -- non-video media has no temporal window at all. */
+function actionRequirementFor(mediaType, cue, shot) {
+  if (mediaType !== "video") {
+    return { mode: "none", ownerLayer: "beat", reason: `${mediaType} media carries no temporal window, so a visible-action interval is not a meaningful requirement` };
+  }
+  const narration = String(cue || "").toLowerCase();
+  const words = new Set(narration.split(/[^a-z]+/).filter(Boolean));
+  // Match the stem and its common inflections rather than a bare substring: "packages" must not
+  // read as the verb "package", and "reaching" must.
+  const matched = PHYSICAL_ACTION_VERBS.filter((verb) =>
+    words.has(verb) || words.has(`${verb}s`) || words.has(`${verb}ing`) || words.has(`${verb}ed`)
+    || words.has(`${verb}es`) || (verb.endsWith("e") && words.has(`${verb.slice(0, -1)}ing`)));
+
+  if (!matched.length) {
+    return {
+      mode: "contextual",
+      ownerLayer: "beat",
+      reason: `this beat's narration ("${String(cue || "").trim().slice(0, 90)}") asserts no physical action, so truthful subject coverage is what the shot must prove`,
+    };
+  }
+  return {
+    mode: "required",
+    // The action the EPISODE named, not a template. If the reviewer is going to hard-fail a
+    // candidate for missing an action, the record has to say which action was expected.
+    description: `The narration states an action (${matched.join(", ")}) concerning ${shot.topic.subject}; that action must be genuinely visible, not implied.`,
+    ownerLayer: "beat",
+    reason: `narration verb(s) ${matched.join(", ")} assert something physically happening on screen`,
+  };
+}
+
 const resolved = resolveOrderedCues(words, cueSections.map(t => ({ id: t.section, cue: t.cue })));
 // The opening section starts at t=0 by definition; its id comes from the script, never a literal.
 const boundaryStart = new Map([[TOPICS[0].section, 0]]);
@@ -488,7 +551,7 @@ for (const [globalIndex, shot] of shots.entries()) {
     // the bare brand name, not the "brand logo"/"company mark"-suffixed searchPasses queries. See
     // providerQueryJobs() in lib/sourcing_policy.mjs.
     brandName: cls.mediaType === "brand-logo" ? shot.topic.subject : undefined,
-    requiredAction: cls.mediaType === "video" ? "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread." : undefined,
+    actionRequirement: actionRequirementFor(cls.mediaType, cue, shot),
     evidenceIntent: cls.mediaType === "document" ? {
       factToSupport: `The source artifact must directly support this narrated statement about ${shot.topic.subject}: ${cue || shot.topic.exact}.`,
       preferredSourceTypes: ["product label or company record", "scientific diagram or attributable document"],

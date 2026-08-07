@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T16:55:38.633Z",
+  "updatedAt": "2026-08-07T17:00:58.720Z",
   "lastCompleted": {
-    "runId": "d494356d-2baa-4b82-95b6-ff99f40c17d7",
+    "runId": "28be2974-da33-4979-9be1-4ac5d91be5e6",
     "stage": "media-shortlist",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 8396,
+    "pid": 23408,
     "parentRunId": null,
-    "startedAt": "2026-08-07T16:55:04.916Z",
-    "updatedAt": "2026-08-07T16:55:05.128Z",
+    "startedAt": "2026-08-07T17:00:58.630Z",
+    "updatedAt": "2026-08-07T17:00:58.720Z",
     "next": "materialize review strips for the shortlisted candidates",
     "command": [
       "node",
       "build/tools/author_media_shortlist.mjs"
     ],
     "details": {
-      "internalTokenHash": "b4b48c84d62631caa0db06eb130b56d6f455ae5f7ea8333f58350353a18a9f5a",
+      "internalTokenHash": "a79084bbbfe8a3621b1f6752d7de5f66a93da98b2658f81afdba758abaa7edbf",
       "approvedScript": "media:shortlist",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T16:55:05.128Z"
+    "completedAt": "2026-08-07T17:00:58.720Z"
   },
   "active": {},
   "history": [
@@ -8126,6 +8126,196 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "ef81aa0b-d35d-407b-9c4e-3a92e3e91a77",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 24256,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:59:15.169Z",
+      "updatedAt": "2026-08-07T16:59:15.169Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "shortlist.json was authored by an agent on every run, making it the earliest manual bridge in the pipeline and preventing unattended completion regardless of downstream state; it was also producing shortlists that could not satisfy the reuse constraints they are judged against, collapsing 26 beats onto 11 distinct assets with one asset the top pick for ten beats against MAX_ASSET_REUSE 3, which is why 24 beats reached the reviewer unable to win. author_media_shortlist.mjs replaces it with a deterministic producer applying only model-free disqualifications, plus a backtracking feasibility prover that distinguishes an infeasible corpus from a failing shortlister -- it reports CORPUS_FEASIBLE for the fixture, disproving the earlier corpus-too-small reading, so no media was acquired. Registered HARDCODED as execution-map stage S13 with sequential renumbering and a refreshed cursor"
+      ],
+      "details": {
+        "internalTokenHash": "0bdae5906245a98db77a793b7982b55b88ff3fa8c96778ca439b3ef3344279d4",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ef81aa0b-d35d-407b-9c4e-3a92e3e91a77",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 24256,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:59:15.169Z",
+      "updatedAt": "2026-08-07T16:59:21.898Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "shortlist.json was authored by an agent on every run, making it the earliest manual bridge in the pipeline and preventing unattended completion regardless of downstream state; it was also producing shortlists that could not satisfy the reuse constraints they are judged against, collapsing 26 beats onto 11 distinct assets with one asset the top pick for ten beats against MAX_ASSET_REUSE 3, which is why 24 beats reached the reviewer unable to win. author_media_shortlist.mjs replaces it with a deterministic producer applying only model-free disqualifications, plus a backtracking feasibility prover that distinguishes an infeasible corpus from a failing shortlister -- it reports CORPUS_FEASIBLE for the fixture, disproving the earlier corpus-too-small reading, so no media was acquired. Registered HARDCODED as execution-map stage S13 with sequential renumbering and a refreshed cursor"
+      ],
+      "details": {
+        "internalTokenHash": "0bdae5906245a98db77a793b7982b55b88ff3fa8c96778ca439b3ef3344279d4",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "44d43a4f-ce65-4e43-9da9-649da7929598",
+      "stage": "media-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13480,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:19.706Z",
+      "updatedAt": "2026-08-07T17:00:19.707Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "d826ad8a4fdce83d990c0601245994f272c8f9fd8843a6754ade8a394fdebf4f",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "44d43a4f-ce65-4e43-9da9-649da7929598",
+      "stage": "media-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13480,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:19.706Z",
+      "updatedAt": "2026-08-07T17:00:19.811Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "d826ad8a4fdce83d990c0601245994f272c8f9fd8843a6754ade8a394fdebf4f",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "1c44af63-5a22-4d47-8785-f315ab74e401",
+      "stage": "media-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 28952,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:20.589Z",
+      "updatedAt": "2026-08-07T17:00:20.589Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "b67fcffbdc33e2a6fea3d234d00ad65e5dd1d93c0cf24588ff9ac9595349d06f",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "1c44af63-5a22-4d47-8785-f315ab74e401",
+      "stage": "media-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 28952,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:20.589Z",
+      "updatedAt": "2026-08-07T17:00:20.692Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "b67fcffbdc33e2a6fea3d234d00ad65e5dd1d93c0cf24588ff9ac9595349d06f",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "28be2974-da33-4979-9be1-4ac5d91be5e6",
+      "stage": "media-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 23408,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:58.630Z",
+      "updatedAt": "2026-08-07T17:00:58.632Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "a79084bbbfe8a3621b1f6752d7de5f66a93da98b2658f81afdba758abaa7edbf",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "28be2974-da33-4979-9be1-4ac5d91be5e6",
+      "stage": "media-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 23408,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T17:00:58.630Z",
+      "updatedAt": "2026-08-07T17:00:58.720Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "a79084bbbfe8a3621b1f6752d7de5f66a93da98b2658f81afdba758abaa7edbf",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
