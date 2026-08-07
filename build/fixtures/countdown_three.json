@@ -6,56 +6,340 @@
   "wordsPerSecond": 2.9,
   "gapAfterLineSec": 0.35,
   "narration": [
-    { "id": "hook", "role": "hook", "text": "welcome back to the show today we are counting down three things on the shelf that are not what they look like",
-      "visualAnchors": ["a wide supermarket aisle", "shelves stacked with packaged food"],
-      "queryFamilies": ["supermarket aisle", "grocery shelves"] },
-    { "id": "promise", "role": "promise", "text": "and the first one on this list will genuinely surprise you so stay to the end",
-      "visualAnchors": ["a shopper reaching for a product", "a hand lifting a package off a shelf"],
-      "queryFamilies": ["shopper choosing product", "hand picking groceries"] },
-    { "id": "item_3", "role": "item", "item": 3, "text": "item number three the canned tuna it looks like the cheapest protein in the aisle",
-      "visualAnchors": ["a tin of canned tuna on a shelf", "stacked tuna tins"],
-      "queryFamilies": ["canned fish", "tinned food shelf"] },
-    { "id": "item_3_detail", "role": "item-detail", "item": 3, "text": "but read the label and you will find the drained weight is barely half of what the tin claims",
-      "visualAnchors": ["a nutrition label photographed close up", "small print on a food tin"],
-      "queryFamilies": ["nutrition label", "food packaging text"] },
-    { "id": "item_2", "role": "item", "item": 2, "text": "item number two the breakfast cereal marketed at children every single morning",
-      "visualAnchors": ["a cereal box on a supermarket shelf", "a bowl of breakfast cereal"],
-      "queryFamilies": ["breakfast cereal", "cereal aisle"] },
-    { "id": "item_2_detail", "role": "item-detail", "item": 2, "text": "forty two grams of sugar sit inside a single box and the front of that box says whole grain",
-      "visualAnchors": ["spoons of sugar arranged in a row", "a pile of white sugar"],
-      "queryFamilies": ["sugar spoons", "sugar quantity"] },
-    { "id": "item_1", "role": "item", "item": 1, "text": "item number one the sports drink that calls itself hydration and costs four times what water costs",
-      "visualAnchors": ["a bottle of blue sports drink", "sports drinks in a chiller"],
-      "queryFamilies": ["sports drink bottle", "energy drink shelf"] },
-    { "id": "item_1_detail", "role": "item-detail", "item": 1, "text": "the ingredient list is water sugar and a colour that does not occur anywhere in nature",
-      "visualAnchors": ["water running from a kitchen tap", "a glass filling with tap water"],
-      "queryFamilies": ["tap water", "glass of water"] },
-    { "id": "recap", "role": "recap", "text": "so that is the whole list the tuna the cereal and the sports drink",
-      "visualAnchors": ["a wide supermarket aisle", "three products side by side"],
-      "queryFamilies": ["supermarket aisle", "product comparison"] },
-    { "id": "outro", "role": "outro", "text": "thanks for watching and we will see you on the next one",
-      "visualAnchors": ["a supermarket exit", "a shopping trolley being pushed away"],
-      "queryFamilies": ["supermarket exit", "shopping trolley"] }
+    {
+      "id": "hook",
+      "role": "hook",
+      "text": "welcome back to the show today we are counting down three things on the shelf that are not what they look like",
+      "visualAnchors": [
+        "a wide supermarket aisle",
+        "shelves stacked with packaged food"
+      ],
+      "queryFamilies": [
+        "supermarket aisle",
+        "grocery shelves"
+      ]
+    },
+    {
+      "id": "promise",
+      "role": "promise",
+      "text": "and the first one on this list will genuinely surprise you so stay to the end",
+      "visualAnchors": [
+        "a shopper reaching for a product",
+        "a hand lifting a package off a shelf"
+      ],
+      "queryFamilies": [
+        "shopper choosing product",
+        "hand picking groceries"
+      ]
+    },
+    {
+      "id": "item_3",
+      "role": "item",
+      "item": 3,
+      "text": "item number three the canned tuna it looks like the cheapest protein in the aisle",
+      "visualAnchors": [
+        "a tin of canned tuna on a shelf",
+        "stacked tuna tins"
+      ],
+      "queryFamilies": [
+        "canned fish",
+        "tinned food shelf"
+      ]
+    },
+    {
+      "id": "item_3_detail",
+      "role": "item-detail",
+      "item": 3,
+      "text": "but read the label and you will find the drained weight is barely half of what the tin claims",
+      "visualAnchors": [
+        "a nutrition label photographed close up",
+        "small print on a food tin"
+      ],
+      "queryFamilies": [
+        "nutrition label",
+        "food packaging text"
+      ]
+    },
+    {
+      "id": "item_2",
+      "role": "item",
+      "item": 2,
+      "text": "item number two the breakfast cereal marketed at children every single morning",
+      "visualAnchors": [
+        "a cereal box on a supermarket shelf",
+        "a bowl of breakfast cereal"
+      ],
+      "queryFamilies": [
+        "breakfast cereal",
+        "cereal aisle"
+      ]
+    },
+    {
+      "id": "item_2_detail",
+      "role": "item-detail",
+      "item": 2,
+      "text": "forty two grams of sugar sit inside a single box and the front of that box says whole grain",
+      "visualAnchors": [
+        "spoons of sugar arranged in a row",
+        "a pile of white sugar"
+      ],
+      "queryFamilies": [
+        "sugar spoons",
+        "sugar quantity"
+      ]
+    },
+    {
+      "id": "item_1",
+      "role": "item",
+      "item": 1,
+      "text": "item number one the sports drink that calls itself hydration and costs four times what water costs",
+      "visualAnchors": [
+        "a bottle of blue sports drink",
+        "sports drinks in a chiller"
+      ],
+      "queryFamilies": [
+        "sports drink bottle",
+        "energy drink shelf"
+      ]
+    },
+    {
+      "id": "item_1_detail",
+      "role": "item-detail",
+      "item": 1,
+      "text": "the ingredient list is water sugar and a colour that does not occur anywhere in nature",
+      "visualAnchors": [
+        "water running from a kitchen tap",
+        "a glass filling with tap water"
+      ],
+      "queryFamilies": [
+        "tap water",
+        "glass of water"
+      ]
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "text": "so that is the whole list the tuna the cereal and the sports drink",
+      "visualAnchors": [
+        "a wide supermarket aisle",
+        "three products side by side"
+      ],
+      "queryFamilies": [
+        "supermarket aisle",
+        "product comparison"
+      ]
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "text": "thanks for watching and we will see you on the next one",
+      "visualAnchors": [
+        "a supermarket exit",
+        "a shopping trolley being pushed away"
+      ],
+      "queryFamilies": [
+        "supermarket exit",
+        "shopping trolley"
+      ]
+    }
   ],
   "items": [
-    { "n": 3, "name": "canned tuna", "cue": "item number three", "verdict": "avoid" },
-    { "n": 2, "name": "breakfast cereal", "cue": "item number two", "verdict": "avoid" },
-    { "n": 1, "name": "sports drink", "cue": "item number one", "verdict": "avoid" }
+    {
+      "n": 3,
+      "name": "canned tuna",
+      "cue": "item number three",
+      "verdict": "avoid"
+    },
+    {
+      "n": 2,
+      "name": "breakfast cereal",
+      "cue": "item number two",
+      "verdict": "avoid"
+    },
+    {
+      "n": 1,
+      "name": "sports drink",
+      "cue": "item number one",
+      "verdict": "avoid"
+    }
   ],
   "chapters": [
-    { "id": "ch0_intro", "opensOn": "hook" },
-    { "id": "ch1_three", "opensOn": "item_3" },
-    { "id": "ch2_two", "opensOn": "item_2" },
-    { "id": "ch3_one", "opensOn": "item_1" },
-    { "id": "ch4_recap", "opensOn": "recap" }
+    {
+      "id": "ch0_intro",
+      "opensOn": "hook"
+    },
+    {
+      "id": "ch1_three",
+      "opensOn": "item_3"
+    },
+    {
+      "id": "ch2_two",
+      "opensOn": "item_2"
+    },
+    {
+      "id": "ch3_one",
+      "opensOn": "item_1"
+    },
+    {
+      "id": "ch4_recap",
+      "opensOn": "recap"
+    }
   ],
   "media": [
-    { "id": "tuna-tin", "kind": "image", "for": "item_3", "subject": "a tin of canned tuna on a shelf", "width": 1600, "height": 1067 },
-    { "id": "tuna-label", "kind": "image", "for": "item_3_detail", "subject": "a nutrition label photographed close up", "width": 1200, "height": 1600 },
-    { "id": "cereal-box", "kind": "video", "for": "item_2", "subject": "a cereal box on a supermarket shelf", "width": 1920, "height": 1080, "durationSec": 8 },
-    { "id": "sugar-spoons", "kind": "image", "for": "item_2_detail", "subject": "spoons of sugar arranged in a row", "width": 1600, "height": 1067 },
-    { "id": "sports-drink", "kind": "video", "for": "item_1", "subject": "a bottle of blue sports drink", "width": 1920, "height": 1080, "durationSec": 8 },
-    { "id": "water-tap", "kind": "video", "for": "item_1_detail", "subject": "water running from a kitchen tap", "width": 1080, "height": 1920, "durationSec": 6 },
-    { "id": "shelf-wide", "kind": "image", "for": "recap", "subject": "a wide supermarket aisle", "width": 1920, "height": 1080 }
+    {
+      "id": "shelf-wide",
+      "kind": "image",
+      "for": "recap",
+      "subject": "a wide supermarket aisle",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "shelves-stacked-with-packaged",
+      "kind": "video",
+      "for": "beat_2",
+      "subject": "shelves stacked with packaged food",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "a-shopper-reaching-for",
+      "kind": "image",
+      "for": "beat_3",
+      "subject": "a shopper reaching for a product",
+      "width": 2048,
+      "height": 1365
+    },
+    {
+      "id": "a-hand-lifting-a",
+      "kind": "video",
+      "for": "beat_4",
+      "subject": "a hand lifting a package off a shelf",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "tuna-tin",
+      "kind": "image",
+      "for": "item_3",
+      "subject": "a tin of canned tuna on a shelf",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "stacked-tuna-tins",
+      "kind": "video",
+      "for": "beat_6",
+      "subject": "stacked tuna tins",
+      "width": 2048,
+      "height": 1365
+    },
+    {
+      "id": "tuna-label",
+      "kind": "image",
+      "for": "item_3_detail",
+      "subject": "a nutrition label photographed close up",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "id": "small-print-on-a",
+      "kind": "video",
+      "for": "beat_8",
+      "subject": "small print on a food tin",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "cereal-box",
+      "kind": "video",
+      "for": "item_2",
+      "subject": "a cereal box on a supermarket shelf",
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 8
+    },
+    {
+      "id": "a-bowl-of-breakfast",
+      "kind": "video",
+      "for": "beat_10",
+      "subject": "a bowl of breakfast cereal",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "sugar-spoons",
+      "kind": "image",
+      "for": "item_2_detail",
+      "subject": "spoons of sugar arranged in a row",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "a-pile-of-white",
+      "kind": "video",
+      "for": "beat_12",
+      "subject": "a pile of white sugar",
+      "width": 2048,
+      "height": 1365
+    },
+    {
+      "id": "sports-drink",
+      "kind": "video",
+      "for": "item_1",
+      "subject": "a bottle of blue sports drink",
+      "width": 1920,
+      "height": 1080,
+      "durationSec": 8
+    },
+    {
+      "id": "sports-drinks-in-a",
+      "kind": "video",
+      "for": "beat_14",
+      "subject": "sports drinks in a chiller",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "water-tap",
+      "kind": "video",
+      "for": "item_1_detail",
+      "subject": "water running from a kitchen tap",
+      "width": 1080,
+      "height": 1920,
+      "durationSec": 6
+    },
+    {
+      "id": "a-glass-filling-with",
+      "kind": "video",
+      "for": "beat_16",
+      "subject": "a glass filling with tap water",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": "three-products-side-by",
+      "kind": "image",
+      "for": "beat_17",
+      "subject": "three products side by side",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "a-supermarket-exit",
+      "kind": "video",
+      "for": "beat_18",
+      "subject": "a supermarket exit",
+      "width": 2048,
+      "height": 1365
+    },
+    {
+      "id": "a-shopping-trolley-being",
+      "kind": "image",
+      "for": "beat_19",
+      "subject": "a shopping trolley being pushed away",
+      "width": 1920,
+      "height": 1080
+    }
   ]
 }

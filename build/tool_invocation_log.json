@@ -10678,5 +10678,125 @@
     "outputSummary": "uncaught: current full media provider preflight stamp is required",
     "prevHash": "8bd89bce6c6c125ffaaed75b49d44138b84b840f5a150722fd1aebbd3a021e65",
     "entryHash": "a021dfb86a7bd38bebc843b3c50550060f992c839f3638c6e0144604493e793f"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Scopes preflight's required-provider set and the producer's provider selection to the fixture adapter for reserved synthetic episodes only, keyed on the HARDCODED isFixtureEpisode so real-episode behaviour is unchanged; the fixture provider is genuinely live-probed via sea",
+    "startedAt": "2026-08-07T13:53:40.322Z",
+    "finishedAt": "2026-08-07T13:53:47.139Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Scopes preflight's required-provider set and the producer's provider selection to the fixture adapter for reserved synthetic episodes only, keyed on the HARDCODED isFixtureEpisode so real-episode behaviour is unchanged; the fixture provider is genuinely live-probed via searchProvider rather than assumed, so a fixture with missing media fails at preflight instead of mid-sourcing",
+    "prevHash": "a021dfb86a7bd38bebc843b3c50550060f992c839f3638c6e0144604493e793f",
+    "entryHash": "0bec8e22486a939822e92ccf1e4bba22d4392c2cefdb1c794df7375772698df7"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Scopes preflight's required-provider set and the producer's provider selection to the fixture adapter for reserved synthetic episodes only, keyed on the HARDCODED isFixtureEpisode so real-episode behaviour is unchanged; the fixture provider is genuinely live-probed via sea",
+    "startedAt": "2026-08-07T13:53:40.322Z",
+    "finishedAt": "2026-08-07T13:53:47.154Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0bec8e22486a939822e92ccf1e4bba22d4392c2cefdb1c794df7375772698df7",
+    "entryHash": "939ad0a375faf11686d002711cf047d9beca728c09a2f968d84a4a1cfee4f29a"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--check",
+    "startedAt": "2026-08-07T13:57:55.619Z",
+    "finishedAt": "2026-08-07T13:57:55.631Z",
+    "exitCode": 2,
+    "outputSummary": "",
+    "prevHash": "939ad0a375faf11686d002711cf047d9beca728c09a2f968d84a4a1cfee4f29a",
+    "entryHash": "f5c22da4b0e8b53d18b12792abcb5b39254f00db425ffe2b0a5865b6a47d146a"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T13:59:03.407Z",
+    "finishedAt": "2026-08-07T13:59:03.445Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "f5c22da4b0e8b53d18b12792abcb5b39254f00db425ffe2b0a5865b6a47d146a",
+    "entryHash": "569ce7fb9f60c1fb2f73320100779a18ddfe43730df218f3395ef6a35acbc486"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T13:59:26.774Z",
+    "finishedAt": "2026-08-07T13:59:26.795Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "569ce7fb9f60c1fb2f73320100779a18ddfe43730df218f3395ef6a35acbc486",
+    "entryHash": "2f8565dee5b22fb675a541b4741685dc3f7871576cabd5dc5210c506fa729d6f"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T14:03:03.652Z",
+    "finishedAt": "2026-08-07T14:03:03.668Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2f8565dee5b22fb675a541b4741685dc3f7871576cabd5dc5210c506fa729d6f",
+    "entryHash": "7cfd857eb3ebcad48cc99546327af3ac0a527d401b3b5fd7e60860fa1e6b40a0"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T14:04:35.391Z",
+    "finishedAt": "2026-08-07T14:04:35.408Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7cfd857eb3ebcad48cc99546327af3ac0a527d401b3b5fd7e60860fa1e6b40a0",
+    "entryHash": "54d0cb1a544fd73951ada4e9c3153208787e232d84608bd20a4735352255c593"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T14:04:48.715Z",
+    "finishedAt": "2026-08-07T14:04:48.732Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "54d0cb1a544fd73951ada4e9c3153208787e232d84608bd20a4735352255c593",
+    "entryHash": "e444aa01a44b885ed0f403b1880020287ee2f44199cc5bad4af05db0dbdd637e"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-07T14:05:03.600Z",
+    "finishedAt": "2026-08-07T14:05:03.630Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e444aa01a44b885ed0f403b1880020287ee2f44199cc5bad4af05db0dbdd637e",
+    "entryHash": "ed0559d2ff7b2cffee41ac6786df685caf6ac5963213c610dcc08c8a567cc98b"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T14:05:14.552Z",
+    "finishedAt": "2026-08-07T14:05:14.661Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: hook_shot002_stock cannot supply the required comparative review set. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.",
+    "prevHash": "ed0559d2ff7b2cffee41ac6786df685caf6ac5963213c610dcc08c8a567cc98b",
+    "entryHash": "0073c1ad78c9a94135a140856455c4090a5128f886af9d0a9c4845ede3413a9b"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T14:06:42.088Z",
+    "finishedAt": "2026-08-07T14:06:50.351Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "0073c1ad78c9a94135a140856455c4090a5128f886af9d0a9c4845ede3413a9b",
+    "entryHash": "3faa4f33a46b16eb59f0c33f674d4416018add5b1d56873b3d30e4022fbad527"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T14:07:00.658Z",
+    "finishedAt": "2026-08-07T14:07:01.396Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "3faa4f33a46b16eb59f0c33f674d4416018add5b1d56873b3d30e4022fbad527",
+    "entryHash": "bbae9724536a754786c8948f2c79db6f6e8a2e29d79e0a55e51c1c33e02f3698"
   }
 ]

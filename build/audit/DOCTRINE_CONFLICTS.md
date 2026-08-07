@@ -127,6 +127,31 @@ Related live conflict: `STRUCTURE_INTELLIGENCE.md:4` declares it "Supersedes" `p
 
 ---
 
+## D-bis. REVERSED: `SUITE_LESSONS.md` was deleted, and should not have been (2026-08-07)
+
+This document classified `SUITE_LESSONS.md` archive-class on the strength of one signal — it cites
+five nonexistent `.mjs` files — and it was deleted in `e6bded9`. That was wrong, and the deletion
+has been reverted.
+
+Stale *citations* are not the same as a stale *document*. The file's actual content is a compressed
+digest of operating rules that are still live and still load-bearing: the `--gpu` render flag, the
+Windows spawn/quoting traps, `FFMPEG_ENCODE_TIMEOUT_MS` and its 5x auto-scaling, the sparse-keyframe
+re-encode, why Lambda is not viable for talking-head chapters, and the AssemblyAI transcription
+default. Nine comments in `build/tools/` cite it as the recorded rationale for a live gate, and two
+tools treat it as current: `briefing.mjs:157` prints it as required pre-storyboard reading, and
+`preflight.mjs:152` requires it to exist.
+
+That last one is how the error surfaced — preflight failed on the missing file. The deletion was
+therefore not merely a documentation loss; it broke the gate that fronts every episode.
+
+The lesson generalises, and is the reason this section exists rather than a silent `git checkout`:
+**a document that live tooling reads is not archive-class, whatever its prose looks like.** The
+disposition test must be "does anything still read this?", checked by grep, before "does the prose
+look dated". The stale tool names inside it are a separate, smaller fix — corrected in section A's
+sweep, not grounds for deleting the file around them.
+
+---
+
 ## E. Closed findings still described as open
 
 | Location | Issue | Action |
@@ -166,7 +191,7 @@ The defect is in code, at eight sites, and `gen.mjs:435` hard-throws on it. Prom
 
 ## Disposition summary
 
-**Delete (8):** `SYSTEM_ARCHITECTURE.md`, `SUITE_LESSONS.md`, `CROSS_PROJECT_UPDATE_HANDOFF.md`, `HANDOFF.md`, `GATE_HARDENING_AUDIT.md`, `SYSTEM_AUDIT_2026-08.md`, `research/PIPELINE_ARCHITECTURE_AUDIT.md`, `research/GATE_HARDENING_AUDIT.md`
+**Delete (7):** `SYSTEM_ARCHITECTURE.md`, `CROSS_PROJECT_UPDATE_HANDOFF.md`, `HANDOFF.md`, `GATE_HARDENING_AUDIT.md`, `SYSTEM_AUDIT_2026-08.md`, `research/PIPELINE_ARCHITECTURE_AUDIT.md`, `research/GATE_HARDENING_AUDIT.md`
 
 **Merge (3):** `START_HERE.md`→`CONTINUE_HERE.md`; `CAPABILITIES_FOR_CLAUDE.md`→`CAPABILITIES.md`; `STORYBOARD_WORKFLOW.md`→`PRODUCTION_EXECUTION_BLUEPRINT.md`
 

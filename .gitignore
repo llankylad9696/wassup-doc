@@ -55,3 +55,8 @@ videos/EP9*/
 scripts/EP9*/
 # Episode audio is source media, re-derivable from the preserved copy; not a git artifact.
 assets/TH_Converted.mp3
+
+# Expiring, episode-bound preflight stamps. reset_episode.mjs deletes both; tracking them
+# would re-open the stale-state gap closed in 04fb62d.
+build/preflight_pass.json
+build/media_preflight_pass.json
