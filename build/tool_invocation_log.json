@@ -10658,5 +10658,25 @@
     "outputSummary": "",
     "prevHash": "05b6d2be222ea09fa25b5e0bc3aa98e270f143c3790b9c3e2119be73f5799811",
     "entryHash": "30c016ca6340a4850f690a1ae516933059368e4cfb34b278199e743af1682bb8"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/make_fixture_episode.mjs",
+    "startedAt": "2026-08-07T13:44:40.155Z",
+    "finishedAt": "2026-08-07T13:44:40.155Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/make_fixture_episode.mjs",
+    "prevHash": "30c016ca6340a4850f690a1ae516933059368e4cfb34b278199e743af1682bb8",
+    "entryHash": "8bd89bce6c6c125ffaaed75b49d44138b84b840f5a150722fd1aebbd3a021e65"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T13:44:40.162Z",
+    "finishedAt": "2026-08-07T13:44:40.171Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: current full media provider preflight stamp is required",
+    "prevHash": "8bd89bce6c6c125ffaaed75b49d44138b84b840f5a150722fd1aebbd3a021e65",
+    "entryHash": "a021dfb86a7bd38bebc843b3c50550060f992c839f3638c6e0144604493e793f"
   }
 ]
