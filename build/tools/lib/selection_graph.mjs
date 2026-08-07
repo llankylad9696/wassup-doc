@@ -69,18 +69,36 @@ export function assignGlobally(graph) {
   const assignment = new Map();
   let steps = 0;
   let exhausted = false;
+  // CONFLICT EVIDENCE FROM THE SEARCH ITSELF (2026-08-08). "Which beats are binding" was previously
+  // inferred after the fact, from a demand count. That is a proxy: it names beats whose candidates
+  // look oversubscribed, not beats the solver actually got stuck on. The frontier spends real money
+  // on whatever this reports, so it has to be the genuine article -- record, per beat, how often the
+  // search exhausted every candidate, and which content identities did the blocking.
+  const deadEnds = new Map();     // beat name -> times every candidate was refused
+  const blockedBy = new Map();    // beat name -> content hash -> times that hash blocked it
 
   const solve = (depth) => {
     if (depth === order.length) return true;
     if (++steps > MAX_SEARCH_STEPS) { exhausted = true; return false; }
     const beat = order[depth];
+    let placedAny = false;
     for (const candidate of beat.eligible) {
-      if (violates(assignment, beat.order, candidate.contentHash)) continue;
+      if (violates(assignment, beat.order, candidate.contentHash)) {
+        const hashes = blockedBy.get(beat.name) || new Map();
+        hashes.set(candidate.contentHash, (hashes.get(candidate.contentHash) || 0) + 1);
+        blockedBy.set(beat.name, hashes);
+        continue;
+      }
+      placedAny = true;
       assignment.set(beat.order, candidate);
       if (solve(depth + 1)) return true;
       assignment.delete(beat.order);
       if (exhausted) return false;
     }
+    // Only a beat that could place NOTHING is stuck in its own right. A beat that placed a candidate
+    // and still failed was failed by a later beat, and blaming it would send the frontier shopping
+    // for media on behalf of somebody else's conflict.
+    if (!placedAny) deadEnds.set(beat.name, (deadEnds.get(beat.name) || 0) + 1);
     return false;
   };
 
@@ -117,5 +135,17 @@ export function assignGlobally(graph) {
   const constrained = graph
     .filter((b) => b.eligible.length && b.eligible.every((c) => demand.get(c.contentHash) > MAX_ASSET_REUSE))
     .map((b) => ({ beat: b.name, contestedBy: b.eligible.map((c) => `${c.id} (wanted by ${demand.get(c.contentHash)} beats, cap ${MAX_ASSET_REUSE})`) }));
-  return { status: "SEMANTIC_PASS_GRAPH_INFEASIBLE", steps, starvedBeats: starved, oversubscribedBeats: constrained };
+  // The beats the search genuinely could not place, hardest first, each carrying the content
+  // identities that refused it. This is what a review-frontier expansion must target: widening any
+  // other beat spends money without touching the contradiction.
+  const bindingBeats = [...deadEnds.entries()]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+    .map(([name, deadEndCount]) => ({
+      beat: name,
+      deadEndCount,
+      contestedHashes: [...(blockedBy.get(name) || new Map()).entries()]
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+        .map(([contentHash, refusals]) => ({ contentHash, refusals })),
+    }));
+  return { status: "SEMANTIC_PASS_GRAPH_INFEASIBLE", steps, starvedBeats: starved, oversubscribedBeats: constrained, bindingBeats };
 }

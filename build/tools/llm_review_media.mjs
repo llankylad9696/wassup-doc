@@ -24,6 +24,8 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
+import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS } from "./lib/review_frontier.mjs";
+import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
@@ -176,7 +178,10 @@ const hasArtifact = (c) => {
 // evidence. Every materialized shortlisted candidate is now genuinely reviewed and scored; the
 // best-scoring one that clears review.mjs's floor wins, or the best-scoring one overall if none
 // does (an honest "nothing in the pool is good enough" is a real miss, not a bug to paper over).
-function reviewableCandidates(name) {
+// `onlyIds`, when supplied, replaces the shortlist for this call: it is how the adaptive review
+// frontier asks for a specific, already-costed set of NEW candidate/beat pairs without re-opening
+// anything already judged. It never widens the pool, it selects within it.
+function reviewableCandidates(name, onlyIds = null) {
   const record = sheet.items?.[name];
   if (!record) return { error: `no candidate record for "${name}" in candidates.json` };
   if (record.outcome !== "selected") return { error: `candidate "${name}" outcome is "${record.outcome}", not "selected" -- this tool only reviews an already-picked rung, it does not choose one` };
@@ -190,8 +195,9 @@ function reviewableCandidates(name) {
   // Prefer whichever occurrence has a real artifact when duplicates exist.
   const byId = new Map();
   for (const c of record.candidates || []) { if (!byId.has(c.id) || (!hasArtifact(byId.get(c.id)) && hasArtifact(c))) byId.set(c.id, c); }
-  const shortlisted = Array.isArray(shortlistIds) && shortlistIds.length
-    ? shortlistIds.map((id) => byId.get(id)).filter(Boolean)
+  const source = Array.isArray(onlyIds) ? onlyIds : shortlistIds;
+  const shortlisted = Array.isArray(source) && source.length
+    ? source.map((id) => byId.get(id)).filter(Boolean)
     : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
   // MEDIA-TYPE FILTER (2026-07-31): fetch_history_media.mjs's applySelections() hard-refuses any
   // selected candidate whose mediaType doesn't equal record.mediaType (the beat's required type) --
@@ -484,8 +490,8 @@ async function reviewCandidate(name, record, candidate) {
 // Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
 // clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
 // rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
-async function scoreBeat(name) {
-  const resolved = reviewableCandidates(name);
+async function scoreBeat(name, onlyIds = null) {
+  const resolved = reviewableCandidates(name, onlyIds);
   if (resolved.error) return { ok: false, name, error: resolved.error };
   const { record, candidates, skipped, mismatched } = resolved;
 
@@ -511,8 +517,8 @@ async function scoreBeat(name) {
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
-  const scored = results.filter((r) => r.ok);
-  if (!scored.length) {
+  const scored0 = results.filter((r) => r.ok);
+  if (!scored0.length) {
     if (!reviewable.length && (preclaimedCount || skipped.length || mismatched.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
       const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped})`).join(", ");
@@ -526,6 +532,17 @@ async function scoreBeat(name) {
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
+  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, mismatched }, costUsd: totalCostUsd });
+}
+
+// TURN A SET OF SCORED ROWS INTO A BEAT VERDICT. Shared by the initial review pass and by every
+// adaptive-frontier expansion round, on purpose: an expansion adds judgements to a beat that already
+// has some, and if the merged set were summarized by a second copy of these rules, the tolerant-tier
+// question ("did NOTHING in this beat's whole reviewed pool clear the strict bar") would be answered
+// against a different pool than the one the record claims. One pool, one rule, one answer.
+function summarizeBeat({ name, record, results, context, costUsd }) {
+  const { candidates, preclaimed, skipped, mismatched } = context;
+  const scored = results.filter((r) => r.ok);
   // VERDICTS ARE EVIDENCE, NOT A BY-PRODUCT OF WINNING (2026-08-07). Built here, before any of the
   // early returns below, because the beats that fail this function are exactly the beats a global
   // selector exists to rescue: a beat whose every candidate is at the reuse cap has REAL, genuinely
@@ -564,14 +581,17 @@ async function scoreBeat(name) {
   // trigger an automatic broadened re-query rather than requiring a human to notice the failure.
   if (!passing.length && !tolerating.length) {
     const best = scored.reduce((b, r) => (r.weighted > b.weighted ? r : b), scored[0]);
-    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd: totalCostUsd, candidateVerdicts };
+    // Carries its scored rows even though it failed: a later expansion round can add ONE more
+    // judgement to this beat and turn it into a pass, and re-reviewing the ones already judged to
+    // get there would be paying twice for the same verdicts.
+    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd, candidateVerdicts, record, results, context: { candidates, preclaimed, skipped, mismatched, usingTolerantTier: false } };
   }
   // SCORING STOPS HERE. Which candidate wins is a whole-video question -- see lib/selection_graph.mjs.
   // This function's job is to judge candidates and hand over the evidence, nothing more.
   return {
     ok: true, name, record, results, scored, candidateVerdicts,
     context: { candidates, preclaimed, skipped, mismatched, usingTolerantTier: !passing.length && tolerating.length > 0 },
-    costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit),
+    costUsd, cacheHit: results.every((r) => r.cacheHit),
   };
 }
 
@@ -718,9 +738,13 @@ const run = async () => {
   // PHASE 1 -- SCORE. Judge every shortlisted candidate for every beat. No beat picks a winner here,
   // because a winner is only meaningful relative to the rest of the video.
   const scoredBeats = new Map();
+  // Every beat that produced real scored rows, whether or not it yielded a pick. An expansion round
+  // adds to these; a beat that failed on merit is exactly the kind one more judgement can rescue.
+  const beatState = new Map();
   await runWithConcurrency(names, async (name) => {
     const result = await scoreBeat(name);
     totalCostUsd += result.costUsd || 0;
+    if (result.results?.length) beatState.set(name, result);
     if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
@@ -748,21 +772,106 @@ const run = async () => {
   // verdicts phase 1 just wrote and nothing else. A beat with no semantically valid candidate is a
   // real media gap and is reported as one; it must not make the schedulable remainder look broken,
   // so feasibility is proven over the beats that actually have something to schedule.
-  const orderedNames = names.filter((n) => scoredBeats.has(n));
-  const graph = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
-  const schedulable = graph.filter((b) => b.eligible.length);
+  const solve = () => {
+    const orderedNames = names.filter((n) => scoredBeats.has(n));
+    const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
+    const schedulable = g.filter((b) => b.eligible.length);
+    return { graph: g, schedulable, assignment: assignGlobally(schedulable) };
+  };
+
+  // The full deterministic pool behind each beat, labelled by state. This is where the money is:
+  // every UNREVIEWED_ELIGIBLE entry is a candidate already fetched, already materialized, already
+  // proven usable by the model-free rules -- and simply never shown to a reviewer because the
+  // initial budget was fixed at K before anything about the assignment was known.
+  const poolOf = (name) => {
+    const record = sheet.items?.[name];
+    if (!record) return [];
+    const byId = new Map();
+    for (const c of record.candidates || []) { if (!byId.has(c.id) || (!hasArtifact(byId.get(c.id)) && hasArtifact(c))) byId.set(c.id, c); }
+    const pool = [...byId.values()];
+    const ineligible = new Map();
+    for (const c of pool) {
+      const reason = disqualify(record, c) || (hasArtifact(c) ? null : (c.reviewSkipped || "no materialized review artifact on disk"));
+      if (reason) ineligible.set(c.id, reason);
+    }
+    return classifyCandidates({ pool, verdicts: selectionDoc.candidateVerdicts?.[name] || [], ineligible });
+  };
+
+  // ADAPTIVE REVIEW FRONTIER (2026-08-08). A fixed K-candidate review budget can leave the whole
+  // video unschedulable while genuinely eligible candidates sit unreviewed in a pool that was
+  // already paid for at fetch time. Rather than raise K for all 26 beats -- most of which were never
+  // in conflict -- expand only the beats the solver actually dead-ended on, one candidate each,
+  // recompute, and stop the moment the graph goes feasible. The loop lives in lib/review_frontier.mjs.
+  const reviewPair = async (exposure) => {
+    const addition = await scoreBeat(exposure.beat, [exposure.candidateId]);
+    totalCostUsd += addition.costUsd || 0;
+    const prior = beatState.get(exposure.beat);
+    if (!addition.results?.length) { console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || "no reason recorded"})`); return; }
+    // Merge, never replace: the prior rows are already-purchased evidence, and re-deriving the beat
+    // from the new row alone would both discard them and re-ask the tolerant-tier question against a
+    // pool of one.
+    const merged = prior?.results?.length
+      ? summarizeBeat({
+        name: exposure.beat,
+        record: prior.record,
+        results: [...prior.results, ...addition.results],
+        context: {
+          candidates: [...prior.context.candidates, ...addition.context.candidates],
+          preclaimed: prior.context.preclaimed,
+          skipped: prior.context.skipped,
+          mismatched: prior.context.mismatched,
+        },
+        costUsd: (prior.costUsd || 0) + (addition.costUsd || 0),
+      })
+      : addition;
+    beatState.set(exposure.beat, merged);
+    if (merged.ok) scoredBeats.set(exposure.beat, merged); else scoredBeats.delete(exposure.beat);
+    recordVerdicts(exposure.beat, merged);
+    flush();
+  };
+
+  // PRE-SPEND MANIFEST. Printed before any call is made, because "we widened the search" is not an
+  // account of what was bought. Every line here is one paid judgement.
+  const announce = ({ round, frontier: plan, judgmentsSpent }) => {
+    console.log(`\nADAPTIVE REVIEW FRONTIER -- round ${round}/${MAX_EXPANSION_ROUNDS}, positive-relevance candidates only`);
+    console.log(`  bounds: <=${MAX_NEW_JUDGMENTS} new judgement(s)/run (${judgmentsSpent} spent), <=${MAX_REVIEWED_PER_BEAT} reviewed candidate(s)/beat`);
+    for (const e of plan.exposures) {
+      console.log(`  ${e.beat} <- ${e.candidateId}  relevance ${e.relevance}  prior verdict: no  remote call: yes`);
+      console.log(`      ${e.relief}`);
+    }
+  };
+
+  const resolved = await resolveByExpansion({
+    solve,
+    poolOf,
+    reviewedCountOf: (name) => (beatState.get(name)?.results || []).length,
+    reviewPair,
+    onRound: announce,
+    mode: "positive",
+  });
+  const { graph, schedulable, assignment, frontier } = resolved;
+  console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
+  if (resolved.rounds) console.log(`adaptive frontier: ${resolved.rounds} round(s), ${resolved.judgments} new judgement(s), ${resolved.beatsExpanded.size} beat(s) expanded, ${names.length - resolved.beatsExpanded.size} left at the initial budget`);
+
   for (const beat of graph) {
     if (beat.eligible.length) continue;
     failures.push({ ok: false, name: beat.name, needsResourcing: true, error: `no candidate for "${beat.name}" cleared the semantic floors among the ${beat.reviewed} reviewed -- this beat needs different media, not a different schedule` });
     if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
   }
-  const assignment = assignGlobally(schedulable);
-  console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
   if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
     // behaviour this stage exists to replace, and it would write an edit that violates the cap.
     for (const o of assignment.oversubscribedBeats || []) console.error(`  OVERSUBSCRIBED ${o.beat}: ${o.contestedBy.join("; ")}`);
     for (const s of assignment.starvedBeats || []) console.error(`  STARVED ${s.beat}: ${s.reason}`);
+    for (const b of assignment.bindingBeats || []) console.error(`  BINDING ${b.beat}: dead-ended ${b.deadEndCount}x; refused by ${b.contestedHashes.map((h) => `${String(h.contentHash).slice(0, 20)} (${h.refusals}x)`).join(", ") || "no content identity -- no eligible candidate"}`);
+    if (frontier && frontier.status !== FRONTIER_STATUS.EXPANDABLE) {
+      // WHY THE FRONTIER STOPPED IS A DIFFERENT QUESTION FROM WHY THE GRAPH FAILED, and they demand
+      // different responses: exhausted means buy media, bounds means raise a bound deliberately, and
+      // relevance-blocked means a lexical filter is withholding candidates nobody has judged -- which
+      // is a defect to diagnose, never a licence to start reviewing everything.
+      console.error(`  REVIEW FRONTIER: ${frontier.status}${frontier.bound ? ` -- bound reached: ${frontier.bound}` : ""}`);
+      if (frontier.reason) console.error(`    ${frontier.reason}`);
+    }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
     process.exit(1);

@@ -68,6 +68,15 @@ export const GATE_FILES_HARDCODED = [
   // it. HARDCODED because a silent edit here could satisfy the reuse cap on paper while assigning
   // media a reviewer never passed -- the constraint would still report green with the evidence gone.
   "build/tools/lib/selection_graph.mjs",
+  // Decides which candidate/beat pairs are worth paying a semantic reviewer to judge, and holds the
+  // bounds that stop that decision becoming an open-ended bill. HARDCODED because a silent edit
+  // could either spend without limit or, worse, quietly admit unreviewed candidates to the frontier
+  // in a way that reads as review coverage the episode never actually bought.
+  "build/tools/lib/review_frontier.mjs",
+  // The model-free "this candidate can never serve this beat" rule -- rights, media type, duration.
+  // HARDCODED and shared: the shortlist producer and the review frontier must refuse exactly the
+  // same candidates, and a loosened copy here would put unusable media in front of a paid reviewer.
+  "build/tools/lib/candidate_eligibility.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
   // Loosening its fail-closed behaviour would let a run score candidates against a default or empty
@@ -186,6 +195,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_transcript_cue.mjs",
   "build/tools/test_review_scoring.mjs",
   "build/tools/test_corpus_identity.mjs",
+  "build/tools/test_review_frontier.mjs",
   "build/tools/test_scene_router.mjs",
   "build/tools/test_episode_flow.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real

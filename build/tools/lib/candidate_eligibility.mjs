@@ -1,0 +1,26 @@
+// DETERMINISTIC CANDIDATE ELIGIBILITY (2026-08-08).
+//
+// The model-free reasons a candidate can never serve a beat, in one place. Anything needing
+// judgement stays out: pre-judging semantics here would quietly become a second, unreviewed
+// selection gate.
+//
+// WHY IT MOVED OUT OF author_media_shortlist.mjs. Two stages now ask this question -- the shortlist
+// producer, choosing the initial review budget, and the adaptive review frontier, choosing which
+// further candidates are worth paying to judge. A second copy of the rule would let the frontier
+// spend a review call on a candidate the shortlister had already refused on rights or duration, and
+// this repo's single most repeated failure is exactly that: two copies of a check drifting apart.
+import { licenseAllowed } from "./review.mjs";
+
+export function disqualify(record, candidate) {
+  if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
+  if (!licenseAllowed(candidate.license, candidate)) return `rights not usable: ${candidate.license || "none recorded"}`;
+  if (!candidate.previewUrl && !candidate.downloadUrl) return "no retrievable media";
+  // A video must be able to cover the slot it is being considered for. This is arithmetic, not
+  // judgement: a 4s clip cannot fill a 9s allocation without looping.
+  const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+  if (record.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
+      && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
+    return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
+  }
+  return null;
+}

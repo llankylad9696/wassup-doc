@@ -20,7 +20,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { requireStageContext } from "./lib/stage_context.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { licenseAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { disqualify } from "./lib/candidate_eligibility.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -33,22 +34,8 @@ const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
 
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, "/");
 
-/** Deterministic, model-free reasons a candidate can never win this beat. Anything requiring
- *  judgement stays OUT of here -- that is the reviewer's job, and pre-judging it here would quietly
- *  become a second, unreviewed selection gate. */
-function disqualify(record, candidate) {
-  if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
-  if (!licenseAllowed(candidate.license, candidate)) return `rights not usable: ${candidate.license || "none recorded"}`;
-  if (!candidate.previewUrl && !candidate.downloadUrl) return "no retrievable media";
-  // A video must be able to cover the slot it is being considered for. This is arithmetic, not
-  // judgement: a 4s clip cannot fill a 9s allocation without looping.
-  const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-  if (record.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
-      && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
-    return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
-  }
-  return null;
-}
+// The deterministic disqualification rule now lives in lib/candidate_eligibility.mjs, shared with
+// the adaptive review frontier -- both stages must refuse exactly the same candidates.
 
 function eligibility(sheet) {
   const beats = [];

@@ -1,0 +1,189 @@
+// BOUNDED CONFLICT-DIRECTED REVIEW FRONTIER (2026-08-08).
+//
+// WHAT PROBLEM THIS SOLVES. Semantic review costs real money per candidate/beat pair, so the
+// pipeline reviews a fixed K candidates per beat. That budget is a guess made BEFORE anything is
+// known about the whole-video assignment, and it was proven wrong live: with K=3 the reviewed
+// candidates for nine beats all collapsed onto three content identities, MAX_ASSET_REUSE refused the
+// video, and seven perfectly eligible candidates per beat sat unreviewed in a candidate pool that
+// had already been fetched and materialized. The corpus was fine. The review budget was in the
+// wrong place. Raising K globally would fix it by paying for ~26 x 2 extra judgements, almost all
+// of them on beats that were never in conflict.
+//
+// THE FIX. Keep K as the INITIAL budget, then let the solver's own contradiction say where more
+// information is worth buying. Expand only the beats the assignment search genuinely dead-ended on,
+// one candidate at a time, recompute, and stop the instant the graph goes feasible.
+//
+// WHAT THIS FILE IS NOT. It does not decide the edit and it does not judge media. It decides only
+// what is worth paying to review next. The winner among reviewed candidates remains the global
+// selector's call (lib/selection_graph.mjs), which alone enforces reuse and gap on content identity.
+//
+// UNREVIEWED IS NOT A PASS. A candidate nobody has judged is not an edge in the semantic-pass graph;
+// it is a place review budget could be spent. Conflating those two would let an unjudged candidate
+// into a finished video, which is the entire failure this pipeline's review stage exists to prevent.
+
+/** Every state a candidate can be in with respect to the review frontier. Kept explicit rather than
+ *  implied by the presence of a verdict, because "no verdict" has two very different meanings --
+ *  never offered, and offered but deterministically unusable -- and only one of them is buyable. */
+export const CANDIDATE_STATE = {
+  REVIEWED_PASS: "REVIEWED_PASS",
+  REVIEWED_FAIL: "REVIEWED_FAIL",
+  UNREVIEWED_ELIGIBLE: "UNREVIEWED_ELIGIBLE",
+  DETERMINISTICALLY_INELIGIBLE: "DETERMINISTICALLY_INELIGIBLE",
+};
+
+/** Outcomes of asking "can more review budget help?". Separated because they demand different human
+ *  responses: expandable means keep going, exhausted means buy media, relevance-blocked means the
+ *  lexical scorer is hiding candidates and that is a defect to diagnose -- never a licence to widen. */
+export const FRONTIER_STATUS = {
+  EXPANDABLE: "REVIEWED_FRONTIER_INFEASIBLE_BUT_EXPANDABLE",
+  RELEVANCE_BLOCKED: "RELEVANCE_FILTER_BLOCKING_EXPANSION",
+  EXHAUSTED: "REVIEW_FRONTIER_EXHAUSTED",
+  BOUNDS_EXHAUSTED: "REVIEW_FRONTIER_BOUNDS_EXHAUSTED",
+};
+
+// BOUNDS ARE NOT OPTIONAL. An unbounded expansion loop is an unbounded bill, and a search that keeps
+// widening until something works is the same failure as a retry loop that keeps trying until the
+// error goes away. Each bound is a separate question: how many times may we reconsider, how deep may
+// any one beat go, and how much may a single run spend in total.
+export const MAX_EXPANSION_ROUNDS = Number(process.env.REVIEW_FRONTIER_MAX_ROUNDS || 3);
+export const MAX_REVIEWED_PER_BEAT = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || 6);
+export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENTS || 12);
+
+/** Label each candidate in a beat's full deterministic pool. `verdicts` are the reviewer's own
+ *  recorded judgements; `ineligible` is the model-free disqualification map (wrong media type, rights,
+ *  no artifact, too short to cover the slot). A candidate is only buyable if neither applies. */
+export function classifyCandidates({ pool = [], verdicts = [], ineligible = new Map() } = {}) {
+  const byId = new Map(verdicts.map((v) => [v.id, v]));
+  return pool.map((c) => {
+    const verdict = byId.get(c.id);
+    const relevance = Number(c.relevanceScore || 0);
+    if (verdict) {
+      const passed = !!(verdict.passesFloor || verdict.passesTolerance);
+      return {
+        id: c.id,
+        state: passed ? CANDIDATE_STATE.REVIEWED_PASS : CANDIDATE_STATE.REVIEWED_FAIL,
+        relevance,
+        contentHash: verdict.contentHash || null,
+        weighted: verdict.weighted ?? null,
+      };
+    }
+    const reason = ineligible.get(c.id);
+    if (reason) {
+      return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, ineligibleReason: reason };
+    }
+    return { id: c.id, state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance, contentHash: null };
+  });
+}
+
+/** Choose the smallest useful set of new candidate/beat pairs to review.
+ *
+ *  `bindingBeats` comes from the solver's own dead-end record, not from a demand estimate: widening
+ *  a beat the search never got stuck on cannot relieve the contradiction, it just costs money.
+ *
+ *  `mode` is "positive" (only candidates the relevance scorer actually scored above zero) or "any".
+ *  The first expansion round is always "positive": a zero relevance score is weak evidence either
+ *  way -- this scorer matches whole tokens, so "cans" does not match "canned" -- but responding to
+ *  that by treating every zero as reviewable would spend the budget on genuinely irrelevant media.
+ *  When positive-relevance candidates run out while zero-scored eligible ones remain, that is
+ *  reported as RELEVANCE_FILTER_BLOCKING_EXPANSION and handed back for diagnosis, not auto-widened. */
+export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCounts = new Map(), spent = 0, round = 0, mode = "positive" } = {}) {
+  if (round >= MAX_EXPANSION_ROUNDS) {
+    return { status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, exposures: [], bound: `expansion rounds (${MAX_EXPANSION_ROUNDS})` };
+  }
+  const remainingBudget = MAX_NEW_JUDGMENTS - spent;
+  if (remainingBudget <= 0) {
+    return { status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, exposures: [], bound: `new judgements per run (${MAX_NEW_JUDGMENTS})` };
+  }
+
+  const exposures = [];
+  let suppressedByRelevance = 0;
+  let suppressedByPerBeatCap = 0;
+
+  for (const binding of bindingBeats) {
+    const name = binding.beat;
+    const reviewed = reviewedCounts.get(name) ?? 0;
+    const contested = new Set((binding.contestedHashes || []).map((h) => h.contentHash));
+    const unreviewed = (pools.get(name) || []).filter((c) => c.state === CANDIDATE_STATE.UNREVIEWED_ELIGIBLE);
+    if (!unreviewed.length) continue;
+    if (reviewed >= MAX_REVIEWED_PER_BEAT) { suppressedByPerBeatCap += unreviewed.length; continue; }
+
+    const usable = mode === "positive" ? unreviewed.filter((c) => c.relevance > 0) : unreviewed;
+    suppressedByRelevance += unreviewed.length - usable.length;
+    if (!usable.length) continue;
+
+    // ONE PER BEAT PER ROUND. The point is the smallest frontier that could relieve the conflict --
+    // the graph is recomputed after every round, so a second candidate for a beat already unblocked
+    // by its first is money spent on a contradiction that no longer exists.
+    const pick = [...usable].sort((a, b) => b.relevance - a.relevance || String(a.id).localeCompare(String(b.id)))[0];
+    exposures.push({
+      beat: name,
+      candidateId: pick.id,
+      relevance: pick.relevance,
+      // Honest about what is and is not known: content identity is only established by opening the
+      // media during review, so before that this can describe the conflict but not promise relief.
+      relief: contested.size
+        ? `the ${contested.size} content ${contested.size === 1 ? "identity" : "identities"} currently eligible here were refused by the reuse cap or the minimum gap; this candidate has not been judged, so it is a distinct source of a possible edge rather than a fourth claim on the same bytes`
+        : "every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one",
+      priorVerdict: false,
+      remoteCallRequired: true,
+      deadEndCount: binding.deadEndCount ?? null,
+    });
+    if (exposures.length >= remainingBudget) break;
+  }
+
+  if (exposures.length) return { status: FRONTIER_STATUS.EXPANDABLE, exposures, mode, round };
+  if (suppressedByRelevance) {
+    return {
+      status: FRONTIER_STATUS.RELEVANCE_BLOCKED,
+      exposures: [],
+      suppressedByRelevance,
+      reason: `every remaining unreviewed eligible candidate on the binding beats scores zero relevance; ${suppressedByRelevance} candidate/beat pair(s) are being withheld from review by the lexical relevance filter, not by a judgement that they are unsuitable`,
+    };
+  }
+  if (suppressedByPerBeatCap) {
+    return { status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, exposures: [], bound: `reviewed candidates per beat (${MAX_REVIEWED_PER_BEAT})` };
+  }
+  return { status: FRONTIER_STATUS.EXHAUSTED, exposures: [], reason: "no unreviewed deterministically-eligible candidate remains on any binding beat" };
+}
+
+/** The bounded loop: solve, and while the whole-video assignment is refused, buy the smallest set of
+ *  judgements that could relieve the solver's own dead-ends, then solve again.
+ *
+ *  The caller supplies the four things that touch the outside world -- `solve` (assignment),
+ *  `poolOf` (classified candidates), `reviewedCountOf`, and `reviewPair` (the paid call) -- so the
+ *  control flow itself stays deterministic and testable without a model or a network.
+ *
+ *  It stops the INSTANT the graph is feasible. Continuing to widen a video that can already be cut
+ *  is spending on a contradiction that no longer exists. */
+export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, reviewPair, onRound, mode = "positive" }) {
+  let state = await solve();
+  let rounds = 0;
+  let judgments = 0;
+  const beatsExpanded = new Set();
+  let frontier = null;
+
+  while (state.assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
+    const bindingBeats = state.assignment.bindingBeats || [];
+    // No dead-end record means the refusal is not a scheduling conflict this loop can relieve --
+    // an unproven search, or a graph with nothing in it. Widening would be guessing.
+    if (!bindingBeats.length) break;
+    const pools = new Map();
+    const reviewedCounts = new Map();
+    for (const b of bindingBeats) {
+      pools.set(b.beat, await poolOf(b.beat));
+      reviewedCounts.set(b.beat, await reviewedCountOf(b.beat));
+    }
+    frontier = planExpansion({ bindingBeats, pools, reviewedCounts, spent: judgments, round: rounds, mode });
+    if (frontier.status !== FRONTIER_STATUS.EXPANDABLE) break;
+
+    await onRound?.({ round: rounds + 1, frontier, judgmentsSpent: judgments });
+    for (const exposure of frontier.exposures) {
+      await reviewPair(exposure);
+      judgments += 1;
+      beatsExpanded.add(exposure.beat);
+    }
+    rounds += 1;
+    state = await solve();
+  }
+  return { ...state, rounds, judgments, beatsExpanded, frontier };
+}
