@@ -4,8 +4,8 @@
   "mediaMode": "real-reviewed-fixture",
   "networkRequired": false,
   "coreCorpusMaxBytes": 26214400,
-  "totalBytes": 12664318,
-  "fetchedAt": "2026-08-07T21:30:16.844Z",
+  "totalBytes": 12496922,
+  "fetchedAt": "2026-08-07T21:50:18.225Z",
   "assets": [
     {
       "fixtureId": "shelf-wide",
@@ -36,24 +36,33 @@
       "subject": "shelves stacked with packaged food",
       "kind": "video",
       "file": "assets/fixtures/corpus/shelves-stacked-with-packaged.mp4",
-      "contentHash": "sha256:80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
-      "bytes": 796489,
+      "contentHash": "sha256:9eb50694368d7485ec7a09c6c10837667278f921df01935133f2887f955c2e99",
+      "bytes": 629093,
       "width": 1280,
       "height": 720,
       "orientationMatched": true,
       "corpusTier": "core",
       "sourceProvider": "pexels",
-      "sourceRecord": "https://www.pexels.com/video/stacks-of-cereal-boxes-9128954/",
-      "sourceId": 9128954,
-      "photographer": "Bonus Studio",
-      "photographerUrl": "https://www.pexels.com/@bonus-studio-3041476",
-      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-08-07T14:51:35.534Z",
-      "retrievedAt": "2026-08-07T14:51:35.534Z",
+      "sourceRecord": "https://www.pexels.com/video/colorful-snack-aisle-in-a-convenience-store-28671127/",
+      "sourceId": 28671127,
+      "photographer": "LayG Traveller",
+      "photographerUrl": "https://www.pexels.com/@layg-traveller-593127578",
+      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-08-07T21:50:17.915Z",
+      "retrievedAt": "2026-08-07T21:50:17.915Z",
+      "durationSec": 4.3,
       "intendedTestUse": [
         "landscape",
         "video",
         "shelves-stacked-with-packaged"
-      ]
+      ],
+      "semanticVerification": {
+        "depicts": true,
+        "observed": "Several rows of supermarket shelves are filled with various colorful packages of snack foods.",
+        "reason": "The image clearly shows shelves stocked with packaged food items.",
+        "verifierModel": "gemini/gemma-4-31b-it",
+        "candidatesRejected": 3,
+        "verifiedAt": "2026-08-07T21:50:17.915Z"
+      }
     },
     {
       "fixtureId": "a-shopper-reaching-for",

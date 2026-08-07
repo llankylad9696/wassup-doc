@@ -2,156 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:41:58.401Z",
+  "updatedAt": "2026-08-07T21:44:01.017Z",
   "lastCompleted": {
-    "runId": "da07a1d2-53fa-4b2d-8d2d-2bdfe3884b27",
-    "stage": "llm-media-review-draft",
+    "runId": "eee15670-1abe-4e28-b80a-82ca413161cf",
+    "stage": "production-mode",
     "status": "completed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP900",
-    "pid": 19012,
+    "pid": 3180,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:30:54.993Z",
-    "updatedAt": "2026-08-07T21:31:49.058Z",
-    "next": "run history:review as a separate stage to independently verify this evidence",
+    "startedAt": "2026-08-07T21:43:12.220Z",
+    "updatedAt": "2026-08-07T21:43:18.340Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/llm_review_media.mjs",
-      "--all"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap and the minimum gap by asset id while the verifier counted by content hash, so six uses of a single video were represented as two lawful groups of three and the headline valid-assignment claim was false. Repetition is a property of the media a viewer actually sees, not of the identifier it arrived under, so the cap and the gap now key on the reviewed content hash while ids are kept for provenance, and a candidate carrying no content hash fails closed rather than falling back to an id that can bypass the constraint entirely. Second, the review tier was derived from the beat's whole candidate pool instead of the candidate actually chosen, so a tolerant-tier pick made deliberately for scheduling reasons was assembled into a record that implied it had cleared the strict floor, which is a record misstating its own evidence; the tier now travels with the selected candidate and assembly refuses to re-infer it. Third, removing the collision pre-filter left only two reviewed losers per beat, one below the comparative-evidence floor that counts against the full candidate batch rather than the shortlist, so genuine shortlist exclusions are folded in and explicitly labelled with the deterministic stage that rejected them and their real relevance reason, never presented as reviewer verdicts, because satisfying an evidence floor with invented review would defeat the thing the floor protects. Five new regressions cover the aliased-bytes case in both the cap and the gap, the mirror case where distinct bytes must stay independent, the fail-closed path when content identity is missing, and a tolerant candidate winning while a strict alternative exists"
     ],
     "details": {
-      "internalTokenHash": "31bc49ad6eadf34ec4cda1202d9f15cfe4e37249048f3670d9055ed033d91b0e",
-      "approvedScript": "media:review:llm",
+      "internalTokenHash": "48c02164040359f3a82780093fe02d9dee8b61cc158faf868f777bb934d71826",
+      "approvedScript": "mode",
       "allowDescendants": true
     },
-    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T21:31:49.058Z"
+    "completedAt": "2026-08-07T21:43:18.340Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "6e699173-330c-445f-8955-707ec498c26f",
-      "stage": "fixture-episode",
-      "status": "completed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 6552,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:42:43.588Z",
-      "updatedAt": "2026-08-07T13:42:46.296Z",
-      "next": "declare the fixture episode, then run the local stages against it",
-      "command": [
-        "node",
-        "build/tools/make_fixture_episode.mjs",
-        "--spec",
-        "build/fixtures/countdown_three.json",
-        "--force"
-      ],
-      "details": {
-        "internalTokenHash": "d756f9f2d133fc88326d80c8501604c0537aa9bca37d4c5c81a18801c186315a",
-        "approvedScript": "fixture",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "a87558a2-519a-48e9-97eb-5983f3853c39",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 29724,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:44:22.962Z",
-      "updatedAt": "2026-08-07T13:44:22.963Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "e23a4c5e1057b9ff0724eac296770bd05acdd55623f4057152d8c223a0eb83bc",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "a87558a2-519a-48e9-97eb-5983f3853c39",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 29724,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:44:22.962Z",
-      "updatedAt": "2026-08-07T13:44:23.530Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "e23a4c5e1057b9ff0724eac296770bd05acdd55623f4057152d8c223a0eb83bc",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "6bb266cc-d910-46ef-8e47-634f90c8cde5",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 22636,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:44:39.563Z",
-      "updatedAt": "2026-08-07T13:44:39.564Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "8b143c141171233c6bdf5a7a65e08e58899c6bc7200982d03d316d8d12c323e6",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "6bb266cc-d910-46ef-8e47-634f90c8cde5",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 22636,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:44:39.563Z",
-      "updatedAt": "2026-08-07T13:44:40.197Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "8b143c141171233c6bdf5a7a65e08e58899c6bc7200982d03d316d8d12c323e6",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
     {
       "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
       "stage": "production-preflight",
@@ -12237,18 +12117,142 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "eee15670-1abe-4e28-b80a-82ca413161cf",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 3180,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:43:12.220Z",
+      "updatedAt": "2026-08-07T21:43:12.220Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap and the minimum gap by asset id while the verifier counted by content hash, so six uses of a single video were represented as two lawful groups of three and the headline valid-assignment claim was false. Repetition is a property of the media a viewer actually sees, not of the identifier it arrived under, so the cap and the gap now key on the reviewed content hash while ids are kept for provenance, and a candidate carrying no content hash fails closed rather than falling back to an id that can bypass the constraint entirely. Second, the review tier was derived from the beat's whole candidate pool instead of the candidate actually chosen, so a tolerant-tier pick made deliberately for scheduling reasons was assembled into a record that implied it had cleared the strict floor, which is a record misstating its own evidence; the tier now travels with the selected candidate and assembly refuses to re-infer it. Third, removing the collision pre-filter left only two reviewed losers per beat, one below the comparative-evidence floor that counts against the full candidate batch rather than the shortlist, so genuine shortlist exclusions are folded in and explicitly labelled with the deterministic stage that rejected them and their real relevance reason, never presented as reviewer verdicts, because satisfying an evidence floor with invented review would defeat the thing the floor protects. Five new regressions cover the aliased-bytes case in both the cap and the gap, the mirror case where distinct bytes must stay independent, the fail-closed path when content identity is missing, and a tolerant candidate winning while a strict alternative exists"
+      ],
+      "details": {
+        "internalTokenHash": "48c02164040359f3a82780093fe02d9dee8b61cc158faf868f777bb934d71826",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "eee15670-1abe-4e28-b80a-82ca413161cf",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 3180,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:43:12.220Z",
+      "updatedAt": "2026-08-07T21:43:18.340Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap and the minimum gap by asset id while the verifier counted by content hash, so six uses of a single video were represented as two lawful groups of three and the headline valid-assignment claim was false. Repetition is a property of the media a viewer actually sees, not of the identifier it arrived under, so the cap and the gap now key on the reviewed content hash while ids are kept for provenance, and a candidate carrying no content hash fails closed rather than falling back to an id that can bypass the constraint entirely. Second, the review tier was derived from the beat's whole candidate pool instead of the candidate actually chosen, so a tolerant-tier pick made deliberately for scheduling reasons was assembled into a record that implied it had cleared the strict floor, which is a record misstating its own evidence; the tier now travels with the selected candidate and assembly refuses to re-infer it. Third, removing the collision pre-filter left only two reviewed losers per beat, one below the comparative-evidence floor that counts against the full candidate batch rather than the shortlist, so genuine shortlist exclusions are folded in and explicitly labelled with the deterministic stage that rejected them and their real relevance reason, never presented as reviewer verdicts, because satisfying an evidence floor with invented review would defeat the thing the floor protects. Five new regressions cover the aliased-bytes case in both the cap and the gap, the mirror case where distinct bytes must stay independent, the fail-closed path when content identity is missing, and a tolerant candidate winning while a strict alternative exists"
+      ],
+      "details": {
+        "internalTokenHash": "48c02164040359f3a82780093fe02d9dee8b61cc158faf868f777bb934d71826",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "271465b1-ee07-49f5-a18c-c0bff1890854",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19796,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:43:40.979Z",
+      "updatedAt": "2026-08-07T21:43:40.980Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "33c0e1c9bf44412db073c1fae8b1f3e982c005d0e39f24d60cbeffcbed3a4aaa",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "271465b1-ee07-49f5-a18c-c0bff1890854",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19796,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:43:40.979Z",
+      "updatedAt": "2026-08-07T21:43:56.009Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "33c0e1c9bf44412db073c1fae8b1f3e982c005d0e39f24d60cbeffcbed3a4aaa",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "271465b1-ee07-49f5-a18c-c0bff1890854",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19796,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:43:40.979Z",
+      "updatedAt": "2026-08-07T21:44:01.017Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "33c0e1c9bf44412db073c1fae8b1f3e982c005d0e39f24d60cbeffcbed3a4aaa",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "704b01e6-23e3-4581-80b8-b9a658e8e465",
+    "runId": "271465b1-ee07-49f5-a18c-c0bff1890854",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 32032,
+    "pid": 19796,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:41:58.168Z",
-    "updatedAt": "2026-08-07T21:41:58.401Z",
+    "startedAt": "2026-08-07T21:43:40.979Z",
+    "updatedAt": "2026-08-07T21:44:01.017Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12256,11 +12260,12 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "c97c3efbcd9976a0477cbadffbcacdea8ed8a1228318724cc275edbd30f0e4a5",
+      "internalTokenHash": "33c0e1c9bf44412db073c1fae8b1f3e982c005d0e39f24d60cbeffcbed3a4aaa",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "error": "command exited 1",
-    "failedAt": "2026-08-07T21:41:58.401Z"
+    "failedAt": "2026-08-07T21:44:01.017Z"
   }
 }

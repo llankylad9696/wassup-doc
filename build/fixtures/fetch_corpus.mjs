@@ -239,6 +239,32 @@ async function main() {
   const existingById = new Map(existingIndex.assets.map((a) => [a.fixtureId, a]));
 
   const resultAssets = [];
+  // FIXTURE IDS ARE NOT MEDIA IDENTITY (2026-08-07). This builder froze one Pexels video (9128954)
+  // under BOTH "cereal-box" and "shelves-stacked-with-packaged" -- two declared subjects, one set of
+  // bytes -- so the corpus advertised 20 assets while holding 19 distinct media. Every id-keyed count
+  // downstream then overstated the diversity the fixture exists to exercise, and the reuse-constraint
+  // test it is supposed to prove was quietly running against a corpus that could not prove it.
+  //
+  // Provider-source identity AND content hash are both checked: a provider can serve the same visual
+  // under a second rendition with different bytes (source id catches it), and two different source
+  // records can carry byte-identical media (hash catches it). Neither subsumes the other.
+  //
+  // This is a FIXTURE-CORPUS rule only. Real production may legitimately rediscover one asset through
+  // several queries, which is exactly why the production selector keeps enforcing reuse by content
+  // identity rather than assuming its inputs are free of aliases.
+  const aliasOwner = (fixtureId, { provider, sourceId, contentHash }) => {
+    const owners = [...resultAssets, ...existingIndex.assets.filter((a) => !resultAssets.some((r) => r.fixtureId === a.fixtureId))];
+    for (const other of owners) {
+      if (other.fixtureId === fixtureId) continue; // same entry reproduced idempotently is not an alias
+      if (provider && sourceId != null && other.sourceProvider === provider && String(other.sourceId) === String(sourceId)) {
+        return { fixtureId: other.fixtureId, why: `provider ${provider} asset ${sourceId}` };
+      }
+      if (contentHash && other.contentHash === contentHash) {
+        return { fixtureId: other.fixtureId, why: `identical bytes ${String(contentHash).slice(0, 20)}` };
+      }
+    }
+    return null;
+  };
   const failed = [];
   let fetchedCount = 0;
   let orientationMatchedCount = 0;
@@ -292,6 +318,8 @@ async function main() {
         for (const { item: photo, orientationMatched } of ranked) {
           const downloadUrl = bestPhotoFile(photo);
           if (!downloadUrl) { rejected.push({ sourceId: photo.id, reason: "no usable src variant" }); continue; }
+          const priorSource = aliasOwner(id, { provider: "pexels", sourceId: photo.id });
+          if (priorSource) { rejected.push({ sourceId: photo.id, reason: `already frozen as ${priorSource.fixtureId} (${priorSource.why}) -- a second fixture id over one asset is false diversity` }); continue; }
           await download(downloadUrl, destFile, { expectedKind: "image" });
           const realDims = jpegDimensions(destFile);
           if (!(realDims.width > 0 && realDims.height > 0)) { rejected.push({ sourceId: photo.id, reason: "unreadable image dimensions" }); continue; }
@@ -299,7 +327,10 @@ async function main() {
           // declared subject. Provider title/query relevance is not consulted and cannot substitute.
           const verdict = await verifyDepicts(REPO_ROOT, { file: relFile, kind: "image", subject });
           if (!verdict.ok) { rejected.push({ sourceId: photo.id, observed: verdict.observed, reason: verdict.reason || verdict.errorClass }); continue; }
-          accepted = { photo, realDims, orientationMatched, verdict };
+          const imgHash = sha256File(destFile);
+          const priorBytes = aliasOwner(id, { contentHash: imgHash });
+          if (priorBytes) { rejected.push({ sourceId: photo.id, reason: `byte-identical to ${priorBytes.fixtureId} (${priorBytes.why})` }); continue; }
+          accepted = { photo, realDims, orientationMatched, verdict, contentHash: imgHash };
           break;
         }
         if (!accepted) {
@@ -349,6 +380,8 @@ async function main() {
         for (const { item: video, orientationMatched } of ranked) {
           const file = bestVideoFile(video);
           if (!file?.link) { rejected.push({ sourceId: video.id, reason: "no usable mp4 rendition" }); continue; }
+          const priorSource = aliasOwner(id, { provider: "pexels", sourceId: video.id });
+          if (priorSource) { rejected.push({ sourceId: video.id, reason: `already frozen as ${priorSource.fixtureId} (${priorSource.why}) -- a second fixture id over one asset is false diversity` }); continue; }
           const rawDownloadPath = path.join(corpusDir, `${id}.raw.mp4`);
           await download(file.link, rawDownloadPath, { expectedKind: "video" });
           try { reencodeVideoForCore(rawDownloadPath, destFile, wantOrientation); }
@@ -359,7 +392,10 @@ async function main() {
           // review are these, and a re-encode that lost the subject must not pass on the original.
           const verdict = await verifyDepicts(REPO_ROOT, { file: relFile, kind: "video", subject });
           if (!verdict.ok) { rejected.push({ sourceId: video.id, observed: verdict.observed, reason: verdict.reason || verdict.errorClass }); continue; }
-          accepted = { video, finalStats, orientationMatched, verdict };
+          const vidHash = sha256File(destFile);
+          const priorBytes = aliasOwner(id, { contentHash: vidHash });
+          if (priorBytes) { rejected.push({ sourceId: video.id, reason: `byte-identical to ${priorBytes.fixtureId} (${priorBytes.why})` }); continue; }
+          accepted = { video, finalStats, orientationMatched, verdict, contentHash: vidHash };
           break;
         }
         if (!accepted) {

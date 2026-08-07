@@ -11628,5 +11628,25 @@
     "outputSummary": "",
     "prevHash": "86ea3ac75ec36aff70c24754caa43e3c06bfd4ee6b787f85cabba9831e96e296",
     "entryHash": "1064ec80d500853989f82cbe82401b43670000b5460a2f48a885d835d31f7135"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap",
+    "startedAt": "2026-08-07T21:43:12.278Z",
+    "finishedAt": "2026-08-07T21:43:18.305Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap and the minimum gap by asset id while the verifier counted by content hash, so six uses of a single video were represented as two lawful groups of three and the headline va",
+    "prevHash": "1064ec80d500853989f82cbe82401b43670000b5460a2f48a885d835d31f7135",
+    "entryHash": "e4ddaa1caae729d1cd2c1114e8950f8e3f1953b823a045515a38ca64cf4e12b6"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap",
+    "startedAt": "2026-08-07T21:43:12.278Z",
+    "finishedAt": "2026-08-07T21:43:18.320Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e4ddaa1caae729d1cd2c1114e8950f8e3f1953b823a045515a38ca64cf4e12b6",
+    "entryHash": "46ba59a2ebbdf85c490f473b0ecebacbe39b818fbbb571c8560fdb7b906c5119"
   }
 ]

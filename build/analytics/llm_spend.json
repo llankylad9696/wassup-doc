@@ -124213,6 +124213,57 @@
       "promptSha256": "b74d33f1df53011e282b8d26ebc030df52913543d1739e467d6687df6f1a809b",
       "outcome": "ok",
       "errorClass": null
+    },
+    {
+      "at": "2026-08-07T21:49:44.036Z",
+      "task": "media-triage-visual",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "promptTokens": 437,
+      "completionTokens": 51,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "last-probed-2026-07-26",
+      "attempts": 1,
+      "promptSha256": "69b09445b6f770787498d2454ddd0d3e1924081ba6424981f29937f8921458a7",
+      "outcome": "ok",
+      "errorClass": null
+    },
+    {
+      "at": "2026-08-07T21:50:06.079Z",
+      "task": "media-triage-visual",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "promptTokens": 437,
+      "completionTokens": 57,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "last-probed-2026-07-26",
+      "attempts": 1,
+      "promptSha256": "69b09445b6f770787498d2454ddd0d3e1924081ba6424981f29937f8921458a7",
+      "outcome": "ok",
+      "errorClass": null
+    },
+    {
+      "at": "2026-08-07T21:50:17.843Z",
+      "task": "media-triage-visual",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "promptTokens": 437,
+      "completionTokens": 41,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "last-probed-2026-07-26",
+      "attempts": 1,
+      "promptSha256": "69b09445b6f770787498d2454ddd0d3e1924081ba6424981f29937f8921458a7",
+      "outcome": "ok",
+      "errorClass": null
     }
   ]
 }

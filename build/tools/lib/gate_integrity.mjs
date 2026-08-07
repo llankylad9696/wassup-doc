@@ -185,6 +185,7 @@ export const GATE_FILES_HARDCODED = [
   // scene router decides what a beat renders as when no footage fits.
   "build/tools/test_transcript_cue.mjs",
   "build/tools/test_review_scoring.mjs",
+  "build/tools/test_corpus_identity.mjs",
   "build/tools/test_scene_router.mjs",
   "build/tools/test_episode_flow.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real
