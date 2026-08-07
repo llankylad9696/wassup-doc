@@ -2,360 +2,34 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:44:01.017Z",
+  "updatedAt": "2026-08-07T21:56:50.089Z",
   "lastCompleted": {
-    "runId": "eee15670-1abe-4e28-b80a-82ca413161cf",
-    "stage": "production-mode",
+    "runId": "610c6e8c-3eb6-4599-8812-71ec0e3f647d",
+    "stage": "history-review-artifacts",
     "status": "completed",
-    "agent": "user",
+    "agent": "claude",
     "episode": "EP900",
-    "pid": 3180,
+    "pid": 29728,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:43:12.220Z",
-    "updatedAt": "2026-08-07T21:43:18.340Z",
-    "next": "run production preflight",
+    "startedAt": "2026-08-07T21:56:04.732Z",
+    "updatedAt": "2026-08-07T21:56:17.898Z",
+    "next": "inspect every preview strip and waveform",
     "command": [
       "node",
-      "build/tools/production_mode.mjs",
-      "--reapprove-gates",
-      "--reason",
-      "The independent verifier refused the 26/26 batch and was correct on three counts, all of which are invariant failures rather than refactoring. First and most serious: two fixture ids in this corpus point at one identical set of bytes, and the selector counted the reuse cap and the minimum gap by asset id while the verifier counted by content hash, so six uses of a single video were represented as two lawful groups of three and the headline valid-assignment claim was false. Repetition is a property of the media a viewer actually sees, not of the identifier it arrived under, so the cap and the gap now key on the reviewed content hash while ids are kept for provenance, and a candidate carrying no content hash fails closed rather than falling back to an id that can bypass the constraint entirely. Second, the review tier was derived from the beat's whole candidate pool instead of the candidate actually chosen, so a tolerant-tier pick made deliberately for scheduling reasons was assembled into a record that implied it had cleared the strict floor, which is a record misstating its own evidence; the tier now travels with the selected candidate and assembly refuses to re-infer it. Third, removing the collision pre-filter left only two reviewed losers per beat, one below the comparative-evidence floor that counts against the full candidate batch rather than the shortlist, so genuine shortlist exclusions are folded in and explicitly labelled with the deterministic stage that rejected them and their real relevance reason, never presented as reviewer verdicts, because satisfying an evidence floor with invented review would defeat the thing the floor protects. Five new regressions cover the aliased-bytes case in both the cap and the gap, the mirror case where distinct bytes must stay independent, the fail-closed path when content identity is missing, and a tolerant candidate winning while a strict alternative exists"
+      "build/tools/fetch_history_media.mjs",
+      "--strips"
     ],
     "details": {
-      "internalTokenHash": "48c02164040359f3a82780093fe02d9dee8b61cc158faf868f777bb934d71826",
-      "approvedScript": "mode",
+      "internalTokenHash": "44a5a06ceec39018348c18fa1fb7f3e6b515495cf81d135b18ad512fe40f12c4",
+      "approvedScript": "history:strips",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T21:43:18.340Z"
+    "completedAt": "2026-08-07T21:56:17.898Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
-      "stage": "production-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 24380,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:49:30.525Z",
-      "updatedAt": "2026-08-07T13:49:30.526Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "ed340d90b94db90b7b6792561b882bc6353e505780275f6773025cea4af57fd8",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
-      "stage": "production-preflight",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 24380,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:49:30.525Z",
-      "updatedAt": "2026-08-07T13:49:30.859Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "ed340d90b94db90b7b6792561b882bc6353e505780275f6773025cea4af57fd8",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "8d17a0d9-81ea-4db3-b330-5879dd9efe4e",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": "EP900",
-      "pid": 20552,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:53:40.271Z",
-      "updatedAt": "2026-08-07T13:53:40.272Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Scopes preflight's required-provider set and the producer's provider selection to the fixture adapter for reserved synthetic episodes only, keyed on the HARDCODED isFixtureEpisode so real-episode behaviour is unchanged; the fixture provider is genuinely live-probed via searchProvider rather than assumed, so a fixture with missing media fails at preflight instead of mid-sourcing"
-      ],
-      "details": {
-        "internalTokenHash": "09095c46a20eb9fa1e48232a213b0498ba13cf1865fa14b75dfeffb50c385edf",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "8d17a0d9-81ea-4db3-b330-5879dd9efe4e",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": "EP900",
-      "pid": 20552,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:53:40.271Z",
-      "updatedAt": "2026-08-07T13:53:47.179Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Scopes preflight's required-provider set and the producer's provider selection to the fixture adapter for reserved synthetic episodes only, keyed on the HARDCODED isFixtureEpisode so real-episode behaviour is unchanged; the fixture provider is genuinely live-probed via searchProvider rather than assumed, so a fixture with missing media fails at preflight instead of mid-sourcing"
-      ],
-      "details": {
-        "internalTokenHash": "09095c46a20eb9fa1e48232a213b0498ba13cf1865fa14b75dfeffb50c385edf",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "33f237c9-901b-41e9-a59f-f6ffdba46c40",
-      "stage": "production-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 2448,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:58:47.121Z",
-      "updatedAt": "2026-08-07T13:58:47.121Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "dabb4acd7bd037562849350b2be77ac16aa265c73fecb378cd8d70e25d482bf8",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "33f237c9-901b-41e9-a59f-f6ffdba46c40",
-      "stage": "production-preflight",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 2448,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:58:47.121Z",
-      "updatedAt": "2026-08-07T13:59:02.150Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "dabb4acd7bd037562849350b2be77ac16aa265c73fecb378cd8d70e25d482bf8",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "33f237c9-901b-41e9-a59f-f6ffdba46c40",
-      "stage": "production-preflight",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 2448,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:58:47.121Z",
-      "updatedAt": "2026-08-07T13:59:03.531Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "dabb4acd7bd037562849350b2be77ac16aa265c73fecb378cd8d70e25d482bf8",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "87875037-c7e6-44f0-a727-6f7a03b2f82e",
-      "stage": "production-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 19496,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:59:16.387Z",
-      "updatedAt": "2026-08-07T13:59:16.388Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "864a5a5598768906d9c6b27ffe48f0d07044b0f6f21f409a751e2e05c44b51eb",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "87875037-c7e6-44f0-a727-6f7a03b2f82e",
-      "stage": "production-preflight",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 19496,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T13:59:16.387Z",
-      "updatedAt": "2026-08-07T13:59:26.871Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "864a5a5598768906d9c6b27ffe48f0d07044b0f6f21f409a751e2e05c44b51eb",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "9f9fce06-6cdf-471a-a137-e6c6882429b3",
-      "stage": "production-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 9084,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:02:51.666Z",
-      "updatedAt": "2026-08-07T14:02:51.667Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "2b39e5538e7d416b8b4b61d692d67fe02213d821d6224ba625dc6f2456acc51d",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "9f9fce06-6cdf-471a-a137-e6c6882429b3",
-      "stage": "production-preflight",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 9084,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:02:51.666Z",
-      "updatedAt": "2026-08-07T14:03:03.740Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "2b39e5538e7d416b8b4b61d692d67fe02213d821d6224ba625dc6f2456acc51d",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "3915be7e-3813-4a76-add2-74c038ab89de",
-      "stage": "production-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20852,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:04:25.922Z",
-      "updatedAt": "2026-08-07T14:04:25.923Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "f9b3f423149bf313529a019ae216235f71012e902b8d7bde67f0e4525a6c17fd",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "3915be7e-3813-4a76-add2-74c038ab89de",
-      "stage": "production-preflight",
-      "status": "completed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20852,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:04:25.922Z",
-      "updatedAt": "2026-08-07T14:04:35.542Z",
-      "next": "continue from the first incomplete pipeline contract step",
-      "command": [
-        "node",
-        "build/tools/preflight.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "f9b3f423149bf313529a019ae216235f71012e902b8d7bde67f0e4525a6c17fd",
-        "approvedScript": "preflight",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "8f820d22-58dd-4464-aa3c-3db2d0cd989f",
-      "stage": "provider-preflight",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 6748,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:04:48.432Z",
-      "updatedAt": "2026-08-07T14:04:48.432Z",
-      "next": "start the media-first plan only after required routes pass",
-      "command": [
-        "node",
-        "build/tools/preflight_media_sources.mjs"
-      ],
-      "details": {
-        "internalTokenHash": "53722cbe45c0912d48a7bea8401c95709022e19c2fc7a34f55f1e68ce7fbb111",
-        "approvedScript": "providers",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
     {
       "runId": "8f820d22-58dd-4464-aa3c-3db2d0cd989f",
       "stage": "provider-preflight",
@@ -12241,18 +11915,360 @@
       "note": "child process still running",
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "deeea1b1-b005-400f-ada2-8d1e079fd471",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 13144,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:08.393Z",
+      "updatedAt": "2026-08-07T21:55:08.394Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "The fixture corpus allowed one provider asset and one content hash to be frozen under multiple fixture ids, inflating apparent diversity and causing id-keyed accounting to overstate capacity. Concretely the builder froze Pexels video 9128954 under both cereal-box and shelves-stacked-with-packaged, two declared subjects over one identical set of bytes, so the corpus advertised twenty assets while holding nineteen distinct media and the content-based reuse constraint the fixture exists to exercise was being tested against a corpus that could not exercise it. Acquisition now refuses a candidate whose provider source identity or whose downloaded content hash already belongs to a different fixture id and continues down the ranked candidate list instead of freezing the alias. Both checks are required and neither subsumes the other, because a provider can serve the same visual as a second rendition with different bytes while two different source records can carry byte-identical media, and re-freezing an entry's own media remains allowed so idempotent reproduction is unaffected. This is deliberately a fixture-corpus rule and not a production-wide duplicate ban, since real production may legitimately rediscover the same asset through several queries, which is precisely why the production selector continues enforcing reuse and minimum gap by content identity rather than assuming its inputs are free of aliases. A new network-free integrity test asserts every frozen fixture id maps to a distinct content hash and a distinct provider source, exercises the alias predicate directly in all four directions, and re-checks that no frozen asset carries synthetic rights over real provider media"
+      ],
+      "details": {
+        "internalTokenHash": "0e72ad672e9cdba7189e274370e388920ec2c80548c3578adf8ffc45212370f8",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "deeea1b1-b005-400f-ada2-8d1e079fd471",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 13144,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:08.393Z",
+      "updatedAt": "2026-08-07T21:55:16.359Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "The fixture corpus allowed one provider asset and one content hash to be frozen under multiple fixture ids, inflating apparent diversity and causing id-keyed accounting to overstate capacity. Concretely the builder froze Pexels video 9128954 under both cereal-box and shelves-stacked-with-packaged, two declared subjects over one identical set of bytes, so the corpus advertised twenty assets while holding nineteen distinct media and the content-based reuse constraint the fixture exists to exercise was being tested against a corpus that could not exercise it. Acquisition now refuses a candidate whose provider source identity or whose downloaded content hash already belongs to a different fixture id and continues down the ranked candidate list instead of freezing the alias. Both checks are required and neither subsumes the other, because a provider can serve the same visual as a second rendition with different bytes while two different source records can carry byte-identical media, and re-freezing an entry's own media remains allowed so idempotent reproduction is unaffected. This is deliberately a fixture-corpus rule and not a production-wide duplicate ban, since real production may legitimately rediscover the same asset through several queries, which is precisely why the production selector continues enforcing reuse and minimum gap by content identity rather than assuming its inputs are free of aliases. A new network-free integrity test asserts every frozen fixture id maps to a distinct content hash and a distinct provider source, exercises the alias predicate directly in all four directions, and re-checks that no frozen asset carries synthetic rights over real provider media"
+      ],
+      "details": {
+        "internalTokenHash": "0e72ad672e9cdba7189e274370e388920ec2c80548c3578adf8ffc45212370f8",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "a7b81f35-3960-411e-b70b-f50e4e25830c",
+      "stage": "fixture-episode",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19824,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:43.047Z",
+      "updatedAt": "2026-08-07T21:55:43.048Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "4b959d0f3c1ad97424d18d1de2d981df5cf843b4ee7cfa50dc883dd41910adc5",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "a7b81f35-3960-411e-b70b-f50e4e25830c",
+      "stage": "fixture-episode",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 19824,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:43.047Z",
+      "updatedAt": "2026-08-07T21:55:43.632Z",
+      "next": "declare the fixture episode, then run the local stages against it",
+      "command": [
+        "node",
+        "build/tools/make_fixture_episode.mjs",
+        "--spec",
+        "build/fixtures/countdown_three.json",
+        "--force"
+      ],
+      "details": {
+        "internalTokenHash": "4b959d0f3c1ad97424d18d1de2d981df5cf843b4ee7cfa50dc883dd41910adc5",
+        "approvedScript": "fixture",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "61254ca1-06cc-404a-ba00-5485ef058ff6",
+      "stage": "history-candidates",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 9164,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:44.236Z",
+      "updatedAt": "2026-08-07T21:55:44.237Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "9ad232c63da08d37633ddb88ab4256d9886e7157b8858bc25f458acb23c2d09d",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "61254ca1-06cc-404a-ba00-5485ef058ff6",
+      "stage": "history-candidates",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 9164,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:44.236Z",
+      "updatedAt": "2026-08-07T21:55:45.638Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "9ad232c63da08d37633ddb88ab4256d9886e7157b8858bc25f458acb23c2d09d",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "ea3bd3d4-b69f-4739-96df-9e0a1916cedc",
+      "stage": "media-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18192,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:46.270Z",
+      "updatedAt": "2026-08-07T21:55:46.271Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "1a549f0d6eabc0072145aed296a68131717887f870d93d78c31ce73acb29c979",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ea3bd3d4-b69f-4739-96df-9e0a1916cedc",
+      "stage": "media-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 18192,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:55:46.270Z",
+      "updatedAt": "2026-08-07T21:55:46.365Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "1a549f0d6eabc0072145aed296a68131717887f870d93d78c31ce73acb29c979",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "610c6e8c-3eb6-4599-8812-71ec0e3f647d",
+      "stage": "history-review-artifacts",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 29728,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:04.732Z",
+      "updatedAt": "2026-08-07T21:56:04.732Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "44a5a06ceec39018348c18fa1fb7f3e6b515495cf81d135b18ad512fe40f12c4",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "610c6e8c-3eb6-4599-8812-71ec0e3f647d",
+      "stage": "history-review-artifacts",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 29728,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:04.732Z",
+      "updatedAt": "2026-08-07T21:56:17.898Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "44a5a06ceec39018348c18fa1fb7f3e6b515495cf81d135b18ad512fe40f12c4",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "069ed479-5a01-4084-8bc1-5dbdb776b7a6",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:18.579Z",
+      "updatedAt": "2026-08-07T21:56:18.580Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "06fa5b7792bfcce7c6aedc928eaf0126683ba2b7e71ca244bb7ce9b8fc46a795",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "069ed479-5a01-4084-8bc1-5dbdb776b7a6",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:18.579Z",
+      "updatedAt": "2026-08-07T21:56:33.605Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "06fa5b7792bfcce7c6aedc928eaf0126683ba2b7e71ca244bb7ce9b8fc46a795",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "069ed479-5a01-4084-8bc1-5dbdb776b7a6",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:18.579Z",
+      "updatedAt": "2026-08-07T21:56:48.615Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "06fa5b7792bfcce7c6aedc928eaf0126683ba2b7e71ca244bb7ce9b8fc46a795",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "069ed479-5a01-4084-8bc1-5dbdb776b7a6",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:56:18.579Z",
+      "updatedAt": "2026-08-07T21:56:50.089Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "06fa5b7792bfcce7c6aedc928eaf0126683ba2b7e71ca244bb7ce9b8fc46a795",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "271465b1-ee07-49f5-a18c-c0bff1890854",
+    "runId": "069ed479-5a01-4084-8bc1-5dbdb776b7a6",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 19796,
+    "pid": 24084,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:43:40.979Z",
-    "updatedAt": "2026-08-07T21:44:01.017Z",
+    "startedAt": "2026-08-07T21:56:18.579Z",
+    "updatedAt": "2026-08-07T21:56:50.089Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12260,12 +12276,12 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "33c0e1c9bf44412db073c1fae8b1f3e982c005d0e39f24d60cbeffcbed3a4aaa",
+      "internalTokenHash": "06fa5b7792bfcce7c6aedc928eaf0126683ba2b7e71ca244bb7ce9b8fc46a795",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
     "note": "child process still running",
     "error": "command exited 1",
-    "failedAt": "2026-08-07T21:44:01.017Z"
+    "failedAt": "2026-08-07T21:56:50.089Z"
   }
 }

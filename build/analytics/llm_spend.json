@@ -124264,6 +124264,23 @@
       "promptSha256": "69b09445b6f770787498d2454ddd0d3e1924081ba6424981f29937f8921458a7",
       "outcome": "ok",
       "errorClass": null
+    },
+    {
+      "at": "2026-08-07T21:56:49.775Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash",
+      "promptTokens": 2181,
+      "completionTokens": 632,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "last-probed-2026-07-26",
+      "attempts": 1,
+      "promptSha256": "ddfaec1194f20c676764438256f9fddabdf259a1d11e24d4aaa27c745b1550d8",
+      "outcome": "ok",
+      "errorClass": null
     }
   ]
 }

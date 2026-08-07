@@ -11648,5 +11648,55 @@
     "outputSummary": "",
     "prevHash": "e4ddaa1caae729d1cd2c1114e8950f8e3f1953b823a045515a38ca64cf4e12b6",
     "entryHash": "46ba59a2ebbdf85c490f473b0ecebacbe39b818fbbb571c8560fdb7b906c5119"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason The fixture corpus allowed one provider asset and one content hash to be frozen under multiple fixture ids, inflating apparent diversity and causing id-keyed accounting to overstate capacity. Concretely the builder froze Pexels video 9128954 under both cereal-box and shelv",
+    "startedAt": "2026-08-07T21:55:08.460Z",
+    "finishedAt": "2026-08-07T21:55:16.309Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: The fixture corpus allowed one provider asset and one content hash to be frozen under multiple fixture ids, inflating apparent diversity and causing id-keyed accounting to overstate capacity. Concretely the builder froze Pexels video 9128954 under both cereal-box and shelves-stacked-with-packaged, two declared subjects over one identical set of bytes, so the corpus advertised twenty assets while holding nineteen distinct media and the content",
+    "prevHash": "46ba59a2ebbdf85c490f473b0ecebacbe39b818fbbb571c8560fdb7b906c5119",
+    "entryHash": "ce1f99deb2a03295fe49c542cca77953510f433801bbb96a9665c4a9cc5570c2"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason The fixture corpus allowed one provider asset and one content hash to be frozen under multiple fixture ids, inflating apparent diversity and causing id-keyed accounting to overstate capacity. Concretely the builder froze Pexels video 9128954 under both cereal-box and shelv",
+    "startedAt": "2026-08-07T21:55:08.460Z",
+    "finishedAt": "2026-08-07T21:55:16.330Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ce1f99deb2a03295fe49c542cca77953510f433801bbb96a9665c4a9cc5570c2",
+    "entryHash": "e396ea98d09c009ba0ba087bdfcab027a6cf79b7afee273f867736faa180af0a"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T21:55:43.206Z",
+    "finishedAt": "2026-08-07T21:55:43.613Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "e396ea98d09c009ba0ba087bdfcab027a6cf79b7afee273f867736faa180af0a",
+    "entryHash": "617f8fc582f780277827e17865f6ffaa443f6562d14f37a49b41b4808bdd8c9f"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T21:55:44.554Z",
+    "finishedAt": "2026-08-07T21:55:45.612Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "617f8fc582f780277827e17865f6ffaa443f6562d14f37a49b41b4808bdd8c9f",
+    "entryHash": "93202982eba82acb4d16b4251b5ff252bd102617ebea468f7cb8cd5484357c41"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T21:56:05.007Z",
+    "finishedAt": "2026-08-07T21:56:17.861Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "93202982eba82acb4d16b4251b5ff252bd102617ebea468f7cb8cd5484357c41",
+    "entryHash": "62c18f5b20e18e708577ab6d00ee3420e8e5dcd5903df98e468cf057483f3190"
   }
 ]
