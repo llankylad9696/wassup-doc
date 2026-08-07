@@ -11708,5 +11708,45 @@
     "outputSummary": "",
     "prevHash": "62c18f5b20e18e708577ab6d00ee3420e8e5dcd5903df98e468cf057483f3190",
     "entryHash": "3204a18d893933b3e944bfd26875ea454b4d359ee7e7830618a589d458f1e13f"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preser",
+    "startedAt": "2026-08-07T22:30:42.229Z",
+    "finishedAt": "2026-08-07T22:30:42.241Z",
+    "exitCode": 1,
+    "outputSummary": "REFUSED non-user gate re-approval attempt by agent-env \"\" — reason: A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector.",
+    "prevHash": "3204a18d893933b3e944bfd26875ea454b4d359ee7e7830618a589d458f1e13f",
+    "entryHash": "9f7c898d00685cf5ebb92ea95d47f888356abba374df6803772e78fe7c1b4e19"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preser",
+    "startedAt": "2026-08-07T22:30:42.229Z",
+    "finishedAt": "2026-08-07T22:30:42.252Z",
+    "exitCode": 1,
+    "outputSummary": "",
+    "prevHash": "9f7c898d00685cf5ebb92ea95d47f888356abba374df6803772e78fe7c1b4e19",
+    "entryHash": "25c9f1e6373d8256774dbdb92990aae4ddc533e051edf6bbe42fa8ad0eb33a32"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preser",
+    "startedAt": "2026-08-07T22:31:41.604Z",
+    "finishedAt": "2026-08-07T22:31:47.576Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector.",
+    "prevHash": "25c9f1e6373d8256774dbdb92990aae4ddc533e051edf6bbe42fa8ad0eb33a32",
+    "entryHash": "39cff17b6a8c60ce7f6f5b602a9a42ba92ccfd63abe5bc3ee516af00a5f42198"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preser",
+    "startedAt": "2026-08-07T22:31:41.604Z",
+    "finishedAt": "2026-08-07T22:31:47.589Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "39cff17b6a8c60ce7f6f5b602a9a42ba92ccfd63abe5bc3ee516af00a5f42198",
+    "entryHash": "f72217eb161103455f921d6d04c7e0dff97f22d8e372476eab1a8899433ce1a1"
   }
 ]

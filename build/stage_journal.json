@@ -2,204 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T22:24:53.397Z",
+  "updatedAt": "2026-08-07T22:32:46.052Z",
   "lastCompleted": {
-    "runId": "10172eb2-b7e0-4349-a507-421f1ac5d714",
+    "runId": "ee563b9b-e3df-450c-8256-24c8ece56d76",
     "stage": "production-mode",
     "status": "completed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP900",
-    "pid": 8484,
+    "pid": 22100,
     "parentRunId": null,
-    "startedAt": "2026-08-07T22:24:40.875Z",
-    "updatedAt": "2026-08-07T22:24:40.969Z",
+    "startedAt": "2026-08-07T22:31:41.555Z",
+    "updatedAt": "2026-08-07T22:31:47.609Z",
     "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/production_mode.mjs"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector."
     ],
     "details": {
-      "internalTokenHash": "5a0bac1690d2f5c5a828a5307d46c542013c17c536d4d93faeb8d2ccb7cc2404",
+      "internalTokenHash": "6aa7fcc750be5181ea4b5cd237f395aa8a245489a64cc490b245c4cee3e0977c",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T22:24:40.969Z"
+    "completedAt": "2026-08-07T22:31:47.609Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "cd231305-65d6-4f95-9cc2-62477f413970",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 18780,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:05:14.150Z",
-      "updatedAt": "2026-08-07T14:05:14.680Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "7768ccf9b294cfed5f94be35807ecc8d10a521de426a544da2c5b05305dbf4c5",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "e3f2eeb6-d7f4-4333-89e6-fd7ced80d737",
-      "stage": "fixture-episode",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 12172,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:06:41.978Z",
-      "updatedAt": "2026-08-07T14:06:41.979Z",
-      "next": "declare the fixture episode, then run the local stages against it",
-      "command": [
-        "node",
-        "build/tools/make_fixture_episode.mjs",
-        "--spec",
-        "build/fixtures/countdown_three.json",
-        "--force"
-      ],
-      "details": {
-        "internalTokenHash": "a64dcabed8f77d1b6e3fa8a9d3b55db2b5257ec1a11199ae251e8ed3960619bb",
-        "approvedScript": "fixture",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "e3f2eeb6-d7f4-4333-89e6-fd7ced80d737",
-      "stage": "fixture-episode",
-      "status": "completed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 12172,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:06:41.978Z",
-      "updatedAt": "2026-08-07T14:06:50.371Z",
-      "next": "declare the fixture episode, then run the local stages against it",
-      "command": [
-        "node",
-        "build/tools/make_fixture_episode.mjs",
-        "--spec",
-        "build/fixtures/countdown_three.json",
-        "--force"
-      ],
-      "details": {
-        "internalTokenHash": "a64dcabed8f77d1b6e3fa8a9d3b55db2b5257ec1a11199ae251e8ed3960619bb",
-        "approvedScript": "fixture",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "d72860a9-8a45-42e3-b333-c21ac02f64aa",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20960,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:07:00.260Z",
-      "updatedAt": "2026-08-07T14:07:00.261Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "8d45ec40b35faa2387c315ce7e01fc710ee5310f2f6bfef3dbdb686b243346d5",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "d72860a9-8a45-42e3-b333-c21ac02f64aa",
-      "stage": "history-candidates",
-      "status": "completed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20960,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:07:00.260Z",
-      "updatedAt": "2026-08-07T14:07:01.422Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "8d45ec40b35faa2387c315ce7e01fc710ee5310f2f6bfef3dbdb686b243346d5",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "0b1b2822-a921-43ca-8731-524a87d0226f",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 7528,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:11:58.308Z",
-      "updatedAt": "2026-08-07T14:11:58.309Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "68eb2705202d25fa332f2ad6e437bcc2bd78f845cd1d2f83c0fab044414fd856",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "0b1b2822-a921-43ca-8731-524a87d0226f",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 7528,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T14:11:58.308Z",
-      "updatedAt": "2026-08-07T14:11:58.779Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "68eb2705202d25fa332f2ad6e437bcc2bd78f845cd1d2f83c0fab044414fd856",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
     {
       "runId": "c06afe0a-7fae-4929-9be4-dc694757f025",
       "stage": "history-candidates",
@@ -12254,29 +12086,206 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "0e785136-78fa-43dc-a440-1f7fa11d332a",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user-shell",
+      "episode": "EP900",
+      "pid": 8956,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:30:42.175Z",
+      "updatedAt": "2026-08-07T22:30:42.176Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector."
+      ],
+      "details": {
+        "internalTokenHash": "39f5e56a9f78905984ef4112de706216aa03df85ad15853748f4655bea81097d",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "0e785136-78fa-43dc-a440-1f7fa11d332a",
+      "stage": "production-mode",
+      "status": "failed",
+      "agent": "user-shell",
+      "episode": "EP900",
+      "pid": 8956,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:30:42.175Z",
+      "updatedAt": "2026-08-07T22:30:42.269Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector."
+      ],
+      "details": {
+        "internalTokenHash": "39f5e56a9f78905984ef4112de706216aa03df85ad15853748f4655bea81097d",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "ee563b9b-e3df-450c-8256-24c8ece56d76",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 22100,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:31:41.555Z",
+      "updatedAt": "2026-08-07T22:31:41.556Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector."
+      ],
+      "details": {
+        "internalTokenHash": "6aa7fcc750be5181ea4b5cd237f395aa8a245489a64cc490b245c4cee3e0977c",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ee563b9b-e3df-450c-8256-24c8ece56d76",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 22100,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:31:41.555Z",
+      "updatedAt": "2026-08-07T22:31:47.609Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "A fixed three-candidate review frontier can be globally infeasible while useful eligible candidates remain unreviewed in the existing candidate pool; the pipeline now expands semantic review only on solver-identified conflict beats within bounded review/cost limits, preserving K=3 as the initial budget and leaving final selection to the global content-hash-aware selector."
+      ],
+      "details": {
+        "internalTokenHash": "6aa7fcc750be5181ea4b5cd237f395aa8a245489a64cc490b245c4cee3e0977c",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "89511e2f-1af9-41c5-a05f-2363de5abd8f",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 10748,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:32:23.024Z",
+      "updatedAt": "2026-08-07T22:32:23.025Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "b3037640b9d4e6eb4802f11a078b48d13a752e6923b2c4f21cc93ca5271ff49a",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "89511e2f-1af9-41c5-a05f-2363de5abd8f",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 10748,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:32:23.024Z",
+      "updatedAt": "2026-08-07T22:32:38.064Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "b3037640b9d4e6eb4802f11a078b48d13a752e6923b2c4f21cc93ca5271ff49a",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "89511e2f-1af9-41c5-a05f-2363de5abd8f",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 10748,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T22:32:23.024Z",
+      "updatedAt": "2026-08-07T22:32:46.052Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "b3037640b9d4e6eb4802f11a078b48d13a752e6923b2c4f21cc93ca5271ff49a",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "e8c05347-1152-4e80-ae82-b3c97d6561c8",
-    "stage": "independent-media-review",
+    "runId": "89511e2f-1af9-41c5-a05f-2363de5abd8f",
+    "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 6536,
+    "pid": 10748,
     "parentRunId": null,
-    "startedAt": "2026-08-07T22:24:53.283Z",
-    "updatedAt": "2026-08-07T22:24:53.397Z",
-    "next": "apply only this attested immutable selection batch",
+    "startedAt": "2026-08-07T22:32:23.024Z",
+    "updatedAt": "2026-08-07T22:32:46.052Z",
+    "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
-      "build/tools/verify_media_review.mjs"
+      "build/tools/llm_review_media.mjs",
+      "--all"
     ],
     "details": {
-      "internalTokenHash": "646f378f4850bf664fed7ed4583feccd12d1e39988ebb1cb450ae62093c01ad5",
-      "approvedScript": "history:review",
+      "internalTokenHash": "b3037640b9d4e6eb4802f11a078b48d13a752e6923b2c4f21cc93ca5271ff49a",
+      "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "error": "command exited 1",
-    "failedAt": "2026-08-07T22:24:53.397Z"
+    "failedAt": "2026-08-07T22:32:46.052Z"
   }
 }
