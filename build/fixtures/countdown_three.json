@@ -1,0 +1,41 @@
+{
+  "id": "countdown-three",
+  "episode": "EP900",
+  "description": "Minimal three-item countdown in this channel's ranked-list shape. Short on purpose: long enough to exercise chapters, item spans, a recap and a takeover, short enough that a full render is seconds rather than minutes.",
+  "title": "Three Things On The Shelf",
+  "wordsPerSecond": 2.9,
+  "gapAfterLineSec": 0.35,
+  "narration": [
+    { "id": "hook", "role": "hook", "text": "welcome back to the show today we are counting down three things on the shelf that are not what they look like" },
+    { "id": "promise", "role": "promise", "text": "and the first one on this list will genuinely surprise you so stay to the end" },
+    { "id": "item_3", "role": "item", "item": 3, "text": "item number three the canned tuna it looks like the cheapest protein in the aisle" },
+    { "id": "item_3_detail", "role": "item-detail", "item": 3, "text": "but read the label and you will find the drained weight is barely half of what the tin claims" },
+    { "id": "item_2", "role": "item", "item": 2, "text": "item number two the breakfast cereal marketed at children every single morning" },
+    { "id": "item_2_detail", "role": "item-detail", "item": 2, "text": "forty two grams of sugar sit inside a single box and the front of that box says whole grain" },
+    { "id": "item_1", "role": "item", "item": 1, "text": "item number one the sports drink that calls itself hydration and costs four times what water costs" },
+    { "id": "item_1_detail", "role": "item-detail", "item": 1, "text": "the ingredient list is water sugar and a colour that does not occur anywhere in nature" },
+    { "id": "recap", "role": "recap", "text": "so that is the whole list the tuna the cereal and the sports drink" },
+    { "id": "outro", "role": "outro", "text": "thanks for watching and we will see you on the next one" }
+  ],
+  "items": [
+    { "n": 3, "name": "canned tuna", "cue": "item number three", "verdict": "avoid" },
+    { "n": 2, "name": "breakfast cereal", "cue": "item number two", "verdict": "avoid" },
+    { "n": 1, "name": "sports drink", "cue": "item number one", "verdict": "avoid" }
+  ],
+  "chapters": [
+    { "id": "ch0_intro", "opensOn": "hook" },
+    { "id": "ch1_three", "opensOn": "item_3" },
+    { "id": "ch2_two", "opensOn": "item_2" },
+    { "id": "ch3_one", "opensOn": "item_1" },
+    { "id": "ch4_recap", "opensOn": "recap" }
+  ],
+  "media": [
+    { "id": "tuna-tin", "kind": "image", "for": "item_3", "subject": "a tin of canned tuna on a shelf", "width": 1600, "height": 1067 },
+    { "id": "tuna-label", "kind": "image", "for": "item_3_detail", "subject": "a nutrition label photographed close up", "width": 1200, "height": 1600 },
+    { "id": "cereal-box", "kind": "video", "for": "item_2", "subject": "a cereal box on a supermarket shelf", "width": 1920, "height": 1080, "durationSec": 8 },
+    { "id": "sugar-spoons", "kind": "image", "for": "item_2_detail", "subject": "spoons of sugar arranged in a row", "width": 1600, "height": 1067 },
+    { "id": "sports-drink", "kind": "video", "for": "item_1", "subject": "a bottle of blue sports drink", "width": 1920, "height": 1080, "durationSec": 8 },
+    { "id": "water-tap", "kind": "video", "for": "item_1_detail", "subject": "water running from a kitchen tap", "width": 1080, "height": 1920, "durationSec": 6 },
+    { "id": "shelf-wide", "kind": "image", "for": "recap", "subject": "a wide supermarket aisle", "width": 1920, "height": 1080 }
+  ]
+}
