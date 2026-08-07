@@ -85,6 +85,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -165,6 +170,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot001_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -246,7 +256,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"today we are counting down three things\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -328,7 +342,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"today we are counting down three things\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -409,6 +427,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -489,6 +512,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot003_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -570,7 +598,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"what they look like and\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot004_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -652,7 +684,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"what they look like and\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_hook_shot004_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -733,6 +769,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -813,6 +854,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot001_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -894,7 +940,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"list will genuinely surprise you so stay\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -976,7 +1026,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"list will genuinely surprise you so stay\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -1057,6 +1111,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1137,6 +1196,11 @@
         "a shopper reaching for a product ad",
         "a shopper reaching for a product"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_promise_shot003_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -1218,7 +1282,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"item number three the canned tuna it\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1300,7 +1368,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"item number three the canned tuna it\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -1381,6 +1453,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1461,6 +1538,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot002_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -1542,7 +1624,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"protein in the aisle but\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1624,7 +1710,11 @@
         "a tin of canned tuna on a shelf ad",
         "a tin of canned tuna on a shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"protein in the aisle but\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_shot003_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -1705,6 +1795,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1785,6 +1880,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -1866,7 +1966,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"drained weight is barely half of\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -1948,7 +2052,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"drained weight is barely half of\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -2029,6 +2137,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2109,6 +2222,11 @@
         "a nutrition label photographed close up ad",
         "a nutrition label photographed close up"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_3_detail_shot003_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -2190,7 +2308,11 @@
         "a cereal box on a supermarket shelf ad",
         "a cereal box on a supermarket shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"item number two the breakfast cereal marketed at children\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2272,7 +2394,11 @@
         "a cereal box on a supermarket shelf ad",
         "a cereal box on a supermarket shelf"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"item number two the breakfast cereal marketed at children\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -2353,6 +2479,11 @@
         "a cereal box on a supermarket shelf ad",
         "a cereal box on a supermarket shelf"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2433,6 +2564,11 @@
         "a cereal box on a supermarket shelf ad",
         "a cereal box on a supermarket shelf"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -2514,7 +2650,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"forty two grams of sugar sit inside a single box\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2596,7 +2736,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"forty two grams of sugar sit inside a single box\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -2677,6 +2821,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2757,6 +2906,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot002_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -2838,7 +2992,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"that box says whole grain item\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -2920,7 +3078,11 @@
         "spoons of sugar arranged in a row ad",
         "spoons of sugar arranged in a row"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"that box says whole grain item\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_2_detail_shot003_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3001,6 +3163,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3081,6 +3248,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3162,7 +3334,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"hydration and costs four times\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3244,7 +3420,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"hydration and costs four times\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3325,6 +3505,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot003_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3405,6 +3590,11 @@
         "a bottle of blue sports drink ad",
         "a bottle of blue sports drink"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_shot003_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -3486,7 +3676,11 @@
         "water running from a kitchen tap ad",
         "water running from a kitchen tap"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"the ingredient list is water sugar and a colour\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_detail_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3568,7 +3762,11 @@
         "water running from a kitchen tap ad",
         "water running from a kitchen tap"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"the ingredient list is water sugar and a colour\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_detail_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3649,6 +3847,11 @@
         "water running from a kitchen tap ad",
         "water running from a kitchen tap"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_detail_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3729,6 +3932,11 @@
         "water running from a kitchen tap ad",
         "water running from a kitchen tap"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_item_1_detail_shot002_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3810,7 +4018,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"so that is the whole list the tuna\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_recap_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -3892,7 +4104,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"so that is the whole list the tuna\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_recap_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
@@ -3973,6 +4189,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_recap_shot002_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -4053,6 +4274,11 @@
         "a wide supermarket aisle ad",
         "a wide supermarket aisle"
       ],
+      "actionRequirement": {
+        "mode": "none",
+        "ownerLayer": "beat",
+        "reason": "image media carries no temporal window, so a visible-action interval is not a meaningful requirement"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_recap_shot002_owned_miss.json",
       "rung": 2,
       "tier": "open-media-api",
@@ -4134,7 +4360,11 @@
         "a supermarket exit ad",
         "a supermarket exit"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"thanks for watching and we will see you on the next one\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_outro_shot001_owned_miss.json",
       "rung": 1,
       "tier": "owned-library",
@@ -4216,7 +4446,11 @@
         "a supermarket exit ad",
         "a supermarket exit"
       ],
-      "requiredAction": "A shopper, baker, production line, or hands must visibly inspect, compare, handle, or package bread.",
+      "actionRequirement": {
+        "mode": "contextual",
+        "ownerLayer": "beat",
+        "reason": "this beat's narration (\"thanks for watching and we will see you on the next one\") asserts no physical action, so truthful subject coverage is what the shot must prove"
+      },
       "localSearchEvidenceFile": "assets/history/_review/library_miss_outro_shot001_owned_miss.json",
       "rung": 2,
       "tier": "stock-api",
