@@ -23,6 +23,17 @@ const die = (msg) => { console.error("\n✖ TIMING GUARD: " + msg + "\n  gen.mjs
 if (fs.existsSync(path.join(ROOT, "build", "BLOCKED.md")))
   die("build/BLOCKED.md exists — pipeline paused pending user approval (no-silent-fallback doctrine)");
 
+// Every other missing prerequisite in this file dies with a named remedy; data.mjs alone threw a
+// raw ENOENT stack out of readFileSync (2026-08-07), which reads as a crash in the guard rather
+// than the guard reporting a missing input -- the same unhelpful-failure class as the corrupt
+// snap_report case documented at reportValid() below. An absent data.mjs is the expected state
+// after an episode reset, so this is the first thing an operator resuming a cleared episode hits.
+if (!fs.existsSync(dataPath))
+  die(`no build/data.mjs — there is no timeline to verify.\n` +
+      `  After an episode reset this is expected: data.mjs is authored FROM the locked storyboard.\n` +
+      `  Run the upstream chain first (transcript -> media plan -> storyboard lock ->\n` +
+      `  node build/tools/compile_storyboard.mjs), then author build/data.mjs from the compiled\n` +
+      `  skeleton. See PRODUCTION_MASTER.md §2 for the full sequence.`);
 let dataSrc = fs.readFileSync(dataPath, "utf8");
 const EP = (process.env.EPISODE_ID || (dataSrc.match(/\b(EP\d{3})\b/) || [])[1] || "").toUpperCase();
 if (!EP) die("cannot determine EPISODE_ID (set env or put EPxxx in build/data.mjs header)");

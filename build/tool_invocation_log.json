@@ -10528,5 +10528,35 @@
     "outputSummary": "",
     "prevHash": "197ae9b727ecb819ca7f49ae670752a15efaa858883011bd8d88d11f8d1c1b86",
     "entryHash": "af81a608ea63cdd4cd1fa80bf29788de63570007977d797c3cff41c5c668af70"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Phase 2.5 final: snap_timestamps.mjs de-duplicated onto lib/transcript_cue.mjs -- its private findCue had no empty-cue guard and wrote confidently-wrong announces for cues that normalize to nothing; adds test:flow fixture episode coverage",
+    "startedAt": "2026-08-07T10:37:51.859Z",
+    "finishedAt": "2026-08-07T10:37:59.794Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Phase 2.5 final: snap_timestamps.mjs de-duplicated onto lib/transcript_cue.mjs -- its private findCue had no empty-cue guard and wrote confidently-wrong announces for cues that normalize to nothing; adds test:flow fixture episode coverage",
+    "prevHash": "af81a608ea63cdd4cd1fa80bf29788de63570007977d797c3cff41c5c668af70",
+    "entryHash": "85af4ca2861a762623a77a2a6d791d8f34a9a5fbe8c27889462f415b34e22f44"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Phase 2.5 final: snap_timestamps.mjs de-duplicated onto lib/transcript_cue.mjs -- its private findCue had no empty-cue guard and wrote confidently-wrong announces for cues that normalize to nothing; adds test:flow fixture episode coverage",
+    "startedAt": "2026-08-07T10:37:51.859Z",
+    "finishedAt": "2026-08-07T10:37:59.808Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "85af4ca2861a762623a77a2a6d791d8f34a9a5fbe8c27889462f415b34e22f44",
+    "entryHash": "c6d0ed824d61a4c97348af019222ac27390d71404666a2ccf891adc26e9758ba"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "claude-only --episode EP001",
+    "startedAt": "2026-08-07T10:39:59.047Z",
+    "finishedAt": "2026-08-07T10:39:59.102Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c6d0ed824d61a4c97348af019222ac27390d71404666a2ccf891adc26e9758ba",
+    "entryHash": "d0c3c4e8d3b95d80cb2c487f600114d42a6a7f9d5872987362220caf252ea1c8"
   }
 ]

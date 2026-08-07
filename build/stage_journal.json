@@ -1,34 +1,31 @@
 {
   "schemaVersion": 1,
   "project": "Wassup Doc",
-  "episode": null,
-  "updatedAt": "2026-08-07T10:22:14.970Z",
+  "episode": "EP001",
+  "updatedAt": "2026-08-07T10:41:52.139Z",
   "lastCompleted": {
-    "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
-    "stage": "production-mode",
+    "runId": "e5b32806-97e6-4996-9628-abe4f40f3414",
+    "stage": "episode-cursor-refresh",
     "status": "completed",
-    "agent": "user",
-    "episode": null,
-    "pid": 13892,
+    "agent": "claude",
+    "episode": "EP001",
+    "pid": 4504,
     "parentRunId": null,
-    "startedAt": "2026-08-07T10:22:08.255Z",
-    "updatedAt": "2026-08-07T10:22:14.970Z",
-    "next": "run production preflight",
+    "startedAt": "2026-08-07T10:41:52.057Z",
+    "updatedAt": "2026-08-07T10:41:52.139Z",
+    "next": "observational only -- no next pipeline step",
     "command": [
       "node",
-      "build/tools/production_mode.mjs",
-      "--reapprove-gates",
-      "--reason",
-      "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
+      "build/tools/refresh_episode_cursor.mjs"
     ],
     "details": {
-      "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
-      "approvedScript": "mode",
+      "internalTokenHash": "fcd7a4b7cec527c8ddb230675974153c4b879385c9d9ca4bc16b4b56a3e2094b",
+      "approvedScript": "cursor:refresh",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T10:22:14.970Z"
+    "completedAt": "2026-08-07T10:41:52.139Z"
   },
   "active": {},
   "history": [
@@ -390,30 +387,314 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "1716ba31-7c3b-41b9-895c-4f70beefbea7",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 29184,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:37:51.797Z",
+      "updatedAt": "2026-08-07T10:37:51.797Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.5 final: snap_timestamps.mjs de-duplicated onto lib/transcript_cue.mjs -- its private findCue had no empty-cue guard and wrote confidently-wrong announces for cues that normalize to nothing; adds test:flow fixture episode coverage"
+      ],
+      "details": {
+        "internalTokenHash": "f4c353e0382e5634f769624559de924fc40786872b5b78bcb97e70f191e29ddb",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "1716ba31-7c3b-41b9-895c-4f70beefbea7",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 29184,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:37:51.797Z",
+      "updatedAt": "2026-08-07T10:37:59.840Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.5 final: snap_timestamps.mjs de-duplicated onto lib/transcript_cue.mjs -- its private findCue had no empty-cue guard and wrote confidently-wrong announces for cues that normalize to nothing; adds test:flow fixture episode coverage"
+      ],
+      "details": {
+        "internalTokenHash": "f4c353e0382e5634f769624559de924fc40786872b5b78bcb97e70f191e29ddb",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "8e8ffc95-6d6f-455f-b702-724342e86e4b",
+      "stage": "composition-generation",
+      "status": "started",
+      "agent": "claude",
+      "episode": null,
+      "pid": 11636,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:39:27.057Z",
+      "updatedAt": "2026-08-07T10:39:27.058Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "df1fbf735d1b499e1eea7e89e0de127b74e7a2c92e6cff6b3d7a1319fa661adc",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "8e8ffc95-6d6f-455f-b702-724342e86e4b",
+      "stage": "composition-generation",
+      "status": "failed",
+      "agent": "claude",
+      "episode": null,
+      "pid": 11636,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:39:27.057Z",
+      "updatedAt": "2026-08-07T10:39:27.134Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "df1fbf735d1b499e1eea7e89e0de127b74e7a2c92e6cff6b3d7a1319fa661adc",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "dc5a5232-f09f-4ef8-99c6-6a0b33927168",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "claude",
+      "episode": null,
+      "pid": 9512,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:39:58.978Z",
+      "updatedAt": "2026-08-07T10:39:58.978Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "claude-only",
+        "--episode",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "0e167be92fe4788e4e8e2e1f2e0fb57cb6dbdaa7805adb138f3a4da96af3d21f",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "dc5a5232-f09f-4ef8-99c6-6a0b33927168",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "claude",
+      "episode": null,
+      "pid": 9512,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:39:58.978Z",
+      "updatedAt": "2026-08-07T10:39:59.114Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "claude-only",
+        "--episode",
+        "EP001"
+      ],
+      "details": {
+        "internalTokenHash": "0e167be92fe4788e4e8e2e1f2e0fb57cb6dbdaa7805adb138f3a4da96af3d21f",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "82ef93e7-34c2-4a6f-b8ed-8c0b16ab5225",
+      "stage": "composition-generation",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 22984,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:40:08.352Z",
+      "updatedAt": "2026-08-07T10:40:08.353Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "3eb7cfc84fd3a5f8428960a9a071e8d907163c6aa18d28b963f12619b58b25cb",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "82ef93e7-34c2-4a6f-b8ed-8c0b16ab5225",
+      "stage": "composition-generation",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 22984,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:40:08.352Z",
+      "updatedAt": "2026-08-07T10:40:08.478Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "3eb7cfc84fd3a5f8428960a9a071e8d907163c6aa18d28b963f12619b58b25cb",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "428c6cb4-3f53-4888-9969-7ce94440263c",
+      "stage": "composition-generation",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 9272,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:40:44.627Z",
+      "updatedAt": "2026-08-07T10:40:44.627Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8d608cb01c47e9442d6408f46dc6f6eaeb246c9331277ce985a1c9bf749a6d64",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "428c6cb4-3f53-4888-9969-7ce94440263c",
+      "stage": "composition-generation",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 9272,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:40:44.627Z",
+      "updatedAt": "2026-08-07T10:40:44.747Z",
+      "next": "slice and run full audit",
+      "command": [
+        "node",
+        "build/gen.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "8d608cb01c47e9442d6408f46dc6f6eaeb246c9331277ce985a1c9bf749a6d64",
+        "approvedScript": "gen",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "e5b32806-97e6-4996-9628-abe4f40f3414",
+      "stage": "episode-cursor-refresh",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4504,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:41:52.057Z",
+      "updatedAt": "2026-08-07T10:41:52.057Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "fcd7a4b7cec527c8ddb230675974153c4b879385c9d9ca4bc16b4b56a3e2094b",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "e5b32806-97e6-4996-9628-abe4f40f3414",
+      "stage": "episode-cursor-refresh",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP001",
+      "pid": 4504,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:41:52.057Z",
+      "updatedAt": "2026-08-07T10:41:52.139Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "fcd7a4b7cec527c8ddb230675974153c4b879385c9d9ca4bc16b4b56a3e2094b",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
-    "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
-    "stage": "structure-planning",
+    "runId": "428c6cb4-3f53-4888-9969-7ce94440263c",
+    "stage": "composition-generation",
     "status": "failed",
     "agent": "claude",
-    "episode": null,
-    "pid": 19356,
+    "episode": "EP001",
+    "pid": 9272,
     "parentRunId": null,
-    "startedAt": "2026-08-06T20:07:33.409Z",
-    "updatedAt": "2026-08-06T20:07:33.616Z",
-    "next": "draft the storyboard against the derived structure, not a fixed template",
+    "startedAt": "2026-08-07T10:40:44.627Z",
+    "updatedAt": "2026-08-07T10:40:44.747Z",
+    "next": "slice and run full audit",
     "command": [
       "node",
-      "build/tools/plan_structure.mjs",
-      "EP001"
+      "build/gen.mjs"
     ],
     "details": {
-      "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
-      "approvedScript": "structure:plan",
+      "internalTokenHash": "8d608cb01c47e9442d6408f46dc6f6eaeb246c9331277ce985a1c9bf749a6d64",
+      "approvedScript": "gen",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-06T20:07:33.616Z"
+    "failedAt": "2026-08-07T10:40:44.747Z"
   }
 }
