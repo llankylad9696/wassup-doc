@@ -53,13 +53,16 @@ const MAX_FILE_CHARS = 60_000; // DeepSeek's context is large, but keep single-c
 // under the time one serial pass took, and leaves room for other things sharing the same key.
 const SWEEP_CONCURRENCY = 25;
 
+// BOUNDS (2026-08-07, Phase 2.2). The flag parsing below used to hand-roll --interval-min and
+// nothing else, so `--loop` ran until the operator killed it. See build/audit/sweep_bounds.mjs for
+// why the fix-before-resweep hold is not by itself a terminating condition.
+//   --max-iterations N   passes (default 12)
+//   --max-minutes N      wall clock (default 240)
+//   --max-calls N        API calls, successful or not (default 2000)
+//   --max-usd N          spend ceiling; refuses to start if any model in play has no known rate
 const argv = process.argv.slice(2);
-const loop = argv.includes("--loop");
-const rescanAll = argv.includes("--rescan-all");
-const intervalMinFlagIdx = argv.indexOf("--interval-min");
-const intervalMinEq = argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1];
-const intervalMinSpace = intervalMinFlagIdx !== -1 ? argv[intervalMinFlagIdx + 1] : undefined;
-const intervalMin = Number(intervalMinEq ?? intervalMinSpace ?? 25);
+const bounds = parseSweepBounds(argv, { defaultIntervalMin: 25 });
+const { loop, rescanAll, intervalMin } = bounds;
 
 function readJsonSafe(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
@@ -88,8 +91,10 @@ function listToolFiles() {
 // previously each held a verbatim copy of this brief -- duplicated constants drifting apart, the exact
 // bug class the brief asks reviewers to flag.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
-import { outstandingSummary } from "../audit/outstanding_findings.mjs";
+import { outstandingSummary, SEVERITY_RE } from "../audit/outstanding_findings.mjs";
 import { buildIndex, contextFor, CONTEXT_VERSION } from "../audit/repo_context.mjs";
+import { createSweepBudget, EXIT_REASONS, formatSweepExit, parseSweepBounds } from "../audit/sweep_bounds.mjs";
+import { filesAwaitingConfirmation, recordReview } from "../audit/finding_recurrence.mjs";
 
 // Any revision to the brief OR to the per-file context pack invalidates every cached review -- see
 // reviewOneFile(). Both are part of what the reviewer actually saw, so both belong in the key.
@@ -131,8 +136,20 @@ async function callDeepseek(env, systemText, userText) {
   }, 150000);
   const finishReason = json.choices?.[0]?.finish_reason;
   const content = json.choices?.[0]?.message?.content ?? "";
-  if (finishReason === "length" && !content) throw new Error(`response truncated before any content (finish_reason=length, reasoning used the full token budget) -- raise max_tokens further`);
-  return content;
+  // Usage is returned so the run budget can price the call. Shaped to match lib/llm_client.mjs's
+  // estimateCost() input rather than DeepSeek's raw field names, so one rate table serves both.
+  const u = json.usage || {};
+  const usage = {
+    promptTokens: Number(u.prompt_tokens || 0),
+    completionTokens: Number(u.completion_tokens || 0),
+    cachedTokens: Number(u.prompt_cache_hit_tokens || u.prompt_tokens_details?.cached_tokens || 0),
+  };
+  if (finishReason === "length" && !content) {
+    const error = new Error(`response truncated before any content (finish_reason=length, reasoning used the full token budget) -- raise max_tokens further`);
+    error.usage = usage; // a truncated response still cost real tokens; the budget must see them
+    throw error;
+  }
+  return { content, usage };
 }
 
 function parseFindings(raw, filePath) {
@@ -153,7 +170,8 @@ function parseFindings(raw, filePath) {
 async function reviewFile(env, absPath) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   let content = fs.readFileSync(absPath, "utf8");
-  const truncated = content.length > MAX_FILE_CHARS;
+  const fullLength = content.length;
+  const truncated = fullLength > MAX_FILE_CHARS;
   if (truncated) content = content.slice(0, MAX_FILE_CHARS);
   const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
 
@@ -171,8 +189,12 @@ If you find nothing genuinely worth flagging under the rules above, reply {"find
 \`\`\`javascript
 ${content}
 \`\`\``;
-  const raw = await callDeepseek(env, "You are a careful, skeptical senior code reviewer. Only report real, concrete defects you can point to specific lines for -- never vague style opinions.", userText);
-  return { rel, ...parseFindings(raw, rel) };
+  const { content: raw, usage } = await callDeepseek(env, "You are a careful, skeptical senior code reviewer. Only report real, concrete defects you can point to specific lines for -- never vague style opinions.", userText);
+  // COVERAGE (2026-08-07, Phase 2.2). MAX_FILE_CHARS silently truncates: gen.mjs is 171KB against a
+  // 60,000-char cap, so a review of it saw the first 35% and a clean result looked exactly like a
+  // clean result on a file that was fully read. Recording both numbers means "no findings" can be
+  // read as "no findings in the third we showed it", which is a different and much weaker claim.
+  return { rel, ...parseFindings(raw, rel), usage, reviewedChars: content.length, totalChars: fullLength };
 }
 
 // reviewedAt is passed in, not read from the clock here: the state record and this heading must
@@ -198,7 +220,7 @@ function appendFindingsMd(rel, result, reviewedAt) {
 // queue. Local to this file rather than a new lib/ helper: this is the sweep's only caller, and this
 // project's own convention (build/tools/CLAUDE.md) is to promote to lib/ once a SECOND real caller
 // exists, not speculatively.
-async function reviewOneFile(env, state, absPath) {
+async function reviewOneFile(env, state, absPath, budget, awaitingConfirmation) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   const content = fs.readFileSync(absPath, "utf8");
   const hash = sha256(content);
@@ -209,9 +231,18 @@ async function reviewOneFile(env, state, absPath) {
   // is exactly the set the new lens exists to examine. Stored as a separate field so `sha256` stays
   // a pure content hash: triage_findings.mjs compares it against the live file on disk.
   const cached = state.files[rel];
-  if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
+  // AWAITING CONFIRMATION overrides the cache (2026-08-07, Phase 2.2). A finding is only confirmed
+  // once RECURRENCE_THRESHOLD independent reviews of the SAME bytes state it -- but an unchanged
+  // file is exactly what the cache skips, so without this bypass a provisional claim could never
+  // earn its second sighting and recurrence would be a mechanism that never fires. Bypassing is
+  // narrow: only files that currently hold a below-threshold claim against these exact bytes.
+  const needsConfirmingPass = awaitingConfirmation.get(rel) === hash;
+  if (!rescanAll && !needsConfirmingPass && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
+  const allowed = budget.checkBeforeCall();
+  if (!allowed.ok) return { rel, findingsCount: 0, errored: false, stopped: allowed.reason };
   try {
     const result = await reviewFile(env, absPath);
+    budget.noteCall({ model: MODEL, usage: result.usage });
     const reviewedAt = new Date().toISOString();
     appendFindingsMd(rel, result, reviewedAt);
     if (result.error) {
@@ -221,24 +252,53 @@ async function reviewOneFile(env, state, absPath) {
       console.error(`[deepseek_sweep] ${rel}: PARSE/RESPONSE ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, lastReviewedAt: reviewedAt, findingsCount: result.findings.length };
+    state.files[rel] = {
+      sha256: hash, briefHash: BRIEF_HASH, lastReviewedAt: reviewedAt,
+      findingsCount: result.findings.length,
+      reviewedChars: result.reviewedChars, totalChars: result.totalChars,
+    };
     writeJson(STATE_FILE, state);
-    console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s)`);
+    // Recurrence is recorded against the SAME lines outstanding_findings.mjs will later parse out of
+    // the markdown, produced by the same formatter, so the two cannot drift into disagreeing about
+    // what a finding line looks like.
+    const { confirmed, provisional } = recordReview(ROOT, {
+      file: rel, sha256: hash, sweep: "deepseek", model: MODEL, at: reviewedAt,
+      findingLines: findingLinesFor(result),
+    });
+    const coverage = result.totalChars > result.reviewedChars
+      ? ` [PARTIAL: reviewed ${result.reviewedChars} of ${result.totalChars} chars]`
+      : "";
+    console.log(`[deepseek_sweep] ${rel}: ${result.findings.length} finding(s) (${confirmed} confirmed, ${provisional} provisional)${coverage}`);
     return { rel, findingsCount: result.findings.length, errored: false };
   } catch (error) {
+    budget.noteCall({ model: MODEL, usage: error.usage });
     console.error(`[deepseek_sweep] ${rel}: FAILED -- ${error.message} (will retry next pass, not cached)`);
     return { rel, findingsCount: 0, errored: true };
   }
 }
 
-async function sweepOnce(env, state) {
+// The findings doc is the interface between the sweeps and the triage/recurrence machinery, so the
+// recurrence ledger is fed the rendered LINE, not the structured object -- byte-identical to what
+// appendFindingsMd writes and to what SEVERITY_RE later matches.
+function findingLinesFor(result) {
+  return result.findings
+    .map((f) => `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}`)
+    .filter((line) => SEVERITY_RE.test(line));
+}
+
+async function sweepOnce(env, state, budget) {
   const files = listToolFiles();
+  // Snapshotted once per pass, not per file: a claim confirmed by an earlier file in THIS pass must
+  // not change whether a later file is re-reviewed, or the set of work a pass does would depend on
+  // the order 25 concurrent workers happened to finish in.
+  const awaitingConfirmation = filesAwaitingConfirmation(ROOT);
   let cursor = 0;
-  let reviewed = 0, withFindings = 0, totalFindings = 0;
+  let reviewed = 0, withFindings = 0, totalFindings = 0, stoppedBy = null;
   async function worker() {
     while (cursor < files.length) {
       const absPath = files[cursor++];
-      const outcome = await reviewOneFile(env, state, absPath);
+      const outcome = await reviewOneFile(env, state, absPath, budget, awaitingConfirmation);
+      if (outcome?.stopped) { stoppedBy = outcome.stopped; cursor = files.length; break; }
       if (outcome && !outcome.errored) {
         reviewed++;
         if (outcome.findingsCount) { withFindings++; totalFindings += outcome.findingsCount; }
@@ -249,8 +309,9 @@ async function sweepOnce(env, state) {
     }
   }
   await Promise.all(Array.from({ length: Math.min(SWEEP_CONCURRENCY, files.length) }, worker));
-  console.log(`[deepseek_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings.`);
-  return reviewed;
+  const confirming = awaitingConfirmation.size ? `, ${awaitingConfirmation.size} re-reviewed for confirmation` : "";
+  console.log(`[deepseek_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings${confirming}.`);
+  return { reviewed, stoppedBy };
 }
 
 (async () => {
@@ -270,22 +331,37 @@ async function sweepOnce(env, state) {
   // "Outstanding" needs no separate resolution ledger: a finding stops being outstanding exactly
   // when its file's bytes change, and fixing a file necessarily changes its bytes. So there is no
   // way to mark work done without actually doing it, and no bookkeeping to drift out of sync.
+  const budget = createSweepBudget(bounds, { root: ROOT, provider: "deepseek", models: [MODEL], label: "deepseek_sweep" });
+  let exitReason = EXIT_REASONS.COMPLETED;
   do {
+    const gate = budget.checkBeforePass();
+    if (!gate.ok) { exitReason = gate.reason; break; }
+
     const pending = outstandingSummary(ROOT);
+    // Only CONFIRMED findings hold. `pending.total` counts claims seen by at least
+    // RECURRENCE_THRESHOLD independent reviews of unchanged bytes; a claim seen once is provisional
+    // and is re-reviewed rather than treated as a fact that stops all further work. See
+    // build/audit/finding_recurrence.mjs for the 2/3/1/0/3 measurement behind that split.
     if (pending.total > 0) {
       console.log(
-        `[deepseek_sweep] HOLDING -- ${pending.total} finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
-        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}). ` +
+        `[deepseek_sweep] HOLDING -- ${pending.total} CONFIRMED finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
+        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}; ` +
+        `plus ${pending.provisionalTotal} provisional awaiting a ${pending.recurrenceThreshold}nd sighting). ` +
         `Not sweeping again until they are fixed. Review: node build/tools/triage_findings.mjs`
       );
-      if (!loop) break;
+      if (!loop) { exitReason = EXIT_REASONS.OUTSTANDING_FINDINGS; break; }
       await sleep(intervalMin * 60 * 1000);
       continue;
     }
-    await sweepOnce(env, state);
-    if (loop) {
-      console.log(`[deepseek_sweep] sleeping ${intervalMin}min before next pass...`);
-      await sleep(intervalMin * 60 * 1000);
-    }
+
+    budget.notePass();
+    const { reviewed, stoppedBy } = await sweepOnce(env, state, budget);
+    if (stoppedBy) { exitReason = stoppedBy; break; }
+    if (!loop) { exitReason = reviewed ? EXIT_REASONS.COMPLETED : EXIT_REASONS.NO_WORK; break; }
+    console.log(`[deepseek_sweep] sleeping ${intervalMin}min before next pass...`);
+    await sleep(intervalMin * 60 * 1000);
   } while (loop);
+
+  // Always printed. A run that ends without saying why is one nobody can tell apart from a crash.
+  console.log(formatSweepExit("deepseek_sweep", budget.finish(exitReason)));
 })();

@@ -56,8 +56,16 @@ function severityOf(line) {
 }
 
 function main() {
-  const { current: all, superseded: totalStale, fixedSinceReview: totalFixedSince, bySweep } =
+  const { current: confirmed, provisional, superseded: totalStale, fixedSinceReview: totalFixedSince, bySweep } =
     outstandingFindings(ROOT);
+  // CONFIRMED vs PROVISIONAL (2026-08-07, Phase 2.2). Only confirmed findings hold the sweep loop,
+  // but provisional ones are still real output that a human may want to look at -- hiding them here
+  // would just move the 198-entry backlog out of sight rather than making it tractable. Default is
+  // confirmed-only so triage leads with what is actually load-bearing; --provisional adds the rest,
+  // --provisional-only shows just the unconfirmed set.
+  const provisionalOnly = process.argv.includes("--provisional-only");
+  const withProvisional = provisionalOnly || process.argv.includes("--provisional");
+  const all = provisionalOnly ? provisional : (withProvisional ? [...confirmed, ...provisional] : confirmed);
   for (const [name, info] of Object.entries(bySweep)) {
     if (info.unreadable) console.error(`triage_findings: skipping ${name} -- findings or state file unreadable`);
   }
@@ -70,10 +78,12 @@ function main() {
   }
 
   if (statsOnly) {
-    console.log(`current findings blocks:      ${selected.length}`);
+    console.log(`confirmed findings blocks:    ${confirmed.length}`);
+    console.log(`provisional findings blocks:  ${provisional.length}  (seen once; not blocking, re-reviewed for a 2nd sighting)`);
+    console.log(`selected blocks (this run):   ${selected.length}`);
     console.log(`superseded blocks skipped:    ${totalStale}`);
     console.log(`edited-since-review skipped:  ${totalFixedSince}`);
-    console.log(`files with current findings:  ${byFile.size}`);
+    console.log(`files with selected findings: ${byFile.size}`);
     return;
   }
 
@@ -94,8 +104,10 @@ function main() {
     for (const line of lines) console.log(line);
   }
 
+  const scope = provisionalOnly ? "provisional" : (withProvisional ? "confirmed + provisional" : "confirmed");
+  const hint = withProvisional ? "" : `; ${provisional.length} provisional block(s) hidden -- add --provisional to see them`;
   console.log(
-    `\n--- ${printedFindings} current finding(s) across ${byFile.size} file(s); ${totalStale} stale block(s) skipped ---`
+    `\n--- ${printedFindings} ${scope} finding(s) across ${byFile.size} file(s); ${totalStale} stale block(s) skipped${hint} ---`
   );
 }
 

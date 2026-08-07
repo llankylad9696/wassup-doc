@@ -73,10 +73,14 @@ const MAX_FILE_CHARS = 60_000;
 // to burn it) -- still fully parallel, just a smaller simultaneous slice.
 const SWEEP_CONCURRENCY = 12;
 
+// BOUNDS (2026-08-07, Phase 2.2) -- identical contract to deepseek_sweep.mjs; see
+// build/audit/sweep_bounds.mjs. Note --max-usd will REFUSE to start here: none of this pool's
+// models has a known rate in build/config/provider_capabilities.json, and a cost ceiling that
+// cannot be evaluated must fail rather than silently never fire. Bound this sweep with
+// --max-calls/--max-minutes instead until those rates are entered.
 const argv = process.argv.slice(2);
-const loop = argv.includes("--loop");
-const rescanAll = argv.includes("--rescan-all");
-const intervalMin = Number((argv.find((a) => a.startsWith("--interval-min="))?.split("=")[1]) || 25);
+const bounds = parseSweepBounds(argv, { defaultIntervalMin: 25 });
+const { loop, rescanAll, intervalMin } = bounds;
 
 function readJsonSafe(file, fallback) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } }
 function writeJson(file, doc) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`); }
@@ -100,8 +104,10 @@ function listToolFiles() {
 // tool held its own verbatim copy "kept in sync deliberately"; they had already drifted, and keeping
 // two independent reviewers honest requires them to receive an IDENTICAL brief, not a similar one.
 import { REPO_CONVENTIONS } from "../audit/sweep_conventions.mjs";
-import { outstandingSummary } from "../audit/outstanding_findings.mjs";
+import { outstandingSummary, SEVERITY_RE } from "../audit/outstanding_findings.mjs";
 import { buildIndex, contextFor, CONTEXT_VERSION } from "../audit/repo_context.mjs";
+import { createSweepBudget, EXIT_REASONS, formatSweepExit, parseSweepBounds } from "../audit/sweep_bounds.mjs";
+import { filesAwaitingConfirmation, recordReview } from "../audit/finding_recurrence.mjs";
 
 // Brief AND per-file context pack both feed the cache key -- both are part of what was reviewed.
 const BRIEF_HASH = sha256(`${REPO_CONVENTIONS}\ncontext-v${CONTEXT_VERSION}`).slice(0, 12);
@@ -134,6 +140,10 @@ async function callOpenCode(env, model, systemText, userText) {
   if (finishReason === "length" && !content) throw new Error(`response truncated before any content (finish_reason=length)`);
   return content;
 }
+// NOTE: no usage is threaded out of callOpenCode. That is deliberate rather than an omission --
+// none of this pool's models has a rate in provider_capabilities.json, so a usage figure could not
+// be priced anyway, and createSweepBudget already refuses --max-usd for exactly that reason. Calls
+// are still counted (--max-calls) and reported as unpriced, which is the honest description.
 
 function parseFindings(raw, filePath) {
   let parsed;
@@ -153,7 +163,8 @@ function parseFindings(raw, filePath) {
 async function reviewFile(env, model, absPath) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   let content = fs.readFileSync(absPath, "utf8");
-  const truncated = content.length > MAX_FILE_CHARS;
+  const fullLength = content.length;
+  const truncated = fullLength > MAX_FILE_CHARS;
   if (truncated) content = content.slice(0, MAX_FILE_CHARS);
   const userText = `File: ${rel}${truncated ? " (truncated to first " + MAX_FILE_CHARS + " chars)" : ""}
 
@@ -172,7 +183,9 @@ If you find nothing genuinely worth flagging under the rules above, reply {"find
 ${content}
 \`\`\``;
   const raw = await callOpenCode(env, model, "You are a careful, skeptical senior code reviewer. Only report real, concrete defects you can point to specific lines for -- never vague style opinions.", userText);
-  return { rel, model, ...parseFindings(raw, rel) };
+  // Coverage, same rationale as deepseek_sweep.mjs: a clean review of a truncated file must not be
+  // reportable as a clean review of the file.
+  return { rel, model, ...parseFindings(raw, rel), reviewedChars: content.length, totalChars: fullLength };
 }
 
 // reviewedAt is passed in so this heading and the state record carry the SAME instant -- see the
@@ -190,7 +203,7 @@ function appendFindingsMd(rel, result, reviewedAt) {
   fs.appendFileSync(FINDINGS_MD, block);
 }
 
-async function reviewOneFile(env, state, absPath, modelForIndex) {
+async function reviewOneFile(env, state, absPath, modelForIndex, budget, awaitingConfirmation) {
   const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
   const content = fs.readFileSync(absPath, "utf8");
   const hash = sha256(content);
@@ -198,36 +211,67 @@ async function reviewOneFile(env, state, absPath, modelForIndex) {
   // NECESSITY finding classes) must re-open every already-cached file, since those are precisely the
   // ones the old brief looked past. `sha256` stays a pure content hash for triage_findings.mjs.
   const cached = state.files[rel];
-  if (!rescanAll && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
+  // See deepseek_sweep.mjs: a provisional claim needs a second independent sighting of the SAME
+  // bytes, which the cache would otherwise make impossible. Cross-sweep confirmation matters most
+  // here -- this lane is a different model family, so its agreement is the strongest signal the
+  // recurrence ledger can receive.
+  const needsConfirmingPass = awaitingConfirmation.get(rel) === hash;
+  if (!rescanAll && !needsConfirmingPass && cached?.sha256 === hash && cached?.briefHash === BRIEF_HASH) return null;
+  const allowed = budget.checkBeforeCall();
+  if (!allowed.ok) return { rel, findingsCount: 0, errored: false, stopped: allowed.reason };
   try {
     const result = await reviewFile(env, modelForIndex, absPath);
+    budget.noteCall({ model: modelForIndex });
     const reviewedAt = new Date().toISOString();
     appendFindingsMd(rel, result, reviewedAt);
     if (result.error) {
       console.error(`[opencode_sweep] ${rel} (${modelForIndex}): ERROR -- ${result.error} (will retry next pass, not cached)`);
       return { rel, findingsCount: 0, errored: true };
     }
-    state.files[rel] = { sha256: hash, briefHash: BRIEF_HASH, model: modelForIndex, lastReviewedAt: reviewedAt, findingsCount: result.findings.length };
+    state.files[rel] = {
+      sha256: hash, briefHash: BRIEF_HASH, model: modelForIndex, lastReviewedAt: reviewedAt,
+      findingsCount: result.findings.length,
+      reviewedChars: result.reviewedChars, totalChars: result.totalChars,
+    };
     writeJson(STATE_FILE, state);
-    console.log(`[opencode_sweep] ${rel} (${modelForIndex}): ${result.findings.length} finding(s)`);
+    const { confirmed, provisional } = recordReview(ROOT, {
+      file: rel, sha256: hash, sweep: "opencode", model: modelForIndex, at: reviewedAt,
+      findingLines: findingLinesFor(result),
+    });
+    const coverage = result.totalChars > result.reviewedChars
+      ? ` [PARTIAL: reviewed ${result.reviewedChars} of ${result.totalChars} chars]`
+      : "";
+    console.log(`[opencode_sweep] ${rel} (${modelForIndex}): ${result.findings.length} finding(s) (${confirmed} confirmed, ${provisional} provisional)${coverage}`);
     return { rel, findingsCount: result.findings.length, errored: false };
   } catch (error) {
+    budget.noteCall({ model: modelForIndex });
     console.error(`[opencode_sweep] ${rel} (${modelForIndex}): FAILED -- ${error.message} (will retry next pass, not cached)`);
     return { rel, findingsCount: 0, errored: true };
   }
 }
 
-async function sweepOnce(env, state) {
+// Must render the finding line byte-identically to appendFindingsMd above, so the recurrence ledger
+// and the markdown parser in outstanding_findings.mjs are matching the same text.
+function findingLinesFor(result) {
+  return result.findings
+    .map((f) => `- **[${f.severity}${f.line ? `, line ${f.line}` : ""}] ${f.category}**: ${f.summary}`)
+    .filter((line) => SEVERITY_RE.test(line));
+}
+
+async function sweepOnce(env, state, budget) {
   const files = listToolFiles();
+  // Snapshotted once per pass -- see deepseek_sweep.mjs for why this must not be re-read per file.
+  const awaitingConfirmation = filesAwaitingConfirmation(ROOT);
   let cursor = 0;
-  let reviewed = 0, withFindings = 0, totalFindings = 0;
+  let reviewed = 0, withFindings = 0, totalFindings = 0, stoppedBy = null;
   async function worker() {
     while (cursor < files.length) {
       const index = cursor++;
       const absPath = files[index];
       const rel = path.relative(ROOT, absPath).replaceAll("\\", "/");
       const model = modelForFile(rel, index); // HARDCODED files get the strongest verified model
-      const outcome = await reviewOneFile(env, state, absPath, model);
+      const outcome = await reviewOneFile(env, state, absPath, model, budget, awaitingConfirmation);
+      if (outcome?.stopped) { stoppedBy = outcome.stopped; cursor = files.length; break; }
       if (outcome) {
         reviewed++;
         if (outcome.findingsCount) { withFindings++; totalFindings += outcome.findingsCount; }
@@ -236,8 +280,9 @@ async function sweepOnce(env, state) {
     }
   }
   await Promise.all(Array.from({ length: Math.min(SWEEP_CONCURRENCY, files.length) }, worker));
-  console.log(`[opencode_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings.`);
-  return reviewed;
+  const confirming = awaitingConfirmation.size ? `, ${awaitingConfirmation.size} re-reviewed for confirmation` : "";
+  console.log(`[opencode_sweep] pass complete: ${reviewed} file(s) reviewed, ${withFindings} with findings, ${totalFindings} total findings${confirming}.`);
+  return { reviewed, stoppedBy };
 }
 
 (async () => {
@@ -250,22 +295,35 @@ async function sweepOnce(env, state) {
   // FIX-BEFORE-RESWEEP -- same contract as deepseek_sweep.mjs, and deliberately reading the SAME
   // shared ledger: both sweeps hold while EITHER has outstanding findings. A second opinion that
   // keeps piling on while the first one's findings are unfixed is noise, not a second opinion.
+  const budget = createSweepBudget(bounds, {
+    root: ROOT, provider: "opencode",
+    models: [...HIGH_STAKES_POOL, ...NORMAL_MODEL_POOL], label: "opencode_sweep",
+  });
+  let exitReason = EXIT_REASONS.COMPLETED;
   do {
+    const gate = budget.checkBeforePass();
+    if (!gate.ok) { exitReason = gate.reason; break; }
+
     const pending = outstandingSummary(ROOT);
     if (pending.total > 0) {
       console.log(
-        `[opencode_sweep] HOLDING -- ${pending.total} finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
-        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}). ` +
+        `[opencode_sweep] HOLDING -- ${pending.total} CONFIRMED finding(s) across ${pending.files} file(s) still describe the code as it stands ` +
+        `(deepseek ${pending.bySweep.deepseek?.current ?? 0}, opencode ${pending.bySweep.opencode?.current ?? 0}; ` +
+        `plus ${pending.provisionalTotal} provisional awaiting a ${pending.recurrenceThreshold}nd sighting). ` +
         `Not sweeping again until they are fixed. Review: node build/tools/triage_findings.mjs`
       );
-      if (!loop) break;
+      if (!loop) { exitReason = EXIT_REASONS.OUTSTANDING_FINDINGS; break; }
       await sleep(intervalMin * 60 * 1000);
       continue;
     }
-    await sweepOnce(env, state);
-    if (loop) {
-      console.log(`[opencode_sweep] sleeping ${intervalMin}min before next pass...`);
-      await sleep(intervalMin * 60 * 1000);
-    }
+
+    budget.notePass();
+    const { reviewed, stoppedBy } = await sweepOnce(env, state, budget);
+    if (stoppedBy) { exitReason = stoppedBy; break; }
+    if (!loop) { exitReason = reviewed ? EXIT_REASONS.COMPLETED : EXIT_REASONS.NO_WORK; break; }
+    console.log(`[opencode_sweep] sleeping ${intervalMin}min before next pass...`);
+    await sleep(intervalMin * 60 * 1000);
   } while (loop);
+
+  console.log(formatSweepExit("opencode_sweep", budget.finish(exitReason)));
 })();

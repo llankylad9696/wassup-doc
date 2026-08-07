@@ -158,6 +158,10 @@ export const GATE_FILES_HARDCODED = [
   // two calls costing $0.00 in the ledger mean different things; a future tidy-up that merges them
   // back would look like a simplification and would silently restore an unbounded spend path.
   "build/tools/test_llm_cost.mjs",
+  // Pins that a --loop sweep terminates for a named reason, and that a finding must recur across
+  // independent reviews of the same bytes before it blocks. The two halves are useless apart --
+  // confirmation without the cache bypass is a gate that never opens -- so both are pinned together.
+  "build/tools/test_sweep_bounds.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",

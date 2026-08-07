@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { activeAdjudications, lineStatesClaim } from "./adjudications.mjs";
+import { claimsFor, passCountFor, readRecurrence, RECURRENCE_THRESHOLD } from "./finding_recurrence.mjs";
 
 const MATCH_TOLERANCE_MS = 2000;
 
@@ -77,15 +78,26 @@ const sameReview = (a, b) => {
 const SEVERITY_RE = /^\s*- \*\*\[(high|medium|low)\b/i;
 
 /**
- * @returns {{current: Array, superseded: number, fixedSinceReview: number, bySweep: object}}
- *          `current` blocks carry {file, at, body, sweep, model, findingCount}.
+ * RECURRENCE GATING (2026-08-07, Phase 2.2). `current` used to mean "any surviving finding line",
+ * and every such line blocked the sweep loop. But the reviewer is non-deterministic -- five reviews
+ * of byte-identical input returned 2, 3, 1, 0, 3 findings -- so a single sighting is one sample, not
+ * a fact. Lines now split by how many INDEPENDENT reviews of the same bytes have stated them:
+ *   - `current`     -- confirmed (>= RECURRENCE_THRESHOLD sightings). These block.
+ *   - `provisional` -- seen once. Recorded and triageable, but they do not hold the loop, and the
+ *                      sweeps deliberately re-review their files to give them a second look.
+ * Nothing is discarded; the distinction is only about what is strong enough to stop work.
+ *
+ * @returns {{current: Array, provisional: Array, superseded: number, fixedSinceReview: number, bySweep: object}}
+ *          blocks carry {file, at, body, sweep, model, findingCount}.
  */
 export function outstandingFindings(root) {
   const current = [];
+  const provisional = [];
   let superseded = 0;
   let fixedSinceReview = 0;
   let adjudicatedCount = 0;
   const bySweep = {};
+  const recurrence = readRecurrence(root);
   // Throws on a malformed register rather than defaulting to "suppress nothing": a register that
   // silently fails open would quietly resurrect adjudicated noise, and one that fails closed would
   // quietly bury real findings. Both are worse than stopping.
@@ -126,23 +138,50 @@ export function outstandingFindings(root) {
         ? findingLines.filter((line) => !adjudicatedClaims.some((claim) => lineStatesClaim(line, claim)))
         : findingLines;
       adjudicatedCount += findingLines.length - liveLines.length;
-      const findingCount = liveLines.length;
       // A block with no severity-tagged lines is an error notice (a truncated API response), not a
       // finding. It must not hold the loop hostage -- the sweep retries those on its own.
-      if (!findingCount) continue;
-      current.push({ ...block, sweep: sweep.name, model: record.model, findingCount, body: liveLines.join("\n") });
-      mine += findingCount;
+      if (!liveLines.length) continue;
+
+      const { claims } = claimsFor(root, block.file, record.sha256, recurrence);
+      const confirmedLines = [];
+      const provisionalLines = [];
+      for (const line of liveLines) {
+        // No recurrence record at all means this review predates the ledger (2026-08-07). Those
+        // are treated as PROVISIONAL rather than grandfathered in as confirmed: the 217-entry
+        // backlog they represent is precisely the population whose reliability is in question, and
+        // auto-confirming it would carry the old problem straight through the fix. They cost one
+        // more review each to promote, which is the whole point.
+        (passCountFor(line, claims) >= RECURRENCE_THRESHOLD ? confirmedLines : provisionalLines).push(line);
+      }
+      const common = { ...block, sweep: sweep.name, model: record.model };
+      if (confirmedLines.length) {
+        current.push({ ...common, findingCount: confirmedLines.length, body: confirmedLines.join("\n") });
+        mine += confirmedLines.length;
+      }
+      if (provisionalLines.length) {
+        provisional.push({ ...common, findingCount: provisionalLines.length, body: provisionalLines.join("\n") });
+      }
     }
     bySweep[sweep.name] = { current: mine, unreadable: false };
   }
 
-  return { current, superseded, fixedSinceReview, adjudicated: adjudicatedCount, lapsedAdjudications: lapsed, bySweep };
+  return { current, provisional, superseded, fixedSinceReview, adjudicated: adjudicatedCount, lapsedAdjudications: lapsed, bySweep };
 }
 
+/** `total` counts CONFIRMED findings only -- it is what the sweep loop holds on. `provisionalTotal`
+ *  is reported alongside so a held/unheld decision is never silently hiding a pile of one-sighting
+ *  claims: a run with 0 confirmed and 90 provisional should look different from a genuinely clean
+ *  one, and does. */
 export function outstandingSummary(root) {
-  const { current, bySweep, adjudicated, lapsedAdjudications } = outstandingFindings(root);
+  const { current, provisional, bySweep, adjudicated, lapsedAdjudications } = outstandingFindings(root);
   const total = current.reduce((sum, block) => sum + block.findingCount, 0);
-  return { total, files: current.length, adjudicated, lapsedAdjudications: lapsedAdjudications.length, bySweep };
+  const provisionalTotal = provisional.reduce((sum, block) => sum + block.findingCount, 0);
+  return {
+    total, files: current.length,
+    provisionalTotal, provisionalFiles: provisional.length,
+    recurrenceThreshold: RECURRENCE_THRESHOLD,
+    adjudicated, lapsedAdjudications: lapsedAdjudications.length, bySweep,
+  };
 }
 
 export { SEVERITY_RE };
