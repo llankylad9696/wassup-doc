@@ -46,8 +46,15 @@ function resolveTask(root, taskName) {
 // call to a jsonMode:true caller, which then fails JSON.parse on output the API would never have
 // produced in JSON mode. Only !jsonMode responses are cached unconditionally, so that direction is
 // exactly the one that happens.
-function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode) {
-  const key = JSON.stringify({ task, model, promptText, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
+// THE ATTACHED MEDIA IS PART OF THE QUESTION (2026-08-07). This keyed on prompt text alone, so two
+// calls with an IDENTICAL prompt and DIFFERENT images returned the same cached answer -- the first
+// image's answer, served for every later one. For any vision task that asks a fixed question about
+// varying media, that collapses every judgement onto whichever candidate happened to go first.
+// Confirmed live and unambiguously: three unrelated images (a supermarket aisle, spoons of sugar, a
+// tuna tin) all came back described as the same shopping trolley. A cache that answers a question
+// nobody asked is worse than no cache at all.
+function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "") {
+  const key = JSON.stringify({ task, model, promptText, mediaFingerprint, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(root, "build", "task_cache", "llm", `${task}-${hash}.json`);
 }
