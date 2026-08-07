@@ -19,6 +19,7 @@ import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
 } from "./lib/review.mjs";
+import { actionRequirementFor } from "./lib/action_intent.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -388,6 +389,66 @@ check("a reported window must still be truthful on a contextual beat", () => {
   const errors = validateSelection(selection, videoCandidate, 1, { actionRequirement: { mode: "contextual" } })
     .filter((e) => /exceeds candidate duration/i.test(e));
   assert.ok(errors.length, "a contextual beat does not get to record a window running past the clip");
+});
+
+
+// ---- THE CLASSIFIER ITSELF DISCRIMINATES -------------------------------------------------------
+// The fixture's narration is uniformly declarative, so it resolves to 0 required / 26 contextual.
+// That is truthful for that corpus but proves nothing about discrimination: a classifier that
+// answered "contextual" unconditionally would score identically on it. These cases carry the
+// positive instances the fixture lacks, so a collapse onto any single universal answer fails here.
+console.log("");
+console.log("ACTION INTENT CLASSIFICATION");
+
+check("discriminates: asserted physical action -> required", () => {
+  const r = actionRequirementFor("video", "workers remove damaged packages from the line", "the packing line");
+  assert.equal(r.mode, "required");
+  assert.ok(/remove/.test(r.description), "the record must name the action the episode actually asserted");
+  assert.equal(r.ownerLayer, "beat");
+});
+
+check("discriminates: trend/context narration -> contextual", () => {
+  const r = actionRequirementFor("video", "supermarkets increasingly moved toward larger suburban stores", "supermarkets");
+  assert.equal(r.mode, "contextual");
+  assert.equal(r.description, undefined, "a contextual beat must not describe an action it never asserted");
+});
+
+check("discriminates: document/statistic narration -> contextual", () => {
+  assert.equal(actionRequirementFor("video", "the document shows a forty two percent decline", "the filing").mode, "contextual");
+});
+
+check("non-video media carries no action requirement", () => {
+  assert.equal(actionRequirementFor("image", "workers remove damaged packages", "the line").mode, "none");
+});
+
+check("inflections match, and the noun/verb collision errs toward more evidence", () => {
+  assert.equal(actionRequirementFor("video", "a hand reaching for the shelf", "shelf").mode, "required");
+  // KNOWN AND DELIBERATE: "packages" is both a noun plural and a verb inflection, so this resolves
+  // to required though nothing is packaged. Pinned rather than hidden -- the error direction is what
+  // matters. It demands MORE evidence, so the cost is a rejected candidate, never a false accept.
+  assert.equal(actionRequirementFor("video", "the packages sit on the shelf", "shelf").mode, "required",
+    "if this ever returns contextual, the collision was resolved toward LESS evidence -- check why");
+});
+
+// ---- EXACTLY ONE AUTHORITY ---------------------------------------------------------------------
+// The requirement is decided once, by the planner, and consumed as a typed value. A consumer that
+// re-derives it from mediaType is a second authority that can silently disagree -- which is what
+// happened: llm_review_media's ledger check independently demanded a window from every cached video
+// verdict, so a correct contextual verdict could never be reused and re-review was paid forever.
+check("no consumer re-derives action-required status from mediaType", () => {
+  const TOOLS = path.join(process.cwd(), "build", "tools");
+  for (const relative of ["lib/review.mjs", "llm_review_media.mjs"]) {
+    const source = fs.readFileSync(path.join(TOOLS, relative), "utf8");
+    source.split("\n").forEach((line, index) => {
+      if (line.trim().startsWith("//")) return;
+      if (!/actionVisible|actionRequired|ledgerWindowValid/.test(line)) return;
+      assert.ok(!/mediaType\s*[!=]==?\s*"video"/.test(line),
+        `${relative}:${index + 1} decides an action requirement from mediaType; it must read actionRequirement.mode`);
+    });
+  }
+  const planner = fs.readFileSync(path.join(TOOLS, "author_grocery_media_plan.mjs"), "utf8");
+  assert.ok(!/PHYSICAL_ACTION_VERBS/.test(planner),
+    "the narration analysis must live only in lib/action_intent.mjs, never be copied back into a consumer");
 });
 
 if (failures) {

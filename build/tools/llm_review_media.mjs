@@ -303,10 +303,17 @@ async function reviewCandidate(name, record, candidate) {
   // candidate, different intentSignature) still held the stale window. Re-check the same invariant
   // llm_review_media enforces on a fresh call before trusting a cache hit; a bad cached verdict now
   // falls through to a real re-review instead of being served forever.
+  // ONE AUTHORITY ON WHETHER AN ACTION IS MANDATORY (2026-08-07). This check used to demand a finite
+  // window from any cached video verdict, which is a third place independently deciding "video implies
+  // action" -- the exact assumption actionRequirement replaced. On a contextual beat the correct
+  // verdict has a null window, so this judged every correct cache entry invalid and forced a paid
+  // re-review of the same candidate forever: the cache could never hit for contextual video. The
+  // planner's actionRequirement.mode decides; this only re-checks the invariant that mode implies.
   const ledgerWindowValid = (mediaType) => {
     if (mediaType !== "video") return true;
     const from = Number(ledgerHit?.verdict?.selection?.actionVisibleFrom), until = Number(ledgerHit?.verdict?.selection?.actionVisibleUntil);
-    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) return false;
+    // An absent window is correct on a contextual beat and disqualifying on an action-required one.
+    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) return !actionRequiredFor(record);
     // Allocation coverage is NOT part of intentSignature (mediaType+mustShow+mustAvoid only), so the
     // same candidate's cached window from a beat needing a SHORTER slot must not be blindly reused for
     // a beat needing a longer one -- re-check it here too (2026-07-31, same class of fix).

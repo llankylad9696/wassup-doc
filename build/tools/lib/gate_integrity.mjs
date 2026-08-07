@@ -57,6 +57,9 @@ export const GATE_FILES_HARDCODED = [
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",
   "build/tools/lib/invocation_log.mjs",
+  // The single authority on whether a beat requires a visible action. HARDCODED because a silent
+  // edit here would relax an evidence requirement everywhere at once without touching the reviewer.
+  "build/tools/lib/action_intent.mjs",
   "build/tools/lib/review.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
