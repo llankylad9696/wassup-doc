@@ -10928,5 +10928,25 @@
     "outputSummary": "",
     "prevHash": "ae2c259543b8fd6a46473c0536777dfafd785c6da0fdf6c86a7c1c2f7a966a0c",
     "entryHash": "e78c039d0966cf43f56e5440ccceec81963063b3643f553b341b506bb5e80eca"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason mustShow was built from hardcoded niche literals in the universal planner ('Bread/grocery-category', 'truthful bread category context'), and since llm_review_media hands mustShow to the reviewer as a literal checklist that lib/review hard-fails against, those literals were",
+    "startedAt": "2026-08-07T15:29:57.463Z",
+    "finishedAt": "2026-08-07T15:30:03.700Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: mustShow was built from hardcoded niche literals in the universal planner ('Bread/grocery-category', 'truthful bread category context'), and since llm_review_media hands mustShow to the reviewer as a literal checklist that lib/review hard-fails against, those literals were the semantic contract every candidate on every channel was judged by; the wording now comes from channel_profile media_semantics with a fail-closed check and is led by each",
+    "prevHash": "e78c039d0966cf43f56e5440ccceec81963063b3643f553b341b506bb5e80eca",
+    "entryHash": "c238a26366e0d98c7fd9c17931f78d090c9211f494ec07166c3d959c3f36b1f1"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason mustShow was built from hardcoded niche literals in the universal planner ('Bread/grocery-category', 'truthful bread category context'), and since llm_review_media hands mustShow to the reviewer as a literal checklist that lib/review hard-fails against, those literals were",
+    "startedAt": "2026-08-07T15:29:57.463Z",
+    "finishedAt": "2026-08-07T15:30:03.712Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c238a26366e0d98c7fd9c17931f78d090c9211f494ec07166c3d959c3f36b1f1",
+    "entryHash": "155670832b967e5c7683e1c7ce6946811eccfc4711b732cc47424c120e7e079b"
   }
 ]

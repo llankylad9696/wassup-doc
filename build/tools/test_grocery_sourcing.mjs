@@ -5,6 +5,7 @@ import path from "node:path";
 const ROOT = process.cwd();
 import {validateSearchPasses} from "./lib/sourcing_policy.mjs";
 import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
+import {resolveMediaSemantics} from "./lib/channel_framing.mjs";
 
 const baseItem = {
   name:"bread-package",
@@ -62,8 +63,8 @@ assert(exact.relevanceScore >= 100);
 // to look like bread.
 //
 // The test is behavioural rather than a text search of the planner, because the requirement is not
-// "the file lacks a word" but "the vocabulary comes from the channel". Every niche-flavoured word
-// in a generated mustShow must be traceable to channel data or to the episode's own script.
+// "the file lacks a word" but "the vocabulary is resolved from the niche". Every niche-flavoured
+// word in a generated mustShow must be traceable to the resolved niche or the episode's own script.
 {
   const planFile = path.join(ROOT, "build", "media_plan.json");
   const profileFile = path.join(ROOT, "build", "intelligence", "channel_profile.json");
@@ -71,13 +72,23 @@ assert(exact.relevanceScore >= 100);
     const plan = JSON.parse(fs.readFileSync(planFile, "utf8"));
     const profile = JSON.parse(fs.readFileSync(profileFile, "utf8"));
 
-    assert.ok(profile.media_semantics?.categoryLabel && profile.media_semantics?.categoryContextPhrase,
-      "channel_profile.json must define media_semantics.categoryLabel and .categoryContextPhrase -- the planner fails closed without them rather than guessing a niche");
+    // OWNERSHIP. The vocabulary is NICHE-owned. It briefly lived in channel_profile.json, which
+    // would have written "niche == channel" into the architecture -- two channels can share a niche
+    // and phrase it differently, and one channel can later cover several. The channel declares
+    // niche_id; the niche config supplies the words. Assert both halves so a future edit cannot
+    // quietly move the words back up a layer.
+    const semantics = resolveMediaSemantics(ROOT);
+    assert.equal(semantics.ownerLayer, "niche",
+      "media semantics must resolve as niche-owned; a channel-owned resolution re-couples niche to channel");
+    assert.ok(!profile.media_semantics,
+      "channel_profile.json must not carry media_semantics -- the channel declares niche_id and the niche owns its own vocabulary");
+    assert.ok(semantics.categoryLabel && semantics.categoryContextPhrase,
+      "the resolved niche must supply categoryLabel and categoryContextPhrase -- the planner fails closed rather than guessing a niche");
 
-    // Everything the channel or the episode legitimately said. A niche word is allowed only if it
+    // Everything the niche or the episode legitimately said. A niche word is allowed only if it
     // appears here; otherwise the planner invented it.
     const sanctioned = [
-      JSON.stringify(profile.media_semantics),
+      JSON.stringify(semantics),
       ...(plan.items || []).flatMap(item => [item.narrativeContext, item.visualIntent, item.intendedUse]),
     ].join(" ").toLowerCase();
 
@@ -90,7 +101,7 @@ assert(exact.relevanceScore >= 100);
         for (const word of NICHE_WORDS) {
           if (!new RegExp(word, "i").test(entry)) continue;
           if (sanctioned.includes(word)) continue;
-          offenders.push(`${item.name}: "${word}" in mustShow came from neither the channel profile nor the episode`);
+          offenders.push(`${item.name}: "${word}" in mustShow came from neither the resolved niche nor the episode`);
         }
       }
     }
@@ -105,4 +116,4 @@ assert(exact.relevanceScore >= 100);
   }
 }
 
-console.log("GROCERY SOURCING TEST PASS: query hygiene, multi-term relevance, and channel-sourced (not hardcoded) mustShow vocabulary verified.");
+console.log("GROCERY SOURCING TEST PASS: query hygiene, multi-term relevance, and niche-resolved (not hardcoded, not channel-owned) mustShow vocabulary verified.");

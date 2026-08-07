@@ -91,3 +91,57 @@ export function channelFraming(root = process.cwd()) {
     sensationalism: nonEmpty(profile.editorial?.sensationalism) ? profile.editorial.sensationalism.trim() : null,
   };
 }
+
+export const NICHE_SEMANTICS_REL = "build/config/niche_media_semantics.json";
+
+/** The domain vocabulary the media plan uses to phrase what a beat must show.
+ *
+ *  OWNERSHIP (2026-08-07). This is NICHE-owned, not channel-owned. The niche literals
+ *  ("Bread/grocery-category", "truthful bread category context") were removed from
+ *  author_grocery_media_plan.mjs earlier the same day and briefly landed in channel_profile.json,
+ *  which would have baked in "niche == channel" -- two channels can share a niche and express it
+ *  differently, and one channel can later run several subdomains or formats. So the channel only
+ *  DECLARES its niche (channel_profile.niche_id) and the vocabulary lives in the niche config.
+ *
+ *  TEMPORARY SHAPE, NOT TEMPORARY OWNERSHIP. The ownership above is final; only the resolution
+ *  path here is interim. Phase 3 replaces this function with resolvedContext.mediaSemantics, where
+ *  platform -> channel -> audience -> niche -> format -> episode -> beat each get a chance to
+ *  contribute and every field records the layer that supplied it. The return shape already carries
+ *  ownerLayer/resolvedFrom so that swap changes the planner's import, not its semantics.
+ *
+ *  FAIL CLOSED, for the same reason channelFraming() does: a media plan phrased against the wrong
+ *  niche produces well-formed mustShow entries that the reviewer then enforces as a literal
+ *  checklist, so every candidate on that channel is judged against another domain's vocabulary. */
+export function resolveMediaSemantics(root = process.cwd()) {
+  const profile = loadProfile(root);
+  const nicheId = nonEmpty(profile.niche_id) ? profile.niche_id.trim() : null;
+  if (!nicheId) {
+    throw new Error(`channel_framing: ${CHANNEL_PROFILE_REL} has no "niche_id", so the media plan cannot resolve which domain's vocabulary to phrase beats in. Declare the channel's niche rather than letting shared code guess one.`);
+  }
+
+  const file = path.join(root, "build", "config", "niche_media_semantics.json");
+  if (!fs.existsSync(file)) {
+    throw new Error(`channel_framing: ${NICHE_SEMANTICS_REL} is missing, so niche "${nicheId}" has no media vocabulary.`);
+  }
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`channel_framing: ${NICHE_SEMANTICS_REL} is unreadable (${error.message})`); }
+
+  const entry = doc.niches?.[nicheId];
+  if (!entry) {
+    const known = Object.keys(doc.niches || {}).join(", ") || "none";
+    throw new Error(`channel_framing: niche "${nicheId}" is not defined in ${NICHE_SEMANTICS_REL} (defined: ${known}). Add the niche's own vocabulary there; do not fall back to another niche's wording.`);
+  }
+  if (!nonEmpty(entry.categoryLabel) || !nonEmpty(entry.categoryContextPhrase)) {
+    throw new Error(`channel_framing: niche "${nicheId}" in ${NICHE_SEMANTICS_REL} is missing categoryLabel and/or categoryContextPhrase, which the media plan needs to phrase what a beat must show.`);
+  }
+
+  return {
+    categoryLabel: entry.categoryLabel.trim(),
+    categoryContextPhrase: entry.categoryContextPhrase.trim(),
+    genericCoverageExamples: (entry.genericCoverageExamples || []).filter(nonEmpty).map((v) => v.trim()),
+    ownerLayer: "niche",
+    nicheId,
+    resolvedFrom: `${NICHE_SEMANTICS_REL}#niches.${nicheId}`,
+  };
+}

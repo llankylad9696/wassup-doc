@@ -26,13 +26,10 @@ import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
-import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import { dominantStyleProfile, resolveMediaSemantics } from "./lib/channel_framing.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
-// The channel's own subject vocabulary. Read here rather than hardcoded below so this planner
-// stays channel-agnostic; see the media_semantics use site for why.
-const CHANNEL_PROFILE = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "intelligence", "channel_profile.json"), "utf8"));
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -405,21 +402,21 @@ for (const [globalIndex, shot] of shots.entries()) {
   // own footage grammar (REFERENCE_VIDEO_FORENSICS.md) doesn't chase a literal depiction for most
   // coverage regardless of claim type, so this is now the default mustShow template for every
   // video/image beat, not a special case reserved for process/abstract claims.
-  // NICHE WORDING COMES FROM THE CHANNEL, NOT FROM THIS FILE (2026-08-07, narrow Phase 4.2 slice).
+  // NICHE WORDING IS RESOLVED, NOT WRITTEN HERE (2026-08-07, narrow Phase 4.2 slice).
   // "Bread/grocery-category" and "truthful bread category context" were literals here, in universal
   // planner code, so every channel on this pipeline described its beats in bread terms. The fixture
   // exposed the concrete cost: a semantic reviewer would have judged real media against a bread
   // contract, and freezing those verdicts as goldens would have baked one niche into the test
-  // baseline. Only the wording moved -- to channel_profile.json's media_semantics. Every integrity
-  // requirement below is unchanged, and nothing here was loosened to help fixture media pass.
-  const semantics = CHANNEL_PROFILE.media_semantics;
-  if (!semantics || !String(semantics.categoryLabel || "").trim() || !String(semantics.categoryContextPhrase || "").trim())
-    throw new Error(
-      `channel profile has no media_semantics.categoryLabel / .categoryContextPhrase. The media plan ` +
-      `cannot describe what a beat must show without knowing this channel's subject vocabulary, and ` +
-      `guessing it would silently reintroduce another channel's niche. Add media_semantics to ` +
-      `build/intelligence/channel_profile.json.`);
-  const coverageExamples = (semantics.genericCoverageExamples || []).filter(v => String(v || "").trim());
+  // baseline.
+  //
+  // The wording is NICHE-owned. It briefly lived in channel_profile.json, which would have locked in
+  // "niche == channel" -- two channels can share a niche and phrase it differently. So this file
+  // consumes a RESOLVED value (ownerLayer + resolvedFrom recorded on it) and never reads a profile
+  // artifact itself. Phase 3 swaps resolveMediaSemantics() for resolvedContext.mediaSemantics with
+  // no change to the semantics below. Every integrity requirement below is unchanged, and nothing
+  // here was loosened to help fixture media pass.
+  const semantics = resolveMediaSemantics();
+  const coverageExamples = semantics.genericCoverageExamples;
   const alternatives = ["literal brand-specific footage", ...coverageExamples].join(", ");
   // The SHOT's own semantic intent leads the phrase; the channel vocabulary only frames it. Both
   // fields are already carried on the topic and used elsewhere in this file, so this adds no new

@@ -1,5 +1,6 @@
 {
   "primary_niche": "consumer grocery label investigations and food-safety buying guidance",
+  "niche_id": "grocery-label-investigation",
   "format": "evidence-led senior listicle explainer",
   "profile_mix": {
     "explainer": 0.35,
@@ -25,14 +26,5 @@
     "scripts/EP001/script.md: ranked ten-brand bread investigation plus three recommendations; repeated ingredient-label, ownership, certification, and testing claims.",
     "production/FORMAT_DNA.json: fast listicle hook, evidence-oriented product closeups, burned captions, proof holds, and frequent media changes.",
     "research/reference_videos/REFERENCE_VIDEO_FORENSICS.md: competitor references establish visual rhythm, lower-third treatment, transition restraint, and proof-first editorial language."
-  ],
-  "media_semantics": {
-    "_why": "Niche wording used when the media plan phrases what a beat must show. It lives HERE, in the channel profile, because it is a property of THIS channel -- author_media_plan is universal code and must not name a niche. A different channel supplies different words; no shared code changes.",
-    "categoryLabel": "Grocery-category",
-    "categoryContextPhrase": "truthful grocery category context",
-    "genericCoverageExamples": [
-      "generic food-industry process or supply-chain b-roll",
-      "category stock imagery"
-    ]
-  }
+  ]
 }
