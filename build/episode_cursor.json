@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-07T11:04:32.697Z",
+  "generatedAt": "2026-08-07T16:51:21.836Z",
   "episode": "EP900",
-  "executionMapSha256": "aeb9060f7e97ee6bc2d45d3d06ef0032fcf599686b199a32cb1cc33a9b283d07",
-  "planSha256": "e4257c63ee46df4276ef60e5467c8b1ddc0e85ec164b075138bf6d4ff20fb389",
+  "executionMapSha256": "f254d5ffad1df1c0bec81edbfe39a465b220969edbe55440aacdcac326d9b915",
+  "planSha256": "f1385012fdc78646eb2f54c3bf3a74be96f90f67bee32e176fcfdc1b49965b7d",
   "stage": {
-    "id": "S09",
-    "name": "media-plan-validation",
-    "status": "PASS",
+    "id": "S13",
+    "name": "media-shortlist",
+    "status": "READY",
     "actor": "claude",
-    "runId": null,
-    "heartbeat": "2026-08-07T11:04:11.177Z",
-    "exactCommand": "npm.cmd run media:library",
-    "nextStageId": "S10"
+    "runId": "1d3b3a02-347c-492a-b594-c29c94db2f0a",
+    "heartbeat": "2026-08-07T16:27:02.448Z",
+    "exactCommand": "npm.cmd run media:shortlist",
+    "nextStageId": "S14"
   },
   "itemCursor": {
-    "completedItems": 0,
+    "completedItems": 26,
     "totalItems": 26,
-    "remainingItems": 26,
+    "remainingItems": 0,
     "lastCompletedItem": null,
     "failuresSoFar": 0,
     "remainingAllocationIds": []
@@ -35,7 +35,9 @@
     ],
     "requiredNow": [
       "build/media_plan.json",
-      "build/media_plan.json"
+      "assets/history/_review/candidates.json",
+      "assets/history/_review/shortlist.json",
+      "assets/history/_review/shortlist.json"
     ]
   },
   "acquisitionBudget": {
@@ -77,5 +79,5 @@
       ]
     }
   },
-  "nextAction": "Continue at S10 only after the current stage evidence passes."
+  "nextAction": "S13 is ready. Run npm.cmd run history:strips to materialize the exact current shortlist; then inspect visible evidence in a separate review stage."
 }

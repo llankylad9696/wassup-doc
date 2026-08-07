@@ -2,32 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T16:27:24.585Z",
+  "updatedAt": "2026-08-07T16:51:21.905Z",
   "lastCompleted": {
-    "runId": "96eca0d4-74a5-420a-bc8a-a4e4584ee8c3",
-    "stage": "llm-media-review-draft",
+    "runId": "00345826-5c0b-4e3f-b3b7-898aacf0ca63",
+    "stage": "episode-cursor-refresh",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 22808,
+    "pid": 15764,
     "parentRunId": null,
-    "startedAt": "2026-08-07T16:27:01.822Z",
-    "updatedAt": "2026-08-07T16:27:02.448Z",
-    "next": "run history:review as a separate stage to independently verify this evidence",
+    "startedAt": "2026-08-07T16:51:21.570Z",
+    "updatedAt": "2026-08-07T16:51:21.905Z",
+    "next": "observational only -- no next pipeline step",
     "command": [
       "node",
-      "build/tools/llm_review_media.mjs",
-      "--name",
-      "item_1_detail_shot002_stock"
+      "build/tools/refresh_episode_cursor.mjs"
     ],
     "details": {
-      "internalTokenHash": "5fa4d3648b22abf19eb5a4cb16eb1fa5cf15e94c0ad4a03f8b4d98e3fba04fa9",
-      "approvedScript": "media:review:llm",
+      "internalTokenHash": "2fe565065530bc1b3f19d0ed1558055bac0313bc5b2e199e9253ef2b16236f85",
+      "approvedScript": "cursor:refresh",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T16:27:02.448Z"
+    "completedAt": "2026-08-07T16:51:21.905Z"
   },
   "active": {},
   "history": [
@@ -7802,6 +7800,52 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "00345826-5c0b-4e3f-b3b7-898aacf0ca63",
+      "stage": "episode-cursor-refresh",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15764,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:51:21.570Z",
+      "updatedAt": "2026-08-07T16:51:21.575Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "2fe565065530bc1b3f19d0ed1558055bac0313bc5b2e199e9253ef2b16236f85",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "00345826-5c0b-4e3f-b3b7-898aacf0ca63",
+      "stage": "episode-cursor-refresh",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15764,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:51:21.570Z",
+      "updatedAt": "2026-08-07T16:51:21.905Z",
+      "next": "observational only -- no next pipeline step",
+      "command": [
+        "node",
+        "build/tools/refresh_episode_cursor.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "2fe565065530bc1b3f19d0ed1558055bac0313bc5b2e199e9253ef2b16236f85",
+        "approvedScript": "cursor:refresh",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
