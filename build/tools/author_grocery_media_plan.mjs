@@ -30,6 +30,9 @@ import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
+// The channel's own subject vocabulary. Read here rather than hardcoded below so this planner
+// stays channel-agnostic; see the media_semantics use site for why.
+const CHANNEL_PROFILE = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "intelligence", "channel_profile.json"), "utf8"));
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -402,14 +405,36 @@ for (const [globalIndex, shot] of shots.entries()) {
   // own footage grammar (REFERENCE_VIDEO_FORENSICS.md) doesn't chase a literal depiction for most
   // coverage regardless of claim type, so this is now the default mustShow template for every
   // video/image beat, not a special case reserved for process/abstract claims.
-  const permissivePhrase = (categoryLabel) => `${categoryLabel} content plausibly connected to ${shot.topic.subject} -- literal brand-specific footage, generic food-industry process or supply-chain b-roll or stock imagery, or general bread-category context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`;
+  // NICHE WORDING COMES FROM THE CHANNEL, NOT FROM THIS FILE (2026-08-07, narrow Phase 4.2 slice).
+  // "Bread/grocery-category" and "truthful bread category context" were literals here, in universal
+  // planner code, so every channel on this pipeline described its beats in bread terms. The fixture
+  // exposed the concrete cost: a semantic reviewer would have judged real media against a bread
+  // contract, and freezing those verdicts as goldens would have baked one niche into the test
+  // baseline. Only the wording moved -- to channel_profile.json's media_semantics. Every integrity
+  // requirement below is unchanged, and nothing here was loosened to help fixture media pass.
+  const semantics = CHANNEL_PROFILE.media_semantics;
+  if (!semantics || !String(semantics.categoryLabel || "").trim() || !String(semantics.categoryContextPhrase || "").trim())
+    throw new Error(
+      `channel profile has no media_semantics.categoryLabel / .categoryContextPhrase. The media plan ` +
+      `cannot describe what a beat must show without knowing this channel's subject vocabulary, and ` +
+      `guessing it would silently reintroduce another channel's niche. Add media_semantics to ` +
+      `build/intelligence/channel_profile.json.`);
+  const coverageExamples = (semantics.genericCoverageExamples || []).filter(v => String(v || "").trim());
+  const alternatives = ["literal brand-specific footage", ...coverageExamples].join(", ");
+  // The beat's OWN anchors lead the phrase, so two beats never receive the same sentence: what this
+  // shot must show is a property of the shot, and the channel vocabulary only frames it.
+  const beatIntent = [shot.topic.subject, ...(shot.visualAnchors || [])].filter(Boolean);
+  const permissivePhrase = () => `${semantics.categoryLabel} content plausibly connected to ${beatIntent.join(" / ")} -- ${alternatives}, or general ${semantics.categoryLabel.toLowerCase()} context are ALL acceptable; a literal depiction of ${shot.topic.subject} specifically is not required`;
+  // Still a literal: de-hardcoding the frame size is Phase 4.1 (renderProfile) and threading it
+  // here would smuggle unrelated work into a scoped fix.
+  const framing = "clear editable framing at 1920 by 1080";
   const mustShow = cls.mediaType === "video"
-    ? [permissivePhrase("Bread/grocery-category"), "truthful bread category context supporting the narration", "clear editable framing at 1920 by 1080"]
+    ? [permissivePhrase(), `${semantics.categoryContextPhrase} supporting the narration`, framing]
     : cls.mediaType === "brand-logo"
       ? [shot.topic.subject, "the current recognizable brand mark", "clean legible logo geometry"]
       : cls.mediaType === "document"
         ? [shot.topic.subject, "a genuine source or evidence artifact", "legible evidence relevant to the narration"]
-        : [permissivePhrase("Bread/grocery-category"), "truthful bread category context without impersonating the named brand", "clear editable framing at 1920 by 1080"];
+        : [permissivePhrase(), `${semantics.categoryContextPhrase} without impersonating the named brand`, framing];
   const base = {
     beatId,
     allocationId,

@@ -10868,5 +10868,65 @@
     "outputSummary": "",
     "prevHash": "d89d38a289219c3485a18e382c2573b5dc9fb35443bcd24728e6ff22c1922d98",
     "entryHash": "896985141fefabb3a6dbb662d8147a74eb60e3bb3e36d56d4b199866384e8c20"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/lib/provider_clients.mjs build/tools/fetch_history_media.mjs",
+    "startedAt": "2026-08-07T15:17:21.509Z",
+    "finishedAt": "2026-08-07T15:17:21.509Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/lib/provider_clients.mjs, build/tools/fetch_history_media.mjs",
+    "prevHash": "896985141fefabb3a6dbb662d8147a74eb60e3bb3e36d56d4b199866384e8c20",
+    "entryHash": "b7133d376fa695c0e5234e96acf5d147dd1d344058646bd2d029532a3c1db446"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T15:17:21.517Z",
+    "finishedAt": "2026-08-07T15:17:21.920Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "b7133d376fa695c0e5234e96acf5d147dd1d344058646bd2d029532a3c1db446",
+    "entryHash": "05c984cebe1d58042ac89c9ff94b7cc890e40233d2fb3ebd51e53b9986adab18"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T15:17:22.923Z",
+    "finishedAt": "2026-08-07T15:17:22.986Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "05c984cebe1d58042ac89c9ff94b7cc890e40233d2fb3ebd51e53b9986adab18",
+    "entryHash": "a39ace98dd68a108366d9b26387e229791d11a8f111582f6c88c38800bea1d7c"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T15:17:41.873Z",
+    "finishedAt": "2026-08-07T15:17:42.311Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "a39ace98dd68a108366d9b26387e229791d11a8f111582f6c88c38800bea1d7c",
+    "entryHash": "c7cfffa3f3ffd9fe524664be3b7f2c5e73755e7d0a022d5a5a347d429d4e6a4e"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--candidates",
+    "startedAt": "2026-08-07T15:18:00.689Z",
+    "finishedAt": "2026-08-07T15:18:01.157Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c7cfffa3f3ffd9fe524664be3b7f2c5e73755e7d0a022d5a5a347d429d4e6a4e",
+    "entryHash": "ae2c259543b8fd6a46473c0536777dfafd785c6da0fdf6c86a7c1c2f7a966a0c"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T15:18:02.204Z",
+    "finishedAt": "2026-08-07T15:18:14.866Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "ae2c259543b8fd6a46473c0536777dfafd785c6da0fdf6c86a7c1c2f7a966a0c",
+    "entryHash": "e78c039d0966cf43f56e5440ccceec81963063b3643f553b341b506bb5e80eca"
   }
 ]
