@@ -49,7 +49,14 @@ assets/vendor/backdrops/*.mov
 # regeneration of a tracked spec by a tracked generator, so git gains nothing by carrying the
 # binaries and the churn. Regenerate with: npm run fixture -- --spec build/fixtures/<spec>.json
 # The SPECS in build/fixtures/*.json stay tracked -- they are the fixture's definition.
-assets/fixtures/
+# Trailing /* rather than /: git never descends into an EXCLUDED DIRECTORY, so a
+# "!assets/fixtures/corpus/" negation under "assets/fixtures/" would silently do nothing.
+assets/fixtures/*
+# ...except the frozen core corpus. That media is real, hash-pinned and MUST be committed:
+# the fixture suite runs offline against it, and its contentHash values are only meaningful
+# if the exact bytes travel with the repo.
+!assets/fixtures/corpus/
+!assets/fixtures/corpus/**
 build/fixtures/EP9*_manifest.json
 videos/EP9*/
 scripts/EP9*/

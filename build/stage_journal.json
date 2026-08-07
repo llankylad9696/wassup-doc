@@ -2,31 +2,32 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T14:07:01.422Z",
+  "updatedAt": "2026-08-07T14:13:34.677Z",
   "lastCompleted": {
-    "runId": "d72860a9-8a45-42e3-b333-c21ac02f64aa",
-    "stage": "history-candidates",
+    "runId": "c24f6bef-100f-4f27-915c-95342564bfa3",
+    "stage": "history-review-artifacts",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 20960,
+    "pid": 8140,
     "parentRunId": null,
-    "startedAt": "2026-08-07T14:07:00.260Z",
-    "updatedAt": "2026-08-07T14:07:01.422Z",
-    "next": "shortlist current immutable batch",
+    "startedAt": "2026-08-07T14:13:19.291Z",
+    "updatedAt": "2026-08-07T14:13:34.677Z",
+    "next": "inspect every preview strip and waveform",
     "command": [
       "node",
       "build/tools/fetch_history_media.mjs",
-      "--candidates"
+      "--strips"
     ],
     "details": {
-      "internalTokenHash": "8d45ec40b35faa2387c315ce7e01fc710ee5310f2f6bfef3dbdb686b243346d5",
-      "approvedScript": "history:candidates",
+      "internalTokenHash": "7cd0f6f9686ab3c8e96e1a970297e45caaab69e6ab2bac4a458e0be4c1a3704c",
+      "approvedScript": "history:strips",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T14:07:01.422Z"
+    "completedAt": "2026-08-07T14:13:34.677Z"
   },
   "active": {},
   "history": [
@@ -2056,18 +2057,233 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "0b1b2822-a921-43ca-8731-524a87d0226f",
+      "stage": "history-candidates",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 7528,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:11:58.308Z",
+      "updatedAt": "2026-08-07T14:11:58.309Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "68eb2705202d25fa332f2ad6e437bcc2bd78f845cd1d2f83c0fab044414fd856",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "0b1b2822-a921-43ca-8731-524a87d0226f",
+      "stage": "history-candidates",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 7528,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:11:58.308Z",
+      "updatedAt": "2026-08-07T14:11:58.779Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "68eb2705202d25fa332f2ad6e437bcc2bd78f845cd1d2f83c0fab044414fd856",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "c06afe0a-7fae-4929-9be4-dc694757f025",
+      "stage": "history-candidates",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 27224,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:12:11.445Z",
+      "updatedAt": "2026-08-07T14:12:11.446Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "7c39ee5ef38635c692fca3871ecadc923a0224c9985d76198c5ebe0312f10349",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c06afe0a-7fae-4929-9be4-dc694757f025",
+      "stage": "history-candidates",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 27224,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:12:11.445Z",
+      "updatedAt": "2026-08-07T14:12:11.926Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "7c39ee5ef38635c692fca3871ecadc923a0224c9985d76198c5ebe0312f10349",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "07eabc9b-de9c-48e0-9ee0-300c0b3880e1",
+      "stage": "history-candidates",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22272,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:12:44.228Z",
+      "updatedAt": "2026-08-07T14:12:44.233Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "009fca1ad5f01104a4cd0fb299c7ee348441396b5db9bcd1283917de0093c0b9",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "07eabc9b-de9c-48e0-9ee0-300c0b3880e1",
+      "stage": "history-candidates",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 22272,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:12:44.228Z",
+      "updatedAt": "2026-08-07T14:12:45.369Z",
+      "next": "shortlist current immutable batch",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--candidates"
+      ],
+      "details": {
+        "internalTokenHash": "009fca1ad5f01104a4cd0fb299c7ee348441396b5db9bcd1283917de0093c0b9",
+        "approvedScript": "history:candidates",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "c24f6bef-100f-4f27-915c-95342564bfa3",
+      "stage": "history-review-artifacts",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8140,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:13:19.291Z",
+      "updatedAt": "2026-08-07T14:13:19.291Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "7cd0f6f9686ab3c8e96e1a970297e45caaab69e6ab2bac4a458e0be4c1a3704c",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "c24f6bef-100f-4f27-915c-95342564bfa3",
+      "stage": "history-review-artifacts",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8140,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:13:19.291Z",
+      "updatedAt": "2026-08-07T14:13:34.344Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "7cd0f6f9686ab3c8e96e1a970297e45caaab69e6ab2bac4a458e0be4c1a3704c",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "c24f6bef-100f-4f27-915c-95342564bfa3",
+      "stage": "history-review-artifacts",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 8140,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T14:13:19.291Z",
+      "updatedAt": "2026-08-07T14:13:34.677Z",
+      "next": "inspect every preview strip and waveform",
+      "command": [
+        "node",
+        "build/tools/fetch_history_media.mjs",
+        "--strips"
+      ],
+      "details": {
+        "internalTokenHash": "7cd0f6f9686ab3c8e96e1a970297e45caaab69e6ab2bac4a458e0be4c1a3704c",
+        "approvedScript": "history:strips",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
-    "runId": "cd231305-65d6-4f95-9cc2-62477f413970",
+    "runId": "c06afe0a-7fae-4929-9be4-dc694757f025",
     "stage": "history-candidates",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 18780,
+    "pid": 27224,
     "parentRunId": null,
-    "startedAt": "2026-08-07T14:05:14.150Z",
-    "updatedAt": "2026-08-07T14:05:14.680Z",
+    "startedAt": "2026-08-07T14:12:11.445Z",
+    "updatedAt": "2026-08-07T14:12:11.926Z",
     "next": "shortlist current immutable batch",
     "command": [
       "node",
@@ -2075,11 +2291,11 @@
       "--candidates"
     ],
     "details": {
-      "internalTokenHash": "7768ccf9b294cfed5f94be35807ecc8d10a521de426a544da2c5b05305dbf4c5",
+      "internalTokenHash": "7c39ee5ef38635c692fca3871ecadc923a0224c9985d76198c5ebe0312f10349",
       "approvedScript": "history:candidates",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-07T14:05:14.680Z"
+    "failedAt": "2026-08-07T14:12:11.926Z"
   }
 }

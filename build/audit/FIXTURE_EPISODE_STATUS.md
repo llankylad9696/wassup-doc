@@ -98,6 +98,60 @@ only provider the run will use.
 
 This needs care rather than speed — it touches the gate that decides whether sourcing may begin.
 
+## RESOLVED: the open decision above
+
+Provider selection and preflight are now scoped to the fixture adapter for reserved episodes only,
+keyed on the HARDCODED `isFixtureEpisode`. Commit `57796fa`. The full chain now runs offline:
+preflight -> providers -> media plan -> candidates -> shortlist -> strips.
+
+## Frozen media corpus (2026-08-07)
+
+`build/fixtures/fetch_corpus.mjs` bootstraps a committed corpus of **real** Pexels media into
+`assets/fixtures/corpus/` — 19 assets, 10.1 MB, ceiling 25 MB. Video is trimmed to 10s at 1280px
+long edge, which is what keeps it committable without dropping resolution (resolution exercises
+geometry; full clip length exercises nothing). 10s is deliberate: shorter clips than a beat window
+would trip `audit_all.mjs` LOOP VISIBILITY findings that are fixture artifacts, not real defects.
+
+`index.json` carries `contentHash` per asset and re-verifies on every run, hard-failing on drift
+rather than silently refetching — a corpus that repairs itself cannot prove it is frozen.
+
+`corpusTier: "core"` exists so a future `extended` tier can hold richer media outside git under the
+same `contentHash` identity. Not implemented; the field prevents a later migration. This matters
+because the regression corpus is meant to GROW — every production defect becomes a permanent
+fixture — and unbounded growth inside git would eventually make the repo unusable.
+
+**`.gitignore` subtlety:** the parent pattern must be `assets/fixtures/*`, not `assets/fixtures/`.
+Git never descends into an excluded directory, so the `!assets/fixtures/corpus/` negation silently
+does nothing under the directory form. It was written the wrong way first.
+
+### Synthetic scenario, real media — keep these separate
+
+The episode marker and an asset's rights are different things and must not be collapsed:
+
+    fixtureScenario   synthetic
+    fixtureNarrative  synthetic
+    fixtureClaims     synthetic
+    fixtureMedia      real-reviewed   <- carries TRUTHFUL provider/source/licence/hash evidence
+    fixtureNetwork    none after bootstrap
+
+`SYNTHETIC_MARKER` stays exactly what it is — a statement that the *episode* is fabricated. It must
+NOT be repurposed as a rights status. Real Pexels media gets its real licence recorded; the marker
+does not overwrite it. Designing it this way lets future asset classes coexist without overloading
+one marker: real-reviewed, generated, document, archive, vertical, deliberately-corrupt,
+near-duplicate.
+
+## Phase 3 autonomy blocker: `build/data.mjs` has no producer
+
+Verified 2026-08-07 by searching every writer in `build/tools/`: **nothing writes `build/data.mjs`.**
+`compile_storyboard.mjs:38-45` only validates it (duration match, `LOCKED_MEDIA_PATHS[]` length and
+order against the storyboard). It is hand-authored by an agent, every episode.
+
+That makes it a hard blocker for unattended production, and it is recorded here rather than worked
+around: the fixture must NOT author a special fixture-only `data.mjs`, because doing so would hide
+the gap behind a green fixture run and prove nothing about autonomy. Either a deterministic producer
+is built in Phase 3 and the fixture exercises it, or the pipeline is not autonomous and the run
+summary should say so.
+
 ## Traps already hit, recorded so they are not re-hit
 
 - **Provider search cache masked a fix.** `searchProvider` caches by (provider, query, options) with
