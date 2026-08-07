@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
+import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -158,10 +159,14 @@ if (epMatch) {
   }
   const stateFile = path.join(ROOT_DIR, "PIPELINE_STATE.md");
   const state = fs.existsSync(stateFile) ? fs.readFileSync(stateFile, "utf8") : "";
+  // PRECEDENCE FIX (2026-08-07). This list used to put TH_Converted.json first, ahead of the
+  // audio.json that transcribe_aai.mjs actually writes. A stale TH_Converted.json left by a
+  // hand-run would therefore shadow the fresh transcript and every derived timestamp would be
+  // quietly wrong -- a silent-wrong-data failure, worse than the missing-file one. The shared
+  // resolver always returns canonical first; the two repo-level legacy paths below are kept as
+  // a trailing fallback because they predate the per-episode transcript directory entirely.
   const transcriptPaths = [
-    path.join(ROOT_DIR, "videos", ep, "build", "transcript", "TH_Converted.json"),
-    path.join(ROOT_DIR, "videos", ep, "build", "transcript", "audio.json"),
-    path.join(ROOT_DIR, "videos", ep, "build", "transcript", "audio.wav.json"),
+    ...transcriptCandidates(ROOT_DIR, ep),
     path.join(ROOT_DIR, "build", "th_audio.wav.json"),
     path.join(ROOT_DIR, "build", "th_audio.json"),
   ];
@@ -197,7 +202,10 @@ if (epMatch) {
   // in data.mjs equals a transcript word start ±0.05s. FAIL closed, no waiver path.
   {
     const snapPath = path.join(ROOT_DIR, "build", "snap_report.json");
-    const cueTranscript = path.join(ROOT_DIR, "videos", ep, "build", "transcript", "TH_Converted.json");
+    // Resolved, not constructed (2026-08-07). findTranscript is the non-throwing probe because
+    // the block below already reports a missing transcript as a provenance FAIL and must keep
+    // printing the rest of the audit rather than aborting the whole suite here.
+    const cueTranscript = findTranscript(ROOT_DIR, ep)?.path ?? canonicalTranscriptPath(ROOT_DIR, ep);
     const dataSrc = fs.readFileSync(path.join(ROOT_DIR, "build", "data.mjs"), "utf8");
     const announces = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)/g)].map(m => ({ n: +m[1], announce: +m[2] }));
     if (!fs.existsSync(snapPath)) {

@@ -32,6 +32,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadWords, findCue, tokenize } from "./transcript_cue.mjs";
+import { resolveTranscript } from "./transcript_path.mjs";
 
 // Ordinal-list openers ("Number ten,", "Best option number 3.", "#4 -"). Stripping this prefix
 // off a beat's first sentence leaves the named entity, which is what the sourcing queries want.
@@ -138,7 +139,8 @@ function alignCue(words, sentence, fromIdx) {
  * @param {object} options
  * @param {string} options.root        repo root
  * @param {string} options.episode     the active episode id, EP followed by three digits
- * @param {string} [options.transcript] transcript path; defaults to the episode's TH_Converted.json
+ * @param {string} [options.transcript] explicit transcript path; defaults to the episode's
+ *        canonical transcript as resolved by transcript_path.mjs
  * @returns {Array<{section,cue,domain,subject,exact,context,broaderTerms,startSec}>}
  *          in script order. The first beat carries cue:null (its boundary is t=0 by definition),
  *          matching what every downstream consumer already expects of the opening section.
@@ -168,9 +170,12 @@ export function loadEntities({ root, episode, transcript } = {}) {
   const overridesFile = path.join(scriptDir, "entities.json");
   const overrides = fs.existsSync(overridesFile) ? readJson(overridesFile) : {};
 
-  const transcriptFile = transcript || path.join(root, "videos", episode, "build", "transcript", "TH_Converted.json");
-  if (!fs.existsSync(transcriptFile))
-    throw new Error(`entity_manifest: transcript ${path.relative(root, transcriptFile)} is missing -- cues must be aligned to the real recording, never to the script alone`);
+  // Resolved, not constructed (2026-08-07) -- see transcript_path.mjs. The resolver throws with
+  // the episode and every attempted path; the wrapper keeps this module's own framing about why
+  // a transcript is mandatory here.
+  let transcriptFile;
+  try { transcriptFile = resolveTranscript(root, episode, { explicit: transcript || "" }).path; }
+  catch (error) { throw new Error(`entity_manifest: ${error.message}\ncues must be aligned to the real recording, never to the script alone`); }
   const { words, durationSec } = loadWords(transcriptFile);
   if (!(durationSec > 0)) throw new Error(`entity_manifest: ${episode} transcript reports no runtime`);
 

@@ -13,6 +13,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { resolveTranscript } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("guard_snap.mjs");
 
 const ROOT = process.cwd();
@@ -27,9 +28,12 @@ const EP = (process.env.EPISODE_ID || (dataSrc.match(/\b(EP\d{3})\b/) || [])[1] 
 if (!EP) die("cannot determine EPISODE_ID (set env or put EPxxx in build/data.mjs header)");
 process.env.EPISODE_ID = EP;
 
-const transcriptPath = path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json");
-if (!fs.existsSync(transcriptPath))
-  die(`no transcript at ${transcriptPath} — run \`npm run transcribe\` first (master §2: transcript precedes gen, always)`);
+// Resolved, not constructed (2026-08-07) -- see lib/transcript_path.mjs. The resolver's own throw
+// already names the episode, every path tried, and the remedy command, so the die() wrapper only
+// has to preserve this tool's exit convention.
+let transcriptPath;
+try { transcriptPath = resolveTranscript(ROOT, EP).path; }
+catch (error) { die(`${error.message}\n(master §2: transcript precedes gen, always)`); }
 
 const reportPath = path.join(ROOT, "build", "snap_report.json");
 const liveHash = () => crypto.createHash("sha256").update(fs.readFileSync(transcriptPath)).digest("hex").slice(0, 16);

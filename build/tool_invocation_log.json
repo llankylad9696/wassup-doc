@@ -10448,5 +10448,25 @@
     "outputSummary": "",
     "prevHash": "166ec6de4d4725f0a53e09c091980c121c67891c023241c462d8b8f75f7ad6f6",
     "entryHash": "e65ee54c7130eb00ad434b5a95d752141d95f9e58094fc2fc262d68e0cc2c27d"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corr",
+    "startedAt": "2026-08-07T08:50:42.957Z",
+    "finishedAt": "2026-08-07T08:50:48.713Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md",
+    "prevHash": "e65ee54c7130eb00ad434b5a95d752141d95f9e58094fc2fc262d68e0cc2c27d",
+    "entryHash": "6df8e80f802b3230bc8a1fa1dfef1607db44fc32c881878683751c3b4309ca2f"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corr",
+    "startedAt": "2026-08-07T08:50:42.957Z",
+    "finishedAt": "2026-08-07T08:50:48.727Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6df8e80f802b3230bc8a1fa1dfef1607db44fc32c881878683751c3b4309ca2f",
+    "entryHash": "624d070d626c23061b0f84ca6c1d45474bbed306d22214bfc201ed00158e946c"
   }
 ]

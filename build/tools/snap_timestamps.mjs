@@ -27,6 +27,7 @@ verifyGateIntegrity("snap_timestamps.mjs");
 
 const ROOT = process.cwd();
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
+import { resolveTranscript } from "./lib/transcript_path.mjs";
 autoLogInvocation("snap_timestamps.mjs", process.argv.slice(2));
 const argv = process.argv.slice(2);
 const get = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i+1] : def; };
@@ -38,9 +39,12 @@ const dataPath = get("--data", path.join(ROOT, "build", "data.mjs"));
 const dataSrc0 = fs.readFileSync(dataPath, "utf8");
 const EP = (epArg || (dataSrc0.match(/\b(EP\d{3})\b/) || [])[1] || "").toUpperCase();
 if (!EP) { console.error("snap: cannot determine episode id (pass EPxxx or put it in data.mjs header)"); process.exit(1); }
-const transcriptPath = get("--transcript", path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"));
-
-if (!fs.existsSync(transcriptPath)) { console.error("transcript not found:", transcriptPath); process.exit(1); }
+// Resolved, not constructed (2026-08-07) -- see lib/transcript_path.mjs. --transcript still
+// overrides, but a --transcript that does not exist now fails loudly instead of silently falling
+// through to a default that happens to work.
+let transcriptPath;
+try { transcriptPath = resolveTranscript(ROOT, EP, { explicit: get("--transcript", "") }).path; }
+catch (error) { console.error(`snap: ${error.message}`); process.exit(1); }
 
 // ── Word index ────────────────────────────────────────────────────────────────
 const transcriptRaw = fs.readFileSync(transcriptPath);

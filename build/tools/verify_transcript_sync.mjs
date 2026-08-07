@@ -22,6 +22,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
+import { resolveTranscript } from "./lib/transcript_path.mjs";
 
 verifyGateIntegrity("verify_transcript_sync.mjs");
 
@@ -35,8 +36,10 @@ const dataSrc = fs.readFileSync(dataPath, "utf8");
 const EP = (process.env.EPISODE_ID || (dataSrc.match(/\b(EP\d{3})\b/) || [])[1] || "").toUpperCase();
 if (!EP) die("cannot determine EPISODE_ID (set env or put EPxxx in build/data.mjs header)");
 
-const transcriptPath = path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json");
-if (!fs.existsSync(transcriptPath)) die(`no transcript at ${transcriptPath}`);
+// Resolved, not constructed (2026-08-07) -- see lib/transcript_path.mjs.
+let transcriptPath;
+try { transcriptPath = resolveTranscript(ROOT, EP).path; }
+catch (error) { die(error.message); }
 const { words, durationSec } = loadWords(transcriptPath);
 
 const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());

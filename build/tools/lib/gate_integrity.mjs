@@ -111,6 +111,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/guard_snap.mjs",
   "build/tools/verify_transcript_sync.mjs",
   "build/tools/lib/transcript_cue.mjs",
+  // transcript_path.mjs (2026-08-07) is HARDCODED for the same reason transcript_cue.mjs is: it
+  // decides WHICH recording every timestamp in the episode is derived from. Its predecessor state
+  // -- nine hand-built copies of the path, six of them naming a file the producer never writes --
+  // both hard-broke gen.mjs and let a stale legacy transcript silently outrank the real one.
+  "build/tools/lib/transcript_path.mjs",
   "build/tools/lib/plan_binding.mjs",
   "build/tools/lib/census_integrity.mjs",
   "build/tools/lib/entity_manifest.mjs",
@@ -145,6 +150,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_architecture_regressions.mjs",
   "build/tools/test_grocery_sourcing.mjs",
   "build/tools/test_execution_blueprint.mjs",
+  // Pins the canonical-transcript contract (2026-08-07), including the repo-wide scan that stops
+  // any tool rebuilding the dead TH_Converted.json literal. Unpinned, the scan could be quietly
+  // weakened and the nine-site drift would simply recur.
+  "build/tools/test_transcript_path.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",

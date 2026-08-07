@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-06T20:29:23.814Z",
+  "updatedAt": "2026-08-07T08:50:48.744Z",
   "lastCompleted": {
-    "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
+    "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": null,
-    "pid": 25808,
+    "pid": 420,
     "parentRunId": null,
-    "startedAt": "2026-08-06T20:29:11.869Z",
-    "updatedAt": "2026-08-06T20:29:23.814Z",
+    "startedAt": "2026-08-07T08:50:42.895Z",
+    "updatedAt": "2026-08-07T08:50:48.744Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
+      "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
     ],
     "details": {
-      "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
+      "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-06T20:29:23.814Z"
+    "completedAt": "2026-08-07T08:50:48.744Z"
   },
   "active": {},
   "history": [
@@ -176,6 +176,58 @@
       ],
       "details": {
         "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 420,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T08:50:42.895Z",
+      "updatedAt": "2026-08-07T08:50:42.896Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
+      ],
+      "details": {
+        "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 420,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T08:50:42.895Z",
+      "updatedAt": "2026-08-07T08:50:48.744Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
+      ],
+      "details": {
+        "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
         "approvedScript": "mode",
         "allowDescendants": true
       },

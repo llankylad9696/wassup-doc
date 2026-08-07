@@ -27,6 +27,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import { resolveTranscript } from "./lib/transcript_path.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -34,7 +35,9 @@ const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
 if (!EPISODE) throw new Error("author_grocery_media_plan: could not resolve an active episode id (declare build/production_mode.json, or pass EPxxx / set EPISODE_ID) -- this tool must never fall back to a hardcoded episode");
-const TRANSCRIPT = path.join(ROOT, "videos", EPISODE, "build", "transcript", "TH_Converted.json");
+// Resolved, not constructed (2026-08-07): this built TH_Converted.json, a name transcribe_aai.mjs
+// never writes. See lib/transcript_path.mjs for the full incident.
+const TRANSCRIPT = resolveTranscript(ROOT, EPISODE).path;
 // Channel identity, resolved once and fail-closed rather than written in as literals -- see
 // lib/channel_framing.mjs. PLAN_PROFILE_ID reads the documentary profile's own id so the plan and
 // that config cannot disagree about which profile the episode was planned against.

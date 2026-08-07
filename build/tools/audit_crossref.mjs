@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import { resolveTranscript } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("audit_crossref.mjs");
 
 const ROOT = process.cwd();
@@ -49,12 +50,12 @@ let scriptText = "";
 for (const f of scriptCandidates) scriptText += "\n" + fs.readFileSync(f, "utf8");
 if (!scriptCandidates.length) { console.error(`FAIL: no script file found for ${EP} (checked scripts/${EP}/script.md and *${EP}*script*.md in the project root) — script provenance is mandatory`); process.exit(2); }
 
-const transcriptPaths = [
-  path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"),
-  path.join(ROOT, "videos", EP, "build", "transcript", "audio.json"),
-];
-const transcriptPath = transcriptPaths.find(p => fs.existsSync(p));
-if (!transcriptPath) { console.error(`FAIL: no transcript found for ${EP} — run npm run transcribe first`); process.exit(2); }
+// PRECEDENCE FIX (2026-08-07): this listed TH_Converted.json ahead of the audio.json the
+// producer writes, so a stale legacy file would shadow the fresh transcript. See
+// lib/transcript_path.mjs.
+let transcriptPath;
+try { transcriptPath = resolveTranscript(ROOT, EP).path; }
+catch (error) { console.error(`FAIL: ${error.message}`); process.exit(2); }
 const transcript = JSON.parse(fs.readFileSync(transcriptPath, "utf8"));
 const transcriptText = (transcript.segments || []).map(s => s.text).join(" ");
 

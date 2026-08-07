@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
+import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -432,11 +433,15 @@ fs.mkdirSync(OUT, { recursive: true });
 // once here; word-level timing lets captions land in perfect sync with the VO (same source
 // snap_timestamps.mjs already uses for card timing).
 const TRANSCRIPT_WORDS = (() => {
-  const tPath = path.join(ROOT, "videos", EPISODE_ID, "build", "transcript", "TH_Converted.json");
-  if (!fs.existsSync(tPath)) {
-    throw new Error(`gen: mandatory transcript missing at ${tPath} — captions and timing cannot be verified`);
-  }
-  const tr = JSON.parse(fs.readFileSync(tPath, "utf8"));
+  // 2026-08-07: this built videos/<EP>/build/transcript/TH_Converted.json, which
+  // transcribe_aai.mjs has never written (it always emits audio.json -- its header, line 189).
+  // Because reset_episode.mjs clears videos/<EP>/ by design, the throw below fired on every
+  // freshly reset workspace, i.e. at the start of every episode: `npm run gen` could not
+  // succeed. Resolved through the shared resolver so the producer's filename and the consumer's
+  // expectation cannot drift apart again.
+  const resolved = resolveTranscript(ROOT, EPISODE_ID);
+  if (resolved.legacy) console.error(`gen: reading LEGACY transcript ${path.relative(ROOT, resolved.path)} -- re-run npm run transcribe to produce the canonical ${CANONICAL_BASENAME}`);
+  const tr = JSON.parse(fs.readFileSync(resolved.path, "utf8"));
   const words = [];
   if (Array.isArray(tr.segments)) {
     for (const seg of tr.segments) for (const w of (seg.words || [])) {

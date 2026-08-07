@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import { transcriptCandidates } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
 
 const ROOT = process.cwd();
@@ -101,10 +102,12 @@ const tPathArg = argv.includes("--transcript") ? argv[argv.indexOf("--transcript
 // local-transcription path) shadowed a perfectly good AssemblyAI transcript further down and killed
 // the run. Pick the first candidate that actually SATISFIES the attestation; the attestation itself
 // is unchanged and still mandatory, and the per-candidate reasons are reported when none qualifies.
+// 2026-08-07: the per-episode entries were hand-built with TH_Converted.json first -- a name the
+// producer never writes -- ahead of the real audio.json. Sourced from the shared resolver now,
+// which always orders canonical before legacy. See lib/transcript_path.mjs.
 const tCandidates = [tPathArg, path.join(ROOT, "build", "th_audio.json"),
   path.join(ROOT, "build", "th_audio.wav.json"), path.join(BASE, "transcript.json"),
-  path.join(ROOT, "videos", EP, "build", "transcript", "TH_Converted.json"),
-  path.join(ROOT, "videos", EP, "build", "transcript", "audio.json")]
+  ...transcriptCandidates(ROOT, EP)]
   .filter(Boolean).filter(p => fs.existsSync(p));
 let tPath = null, tDoc = null;
 const tRejections = [];
