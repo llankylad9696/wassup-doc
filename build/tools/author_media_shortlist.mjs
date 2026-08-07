@@ -111,16 +111,16 @@ function shortlistFor(beats) {
   const out = {};
   const detail = {};
   for (const beat of beats) {
+    // RELEVANCE IS STRICTLY PRIMARY, DIVERSITY IS ONLY A TIEBREAK. A subtractive score was tried
+    // first and was wrong in the exact case that matters here: with `min(relevance, exposure*N)` the
+    // penalty is zero for every zero-relevance candidate, so the assets with no keyword match -- the
+    // ones most in need of spreading -- were the only ones never spread, and one of them was
+    // shortlisted into 13 of 26 beats. Ordering by relevance first and exposure second cannot trade
+    // a relevant candidate away for an unseen irrelevant one at any weighting.
     const ranked = [...beat.eligible].map((candidate) => {
       const priorExposure = exposure.get(candidate.id) || 0;
       const relevance = candidate.relevanceScore || 0;
       return { candidate, relevance, priorExposure };
-      // RELEVANCE IS STRICTLY PRIMARY, DIVERSITY IS ONLY A TIEBREAK. A subtractive score was tried
-      // first and was wrong in the exact case that matters here: with `min(relevance, exposure*N)`
-      // the penalty is zero for every zero-relevance candidate, so the assets with no keyword match
-      // -- the ones most in need of spreading -- were the only ones never spread, and one of them
-      // was shortlisted into 13 of 26 beats. Ordering by relevance first and exposure second cannot
-      // trade a relevant candidate away for an unseen irrelevant one at any weighting.
     }).sort((a, b) => b.relevance - a.relevance
       || a.priorExposure - b.priorExposure
       || String(a.candidate.id).localeCompare(String(b.candidate.id)));

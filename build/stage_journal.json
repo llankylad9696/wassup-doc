@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T16:53:15.526Z",
+  "updatedAt": "2026-08-07T16:54:23.670Z",
   "lastCompleted": {
-    "runId": "106cc227-35c7-45b3-99bb-1ca2fa1bd3a4",
+    "runId": "84637fdd-04e7-4812-a90d-979c35f66267",
     "stage": "media-shortlist",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 9364,
+    "pid": 15000,
     "parentRunId": null,
-    "startedAt": "2026-08-07T16:53:15.338Z",
-    "updatedAt": "2026-08-07T16:53:15.526Z",
+    "startedAt": "2026-08-07T16:54:23.434Z",
+    "updatedAt": "2026-08-07T16:54:23.670Z",
     "next": "materialize review strips for the shortlisted candidates",
     "command": [
       "node",
       "build/tools/author_media_shortlist.mjs"
     ],
     "details": {
-      "internalTokenHash": "d43e89743acffd1b00cfaf44d8fe862490acd5bd2f98ef52ed275f463e4d7d24",
+      "internalTokenHash": "a83a1dec4e869d44c3984830794d0a0a90c5f6e1da06a82c51d809b3d47ac138",
       "approvedScript": "media:shortlist",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T16:53:15.526Z"
+    "completedAt": "2026-08-07T16:54:23.670Z"
   },
   "active": {},
   "history": [
@@ -7934,6 +7934,52 @@
       ],
       "details": {
         "internalTokenHash": "d43e89743acffd1b00cfaf44d8fe862490acd5bd2f98ef52ed275f463e4d7d24",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "84637fdd-04e7-4812-a90d-979c35f66267",
+      "stage": "media-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15000,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:54:23.434Z",
+      "updatedAt": "2026-08-07T16:54:23.436Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "a83a1dec4e869d44c3984830794d0a0a90c5f6e1da06a82c51d809b3d47ac138",
+        "approvedScript": "media:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "84637fdd-04e7-4812-a90d-979c35f66267",
+      "stage": "media-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15000,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T16:54:23.434Z",
+      "updatedAt": "2026-08-07T16:54:23.670Z",
+      "next": "materialize review strips for the shortlisted candidates",
+      "command": [
+        "node",
+        "build/tools/author_media_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "a83a1dec4e869d44c3984830794d0a0a90c5f6e1da06a82c51d809b3d47ac138",
         "approvedScript": "media:shortlist",
         "allowDescendants": true
       },
