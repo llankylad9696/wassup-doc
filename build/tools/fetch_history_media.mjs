@@ -656,6 +656,44 @@ async function materializeStrips() {
     if (!record || !Array.isArray(ids) || !ids.length) throw new Error(`Invalid shortlist entry ${name}`);
     for (const id of ids) materializeJobs.push({ name, id, record });
   }
+  // A CACHED DOWNLOAD MUST STILL BE THE SOURCE IT CLAIMS TO BE (2026-08-07).
+  //
+  // The three materialize branches below cached on PRESENCE alone -- "the file exists, so it is
+  // current". That is only true while a candidate id maps to immutable bytes forever. It does not
+  // here: the EP900 fixture corpus was swapped from generated placeholders to real Pexels media, and
+  // every already-downloaded review copy survived the swap. The strip was then honestly regenerated
+  // FROM THE STALE COPY, so its mtime looked current while its content was the old placeholder --
+  // and the semantic reviewer, correctly, described a title card and scored it 0. Chasing that as a
+  // semantic failure would have been chasing a ghost; the reviewer never saw the real media.
+  //
+  // Where the source is locally readable, its hash is recorded and re-checked, so changed source
+  // bytes re-materialize. A remote URL cannot be hashed without re-fetching it (which is the very
+  // cost this cache exists to avoid), so it keeps presence-caching -- with the corpus fingerprint in
+  // the sourcing key as the invalidation path for any provider that CAN enumerate its corpus.
+  //
+  // Fail closed: an artifact carrying no recorded source hash re-materializes once to establish one,
+  // rather than being trusted on the strength of existing.
+  const localSourcePath = (selected) => {
+    const url = String(selected.downloadUrl || selected.previewUrl || "");
+    if (!url) return null;
+    const candidatePath = url.startsWith("file:") ? new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1") : url;
+    if (/^https?:/i.test(candidatePath)) return null;
+    try { return fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile() ? candidatePath : null; }
+    catch { return null; }
+  };
+  const cachedCopyIsCurrent = (selected, file) => {
+    if (!fs.existsSync(file)) return false;
+    const source = localSourcePath(selected);
+    if (!source) return true; // remote: nothing cheap to compare against
+    const recorded = selected.reviewEvidence?.sourceSha256;
+    if (!recorded) return false; // no recorded provenance -- re-materialize and record it
+    return sha256File(source) === recorded;
+  };
+  const sourceHashOf = (selected) => {
+    const source = localSourcePath(selected);
+    return source ? sha256File(source) : null;
+  };
+
   await runBounded(materializeJobs, async ({ name, id, record }) => {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
@@ -669,7 +707,9 @@ async function materializeStrips() {
       const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
       if (selected.reviewEvidence?.batchHash === batchHash && selected.reviewEvidence?.candidateId === id && existingArtifactRel) {
         const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
-        if (fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
+        const sourceUnchanged = !localSourcePath(selected)
+          || (selected.reviewEvidence.sourceSha256 && sha256File(localSourcePath(selected)) === selected.reviewEvidence.sourceSha256);
+        if (sourceUnchanged && fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
           log(`REVIEW CACHED ${name} ${id}`);
           persistStripCandidate(name, selected);
           return;
@@ -684,7 +724,8 @@ async function materializeStrips() {
           // master (a full TV episode, not a clip) is never going to win review anyway, so cap
           // review downloads well below the 4GB production ceiling and skip it fast instead of
           // spending many minutes fully downloading something that was never going to be picked.
-          if (!fs.existsSync(mediaFile)) {
+          if (!cachedCopyIsCurrent(selected, mediaFile)) {
+            fs.rmSync(mediaFile, { force: true });
             if (selected.provider === "youtube") await materializeYoutubeSource(selected.downloadUrl, mediaFile, {maxDurationSec:300});
             else await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:150_000_000, timeoutMs:120000, expectedKind:"video"});
           }
@@ -697,22 +738,22 @@ async function materializeStrips() {
           makeStrip(mediaFile, stripFile);
           selected.localReviewMedia = path.relative(ROOT, mediaFile);
           selected.localStrip = path.relative(ROOT, stripFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
         } else if (selected.mediaType === "audio") {
           const ext = extnameOf(selected.downloadUrl) || ".mp3";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-          if (!fs.existsSync(mediaFile)) await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"});
+          if (!cachedCopyIsCurrent(selected, mediaFile)) { fs.rmSync(mediaFile, { force: true }); await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"}); }
           const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
           makeWaveform(mediaFile,waveformFile);
           selected.localReviewMedia = path.relative(ROOT,mediaFile);
           selected.localWaveform = path.relative(ROOT,waveformFile);
           selected.actualReviewDuration = probeDuration(mediaFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
         } else {
           const previewFile = path.join(previewsDir, `${stem}.jpg`);
-          if (!fs.existsSync(previewFile)) await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"});
+          if (!cachedCopyIsCurrent(selected, previewFile)) { fs.rmSync(previewFile, { force: true }); await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"}); }
           selected.localPreview = path.relative(ROOT, previewFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,artifactSha256:sha256File(previewFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),artifactSha256:sha256File(previewFile)};
         }
         log(`REVIEW READY ${name} ${id}`);
       } catch (error) {
