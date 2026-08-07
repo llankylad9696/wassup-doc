@@ -363,6 +363,9 @@ async function reviewCandidate(name, record, candidate) {
   if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback };
   if (!attempted.ok) return { ok: false, candidate, errorClass: attempted.errorClass, retryable: attempted.retryable, error: attempted.error };
   const parsed = attempted.parsed;
+  // The reply that actually parsed -- cost, cache state, and authorship below must describe the
+  // attempt whose verdict is being used, not an earlier malformed one.
+  const result = attempted.result;
 
   // FORCE VERBATIM requirement/exclusion TEXT (2026-07-31): the prompt already shows the model the
   // exact mustShow/mustAvoid strings via JSON.stringify(r) as a template hint, but the model's actual
