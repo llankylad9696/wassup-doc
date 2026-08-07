@@ -10628,5 +10628,35 @@
     "outputSummary": "",
     "prevHash": "9cb61145c028f187f87952f6e427fa48d9819c5baeb86e036353a2c6f3f61203",
     "entryHash": "da4fe7f3852e216e5bc8f44134bbb0e60f253f0f900a4370db988d389b2c1ff8"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Registers a fixture-local provider serving synthetic episode media from disk, with its required provider contract and docs audit, so the real media producer/reviewer/verifier chain runs with no network and no spend and verify_media_review stays unmodified; plus derives the",
+    "startedAt": "2026-08-07T11:21:57.264Z",
+    "finishedAt": "2026-08-07T11:22:03.848Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Registers a fixture-local provider serving synthetic episode media from disk, with its required provider contract and docs audit, so the real media producer/reviewer/verifier chain runs with no network and no spend and verify_media_review stays unmodified; plus derives the reserved fixture range instead of hardcoding episode ids",
+    "prevHash": "da4fe7f3852e216e5bc8f44134bbb0e60f253f0f900a4370db988d389b2c1ff8",
+    "entryHash": "967fdecb1691bc958b1c21e697a1bae6b406cfd0b16957ea1d0e0f40ab898185"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Registers a fixture-local provider serving synthetic episode media from disk, with its required provider contract and docs audit, so the real media producer/reviewer/verifier chain runs with no network and no spend and verify_media_review stays unmodified; plus derives the",
+    "startedAt": "2026-08-07T11:21:57.264Z",
+    "finishedAt": "2026-08-07T11:22:03.870Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "967fdecb1691bc958b1c21e697a1bae6b406cfd0b16957ea1d0e0f40ab898185",
+    "entryHash": "05b6d2be222ea09fa25b5e0bc3aa98e270f143c3790b9c3e2119be73f5799811"
+  },
+  {
+    "tool": "make_fixture_episode.mjs",
+    "args_summary": "--spec build/fixtures/countdown_three.json --force",
+    "startedAt": "2026-08-07T13:42:43.701Z",
+    "finishedAt": "2026-08-07T13:42:46.280Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "05b6d2be222ea09fa25b5e0bc3aa98e270f143c3790b9c3e2119be73f5799811",
+    "entryHash": "30c016ca6340a4850f690a1ae516933059368e4cfb34b278199e743af1682bb8"
   }
 ]

@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-07T11:18:00.054Z
+Updated: 2026-08-07T13:44:23.530Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- episode-cursor-refresh by claude at 2026-08-07T11:04:32.716Z
-- Next: observational only -- no next pipeline step
+- fixture-episode by claude at 2026-08-07T13:42:46.296Z
+- Next: declare the fixture episode, then run the local stages against it
 
 ## Active or interrupted work
 - none

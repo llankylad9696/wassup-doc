@@ -267,6 +267,26 @@ writeJson(path.join(ROOT, "build", "fixtures", `${EP}_manifest.json`), stampSynt
   }),
 }, { episode: EP, note: "index of the generated fixture; expected* fields are the fixture's intent, not a stage's output" }));
 
+// ── 6. Invalidate cached provider searches for this fixture ───────────────────
+// searchProvider caches by (provider, query, options) with a TTL, and knows nothing about the
+// fixture being regenerated underneath it. Regenerating changes what the adapter should return, so
+// a stale entry serves the OLD answer -- which cost real time once already: the missing-`subject`
+// ranking defect above looked unfixed after the fix, because every probe was answered from cache.
+// Regeneration is exactly the event that invalidates them, so clear them here rather than leaving
+// it as a step to remember.
+{
+  const cacheDir = path.join(ROOT, "build", "task_cache", "provider_search");
+  let cleared = 0;
+  if (fs.existsSync(cacheDir)) {
+    for (const entry of fs.readdirSync(cacheDir)) {
+      if (!entry.startsWith("fixture-local-")) continue;
+      fs.rmSync(path.join(cacheDir, entry), { force: true });
+      cleared += 1;
+    }
+  }
+  if (cleared) console.log(`  cleared ${cleared} cached fixture-local provider search(es)`);
+}
+
 console.log(`\nfixture ${EP} ready: ${assets.length} assets, ${durationSec}s.`);
 console.log(`Next: declare the episode, then run the local stages against it --`);
 console.log(`  npm run mode -- claude-only --episode ${EP}`);
