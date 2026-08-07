@@ -7,8 +7,13 @@ import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
+import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
+import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");
+// Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
+// so a fixture run cannot be induced by an env var the rest of the pipeline does not honour.
+const EPISODE=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"";
 const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
 const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
 const DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
@@ -98,10 +103,43 @@ const probes={
   // Cheap probes -- both list available models rather than making a billed completion call.
   deepseek:async()=>{const body=await j("https://api.deepseek.com/models",{headers:{authorization:`Bearer ${credential(env,"DEEPSEEK_API_KEY")}`,accept:"application/json"}});assert(Array.isArray(body?.data)&&body.data.some(m=>m.id==="deepseek-v4-flash"),"deepseek-v4-flash missing from /models list");return "models list";},
   // x-goog-api-key, NOT Authorization: Bearer -- verified live 2026-07-26 (Bearer returns 401).
-  gemini:async()=>{const body=await j("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":credential(env,"GEMINI_API_KEY"),accept:"application/json"}});assert(Array.isArray(body?.models)&&body.models.length>0,"gemini models list empty or missing");return "models list";}
+  gemini:async()=>{const body=await j("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":credential(env,"GEMINI_API_KEY"),accept:"application/json"}});assert(Array.isArray(body?.models)&&body.models.length>0,"gemini models list empty or missing");return "models list";},
+  // A REAL probe of the fixture adapter, not a stub that returns true. It runs an actual search
+  // through the same searchProvider() path the producer will use and asserts a usable candidate
+  // comes back with a local file that exists on disk. That is the same question the network probes
+  // ask of their providers: "does this route actually return the shape I depend on, right now?"
+  // A fixture whose media was deleted, or whose manifest was never generated, fails here rather
+  // than midway through sourcing.
+  [FIXTURE_PROVIDER_ID]:async()=>{
+    const {searchProvider}=await import("./lib/provider_clients.mjs");
+    const result=await searchProvider(FIXTURE_PROVIDER_ID,"fixture preflight probe",{limit:1});
+    const candidate=(result?.candidates||[])[0];
+    assert(candidate,"fixture adapter returned no candidates -- regenerate with: npm run fixture -- --spec build/fixtures/<spec>.json");
+    assert(candidate.downloadUrl&&fs.existsSync(candidate.downloadUrl),`fixture candidate ${candidate.id} points at a missing file (${candidate.downloadUrl})`);
+    return "fixture manifest assets[] (local files, no network)";
+  }
 };
 
-const enabled=registry.providers.filter(p=>p.enabled===true&&p.required===true);
+// FIXTURE EPISODES PROBE THE FIXTURE PROVIDER, AND ONLY IT (2026-08-07).
+//
+// A synthetic episode sources exclusively from the local fixture adapter, so live-probing the real
+// providers would authenticate and network-call a set of services the run will never touch. This
+// preflight's purpose is "prove every provider you are about to use works right now" -- for a
+// fixture episode that set is exactly one, and probing it locally satisfies that purpose fully
+// rather than skipping it.
+//
+// The narrowing is scoped on isFixtureEpisode(), which lives in the HARDCODED guard module and
+// matches only the reserved synthetic range. A real episode cannot reach this branch, so real
+// preflight behaviour is unchanged -- deliberately not a flag or an env var, either of which would
+// be a way to turn the real gate off.
+const fixtureRun=isFixtureEpisode(EPISODE);
+const enabled=fixtureRun
+  ? registry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
+  : registry.providers.filter(p=>p.enabled===true&&p.required===true);
+if(fixtureRun){
+  if(!enabled.length)throw new Error(`fixture episode ${EPISODE} but provider ${FIXTURE_PROVIDER_ID} is not in the registry -- a fixture run has no provider to source from`);
+  console.log(`FIXTURE EPISODE ${EPISODE}: probing ${FIXTURE_PROVIDER_ID} only; the real providers are not contacted because this run will not source from them.`);
+}
 for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing until explicitly enabled after key/live validation`);
 // P5 EFFICIENCY FIX (2026-07-27): these are independent live network probes against different
 // providers with no shared state -- running them serially with await in a for-loop meant the

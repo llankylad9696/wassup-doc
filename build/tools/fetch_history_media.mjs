@@ -16,6 +16,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
 import {loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
+import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 
@@ -243,7 +244,30 @@ function balancedCandidates(entries, cap) {
   return output;
 }
 
+// A fixture episode sources from the fixture adapter and nothing else (2026-08-07).
+//
+// The plan routes by TIER (open-media-api, owned-library), not by provider id, so the fixture
+// provider would never be selected on its own. The tempting fix -- giving it a real tier in the
+// registry -- would make it eligible in REAL episodes, where its reserved-range guard throws:
+// that turns a fixture safety check into a crash in production sourcing. Narrowing here instead
+// keeps the eligibility rule in one function and leaves the registry honest about what the
+// adapter is.
+//
+// Scoped on isFixtureEpisode(), from the HARDCODED guard module, which matches only the reserved
+// synthetic range. A real episode cannot take this branch.
+const FIXTURE_RUN = isFixtureEpisode(plan.episode);
 function relevantProviders(item) {
+  if (FIXTURE_RUN) {
+    const fixtureProvider = registry.providers.find(provider => provider.id === FIXTURE_PROVIDER_ID);
+    if (!fixtureProvider) throw new Error(`fixture episode ${plan.episode} but ${FIXTURE_PROVIDER_ID} is not in the provider registry -- a fixture run has nothing to source from`);
+    // Still respects the item's mediaType: the adapter only advertises image and video, so an
+    // item asking for anything else must fail the normal way (no provider, documented miss)
+    // rather than silently receiving the wrong kind of media.
+    return (fixtureProvider.capabilities || []).includes(item.mediaType) ? [fixtureProvider] : [];
+  }
+  return relevantProvidersReal(item);
+}
+function relevantProvidersReal(item) {
   // brandfetch's own client (lib/provider_clients.mjs) deterministically throws without a valid
   // item.domain -- "fuzzy brand names are not silently guessed". Listing it as expected for a
   // domain-less item guarantees a permanent error attempt, invisible for a "selected" outcome

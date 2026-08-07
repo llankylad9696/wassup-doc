@@ -49,6 +49,12 @@ export const FIXTURE_RANGE_LABEL = `EP${FIXTURE_SERIES}00-EP${FIXTURE_SERIES}99`
 // Stamped into every generated artifact, and searched for by provenance gates.
 export const SYNTHETIC_MARKER = "synthetic-fixture";
 
+// The one provider a fixture episode sources from. It lives here rather than in the registry
+// consumers so that the id, the reserved range and the synthetic marker are all defined together
+// in the module that is HARDCODED -- a caller can narrow its provider set to this constant without
+// also being able to widen what counts as a fixture episode.
+export const FIXTURE_PROVIDER_ID = "fixture-local";
+
 export function isFixtureEpisode(episode) {
   return FIXTURE_EPISODE_RE.test(String(episode || ""));
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T13:44:40.197Z",
+  "updatedAt": "2026-08-07T13:49:30.859Z",
   "lastCompleted": {
     "runId": "6e699173-330c-445f-8955-707ec498c26f",
     "stage": "fixture-episode",
@@ -1517,30 +1517,74 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
+      "stage": "production-preflight",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24380,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T13:49:30.525Z",
+      "updatedAt": "2026-08-07T13:49:30.526Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "ed340d90b94db90b7b6792561b882bc6353e505780275f6773025cea4af57fd8",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
+      "stage": "production-preflight",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 24380,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T13:49:30.525Z",
+      "updatedAt": "2026-08-07T13:49:30.859Z",
+      "next": "continue from the first incomplete pipeline contract step",
+      "command": [
+        "node",
+        "build/tools/preflight.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "ed340d90b94db90b7b6792561b882bc6353e505780275f6773025cea4af57fd8",
+        "approvedScript": "preflight",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "6bb266cc-d910-46ef-8e47-634f90c8cde5",
-    "stage": "history-candidates",
+    "runId": "806a6079-c79e-45fa-b351-262fd3c33538",
+    "stage": "production-preflight",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 22636,
+    "pid": 24380,
     "parentRunId": null,
-    "startedAt": "2026-08-07T13:44:39.563Z",
-    "updatedAt": "2026-08-07T13:44:40.197Z",
-    "next": "shortlist current immutable batch",
+    "startedAt": "2026-08-07T13:49:30.525Z",
+    "updatedAt": "2026-08-07T13:49:30.859Z",
+    "next": "continue from the first incomplete pipeline contract step",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--candidates"
+      "build/tools/preflight.mjs"
     ],
     "details": {
-      "internalTokenHash": "8b143c141171233c6bdf5a7a65e08e58899c6bc7200982d03d316d8d12c323e6",
-      "approvedScript": "history:candidates",
+      "internalTokenHash": "ed340d90b94db90b7b6792561b882bc6353e505780275f6773025cea4af57fd8",
+      "approvedScript": "preflight",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-07T13:44:40.197Z"
+    "failedAt": "2026-08-07T13:49:30.859Z"
   }
 }
