@@ -39,7 +39,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 //
 // The declared subject must be FALSIFIABLE for the fixture's domain: "a shopper reaching for a
 // product" is honestly satisfied by a craft store, which is precisely how the wrong media passed.
-const MAX_CANDIDATE_ATTEMPTS = 6;
+const MAX_CANDIDATE_ATTEMPTS = 12;
 const CORE_CORPUS_MAX_BYTES = 25 * 1024 * 1024;
 
 // Trimmed-video contract for the frozen core corpus: real stock clips run far longer than any

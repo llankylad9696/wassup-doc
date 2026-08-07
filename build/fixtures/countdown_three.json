@@ -228,7 +228,7 @@
     },
     {
       "id": "stacked-tuna-tins",
-      "kind": "video",
+      "kind": "image",
       "for": "beat_6",
       "subject": "stacked tins of canned tuna fish on a supermarket shelf",
       "width": 2048,
@@ -241,14 +241,6 @@
       "subject": "close up of a nutrition facts label printed on a food can",
       "width": 1200,
       "height": 1600
-    },
-    {
-      "id": "small-print-on-a",
-      "kind": "video",
-      "for": "beat_8",
-      "subject": "close up of small printed text on a canned food tin label",
-      "width": 1600,
-      "height": 1067
     },
     {
       "id": "cereal-box",
@@ -326,14 +318,6 @@
       "height": 1067
     },
     {
-      "id": "a-supermarket-exit",
-      "kind": "video",
-      "for": "beat_18",
-      "subject": "the checkout exit doors of a supermarket",
-      "width": 2048,
-      "height": 1365
-    },
-    {
       "id": "a-shopping-trolley-being",
       "kind": "image",
       "for": "beat_19",
@@ -350,6 +334,16 @@
       "id": "water-tap-still",
       "kind": "image",
       "subject": "water running from a kitchen tap"
+    }
+  ],
+  "blockedSubjects": [
+    {
+      "id": "small-print-on-a",
+      "reason": "no Pexels image or video among 12 ranked candidates visibly depicts this subject; declining to freeze media that does not depict it rather than loosening the declared subject"
+    },
+    {
+      "id": "a-supermarket-exit",
+      "reason": "no Pexels image or video among 12 ranked candidates visibly depicts this subject; declining to freeze media that does not depict it rather than loosening the declared subject"
     }
   ]
 }
