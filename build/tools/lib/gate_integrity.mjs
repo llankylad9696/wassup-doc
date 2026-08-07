@@ -175,6 +175,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_transcript_cue.mjs",
   "build/tools/test_review_scoring.mjs",
   "build/tools/test_scene_router.mjs",
+  "build/tools/test_episode_flow.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",

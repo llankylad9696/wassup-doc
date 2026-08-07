@@ -20,7 +20,6 @@
 // and whose announces match data.mjs. Auditors re-verify every announce is a word start ±0.05s.
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("snap_timestamps.mjs");
@@ -28,6 +27,15 @@ verifyGateIntegrity("snap_timestamps.mjs");
 const ROOT = process.cwd();
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
+// SHARED, NOT COPIED (2026-08-07). This file previously carried private copies of norm, tokenize,
+// findCue, the spoken-number table and the time warp -- the same four things lib/transcript_cue.mjs
+// exists to own, and whose header has named this file as one of its callers since 2026-07-19
+// without that ever being true. They had diverged in ways that mattered: the private findCue had no
+// empty-cue guard (a cue that normalizes to nothing matched at the search position and produced a
+// confidently-wrong announce), and the private number table never received the round tens added to
+// the shared one. Two copies of the cue matcher drifting apart is the incident this library was
+// written to prevent, reproduced inside the very stage that does the cue matching.
+import { buildWarp, findCue, loadWords, tokenize } from "./lib/transcript_cue.mjs";
 autoLogInvocation("snap_timestamps.mjs", process.argv.slice(2));
 const argv = process.argv.slice(2);
 const get = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i+1] : def; };
@@ -47,44 +55,14 @@ try { transcriptPath = resolveTranscript(ROOT, EP, { explicit: get("--transcript
 catch (error) { console.error(`snap: ${error.message}`); process.exit(1); }
 
 // ── Word index ────────────────────────────────────────────────────────────────
-const transcriptRaw = fs.readFileSync(transcriptPath);
-const transcriptHash = crypto.createHash("sha256").update(transcriptRaw).digest("hex").slice(0, 16);
-const transcript = JSON.parse(transcriptRaw.toString("utf8"));
-const words = []; // { text, norm, start, end }
-const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-if (Array.isArray(transcript.segments)) {
-  for (const seg of transcript.segments) for (const w of (seg.words || [])) {
-    const text = (w.word || "").trim();
-    if (text) words.push({ text, norm: norm(text), start: w.start, end: w.end });
-  }
-} else if (Array.isArray(transcript.transcription)) {
-  for (const seg of transcript.transcription) for (const tok of (seg.tokens || [])) {
-    const text = (tok.text || "").trim();
-    if (text && !text.startsWith("[")) words.push({ text, norm: norm(text), start: tok.offsets.from / 1000, end: tok.offsets.to / 1000 });
-  }
-} else { console.error("Unknown transcript format"); process.exit(1); }
+// loadWords also REFUSES a segment-only transcript by name. The local loader it replaced iterated
+// `(seg.words || [])`, so a transcript with no word timings yielded zero words and the run then
+// failed one cue at a time -- the right outcome reached by the wrong diagnosis, which is how a
+// transcription problem gets mistaken for a cue-authoring problem.
+let words, transcriptHash;
+try { ({ words, hash: transcriptHash } = loadWords(transcriptPath)); }
+catch (error) { console.error(`snap: ${error.message}`); process.exit(1); }
 console.log(`snap ${EP}: ${words.length} words, ~${words.at(-1)?.end?.toFixed(1)}s, transcript ${transcriptHash}`);
-
-// digit ↔ spoken-number equivalence (1-30 covers item counts)
-const NUM_WORDS = { one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,twentyone:21,twentytwo:22,twentythree:23,twentyfour:24,twentyfive:25,thirty:30 };
-const canon = (n) => { const v = NUM_WORDS[n]; return v != null ? String(v) : n; };
-const eq = (a, b) => a === b || canon(a) === canon(b);
-
-// Find a cue phrase in words[], starting search at index `fromIdx`. Fuzzy: allows 1 skipped
-// transcript word inside the phrase (filler/mis-split). Returns {idx, endIdx} or null.
-function findCue(cueTokens, fromIdx) {
-  for (let i = fromIdx; i < words.length; i++) {
-    let wi = i, matched = 0, skips = 0;
-    while (matched < cueTokens.length && wi < words.length) {
-      if (eq(words[wi].norm, cueTokens[matched])) { matched++; wi++; }
-      else if (matched > 0 && skips < 1) { skips++; wi++; }
-      else break;
-    }
-    if (matched === cueTokens.length) return { idx: i, endIdx: wi - 1 };
-  }
-  return null;
-}
-const tokenize = (phrase) => phrase.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
 
 // ── Load data module for structured item access ───────────────────────────────
 const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());
@@ -101,7 +79,7 @@ for (const it of itemsSorted) {
   const cueVariants = it.cue ? [it.cue] : [`number ${it.n}`, `item ${it.n}`];
   let hit = null, usedCue = null;
   for (const c of cueVariants) {
-    hit = findCue(tokenize(c), searchFrom);
+    hit = findCue(words, tokenize(c), searchFrom);
     if (hit) { usedCue = c; break; }
   }
   if (!hit) { failures.push(`item ${it.n}: cue not found (${cueVariants.map(c=>`"${c}"`).join(", ")}) after t=${words[searchFrom]?.start?.toFixed(1)}s`); continue; }
@@ -213,18 +191,19 @@ for (const ch of chFinal) {
   // anchored must fail, not guess.
   const duration = Number(dataMod.DURATION);
   if (!Number.isFinite(duration) || duration <= 0) { console.error(`snap: ${path.relative(ROOT, dataPath)} exports no usable DURATION (got ${dataMod.DURATION}) -- the SPECIAL/RECAP time warp has no final anchor`); process.exit(1); }
-  const anchors = [[0, 0], ...itemsSorted.map(it => [it.announce, snapped.get(it.n).announce]), [duration, duration]]
-    .sort((a, b) => a[0] - b[0]);
-  const warp = (t) => {
-    for (let i = 1; i < anchors.length; i++) {
-      if (t <= anchors[i][0]) {
-        const [d0, s0] = anchors[i - 1], [d1, s1] = anchors[i];
-        const f = d1 === d0 ? 0 : (t - d0) / (d1 - d0);
-        return Math.round((s0 + f * (s1 - s0)) * 100) / 100;
-      }
-    }
-    return t;
-  };
+  // buildWarp (shared) sorts the anchors itself and REFUSES a set that is non-monotonic in
+  // new-time or non-increasing in old-time. The local copy this replaced did neither: two items
+  // drafted at the same announce, or a DURATION below the last item's snapped announce, produced
+  // a silently wrong remapping of every SPECIAL/RECAP timestamp instead of an error. It also fell
+  // through to `return t` past the final anchor, leaving out-of-range times un-warped rather than
+  // clamped -- an identity mapping is indistinguishable from a correct one in the output.
+  let warp;
+  try {
+    warp = buildWarp([[0, 0], ...itemsSorted.map(it => [it.announce, snapped.get(it.n).announce]), [duration, duration]]);
+  } catch (error) {
+    console.error(`snap: SPECIAL/RECAP time warp cannot be built -- ${error.message}`);
+    process.exit(1);
+  }
   const lines = src.split("\n");
   let inBlock = false, depth = 0, warped = 0;
   for (let li = 0; li < lines.length; li++) {

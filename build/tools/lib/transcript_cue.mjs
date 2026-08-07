@@ -56,14 +56,28 @@ export const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // COVERAGE (2026-08-06): the round tens through ninety, plus hundred, were added -- the map stopped
 // at twenty and thirty, so a channel counting to fifty had "fifty" and "50" as unequal tokens.
 //
-// STILL NOT COVERED, deliberately: COMPOUND numbers. "twenty five" tokenizes to two tokens and can
-// never equal the single token "25", because equivalence here is per-token and findCue matches token
-// by token. Handling it needs multi-token lookahead in findCue, which is a real change to the
-// matcher rather than an entry in this table -- so it is left undone rather than half-done.
-// It is safe to leave: an unmatched cue makes findCue return null and resolveCue THROW, so the run
-// stops with a named unresolved cue for the author to reword. It never silently mis-times a beat,
-// which is the failure this module's "never a best-effort guess" rule exists to prevent.
+// SPACE-SEPARATED COMPOUNDS ARE STILL NOT COVERED, deliberately: "twenty five" tokenizes to two
+// tokens and can never equal the single token "25", because equivalence here is per-token and
+// findCue matches token by token. Handling it needs multi-token lookahead in findCue, which is a
+// real change to the matcher rather than an entry in this table -- so it is left undone rather
+// than half-done. It is safe to leave: an unmatched cue makes findCue return null and resolveCue
+// THROW, so the run stops with a named unresolved cue for the author to reword. It never silently
+// mis-times a beat, which is the failure this module's "never a best-effort guess" rule exists to
+// prevent.
+//
+// HYPHENATED compounds ARE covered (2026-08-07), because they are a single token: a transcript
+// saying "twenty-one" normalizes to "twentyone", and a cue written "twenty-one" normalizes the
+// same way, so one table entry resolves both against "21". snap_timestamps.mjs carried a private
+// copy of this table with twentyone..twentyfive but none of the round tens above thirty, while
+// this table had the round tens but no hyphenated compounds at all -- neither was a superset of
+// the other, which is what happens when one table is maintained in two places. The compounds are
+// generated across the whole 21-99 range rather than transcribed, so the range cannot be partial.
 const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+for (const [tens, tensValue] of [["twenty", 20], ["thirty", 30], ["forty", 40], ["fifty", 50], ["sixty", 60], ["seventy", 70], ["eighty", 80], ["ninety", 90]]) {
+  for (const [ones, onesValue] of [["one", 1], ["two", 2], ["three", 3], ["four", 4], ["five", 5], ["six", 6], ["seven", 7], ["eight", 8], ["nine", 9]]) {
+    NUM_WORDS[`${tens}${ones}`] = tensValue + onesValue;
+  }
+}
 const canon = (n) => { const v = NUM_WORDS[n]; return v != null ? String(v) : n; };
 const eq = (a, b) => a === b || canon(a) === canon(b);
 
