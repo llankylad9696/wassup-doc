@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-07T10:03:55.307Z",
+  "updatedAt": "2026-08-07T10:22:14.970Z",
   "lastCompleted": {
-    "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
+    "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": null,
-    "pid": 31232,
+    "pid": 13892,
     "parentRunId": null,
-    "startedAt": "2026-08-07T10:03:49.688Z",
-    "updatedAt": "2026-08-07T10:03:55.307Z",
+    "startedAt": "2026-08-07T10:22:08.255Z",
+    "updatedAt": "2026-08-07T10:22:14.970Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
+      "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
     ],
     "details": {
-      "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
+      "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T10:03:55.307Z"
+    "completedAt": "2026-08-07T10:22:14.970Z"
   },
   "active": {},
   "history": [
@@ -332,6 +332,58 @@
       ],
       "details": {
         "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 13892,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:22:08.255Z",
+      "updatedAt": "2026-08-07T10:22:08.255Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
+      ],
+      "details": {
+        "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 13892,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:22:08.255Z",
+      "updatedAt": "2026-08-07T10:22:14.970Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
+      ],
+      "details": {
+        "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
         "approvedScript": "mode",
         "allowDescendants": true
       },
