@@ -399,7 +399,7 @@ async function buildCandidates() {
       // actionRequirement governs what the reviewer demands OF a clip, not which clips are worth
       // fetching, so keying on it would force a full re-fetch for nothing. The cost of leaving it out
       // is exactly here: a reused record is the PRIOR batch verbatim, so without this the prior
-      // batch's decision silently governs this batch's review. Confirmed live -- 14 reused EP900
+      // batch's decision silently governs this batch's review. Confirmed live -- 14 reused fixture
       // records carried no decision at all, and the reviewer fail-closed every one of them to
       // action-required. Any future field the reviewer reads but sourcing does not key on belongs
       // in this refresh too.
@@ -428,7 +428,7 @@ async function buildCandidates() {
     const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, // TYPED ACTION INTENT MUST REACH THE REVIEWER (2026-08-07). The plan decides per beat whether a
     // visible action is mandatory; the reviewer fails CLOSED on an absent decision, treating it as
     // action-required. Dropping the field here therefore did not lose a requirement, it silently
-    // imposed the strictest one on every video beat -- 13 of 26 EP900 beats were refused for "narration
+    // imposed the strictest one on every video beat -- 13 of 26 fixture beats were refused for "narration
     // asserts a visible action" when every one of them had been classified contextual.
     actionRequirement:item.actionRequirement, searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(({provider}) => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
     // Offer previously-verified library reuse candidates alongside fresh provider results.
@@ -660,7 +660,7 @@ async function materializeStrips() {
   //
   // The three materialize branches below cached on PRESENCE alone -- "the file exists, so it is
   // current". That is only true while a candidate id maps to immutable bytes forever. It does not
-  // here: the EP900 fixture corpus was swapped from generated placeholders to real Pexels media, and
+  // here: a fixture corpus was swapped from generated placeholders to real stock media, and
   // every already-downloaded review copy survived the swap. The strip was then honestly regenerated
   // FROM THE STALE COPY, so its mtime looked current while its content was the old placeholder --
   // and the semantic reviewer, correctly, described a title card and scored it 0. Chasing that as a
