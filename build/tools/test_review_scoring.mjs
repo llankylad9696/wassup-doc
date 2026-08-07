@@ -19,6 +19,7 @@ import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
 } from "./lib/review.mjs";
+import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 
@@ -521,6 +522,101 @@ await checkAsync("a transport fallback is surfaced immediately, not burned throu
   const out = await parseVerdictWithRetry(async () => ({ fallback: true, reason: "quota exhausted" }));
   assert.equal(out.fallback, "quota exhausted");
   assert.equal(out.attempts, 1, "the client owns its own backoff; retrying its give-up here would double it");
+});
+
+
+// ---- GLOBAL SELECTION ---------------------------------------------------------------------------
+// Reuse and gap are whole-video constraints. Choosing each beat's best candidate independently is a
+// greedy algorithm on a global constraint and strands beats that had a valid answer available. These
+// pin the selector that fixes that, and pin that it can never rescue a beat by inventing quality.
+console.log("");
+console.log("GLOBAL SELECTION");
+
+const verdict = (id, weighted, pass = true) => ({ id, weighted, passesFloor: pass, passesTolerance: pass, scorecard: { semantic: pass ? 9 : 3 } });
+const beatNames = (n) => Array.from({ length: n }, (_, i) => `beat_${String(i).padStart(2, "0")}`);
+
+check("only reviewer-passed candidates enter the graph", () => {
+  const g = semanticPassGraph({ a: [verdict("keep", 90), verdict("drop", 40, false)] }, ["a"]);
+  assert.deepEqual(g[0].eligible.map((c) => c.id), ["keep"]);
+  assert.equal(g[0].reviewed, 2, "the rejected candidate is still counted as reviewed, so a starved beat can say why");
+});
+
+check("a beat with no verdicts at all is starved, not silently dropped", () => {
+  const g = semanticPassGraph({}, ["a"]);
+  const out = assignGlobally(g);
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
+  assert.equal(out.starvedBeats[0].beat, "a");
+  assert.match(out.starvedBeats[0].reason, /no candidate was reviewed/);
+});
+
+check("a feasible graph yields an assignment honouring MAX_ASSET_REUSE and MIN_REUSE_GAP", () => {
+  // 8 beats over 4 shared assets is exactly satisfiable (a,b,c,d,a,b,c,d -- every reuse 4 apart,
+  // every asset twice). Three assets over nine beats is NOT: with a min gap of 4 an asset can only
+  // sit at 0/4/8, so only one of the three could reach three uses. The constraint is tight, and the
+  // fixture has to respect it or it tests the arithmetic rather than the selector.
+  const names = beatNames(8);
+  const verdicts = {};
+  for (const n of names) verdicts[n] = [verdict("a", 95), verdict("b", 90), verdict("c", 85), verdict("d", 80)];
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+  assert.equal(out.selections.length, 8);
+  const uses = new Map();
+  for (const s of out.selections) uses.set(s.assetId, [...(uses.get(s.assetId) || []), s.order]);
+  for (const [id, orders] of uses) {
+    assert.ok(orders.length <= MAX_ASSET_REUSE, `${id} used ${orders.length}x, cap ${MAX_ASSET_REUSE}`);
+    for (let i = 1; i < orders.length; i++) assert.ok(orders[i] - orders[i - 1] >= MIN_REUSE_GAP, `${id} reused ${orders[i] - orders[i - 1]} beats apart`);
+  }
+});
+
+check("every final selection was passed by the reviewer -- the selector cannot promote a failure", () => {
+  const names = beatNames(8);
+  const verdicts = {};
+  for (const n of names) verdicts[n] = [verdict("a", 95), verdict("b", 90), verdict("c", 85), verdict("d", 80), verdict("bad", 99, false)];
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+  // "bad" outscores everything and would win any pure ranking. It never appears, because it failed.
+  assert.ok(out.selections.every((s) => s.assetId !== "bad"), "a semantically failed candidate reached the final edit");
+});
+
+check("THE ADVERSARIAL CASE: one asset dominates every top-N list, yet a distributed assignment exists", () => {
+  // This is the exact shape that broke the pipeline: a single highly relevant asset was individually
+  // strongest for most beats, so a per-beat ranking handed it out until it hit the reuse cap and then
+  // declared the remaining beats un-sourceable -- while a valid whole-video assignment existed the
+  // whole time. The star must be used, but only where the schedule allows.
+  const names = beatNames(8);
+  const verdicts = {};
+  names.forEach((n, i) => {
+    // The star is the best candidate for EVERY beat. Each beat also has one weaker private option.
+    verdicts[n] = [verdict("star", 99), verdict(`private_${i}`, 70)];
+  });
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_FEASIBLE", "a valid distributed assignment exists and must be found");
+  const starUses = out.selections.filter((s) => s.assetId === "star");
+  assert.ok(starUses.length <= MAX_ASSET_REUSE, "the star must respect the cap");
+  assert.ok(starUses.length >= 1, "the star is genuinely the best candidate and should still be used");
+  assert.equal(out.selections.length, 8, "no beat may be abandoned when every beat has a private fallback");
+  assert.ok(out.selections.some((s) => s.concededTo), "taking a second-best for schedulability must be recorded, not hidden");
+});
+
+check("genuine oversubscription is reported as an exact conflict, not as a count", () => {
+  // Six beats, one shared asset, no private fallbacks. This IS insufficient -- and the report must
+  // name the contested asset and its demand, never just "6 beats, 1 asset".
+  const names = beatNames(6);
+  const verdicts = {};
+  for (const n of names) verdicts[n] = [verdict("only", 95)];
+  const out = assignGlobally(semanticPassGraph(verdicts, names));
+  assert.equal(out.status, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
+  assert.ok(out.oversubscribedBeats.length, "an oversubscribed beat must be named");
+  assert.match(out.oversubscribedBeats[0].contestedBy[0], /only \(wanted by 6 beats/);
+});
+
+check("selection is deterministic across runs", () => {
+  const names = beatNames(9);
+  const verdicts = {};
+  names.forEach((n, i) => { verdicts[n] = [verdict("a", 90), verdict("b", 90), verdict(`c_${i % 3}`, 88)]; });
+  const first = JSON.stringify(assignGlobally(semanticPassGraph(verdicts, names)).selections);
+  const second = JSON.stringify(assignGlobally(semanticPassGraph(verdicts, names)).selections);
+  assert.equal(first, second, "equal-scoring candidates must break ties by id, not by object order");
 });
 
 if (failures) {

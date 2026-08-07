@@ -64,6 +64,10 @@ export const GATE_FILES_HARDCODED = [
   // Decides when a reviewer's answer is unusable and when it is merely misshapen. Loosening this
   // would let coerced or invented verdicts reach selections.json as though the model had spoken.
   "build/tools/lib/review_schema.mjs",
+  // Decides which reviewed candidates may enter the finished video and how they are spread across
+  // it. HARDCODED because a silent edit here could satisfy the reuse cap on paper while assigning
+  // media a reviewer never passed -- the constraint would still report green with the evidence gone.
+  "build/tools/lib/selection_graph.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
   // Loosening its fail-closed behaviour would let a run score candidates against a default or empty

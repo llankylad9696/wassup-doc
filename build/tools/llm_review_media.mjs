@@ -520,6 +520,24 @@ async function reviewItem(name) {
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
+  // VERDICTS ARE EVIDENCE, NOT A BY-PRODUCT OF WINNING (2026-08-07). Built here, before any of the
+  // early returns below, because the beats that fail this function are exactly the beats a global
+  // selector exists to rescue: a beat whose every candidate is at the reuse cap has REAL, genuinely
+  // reviewed, semantically valid candidates -- it failed on scheduling, not on merit -- and dropping
+  // its verdicts because no pick emerged is what made that failure look like a sourcing gap. Proven
+  // live: item_2_detail_shot001_stock reviewed three candidates, passed them, and persisted nothing.
+  const verdictsOf = (rows) => rows.map((r) => ({
+    id: r.candidate.id,
+    weighted: r.weighted,
+    passesFloor: r.passesFloor,
+    passesTolerance: r.passesTolerance,
+    scorecard: r.selection.scorecard,
+    reason: r.selection.reason,
+    actionVisibleFrom: r.selection.actionVisibleFrom ?? null,
+    actionVisibleUntil: r.selection.actionVisibleUntil ?? null,
+  }));
+  const candidateVerdicts = verdictsOf(scored);
+
   const passing = scored.filter((r) => r.passesFloor);
   // TOLERANT TIER (2026-07-30): only reached when NOTHING in this beat's whole reviewed pool clears
   // the strict floor -- pick from the genuinely-on-topic-but-not-strongest tier instead of falling
@@ -536,7 +554,7 @@ async function reviewItem(name) {
   // trigger an automatic broadened re-query rather than requiring a human to notice the failure.
   if (!passing.length && !tolerating.length) {
     const best = scored.reduce((b, r) => (r.weighted > b.weighted ? r : b), scored[0]);
-    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd: totalCostUsd };
+    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd: totalCostUsd, candidateVerdicts };
   }
   const pool = passing.length ? passing : tolerating;
   const usingTolerantTier = !passing.length && tolerating.length > 0;
@@ -563,7 +581,7 @@ async function reviewItem(name) {
     // media -- its only viable candidate was claimed by 3 other beats already at cap, and the same
     // failure recurred identically across --all reruns). Marking it here lets the run's own end-of-pass
     // shortlist_gaps.json write (below) pick it up automatically, same as any other resourcing gap.
-    return { ok: false, name, needsResourcing: true, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd };
+    return { ok: false, name, needsResourcing: true, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd, candidateVerdicts };
   }
   const rankPool = uncollided;
   const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
@@ -642,16 +660,6 @@ async function reviewItem(name) {
   // acceptable. The reviewer judges candidates; it should not also be the only thing that gets to
   // decide the edit. Persisting these verdicts is what lets a deterministic global selector choose
   // among genuinely reviewed-valid options without re-reviewing anything.
-  const candidateVerdicts = scored.map((r) => ({
-    id: r.candidate.id,
-    weighted: r.weighted,
-    passesFloor: r.passesFloor,
-    passesTolerance: r.passesTolerance,
-    scorecard: r.selection.scorecard,
-    reason: r.selection.reason,
-    actionVisibleFrom: r.selection.actionVisibleFrom ?? null,
-    actionVisibleUntil: r.selection.actionVisibleUntil ?? null,
-  }));
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, candidateVerdicts, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
 
