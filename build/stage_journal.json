@@ -2,88 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:09:17.549Z",
+  "updatedAt": "2026-08-07T21:12:36.357Z",
   "lastCompleted": {
-    "runId": "010f32c9-703c-4f2d-8981-9a664c0f9691",
+    "runId": "033f4d37-f93b-4498-9714-6a6d494e3bef",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP900",
-    "pid": 19628,
+    "pid": 29160,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:06:49.156Z",
-    "updatedAt": "2026-08-07T21:06:58.984Z",
+    "startedAt": "2026-08-07T21:12:27.471Z",
+    "updatedAt": "2026-08-07T21:12:36.357Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "Reuse and minimum-gap are properties of the finished video, not of any single beat, so a reviewer that walks beats in order and takes each beat's best remaining candidate is running a greedy algorithm against a global constraint. It strands beats that had a perfectly good answer available and then reports them as missing media, which is how a corpus that provably contained a valid assignment was blamed for a scheduling failure. Final whole-video assignment now lives in its own module, separate from candidate review, and it is deliberately the smallest thing that works: no model call, no solver dependency, no media opened, and it is structurally unable to promote a candidate the reviewer failed because a candidate that is not in the verdicts does not exist to it. Post-review feasibility runs over semantically passing candidates only and reports the exact conflict, naming which beats have no eligible candidate at all and which assets are genuinely wanted by more beats than the reuse cap can serve, because those are different problems and only the second one is ever a shortage of media. The reviewer additionally stops discarding verdicts on its failure paths. A beat whose every candidate sits at the reuse cap has real, reviewed, semantically valid candidates and failed purely on scheduling, so dropping that evidence because no winner emerged is precisely what disguised a solvable conflict as a sourcing gap, confirmed live where one beat reviewed three candidates, passed them, and persisted nothing. Seven new proofs cover determinism, cap and gap compliance, the guarantee that every final selection was reviewer-passed, exact conflict reporting, and the adversarial case where one asset is individually strongest for every beat while a valid distributed assignment exists"
+      "Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, but a reviewer assigning beats in order hands the asset to the first two and then blames the third, which is an instruction to go buy footage for a beat that was already fine. The first test pins that the third beat gets its first-choice asset with no quality concession. The second pins that feasibility is reported per cause, so a beat with no semantically valid candidate is named as the real media gap it is without making the schedulable remainder look unschedulable alongside it. Confirmed live on this fixture: all twenty-six beats now carry verdicts, twenty-three have at least one semantically passing candidate, and all twenty-three assign with zero concessions, leaving exactly three genuine semantic shortages rather than the six failures the greedy per-beat reviewer reported"
     ],
     "details": {
-      "internalTokenHash": "5caf6d58a403ca9cdf2a398616fc110e823a7f3d717091e1be826bbb2f81d775",
+      "internalTokenHash": "34f23797d0cc44156b1d41a5c94614455da3a823f11ecdbb8b842cc2aae822b0",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T21:06:58.984Z"
+    "completedAt": "2026-08-07T21:12:36.357Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": null,
-      "pid": 13892,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T10:22:08.255Z",
-      "updatedAt": "2026-08-07T10:22:08.255Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
-      ],
-      "details": {
-        "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "78c609ec-a1c8-4016-bb1d-2511f6a8eae1",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": null,
-      "pid": 13892,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T10:22:08.255Z",
-      "updatedAt": "2026-08-07T10:22:14.970Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.4-2.5: render-plan contract enforced from schema via lib/schema_check.mjs; normalizeLicense no longer reads proprietary text as CC-BY; scene-kind policy refuses never-selectable kinds; tests for cue resolution, review scoring and scene routing"
-      ],
-      "details": {
-        "internalTokenHash": "f00d87f3a4af960aa7e0a26b1be83cfc78e763b25c8cb932af918c18327e4bf1",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
     {
       "runId": "1716ba31-7c3b-41b9-895c-4f70beefbea7",
       "stage": "production-mode",
@@ -12266,6 +12214,58 @@
       "note": "child process still running",
       "error": "command exited 3",
       "event": "failed"
+    },
+    {
+      "runId": "033f4d37-f93b-4498-9714-6a6d494e3bef",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 29160,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:12:27.471Z",
+      "updatedAt": "2026-08-07T21:12:27.472Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, but a reviewer assigning beats in order hands the asset to the first two and then blames the third, which is an instruction to go buy footage for a beat that was already fine. The first test pins that the third beat gets its first-choice asset with no quality concession. The second pins that feasibility is reported per cause, so a beat with no semantically valid candidate is named as the real media gap it is without making the schedulable remainder look unschedulable alongside it. Confirmed live on this fixture: all twenty-six beats now carry verdicts, twenty-three have at least one semantically passing candidate, and all twenty-three assign with zero concessions, leaving exactly three genuine semantic shortages rather than the six failures the greedy per-beat reviewer reported"
+      ],
+      "details": {
+        "internalTokenHash": "34f23797d0cc44156b1d41a5c94614455da3a823f11ecdbb8b842cc2aae822b0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "033f4d37-f93b-4498-9714-6a6d494e3bef",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 29160,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:12:27.471Z",
+      "updatedAt": "2026-08-07T21:12:36.357Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, but a reviewer assigning beats in order hands the asset to the first two and then blames the third, which is an instruction to go buy footage for a beat that was already fine. The first test pins that the third beat gets its first-choice asset with no quality concession. The second pins that feasibility is reported per cause, so a beat with no semantically valid candidate is named as the real media gap it is without making the schedulable remainder look unschedulable alongside it. Confirmed live on this fixture: all twenty-six beats now carry verdicts, twenty-three have at least one semantically passing candidate, and all twenty-three assign with zero concessions, leaving exactly three genuine semantic shortages rather than the six failures the greedy per-beat reviewer reported"
+      ],
+      "details": {
+        "internalTokenHash": "34f23797d0cc44156b1d41a5c94614455da3a823f11ecdbb8b842cc2aae822b0",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {

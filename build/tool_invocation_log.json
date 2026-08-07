@@ -11518,5 +11518,25 @@
     "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
     "prevHash": "cbbc5df34b048cea1fa051d8aa09bc6b8cf02e90fa35eeb1f8af4a190f593f89",
     "entryHash": "bb813b4432e951079a9db10e00fe59d5adf54784928e6b0742f0b0dba2232a79"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, b",
+    "startedAt": "2026-08-07T21:12:27.543Z",
+    "finishedAt": "2026-08-07T21:12:36.316Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, but a reviewer assigning beats in order hands the asset to the first two and then blames the third, which is an instruction to go buy footage for a beat that was already fine",
+    "prevHash": "bb813b4432e951079a9db10e00fe59d5adf54784928e6b0742f0b0dba2232a79",
+    "entryHash": "94b3f2813645ef8b5b7b72a54712127fc8d40000af2f1120b8ea4e81606fe701"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Two regressions pinning a defect class that cost real money and would have cost more. A beat the reviewer reported as needing a genuinely distinct query or source needed nothing of the kind: three beats sharing one asset under a reuse cap of three is a feasible schedule, b",
+    "startedAt": "2026-08-07T21:12:27.543Z",
+    "finishedAt": "2026-08-07T21:12:36.333Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "94b3f2813645ef8b5b7b72a54712127fc8d40000af2f1120b8ea4e81606fe701",
+    "entryHash": "f7ad4a85a6327f5af77cde18e5f3327c4b0977dc263e871cfa262077971c1dbf"
   }
 ]

@@ -23,6 +23,7 @@ verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
+import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
@@ -483,7 +484,7 @@ async function reviewCandidate(name, record, candidate) {
 // Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
 // clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
 // rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
-async function reviewItem(name) {
+async function scoreBeat(name) {
   const resolved = reviewableCandidates(name);
   if (resolved.error) return { ok: false, name, error: resolved.error };
   const { record, candidates, skipped, mismatched } = resolved;
@@ -494,8 +495,13 @@ async function reviewItem(name) {
   // filtered out AFTER paying for the review call -- a real, avoidable waste of quota/time on a
   // candidate that could never actually be picked. Skip them up front; still record why so the
   // collision message stays informative if nothing usable is left.
-  const reviewable = candidates.filter((c) => !collides(c, name));
-  const preclaimed = candidates.filter((c) => collides(c, name));
+  // NO LONGER A PRE-FILTER ON A GREEDY CLAIM (2026-08-07). Skipping candidates already claimed by an
+  // earlier beat saved review calls, but it decided the edit by arrival order: whichever beat was
+  // scored first took the asset, and a later beat that needed it was told to go find different media.
+  // The global selector enforces the cap and the gap properly, so every candidate must be scored --
+  // the selector cannot choose an option nobody judged. Cost is bounded by the shortlist size.
+  const reviewable = candidates;
+  const preclaimed = [];
   const preclaimedCount = preclaimed.length;
 
   const results = [];
@@ -556,36 +562,26 @@ async function reviewItem(name) {
     const best = scored.reduce((b, r) => (r.weighted > b.weighted ? r : b), scored[0]);
     return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd: totalCostUsd, candidateVerdicts };
   }
-  const pool = passing.length ? passing : tolerating;
-  const usingTolerantTier = !passing.length && tolerating.length > 0;
-  // Prefer an uncollided candidate over a higher-scoring but already-claimed one -- picking the
-  // claimed one just moves this beat's failure from "low score" to "duplicate asset" at verify
-  // time, when a genuinely passing, uncollided alternate may already be sitting in the same pool.
-  const uncollided = pool.filter((r) => !collides(r.candidate, name));
-  // FIX (2026-07-29, user-directed convergence fix): when EVERY scored candidate in this beat's
-  // pool is already claimed by another beat, forcing a reuse anyway just relocates the failure to
-  // verify_media_review.mjs's cross-allocation-uniqueness check downstream -- the item still fails,
-  // but now silently, after already spending the review call, and with a confusing "duplicate
-  // asset" error instead of the real problem: this beat's shortlist never had a genuinely distinct
-  // candidate to begin with (the shortlist/query stage converged several beats onto the same narrow
-  // pool of generic stock results). Surface that honestly here instead -- an explicit sourcing gap
-  // that names the collision, not a doomed pick.
-  if (!uncollided.length) {
-    const claimedBy = pool.map((r) => `${r.candidate.id} (claimed by ${(claimedCandidateIds.get(r.candidate.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
-    // needsResourcing:true (2026-07-31, autonomy fix, same class as the tolerant-floor-exhausted path
-    // below): this is a genuine, real over-subscription -- this beat's whole scored pool is claimed at
-    // the reuse cap by other beats, not a timing fluke that a bare re-run fixes. Previously only the
-    // "nothing clears the tolerant floor" gap fed shortlist_gaps.json's auto-widen; this equally real
-    // "everything that clears the floor is already claimed" gap left the item permanently stuck
-    // requiring a human to notice and manually force a re-search (confirmed live: item01_shot009_open-
-    // media -- its only viable candidate was claimed by 3 other beats already at cap, and the same
-    // failure recurred identically across --all reruns). Marking it here lets the run's own end-of-pass
-    // shortlist_gaps.json write (below) pick it up automatically, same as any other resourcing gap.
-    return { ok: false, name, needsResourcing: true, error: `every reviewed candidate for "${name}" is already at the ${MAX_ASSET_REUSE}-use reuse cap or too close (< ${MIN_REUSE_GAP} beats) to another use -- shortlist needs a genuinely distinct query/source: ${claimedBy}`, costUsd: totalCostUsd, candidateVerdicts };
-  }
-  const rankPool = uncollided;
-  const winner = rankPool.reduce((best, r) => (r.weighted > best.weighted ? r : best), rankPool[0]);
-  claim(name, winner.candidate);
+  // SCORING STOPS HERE. Which candidate wins is a whole-video question -- see lib/selection_graph.mjs.
+  // This function's job is to judge candidates and hand over the evidence, nothing more.
+  return {
+    ok: true, name, record, results, scored, candidateVerdicts,
+    context: { candidates, preclaimed, skipped, mismatched, usingTolerantTier: !passing.length && tolerating.length > 0 },
+    costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit),
+  };
+}
+
+// ASSEMBLE THE SELECTION DOCUMENT for a candidate the global selector chose. Deliberately separate
+// from scoring: this invents no judgement and re-opens no media, it only turns an already-scored
+// candidate plus its already-known losers into the evidence-carrying record review.mjs requires.
+function assembleSelection(beat, winnerId) {
+  const { name, scored, results, context } = beat;
+  const { candidates, preclaimed, skipped, mismatched, usingTolerantTier } = context;
+  const winner = scored.find((r) => r.candidate.id === winnerId);
+  if (!winner) throw new Error(`assembleSelection: "${winnerId}" was never scored for "${name}" -- the selector may only choose from reviewed candidates`);
+  // The reuse cap and the minimum gap are enforced by the selector, over the whole video, before
+  // this runs. The collision bookkeeping that used to live here decided the edit by scoring order
+  // and is gone: it is what reported a schedulable beat as needing a genuinely distinct source.
   if (usingTolerantTier && !winner.passesFloor) {
     winner.selection.reviewTier = "tolerant";
     winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
@@ -652,15 +648,7 @@ async function reviewItem(name) {
     }));
   winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections];
 
-  // CANDIDATE-LEVEL VERDICTS ARE KEPT, NOT DISCARDED (2026-08-07). Every shortlisted candidate is
-  // fully scored here, and until now only the winner survived -- the losers were flattened to an id,
-  // a failed dimension and a note. That made a whole-video selection impossible: reuse and gap are
-  // global constraints, so choosing well sometimes means taking a beat's SECOND-best candidate to
-  // keep the sequence valid, and nothing downstream had the evidence to know that a second-best was
-  // acceptable. The reviewer judges candidates; it should not also be the only thing that gets to
-  // decide the edit. Persisting these verdicts is what lets a deterministic global selector choose
-  // among genuinely reviewed-valid options without re-reviewing anything.
-  return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, candidateVerdicts, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
+  return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection };
 }
 
 const flush = () => {
@@ -703,9 +691,13 @@ const run = async () => {
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
     selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
   };
+  // PHASE 1 -- SCORE. Judge every shortlisted candidate for every beat. No beat picks a winner here,
+  // because a winner is only meaningful relative to the rest of the video.
+  const scoredBeats = new Map();
   await runWithConcurrency(names, async (name) => {
-    const result = await reviewItem(name);
+    const result = await scoreBeat(name);
     totalCostUsd += result.costUsd || 0;
+    if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
       recordVerdicts(name, result);
@@ -723,11 +715,42 @@ const run = async () => {
       flush();
       return;
     }
-    selectionDoc.items[name] = result.selection;
     recordVerdicts(name, result);
-    console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
     flush();
   }, MEDIA_REVIEW_CONCURRENCY);
+  flush();
+
+  // PHASE 2 -- ASSIGN. One deterministic pass over the whole video. No model call: it reads the
+  // verdicts phase 1 just wrote and nothing else. A beat with no semantically valid candidate is a
+  // real media gap and is reported as one; it must not make the schedulable remainder look broken,
+  // so feasibility is proven over the beats that actually have something to schedule.
+  const orderedNames = names.filter((n) => scoredBeats.has(n));
+  const graph = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
+  const schedulable = graph.filter((b) => b.eligible.length);
+  for (const beat of graph) {
+    if (beat.eligible.length) continue;
+    failures.push({ ok: false, name: beat.name, needsResourcing: true, error: `no candidate for "${beat.name}" cleared the semantic floors among the ${beat.reviewed} reviewed -- this beat needs different media, not a different schedule` });
+    if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
+  }
+  const assignment = assignGlobally(schedulable);
+  console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
+  if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
+    // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
+    // behaviour this stage exists to replace, and it would write an edit that violates the cap.
+    for (const o of assignment.oversubscribedBeats || []) console.error(`  OVERSUBSCRIBED ${o.beat}: ${o.contestedBy.join("; ")}`);
+    for (const s of assignment.starvedBeats || []) console.error(`  STARVED ${s.beat}: ${s.reason}`);
+    console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
+    flush();
+    process.exit(1);
+  }
+
+  // PHASE 3 -- ASSEMBLE. Turn each chosen candidate into its evidence-carrying selection record.
+  for (const chosen of assignment.selections) {
+    const assembled = assembleSelection(scoredBeats.get(chosen.name), chosen.assetId);
+    selectionDoc.items[chosen.name] = assembled.selection;
+    const traded = chosen.concededTo ? ` (second choice; ${chosen.concededTo.preferredId} at ${chosen.concededTo.preferredWeighted.toFixed(1)} went elsewhere to keep the video schedulable)` : "";
+    console.log(`  ${chosen.name}: pick ${chosen.assetId} at ${chosen.weighted.toFixed(1)}/100${traded}`);
+  }
   flush();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);
