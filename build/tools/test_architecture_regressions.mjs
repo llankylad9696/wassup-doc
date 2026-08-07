@@ -125,7 +125,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:router","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;

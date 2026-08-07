@@ -169,6 +169,12 @@ export const GATE_FILES_HARDCODED = [
   // The render-plan contract itself. audit_all.mjs now asserts shape from this file rather than
   // from a second copy in JavaScript, so weakening it silently weakens the render gate.
   "build/schemas/render_plan.schema.json",
+  // Phase 2.5 production-layer tests. transcript_cue is the EP001 74s-drift remediation; review owns
+  // every scoring floor and the rights classification (a bug here ships an unlicensed asset); the
+  // scene router decides what a beat renders as when no footage fits.
+  "build/tools/test_transcript_cue.mjs",
+  "build/tools/test_review_scoring.mjs",
+  "build/tools/test_scene_router.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",

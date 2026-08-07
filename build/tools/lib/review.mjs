@@ -53,16 +53,31 @@ export function spacingAllowed(owners, name, position) {
 // of "how do we score a scorecard" is this repo's most repeated failure mode (build/CLAUDE.md).
 // Returns {weighted, passesFloor} so the producer can pick the best-scoring candidate the same way
 // this verifier will accept or refuse it, without duplicating the floor logic.
-export function scoreCandidate(scorecard, mediaType) {
-  let weighted = 0, activeWeight = 0, valid = true;
+// ONE IMPLEMENTATION OF THE COMPOSITE (2026-08-07, Phase 2.5). scoreCandidate and validateSelection
+// each carried their own copy of this loop -- same weights, same active-weight renormalisation, same
+// 0-10 range check -- twenty lines apart in this very file, which is the drift this file's own
+// header warns about at MAX_ASSET_REUSE and SHORTLIST_MAX. They had not diverged yet. The point of
+// merging them is that they now cannot: the producer ranks by exactly the math the verifier grades
+// by, because it is the same function.
+//
+// `invalid` names the offending dimensions rather than returning a bare boolean, because
+// validateSelection has to report per-dimension errors and would otherwise need its own loop again.
+function weightedScore(scorecard, mediaType) {
+  let weighted = 0, activeWeight = 0;
+  const invalid = [];
   for (const dimension of DIMENSIONS) {
     if (mediaType !== "video" && dimension === "action") continue;
     activeWeight += WEIGHTS[dimension];
     const value = scorecard?.[dimension];
-    if (typeof value !== "number" || value < 0 || value > 10) { valid = false; continue; }
+    if (typeof value !== "number" || value < 0 || value > 10) { invalid.push(dimension); continue; }
     weighted += value * WEIGHTS[dimension] * 10;
   }
-  weighted = activeWeight ? weighted / activeWeight : 0;
+  return { weighted: activeWeight ? weighted / activeWeight : 0, invalid };
+}
+
+export function scoreCandidate(scorecard, mediaType) {
+  const { weighted, invalid } = weightedScore(scorecard, mediaType);
+  const valid = invalid.length === 0;
   const semantic = Number(scorecard?.semantic ?? 0);
   const passesFloor = valid && semantic >= 8 && weighted >= 75;
   // TOLERANT TIER (2026-07-30, user-directed): the strict floor above assumes every candidate must be
@@ -76,19 +91,41 @@ export function scoreCandidate(scorecard, mediaType) {
   return { weighted, passesFloor, passesTolerance };
 }
 
+// PROPRIETARY MARKERS WIN OVER EVERYTHING (2026-08-07, Phase 2.5). Checked first and unconditionally:
+// no combination of open-license-looking text can rescue a string that also says the asset is
+// reserved, rights-managed, editorial-only, or licensed by permission. Fail closed -- on a monetised
+// channel, mis-reading a proprietary asset as CC-BY is the expensive direction of this error.
+const PROPRIETARY_RE = /all rights reserved|rights[- ]managed|editorial use only|used by permission|with permission|\bgetty\b|\bshutterstock\b|\balamy\b|\breuters\b|\bassociated press\b|\bap photo\b|royalty[- ]free license|licen[cs]ed to/;
+
 export function normalizeLicense(text = "") {
   const value = String(text).toLowerCase();
+  if (PROPRIETARY_RE.test(value)) return "review-required";
   if (/public[ -]?domain|publicdomain|\bpd\b|pdm|no known copyright/.test(value)) return "public-domain";
   if (/cc0|creativecommons\.org\/publicdomain\/zero|creative commons zero/.test(value)) return "cc0";
   // Openverse rawRights is the bare API license slug plus version, e.g. "by 2.0" / "by-sa 4.0" --
   // no "cc"/"creativecommons" prefix at all (2026-07-31: confirmed live, item02_shot013_open-media's
   // candidate had rawRights="by 2.0" and fell through both branches below to "review-required", even
-  // though Openverse's own query already restricts results to license:"by,by-sa,cc0,pdm" -- i.e. every
-  // Openverse candidate reaching this function IS one of these four open licenses, this function just
-  // wasn't recognizing the bare slug form). \bby-sa\b/\bby\b match the bare slug without requiring a
-  // "cc" prefix; word boundaries keep this from matching unrelated rawRights text from other providers.
-  if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike|\bby-sa\b/.test(value)) return "cc-by-sa";
-  if ((/cc[- /]?by\b|licenses\/by\/|creative commons attribution|\bby\b/.test(value)) && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
+  // though Openverse's own query already restricts results to license:"by,by-sa,cc0,pdm").
+  //
+  // THE BARE SLUG IS NOW ANCHORED AND SHAPED (2026-08-07). The original patch used \bby\b and
+  // \bby-sa\b, with a comment claiming "word boundaries keep this from matching unrelated rawRights
+  // text from other providers". That reasoning was exactly backwards: "by" is one of the most common
+  // words in English, and it appears in almost every attribution string. Measured against real-world
+  // license text, this classified ALL of the following as cc-by and passed them through
+  // licenseAllowed:
+  //     "Photo by John Smith, all rights reserved"
+  //     "copyright 2026 by Acme Corp"
+  //     "Getty Images, used by permission"
+  //     "Editorial use only, by Reuters"
+  // A rights gate that green-lights "all rights reserved" is worse than no rights gate, because the
+  // run records a positive verdict. Openverse's real shape is the slug at the START of the string
+  // followed by a version number, so that is what is matched now -- "by 2.0" still resolves, the
+  // English preposition no longer does.
+  const bareSlugSa = /^by-sa(\s+\d|$)/;
+  const bareSlugBy = /^by(\s+\d|$)/;
+  if (/cc[- /]?by[- /]?sa|licenses\/by-sa|attribution-sharealike/.test(value) || bareSlugSa.test(value)) return "cc-by-sa";
+  if ((/cc[- /]?by\b|licenses\/by\/|creative commons attribution/.test(value) || bareSlugBy.test(value))
+      && !/noncommercial|\bnc\b|no.?derivatives|\bnd\b|licenses\/by-(nc|nd)/.test(value)) return "cc-by";
   return "review-required";
 }
 
@@ -119,16 +156,8 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (!selection || typeof selection !== "object") return ["selection missing"];
   const score = selection.scorecard;
   if (!score || typeof score !== "object") errors.push(`scorecard must include ${DIMENSIONS.join(", ")}`);
-  let weighted = 0;
-  let activeWeight = 0;
-  for (const dimension of DIMENSIONS) {
-    if (candidate.mediaType !== "video" && dimension === "action") continue;
-    activeWeight += WEIGHTS[dimension];
-    const value = score?.[dimension];
-    if (typeof value !== "number" || value < 0 || value > 10) errors.push(`scorecard.${dimension} must be 0-10`);
-    else weighted += value * WEIGHTS[dimension] * 10;
-  }
-  weighted = activeWeight ? weighted / activeWeight : 0;
+  const { weighted, invalid } = weightedScore(score, candidate.mediaType);
+  for (const dimension of invalid) errors.push(`scorecard.${dimension} must be 0-10`);
   // TOLERANT TIER (2026-07-30, user-directed): a real episode run failed 186/193 items against the
   // strict floor even where the beat's OWN mustShow text explicitly allowed generic/adjacent footage
   // ("generic food-industry b-roll... ALL acceptable") -- the reviewer was scoring stricter than the

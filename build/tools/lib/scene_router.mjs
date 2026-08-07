@@ -54,6 +54,34 @@ export function loadSceneKinds(root) {
     if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite) || range[0] > range[1]) {
       throw new Error(`kind ${kind.id} needs durationSec [min,max] with min <= max; got ${JSON.stringify(range)}`);
     }
+    // NARRATIVE ROLES ARE MANDATORY (2026-08-07, Phase 2.5). roleMatches() reads
+    // `kind.narrativeRoles || []`, and an empty role list matches no beat -- so a kind declared
+    // without one is never selectable, for every beat, forever. That is exactly the "surfaces as
+    // 'this kind is never chosen', i.e. as a silent quality regression rather than an error" failure
+    // this function's own header says it exists to prevent; it just did not check for it. All 16
+    // live kinds already declare roles, so this closes the hole rather than fixing a break.
+    if (!Array.isArray(kind.narrativeRoles) || !kind.narrativeRoles.length
+        || !kind.narrativeRoles.every((role) => typeof role === "string" && role.trim())) {
+      throw new Error(`kind ${kind.id} needs a non-empty narrativeRoles[] of strings (use ["*"] to match any beat) -- a kind with no roles can never be chosen`);
+    }
+    if (kind.maxPerEpisode !== undefined && (!Number.isInteger(kind.maxPerEpisode) || kind.maxPerEpisode < 1)) {
+      throw new Error(`kind ${kind.id} has maxPerEpisode ${JSON.stringify(kind.maxPerEpisode)}; omit it for uncapped, or give a positive integer -- 0 would declare a kind that may never be used`);
+    }
+    if (kind.requires !== undefined && (typeof kind.requires !== "object" || Array.isArray(kind.requires))) {
+      throw new Error(`kind ${kind.id} has a non-object requires{}; dataCompleteness would read it as "no requirements" and treat the kind as fully bound`);
+    }
+  }
+  const routing = config.routing || {};
+  if (routing.minDataCompleteness !== undefined
+      && (!Number.isFinite(routing.minDataCompleteness) || routing.minDataCompleteness < 0 || routing.minDataCompleteness > 1)) {
+    throw new Error(`routing.minDataCompleteness must be a fraction between 0 and 1, got ${JSON.stringify(routing.minDataCompleteness)}`);
+  }
+  // Guards a genuine JavaScript trap in varietyBonus: history.slice(-0) is slice(0), i.e. the WHOLE
+  // history rather than the last zero entries, so a 0 here would silently compare against every beat
+  // routed so far instead of the intended tail.
+  if (routing.maxConsecutiveSameKind !== undefined
+      && (!Number.isInteger(routing.maxConsecutiveSameKind) || routing.maxConsecutiveSameKind < 1)) {
+    throw new Error(`routing.maxConsecutiveSameKind must be an integer >= 1, got ${JSON.stringify(routing.maxConsecutiveSameKind)}`);
   }
   for (const [profile, weights] of Object.entries(config.profileWeights || {})) {
     if (profile === "_doc") continue;

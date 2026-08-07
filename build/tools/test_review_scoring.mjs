@@ -1,0 +1,299 @@
+#!/usr/bin/env node
+// MEDIA REVIEW SCORING/RIGHTS TEST (2026-08-07, Phase 2.5).
+//
+// lib/review.mjs owns three things every media pick in the pipeline passes through: the composite
+// score and its floors, the rights classification, and the per-selection evidence requirements. It
+// had no test. Two real defects were found while writing this file and are fixed in the same commit;
+// the checks marked THE REGRESSION pin them.
+//
+// The floors themselves are also pinned here, because they have been misdescribed repeatedly:
+// CLAUDE.md and PRODUCTION_MASTER.md both asserted an `action >= 8` floor that was deliberately
+// removed on 2026-07-29, and PRODUCTION_MASTER additionally invented audienceFit/editability/quality
+// floors that have never existed. Prose drifts; this file does not.
+import assert from "node:assert/strict";
+import {
+  MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
+  licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
+} from "./lib/review.mjs";
+
+let failures = 0;
+const check = (name, fn) => {
+  try { fn(); console.log(`  ok   ${name}`); }
+  catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
+};
+const card = (over = {}) => ({ semantic: 8, action: 8, tone: 8, audienceFit: 8, editability: 8, quality: 8, ...over });
+
+console.log("RIGHTS CLASSIFICATION");
+
+check("THE REGRESSION: an all-rights-reserved string is not CC-BY", () => {
+  // Measured before the fix: \bby\b matched the English preposition, so every one of these
+  // classified as cc-by and passed licenseAllowed. A rights gate that green-lights "all rights
+  // reserved" is worse than no gate, because the run then records a positive verdict.
+  for (const text of [
+    "Photo by John Smith, all rights reserved",
+    "copyright 2026 by Acme Corp",
+    "Getty Images, used by permission",
+    "Editorial use only, by Reuters",
+    "Image licensed to Wassup Doc by Shutterstock",
+  ]) {
+    assert.notEqual(normalizeLicense(text), "cc-by", `must not read as CC-BY: ${text}`);
+    assert.equal(licenseAllowed(text, {}), false, `must not be allowed: ${text}`);
+  }
+});
+
+check("a proprietary marker beats open-license text in the same string", () => {
+  // Fail closed: an asset described as both CC-BY and rights-managed is not usable on that basis.
+  assert.equal(normalizeLicense("CC BY 4.0 — but rights-managed, all rights reserved"), "review-required");
+});
+
+check("Openverse's bare slug form still resolves", () => {
+  // The real shape the 2026-07-31 patch existed to handle. Fixing the over-match must not
+  // reintroduce the under-match.
+  assert.equal(normalizeLicense("by 2.0"), "cc-by");
+  assert.equal(normalizeLicense("by-sa 4.0"), "cc-by-sa");
+  assert.equal(normalizeLicense("by"), "cc-by");
+});
+
+check("the ordinary CC spellings all resolve", () => {
+  assert.equal(normalizeLicense("CC BY 4.0"), "cc-by");
+  assert.equal(normalizeLicense("https://creativecommons.org/licenses/by/4.0/"), "cc-by");
+  assert.equal(normalizeLicense("Creative Commons Attribution-ShareAlike"), "cc-by-sa");
+  assert.equal(normalizeLicense("CC0 1.0"), "cc0");
+  assert.equal(normalizeLicense("Public Domain Mark"), "public-domain");
+});
+
+check("NC and ND are refused -- this is a monetised channel", () => {
+  for (const text of ["CC BY-NC 4.0", "CC BY-ND 4.0", "Attribution-NonCommercial"]) {
+    assert.notEqual(normalizeLicense(text), "cc-by", text);
+    assert.equal(licenseAllowed(text, {}), false, text);
+  }
+});
+
+check("unknown text is review-required, never assumed open", () => {
+  assert.equal(normalizeLicense(""), "review-required");
+  assert.equal(normalizeLicense("some provider's bespoke terms"), "review-required");
+});
+
+check("provider-specific licenses are allowed only for their own provider", () => {
+  assert.equal(licenseAllowed("logo-dev-brand-asset", { provider: "logo-dev" }), true);
+  assert.equal(licenseAllowed("logo-dev-brand-asset", { provider: "pexels" }), false,
+    "a provider-scoped license must not travel to another provider");
+  assert.equal(licenseAllowed("pexels-license", {}), true);
+});
+
+check("library reuse of a YouTube-transformative source requires a real YouTube recordUrl", () => {
+  const ok = { provider: "library", recordUrl: "https://www.youtube.com/watch?v=abc123" };
+  assert.equal(licenseAllowed("transformative-commentary-use", ok), true);
+  assert.equal(licenseAllowed("transformative-commentary-use", { provider: "library", recordUrl: "https://example.com/clip" }), false,
+    "the license string alone must not establish provenance");
+  assert.equal(licenseAllowed("transformative-commentary-use", { provider: "library" }), false);
+});
+
+console.log("\nCOMPOSITE SCORE AND FLOORS");
+
+check("a perfect scorecard scores 100", () => {
+  assert.equal(scoreCandidate(card({ semantic: 10, action: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10 }), "video").weighted, 100);
+});
+
+check("action is skipped for non-video and the remaining weights renormalise", () => {
+  // Without renormalisation an image could never exceed 80, since action carries 20% of the weight.
+  const image = scoreCandidate(card({ action: 0 }), "image");
+  const video = scoreCandidate(card({ action: 0 }), "video");
+  assert.equal(image.weighted, 80, "an all-8s image must score 80, not be penalised for a dimension it has no action to show");
+  assert.ok(video.weighted < image.weighted, "the same card WITH action:0 must score lower as video");
+});
+
+check("the live floors are semantic>=8 and weighted>=75, and nothing else", () => {
+  assert.equal(scoreCandidate(card({ semantic: 8 }), "image").passesFloor, true);
+  assert.equal(scoreCandidate(card({ semantic: 7 }), "image").passesFloor, false, "semantic 7 is below the strict floor");
+});
+
+check("THERE IS NO action FLOOR", () => {
+  // Removed 2026-07-29: most beats on this channel are treated b-roll or stills-as-video, so a
+  // universal action floor was structurally unpassable. Two docs asserted it anyway until 2026-08-07.
+  const noAction = scoreCandidate(card({ action: 0, semantic: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10 }), "video");
+  assert.ok(noAction.weighted >= 75, `weighted was ${noAction.weighted}`);
+  assert.equal(noAction.passesFloor, true, "a video scoring 0 on action must still pass if the composite clears 75");
+});
+
+check("THERE IS NO audienceFit, editability or quality floor", () => {
+  for (const dimension of ["audienceFit", "editability", "quality"]) {
+    const result = scoreCandidate(card({ [dimension]: 0, semantic: 10, tone: 10 }), "image");
+    if (result.weighted >= 75) {
+      assert.equal(result.passesFloor, true, `${dimension}:0 must not fail on its own -- only the composite matters`);
+    }
+  }
+});
+
+check("the tolerant tier is a real, lower bar -- not an escape hatch", () => {
+  // BOTH conditions bind. An all-5s card meets semantic>=5 but scores 50 weighted, under the 55
+  // bar, so it passes NEITHER tier -- the tolerant tier is not "semantic 5 and you're through".
+  const allFives = scoreCandidate(card({ semantic: 5, action: 5, tone: 5, audienceFit: 5, editability: 5, quality: 5 }), "image");
+  assert.equal(allFives.passesTolerance, false, "semantic>=5 alone must not clear the tolerant tier; the composite still has to reach 55");
+
+  // Genuinely on-topic but non-literal footage: weaker semantic match, sound everywhere else.
+  const tolerable = scoreCandidate(card({ semantic: 5, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6 }), "image");
+  assert.equal(tolerable.passesFloor, false, "it must still fail the strict floor, or the tier means nothing");
+  assert.equal(tolerable.passesTolerance, true, `expected the tolerant tier to accept ${tolerable.weighted.toFixed(1)} weighted`);
+});
+
+check("a scorecard below even the tolerant bar passes neither", () => {
+  const bad = scoreCandidate(card({ semantic: 4, action: 4, tone: 4, audienceFit: 4, editability: 4, quality: 4 }), "image");
+  assert.equal(bad.passesFloor, false);
+  assert.equal(bad.passesTolerance, false);
+});
+
+check("a malformed scorecard passes NOTHING, whatever it scores", () => {
+  // valid=false must veto both tiers: a card with a missing or out-of-range dimension has not been
+  // reviewed, and a partial review must never read as a passing one.
+  for (const bad of [card({ semantic: undefined }), card({ tone: 11 }), card({ quality: -1 }), card({ editability: "8" }), null]) {
+    const result = scoreCandidate(bad, "image");
+    assert.equal(result.passesFloor, false, `passesFloor on ${JSON.stringify(bad)}`);
+    assert.equal(result.passesTolerance, false, `passesTolerance on ${JSON.stringify(bad)}`);
+  }
+});
+
+check("scoreCandidate and validateSelection agree on the composite", () => {
+  // They used to compute it with two separate copies of the same loop, twenty lines apart in one
+  // file. This asserts the producer's ranking and the verifier's grading cannot disagree.
+  const scorecard = card({ semantic: 8, action: 3, tone: 6, audienceFit: 9, editability: 4, quality: 7 });
+  const { weighted } = scoreCandidate(scorecard, "video");
+  const errors = validateSelection(
+    { scorecard, reason: "x".repeat(40), verifiedContent: "y".repeat(30), rightsVerdict: "cc0", rightsEvidence: "z".repeat(20),
+      actionVisibleFrom: 0, actionVisibleUntil: 3, hasCameraMotion: true, rejected: [] },
+    { mediaType: "video", duration: 10 }, 1,
+  );
+  const scoreError = errors.find((e) => /weighted score/.test(e));
+  if (weighted < 75) assert.ok(scoreError && scoreError.includes(weighted.toFixed(1)), `validateSelection must report the same number: ${scoreError}`);
+  else assert.equal(scoreError, undefined);
+});
+
+console.log("\nREUSE AND SPACING");
+
+check("an asset may repeat up to MAX_ASSET_REUSE times", () => {
+  assert.equal(MAX_ASSET_REUSE, 3);
+  assert.equal(reuseAllowed([], "a.jpg"), true);
+  assert.equal(reuseAllowed([{ name: "x" }, { name: "y" }], "a.jpg"), true);
+  assert.equal(reuseAllowed([{ name: "x" }, { name: "y" }, { name: "z" }], "a.jpg"), false);
+});
+
+check("re-selecting an asset a beat already owns is always allowed", () => {
+  // Idempotence: re-running a stage must not fail because the beat already holds the pick.
+  assert.equal(reuseAllowed([{ name: "a.jpg" }, { name: "y" }, { name: "z" }], "a.jpg"), true);
+});
+
+check("two uses of one asset must be MIN_REUSE_GAP beats apart", () => {
+  assert.equal(MIN_REUSE_GAP, 4);
+  assert.equal(spacingAllowed([{ name: "a.jpg", position: 10 }], "a.jpg", 12), true, "the same name is the same pick, not a collision");
+  assert.equal(spacingAllowed([{ name: "b.jpg", position: 10 }], "a.jpg", 12), false, "two beats apart reads as an accidental repeat");
+  assert.equal(spacingAllowed([{ name: "b.jpg", position: 10 }], "a.jpg", 14), true);
+});
+
+check("an owner with no position is skipped, not treated as a violation", () => {
+  // Legacy string owners and cross-batch history rows carry no ordering info. Failing them would be
+  // a false violation; the check simply cannot evaluate them.
+  assert.equal(spacingAllowed(["legacy-string"], "a.jpg", 5), true);
+  assert.equal(spacingAllowed([{ name: "b.jpg" }], "a.jpg", 5), true);
+  assert.equal(spacingAllowed([{ name: "b.jpg", position: 1 }], "a.jpg", Number.NaN), true);
+});
+
+check("the shortlist widths are shared, not re-derived", () => {
+  assert.equal(SHORTLIST_MAX, 6);
+  assert.equal(SHORTLIST_MAX_LIKELY_MISS, SHORTLIST_MAX + 1, "the documented-miss item gets exactly one extra slot");
+});
+
+console.log("\nSELECTION VALIDATION");
+
+const goodSelection = (over = {}) => ({
+  pick: "c1", scorecard: card(),
+  reason: "This clip shows the exact own-brand tin discussed in the narration at this beat.",
+  verifiedContent: "A close-up of the tin's label, held still.",
+  rightsVerdict: "cc0", rightsEvidence: "Openverse record lists CC0 1.0.",
+  rejected: [], ...over,
+});
+
+check("a complete image selection validates clean", () => {
+  assert.deepEqual(validateSelection(goodSelection(), { mediaType: "image" }, 1), []);
+});
+
+check("thin reason/verifiedContent text is refused", () => {
+  assert.ok(validateSelection(goodSelection({ reason: "good" }), { mediaType: "image" }, 1).some((e) => /reason must/.test(e)));
+  assert.ok(validateSelection(goodSelection({ verifiedContent: "ok" }), { mediaType: "image" }, 1).some((e) => /verifiedContent/.test(e)));
+});
+
+check("the tolerant tier demands an honest miss note", () => {
+  const errors = validateSelection(
+    goodSelection({ scorecard: card({ semantic: 6, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6 }), reviewTier: "tolerant" }),
+    { mediaType: "image" }, 1,
+  );
+  assert.ok(errors.some((e) => /honestMissNote/.test(e)), `expected an honestMissNote error, got ${JSON.stringify(errors)}`);
+});
+
+check("mustShow requires substantive evidence for every requirement, exactly once", () => {
+  const requirements = { mustShow: ["the tin", "the label"] };
+  assert.ok(validateSelection(goodSelection(), { mediaType: "image" }, 1, requirements).some((e) => /mustShowEvidence must cover/.test(e)));
+  const partial = goodSelection({ mustShowEvidence: [{ requirement: "the tin", evidence: "visible centre frame" }, { requirement: "the label", evidence: "x" }] });
+  assert.ok(validateSelection(partial, { mediaType: "image" }, 1, requirements).some((e) => /missing substantive proof/.test(e)));
+});
+
+check("mustAvoid requires a POSITIVE verified-absent claim", () => {
+  const requirements = { mustAvoid: ["a rival brand"] };
+  const notVerified = goodSelection({ mustAvoidEvidence: [{ exclusion: "a rival brand", verifiedAbsent: false, evidence: "did not check closely" }] });
+  assert.ok(validateSelection(notVerified, { mediaType: "image" }, 1, requirements).some((e) => /missing verified absence/.test(e)),
+    "verifiedAbsent must be true -- silence is not absence");
+});
+
+check("video requires a valid action window inside the clip's real duration", () => {
+  const base = { mediaType: "video", duration: 5 };
+  assert.ok(validateSelection(goodSelection({ hasCameraMotion: true }), base, 1).some((e) => /actionVisibleFrom/.test(e)));
+  assert.ok(validateSelection(goodSelection({ actionVisibleFrom: 2, actionVisibleUntil: 1, hasCameraMotion: true }), base, 1).some((e) => /actionVisibleFrom/.test(e)),
+    "an inverted window is invalid");
+  assert.ok(validateSelection(goodSelection({ actionVisibleFrom: 0, actionVisibleUntil: 9, hasCameraMotion: true }), base, 1).some((e) => /exceeds candidate duration/.test(e)));
+  assert.deepEqual(validateSelection(goodSelection({ actionVisibleFrom: 0, actionVisibleUntil: 4, hasCameraMotion: true }), base, 1), []);
+});
+
+check("a YouTube pick carries the transformative-use and face-check burden, and the 9s cap", () => {
+  const candidate = { mediaType: "video", duration: 30, provider: "youtube" };
+  const selection = goodSelection({
+    actionVisibleFrom: 0, actionVisibleUntil: 12, hasCameraMotion: true,
+    rightsVerdict: "transformative-commentary-use", rightsEvidence: "YouTube watch page reviewed.",
+  });
+  const errors = validateSelection(selection, candidate, 1);
+  assert.ok(errors.some((e) => /transformativeUseNote/.test(e)));
+  assert.ok(errors.some((e) => /faceCheckEvidence/.test(e)));
+  assert.ok(errors.some((e) => /9s maximumClipSeconds/.test(e)));
+});
+
+check("comparative rejections are required, capped at three, and must be real candidates", () => {
+  const candidates = [{ id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "c5" }];
+  assert.ok(validateSelection(goodSelection(), { mediaType: "image" }, candidates).some((e) => /at least 3 comparative/.test(e)));
+  const bogus = goodSelection({ rejected: [{ id: "nope", failedDimension: "semantic", note: "off topic entirely" }] });
+  assert.ok(validateSelection(bogus, { mediaType: "image" }, candidates).some((e) => /not in the current candidate batch/.test(e)));
+});
+
+check("the pick cannot also be listed as rejected, and duplicates are caught", () => {
+  const candidates = [{ id: "c1" }, { id: "c2" }];
+  const selfReject = goodSelection({ rejected: [{ id: "c1", failedDimension: "tone", note: "contradicts itself" }] });
+  assert.ok(validateSelection(selfReject, { mediaType: "image" }, candidates).some((e) => /cannot also appear in rejected/.test(e)));
+  const dupes = goodSelection({ rejected: [
+    { id: "c2", failedDimension: "tone", note: "a substantive note" },
+    { id: "c2", failedDimension: "quality", note: "another substantive note" },
+  ] });
+  assert.ok(validateSelection(dupes, { mediaType: "image" }, candidates).some((e) => /duplicate candidate IDs/.test(e)));
+});
+
+check("a single-candidate batch requires no rejections", () => {
+  // minimumRejected = min(count-1, 3): with one candidate there is nothing to compare against, and
+  // demanding a comparison would force the reviewer to invent one.
+  assert.deepEqual(validateSelection(goodSelection(), { mediaType: "image" }, 1), []);
+});
+
+check("a missing selection object is reported, not thrown", () => {
+  assert.deepEqual(validateSelection(null, { mediaType: "image" }, 1), ["selection missing"]);
+});
+
+if (failures) {
+  console.error(`\nREVIEW SCORING TEST FAIL: ${failures} check(s) failed.`);
+  process.exit(1);
+}
+console.log(`\nREVIEW SCORING TEST PASS: proprietary text can no longer read as CC-BY, one implementation of the composite serves producer and verifier, and the only floors are semantic>=8 / weighted>=75.`);
