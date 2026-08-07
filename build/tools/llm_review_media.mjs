@@ -21,7 +21,8 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { GEMINI_MAX_INLINE_MEDIA_BYTES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
@@ -65,6 +66,22 @@ let shortlistByName = {};
 if (fs.existsSync(SHORTLIST)) {
   try { const doc = read(SHORTLIST); if (doc.batchHash === sheet.batchHash) shortlistByName = doc.items || {}; } catch { /* fall back to reviewIndex if unreadable/stale */ }
 }
+
+// REVIEWER IDENTITY IS RECORDED, NOT ASSUMED (2026-08-07). verify_media_review.mjs proves ITS own
+// stage is separate from candidate production, but the stage that actually drafts these verdicts --
+// this one -- recorded only a role string. "independent-media-critic" is a claim; without the run id
+// that produced the file there is nothing to check the claim against, and the drafting reviewer could
+// have run inside the producer's own stage with no trace. The ids below make the separation an
+// assertable fact. They come from the machine-issued stage context, never generated here: a
+// synthesised id would prove exactly nothing while looking like proof.
+const REVIEWER_RUN_ID = String(process.env.STAGE_RUN_ID || "");
+const PRODUCER_RUN_ID = String(sheet.producerRunId || "");
+if (!REVIEWER_RUN_ID) throw new Error("llm_review_media: no machine-issued STAGE_RUN_ID -- the drafting reviewer's independence cannot be evidenced, so it must not write verdicts");
+if (!PRODUCER_RUN_ID) throw new Error("llm_review_media: candidates.json carries no producerRunId -- there is nothing to prove this review is separate from, so it must not proceed");
+if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this stage (${REVIEWER_RUN_ID}) IS the stage that produced the candidates -- a reviewer cannot be its own producer`);
+// Which model actually judged, not which model was configured: the routing chain falls back per call,
+// so the configured model and the deciding one are frequently different.
+const reviewerModels = new Set();
 
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
@@ -335,19 +352,17 @@ async function reviewCandidate(name, record, candidate) {
   if (built.error) return { ok: false, candidate, error: built.error };
   const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
   const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
-  const result = await runLlmTask(ROOT, "media-review", { userText: prompt, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
-  if (result.fallback) return { ok: false, candidate, fallback: result.reason };
-  let parsed;
-  try { parsed = JSON.parse(result.text); }
-  catch (error) { return { ok: false, candidate, error: `model did not return valid JSON: ${error.message}` }; }
-  // Valid JSON is not necessarily a verdict OBJECT (2026-08-06). A missing scorecard already fails
-  // closed downstream -- scoreCandidate reads scorecard?.[dimension] and sets valid=false -- so the
-  // real gap here is narrow but genuine: JSON.parse("null") returns null, and reading .scorecard off
-  // it throws an uncaught TypeError instead of returning the {ok:false} the caller knows how to
-  // handle. Reject any non-object shape as a review failure rather than crashing the pool.
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { ok: false, candidate, error: `model returned JSON that is not a verdict object (got ${Array.isArray(parsed) ? "array" : parsed === null ? "null" : typeof parsed})` };
-  }
+  // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
+  // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
+  // lib/review_schema.mjs; nothing is coerced into shape.
+  const attempted = await parseVerdictWithRetry(async (retryNote) => {
+    const result = await runLlmTask(ROOT, "media-review", { userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
+    if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
+    return result;
+  });
+  if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback };
+  if (!attempted.ok) return { ok: false, candidate, errorClass: attempted.errorClass, retryable: attempted.retryable, error: attempted.error };
+  const parsed = attempted.parsed;
 
   // FORCE VERBATIM requirement/exclusion TEXT (2026-07-31): the prompt already shows the model the
   // exact mustShow/mustAvoid strings via JSON.stringify(r) as a template hint, but the model's actual
@@ -622,6 +637,10 @@ async function reviewItem(name) {
 const flush = () => {
   selectionDoc.batchHash = sheet.batchHash;
   selectionDoc.reviewerRole = "independent-media-critic";
+  selectionDoc.reviewerRunId = REVIEWER_RUN_ID;
+  selectionDoc.candidateProducerRunId = PRODUCER_RUN_ID;
+  // Sorted so the file is stable across runs that hit the same models in a different order.
+  selectionDoc.reviewerModels = [...reviewerModels].sort();
   const temp = `${SELECTIONS}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(SELECTIONS), { recursive: true });
   fs.writeFileSync(temp, `${JSON.stringify(selectionDoc, null, 2)}\n`);
@@ -666,7 +685,7 @@ const run = async () => {
     selectionDoc.items[name] = result.selection;
     console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
     flush();
-  }, REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_CONCURRENCY);
   flush();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);

@@ -61,6 +61,9 @@ export const GATE_FILES_HARDCODED = [
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.
   "build/tools/lib/action_intent.mjs",
   "build/tools/lib/review.mjs",
+  // Decides when a reviewer's answer is unusable and when it is merely misshapen. Loosening this
+  // would let coerced or invented verdicts reach selections.json as though the model had spoken.
+  "build/tools/lib/review_schema.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
   // Loosening its fail-closed behaviour would let a run score candidates against a default or empty

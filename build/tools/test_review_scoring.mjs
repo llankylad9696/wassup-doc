@@ -20,6 +20,7 @@ import {
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
 } from "./lib/review.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
+import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -449,6 +450,77 @@ check("no consumer re-derives action-required status from mediaType", () => {
   const planner = fs.readFileSync(path.join(TOOLS, "author_grocery_media_plan.mjs"), "utf8");
   assert.ok(!/PHYSICAL_ACTION_VERBS/.test(planner),
     "the narration analysis must live only in lib/action_intent.mjs, never be copied back into a consumer");
+});
+
+
+// ---- MALFORMED REVIEWER OUTPUT ------------------------------------------------------------------
+// Every case below runs with an injected caller and makes no network call: the retry path is exactly
+// the one that must not first be exercised in production.
+console.log("");
+console.log("MALFORMED REVIEWER OUTPUT");
+
+const replies = (...texts) => {
+  const calls = [];
+  const fn = async (retryNote) => {
+    const text = texts[Math.min(calls.length, texts.length - 1)];
+    calls.push(retryNote);
+    return { text };
+  };
+  fn.calls = calls;
+  return fn;
+};
+
+const checkAsync = async (name, fn) => {
+  try { await fn(); console.log(`  ok   ${name}`); }
+  catch (error) { failures += 1; console.error(`  FAIL ${name}
+       ${error.message}`); }
+};
+
+await checkAsync("a well-formed verdict is accepted on the first attempt", async () => {
+  const caller = replies(JSON.stringify({ scorecard: { semantic: 9 } }));
+  const out = await parseVerdictWithRetry(caller);
+  assert.equal(out.ok, true);
+  assert.equal(out.attempts, 1);
+  assert.equal(out.parsed.scorecard.semantic, 9);
+  assert.equal(caller.calls[0], "", "a first attempt must not carry a retry note");
+});
+
+await checkAsync("prose recovers on retry, and the model is told what was wrong", async () => {
+  const caller = replies("Sure! Here is my review:", JSON.stringify({ scorecard: { semantic: 8 } }));
+  const out = await parseVerdictWithRetry(caller);
+  assert.equal(out.ok, true);
+  assert.equal(out.attempts, 2);
+  assert.match(caller.calls[1], /not valid JSON/, "the retry must name the specific schema failure");
+});
+
+await checkAsync("a bare array is a schema failure, never unwrapped into the object it resembles", async () => {
+  const caller = replies(JSON.stringify([{ scorecard: { semantic: 9 } }]));
+  const out = await parseVerdictWithRetry(caller);
+  assert.equal(out.ok, false);
+  assert.equal(out.errorClass, "MODEL_OUTPUT_SCHEMA_INVALID");
+  assert.equal(out.parsed, undefined, "coercing the single element out of the array would invent a verdict the model never gave");
+  assert.match(caller.calls[1], /JSON array/);
+});
+
+await checkAsync("persistently malformed output is bounded and classified, not retried forever", async () => {
+  const caller = replies("nope");
+  const out = await parseVerdictWithRetry(caller);
+  assert.equal(out.ok, false);
+  assert.equal(out.errorClass, "MODEL_OUTPUT_SCHEMA_INVALID");
+  assert.equal(out.retryable, true);
+  assert.equal(out.attempts, REVIEW_SCHEMA_MAX_RETRIES + 1, "one initial attempt plus the bounded retries, and no more");
+});
+
+await checkAsync("null parses as JSON but is not a verdict", async () => {
+  const out = await parseVerdictWithRetry(replies("null"));
+  assert.equal(out.ok, false);
+  assert.equal(out.errorClass, "MODEL_OUTPUT_SCHEMA_INVALID");
+});
+
+await checkAsync("a transport fallback is surfaced immediately, not burned through the schema retries", async () => {
+  const out = await parseVerdictWithRetry(async () => ({ fallback: true, reason: "quota exhausted" }));
+  assert.equal(out.fallback, "quota exhausted");
+  assert.equal(out.attempts, 1, "the client owns its own backoff; retrying its give-up here would double it");
 });
 
 if (failures) {

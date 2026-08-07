@@ -94,6 +94,22 @@ export const COMPRESSION_MAX_PASSES = 3;
 // reservation/fail-closed system now self-limits correctly instead of overshooting: a combo with no
 // room just gets skipped, it never gets hammered.
 export const REVIEW_CONCURRENCY = 48;
+
+// MEDIA-CARRYING REVIEWS ARE NOT RATE-LIMITED THE SAME WAY (2026-08-07). Every justification above
+// reasons about REQUESTS per minute, and on that axis 48 is genuinely safe. It is the wrong axis for
+// media review. A call carrying an inline video strip spends up to GEMINI_MAX_INLINE_MEDIA_BYTES of
+// base64 -- thousands of times a text call's token cost -- so 48 concurrent lanes blow the TOKENS-per
+// -minute ceiling long before they trouble the request ceiling, and the reservation system cannot
+// prevent it: it reserves a slot per REQUEST, so it counts a 20MB video call and a one-line text call
+// identically. Confirmed live on the EP900 fixture -- a 429 storm at 48 lanes on inline video, with
+// the request budget nowhere near exhausted.
+//
+// 6 is a wall-clock/safety compromise, not a measured provider limit (there is no published free-tier
+// TPM to compute against -- see this file's header). It is deliberately conservative because the
+// failure mode is asymmetric: too low costs minutes, too high costs a poisoned batch of 429s that
+// must be re-reviewed and re-paid. Raise it only against a real run showing sustained media review
+// with no 429s at the current value, never on the request-budget reasoning above.
+export const MEDIA_REVIEW_CONCURRENCY = 6;
 export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
   let cursor = 0;
   const results = new Array(items.length);

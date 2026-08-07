@@ -23,6 +23,17 @@ const sheet = read(CANDIDATES), selectionDoc = read(SELECTIONS);
 const runId = String(process.env.STAGE_RUN_ID || ""), agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
 if (!runId || !sheet.producerRunId || runId === sheet.producerRunId) throw new Error("independent review must run in a new machine-issued stage, separate from candidate generation");
 if (selectionDoc.batchHash !== sheet.batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items) throw new Error("selections must bind to the current batch and declare independent-media-critic");
+// TWO SEPARATIONS, NOT ONE (2026-08-07). The check above proves THIS verification stage is separate
+// from candidate production. It said nothing about the stage that actually drafted the verdicts:
+// selections.json declared the role "independent-media-critic" and carried no run id, so a draft
+// written inside the producer's own stage would have passed here on the strength of a self-applied
+// label. The drafting reviewer now records its run id and the models that decided; verify them, and
+// refuse an unattributed selections file outright rather than accepting the claim.
+if (!selectionDoc.reviewerRunId || !selectionDoc.candidateProducerRunId) throw new Error("selections carry no reviewerRunId/candidateProducerRunId -- the drafting reviewer's independence is unevidenced, and an unevidenced claim is not a claim");
+if (selectionDoc.reviewerRunId === selectionDoc.candidateProducerRunId) throw new Error(`selections were drafted in the same stage that produced the candidates (${selectionDoc.reviewerRunId}) -- a reviewer cannot be its own producer`);
+if (selectionDoc.candidateProducerRunId !== sheet.producerRunId) throw new Error(`selections were drafted against candidates from run ${selectionDoc.candidateProducerRunId}, but the current candidate sheet is from ${sheet.producerRunId} -- this review does not describe the media being verified`);
+if (selectionDoc.reviewerRunId === runId) throw new Error(`this verification stage (${runId}) is the stage that drafted the selections -- verification must be independent of the draft as well as of production`);
+if (!Array.isArray(selectionDoc.reviewerModels) || !selectionDoc.reviewerModels.length) throw new Error("selections record no reviewerModels -- which model actually judged the media is part of the evidence, not an optional detail");
 
 const missRecords = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "documented-miss");
 if (missRecords.length) for (const file of [MISSES, SHORTLIST]) if (!fs.existsSync(file)) throw new Error(`documented miss review input missing: ${path.relative(ROOT, file)}`);
@@ -180,6 +191,11 @@ const doc = {
   reviewerAgent: agent,
   reviewerRunId: runId,
   reviewerRole: "independent-media-critic",
+  // The three-way separation this attestation now stands on: the candidates were produced in one
+  // stage, the verdicts drafted in a second, and verified in this third. All three ids are recorded
+  // so the claim is auditable from the artifact alone, without re-running anything.
+  draftReviewerRunId: selectionDoc.reviewerRunId,
+  draftReviewerModels: selectionDoc.reviewerModels,
   selectedCount: Object.keys(selectionDoc.items).length,
   missCount: missRecords.length,
   reviewedAt: new Date().toISOString(),
