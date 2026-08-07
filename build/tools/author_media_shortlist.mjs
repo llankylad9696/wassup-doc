@@ -104,38 +104,68 @@ function findAssignment(beats) {
   return { feasible: ok, assignment: assigned, blockers };
 }
 
-/** Per beat, pick the candidates worth spending a review call on. Relevance leads; exposure across
- *  the episode breaks ties so the shortlist does not collapse onto one asset. */
-function shortlistFor(beats) {
+function shortlistFor(beats, backbone) {
   const exposure = new Map();
   const out = {};
   const detail = {};
   for (const beat of beats) {
     // RELEVANCE IS STRICTLY PRIMARY, DIVERSITY IS ONLY A TIEBREAK. A subtractive score was tried
-    // first and was wrong in the exact case that matters here: with `min(relevance, exposure*N)` the
-    // penalty is zero for every zero-relevance candidate, so the assets with no keyword match -- the
-    // ones most in need of spreading -- were the only ones never spread, and one of them was
-    // shortlisted into 13 of 26 beats. Ordering by relevance first and exposure second cannot trade
-    // a relevant candidate away for an unseen irrelevant one at any weighting.
-    const ranked = [...beat.eligible].map((candidate) => {
-      const priorExposure = exposure.get(candidate.id) || 0;
-      const relevance = candidate.relevanceScore || 0;
-      return { candidate, relevance, priorExposure };
-    }).sort((a, b) => b.relevance - a.relevance
+    // first and was wrong in the exact case that matters: with min(relevance, exposure*N) the
+    // penalty is zero for every zero-relevance candidate, so the assets with no keyword match --
+    // the ones most in need of spreading -- were the only ones never spread.
+    const ranked = [...beat.eligible].map((candidate) => ({
+      candidate,
+      relevance: candidate.relevanceScore || 0,
+      priorExposure: exposure.get(candidate.id) || 0,
+    })).sort((a, b) => b.relevance - a.relevance
       || a.priorExposure - b.priorExposure
       || String(a.candidate.id).localeCompare(String(b.candidate.id)));
 
-    const chosen = ranked.slice(0, CANDIDATES_PER_BEAT);
+    // FEASIBLE BACKBONE (2026-08-07). Choosing the top N independently per beat is structurally
+    // unable to respect MAX_ASSET_REUSE and MIN_REUSE_GAP, because those are WHOLE-VIDEO
+    // constraints, and it failed in exactly that way: a globally feasible assignment provably
+    // existed, but the single asset that dominated keyword relevance took 12 of 26 shortlists, so
+    // the candidates forming the feasible path were never shown to the reviewer at all. The corpus
+    // was fine. The shortlist hid the answer.
+    //
+    // The fix is deliberately narrow: reserve ONE slot per beat for that beat's candidate in a
+    // proven-feasible global assignment, so a valid path always survives into review. It does NOT
+    // pre-decide the edit. The backbone candidate is not promoted to rank 1 and gets no scoring
+    // advantage; it is only guaranteed to be present. Which candidate actually wins remains the
+    // reviewer's judgement, and the whole-video choice among reviewed-valid candidates belongs to
+    // the global selection stage downstream, not here.
+    const chosen = [];
+    const add = (entry, role) => {
+      if (!entry || chosen.some((c) => c.candidate.id === entry.candidate.id)) return;
+      chosen.push({ ...entry, role });
+    };
+    const backboneCandidate = backbone.get(beat.order);
+    const backboneEntry = backboneCandidate ? ranked.find((r) => r.candidate.id === backboneCandidate.id) : null;
+    // Strongest first, holding one slot back so the backbone never displaces the best candidate.
+    for (const entry of ranked) {
+      if (chosen.length >= CANDIDATES_PER_BEAT - (backboneEntry ? 1 : 0)) break;
+      add(entry, "strongest");
+    }
+    add(backboneEntry, "feasible-backbone");
+    for (const entry of ranked) {
+      if (chosen.length >= CANDIDATES_PER_BEAT) break;
+      add(entry, "alternative");
+    }
+
     out[beat.name] = chosen.map((c) => c.candidate.id);
     detail[beat.name] = {
       mediaType: beat.record.mediaType,
+      backboneCandidateId: backboneCandidate?.id || null,
       candidates: chosen.map((c) => ({
         assetId: c.candidate.id,
         relevance: c.relevance,
         priorExposure: c.priorExposure,
-        reason: c.relevance > 0
-          ? (c.priorExposure ? "subject match, already exposed elsewhere this episode" : "strong subject match")
-          : "no keyword subject match; included as a comparative alternative so the beat is not judged against a single candidate",
+        role: c.role,
+        reason: c.role === "feasible-backbone"
+          ? "carries a globally feasible assignment through review -- reuse and gap are whole-video constraints that per-beat ranking cannot satisfy"
+          : c.relevance > 0
+            ? (c.priorExposure ? "subject match, already exposed elsewhere this episode" : "strong subject match")
+            : "no keyword subject match; included as a comparative alternative so the beat is not judged against a single candidate",
       })),
       disqualified: beat.rejected,
     };
@@ -148,7 +178,7 @@ function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
   const beats = eligibility(sheet);
-  const { feasible, blockers } = findAssignment(beats);
+  const { feasible, assignment, blockers } = findAssignment(beats);
 
   const noEligible = beats.filter((b) => !b.eligible.length);
   console.log(`${EPISODE}: ${beats.length} beats, ${new Set(beats.flatMap((b) => b.eligible.map((c) => c.id))).size} distinct eligible assets`);
@@ -172,7 +202,7 @@ function main() {
     return;
   }
 
-  const { shortlist, detail, exposure } = shortlistFor(beats);
+  const { shortlist, detail, exposure } = shortlistFor(beats, assignment);
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
   fs.writeFileSync(SHORTLIST, `${JSON.stringify({

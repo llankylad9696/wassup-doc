@@ -12,7 +12,7 @@
 // costUsd 0; only `priced` tells them apart, so these checks are what stop a later simplification
 // from collapsing the two back together on the grounds that the numbers look identical.
 import assert from "node:assert/strict";
-import { classifyLlmError, estimateCost, resolveModelRate } from "./lib/llm_client.mjs";
+import { cacheFile, classifyLlmError, estimateCost, mediaFingerprintOf, resolveModelRate } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -90,6 +90,67 @@ check("classification never throws on a non-error value", () => {
   // Called from a catch block, where the thrown thing is not guaranteed to be an Error.
   for (const value of [null, undefined, "boom", 7, {}]) assert.equal(typeof classifyLlmError(value), "string");
 });
+
+// ---- VISION CACHE IDENTITY ----------------------------------------------------------------------
+// The cache keyed on prompt text alone, so a fixed question about varying images returned the FIRST
+// image's answer for every later one -- three unrelated images all came back described as the same
+// shopping trolley. That silently corrupts every multimodal decision built on a stable prompt, which
+// is most of them. These run with no network: they compare cache identities, never responses.
+console.log("");
+console.log("VISION CACHE IDENTITY");
+
+const identity = (media, prompt = "same prompt") =>
+  cacheFile("/root", "media-review", "model-x", prompt, 1, 4000, true, mediaFingerprintOf(media));
+const jpeg = (bytes) => ({ mimeType: "image/jpeg", base64: Buffer.from(bytes).toString("base64") });
+
+check("same prompt + same media bytes -> same identity", () => {
+  assert.equal(identity([jpeg("alpha")]), identity([jpeg("alpha")]));
+});
+
+check("same prompt + different media bytes -> different identity", () => {
+  assert.notEqual(identity([jpeg("alpha")]), identity([jpeg("beta")]),
+    "THE REGRESSION: this equality is what served one image's verdict for every other image");
+});
+
+check("identity follows the bytes, not the path -- mutated content is a different question", () => {
+  // The cache never sees a path; it sees content. A file rewritten in place therefore cannot be
+  // served from its old answer, which is the same class of defect as the stale review copies.
+  const before = identity([jpeg("original bytes")]);
+  const after = identity([jpeg("mutated bytes")]);
+  assert.notEqual(before, after);
+});
+
+check("identical bytes reached by different routes share an identity", () => {
+  // Two files with the same bytes ARE the same question -- deduplicating them is correct, and is why
+  // identity is content-based rather than a random per-call nonce.
+  assert.equal(identity([jpeg("shared")]), identity([jpeg("shared")]));
+});
+
+check("same ordered multi-attachment set -> same identity", () => {
+  assert.equal(identity([jpeg("one"), jpeg("two")]), identity([jpeg("one"), jpeg("two")]));
+});
+
+check("reordered attachments -> different identity", () => {
+  // Order is semantically consumed: a prompt saying "the first image" means something different when
+  // the attachments swap, so the two calls are not the same question.
+  assert.notEqual(identity([jpeg("one"), jpeg("two")]), identity([jpeg("two"), jpeg("one")]));
+});
+
+check("a different prompt over the same media is still a different identity", () => {
+  assert.notEqual(identity([jpeg("alpha")], "question A"), identity([jpeg("alpha")], "question B"));
+});
+
+check("text-only cache behaviour is unchanged", () => {
+  // No attachments must produce the empty fingerprint, so text-only keys are byte-identical to what
+  // they were before media entered the key -- this fix must not silently invalidate every text cache.
+  assert.equal(mediaFingerprintOf(undefined), "");
+  assert.equal(mediaFingerprintOf([]), "");
+  assert.equal(
+    cacheFile("/root", "t", "m", "p", 1, 100, false, mediaFingerprintOf([])),
+    cacheFile("/root", "t", "m", "p", 1, 100, false),
+  );
+});
+
 
 if (failures) {
   console.error(`\nLLM COST TELEMETRY TEST FAIL: ${failures} check(s) failed.`);

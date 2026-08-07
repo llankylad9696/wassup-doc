@@ -53,7 +53,16 @@ function resolveTask(root, taskName) {
 // Confirmed live and unambiguously: three unrelated images (a supermarket aisle, spoons of sugar, a
 // tuna tin) all came back described as the same shopping trolley. A cache that answers a question
 // nobody asked is worse than no cache at all.
-function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "") {
+/** Content identity of the attachments, exported so the cache-key contract is testable without a
+ *  network call. Bytes, not paths: two files with identical bytes ARE the same question, and the
+ *  same path with mutated bytes is NOT. Order participates, because a multi-attachment prompt that
+ *  refers to "the first image" means something different when the order changes. */
+export function mediaFingerprintOf(media) {
+  if (!Array.isArray(media) || !media.length) return "";
+  return crypto.createHash("sha256").update(media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex");
+}
+
+export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "") {
   const key = JSON.stringify({ task, model, promptText, mediaFingerprint, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(root, "build", "task_cache", "llm", `${task}-${hash}.json`);
@@ -490,10 +499,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
-  // Hash the media itself, not its length or filename: different bytes are a different question.
-  const mediaFingerprint = Array.isArray(input.media) && input.media.length
-    ? crypto.createHash("sha256").update(input.media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex")
-    : "";
+  const mediaFingerprint = mediaFingerprintOf(input.media);
   const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
   const cached = readCache(file);
   if (cached) return { ...cached, cacheHit: true };

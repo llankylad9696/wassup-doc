@@ -634,7 +634,25 @@ async function reviewItem(name) {
     }));
   winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections];
 
-  return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
+  // CANDIDATE-LEVEL VERDICTS ARE KEPT, NOT DISCARDED (2026-08-07). Every shortlisted candidate is
+  // fully scored here, and until now only the winner survived -- the losers were flattened to an id,
+  // a failed dimension and a note. That made a whole-video selection impossible: reuse and gap are
+  // global constraints, so choosing well sometimes means taking a beat's SECOND-best candidate to
+  // keep the sequence valid, and nothing downstream had the evidence to know that a second-best was
+  // acceptable. The reviewer judges candidates; it should not also be the only thing that gets to
+  // decide the edit. Persisting these verdicts is what lets a deterministic global selector choose
+  // among genuinely reviewed-valid options without re-reviewing anything.
+  const candidateVerdicts = scored.map((r) => ({
+    id: r.candidate.id,
+    weighted: r.weighted,
+    passesFloor: r.passesFloor,
+    passesTolerance: r.passesTolerance,
+    scorecard: r.selection.scorecard,
+    reason: r.selection.reason,
+    actionVisibleFrom: r.selection.actionVisibleFrom ?? null,
+    actionVisibleUntil: r.selection.actionVisibleUntil ?? null,
+  }));
+  return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection, candidateVerdicts, costUsd: totalCostUsd, cacheHit: results.every((r) => r.cacheHit) };
 }
 
 const flush = () => {
@@ -686,6 +704,8 @@ const run = async () => {
       return;
     }
     selectionDoc.items[name] = result.selection;
+    selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
+    if (result.candidateVerdicts) selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
     console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
     flush();
   }, MEDIA_REVIEW_CONCURRENCY);
