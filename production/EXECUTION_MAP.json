@@ -17,12 +17,33 @@
     "planEpisodeMustMatch": true,
     "progressEpisodeMustMatch": true,
     "writeMode": "atomic-replace",
-    "persistentAcrossEpisodes": ["provider-cache", "reviewed-shared-media-library", "project-infrastructure"],
-    "mustResetBetweenEpisodes": ["media-plan", "candidate-progress", "candidates", "shortlist", "selections", "review-attestations", "storyboard", "chapters", "run-summary", "acceptance-tokens"]
+    "persistentAcrossEpisodes": [
+      "provider-cache",
+      "reviewed-shared-media-library",
+      "project-infrastructure"
+    ],
+    "mustResetBetweenEpisodes": [
+      "media-plan",
+      "candidate-progress",
+      "candidates",
+      "shortlist",
+      "selections",
+      "review-attestations",
+      "storyboard",
+      "chapters",
+      "run-summary",
+      "acceptance-tokens"
+    ]
   },
   "coverageRecovery": {
     "automatic": true,
-    "trigger": ["duration-deficit", "relevance-fail", "rights-fail", "technical-fail", "overlong-still-hold"],
+    "trigger": [
+      "duration-deficit",
+      "relevance-fail",
+      "rights-fail",
+      "technical-fail",
+      "overlong-still-hold"
+    ],
     "scope": "changed-allocation-only",
     "orderedAlternatives": [
       "unused-reviewed-same-type-candidate",
@@ -33,7 +54,13 @@
       "designed-motion-graphics-scene",
       "generated-last-after-attested-exhaustion"
     ],
-    "mustPreserve": ["timeline", "narrativeContext", "mustShow", "mustAvoid", "evidenceIntent"],
+    "mustPreserve": [
+      "timeline",
+      "narrativeContext",
+      "mustShow",
+      "mustAvoid",
+      "evidenceIntent"
+    ],
     "requiresPlanRevisionLineage": true,
     "requiresIndependentReview": true,
     "storyboardUnlock": "zero-uncovered-seconds"
@@ -62,38 +89,470 @@
     "text": "animate-text",
     "cli": "hyperframes-cli",
     "registry": "hyperframes-registry",
-    "documentary": ["faceless-explainer", "motion-graphics"]
+    "documentary": [
+      "faceless-explainer",
+      "motion-graphics"
+    ]
   },
   "stages": [
-    {"id":"S00","name":"resume","script":"resume","requires":[],"evidence":["PIPELINE_STATE.md","build/STAGE_STATUS.md"],"next":"S01"},
-    {"id":"S01","name":"production-mode","script":"mode","requires":["S00"],"evidence":["build/production_mode.json"],"next":"S02"},
-    {"id":"S02","name":"preflight","stageRunnerName":"production-preflight","script":"preflight","requires":["S01"],"evidence":["build/preflight_pass.json"],"next":"S03","note":"P2f fix (2026-07-27): evidence was build/stage_journal.json, a generic file every stage mutates and therefore no real proof S02 itself passed. preflight.mjs now writes a dedicated pass stamp on a clean run."},
-    {"id":"S03","name":"intake","stageRunnerName":"grocery-episode-intake","script":"prepare:episode","requires":["S02"],"evidence":["build/intake"],"next":"S05","note":"S04 (narration-review) removed 2026-07-27 -- unsatisfiable: it required <audio.manifest.json>, the schemaVersion-2 manifest only tts_ai33.mjs's machine-generated-narration producer writes, but this project's narration_profile.json locks status to user-supplied MP3 with no TTS producer ever running. A reviewer stage with no producer that can ever feed it is dead weight, not a real gate. See PIPELINE_STATE.md P2f. narration:review/verify_narration_review.mjs remain available, unwired, for a hypothetical future TTS-narrated episode."},
-    {"id":"S05","name":"transcription","stageRunnerName":"transcription","script":"transcribe","requires":["S03"],"evidence":["videos/EP###/build/transcript/audio.json"],"next":"S06"},
-    {"id":"S06","name":"script-and-evidence","stageRunnerName":"script-validation","script":"script:validate","requires":["S05"],"evidence":["scripts/EP###/script.md","scripts/EP###/narration.txt","scripts/EP###/beats.json","scripts/EP###/sources.json","scripts/EP###/pronunciations.json"],"next":"S07"},
-    {"id":"S07","name":"briefing","stageRunnerName":"session-briefing","script":"briefing","requires":["S06"],"evidence":["build/briefing_ack.json"],"next":"S08","note":"P2f fix (2026-07-27): evidence was the unverifiable \"stdout-read-by-agent\"; briefing.mjs now writes a real stamp file."},
-    {"id":"S08","name":"media-provider-preflight","script":"media:preflight","requires":["S07"],"evidence":["build/media_preflight_pass.json"],"next":"S09","ttlMinutes":30},
-    {"id":"S09","name":"media-plan","stageRunnerName":"media-plan-validation","script":"media:plan","requires":["S08"],"evidence":["build/media_plan.json"],"next":"S10"},
-    {"id":"S10","name":"owned-library","stageRunnerName":"owned-library-inventory","script":"media:library","requires":["S09"],"evidence":["assets/history/_review/library_inventory.json"],"next":"S11"},
-    {"id":"S11","name":"owned-library-review","stageRunnerName":"independent-owned-library-review","script":"media:library-review","requires":["S10"],"evidence":["assets/history/_review/library_review_attestation.json"],"next":"S12","independentReview":true},
-    {"id":"S12","name":"candidates","stageRunnerName":"history-candidates","script":"history:candidates","requires":["S11","S08:fresh"],"evidence":["assets/history/_review/candidates.json"],"progress":"assets/history/_review/candidate_progress.json","next":"S13"},
-    {"id":"S13","name":"review-artifacts","stageRunnerName":"history-review-artifacts","script":"history:strips","requires":["S12"],"evidence":["assets/history/_review/shortlist.json","assets/history/_review/strips"],"next":"S14"},
-    {"id":"S14","name":"media-review","stageRunnerName":"independent-media-review","script":"history:review","requires":["S13"],"evidence":["assets/history/_review/selections.json","assets/history/_review/review_attestation.json"],"next":"S15","independentReview":true},
-    {"id":"S15","name":"apply-selections","stageRunnerName":"history-selections","script":"history:apply","requires":["S14"],"evidence":["assets/history/history_manifest.json"],"next":"S16"},
-    {"id":"S16","name":"generated-residuals","stageRunnerName":"independent-generated-media-review","script":"media:generated-review","requires":["S15","terminal-attested-misses"],"evidence":["assets/illus/ai_manifest.json","assets/illus/_review/generated_review_attestation.json"],"next":"S17","optional":true,"independentReview":true},
-    {"id":"S17","name":"media-census","script":"media:census","requires":["S15","S16:if-needed"],"evidence":["build/storyboard/media_census.json"],"next":"S18"},
-    {"id":"S18","name":"music","stageRunnerName":"music-selection","script":"music:apply","requires":["S17","music:validate","music","music:review"],"evidence":["build/music_plan.json","assets/audio/music/_review/review_attestation.json"],"next":"S19","independentReview":true},
-    {"id":"S19","name":"sfx","stageRunnerName":"independent-sfx-review","script":"sfx:review","requires":["S17"],"evidence":["assets/audio/sfx/generated_sfx_manifest.json","assets/audio/sfx/generated_sfx_review_attestation.json"],"next":"S20","independentReview":true},
-    {"id":"S20","name":"storyboard-cycles","stageRunnerName":"storyboard-revision-cycle","script":"storyboard:cycle","requires":["S17","S18","S19"],"evidence":["build/storyboard","build/storyboard_cycle_lock.json"],"next":"S21","minimumRevisions":3,"independentReview":true,"requiredSkills":["hyperframes-core","hyperframes-creative"],"requiredSkillsNote":"Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op."},
-    {"id":"S21","name":"storyboard-lock-compile","stageRunnerName":"storyboard-compile","script":"storyboard:compile","command":"npm.cmd run storyboard -- lock; npm.cmd run storyboard:compile","commandNote":"2026-07-19 correction: the prior command (storyboard:validate then storyboard:compile) was stale/dead-end. storyboard:validate (build/tools/validate_storyboard.mjs) validates production/SCENES.json against production/storyboard/lock.json -- an orphaned scenes[]-schema subsystem nothing in S08-S20 produces, and build/gen.mjs never reads it. The real, load-bearing lock step is `npm run storyboard -- lock` (build/tools/storyboard.mjs), which validates build/storyboard/final.json (beats[]) against storyboard_cycle_lock.json + media_census.json + storyboard_intelligence.json and writes build/storyboard_lock.json (schemaVersion 2) -- the file storyboard:compile actually consumes. Do not run storyboard:validate as part of this stage. See PIPELINE_STATE.md 'S20 genuine architecture blocker'.","requires":["S20"],"evidence":["build/storyboard/final.json","build/storyboard_lock.json","build/storyboard_compiled.json"],"next":"S22"},
-    {"id":"S22","name":"composition-generation","stageRunnerName":"composition-generation","script":"gen","command":"$env:EPISODE_ID='EP###'; npm.cmd run gen","commandNote":"2026-07-19 correction: the prior bare `node build/gen.mjs` command was stale/never-worked -- gen.mjs imports guard_snap.mjs, which (like every other gated tool) hard-requires an active stage_runner wrapper context (STAGE_RUN_ID + token, direct-parent PID check); a bare invocation fails STAGE CONTEXT FAIL immediately. `npm run gen` (added this session; see PIPELINE_STATE.md) wraps it the same way every other stage is wrapped. Use the current episode's real id (see build/episode_cursor.json), same EP### convention as every other stage in this map.","requires":["S21"],"evidence":["build/render_plan.json","videos/EP###/chapters"],"next":"S23","requiredSkills":["hyperframes-core","hyperframes-animation","hyperframes-creative"],"requiredSkillsNote":"build/gen.mjs emits raw HTML/data-*/GSAP composition code directly (not via `npx hyperframes init` scaffolding) -- an agent editing it must still follow hyperframes-core's composition contract (data-attributes, one paused timeline, determinism rules) and hyperframes-animation's motion rules, not ad hoc HTML/JS. Advisory only (no artifact-based gate exists for this stage the way S20 has skillsInvoked[] -- there is no submitted JSON record to check against). 2026-07-19: gen.mjs was found copied from a sibling channel with zero per-channel re-theming (see PIPELINE_STATE.md); load these skills before any further gen.mjs edit."},
-    {"id":"S23","name":"slice-and-audit","stageRunnerName":"structural-audit","script":"audit","requires":["S22","slice"],"evidence":["videos/EP###/chapters","build/audit_pass.json"],"next":"S25","requiredSkills":["hyperframes-cli"],"requiredSkillsNote":"Structural/sequence/layout/text/media gates mirror what `npx hyperframes check` validates; consult hyperframes-cli for the equivalent CLI checks before hand-patching a gate failure."},
-    {"id":"S25","name":"user-owned-assembly","stageRunnerName":"episode-user-assembly","script":"run:episode","requires":["S23"],"evidence":["build/RUN_SUMMARY.md"],"transitions":{"semantic-review-required":"S26","failed-producer":"S26","fresh-final-pass":"S28"},"owner":"user","note":"S24 (snapshot-smoke, script:null, evidence:temporary-reviewed-snapshots) removed 2026-07-27 -- it was an ungated, schema-less, no-independence informal duplicate of S27, which now has a real gated Gemini reviewer (llm_review_frames.mjs) with provenance and a producer!=reviewer check. See D7 in PIPELINE_STATE.md."},
-    {"id":"S26","name":"run-summary-recovery","script":null,"requires":["S25"],"evidence":["build/RUN_SUMMARY.md"],"transitions":{"semantic-review-required":"S27","failed-producer":"repair-producing-artifact-then-S25"},"next":"S27"},
-    {"id":"S27","name":"semantic-and-visual-qa","stageRunnerName":"semantic-frame-qa","script":"audit:semantic","requires":["S26","rendered-chapters"],"evidence":["build/semantic_qa_pass.json","build/semantic_qa/EP###/review_sheet.json"],"next":"S25","nextMeaning":"rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue","independentReview":true},
-    {"id":"S28","name":"delivery-verification","script":null,"requires":["S25:fresh-final-pass"],"evidence":["build/RUN_SUMMARY.md","build/final_media_pass.json","videos/EP###/EP###_FINAL.mp4"],"next":"S29"},
-    {"id":"S29","name":"accept-pass","stageRunnerName":"final-acceptance","script":"final:accept","requires":["S28","user-confirmation-1"],"evidence":["build/final_acceptance_pending.json","build/final_acceptance_ledger.jsonl"],"next":"S30","owner":"user+agent"},
-    {"id":"S30","name":"accept-reset","stageRunnerName":"final-acceptance","script":"final:accept","requires":["S29","user-confirmation-2"],"evidence":["videos/EP###/EP###_FINAL.mp4"],"next":null,"owner":"user+agent"}
+    {
+      "id": "S01",
+      "name": "resume",
+      "script": "resume",
+      "requires": [],
+      "evidence": [
+        "PIPELINE_STATE.md",
+        "build/STAGE_STATUS.md"
+      ],
+      "next": "S02"
+    },
+    {
+      "id": "S02",
+      "name": "production-mode",
+      "script": "mode",
+      "requires": [
+        "S01"
+      ],
+      "evidence": [
+        "build/production_mode.json"
+      ],
+      "next": "S03"
+    },
+    {
+      "id": "S03",
+      "name": "preflight",
+      "stageRunnerName": "production-preflight",
+      "script": "preflight",
+      "requires": [
+        "S02"
+      ],
+      "evidence": [
+        "build/preflight_pass.json"
+      ],
+      "next": "S04",
+      "note": "P2f fix (2026-07-27): evidence was build/stage_journal.json, a generic file every stage mutates and therefore no real proof S02 itself passed. preflight.mjs now writes a dedicated pass stamp on a clean run."
+    },
+    {
+      "id": "S04",
+      "name": "intake",
+      "stageRunnerName": "grocery-episode-intake",
+      "script": "prepare:episode",
+      "requires": [
+        "S03"
+      ],
+      "evidence": [
+        "build/intake"
+      ],
+      "next": "S05",
+      "note": "S04 (narration-review) removed 2026-07-27 -- unsatisfiable: it required <audio.manifest.json>, the schemaVersion-2 manifest only tts_ai33.mjs's machine-generated-narration producer writes, but this project's narration_profile.json locks status to user-supplied MP3 with no TTS producer ever running. A reviewer stage with no producer that can ever feed it is dead weight, not a real gate. See PIPELINE_STATE.md P2f. narration:review/verify_narration_review.mjs remain available, unwired, for a hypothetical future TTS-narrated episode."
+    },
+    {
+      "id": "S05",
+      "name": "transcription",
+      "stageRunnerName": "transcription",
+      "script": "transcribe",
+      "requires": [
+        "S04"
+      ],
+      "evidence": [
+        "videos/EP###/build/transcript/audio.json"
+      ],
+      "next": "S06"
+    },
+    {
+      "id": "S06",
+      "name": "script-and-evidence",
+      "stageRunnerName": "script-validation",
+      "script": "script:validate",
+      "requires": [
+        "S05"
+      ],
+      "evidence": [
+        "scripts/EP###/script.md",
+        "scripts/EP###/narration.txt",
+        "scripts/EP###/beats.json",
+        "scripts/EP###/sources.json",
+        "scripts/EP###/pronunciations.json"
+      ],
+      "next": "S07"
+    },
+    {
+      "id": "S07",
+      "name": "briefing",
+      "stageRunnerName": "session-briefing",
+      "script": "briefing",
+      "requires": [
+        "S06"
+      ],
+      "evidence": [
+        "build/briefing_ack.json"
+      ],
+      "next": "S08",
+      "note": "P2f fix (2026-07-27): evidence was the unverifiable \"stdout-read-by-agent\"; briefing.mjs now writes a real stamp file."
+    },
+    {
+      "id": "S08",
+      "name": "media-provider-preflight",
+      "script": "media:preflight",
+      "requires": [
+        "S07"
+      ],
+      "evidence": [
+        "build/media_preflight_pass.json"
+      ],
+      "next": "S09",
+      "ttlMinutes": 30
+    },
+    {
+      "id": "S09",
+      "name": "media-plan",
+      "stageRunnerName": "media-plan-validation",
+      "script": "media:plan",
+      "requires": [
+        "S08"
+      ],
+      "evidence": [
+        "build/media_plan.json"
+      ],
+      "next": "S10"
+    },
+    {
+      "id": "S10",
+      "name": "owned-library",
+      "stageRunnerName": "owned-library-inventory",
+      "script": "media:library",
+      "requires": [
+        "S09"
+      ],
+      "evidence": [
+        "assets/history/_review/library_inventory.json"
+      ],
+      "next": "S11"
+    },
+    {
+      "id": "S11",
+      "name": "owned-library-review",
+      "stageRunnerName": "independent-owned-library-review",
+      "script": "media:library-review",
+      "requires": [
+        "S10"
+      ],
+      "evidence": [
+        "assets/history/_review/library_review_attestation.json"
+      ],
+      "next": "S12",
+      "independentReview": true
+    },
+    {
+      "id": "S12",
+      "name": "candidates",
+      "stageRunnerName": "history-candidates",
+      "script": "history:candidates",
+      "requires": [
+        "S11",
+        "S08:fresh"
+      ],
+      "evidence": [
+        "assets/history/_review/candidates.json"
+      ],
+      "progress": "assets/history/_review/candidate_progress.json",
+      "next": "S13"
+    },
+    {
+      "id": "S13",
+      "name": "media-shortlist",
+      "stageRunnerName": "media-shortlist",
+      "script": "media:shortlist",
+      "requires": [
+        "S12"
+      ],
+      "evidence": [
+        "assets/history/_review/shortlist.json"
+      ],
+      "next": "S14"
+    },
+    {
+      "id": "S14",
+      "name": "review-artifacts",
+      "stageRunnerName": "history-review-artifacts",
+      "script": "history:strips",
+      "requires": [
+        "S13"
+      ],
+      "evidence": [
+        "assets/history/_review/strips"
+      ],
+      "next": "S15"
+    },
+    {
+      "id": "S15",
+      "name": "media-review",
+      "stageRunnerName": "independent-media-review",
+      "script": "history:review",
+      "requires": [
+        "S14"
+      ],
+      "evidence": [
+        "assets/history/_review/selections.json",
+        "assets/history/_review/review_attestation.json"
+      ],
+      "next": "S16",
+      "independentReview": true
+    },
+    {
+      "id": "S16",
+      "name": "apply-selections",
+      "stageRunnerName": "history-selections",
+      "script": "history:apply",
+      "requires": [
+        "S15"
+      ],
+      "evidence": [
+        "assets/history/history_manifest.json"
+      ],
+      "next": "S17"
+    },
+    {
+      "id": "S17",
+      "name": "generated-residuals",
+      "stageRunnerName": "independent-generated-media-review",
+      "script": "media:generated-review",
+      "requires": [
+        "S16",
+        "terminal-attested-misses"
+      ],
+      "evidence": [
+        "assets/illus/ai_manifest.json",
+        "assets/illus/_review/generated_review_attestation.json"
+      ],
+      "next": "S18",
+      "optional": true,
+      "independentReview": true
+    },
+    {
+      "id": "S18",
+      "name": "media-census",
+      "script": "media:census",
+      "requires": [
+        "S16",
+        "S17:if-needed"
+      ],
+      "evidence": [
+        "build/storyboard/media_census.json"
+      ],
+      "next": "S19"
+    },
+    {
+      "id": "S19",
+      "name": "music",
+      "stageRunnerName": "music-selection",
+      "script": "music:apply",
+      "requires": [
+        "S18",
+        "music:validate",
+        "music",
+        "music:review"
+      ],
+      "evidence": [
+        "build/music_plan.json",
+        "assets/audio/music/_review/review_attestation.json"
+      ],
+      "next": "S20",
+      "independentReview": true
+    },
+    {
+      "id": "S20",
+      "name": "sfx",
+      "stageRunnerName": "independent-sfx-review",
+      "script": "sfx:review",
+      "requires": [
+        "S18"
+      ],
+      "evidence": [
+        "assets/audio/sfx/generated_sfx_manifest.json",
+        "assets/audio/sfx/generated_sfx_review_attestation.json"
+      ],
+      "next": "S21",
+      "independentReview": true
+    },
+    {
+      "id": "S21",
+      "name": "storyboard-cycles",
+      "stageRunnerName": "storyboard-revision-cycle",
+      "script": "storyboard:cycle",
+      "requires": [
+        "S18",
+        "S19",
+        "S20"
+      ],
+      "evidence": [
+        "build/storyboard",
+        "build/storyboard_cycle_lock.json"
+      ],
+      "next": "S22",
+      "minimumRevisions": 3,
+      "independentReview": true,
+      "requiredSkills": [
+        "hyperframes-core",
+        "hyperframes-creative"
+      ],
+      "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op."
+    },
+    {
+      "id": "S22",
+      "name": "storyboard-lock-compile",
+      "stageRunnerName": "storyboard-compile",
+      "script": "storyboard:compile",
+      "command": "npm.cmd run storyboard -- lock; npm.cmd run storyboard:compile",
+      "commandNote": "2026-07-19 correction: the prior command (storyboard:validate then storyboard:compile) was stale/dead-end. storyboard:validate (build/tools/validate_storyboard.mjs) validates production/SCENES.json against production/storyboard/lock.json -- an orphaned scenes[]-schema subsystem nothing in S08-S20 produces, and build/gen.mjs never reads it. The real, load-bearing lock step is `npm run storyboard -- lock` (build/tools/storyboard.mjs), which validates build/storyboard/final.json (beats[]) against storyboard_cycle_lock.json + media_census.json + storyboard_intelligence.json and writes build/storyboard_lock.json (schemaVersion 2) -- the file storyboard:compile actually consumes. Do not run storyboard:validate as part of this stage. See PIPELINE_STATE.md 'S20 genuine architecture blocker'.",
+      "requires": [
+        "S21"
+      ],
+      "evidence": [
+        "build/storyboard/final.json",
+        "build/storyboard_lock.json",
+        "build/storyboard_compiled.json"
+      ],
+      "next": "S23"
+    },
+    {
+      "id": "S23",
+      "name": "composition-generation",
+      "stageRunnerName": "composition-generation",
+      "script": "gen",
+      "command": "$env:EPISODE_ID='EP###'; npm.cmd run gen",
+      "commandNote": "2026-07-19 correction: the prior bare `node build/gen.mjs` command was stale/never-worked -- gen.mjs imports guard_snap.mjs, which (like every other gated tool) hard-requires an active stage_runner wrapper context (STAGE_RUN_ID + token, direct-parent PID check); a bare invocation fails STAGE CONTEXT FAIL immediately. `npm run gen` (added this session; see PIPELINE_STATE.md) wraps it the same way every other stage is wrapped. Use the current episode's real id (see build/episode_cursor.json), same EP### convention as every other stage in this map.",
+      "requires": [
+        "S22"
+      ],
+      "evidence": [
+        "build/render_plan.json",
+        "videos/EP###/chapters"
+      ],
+      "next": "S24",
+      "requiredSkills": [
+        "hyperframes-core",
+        "hyperframes-animation",
+        "hyperframes-creative"
+      ],
+      "requiredSkillsNote": "build/gen.mjs emits raw HTML/data-*/GSAP composition code directly (not via `npx hyperframes init` scaffolding) -- an agent editing it must still follow hyperframes-core's composition contract (data-attributes, one paused timeline, determinism rules) and hyperframes-animation's motion rules, not ad hoc HTML/JS. Advisory only (no artifact-based gate exists for this stage the way S20 has skillsInvoked[] -- there is no submitted JSON record to check against). 2026-07-19: gen.mjs was found copied from a sibling channel with zero per-channel re-theming (see PIPELINE_STATE.md); load these skills before any further gen.mjs edit."
+    },
+    {
+      "id": "S24",
+      "name": "slice-and-audit",
+      "stageRunnerName": "structural-audit",
+      "script": "audit",
+      "requires": [
+        "S23",
+        "slice"
+      ],
+      "evidence": [
+        "videos/EP###/chapters",
+        "build/audit_pass.json"
+      ],
+      "next": "S25",
+      "requiredSkills": [
+        "hyperframes-cli"
+      ],
+      "requiredSkillsNote": "Structural/sequence/layout/text/media gates mirror what `npx hyperframes check` validates; consult hyperframes-cli for the equivalent CLI checks before hand-patching a gate failure."
+    },
+    {
+      "id": "S25",
+      "name": "user-owned-assembly",
+      "stageRunnerName": "episode-user-assembly",
+      "script": "run:episode",
+      "requires": [
+        "S24"
+      ],
+      "evidence": [
+        "build/RUN_SUMMARY.md"
+      ],
+      "transitions": {
+        "semantic-review-required": "S26",
+        "failed-producer": "S26",
+        "fresh-final-pass": "S28"
+      },
+      "owner": "user",
+      "note": "S24 (snapshot-smoke, script:null, evidence:temporary-reviewed-snapshots) removed 2026-07-27 -- it was an ungated, schema-less, no-independence informal duplicate of S27, which now has a real gated Gemini reviewer (llm_review_frames.mjs) with provenance and a producer!=reviewer check. See D7 in PIPELINE_STATE.md."
+    },
+    {
+      "id": "S26",
+      "name": "run-summary-recovery",
+      "script": null,
+      "requires": [
+        "S25"
+      ],
+      "evidence": [
+        "build/RUN_SUMMARY.md"
+      ],
+      "transitions": {
+        "semantic-review-required": "S27",
+        "failed-producer": "repair-producing-artifact-then-S25"
+      },
+      "next": "S27"
+    },
+    {
+      "id": "S27",
+      "name": "semantic-and-visual-qa",
+      "stageRunnerName": "semantic-frame-qa",
+      "script": "audit:semantic",
+      "requires": [
+        "S26",
+        "rendered-chapters"
+      ],
+      "evidence": [
+        "build/semantic_qa_pass.json",
+        "build/semantic_qa/EP###/review_sheet.json"
+      ],
+      "next": "S25",
+      "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
+      "independentReview": true
+    },
+    {
+      "id": "S28",
+      "name": "delivery-verification",
+      "script": null,
+      "requires": [
+        "S25:fresh-final-pass"
+      ],
+      "evidence": [
+        "build/RUN_SUMMARY.md",
+        "build/final_media_pass.json",
+        "videos/EP###/EP###_FINAL.mp4"
+      ],
+      "next": "S29"
+    },
+    {
+      "id": "S29",
+      "name": "accept-pass",
+      "stageRunnerName": "final-acceptance",
+      "script": "final:accept",
+      "requires": [
+        "S28",
+        "user-confirmation-1"
+      ],
+      "evidence": [
+        "build/final_acceptance_pending.json",
+        "build/final_acceptance_ledger.jsonl"
+      ],
+      "next": "S30",
+      "owner": "user+agent"
+    },
+    {
+      "id": "S30",
+      "name": "accept-reset",
+      "stageRunnerName": "final-acceptance",
+      "script": "final:accept",
+      "requires": [
+        "S29",
+        "user-confirmation-2"
+      ],
+      "evidence": [
+        "videos/EP###/EP###_FINAL.mp4"
+      ],
+      "next": null,
+      "owner": "user+agent"
+    }
   ],
   "recovery": {
     "freshHeartbeat": "monitor-do-not-duplicate",

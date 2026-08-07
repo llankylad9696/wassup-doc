@@ -134,6 +134,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_sfx_library.mjs",
   "build/tools/measure_media_geometry.mjs",
   "build/tools/author_grocery_media_plan.mjs",
+  "build/tools/author_media_shortlist.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",
   "build/tools/author_stock_shortlist.mjs",

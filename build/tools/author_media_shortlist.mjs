@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+// DETERMINISTIC MEDIA SHORTLIST PRODUCER (2026-08-07).
+//
+// WHY THIS EXISTS. shortlist.json was authored by hand, by an agent, on every run. That made it the
+// earliest manual bridge in the pipeline -- earlier than build/data.mjs -- so no episode could ever
+// complete unattended no matter what happened downstream. It was also actively wrong: a hand-written
+// "top 2 by relevance per beat" collapsed 26 beats onto 11 distinct assets, with one asset the top
+// pick for ten separate beats, which MAX_ASSET_REUSE (3) and MIN_REUSE_GAP (4) then refuse. The
+// expensive semantic reviewer was being handed a shortlist that could not possibly satisfy the
+// constraints it is judged against.
+//
+// WHAT THIS IS NOT. This is not the global sequence optimiser. It does not solve the whole-video
+// assignment; it chooses which candidates are worth a review call, per beat, deterministically, and
+// records why. The later optimiser can replace the selection policy without changing this contract.
+//
+// SEMANTIC RELEVANCE STAYS PRIMARY. Diversity breaks ties and spreads exposure; it must never
+// promote an irrelevant candidate over a relevant one merely because it is unseen. An irrelevant
+// candidate that reaches the reviewer wastes a call and, worse, can win a beat by default.
+import fs from "node:fs";
+import path from "node:path";
+import { requireStageContext } from "./lib/stage_context.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
+import { licenseAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+
+requireStageContext("media-shortlist");
+
+const ROOT = process.cwd();
+const EPISODE = episodeFrom(ROOT, process.argv.find((a) => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "");
+const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
+const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
+const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
+const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
+
+const rel = (p) => path.relative(ROOT, p).replace(/\\/g, "/");
+
+/** Deterministic, model-free reasons a candidate can never win this beat. Anything requiring
+ *  judgement stays OUT of here -- that is the reviewer's job, and pre-judging it here would quietly
+ *  become a second, unreviewed selection gate. */
+function disqualify(record, candidate) {
+  if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
+  if (!licenseAllowed(candidate.license, candidate)) return `rights not usable: ${candidate.license || "none recorded"}`;
+  if (!candidate.previewUrl && !candidate.downloadUrl) return "no retrievable media";
+  // A video must be able to cover the slot it is being considered for. This is arithmetic, not
+  // judgement: a 4s clip cannot fill a 9s allocation without looping.
+  const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+  if (record.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
+      && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
+    return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
+  }
+  return null;
+}
+
+function eligibility(sheet) {
+  const beats = [];
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    const eligible = [], rejected = [];
+    for (const candidate of record.candidates || []) {
+      const reason = disqualify(record, candidate);
+      if (reason) rejected.push({ id: candidate.id, reason });
+      else eligible.push(candidate);
+    }
+    eligible.sort((a, b) => (b.relevanceScore || 0) - (a.relevanceScore || 0) || String(a.id).localeCompare(String(b.id)));
+    beats.push({ name, record, eligible, rejected, order: beats.length });
+  }
+  return beats;
+}
+
+// FEASIBILITY, NOT A GUESS. "More allocations than assets" does not imply the corpus is too small,
+// because reuse is allowed. The only honest answer comes from asking whether a global assignment
+// exists under the real constraints -- so ask, by search. 26 beats over a small pool is tiny; a
+// deterministic backtracking search settles it exactly and needs no solver dependency.
+function findAssignment(beats) {
+  const assigned = new Map();          // beat index -> candidate
+  const uses = new Map();              // asset id -> [beat indices]
+  const ordered = [...beats].sort((a, b) => a.eligible.length - b.eligible.length || a.order - b.order);
+
+  const conflictsFor = (candidate, beat) => {
+    const prior = uses.get(candidate.id) || [];
+    if (prior.length >= MAX_ASSET_REUSE) return `already used ${prior.length}x (MAX_ASSET_REUSE ${MAX_ASSET_REUSE})`;
+    for (const other of prior) if (Math.abs(other - beat.order) < MIN_REUSE_GAP) return `within MIN_REUSE_GAP ${MIN_REUSE_GAP} of beat ${other}`;
+    return null;
+  };
+
+  const blockers = new Map();
+  const place = (depth) => {
+    if (depth === ordered.length) return true;
+    const beat = ordered[depth];
+    const why = [];
+    for (const candidate of beat.eligible) {
+      const conflict = conflictsFor(candidate, beat);
+      if (conflict) { why.push(`${candidate.id}: ${conflict}`); continue; }
+      assigned.set(beat.order, candidate);
+      uses.set(candidate.id, [...(uses.get(candidate.id) || []), beat.order]);
+      if (place(depth + 1)) return true;
+      uses.set(candidate.id, (uses.get(candidate.id) || []).filter((b) => b !== beat.order));
+      assigned.delete(beat.order);
+    }
+    if (!beat.eligible.length) why.push("no eligible candidate at all");
+    blockers.set(beat.name, why);
+    return false;
+  };
+
+  const ok = place(0);
+  return { feasible: ok, assignment: assigned, blockers };
+}
+
+/** Per beat, pick the candidates worth spending a review call on. Relevance leads; exposure across
+ *  the episode breaks ties so the shortlist does not collapse onto one asset. */
+function shortlistFor(beats) {
+  const exposure = new Map();
+  const out = {};
+  const detail = {};
+  for (const beat of beats) {
+    const ranked = [...beat.eligible].map((candidate) => {
+      const priorExposure = exposure.get(candidate.id) || 0;
+      // Relevance dominates: the penalty can reorder candidates of comparable relevance but cannot
+      // lift a weak match above a strong one.
+      const relevance = candidate.relevanceScore || 0;
+      const diversityPenalty = Math.min(relevance, priorExposure * 8);
+      return { candidate, relevance, priorExposure, diversityPenalty, rank: relevance - diversityPenalty };
+    }).sort((a, b) => b.rank - a.rank || b.relevance - a.relevance || String(a.candidate.id).localeCompare(String(b.candidate.id)));
+
+    const chosen = ranked.slice(0, CANDIDATES_PER_BEAT);
+    out[beat.name] = chosen.map((c) => c.candidate.id);
+    detail[beat.name] = {
+      mediaType: beat.record.mediaType,
+      candidates: chosen.map((c) => ({
+        assetId: c.candidate.id,
+        relevance: c.relevance,
+        priorExposure: c.priorExposure,
+        diversityPenalty: c.diversityPenalty,
+        reason: c.relevance > 0
+          ? (c.priorExposure ? "subject match, already exposed elsewhere this episode" : "strong subject match")
+          : "no keyword subject match; included as a comparative alternative so the beat is not judged against a single candidate",
+      })),
+      disqualified: beat.rejected,
+    };
+    for (const c of chosen) exposure.set(c.candidate.id, (exposure.get(c.candidate.id) || 0) + 1);
+  }
+  return { shortlist: out, detail, exposure };
+}
+
+function main() {
+  if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
+  const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+  const beats = eligibility(sheet);
+  const { feasible, blockers } = findAssignment(beats);
+
+  const noEligible = beats.filter((b) => !b.eligible.length);
+  console.log(`${EPISODE}: ${beats.length} beats, ${new Set(beats.flatMap((b) => b.eligible.map((c) => c.id))).size} distinct eligible assets`);
+  console.log(`feasible global assignment under MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}: ${feasible ? "YES" : "NO"}`);
+  if (noEligible.length) {
+    console.log(`beats with NO eligible candidate (${noEligible.length}):`);
+    for (const b of noEligible) {
+      const reasons = [...new Set(b.rejected.map((r) => r.reason.replace(/[\d.]+s/g, "Ns")))];
+      console.log(`  ${b.name} [${b.record.mediaType}] -- ${reasons.join("; ") || "empty candidate pool"}`);
+    }
+  }
+  if (!feasible) {
+    console.log("minimum conflict evidence:");
+    for (const [name, why] of blockers) console.log(`  ${name}: ${why.slice(0, 4).join(" | ") || "no eligible candidate"}`);
+  }
+
+  if (process.argv.includes("--feasibility")) {
+    // CORPUS_INFEASIBLE and CORPUS_FEASIBLE_BUT_SHORTLISTER_FAILED demand different fixes -- one
+    // needs media, the other needs better selection. Never conflate them.
+    console.log(feasible ? "CORPUS_FEASIBLE" : "CORPUS_INFEASIBLE");
+    return;
+  }
+
+  const { shortlist, detail, exposure } = shortlistFor(beats);
+  const perBeat = Object.values(shortlist).map((v) => v.length);
+  const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
+  fs.writeFileSync(SHORTLIST, `${JSON.stringify({
+    batchHash: sheet.batchHash,
+    episode: EPISODE,
+    producedBy: "author_media_shortlist.mjs",
+    candidatesPerBeat: CANDIDATES_PER_BEAT,
+    feasibleAssignmentExists: feasible,
+    items: shortlist,
+    reasoning: detail,
+  }, null, 2)}\n`);
+  console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist).length} beats, ${Math.min(...perBeat)}-${Math.max(...perBeat)} candidates each, ${exposure.size} distinct assets, max exposure ${repeated?.[1]}x (${repeated?.[0]})`);
+}
+
+main();

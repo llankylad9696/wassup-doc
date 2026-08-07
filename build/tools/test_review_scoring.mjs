@@ -310,7 +310,7 @@ check("ledger: same id, different bytes is a different verdict", () => {
   const base = { provider: "fixture-local", providerId: "tuna-label", record };
   const verdict = { selection: { note: "judged against the placeholder" } };
 
-  recordLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64), verdict, episodeId: "EP900" });
+  recordLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64), verdict, episodeId: "ledger-identity-test" });
   assert.ok(lookupLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64) }), "the verdict must be reusable for the very bytes it judged");
   assert.equal(lookupLedgerVerdict(root, { ...base, contentSha256: "b".repeat(64) }), null,
     "a verdict was replayed for the same provider id after the bytes behind it changed -- the ledger key is ignoring content");
@@ -321,7 +321,7 @@ check("ledger: different ids sharing bytes stay distinguishable", () => {
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
   const sha = "c".repeat(64);
-  recordLedgerVerdict(root, { provider: "fixture-local", providerId: "first", contentSha256: sha, record, verdict: { selection: {} }, episodeId: "EP900" });
+  recordLedgerVerdict(root, { provider: "fixture-local", providerId: "first", contentSha256: sha, record, verdict: { selection: {} }, episodeId: "ledger-identity-test" });
   assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "second", contentSha256: sha, record }), null,
     "adding the content hash must not collapse two distinct candidates that happen to share bytes");
 });
