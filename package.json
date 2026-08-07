@@ -76,6 +76,7 @@
     "test:transcript": "node build/tools/test_transcript_path.mjs",
     "test:cost": "node build/tools/test_llm_cost.mjs",
     "test:sweep": "node build/tools/test_sweep_bounds.mjs",
+    "test:schema": "node build/tools/test_schema_check.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",
     "resume": "node build/tools/stage_status.mjs",
     "final:accept": "node build/tools/stage_runner.mjs final-acceptance --next \"follow the two separate user-confirmation phases exactly\" -- node build/tools/final_acceptance.mjs",

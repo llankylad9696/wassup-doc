@@ -19,6 +19,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
+import { validate } from "./lib/schema_check.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -480,26 +481,34 @@ if (epMatch) {
     } else {
       try {
         const rp = JSON.parse(fs.readFileSync(rpPath, "utf8"));
+        // SHAPE FROM THE SCHEMA, RELATIONS HERE (2026-08-07, Phase 2.4). Presence and type of every
+        // field used to be re-stated in JavaScript below while build/schemas/render_plan.schema.json
+        // said the same thing and was read by nothing -- two copies of one contract, one unenforced,
+        // which build/tools/CLAUDE.md names as this repo's most repeated failure. Shape is now
+        // asserted from the schema file itself. What stays here is everything a JSON Schema of this
+        // subset genuinely cannot express: cross-field ordering (end > start), canvas bounds, and
+        // per-track overlap.
+        const schemaErrors = validate(rp, JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "build", "schemas", "render_plan.schema.json"), "utf8")));
+        if (schemaErrors.length) {
+          provenanceOk = false;
+          console.error(`✘ RENDER-PLAN FAIL: build/render_plan.json does not satisfy build/schemas/render_plan.schema.json:`);
+          for (const message of schemaErrors) console.error(`    - ${message}`);
+        }
         if (!sameEpisode(rp.episode)) {
           provenanceOk = false;
           console.error(`✘ RENDER-PLAN FAIL: render_plan episode "${rp.episode ?? "(missing)"}" does not match audited episode "${ep}" — regenerate chapters and render_plan together.`);
         }
         const els = Array.isArray(rp) ? rp : rp.elements || [];
-        if (!Array.isArray(els) || els.length === 0) {
-          provenanceOk = false;
-          console.error(`RENDER-PLAN FAIL: build/render_plan.json has no generated timed elements — an empty plan cannot attest to a renderable episode.`);
-        }
         const W = 1920, H = 1080;
         for (const e of els) {
-          if (!e.element_id || typeof e.timeline_start !== "number" || typeof e.timeline_end !== "number") {
-            provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: element ${JSON.stringify(e.element_id || e)} missing element_id/timeline_start/timeline_end`); continue;
-          }
+          // Schema-invalid elements are already reported above; skipping them here avoids a second
+          // cascade of confusing relational errors derived from missing fields.
+          if (!e.element_id || typeof e.timeline_start !== "number" || typeof e.timeline_end !== "number") continue;
           if (e.timeline_end <= e.timeline_start) { provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} timeline_end<=timeline_start`); }
           if (e.rect) {
             const dims = ["x", "y", "w", "h"];
-            if (!dims.every(k => typeof e.rect[k] === "number")) {
-              provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} rect is missing x/y/w/h — cannot verify it stays on-canvas: ${JSON.stringify(e.rect)}`);
-            } else if (e.rect.x < 0 || e.rect.y < 0 || e.rect.x + e.rect.w > W || e.rect.y + e.rect.h > H) {
+            if (dims.every(k => typeof e.rect[k] === "number")
+                && (e.rect.x < 0 || e.rect.y < 0 || e.rect.x + e.rect.w > W || e.rect.y + e.rect.h > H)) {
               provenanceOk = false; console.error(`✘ RENDER-PLAN FAIL: ${e.element_id} rect bleeds outside ${W}x${H}: ${JSON.stringify(e.rect)}`);
             }
           }

@@ -1,24 +1,46 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "render_plan",
-  "description": "Structured render manifest emitted by each project's gen.mjs (2026-07-13 architecture upgrade, review doc §3). audit_all.mjs audits this manifest for bleed/overlap/coverage directly; HTML regex checks remain layer-2 tamper/staleness defense. gen.mjs is per-project — each sibling's gen must be ported to emit it (same convention as the guard_snap import).",
+  "description": "Structured render manifest emitted by each project's gen.mjs (2026-07-13 architecture upgrade, review doc §3). audit_all.mjs audits this manifest for bleed/overlap/coverage directly; HTML regex checks remain layer-2 tamper/staleness defense. gen.mjs is per-project - each sibling's gen must be ported to emit it (same convention as the guard_snap import). REQUIRED FIELDS (2026-08-07, Phase 2.4): this schema previously declared no top-level required[], so an empty object {} validated as a render plan. Every field listed as required below is one that a consumer actually reads and cannot proceed without - episode/elements are checked at audit_all.mjs:483-491, element_id/timeline_start/timeline_end at :493, and generatedAt is what distinguishes a fresh plan from a stale one left behind by an earlier run. Nothing is required merely because gen.mjs happens to emit it.",
   "type": "object",
+  "required": ["episode", "generatedAt", "elements"],
   "properties": {
-    "episode": { "type": "string" },
+    "episode": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Must equal the episode being audited. A mismatch means chapters and plan were generated separately, which audit_all.mjs treats as fatal."
+    },
+    "generatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO timestamp written by gen.mjs. Present so a plan left over from a previous run is distinguishable from one just emitted."
+    },
     "elements": {
       "type": "array",
+      "minItems": 1,
+      "description": "Flattened across all chapters. Empty is invalid: an empty plan cannot attest to a renderable episode (audit_all.mjs:490).",
       "items": {
         "type": "object",
         "required": ["element_id", "timeline_start", "timeline_end"],
         "properties": {
-          "element_id": { "type": "string" },
+          "element_id": { "type": "string", "minLength": 1 },
           "beat_id": { "type": "string" },
           "source_file": { "type": "string" },
-          "source_in": { "type": "number" },
-          "source_out": { "type": "number" },
-          "timeline_start": { "type": "number" },
-          "timeline_end": { "type": "number" },
-          "rect": { "type": "object", "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" } } },
+          "source_in": { "type": "number", "minimum": 0 },
+          "source_out": { "type": "number", "minimum": 0 },
+          "timeline_start": { "type": "number", "minimum": 0 },
+          "timeline_end": { "type": "number", "minimum": 0 },
+          "rect": {
+            "type": "object",
+            "description": "Optional, but all four dimensions are required together once present - audit_all.mjs cannot check for canvas bleed from a partial rect, and treats a partial one as fatal rather than skipping the check.",
+            "required": ["x", "y", "w", "h"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "w": { "type": "number", "minimum": 0 },
+              "h": { "type": "number", "minimum": 0 }
+            }
+          },
           "role": { "type": "string" },
           "motion_treatment": { "type": "string" },
           "track": { "type": "number" }

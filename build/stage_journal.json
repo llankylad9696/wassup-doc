@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-07T09:15:49.675Z",
+  "updatedAt": "2026-08-07T10:03:55.307Z",
   "lastCompleted": {
-    "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
+    "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": null,
-    "pid": 21084,
+    "pid": 31232,
     "parentRunId": null,
-    "startedAt": "2026-08-07T09:15:43.037Z",
-    "updatedAt": "2026-08-07T09:15:49.675Z",
+    "startedAt": "2026-08-07T10:03:49.688Z",
+    "updatedAt": "2026-08-07T10:03:55.307Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
+      "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
     ],
     "details": {
-      "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
+      "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T09:15:49.675Z"
+    "completedAt": "2026-08-07T10:03:55.307Z"
   },
   "active": {},
   "history": [
@@ -280,6 +280,58 @@
       ],
       "details": {
         "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 31232,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:03:49.688Z",
+      "updatedAt": "2026-08-07T10:03:49.688Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
+      ],
+      "details": {
+        "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "a6e7e2a3-fafb-48bd-b16d-6e8bacf89112",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 31232,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T10:03:49.688Z",
+      "updatedAt": "2026-08-07T10:03:55.307Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep"
+      ],
+      "details": {
+        "internalTokenHash": "649c2d058ef32de31f4d79ffe23e62044c6321611955f134da8705a65e66bc3f",
         "approvedScript": "mode",
         "allowDescendants": true
       },

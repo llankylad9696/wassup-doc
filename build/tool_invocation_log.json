@@ -10488,5 +10488,25 @@
     "outputSummary": "",
     "prevHash": "4619f6701f150ac5d395d7500daf4b89105a79c8d2cdc0f713078868b95a1b1e",
     "entryHash": "f7c6ed12a546f24f59e7c29d064c510ea4e6ff597f6be2e3af3f852313b6cc02"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep",
+    "startedAt": "2026-08-07T10:03:49.746Z",
+    "finishedAt": "2026-08-07T10:03:55.279Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep",
+    "prevHash": "f7c6ed12a546f24f59e7c29d064c510ea4e6ff597f6be2e3af3f852313b6cc02",
+    "entryHash": "d2e31db1ffa83a349e12a26b61fbdc3ec91e9849acc1d145a0cec4de1ae7aa19"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason Phase 2.2-2.3: sweep ceilings + recurrence-based finding confirmation; unpriced LLM calls no longer ledgered as free; failures, attempts and prompt hash recorded; adds test:cost and test:sweep",
+    "startedAt": "2026-08-07T10:03:49.746Z",
+    "finishedAt": "2026-08-07T10:03:55.292Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d2e31db1ffa83a349e12a26b61fbdc3ec91e9849acc1d145a0cec4de1ae7aa19",
+    "entryHash": "ee077230a4d996bfab366fe48bc00731b36cb17130eb3a58e9f0172b4b892bef"
   }
 ]

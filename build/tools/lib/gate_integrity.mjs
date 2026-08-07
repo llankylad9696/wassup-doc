@@ -162,6 +162,13 @@ export const GATE_FILES_HARDCODED = [
   // independent reviews of the same bytes before it blocks. The two halves are useless apart --
   // confirmation without the cache bypass is a gate that never opens -- so both are pinned together.
   "build/tools/test_sweep_bounds.mjs",
+  // Pins that the schema validator REFUSES keywords it cannot check. A partial validator that
+  // silently ignores an unimplemented constraint is worse than none: it manufactures confidence.
+  "build/tools/test_schema_check.mjs",
+  "build/tools/lib/schema_check.mjs",
+  // The render-plan contract itself. audit_all.mjs now asserts shape from this file rather than
+  // from a second copy in JavaScript, so weakening it silently weakens the render gate.
+  "build/schemas/render_plan.schema.json",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",
