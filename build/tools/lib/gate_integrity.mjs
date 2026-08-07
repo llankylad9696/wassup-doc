@@ -154,6 +154,10 @@ export const GATE_FILES_HARDCODED = [
   // any tool rebuilding the dead TH_Converted.json literal. Unpinned, the scan could be quietly
   // weakened and the nine-site drift would simply recur.
   "build/tools/test_transcript_path.mjs",
+  // Pins the "unpriced is not free" distinction (2026-08-07). The whole value of the fix is that
+  // two calls costing $0.00 in the ledger mean different things; a future tidy-up that merges them
+  // back would look like a simplification and would silently restore an unbounded spend path.
+  "build/tools/test_llm_cost.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   "build/config/image_treatment_policy.json",

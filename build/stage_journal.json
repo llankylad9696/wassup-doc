@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-08-07T08:50:48.744Z",
+  "updatedAt": "2026-08-07T09:15:49.675Z",
   "lastCompleted": {
-    "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
+    "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": null,
-    "pid": 420,
+    "pid": 21084,
     "parentRunId": null,
-    "startedAt": "2026-08-07T08:50:42.895Z",
-    "updatedAt": "2026-08-07T08:50:48.744Z",
+    "startedAt": "2026-08-07T09:15:43.037Z",
+    "updatedAt": "2026-08-07T09:15:49.675Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
+      "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
     ],
     "details": {
-      "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
+      "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T08:50:48.744Z"
+    "completedAt": "2026-08-07T09:15:49.675Z"
   },
   "active": {},
   "history": [
@@ -228,6 +228,58 @@
       ],
       "details": {
         "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": null,
+      "pid": 21084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T09:15:43.037Z",
+      "updatedAt": "2026-08-07T09:15:43.038Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
+      ],
+      "details": {
+        "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": null,
+      "pid": 21084,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T09:15:43.037Z",
+      "updatedAt": "2026-08-07T09:15:49.675Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
+      ],
+      "details": {
+        "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
         "approvedScript": "mode",
         "allowDescendants": true
       },

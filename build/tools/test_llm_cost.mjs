@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// LLM COST-TELEMETRY TEST (2026-08-07, Phase 2.3).
+//
+// THE DEFECT THIS PINS. estimateCostUsd() carried the comment "fall back to the last-probed rates
+// ... rather than silently recording a zero-cost entry" directly above a line that did exactly
+// that: `if (!rates) return 0;`. An unknown provider/model was ledgered at $0.00 and counted as
+// $0.00 against runLlmTask's per-episode ceiling, so a newly routed model -- the one case where
+// nobody has entered a rate yet -- was the one case that could spend without any limit at all,
+// with the ledger agreeing it had spent nothing.
+//
+// The fix splits "we know it is free" from "we do not know what it costs". Both still produce
+// costUsd 0; only `priced` tells them apart, so these checks are what stop a later simplification
+// from collapsing the two back together on the grounds that the numbers look identical.
+import assert from "node:assert/strict";
+import { classifyLlmError, estimateCost, resolveModelRate } from "./lib/llm_client.mjs";
+
+const ROOT = process.cwd();
+let failures = 0;
+const check = (name, fn) => {
+  try { fn(); console.log(`  ok   ${name}`); }
+  catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
+};
+
+console.log("LLM COST TELEMETRY");
+
+check("a known model resolves a rate and is marked priced", () => {
+  const { rates, priced } = resolveModelRate(ROOT, "deepseek", "deepseek-v4-flash");
+  assert.equal(priced, true);
+  assert.ok(rates && Number.isFinite(rates.output), "a priced model must expose numeric rates");
+});
+
+check("an unknown model is unpriced, not free", () => {
+  const { rates, priced, source } = resolveModelRate(ROOT, "deepseek", "some-model-nobody-priced-yet");
+  assert.equal(priced, false, "an unknown model must never be reported as priced");
+  assert.equal(rates, null);
+  assert.equal(source, "none");
+});
+
+check("a free tier is PRICED at zero, which is a different fact from unpriced", () => {
+  // Gemini's free models carry explicit 0 rates. If this ever starts reporting priced:false the
+  // budget check loses the ability to distinguish a genuinely free call from an unmeasured one.
+  const { priced } = resolveModelRate(ROOT, "gemini", "gemini-3.6-flash");
+  assert.equal(priced, true, "an explicit zero rate is knowledge, not absence of knowledge");
+});
+
+check("estimateCost returns a real number for a priced model", () => {
+  const { costUsd, priced } = estimateCost(ROOT, "deepseek", "deepseek-v4-flash",
+    { promptTokens: 1_000_000, completionTokens: 1_000_000, cachedTokens: 0 });
+  assert.equal(priced, true);
+  assert.ok(costUsd > 0, `a million tokens each way must cost something, got ${costUsd}`);
+});
+
+check("estimateCost reports unpriced instead of quietly returning a usable-looking zero", () => {
+  const { costUsd, priced } = estimateCost(ROOT, "deepseek", "some-model-nobody-priced-yet",
+    { promptTokens: 5_000_000, completionTokens: 5_000_000, cachedTokens: 0 });
+  assert.equal(priced, false, "THE REGRESSION: an unpriced model must not be indistinguishable from a free one");
+  assert.equal(costUsd, 0, "an unpriced call has no computable cost; the flag carries the meaning, not the number");
+});
+
+check("cached input is charged at the cache-hit rate, not the miss rate", () => {
+  const usage = { promptTokens: 1_000_000, completionTokens: 0 };
+  const miss = estimateCost(ROOT, "deepseek", "deepseek-v4-flash", { ...usage, cachedTokens: 0 }).costUsd;
+  const hit = estimateCost(ROOT, "deepseek", "deepseek-v4-flash", { ...usage, cachedTokens: 1_000_000 }).costUsd;
+  assert.ok(hit < miss, `a fully cached prompt must cost less than a fully uncached one (${hit} vs ${miss})`);
+});
+
+check("cachedTokens exceeding promptTokens cannot produce a negative cost", () => {
+  const { costUsd } = estimateCost(ROOT, "deepseek", "deepseek-v4-flash",
+    { promptTokens: 100, completionTokens: 0, cachedTokens: 500 });
+  assert.ok(costUsd >= 0, `a malformed usage record must not credit the ledger, got ${costUsd}`);
+});
+
+// The taxonomy is written into the ledger and grouped on, so these strings are an interface.
+check("errors classify by status code before message text", () => {
+  assert.equal(classifyLlmError({ status: 429 }), "rate-limit");
+  assert.equal(classifyLlmError({ status: 401 }), "auth");
+  assert.equal(classifyLlmError({ status: 403 }), "auth");
+  assert.equal(classifyLlmError({ status: 503 }), "provider-unavailable");
+  assert.equal(classifyLlmError({ status: 400 }), "bad-request");
+});
+
+check("errors with no status fall back to message shape", () => {
+  assert.equal(classifyLlmError({ message: "llm_client: every Gemini model/key combo (42) is predicted over its rate limit" }), "rate-limit-predicted");
+  assert.equal(classifyLlmError({ message: "connect ETIMEDOUT 1.2.3.4:443" }), "network");
+  assert.equal(classifyLlmError({ message: "response truncated before any content (finish_reason=length)" }), "truncated");
+  assert.equal(classifyLlmError({}), "unknown");
+});
+
+check("classification never throws on a non-error value", () => {
+  // Called from a catch block, where the thrown thing is not guaranteed to be an Error.
+  for (const value of [null, undefined, "boom", 7, {}]) assert.equal(typeof classifyLlmError(value), "string");
+});
+
+if (failures) {
+  console.error(`\nLLM COST TELEMETRY TEST FAIL: ${failures} check(s) failed.`);
+  process.exit(1);
+}
+console.log(`\nLLM COST TELEMETRY TEST PASS: unpriced is distinct from free, cache rates apply, and the error taxonomy is stable.`);

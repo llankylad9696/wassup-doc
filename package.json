@@ -74,6 +74,7 @@
     "test:grocery": "node build/tools/test_grocery_sourcing.mjs",
     "test:blueprint": "node build/tools/test_execution_blueprint.mjs",
     "test:transcript": "node build/tools/test_transcript_path.mjs",
+    "test:cost": "node build/tools/test_llm_cost.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",
     "resume": "node build/tools/stage_status.mjs",
     "final:accept": "node build/tools/stage_runner.mjs final-acceptance --next \"follow the two separate user-confirmation phases exactly\" -- node build/tools/final_acceptance.mjs",

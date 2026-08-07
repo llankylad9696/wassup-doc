@@ -114,6 +114,26 @@ function withSpendLedgerLock(root, fn) {
   finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
 }
 
+// A COARSE, STABLE error taxonomy. Deliberately small and matched on status code first, message
+// text only as a fallback: provider messages are prose that changes without notice, so a taxonomy
+// keyed on them would silently stop classifying. These strings are written into the spend ledger
+// and are meant to be groupable -- "how many rate-limit failures did this episode take" should be a
+// count, not a regex over free text.
+export function classifyLlmError(error) {
+  const status = Number(error?.status || 0);
+  if (status === 429) return "rate-limit";
+  if (status === 401 || status === 403) return "auth";
+  if (status === 503 || status === 502 || status === 504) return "provider-unavailable";
+  if (status >= 500) return "provider-error";
+  if (status === 400) return "bad-request";
+  const message = String(error?.message || "");
+  if (/predicted over its rate limit/i.test(message)) return "rate-limit-predicted";
+  if (/timed? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(message)) return "network";
+  if (/truncat|finish_reason=length/i.test(message)) return "truncated";
+  if (status) return `http-${status}`;
+  return "unknown";
+}
+
 function appendSpendLedger(root, entry) {
   const file = path.join(root, "build", "analytics", "llm_spend.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -129,12 +149,23 @@ function appendSpendLedger(root, entry) {
   });
 }
 
+/** @returns {{total: number, unpricedCalls: number, unpricedModels: string[]}} `total` is a LOWER
+ *  BOUND when unpricedCalls > 0 -- those calls really happened and really cost something, we just
+ *  have no rate for them. Entries written before 2026-08-07 carry no `priced` field at all; those
+ *  are legacy-unknown rather than known-unpriced and are not counted here, so historical records do
+ *  not generate a warning nobody can act on. */
 function episodeSpendTotal(root, episode) {
   const file = path.join(root, "build", "analytics", "llm_spend.json");
   let doc;
   try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch { return 0; }
-  return (doc.entries || []).filter(e => e.episode === episode).reduce((sum, e) => sum + Number(e.costUsd || 0), 0);
+  catch { return { total: 0, unpricedCalls: 0, unpricedModels: [] }; }
+  const mine = (doc.entries || []).filter(e => e.episode === episode);
+  const unpriced = mine.filter(e => e.priced === false);
+  return {
+    total: mine.reduce((sum, e) => sum + Number(e.costUsd || 0), 0),
+    unpricedCalls: unpriced.length,
+    unpricedModels: [...new Set(unpriced.map(e => `${e.provider}/${e.model}`))],
+  };
 }
 
 // --- DeepSeek adapter -------------------------------------------------------------------------
@@ -277,7 +308,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   const attemptOrder = predictedAvailable;
 
-  let json, lastError, modelUsed;
+  // attempts counts combos actually TRIED, not combos considered -- a combo skipped because another
+  // concurrent call claimed its remaining room never reached the network, so counting it would
+  // overstate how hard this call worked. Surfaced on the return value and recorded in the spend
+  // ledger: "succeeded on the 5th key" and "succeeded immediately" cost the same USD but mean very
+  // different things about quota health, and the ledger could not tell them apart.
+  let json, lastError, modelUsed, attempts = 0;
   for (let n = 0; n < attemptOrder.length; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
@@ -291,6 +327,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
     const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens);
     if (!reserved && !isLastCombo) continue; // another concurrent call already claimed this combo's remaining room; try the next one without spending a request
+    attempts += 1;
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -317,7 +354,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
       const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
-      if (!rotatable || isLastCombo) throw error;
+      // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
+      // rather than defaulting to 1 and understating how much quota the failure actually burned.
+      if (!rotatable || isLastCombo) { error.attempts = attempts; throw error; }
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
@@ -349,13 +388,27 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       thoughtsTokens: usage.thoughtsTokenCount || 0,
     },
     requestId: "",
+    attempts,
   };
 }
 
 // Rough USD estimate for the spend ledger. Pricing is stamped by refresh_capabilities.mjs into
 // provider_capabilities.json; fall back to the last-probed rates (2026-07-26) if that file is
 // missing or stale, rather than silently recording a zero-cost entry.
-function estimateCostUsd(root, provider, model, usage) {
+//
+// UNPRICED IS NOT FREE (2026-08-07, Phase 2.3). The comment directly above has said "rather than
+// silently recording a zero-cost entry" since this function was written, and the code did the exact
+// opposite: an unknown provider/model fell through to `return 0`, so every call to it was ledgered
+// at $0.00 and counted as $0.00 against runLlmTask's per-episode ceiling. A newly routed model --
+// which is precisely when nobody has entered a rate yet -- was therefore the one case that could
+// spend without limit, and the ledger would agree it had spent nothing. Zero and unknown are now
+// distinct: {costUsd: 0, priced: false} carries the fact that the number is not trustworthy, and
+// every consumer has to decide what to do about it instead of adding a lie to a total.
+//
+// Deliberately NOT collapsed with the genuinely-free Gemini tiers below: those are priced entries
+// whose rate happens to be 0, so priced:true is correct for them. "We know it is free" and "we do
+// not know what it costs" must not look the same to the budget check.
+export function resolveModelRate(root, provider, model) {
   let pricing;
   try { pricing = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "provider_capabilities.json"), "utf8")); }
   catch { pricing = null; }
@@ -375,12 +428,22 @@ function estimateCostUsd(root, provider, model, usage) {
       "gemma-4-31b-it": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
     },
   };
-  const rates = rate || fallback[provider]?.[model];
-  if (!rates) return 0;
+  if (rate) return { rates: rate, priced: true, source: "provider_capabilities.json" };
+  const probed = fallback[provider]?.[model];
+  if (probed) return { rates: probed, priced: true, source: "last-probed-2026-07-26" };
+  return { rates: null, priced: false, source: "none" };
+}
+
+/** @returns {{costUsd: number, priced: boolean, rateSource: string}} costUsd is 0 when unpriced --
+ *  callers must consult `priced` before treating it as a real amount. */
+export function estimateCost(root, provider, model, usage) {
+  const { rates, priced, source } = resolveModelRate(root, provider, model);
+  if (!priced) return { costUsd: 0, priced: false, rateSource: source };
   const cachedTokens = Number(usage.cachedTokens || 0);
   const missTokens = Math.max(0, Number(usage.promptTokens || 0) - cachedTokens);
   const outputTokens = Number(usage.completionTokens || 0);
-  return (missTokens * rates.inputCacheMiss + cachedTokens * rates.inputCacheHit + outputTokens * rates.output) / 1_000_000;
+  const costUsd = (missTokens * rates.inputCacheMiss + cachedTokens * rates.inputCacheHit + outputTokens * rates.output) / 1_000_000;
+  return { costUsd, priced: true, rateSource: source };
 }
 
 /**
@@ -403,7 +466,17 @@ export async function runLlmTask(root, taskName, input = {}) {
   const episode = input.episode || "";
   const ceilingUsd = Number(routing.ceilings?.perEpisodeUsd || 0);
   if (episode && ceilingUsd > 0) {
-    const spentSoFar = episodeSpendTotal(root, episode);
+    const { total: spentSoFar, unpricedCalls, unpricedModels } = episodeSpendTotal(root, episode);
+    // The ceiling is enforced against the KNOWN spend, which is a lower bound whenever unpriced
+    // calls exist. Refusing to run at all would be the stricter reading of fail-closed, but the
+    // only remedy -- adding a rate for the model -- is not available mid-run, so halting an episode
+    // over a missing price-list entry trades a bookkeeping gap for a production outage. Enforcing
+    // on the lower bound can only ever stop the run EARLIER than the true spend warrants, never
+    // later, so the ceiling is never overshot in the permissive direction. The warning is loud and
+    // names the models so the gap gets closed rather than lived with.
+    if (unpricedCalls > 0) {
+      console.error(`llm_client: episode ${episode} has ${unpricedCalls} call(s) with no known rate (${unpricedModels.join(", ")}) -- $${spentSoFar.toFixed(4)} is a LOWER BOUND, not the real spend. Add pricing to build/config/provider_capabilities.json.`);
+    }
     if (spentSoFar >= ceilingUsd) {
       return { fallback: true, reason: `episode ${episode} LLM spend $${spentSoFar.toFixed(4)} has reached the $${ceilingUsd} ceiling`, text: "", usage: {}, costUsd: 0 };
     }
@@ -466,20 +539,36 @@ export async function runLlmTask(root, taskName, input = {}) {
       });
     }
   } catch (error) {
+    // FAILURES ARE LEDGERED TOO (2026-08-07, Phase 2.3). A failed call still consumed quota, still
+    // took wall-clock time, and is the single most useful thing to count when asking why a run was
+    // slow or why a key is exhausted -- and until now it left no trace in llm_spend.json at all, so
+    // the ledger described a pipeline that never failed. costUsd is 0 with priced:false because a
+    // failed request returns no usage figures: that is genuinely unknown, not genuinely free.
+    appendSpendLedger(root, {
+      at: new Date().toISOString(), task: taskName, episode: episode || null,
+      provider: spec.provider, model: spec.model,
+      promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0,
+      priced: false, rateSource: "none",
+      attempts: Number(error?.attempts || 1),
+      promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
+      outcome: "error", errorClass: classifyLlmError(error),
+    });
     const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, text: "", usage: {}, costUsd: 0 };
     if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
     return out;
   }
 
   const modelUsed = result.modelUsed || spec.model;
-  const costUsd = estimateCostUsd(root, spec.provider, modelUsed, result.usage);
+  const { costUsd, priced, rateSource } = estimateCost(root, spec.provider, modelUsed, result.usage);
+  const promptSha256 = crypto.createHash("sha256").update(promptText).digest("hex");
   const authoredBy = {
     provider: spec.provider,
     model: modelUsed,
     thinking: !!spec.thinking,
-    promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
+    promptSha256,
     requestId: result.requestId || "",
     costUsd,
+    priced,
   };
   const outText = input.jsonMode ? stripJsonFence(result.text) : result.text;
   const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, cacheHit: false };
@@ -489,6 +578,13 @@ export async function runLlmTask(root, taskName, input = {}) {
     provider: spec.provider, model: modelUsed,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
+    // priced/rateSource: see resolveModelRate. attempts: how many model/key combos were actually
+    // tried before one answered -- a run that keeps succeeding on its 6th key is one quota change
+    // away from failing outright, and until now the ledger recorded that identically to a clean
+    // first-try call. promptSha256 ties a ledger row to the exact prompt that produced it, so a
+    // cost spike can be traced to a prompt change rather than guessed at from the task name.
+    priced, rateSource, attempts: Number(result.attempts || 1), promptSha256,
+    outcome: "ok", errorClass: null,
   });
   // Never cache an unparseable jsonMode response (2026-07-29): confirmed live -- a single
   // malformed-JSON reply from Gemini (a trailing comma before an array close) got cached
