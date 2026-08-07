@@ -802,11 +802,16 @@ export function providerCorpusFingerprint(providerId) {
     return crypto.createHash("sha256").update(history).digest("hex").slice(0, 16);
   } catch {
     // Unreadable corpus is not this function's failure to report -- the adapter itself throws a
-    // precise error when it is actually asked for candidates. Returning a distinct marker keeps the
-    // key honest: "corpus state unknown" must not collide with a real fingerprint.
-    return "unreadable";
+    // precise error when it is actually asked for candidates. Returning the sentinel keeps the key
+    // honest: "corpus state unknown" must not collide with a real fingerprint, AND must not let two
+    // equally-unknown runs match each other. Reuse requires POSITIVE evidence that the corpus is
+    // unchanged; "I could not tell, twice" is not that evidence. The producer refuses reuse on it.
+    return CORPUS_STATE_UNKNOWN;
   }
 }
+
+// Exported so the reuse guard can recognise the state rather than string-matching a magic value.
+export const CORPUS_STATE_UNKNOWN = "corpus-state-unknown";
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
 export async function searchProvider(providerId, query, options) {

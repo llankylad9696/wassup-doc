@@ -8,7 +8,7 @@ import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
-import {searchProvider, providerCorpusFingerprint} from "./lib/provider_clients.mjs";
+import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
@@ -383,7 +383,13 @@ async function buildCandidates() {
     // (more assets now available for the same query). Then the key is identical and the stale thin
     // pool is accepted. Re-checking at the point of REUSE closes it for any under-floor record
     // whatever its origin, including ones checkpointed by earlier versions of this tool.
-    const reusableRecord = priorRecord
+    // Reuse needs POSITIVE evidence that the candidate universe is unchanged. If a local provider
+    // cannot report its corpus state, two equally-unknown runs would otherwise produce identical
+    // keys and match each other -- reuse justified by nothing but a repeated failure to look.
+    const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
+    if (priorRecord && corpusUnknown)
+      log(`${item.name}: a local provider could not report its corpus state -- re-searching rather than reusing on unverified sameness`);
+    const reusableRecord = priorRecord && !corpusUnknown
       && (priorRecord.outcome !== "selected"
         || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
     if (priorRecord && !reusableRecord)
