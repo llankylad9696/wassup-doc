@@ -359,7 +359,21 @@ async function buildCandidates() {
   const reusedNames = new Set();
   for (const item of sourceItems) {
     const priorRecord = priorSheet?.items?.[item.name] || priorCheckpoint?.items?.[item.name];
-    if (priorRecord && priorRecord.__sourcingKey === sourcingKeyOf(item) && !gapNames.has(item.name)) {
+    // A reused record must still satisfy the comparative floor it is about to skip (2026-08-07).
+    // The floor below runs only on the fresh-search path, and a record that FAILED it is still
+    // written to the checkpoint with its __sourcingKey before the throw -- so the rerun matched
+    // the key, reused the under-floor pool and passed an item that had just been refused. The
+    // checkpoint comment assumes the corrected rerun edits the plan, which changes the key; that
+    // holds when the fix is a plan fix, and not when the shortage is resolved on the provider side
+    // (more assets now available for the same query). Then the key is identical and the stale thin
+    // pool is accepted. Re-checking at the point of REUSE closes it for any under-floor record
+    // whatever its origin, including ones checkpointed by earlier versions of this tool.
+    const reusableRecord = priorRecord
+      && (priorRecord.outcome !== "selected"
+        || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
+    if (priorRecord && !reusableRecord)
+      log(`${item.name}: prior record held only ${(priorRecord.candidates||[]).length} candidate(s), below the comparative floor -- re-searching instead of reusing it`);
+    if (reusableRecord && priorRecord.__sourcingKey === sourcingKeyOf(item) && !gapNames.has(item.name)) {
       sheet.items[item.name] = priorRecord;
       reusedNames.add(item.name);
       reusedCount++;
@@ -457,8 +471,12 @@ async function buildCandidates() {
     // correctly requires every available alternative to be rejected. Other media classes retain
     // the broader four-candidate floor.
     const minimumComparisons=sharedMinimumComparisons(item);
-    if (outcome === "selected" && record.candidates.length < minimumComparisons) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least ${minimumComparisons} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
-    record.__sourcingKey = sourcingKeyOf(item);
+    const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
+    if (belowFloor) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least ${minimumComparisons} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
+    // Only a record that cleared its floor is stamped reusable. The reuse path re-checks the floor
+    // anyway; withholding the key means a known-bad record is never even offered as a reuse
+    // candidate, so the two guards fail closed independently.
+    if (!belowFloor) record.__sourcingKey = sourcingKeyOf(item);
     sheet.items[item.name] = record;
     persistCheckpoint(item.name,hardFailures);
     writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
