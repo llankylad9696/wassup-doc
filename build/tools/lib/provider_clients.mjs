@@ -749,25 +749,51 @@ async function fixtureLocal(query, {limit, mediaType}) {
     .sort((a, b) => b.hits - a.hits || a.asset.id.localeCompare(b.asset.id))
     .slice(0, Math.max(1, Number(limit) || 10));
 
+// The corpus records each asset's licence as prose ("Pexels License -- free to use, ... retrieved
+// <timestamp>"), which normalizeLicense() correctly reads as review-required. The canonical token the
+// rights classifier understands is "<provider>-license". Derive it ONLY when the recorded prose
+// actually names that provider's licence -- never from the provider field alone, or a manifest that
+// simply failed to record a licence would silently acquire one.
+function fixtureLicenceToken(asset) {
+  const source = String(asset.source || "").trim().toLowerCase();
+  const recorded = String(asset.license || "");
+  // Plain text comparison rather than a built regex: the manifest is data, and interpolating it into
+  // a pattern would both mis-escape (`\s` collapses to `s` in a template literal) and let a source
+  // name carrying regex metacharacters change what is being asked.
+  const normalized = recorded.toLowerCase().replace(/\s+/g, " ");
+  if (source && (normalized.includes(`${source} license`) || normalized.includes(`${source} licence`))) return `${source}-license`;
+  return "synthetic-fixture-no-rights";
+}
+
   const candidates = scored.map(({ asset }) => {
     const absolute = path.resolve(root, asset.file);
     return candidate("fixture-local", query, {
       providerId: asset.id,
       title: asset.subject || asset.id,
-      description: `Synthetic fixture asset depicting ${asset.subject || asset.id}.`,
+      description: `Fixture corpus asset depicting ${asset.subject || asset.id}.`,
       mediaType: asset.mediaType,
       previewUrl: absolute,
       downloadUrl: absolute,
-      recordUrl: "",
-      creator: "synthetic-fixture-generator",
+      recordUrl: asset.sourceUrl || "",
+      creator: asset.creator || "unknown",
       width: asset.width,
       height: asset.height,
       duration: asset.durationSec,
-      // Never a real licence string. Claiming CC0 here would put a false licence claim into the
-      // record, and a rights gate that later checks licences against a provider would be right to
-      // reject it. The fixture's own no-rights term is the truthful answer.
-      rawRights: "synthetic-fixture-no-rights",
-      license: "synthetic-fixture-no-rights",
+      // RIGHTS BELONG TO THE ASSET, NOT TO THE SCENARIO (2026-08-07).
+      //
+      // This emitted the literal "synthetic-fixture-no-rights", which was truthful while the corpus
+      // was fabricated drawtext frames. It is no longer: the corpus is real Pexels media carrying a
+      // real licence, recorded per asset in the fixture's history_manifest. A SYNTHETIC SCENARIO IS
+      // NOT A RIGHTS STATUS -- conflating the two made every fixture candidate unusable, because
+      // normalizeLicense() reads the fixture term as review-required and licenseAllowed() then
+      // refuses it, so no candidate could clear the rights gate no matter how well it scored. That
+      // is what produced 0 selections across all 26 beats.
+      //
+      // FAIL CLOSED: an asset with no recorded licence keeps the no-rights term rather than
+      // inheriting a neighbour's. Inventing a licence is the one failure worse than refusing one.
+      rawRights: fixtureLicenceToken(asset),
+      license: fixtureLicenceToken(asset),
+      licenseNote: asset.license || null,
     });
   });
   return providerResult(candidates, {

@@ -283480,6 +283480,1462 @@
       "episodeIds": [],
       "reuseCount": 1,
       "lastReusedAt": "2026-08-04T20:48:48.665Z"
+    },
+    "f62606a468a22ba18a3559b0a4838d366033cf90ea483e8a12aa671baaa70de8": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "47b6fef5004fa75bb8c6e00d7e489d395297e465b3064354dfa8db2cf2d76cff",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 8
+          },
+          "reason": "The candidate contains no visual imagery of a shopper, a grocery store, or any products; it is simply a text graphic and fails all semantic requirements for the beat.",
+          "verifiedContent": "A solid green background with the white text 'a shopper reaching for' centered in the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a shopper reaching for a product / shopper choosing product; hand picking groceries / a shopper reaching for a product; a hand lifting a package off a shelf -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a shopper reaching for a product specifically is not required",
+              "evidence": "Absent. No shopper or grocery items visible."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent. No grocery context provided."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The aspect ratio is 16:9, but there is no usable visual content."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items of any kind are visible."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands or products are visible."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No packages are present in the image."
+            },
+            {
+              "exclusion": "another episode brand (a wide supermarket aisle or a tin of canned tuna on a shelf) presented as a shopper reaching for a product",
+              "verifiedAbsent": true,
+              "evidence": "No supermarket aisles or products are visible."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "1b20623a9cb00ec139a95a1edac77a351b6c2bc69d452c7db96c172bd9f62d54",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This candidate is entirely irrelevant as it is a text-only graphic and does not depict any of the requested visual elements of a shopper, hand, or grocery environment."
+        },
+        "weighted": 15,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:15.683Z",
+      "lastRecordedAt": "2026-08-07T16:00:25.637Z",
+      "episodeIds": [],
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T16:12:23.553Z"
+    },
+    "4661c50c52389f26f8e0dcb16de2860b75c46813058c1ec3466f669cbcdab10b": {
+      "provider": "fixture-local",
+      "providerId": "sugar-spoons",
+      "contentSha256": "c7dd6c3635ea23f46e4da549e03c7b711b98d58cd9f7fcff0dc975fa1bc0eda4",
+      "signature": "0a77005baf4813c921b78bc207fcf9e065d05a0b30695c0c24af02fb435da584",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:sugar-spoons",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 2,
+            "audienceFit": 0,
+            "editability": 8,
+            "quality": 10
+          },
+          "reason": "The asset is a text-only graphic and contains no visual imagery of sugar, spoons, or product packaging, failing all semantic requirements for the beat.",
+          "verifiedContent": "A solid purple background with the white text 'sugar spoons' centered in the middle of the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to spoons of sugar arranged in a row / sugar spoons; sugar quantity / spoons of sugar arranged in a row; a pile of white sugar -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of spoons of sugar arranged in a row specifically is not required",
+              "evidence": "absent; only text is present"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "absent; no visual context"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "16:9 aspect ratio observed"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food items are present"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no brands are shown"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no package text is present"
+            },
+            {
+              "exclusion": "another episode brand (a cereal box on a supermarket shelf or a bottle of blue sports drink) presented as spoons of sugar arranged in a row",
+              "verifiedAbsent": true,
+              "evidence": "no other brands are shown"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:sugar-spoons)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "63b4d8487994c3b4559c1dd784b4efade27b3ca1696386742d9b94f859a89cf0",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          }
+        },
+        "weighted": 36.25,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:19.643Z",
+      "lastRecordedAt": "2026-08-07T16:00:19.643Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:13:38.170Z"
+    },
+    "5c2017499a2090c3f6ab3f939630da06ef5c1b1f6184c7d56eb7a2e1bfd03a01": {
+      "provider": "fixture-local",
+      "providerId": "shelf-wide",
+      "contentSha256": "8e52f7ab07a37f5fa9889f5ea0f8d9718006d4f72addaa01461aa7c84a54a72b",
+      "signature": "1927b9a16bdab08f9cfac984374540ba6479be7218a8ea5016562f9351ef424d",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:shelf-wide",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The asset is a text-based placeholder graphic and contains no actual imagery of a supermarket aisle, products, or any grocery-related content.",
+          "verifiedContent": "A solid dark blue background with the white text \"shelf wide\" centered in a typewriter-style font.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; product comparison / a wide supermarket aisle; three products side by side -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "Absent; only text is visible"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent; no grocery context"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Absent; it is a graphic, not a photographic still"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food is present in the image"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands or products are shown"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No packaging is present"
+            },
+            {
+              "exclusion": "another episode brand (water running from a kitchen tap or a supermarket exit) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "No such imagery is present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:shelf-wide)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "23f24eea70ebf6e99e7eb8bb1a80ad178c19559fed8a149ff7cf03ba282efcb1",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This candidate is completely irrelevant as it is a text graphic reading 'shelf wide' on a blue background, providing zero visual evidence of a supermarket or any grocery products."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:21.258Z",
+      "lastRecordedAt": "2026-08-07T16:00:21.258Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:14:22.406Z"
+    },
+    "b5670c6208152910bf6201f0bbcf996a04ac5992c280dc8601cc3da5fa1b881e": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tin",
+      "contentSha256": "35557cabeec1b8c9e7bb9f7e4360c59dffe7a0415c3e5d8417acfa72014ac663",
+      "signature": "a67e4878a271ef3144ba9e1c376a115209b131c2d8312d49ddeef53d91ffac7a",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tin",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The candidate is a text placeholder on a solid color background, not an actual image of a tuna tin or a grocery shelf. It contains no visual evidence of a product or real-world context.",
+          "verifiedContent": "A solid olive-brown background with the white text \"tuna tin\" centered in the middle of the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a tin of canned tuna on a shelf / canned fish; tinned food shelf / a tin of canned tuna on a shelf; stacked tuna tins -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a tin of canned tuna on a shelf specifically is not required",
+              "evidence": "Absent; no grocery content visible"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent; only contains text"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Not an editorial shot; it is a graphic"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items present"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No product present"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No packaging present"
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product or a nutrition label photographed close up) presented as a tin of canned tuna on a shelf",
+              "verifiedAbsent": true,
+              "evidence": "No shoppers or labels present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:tuna-tin)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "ddb1d2f9c36e2c0259a2230983cd8365921bed53084f49664e26acf75fbf2200",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          }
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:21.973Z",
+      "lastRecordedAt": "2026-08-07T16:00:21.973Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:12:38.459Z"
+    },
+    "8e9dbdf6cb4a137d3baf925f6e463167a6a7703bb260895215866e7a16e158d8": {
+      "provider": "fixture-local",
+      "providerId": "shelf-wide",
+      "contentSha256": "8e52f7ab07a37f5fa9889f5ea0f8d9718006d4f72addaa01461aa7c84a54a72b",
+      "signature": "2e07d0e8c545eb8bf7179aeab9e22832dada4feade99e33ade856479a48af08a",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:shelf-wide",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 3
+          },
+          "reason": "The candidate is a text graphic on a solid color background and contains no actual imagery of a supermarket, grocery shelves, or food.",
+          "verifiedContent": "A solid dark blue background with the white text 'shelf wide' written in a monospace font in the center.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; grocery shelves / a wide supermarket aisle; shelves stacked with packaged food -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "Absent: no grocery content visible"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent: no grocery context visible"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The image is in a 16:9 aspect ratio"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items are present in the image"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands or products are shown"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No packaging or source text is present"
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "No people or shoppers are visible"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:shelf-wide)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "ef116b9a2952120d49301dbf759dac99d72c4adf7fcf54439cc31ce460db3cb5",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate provides no visual evidence of a supermarket aisle, only text stating 'shelf wide', making it completely irrelevant to the requested subject."
+        },
+        "weighted": 5.625,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:22.555Z",
+      "lastRecordedAt": "2026-08-07T16:00:23.858Z",
+      "episodeIds": [],
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T16:11:53.443Z"
+    },
+    "d8bb9f52fc4f5d9dfff28695802fa549872591efa462847a1b20412527a46624": {
+      "provider": "fixture-local",
+      "providerId": "tuna-label",
+      "contentSha256": "7d9355d4245506b7fc4bd883416f1a84b2c924de3d42635b06113fbe6cf71dfc",
+      "signature": "d21758e254db8693ce33dfb73479088ce623da50f45d03f47638f2791c800825",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-label",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 5,
+            "quality": 8
+          },
+          "reason": "The asset is a simple text graphic on a plain background rather than a photograph of a nutrition label or food packaging, failing all primary semantic requirements.",
+          "verifiedContent": "A solid maroon-colored background with the white text \"tuna label\" centered in a monospaced typewriter-style font.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a nutrition label photographed close up / nutrition label; food packaging text / a nutrition label photographed close up; small print on a food tin -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a nutrition label photographed close up specifically is not required",
+              "evidence": "absent; only text on a solid background"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "absent; no actual grocery context provided"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "framing is standard 16:9"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food items are present"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no brands or products are depicted"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": false,
+              "evidence": "the text 'tuna label' is not on a package, making it fabricated context"
+            },
+            {
+              "exclusion": "another episode brand (a tin of canned tuna on a shelf or a cereal box on a supermarket shelf) presented as a nutrition label photographed close up",
+              "verifiedAbsent": true,
+              "evidence": "no tins or boxes are present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:tuna-label)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "5c07d3c0b2dcabb74cc6b389fc06fb525070f17d67416a0e56f58e4c9f3986a3",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This asset is a text placeholder and contains no actual photographic imagery of a nutrition label or grocery product, failing to meet any of the requested visual criteria."
+        },
+        "weighted": 24.375,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:25.008Z",
+      "lastRecordedAt": "2026-08-07T16:00:25.008Z",
+      "episodeIds": [],
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-07T16:13:08.180Z"
+    },
+    "775d897de16f3b1ca386517ca9b18a63df428a484fe878573e53214850525cf6": {
+      "provider": "fixture-local",
+      "providerId": "tuna-tin",
+      "contentSha256": "35557cabeec1b8c9e7bb9f7e4360c59dffe7a0415c3e5d8417acfa72014ac663",
+      "signature": "56d341e117bd43418c2f21006c01e675de6f103d1b7dd83056c3ef1e656943f7",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:tuna-tin",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The asset is a text-based placeholder image and is completely unrelated to the breakfast cereal beat.",
+          "verifiedContent": "A solid olive-brown background with the white text 'tuna tin' centered in the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a cereal box on a supermarket shelf / breakfast cereal; cereal aisle / a cereal box on a supermarket shelf; a bowl of breakfast cereal -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a cereal box on a supermarket shelf specifically is not required",
+              "evidence": "Absent; only text stating 'tuna tin' is visible."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent; this is a flat graphic placeholder, not a real-world context."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Framing is 16:9, but there is no actual photographic content to edit."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items are visually depicted."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "It does not attempt to pass tuna off as cereal."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "The text 'tuna tin' is clearly readable."
+            },
+            {
+              "exclusion": "another episode brand (a nutrition label photographed close up or spoons of sugar arranged in a row) presented as a cereal box on a supermarket shelf",
+              "verifiedAbsent": true,
+              "evidence": "No nutrition labels or sugar depicted."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:tuna-tin)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "ae8b8b583cd1f5ffe32d26814a9c43dc769bed6412f56d4264c81bbc14f287f6",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate is a text placeholder for a 'tuna tin,' which is entirely unrelated to the requested breakfast cereal and cereal aisle subject matter."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:00:33.248Z",
+      "lastRecordedAt": "2026-08-07T16:00:33.248Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:13:23.095Z"
+    },
+    "cc6ccc94d3430764cb8e80e9791fa923d215da06ba6b7133add40695c309c57f": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "0881f7eea05663ab7c2696839519c4aa1051ba8922d85ca597e790bc00400096",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 3,
+            "tone": 4,
+            "audienceFit": 3,
+            "editability": 4,
+            "quality": 4
+          },
+          "reason": "The candidate is a flat text graphic placeholder on a green background, completely lacking any actual grocery footage or sports drink bottles.",
+          "verifiedContent": "Green background with white text reading 'a shopper reaching for'.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a bottle of blue sports drink / sports drink bottle; energy drink shelf / a bottle of blue sports drink; sports drinks in a chiller -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a bottle of blue sports drink specifically is not required",
+              "evidence": "Absent; only a text screen is shown."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent; no realistic grocery context is visible."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The graphic is framed at 1920 by 1080."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food products are displayed."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands are depicted."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Only clear, readable placeholder text exists."
+            },
+            {
+              "exclusion": "another episode brand (spoons of sugar arranged in a row or water running from a kitchen tap) presented as a bottle of blue sports drink",
+              "verifiedAbsent": true,
+              "evidence": "No other episode brands are shown."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash",
+            "thinking": false,
+            "promptSha256": "47dc5f976a7ae5a1b50cdc5e1ba9dba39f8042854b74d4a62143435214bc3baa",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate fails to provide any relevant visual content, showing only a text placeholder rather than any actual shopper or product."
+        },
+        "weighted": 35,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:05:21.816Z",
+      "lastRecordedAt": "2026-08-07T16:05:21.816Z",
+      "episodeIds": [],
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-07T16:18:42.445Z"
+    },
+    "82d398875f4e5c80d79d3c741f678a49bff975ab129024709f71e444fdc6f335": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "56d341e117bd43418c2f21006c01e675de6f103d1b7dd83056c3ef1e656943f7",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The asset is not actual footage or a photograph; it is a text placeholder on a green background and contains no visual evidence of a supermarket, shopper, or cereal.",
+          "verifiedContent": "A solid dark green background with the white text 'a shopper reaching for' written in a typewriter font centered in the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a cereal box on a supermarket shelf / breakfast cereal; cereal aisle / a cereal box on a supermarket shelf; a bowl of breakfast cereal -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a cereal box on a supermarket shelf specifically is not required",
+              "evidence": "completely absent"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "completely absent"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "text on green background"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food is visible"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no brands are visible"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no packaging is visible"
+            },
+            {
+              "exclusion": "another episode brand (a nutrition label photographed close up or spoons of sugar arranged in a row) presented as a cereal box on a supermarket shelf",
+              "verifiedAbsent": true,
+              "evidence": "no such elements are visible"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "e2b987edfb1820867f40e7fd0e9942c1851e12d8be6bfe7d12eed85726a152f8",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This candidate is entirely irrelevant as it is a text-based graphic placeholder rather than a visual asset showing the requested grocery or cereal context."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:39.582Z",
+      "lastRecordedAt": "2026-08-07T16:09:39.582Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:13:23.271Z"
+    },
+    "9545e1cca64a2b3b9608a357e5ce20ba6d1f81a51897474c4e93376958e62aec": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "a67e4878a271ef3144ba9e1c376a115209b131c2d8312d49ddeef53d91ffac7a",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The candidate is not an actual image or video of a grocery store or tuna; it is simply a text caption on a green background.",
+          "verifiedContent": "A solid dark green background with the text 'a shopper reaching for' written in a white monospaced font centered in the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a tin of canned tuna on a shelf / canned fish; tinned food shelf / a tin of canned tuna on a shelf; stacked tuna tins -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a tin of canned tuna on a shelf specifically is not required",
+              "evidence": "absent; only text is visible"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "absent; no grocery context"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "absent; this is a graphic, not footage"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food is present"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no products are present"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no packaging is present"
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product or a nutrition label photographed close up) presented as a tin of canned tuna on a shelf",
+              "verifiedAbsent": true,
+              "evidence": "no actual imagery of a shopper is present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "452c37a705acade35d4a8c2a8fdc1d8f6fc108ccca753db56e022a6ee5a7c098",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate is a text placeholder stating 'a shopper reaching for' rather than actual visual content of a shopper, tuna, or a grocery shelf, making it completely irrelevant to the beat."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:40.922Z",
+      "lastRecordedAt": "2026-08-07T16:09:40.922Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:12:38.629Z"
+    },
+    "955b4d4d5a87d616b937ca092283f943536f4ff4ad1c1b43afcac856eefdce10": {
+      "provider": "fixture-local",
+      "providerId": "a-shopping-trolley-being",
+      "contentSha256": "c5232f10882f664b81952609b9706028b26a9a25df01a53e03405f88af30ee0f",
+      "signature": "47b6fef5004fa75bb8c6e00d7e489d395297e465b3064354dfa8db2cf2d76cff",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopping-trolley-being",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The asset is not a visual shot of a shopper or product; it is simply a text slide on a solid brown background, providing no actual footage or imagery for the beat.",
+          "verifiedContent": "A solid brown background featuring the white text 'a shopping trolley being' centered in the frame.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a shopper reaching for a product / shopper choosing product; hand picking groceries / a shopper reaching for a product; a hand lifting a package off a shelf -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a shopper reaching for a product specifically is not required",
+              "evidence": "completely absent"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "completely absent"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "image is 16:9 but contains only text"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food items present"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no products present"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no packaging present"
+            },
+            {
+              "exclusion": "another episode brand (a wide supermarket aisle or a tin of canned tuna on a shelf) presented as a shopper reaching for a product",
+              "verifiedAbsent": true,
+              "evidence": "no supermarket environment present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopping-trolley-being)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "81555bfd638190171c427196ac33af53802e96bce96ddecbb249e409dd87a51e",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate contains no visual content matching the request; it is a text string on a solid background and does not show a shopper, trolley, or any grocery-related imagery."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:42.307Z",
+      "lastRecordedAt": "2026-08-07T16:09:45.499Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:12:23.725Z"
+    },
+    "facb8170349deec0dfa5cdc39dc473695e7f0edb94cab207f555bc6600e29466": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "d21758e254db8693ce33dfb73479088ce623da50f45d03f47638f2791c800825",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 2,
+            "audienceFit": 0,
+            "editability": 2,
+            "quality": 2
+          },
+          "reason": "This asset is merely a green title card with placeholder text ('a shopper reaching for') and completely lacks any footage or photography of grocery context, food packaging, or a nutrition label.",
+          "verifiedContent": "A solid dark green background displaying white monospaced text reading 'a shopper reaching for'.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a nutrition label photographed close up / nutrition label; food packaging text / a nutrition label photographed close up; small print on a food tin -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a nutrition label photographed close up specifically is not required",
+              "evidence": "Absent. The image contains only text on a solid green slate."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent. No grocery or packaging visuals are present."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The image is framed in a standard 16:9 ratio, but consists solely of a text card."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items or pastries are present."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brand or product is shown."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No product packaging or source text is visible."
+            },
+            {
+              "exclusion": "another episode brand (a tin of canned tuna on a shelf or a cereal box on a supermarket shelf) presented as a nutrition label photographed close up",
+              "verifiedAbsent": true,
+              "evidence": "No tins or cereal boxes are present."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "6709aa686e0e3e5824a5b04b76bfb84883be4149db5ed09d8e586822ff90b046",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This asset is entirely non-relevant as it is a text placeholder card on a green background rather than actual grocery b-roll or nutrition label footage."
+        },
+        "weighted": 10,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:45.168Z",
+      "lastRecordedAt": "2026-08-07T16:10:03.015Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-07T16:13:08.352Z"
+    },
+    "ef74bcef3c616e7d2bbddeded4f5ce817a4f8fea88dd1c79b9672877d3de2947": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "1927b9a16bdab08f9cfac984374540ba6479be7218a8ea5016562f9351ef424d",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 8
+          },
+          "reason": "The asset is a text graphic rather than a photographic shot; it contains no visual evidence of a supermarket, shopper, or products.",
+          "verifiedContent": "A solid green background with centered white typewriter-style text that reads \"a shopper reaching for\".",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; product comparison / a wide supermarket aisle; three products side by side -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "absent; only text on green background"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "absent; no grocery context present"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "matches 16:9 aspect ratio"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food of any kind is visible"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no brands or products are visible"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no packaging text is present"
+            },
+            {
+              "exclusion": "another episode brand (water running from a kitchen tap or a supermarket exit) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "no environment is depicted"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "45ae1cb2a19970452bd99ae2f7897f3266339901d06b5e7cf177d57fb56bd1ed",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The asset is entirely irrelevant; while the title claims to be a shopper reaching for a product, the image is simply the text of the description on a green screen."
+        },
+        "weighted": 15,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:46.562Z",
+      "lastRecordedAt": "2026-08-07T16:09:46.562Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:14:22.575Z"
+    },
+    "3816e52900392423b99e0c75f07b5140da32c460af3d7680f27a1df778afaac6": {
+      "provider": "fixture-local",
+      "providerId": "water-tap-still",
+      "contentSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "signature": "2f9ff71365831a2049371f5a843b0d0052b17808d5ad65611b6e79cd82c19b1f",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:water-tap-still",
+          "scorecard": {
+            "semantic": 10,
+            "tone": 9,
+            "audienceFit": 10,
+            "editability": 10,
+            "quality": 9
+          },
+          "reason": "The candidate provides a literal and high-quality depiction of water running from a kitchen tap, exactly matching the beat's core requirements.",
+          "verifiedContent": "A close-up shot of a black kitchen faucet with a steady stream of clear water running down into a black sink. A small glass vase with a purple flower is visible to the left.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to water running from a kitchen tap / tap water; glass of water / water running from a kitchen tap; a glass filling with tap water -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of water running from a kitchen tap specifically is not required",
+              "evidence": "Literal depiction of water running from a kitchen tap into a sink."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Generic domestic kitchen setting with no brand logos present."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "High-resolution landscape image with a center-weighted composition suitable for 16:9 cropping."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No baked goods or pastries are present in the image."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No competing brands or specific product labels are shown."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "There is no package text visible in the scene."
+            },
+            {
+              "exclusion": "another episode brand (a bottle of blue sports drink or a wide supermarket aisle) presented as water running from a kitchen tap",
+              "verifiedAbsent": true,
+              "evidence": "The scene is clearly a kitchen sink, not a supermarket aisle or bottled drink."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:water-tap-still)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "b0ad06e4a948d281dbd93d6316080f8db43cebadb49fbda37655a0241ca541d4",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          }
+        },
+        "weighted": 96.875,
+        "passesFloor": true,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T16:09:47.698Z",
+      "lastRecordedAt": "2026-08-07T16:09:47.698Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "2f2d458004b89a4aa9f7e799f5fad7464b3d9182d3d95915fdda0a83611bd262": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "2e07d0e8c545eb8bf7179aeab9e22832dada4feade99e33ade856479a48af08a",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The candidate is a text graphic on a solid background and contains no actual visual footage of a supermarket, shelves, or products.",
+          "verifiedContent": "A solid dark green background featuring white, typewriter-style text that reads 'a shopper reaching for'.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; grocery shelves / a wide supermarket aisle; shelves stacked with packaged food -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "Absent. No grocery content visible."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent. No grocery context visible."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The image is a rectangle but contains no usable scene framing."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items are present in the image."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands or products are visible."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "There is no packaging present."
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product) presented as a wide supermarket aisle",
+              "verifiedAbsent": true,
+              "evidence": "The image is just text on a green background, not an aisle."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "6643fc49555dcdf451f2bc7acc4c12c114fcc81cc541b4e3ecd5db9ffe752b31",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This candidate is a graphic consisting of a text string on a solid color background; it contains absolutely no visual evidence of the requested supermarket subject."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:47.907Z",
+      "lastRecordedAt": "2026-08-07T16:09:47.907Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:11:53.633Z"
+    },
+    "7bf092ff4dea3541ecf17d92f7e2ac60b96bc528431ef3d55f228498c8a6ae14": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "0a77005baf4813c921b78bc207fcf9e065d05a0b30695c0c24af02fb435da584",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The candidate is not a video or photo asset; it is a text slide on a green background and contains none of the requested visual elements.",
+          "verifiedContent": "A solid dark green background with the white text 'a shopper reaching for' centered in a typewriter-style font.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to spoons of sugar arranged in a row / sugar spoons; sugar quantity / spoons of sugar arranged in a row; a pile of white sugar -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of spoons of sugar arranged in a row specifically is not required",
+              "evidence": "absent; only text is visible"
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "absent; no grocery context"
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "absent; not an actual shot"
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "no food items are visible"
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "no brands or products visible"
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "no packaging is present"
+            },
+            {
+              "exclusion": "another episode brand (a cereal box on a supermarket shelf or a bottle of blue sports drink) presented as spoons of sugar arranged in a row",
+              "verifiedAbsent": true,
+              "evidence": "no brands or sugar present"
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "343c88b29063909af774461b89c6c7bd2e837366d51200278a022a196d7bffb0",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate is completely irrelevant as it contains only text on a green background with no actual imagery of sugar, products, or grocery environments."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:48.045Z",
+      "lastRecordedAt": "2026-08-07T16:09:48.045Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:13:38.353Z"
+    },
+    "76271be02096ff5a8f4a963c3d3b86996c279ca1c66067121e86dab1e2dfb97c": {
+      "provider": "fixture-local",
+      "providerId": "sports-drink-still",
+      "contentSha256": "567739216370df8757aa731f86dc7d9c2507c69f7ee982b30adb10241efe5adf",
+      "signature": "0881f7eea05663ab7c2696839519c4aa1051ba8922d85ca597e790bc00400096",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:sports-drink-still",
+          "scorecard": {
+            "semantic": 7,
+            "tone": 10,
+            "audienceFit": 10,
+            "editability": 9,
+            "quality": 10
+          },
+          "reason": "The candidate shows the correct product for the beat's riddle ('the sports drink that calls itself' referring to Pocari Sweat), but it fails to provide the requested grocery-category context, such as a shelf or chiller, appearing instead on a plain ground surface.",
+          "verifiedContent": "Three bottles of Pocari Sweat sports drink with white caps and blue labels, positioned on a grey, textured concrete or stone surface; the liquid inside the bottles is clear.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a bottle of blue sports drink / sports drink bottle; energy drink shelf / a bottle of blue sports drink; sports drinks in a chiller -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a bottle of blue sports drink specifically is not required",
+              "evidence": "Shows bottles of a sports drink, which are grocery items, though not in a retail environment."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Displays actual Pocari Sweat branding truthfully."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Landscape orientation suitable for 16:9 cropping."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No bakery items present."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "Shows Pocari Sweat, which matches the subject description."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "Text on caps is clear and legible."
+            },
+            {
+              "exclusion": "another episode brand (spoons of sugar arranged in a row or water running from a kitchen tap) presented as a bottle of blue sports drink",
+              "verifiedAbsent": true,
+              "evidence": "No unrelated episode imagery present."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:sports-drink-still)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "31a7af5dda82e6e925c135a63c5d20843987bae1f7025fa3b9738931ec8ecd18",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          }
+        },
+        "weighted": 86.875,
+        "passesFloor": false,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-07T16:09:50.657Z",
+      "lastRecordedAt": "2026-08-07T16:10:27.932Z",
+      "episodeIds": [],
+      "reuseCount": 0
+    },
+    "fea4ebd862572bde78546840f4472d09f4b0ecbdb4ef690cddba188b0872c133": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "624f26e156b7d5aea66c6cfd4381d8c0234219ca4ede2f6b840fd882ab143aa9",
+      "signature": "2e07d0e8c545eb8bf7179aeab9e22832dada4feade99e33ade856479a48af08a",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 9,
+            "audienceFit": 10,
+            "editability": 9,
+            "quality": 9
+          },
+          "reason": "The asset is completely unrelated to the beat's requirements; it depicts a craft store instead of a grocery store or supermarket aisle.",
+          "verifiedContent": "A woman in a dark jacket is shopping in a Joann Fabrics craft store, reaching for jewelry-making supplies on a pegboard wall filled with beads and ribbons.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a wide supermarket aisle / supermarket aisle; grocery shelves / a wide supermarket aisle; shelves stacked with packaged food -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a wide supermarket aisle specifically is not required",
+              "evidence": "Absent. Content shows craft supplies and beads in a Joann store."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent. Context is retail craft supplies, not grocery."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Image is in a standard high-resolution landscape orientation."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items are present in the image."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No grocery brand is being impersonated."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "The text 'JOANN' is clear and legible."
+            },
+            {
+              "exclusion": "another episode brand (a shopper reaching for a product) presented as a wide supermarket aisle",
+              "verifiedAbsent": false,
+              "evidence": "The image presents a craft store as the shopping environment."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "59f54f1e63efbd1db8c187c1d0be52caede27be82cebac5abbf465d7dcd099b4",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The candidate is completely irrelevant to the grocery beat; it shows a Joann Fabrics craft store with beads and ribbons rather than any form of supermarket or food-related context."
+        },
+        "weighted": 57.5,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:09:55.002Z",
+      "lastRecordedAt": "2026-08-07T16:09:55.002Z",
+      "episodeIds": [],
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-07T16:11:38.265Z"
+    },
+    "009dad19c1d65d97fdc2f816567e1c61d53260031fbf5b32f474ff74b5326a7a": {
+      "provider": "fixture-local",
+      "providerId": "a-shopper-reaching-for",
+      "contentSha256": "b02bfda36adca176899dec1f0d7d9089de916316eca9a74736174a71efda23c1",
+      "signature": "2f9ff71365831a2049371f5a843b0d0052b17808d5ad65611b6e79cd82c19b1f",
+      "mediaType": "image",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-shopper-reaching-for",
+          "scorecard": {
+            "semantic": 0,
+            "tone": 0,
+            "audienceFit": 0,
+            "editability": 0,
+            "quality": 0
+          },
+          "reason": "The asset is a simple text graphic on a plain background and contains no visual imagery, water, or grocery-category content required by the beat.",
+          "verifiedContent": "A solid dark green background with center-aligned white typewriter-style text that reads 'a shopper reaching for'.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to water running from a kitchen tap / tap water; glass of water / water running from a kitchen tap; a glass filling with tap water -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of water running from a kitchen tap specifically is not required",
+              "evidence": "Absent; no visual imagery of water or groceries."
+            },
+            {
+              "requirement": "truthful grocery category context without impersonating the named brand",
+              "evidence": "Absent; no grocery context present."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "The image is 16:9 but is a text card, not a framed shot."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No food items are present."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No brands or products are present."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No packaging is present."
+            },
+            {
+              "exclusion": "another episode brand (a bottle of blue sports drink or a wide supermarket aisle) presented as water running from a kitchen tap",
+              "verifiedAbsent": true,
+              "evidence": "No drinks or aisles are present."
+            }
+          ],
+          "rightsVerdict": "synthetic-fixture-no-rights",
+          "rightsEvidence": "synthetic-fixture-no-rights recorded on the source candidate record (fixture-local:a-shopper-reaching-for)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemma-4-31b-it",
+            "thinking": false,
+            "promptSha256": "c3fc9771f9cf4c0beb08a8fe0affc1fd2aa0c43033c848464d415d1dff8401e6",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "This candidate is entirely irrelevant; it is a text string on a green screen rather than a photographic asset showing water or a grocery store."
+        },
+        "weighted": 0,
+        "passesFloor": false,
+        "passesTolerance": false
+      },
+      "firstRecordedAt": "2026-08-07T16:10:23.314Z",
+      "lastRecordedAt": "2026-08-07T16:10:23.314Z",
+      "episodeIds": [],
+      "reuseCount": 0
     }
   }
 }

@@ -11108,5 +11108,35 @@
     "outputSummary": "",
     "prevHash": "b0ff0069132c8e48c9141418a34f918ad869b17839ffefcc5bccabbc6eb9616f",
     "entryHash": "aaddbddc77b86c480a0df19ddad96339e21c7b6bf50f55a2f896b30e74bf110d"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason the media review ledger keyed cached verdicts as providerId-or-content-hash, so the hash was ignored for any candidate having an id; an id only denotes stable bytes if the provider is immutable, and the fixture corpus swap kept every id while replacing the media behind it,",
+    "startedAt": "2026-08-07T15:57:43.709Z",
+    "finishedAt": "2026-08-07T15:57:50.169Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: the media review ledger keyed cached verdicts as providerId-or-content-hash, so the hash was ignored for any candidate having an id; an id only denotes stable bytes if the provider is immutable, and the fixture corpus swap kept every id while replacing the media behind it, meaning a cached verdict passed on one asset replays onto different footage and a frozen golden survives a media change that must invalidate it; identity now binds provider",
+    "prevHash": "aaddbddc77b86c480a0df19ddad96339e21c7b6bf50f55a2f896b30e74bf110d",
+    "entryHash": "774fcee9e0f9c5cbbdb792ea89576854480500777c33bb775d31d76cf32f7838"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason the media review ledger keyed cached verdicts as providerId-or-content-hash, so the hash was ignored for any candidate having an id; an id only denotes stable bytes if the provider is immutable, and the fixture corpus swap kept every id while replacing the media behind it,",
+    "startedAt": "2026-08-07T15:57:43.709Z",
+    "finishedAt": "2026-08-07T15:57:50.181Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "774fcee9e0f9c5cbbdb792ea89576854480500777c33bb775d31d76cf32f7838",
+    "entryHash": "1f9298a6099f0894b7c77f22e8d64db22cc5507e361c293c61bb86911ad492e5"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-07T15:59:27.438Z",
+    "finishedAt": "2026-08-07T15:59:33.874Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "1f9298a6099f0894b7c77f22e8d64db22cc5507e361c293c61bb86911ad492e5",
+    "entryHash": "0d59ad9bdbb0026e855136c8d174287a87fa134fc8c55a8f29445e729381ac52"
   }
 ]
