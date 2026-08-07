@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+const ROOT = process.cwd();
 import {validateSearchPasses} from "./lib/sourcing_policy.mjs";
 import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
 
@@ -49,4 +52,57 @@ const exact = assessCandidateRelevance("baking soda package ingredients", [
 assert.equal(exact.relevanceWarning, false);
 assert(exact.relevanceScore >= 100);
 
-console.log("GROCERY SOURCING TEST PASS: query hygiene and multi-term relevance prevent the croissant fallback defect.");
+// mustShow MUST NOT CARRY A NICHE THIS PIPELINE HARDCODED (2026-08-07, narrow Phase 4.2 slice).
+//
+// mustShow was built from literals in the universal planner: "Bread/grocery-category", "truthful
+// bread category context". llm_review_media.mjs hands mustShow to the reviewer as a literal
+// per-item checklist and lib/review.mjs hard-fails any candidate that does not evidence every
+// entry, so those literals were not cosmetic -- they were the semantic contract every candidate on
+// every channel was judged against. A second channel would have had its media rejected for failing
+// to look like bread.
+//
+// The test is behavioural rather than a text search of the planner, because the requirement is not
+// "the file lacks a word" but "the vocabulary comes from the channel". Every niche-flavoured word
+// in a generated mustShow must be traceable to channel data or to the episode's own script.
+{
+  const planFile = path.join(ROOT, "build", "media_plan.json");
+  const profileFile = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+  if (fs.existsSync(planFile) && fs.existsSync(profileFile)) {
+    const plan = JSON.parse(fs.readFileSync(planFile, "utf8"));
+    const profile = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+
+    assert.ok(profile.media_semantics?.categoryLabel && profile.media_semantics?.categoryContextPhrase,
+      "channel_profile.json must define media_semantics.categoryLabel and .categoryContextPhrase -- the planner fails closed without them rather than guessing a niche");
+
+    // Everything the channel or the episode legitimately said. A niche word is allowed only if it
+    // appears here; otherwise the planner invented it.
+    const sanctioned = [
+      JSON.stringify(profile.media_semantics),
+      ...(plan.items || []).flatMap(item => [item.narrativeContext, item.visualIntent, item.intendedUse]),
+    ].join(" ").toLowerCase();
+
+    const NICHE_WORDS = ["bread", "grocery", "pantry", "shopper", "supermarket", "food-industry", "supply-chain"];
+    const offenders = [];
+    for (const item of plan.items || []) {
+      assert.ok(Array.isArray(item.mustShow) && item.mustShow.length,
+        `${item.name}: mustShow must stay substantive -- de-nicheing must never empty it`);
+      for (const entry of item.mustShow) {
+        for (const word of NICHE_WORDS) {
+          if (!new RegExp(word, "i").test(entry)) continue;
+          if (sanctioned.includes(word)) continue;
+          offenders.push(`${item.name}: "${word}" in mustShow came from neither the channel profile nor the episode`);
+        }
+      }
+    }
+    assert.deepEqual(offenders, [], `mustShow reintroduced hardcoded niche vocabulary:\n  ${offenders.join("\n  ")}`);
+
+    // And it must still discriminate. One generic sentence repeated across every beat would pass
+    // the checks above while destroying the reviewer's ability to tell beats apart -- which is the
+    // inert-rubric condition verify_media_review.mjs refuses.
+    const leadPhrases = new Set((plan.items || []).map(item => item.mustShow[0]));
+    assert.ok(leadPhrases.size > 1,
+      `every beat received an identical mustShow lead phrase (${leadPhrases.size} unique across ${(plan.items || []).length} items); mustShow must reflect each shot's own semantic intent`);
+  }
+}
+
+console.log("GROCERY SOURCING TEST PASS: query hygiene, multi-term relevance, and channel-sourced (not hardcoded) mustShow vocabulary verified.");
