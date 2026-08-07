@@ -2,210 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T21:03:08.253Z",
+  "updatedAt": "2026-08-07T21:08:42.285Z",
   "lastCompleted": {
-    "runId": "416c4350-ed83-460b-91f9-66d33ec39dc8",
-    "stage": "history-review-artifacts",
+    "runId": "010f32c9-703c-4f2d-8981-9a664c0f9691",
+    "stage": "production-mode",
     "status": "completed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP900",
-    "pid": 13316,
+    "pid": 19628,
     "parentRunId": null,
-    "startedAt": "2026-08-07T20:55:22.697Z",
-    "updatedAt": "2026-08-07T20:55:34.405Z",
-    "next": "inspect every preview strip and waveform",
+    "startedAt": "2026-08-07T21:06:49.156Z",
+    "updatedAt": "2026-08-07T21:06:58.984Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--strips"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "Reuse and minimum-gap are properties of the finished video, not of any single beat, so a reviewer that walks beats in order and takes each beat's best remaining candidate is running a greedy algorithm against a global constraint. It strands beats that had a perfectly good answer available and then reports them as missing media, which is how a corpus that provably contained a valid assignment was blamed for a scheduling failure. Final whole-video assignment now lives in its own module, separate from candidate review, and it is deliberately the smallest thing that works: no model call, no solver dependency, no media opened, and it is structurally unable to promote a candidate the reviewer failed because a candidate that is not in the verdicts does not exist to it. Post-review feasibility runs over semantically passing candidates only and reports the exact conflict, naming which beats have no eligible candidate at all and which assets are genuinely wanted by more beats than the reuse cap can serve, because those are different problems and only the second one is ever a shortage of media. The reviewer additionally stops discarding verdicts on its failure paths. A beat whose every candidate sits at the reuse cap has real, reviewed, semantically valid candidates and failed purely on scheduling, so dropping that evidence because no winner emerged is precisely what disguised a solvable conflict as a sourcing gap, confirmed live where one beat reviewed three candidates, passed them, and persisted nothing. Seven new proofs cover determinism, cap and gap compliance, the guarantee that every final selection was reviewer-passed, exact conflict reporting, and the adversarial case where one asset is individually strongest for every beat while a valid distributed assignment exists"
     ],
     "details": {
-      "internalTokenHash": "8106a3951247b2ffe7f7b68a01c4a79ae30efb35996ecec503c454d143ad84c4",
-      "approvedScript": "history:strips",
+      "internalTokenHash": "5caf6d58a403ca9cdf2a398616fc110e823a7f3d717091e1be826bbb2f81d775",
+      "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T20:55:34.405Z"
+    "completedAt": "2026-08-07T21:06:58.984Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
-      "stage": "structure-planning",
-      "status": "started",
-      "agent": "claude",
-      "episode": null,
-      "pid": 19356,
-      "parentRunId": null,
-      "startedAt": "2026-08-06T20:07:33.409Z",
-      "updatedAt": "2026-08-06T20:07:33.410Z",
-      "next": "draft the storyboard against the derived structure, not a fixed template",
-      "command": [
-        "node",
-        "build/tools/plan_structure.mjs",
-        "EP001"
-      ],
-      "details": {
-        "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
-        "approvedScript": "structure:plan",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "a69d51bd-15e2-4ec5-82c9-054ebe5847d3",
-      "stage": "structure-planning",
-      "status": "failed",
-      "agent": "claude",
-      "episode": null,
-      "pid": 19356,
-      "parentRunId": null,
-      "startedAt": "2026-08-06T20:07:33.409Z",
-      "updatedAt": "2026-08-06T20:07:33.616Z",
-      "next": "draft the storyboard against the derived structure, not a fixed template",
-      "command": [
-        "node",
-        "build/tools/plan_structure.mjs",
-        "EP001"
-      ],
-      "details": {
-        "internalTokenHash": "38ae34146878dc5f92a06d935a29308a8c6d326ccb044bf9dab1d5e3108d08c0",
-        "approvedScript": "structure:plan",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": null,
-      "pid": 25808,
-      "parentRunId": null,
-      "startedAt": "2026-08-06T20:29:11.869Z",
-      "updatedAt": "2026-08-06T20:29:11.871Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
-      ],
-      "details": {
-        "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "3a8ac766-e95d-478a-8278-18c326d11002",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": null,
-      "pid": 25808,
-      "parentRunId": null,
-      "startedAt": "2026-08-06T20:29:11.869Z",
-      "updatedAt": "2026-08-06T20:29:23.814Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "sweep fixes: reservation-by-id, fail-closed review independence, symlink containment, channel-derived review framing, single-sourced style-profile derivation, false-positive adjudication register"
-      ],
-      "details": {
-        "internalTokenHash": "9fbdc26a185a29140bfcb828d3084ca5ac42ac3d4c20d217f53e498e10a2e9e0",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": null,
-      "pid": 420,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T08:50:42.895Z",
-      "updatedAt": "2026-08-07T08:50:42.896Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
-      ],
-      "details": {
-        "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "7cc54d71-5614-4168-acc4-2ed660d0341b",
-      "stage": "production-mode",
-      "status": "completed",
-      "agent": "user",
-      "episode": null,
-      "pid": 420,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T08:50:42.895Z",
-      "updatedAt": "2026-08-07T08:50:48.744Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 1 doctrine reconciliation: removed false action/audienceFit/editability/quality floors from CLAUDE.md and PRODUCTION_MASTER.md, corrected scorecard weights, fixed human-stop counts in 4 docs, reclassified TOOLING_DECISIONS adoption table against import evidence, corrected structure-intelligence and render-path status, fixed stale brand palette, removed START_HERE.md and HANDOFF.md"
-      ],
-      "details": {
-        "internalTokenHash": "23b7b0cb81d0e12eefbfe8c0c230236be5d6560f6d8b39dcf8dd4757132e86cf",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "summary": "command exited 0",
-      "evidence": [],
-      "event": "completed"
-    },
-    {
-      "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": null,
-      "pid": 21084,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T09:15:43.037Z",
-      "updatedAt": "2026-08-07T09:15:43.038Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "Phase 2.1: canonical transcript resolver (lib/transcript_path.mjs + test_transcript_path.mjs); 9 call sites converted; canonical-before-legacy precedence fix"
-      ],
-      "details": {
-        "internalTokenHash": "b727b42c0ac6ac6df7a084bc405ccb5287e964aa943f9143237bbad13639bb80",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
     {
       "runId": "ad832386-c0b1-4488-86ab-6f0633fb2c8b",
       "stage": "production-mode",
@@ -12276,18 +12102,189 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "010f32c9-703c-4f2d-8981-9a664c0f9691",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 19628,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:06:49.156Z",
+      "updatedAt": "2026-08-07T21:06:49.158Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Reuse and minimum-gap are properties of the finished video, not of any single beat, so a reviewer that walks beats in order and takes each beat's best remaining candidate is running a greedy algorithm against a global constraint. It strands beats that had a perfectly good answer available and then reports them as missing media, which is how a corpus that provably contained a valid assignment was blamed for a scheduling failure. Final whole-video assignment now lives in its own module, separate from candidate review, and it is deliberately the smallest thing that works: no model call, no solver dependency, no media opened, and it is structurally unable to promote a candidate the reviewer failed because a candidate that is not in the verdicts does not exist to it. Post-review feasibility runs over semantically passing candidates only and reports the exact conflict, naming which beats have no eligible candidate at all and which assets are genuinely wanted by more beats than the reuse cap can serve, because those are different problems and only the second one is ever a shortage of media. The reviewer additionally stops discarding verdicts on its failure paths. A beat whose every candidate sits at the reuse cap has real, reviewed, semantically valid candidates and failed purely on scheduling, so dropping that evidence because no winner emerged is precisely what disguised a solvable conflict as a sourcing gap, confirmed live where one beat reviewed three candidates, passed them, and persisted nothing. Seven new proofs cover determinism, cap and gap compliance, the guarantee that every final selection was reviewer-passed, exact conflict reporting, and the adversarial case where one asset is individually strongest for every beat while a valid distributed assignment exists"
+      ],
+      "details": {
+        "internalTokenHash": "5caf6d58a403ca9cdf2a398616fc110e823a7f3d717091e1be826bbb2f81d775",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "010f32c9-703c-4f2d-8981-9a664c0f9691",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 19628,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:06:49.156Z",
+      "updatedAt": "2026-08-07T21:06:58.984Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "Reuse and minimum-gap are properties of the finished video, not of any single beat, so a reviewer that walks beats in order and takes each beat's best remaining candidate is running a greedy algorithm against a global constraint. It strands beats that had a perfectly good answer available and then reports them as missing media, which is how a corpus that provably contained a valid assignment was blamed for a scheduling failure. Final whole-video assignment now lives in its own module, separate from candidate review, and it is deliberately the smallest thing that works: no model call, no solver dependency, no media opened, and it is structurally unable to promote a candidate the reviewer failed because a candidate that is not in the verdicts does not exist to it. Post-review feasibility runs over semantically passing candidates only and reports the exact conflict, naming which beats have no eligible candidate at all and which assets are genuinely wanted by more beats than the reuse cap can serve, because those are different problems and only the second one is ever a shortage of media. The reviewer additionally stops discarding verdicts on its failure paths. A beat whose every candidate sits at the reuse cap has real, reviewed, semantically valid candidates and failed purely on scheduling, so dropping that evidence because no winner emerged is precisely what disguised a solvable conflict as a sourcing gap, confirmed live where one beat reviewed three candidates, passed them, and persisted nothing. Seven new proofs cover determinism, cap and gap compliance, the guarantee that every final selection was reviewer-passed, exact conflict reporting, and the adversarial case where one asset is individually strongest for every beat while a valid distributed assignment exists"
+      ],
+      "details": {
+        "internalTokenHash": "5caf6d58a403ca9cdf2a398616fc110e823a7f3d717091e1be826bbb2f81d775",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "b124610c-026d-493a-a054-e00c6b18fc6e",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 31540,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:07:20.644Z",
+      "updatedAt": "2026-08-07T21:07:20.645Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "f7f95b2119e684d651ec55009f6213432f08a0ad0c749d8010f6a94d572e701c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "b124610c-026d-493a-a054-e00c6b18fc6e",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 31540,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:07:20.644Z",
+      "updatedAt": "2026-08-07T21:07:35.675Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "f7f95b2119e684d651ec55009f6213432f08a0ad0c749d8010f6a94d572e701c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "b124610c-026d-493a-a054-e00c6b18fc6e",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 31540,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:07:20.644Z",
+      "updatedAt": "2026-08-07T21:07:45.719Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "f7f95b2119e684d651ec55009f6213432f08a0ad0c749d8010f6a94d572e701c",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 3",
+      "event": "failed"
+    },
+    {
+      "runId": "5a4853cb-5a40-40c5-bfc0-aa03f1e1debb",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25376,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:08:41.710Z",
+      "updatedAt": "2026-08-07T21:08:41.711Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "a6144b15911c1546d0c21841343e454e48d8fc03f6546daebc58c897d52af293",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "5a4853cb-5a40-40c5-bfc0-aa03f1e1debb",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 25376,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T21:08:41.710Z",
+      "updatedAt": "2026-08-07T21:08:42.285Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "a6144b15911c1546d0c21841343e454e48d8fc03f6546daebc58c897d52af293",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "d4d28882-221e-400b-9b1e-9cd3a8539680",
+    "runId": "5a4853cb-5a40-40c5-bfc0-aa03f1e1debb",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 23596,
+    "pid": 25376,
     "parentRunId": null,
-    "startedAt": "2026-08-07T21:03:07.904Z",
-    "updatedAt": "2026-08-07T21:03:08.253Z",
+    "startedAt": "2026-08-07T21:08:41.710Z",
+    "updatedAt": "2026-08-07T21:08:42.285Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12295,11 +12292,11 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "cf4c0b30cfa98b53776a00c32bb9230abd66157f599dfd35fb3c9498c37d1a26",
+      "internalTokenHash": "a6144b15911c1546d0c21841343e454e48d8fc03f6546daebc58c897d52af293",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-07T21:03:08.253Z"
+    "failedAt": "2026-08-07T21:08:42.285Z"
   }
 }

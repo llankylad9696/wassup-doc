@@ -693,11 +693,22 @@ const run = async () => {
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
   const failures = [];
   let totalCostUsd = 0;
+  // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
+  // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
+  // what a reuse-cap failure IS. Writing verdicts only alongside a winning pick threw away the
+  // evidence that a downstream global selector needs to tell a scheduling conflict apart from a
+  // genuine shortage of media, which is the difference between rescheduling and buying more footage.
+  const recordVerdicts = (name, result) => {
+    if (!result.candidateVerdicts?.length) return;
+    selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
+    selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
+  };
   await runWithConcurrency(names, async (name) => {
     const result = await reviewItem(name);
     totalCostUsd += result.costUsd || 0;
     if (!result.ok) {
       failures.push(result);
+      recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
       // remediation, same class as resolve_review_gaps.mjs's scrub): a needsResourcing failure means
       // THIS pass found nothing usable for `name` -- but if an earlier pass (possibly under an
@@ -708,12 +719,12 @@ const run = async () => {
       // item04_shot005_stock/item01_shot003_stock all failed --apply's mediaType check on stale
       // picks that this pass correctly re-flagged as gaps. Delete so the item honestly falls back to
       // history:review's documented-miss bucket until shortlist_gaps.json's auto-widen resources it.
-      if (result.needsResourcing && name in selectionDoc.items) { delete selectionDoc.items[name]; flush(); }
+      if (result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
+      flush();
       return;
     }
     selectionDoc.items[name] = result.selection;
-    selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
-    if (result.candidateVerdicts) selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
+    recordVerdicts(name, result);
     console.log(`  ${name}: pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}`);
     flush();
   }, MEDIA_REVIEW_CONCURRENCY);

@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-07T21:03:08.253Z
+Updated: 2026-08-07T21:08:42.285Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- history-review-artifacts by claude at 2026-08-07T20:55:34.405Z
-- Next: inspect every preview strip and waveform
+- production-mode by user at 2026-08-07T21:06:58.984Z
+- Next: run production preflight
 
 ## Active or interrupted work
 - none
