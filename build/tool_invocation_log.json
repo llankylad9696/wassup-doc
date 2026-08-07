@@ -10948,5 +10948,25 @@
     "outputSummary": "",
     "prevHash": "c238a26366e0d98c7fd9c17931f78d090c9211f494ec07166c3d959c3f36b1f1",
     "entryHash": "155670832b967e5c7683e1c7ce6946811eccfc4711b732cc47424c120e7e079b"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabu",
+    "startedAt": "2026-08-07T15:40:25.915Z",
+    "finishedAt": "2026-08-07T15:40:32.867Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabulary is now resolved from niche-owned config that the channel merely declares by id, reaching the planner as a resolved value carrying its owner layer so Phase 3 can substit",
+    "prevHash": "155670832b967e5c7683e1c7ce6946811eccfc4711b732cc47424c120e7e079b",
+    "entryHash": "21eefc3a4b7965c011830f96363168cf070a314d14d49c081db0d5dd776177a4"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabu",
+    "startedAt": "2026-08-07T15:40:25.915Z",
+    "finishedAt": "2026-08-07T15:40:32.891Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "21eefc3a4b7965c011830f96363168cf070a314d14d49c081db0d5dd776177a4",
+    "entryHash": "f6e1ddedba94b27c2592a796a46c5ef8b49cbb4929d7ad8cbc7746cf82909d98"
   }
 ]

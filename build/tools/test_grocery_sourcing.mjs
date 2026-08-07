@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 const ROOT = process.cwd();
 import {validateSearchPasses} from "./lib/sourcing_policy.mjs";
 import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
@@ -116,4 +117,61 @@ assert(exact.relevanceScore >= 100);
   }
 }
 
-console.log("GROCERY SOURCING TEST PASS: query hygiene, multi-term relevance, and niche-resolved (not hardcoded, not channel-owned) mustShow vocabulary verified.");
+// THE OWNERSHIP BOUNDARY ITSELF (2026-08-07). The checks above prove the CURRENT channel's wording
+// is niche-resolved. They cannot prove the two layers are actually separable, because there is only
+// one channel and one niche in the live config -- and "niche == channel" is indistinguishable from
+// correct ownership when the two are one-to-one. So resolve against throwaway roots instead: the
+// resolver already takes a root, so no production artifact is touched and no second-channel
+// architecture is created.
+{
+  const tmpRoot = (channel, niches) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "niche-owner-"));
+    fs.mkdirSync(path.join(root, "build", "intelligence"), {recursive: true});
+    fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+    fs.writeFileSync(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify(channel));
+    fs.writeFileSync(path.join(root, "build", "config", "niche_media_semantics.json"), JSON.stringify({niches}));
+    return root;
+  };
+  const vocabulary = (semantics) => JSON.stringify([semantics.categoryLabel, semantics.categoryContextPhrase, semantics.genericCoverageExamples]);
+
+  // Two niches whose wording has nothing in common, so a shared result cannot be a coincidence.
+  const NICHES = {
+    "niche-alpha": {categoryLabel: "Alpha-category", categoryContextPhrase: "truthful alpha context", genericCoverageExamples: ["alpha b-roll"]},
+    "niche-beta": {categoryLabel: "Beta-category", categoryContextPhrase: "truthful beta context", genericCoverageExamples: ["beta b-roll"]},
+  };
+  const channelOf = (name, nicheId) => ({primary_niche: `${name} coverage`, niche_id: nicheId, format: `${name} format`, audience: {age_range: "30-65", knowledge_level: "general", language: "en"}, editorial: {}, profile_mix: {explainer: 1}, confidence: 0.9, evidence: ["fixture"]});
+
+  // Different channels, same niche: identical vocabulary. If this ever diverges, the words have
+  // drifted back up to the channel layer.
+  const sharedA = resolveMediaSemantics(tmpRoot(channelOf("channel-one", "niche-alpha"), NICHES));
+  const sharedB = resolveMediaSemantics(tmpRoot(channelOf("channel-two", "niche-alpha"), NICHES));
+  assert.equal(vocabulary(sharedA), vocabulary(sharedB),
+    "two channels declaring the same niche resolved different vocabulary -- the semantics are being taken from the channel, not the niche");
+  assert.equal(sharedA.nicheId, "niche-alpha");
+  assert.equal(sharedA.ownerLayer, "niche");
+  assert.ok(sharedA.resolvedFrom.includes("niche-alpha"), "resolvedFrom must record which niche entry supplied the wording");
+
+  // Same channel, different niche: different vocabulary. This is the half that proves a channel can
+  // later cover more than one subdomain without the planner following it.
+  const switchedNiche = resolveMediaSemantics(tmpRoot(channelOf("channel-one", "niche-beta"), NICHES));
+  assert.notEqual(vocabulary(sharedA), vocabulary(switchedNiche),
+    "one channel resolved identical vocabulary for two different niches -- the niche declaration is not actually driving the wording");
+  assert.equal(switchedNiche.categoryLabel, "Beta-category");
+
+  // Unknown niche: fail closed. Falling back to any defined niche would phrase one domain's beats
+  // in another domain's words, and the reviewer enforces mustShow literally.
+  assert.throws(() => resolveMediaSemantics(tmpRoot(channelOf("channel-one", "niche-missing"), NICHES)),
+    /not defined in/, "an undeclared niche must fail closed rather than borrow another niche's vocabulary");
+
+  // And neither niche required planner code to know about it. The planner is universal only if it
+  // contains none of the wording it emits.
+  const plannerSource = fs.readFileSync(path.join(ROOT, "build", "tools", "author_grocery_media_plan.mjs"), "utf8");
+  for (const entry of Object.values(NICHES).concat([resolveMediaSemantics(ROOT)])) {
+    for (const word of [entry.categoryLabel, entry.categoryContextPhrase, ...(entry.genericCoverageExamples || [])]) {
+      assert.ok(!plannerSource.includes(word),
+        `the media planner contains the literal "${word}"; niche vocabulary must reach it only through the resolved value`);
+    }
+  }
+}
+
+console.log("GROCERY SOURCING TEST PASS: query hygiene, multi-term relevance, niche-resolved mustShow vocabulary, and a separable channel/niche ownership boundary verified.");

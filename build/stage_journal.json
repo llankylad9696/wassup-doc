@@ -2,33 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-07T15:30:03.723Z",
+  "updatedAt": "2026-08-07T15:40:32.922Z",
   "lastCompleted": {
-    "runId": "076172b3-0e40-432a-be6f-104ce469253c",
+    "runId": "eaba894e-eb10-4d72-8b14-ea0fe63961ea",
     "stage": "production-mode",
     "status": "completed",
     "agent": "user",
     "episode": "EP900",
-    "pid": 7128,
+    "pid": 32300,
     "parentRunId": null,
-    "startedAt": "2026-08-07T15:29:57.400Z",
-    "updatedAt": "2026-08-07T15:30:03.723Z",
+    "startedAt": "2026-08-07T15:40:25.866Z",
+    "updatedAt": "2026-08-07T15:40:32.922Z",
     "next": "run production preflight",
     "command": [
       "node",
       "build/tools/production_mode.mjs",
       "--reapprove-gates",
       "--reason",
-      "mustShow was built from hardcoded niche literals in the universal planner ('Bread/grocery-category', 'truthful bread category context'), and since llm_review_media hands mustShow to the reviewer as a literal checklist that lib/review hard-fails against, those literals were the semantic contract every candidate on every channel was judged by; the wording now comes from channel_profile media_semantics with a fail-closed check and is led by each shot's own intent, with a behavioural regression test in test_grocery_sourcing proven to fail when niche vocabulary is reintroduced"
+      "mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabulary is now resolved from niche-owned config that the channel merely declares by id, reaching the planner as a resolved value carrying its owner layer so Phase 3 can substitute the full context stack without changing planner semantics, with test_grocery_sourcing asserting both the niche ownership and the absence of niche wording that the episode did not itself supply, each proven to fail when violated"
     ],
     "details": {
-      "internalTokenHash": "2add4ba176018c62bf1e565285b2e47eb41e2bab15ba8e29683b0ffa85e47674",
+      "internalTokenHash": "ebc17cbfa1ed0b4e16fb235e8ba765e0b69b98fd97fc835d0421c7008cde2835",
       "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-07T15:30:03.723Z"
+    "completedAt": "2026-08-07T15:40:32.922Z"
   },
   "active": {},
   "history": [
@@ -2991,6 +2991,58 @@
       ],
       "details": {
         "internalTokenHash": "2add4ba176018c62bf1e565285b2e47eb41e2bab15ba8e29683b0ffa85e47674",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "eaba894e-eb10-4d72-8b14-ea0fe63961ea",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 32300,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T15:40:25.866Z",
+      "updatedAt": "2026-08-07T15:40:25.867Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabulary is now resolved from niche-owned config that the channel merely declares by id, reaching the planner as a resolved value carrying its owner layer so Phase 3 can substitute the full context stack without changing planner semantics, with test_grocery_sourcing asserting both the niche ownership and the absence of niche wording that the episode did not itself supply, each proven to fail when violated"
+      ],
+      "details": {
+        "internalTokenHash": "ebc17cbfa1ed0b4e16fb235e8ba765e0b69b98fd97fc835d0421c7008cde2835",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "eaba894e-eb10-4d72-8b14-ea0fe63961ea",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 32300,
+      "parentRunId": null,
+      "startedAt": "2026-08-07T15:40:25.866Z",
+      "updatedAt": "2026-08-07T15:40:32.922Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "mustShow is the literal checklist llm_review_media hands the reviewer, and lib/review hard-fails any candidate not evidencing every entry, so niche literals in universal planner code were the semantic contract every candidate on every channel was judged against; the vocabulary is now resolved from niche-owned config that the channel merely declares by id, reaching the planner as a resolved value carrying its owner layer so Phase 3 can substitute the full context stack without changing planner semantics, with test_grocery_sourcing asserting both the niche ownership and the absence of niche wording that the episode did not itself supply, each proven to fail when violated"
+      ],
+      "details": {
+        "internalTokenHash": "ebc17cbfa1ed0b4e16fb235e8ba765e0b69b98fd97fc835d0421c7008cde2835",
         "approvedScript": "mode",
         "allowDescendants": true
       },
