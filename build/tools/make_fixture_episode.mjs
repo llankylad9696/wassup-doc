@@ -158,47 +158,94 @@ console.log(`  wrote ${rel(audioPath)} (${(fs.statSync(audioPath).size / 1024).t
 // ── 3. Media files the providers would have delivered ─────────────────────────
 // Real encoded files at the spec's real dimensions, including non-16:9 ones. The geometry stage
 // measures these for real, so a framing defect on a portrait source is reachable here.
+// SOURCED FROM THE FROZEN CORE CORPUS (2026-08-07). These used to be solid colours with the
+// asset id drawn across them. That is sufficient for geometry -- the measured dimensions are
+// real either way -- but a semantic reviewer looking at one sees the WORDS "a tin of canned
+// tuna", not a tin of tuna, and must honestly score it down. The chain therefore terminated at
+// media review, immediately before the storyboard/geometry/render half the fixture exists to
+// verify. The alternative, teaching the reviewer that a labelled placeholder satisfies intent,
+// would have weakened that gate for real episodes too.
+//
+// The corpus is real Pexels media, fetched once by build/fixtures/fetch_corpus.mjs and committed.
+// Its hashes are re-verified here on every generation: the corpus is only trustworthy as a frozen
+// baseline if nothing silently drifted, and a fixture built on drifted media would produce results
+// that cannot be compared across runs.
 const mediaDir = path.join(ROOT, "assets", "fixtures", EP);
 fs.mkdirSync(mediaDir, { recursive: true });
-const HUES = ["0x2E4A62", "0x6B3F2A", "0x3B5F3B", "0x5A3A5F", "0x7A6320", "0x27556B", "0x63324A"];
+const corpusDir = path.join(ROOT, "assets", "fixtures", "corpus");
+const corpusIndexFile = path.join(corpusDir, "index.json");
+if (!fs.existsSync(corpusIndexFile))
+  throw new Error(
+    `no frozen media corpus at ${rel(corpusIndexFile)}. The fixture sources real media from it ` +
+    `rather than drawing placeholders, so semantic review has something truthful to judge.\n` +
+    `  Bootstrap it once (needs PEXELS_API_KEY and network):\n` +
+    `    node build/fixtures/fetch_corpus.mjs --spec ${rel(specPath)}`);
+const corpus = new Map(
+  (JSON.parse(fs.readFileSync(corpusIndexFile, "utf8")).assets || []).map((a) => [a.fixtureId, a]));
+
 const assets = [];
-for (const [i, item] of (spec.media || []).entries()) {
-  const colour = HUES[i % HUES.length];
-  const isVideo = item.kind === "video";
-  const file = path.join(mediaDir, `${item.id}.${isVideo ? "mp4" : "png"}`);
-  const size = `${item.width}x${item.height}`;
-  // A visible label burned into the frame: when a beat shows the wrong asset, the extracted frame
-  // says which one it actually is, instead of leaving a colour to be guessed at.
-  const label = item.id.replace(/[^a-zA-Z0-9 ]/g, " ");
-  const draw = `drawtext=text='${label}':fontcolor=white:fontsize=${Math.max(18, Math.round(item.width / 22))}:x=(w-text_w)/2:y=(h-text_h)/2`;
-  if (isVideo) {
-    const dur = Number(item.durationSec) || 6;
-    ff(["-f", "lavfi", "-i", `color=c=${colour}:s=${size}:d=${dur}:r=30`, "-vf", draw,
-       "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file], item.id);
-  } else {
-    ff(["-f", "lavfi", "-i", `color=c=${colour}:s=${size}`, "-vf", draw, "-frames:v", "1", file], item.id);
-  }
-  const bytes = fs.readFileSync(file);
+for (const item of (spec.media || [])) {
+  const entry = corpus.get(item.id);
+  // Fail closed rather than falling back to a placeholder for the missing one. A corpus that is
+  // real for most assets and synthetic for the rest would give a review pass whose results mean
+  // nothing -- you could not tell a genuine rejection from a placeholder rejection.
+  if (!entry)
+    throw new Error(
+      `spec media "${item.id}" is not in the frozen corpus. Re-bootstrap so the two agree:\n` +
+      `    node build/fixtures/fetch_corpus.mjs --spec ${rel(specPath)}`);
+  const sourceFile = path.join(ROOT, entry.file);
+  if (!fs.existsSync(sourceFile))
+    throw new Error(`corpus lists ${entry.file} for "${item.id}" but the file is missing. Re-bootstrap the corpus.`);
+  const bytes = fs.readFileSync(sourceFile);
+  const actualHash = `sha256:${sha(bytes)}`;
+  if (entry.contentHash && actualHash !== entry.contentHash)
+    throw new Error(
+      `corpus asset ${entry.file} has drifted from its recorded hash.\n` +
+      `  index: ${entry.contentHash}\n  disk:  ${actualHash}\n` +
+      `  The corpus is a frozen baseline; it is not silently repaired. Restore the file or bump the corpus version.`);
+
+  const isVideo = entry.kind === "video";
+  const file = path.join(mediaDir, `${item.id}${path.extname(entry.file)}`);
+  fs.writeFileSync(file, bytes);
   assets.push({
     id: item.id,
     file: rel(file),
     mediaType: isVideo ? "video" : "image",
-    width: item.width,
-    height: item.height,
-    durationSec: isVideo ? (Number(item.durationSec) || 6) : null,
+    // Dimensions come from the corpus, which measured the real bytes. The spec's numbers are the
+    // REQUEST; these are what actually arrived, and geometry must run against the truth.
+    width: entry.width,
+    height: entry.height,
+    durationSec: isVideo ? (Number(entry.durationSec) || Number(item.durationSec) || 10) : null,
     subject: item.subject,
     forLine: item.for,
     sha256: sha(bytes),
     bytes: bytes.length,
+    // Real provenance, carried through per asset. The EPISODE is synthetic; this MEDIA is not, and
+    // the record says so honestly rather than inheriting the episode's synthetic rights status.
+    provenance: {
+      provider: entry.sourceProvider,
+      sourceRecord: entry.sourceRecord,
+      sourceId: entry.sourceId,
+      creator: entry.photographer,
+      creatorUrl: entry.photographerUrl,
+      license: entry.rightsSnapshot,
+      retrievedAt: entry.retrievedAt,
+    },
   });
-  console.log(`  wrote ${rel(file)} (${size}, ${(bytes.length / 1024).toFixed(0)} KB)`);
+  console.log(`  ${rel(file)} <- corpus (${entry.width}x${entry.height}, ${(bytes.length / 1024).toFixed(0)} KB)`);
 }
 
 // ── 4. The manifest and review ledger the sourcing/review stages would have written ──
-// The rights fields are fabricated and say so. They are shaped like the real ones so downstream
-// gates parse them, but licence is recorded as the fixture's own terms rather than a real CC
-// string -- claiming CC0 here would put a false licence claim in the record, and a gate that later
-// learns to check licences against a provider would be right to reject it.
+// RIGHTS ARE PER ASSET, AND THEY ARE TRUE (2026-08-07). Earlier every asset was stamped
+// "synthetic-fixture-no-rights", which was honest while the media was fabricated. The media is now
+// real Pexels footage, so that string would be the false claim instead -- and it would also be
+// conflating two different things.
+//
+// The EPISODE is synthetic: its narrative, its claims, its timings, its beats. SYNTHETIC_MARKER
+// says exactly that, and still does. RIGHTS belong to an individual asset, and travel with it.
+// Keeping them separate is what lets future fixture asset classes coexist -- real-reviewed,
+// generated, document, archive, vertical, deliberately-corrupt, near-duplicate -- without
+// overloading one marker to mean provenance, licensing and scenario all at once.
 writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), stampSynthetic({
   episode: EP,
   generatedAt: new Date(0).toISOString(),
@@ -206,11 +253,13 @@ writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), st
     id: a.id,
     file: a.file,
     mediaType: a.mediaType,
-    source: "synthetic-fixture-generator",
-    creator: "synthetic-fixture-generator",
-    sourceUrl: null,
-    license: "synthetic-fixture-no-rights",
-    licenseVerifiedAt: null,
+    source: a.provenance.provider,
+    creator: a.provenance.creator,
+    creatorUrl: a.provenance.creatorUrl,
+    sourceUrl: a.provenance.sourceRecord,
+    sourceId: a.provenance.sourceId,
+    license: a.provenance.license,
+    licenseVerifiedAt: a.provenance.retrievedAt,
     sha256: a.sha256,
     width: a.width,
     height: a.height,
@@ -221,7 +270,7 @@ writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), st
     // inert -- the exact condition verify_media_review.mjs refuses.
     subject: a.subject,
   })),
-}, { episode: EP, note: "fabricated provider identity and licence -- these assets carry NO rights and must never be published" }));
+}, { episode: EP, note: "synthetic EPISODE (fabricated narrative, claims and timings) built on REAL media -- each asset's provider, source record and licence above are truthful and belong to that asset, not to the episode" }));
 
 writeJson(path.join(ROOT, "assets", "fixtures", EP, "media_review_ledger.json"), stampSynthetic({
   episode: EP,
