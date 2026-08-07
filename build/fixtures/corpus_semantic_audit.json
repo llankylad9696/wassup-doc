@@ -1,0 +1,241 @@
+{
+  "auditedAt": "2026-08-07T19:45:22.471Z",
+  "corpusVersion": 1,
+  "corpusHash": "260b1077a3a8bdaf",
+  "total": 21,
+  "matched": 11,
+  "mismatched": 10,
+  "assets": [
+    {
+      "fixtureId": "shelf-wide",
+      "declaredSubject": "a wide supermarket aisle",
+      "kind": "image",
+      "contentHash": "sha256:2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "depicts": true,
+      "observed": "A wide, tiled walkway in a supermarket lined with shelves of food products and overhead category signs.",
+      "reason": "The image clearly depicts a wide aisle inside a supermarket environment.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "shelves-stacked-with-packaged",
+      "declaredSubject": "shelves stacked with packaged food",
+      "kind": "video",
+      "contentHash": "sha256:80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "depicts": true,
+      "observed": "Store shelves filled with various brands of boxed cereal.",
+      "reason": "The image shows shelves stacked with packaged food in the form of cereal boxes.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-shopper-reaching-for",
+      "declaredSubject": "a shopper reaching for a product",
+      "kind": "image",
+      "contentHash": "sha256:624f26e156b7d5aea66c6cfd4381d8c0234219ca4ede2f6b840fd882ab143aa9",
+      "depicts": true,
+      "observed": "A person in a craft store is extending their arm to reach for items on a display shelf.",
+      "reason": "The image clearly shows a person acting as a shopper and reaching for a product on a shelf.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-hand-lifting-a",
+      "declaredSubject": "a hand lifting a package off a shelf",
+      "kind": "video",
+      "contentHash": "sha256:9a0708725aa691dacdb3cc03753210eb021b0825cb494dec5e9480047e655eca",
+      "depicts": true,
+      "observed": "A man is shown lifting cardboard boxes off metal shelves inside the back of a white van.",
+      "reason": "The media visibly depicts a person lifting packages off a shelf, which directly matches the declared subject.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "tuna-tin",
+      "declaredSubject": "a tin of canned tuna on a shelf",
+      "kind": "image",
+      "contentHash": "sha256:4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "depicts": true,
+      "observed": "Wooden shelves filled with various canned fish, including a column labeled 'ATUM', which is Portuguese for tuna.",
+      "reason": "The image clearly shows multiple tins of canned tuna on shelves under the 'ATUM' label.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "stacked-tuna-tins",
+      "declaredSubject": "stacked tuna tins",
+      "kind": "video",
+      "contentHash": "sha256:96f5c6c5aa65e9a5cb1756167b2d3ab9abf38f424b63506e15c21c42b3e76abb",
+      "depicts": false,
+      "observed": "Stacks of various colored suitcases and storage chests in a warehouse setting.",
+      "reason": "The items are large storage boxes or suitcases, not small tuna tins.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "tuna-label",
+      "declaredSubject": "a nutrition label photographed close up",
+      "kind": "image",
+      "contentHash": "sha256:427127dce8c93936cd1a2b2c771c90966f898670737acd95184b1860d2a2c0cd",
+      "depicts": false,
+      "observed": "a clear bottle filled with red gummies featuring a blank white label",
+      "reason": "the label on the bottle is completely blank and does not contain any nutritional information.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "small-print-on-a",
+      "declaredSubject": "small print on a food tin",
+      "kind": "video",
+      "contentHash": "sha256:c7fc2ee4185384c74d3be2e94868ee143018e808f9302b57fc87852680381de1",
+      "depicts": false,
+      "observed": "a person picking cookies out of a decorative cardboard box",
+      "reason": "the media shows cookies in a cardboard box, not small print on a food tin.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "cereal-box",
+      "declaredSubject": "a cereal box on a supermarket shelf",
+      "kind": "video",
+      "contentHash": "sha256:499fb46274725e3d53d5e52b53cfc32a683ad92e883bc6a0eb45c5fc5d079402",
+      "depicts": false,
+      "observed": "a supermarket employee is restocking shelves from a large cardboard box on the floor",
+      "reason": "the items on the shelves are bags or pouches rather than cereal boxes",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-bowl-of-breakfast",
+      "declaredSubject": "a bowl of breakfast cereal",
+      "kind": "video",
+      "contentHash": "sha256:c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "depicts": true,
+      "observed": "A sequence of frames showing a white bowl being filled with cereal flakes and milk, with a blue spoon inside.",
+      "reason": "The media visibly depicts a bowl of breakfast cereal.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "sugar-spoons",
+      "declaredSubject": "spoons of sugar arranged in a row",
+      "kind": "image",
+      "contentHash": "sha256:066d6b2dcd1cbf9bd71e8ebd2b62650353f69467937bb92e5ed1295ec91f7ad9",
+      "depicts": false,
+      "observed": "Four spoons arranged in a row, each containing a different food item: corn, rice, sugar, and pasta.",
+      "reason": "The image shows a variety of foods in spoons, not multiple spoons of sugar.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-pile-of-white",
+      "declaredSubject": "a pile of white sugar",
+      "kind": "video",
+      "contentHash": "sha256:1dd38aae42159a0f776393cbebfdc02dbb93cc6af358704457641a7219b51940",
+      "depicts": true,
+      "observed": "A sequence of frames showing white sugar cubes being stacked into a pile with loose white sugar granules surrounding them.",
+      "reason": "The image clearly shows white sugar arranged in a pile.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "sports-drink",
+      "declaredSubject": "a bottle of blue sports drink",
+      "kind": "video",
+      "contentHash": "sha256:90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7",
+      "depicts": true,
+      "observed": "A young man in athletic wear is drinking from a blue plastic bottle.",
+      "reason": "The media visibly shows a blue bottle containing a beverage, used in a sporting context, which matches the declared subject.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "sports-drinks-in-a",
+      "declaredSubject": "sports drinks in a chiller",
+      "kind": "video",
+      "contentHash": "sha256:7ba4b48e7063a635a7442174e3e8b7fff9d5637d4503717da90a5c0cbbd9b4a9",
+      "depicts": false,
+      "observed": "a man in a red sports uniform drinking from a bottle in a locker room",
+      "reason": "the media shows a person drinking from a bottle, not sports drinks inside a chiller.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "water-tap",
+      "declaredSubject": "water running from a kitchen tap",
+      "kind": "video",
+      "contentHash": "sha256:2c1ddacc0b5d7a2dd8d0dd3a72592cbe7cd6ce19bbe43fdf878a0612ab84bb67",
+      "depicts": false,
+      "observed": "A person is scrubbing a wooden utensil with a sponge near a kitchen sink and tap.",
+      "reason": "The kitchen tap is visible, but there is no water running from it.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-glass-filling-with",
+      "declaredSubject": "a glass filling with tap water",
+      "kind": "video",
+      "contentHash": "sha256:a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "depicts": true,
+      "observed": "A hand holds a glass under a faucet as water flows into it.",
+      "reason": "The sequence clearly shows a glass being filled with water from a tap.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "three-products-side-by",
+      "declaredSubject": "three products side by side",
+      "kind": "image",
+      "contentHash": "sha256:3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "depicts": true,
+      "observed": "Three white plastic bottles of chemical or medical products are arranged in a row on a yellow background.",
+      "reason": "The image clearly shows three products positioned side by side.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-supermarket-exit",
+      "declaredSubject": "a supermarket exit",
+      "kind": "video",
+      "contentHash": "sha256:d780d58fb8f2e8be242d88c096c2bd5997637f9e685a860f031cf6c65cd113a4",
+      "depicts": false,
+      "observed": "The media shows a modern architectural space with glass walls and moving walkways, resembling an airport terminal or shopping mall corridor.",
+      "reason": "The scene lacks any indicators of a supermarket, such as grocery products, checkout counters, or supermarket branding.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "a-shopping-trolley-being",
+      "declaredSubject": "a shopping trolley being pushed away",
+      "kind": "image",
+      "contentHash": "sha256:32621478ad602cdd02a537687294c05892ebe71dd3a52a381850b585399eee3b",
+      "depicts": false,
+      "observed": "A shopping trolley sits in a parking lot while two people walk nearby.",
+      "reason": "No one is actively pushing the shopping trolley.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "sports-drink-still",
+      "declaredSubject": "a bottle of blue sports drink",
+      "kind": "image",
+      "contentHash": "sha256:567739216370df8757aa731f86dc7d9c2507c69f7ee982b30adb10241efe5adf",
+      "depicts": true,
+      "observed": "A young man in athletic wear is drinking from a blue plastic bottle.",
+      "reason": "The media visibly shows a blue bottle containing a beverage, used in a sporting context, which matches the declared subject.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    },
+    {
+      "fixtureId": "water-tap-still",
+      "declaredSubject": "water running from a kitchen tap",
+      "kind": "image",
+      "contentHash": "sha256:59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "depicts": false,
+      "observed": "A person is scrubbing a wooden utensil with a sponge near a kitchen sink and tap.",
+      "reason": "The kitchen tap is visible, but there is no water running from it.",
+      "errorClass": null,
+      "verifierModel": "gemini/gemma-4-31b-it"
+    }
+  ]
+}

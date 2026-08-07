@@ -206,7 +206,7 @@
       "id": "a-shopper-reaching-for",
       "kind": "image",
       "for": "beat_3",
-      "subject": "a shopper reaching for a product",
+      "subject": "a grocery shopper reaching for a product on a supermarket shelf",
       "width": 2048,
       "height": 1365
     },
@@ -214,7 +214,7 @@
       "id": "a-hand-lifting-a",
       "kind": "video",
       "for": "beat_4",
-      "subject": "a hand lifting a package off a shelf",
+      "subject": "a hand lifting a grocery package off a supermarket shelf",
       "width": 1920,
       "height": 1080
     },
@@ -230,7 +230,7 @@
       "id": "stacked-tuna-tins",
       "kind": "video",
       "for": "beat_6",
-      "subject": "stacked tuna tins",
+      "subject": "stacked tins of canned tuna fish on a supermarket shelf",
       "width": 2048,
       "height": 1365
     },
@@ -238,7 +238,7 @@
       "id": "tuna-label",
       "kind": "image",
       "for": "item_3_detail",
-      "subject": "a nutrition label photographed close up",
+      "subject": "close up of a nutrition facts label printed on a food can",
       "width": 1200,
       "height": 1600
     },
@@ -246,7 +246,7 @@
       "id": "small-print-on-a",
       "kind": "video",
       "for": "beat_8",
-      "subject": "small print on a food tin",
+      "subject": "close up of small printed text on a canned food tin label",
       "width": 1600,
       "height": 1067
     },
@@ -254,7 +254,7 @@
       "id": "cereal-box",
       "kind": "video",
       "for": "item_2",
-      "subject": "a cereal box on a supermarket shelf",
+      "subject": "a breakfast cereal box standing on a supermarket shelf",
       "width": 1920,
       "height": 1080,
       "durationSec": 8
@@ -296,7 +296,7 @@
       "id": "sports-drinks-in-a",
       "kind": "video",
       "for": "beat_14",
-      "subject": "sports drinks in a chiller",
+      "subject": "bottles of sports drink standing in a refrigerated shop chiller",
       "width": 1600,
       "height": 1067
     },
@@ -304,7 +304,7 @@
       "id": "water-tap",
       "kind": "video",
       "for": "item_1_detail",
-      "subject": "water running from a kitchen tap",
+      "subject": "water running from a kitchen tap into a sink",
       "width": 1080,
       "height": 1920,
       "durationSec": 6
@@ -329,7 +329,7 @@
       "id": "a-supermarket-exit",
       "kind": "video",
       "for": "beat_18",
-      "subject": "a supermarket exit",
+      "subject": "the checkout exit doors of a supermarket",
       "width": 2048,
       "height": 1365
     },
@@ -337,7 +337,7 @@
       "id": "a-shopping-trolley-being",
       "kind": "image",
       "for": "beat_19",
-      "subject": "a shopping trolley being pushed away",
+      "subject": "a shopping trolley being pushed through a supermarket aisle",
       "width": 1920,
       "height": 1080
     },

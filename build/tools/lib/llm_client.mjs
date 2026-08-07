@@ -483,7 +483,11 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
-  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode);
+  // Hash the media itself, not its length or filename: different bytes are a different question.
+  const mediaFingerprint = Array.isArray(input.media) && input.media.length
+    ? crypto.createHash("sha256").update(input.media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex")
+    : "";
+  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
   const cached = readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 

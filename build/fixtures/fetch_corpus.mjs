@@ -17,11 +17,29 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { loadEnv, credential } from "../tools/lib/env.mjs";
 import { asUrl, requestJson, download } from "../tools/lib/http.mjs";
+import { verifyDepicts } from "./verify_corpus_semantics.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // Current BOOTSTRAP ceiling for the committed core corpus, not an architectural truth.
 // Richer media belongs in a future hash-addressed `extended` tier rather than in git.
+// A PROVIDER TITLE MATCH IS NOT EVIDENCE OF CONTENT (2026-08-07).
+//
+// This builder used to freeze the top orientation-matching result for a query, on the assumption
+// that a provider returning a result for "a hand lifting a package off a shelf" had returned media
+// of a hand lifting a package off a shelf. It had not: that query froze a removals worker loading
+// boxes into a van, and "a shopper reaching for a product" froze footage inside a craft store. Both
+// are real, correctly-licensed media that do not depict what the fixture says they depict, so every
+// beat relying on them failed semantic review for reasons unrelated to the pipeline under test.
+//
+// Acquisition now runs: query -> download -> technical validation -> SEMANTIC VERIFICATION against
+// the declared subject -> rights capture -> freeze hash. A candidate that fails verification is
+// rejected and the next result is tried, bounded, and exhausting the bound reports that asset as
+// blocked rather than lowering the bar. See verify_corpus_semantics.mjs for the check itself.
+//
+// The declared subject must be FALSIFIABLE for the fixture's domain: "a shopper reaching for a
+// product" is honestly satisfied by a craft store, which is precisely how the wrong media passed.
+const MAX_CANDIDATE_ATTEMPTS = 6;
 const CORE_CORPUS_MAX_BYTES = 25 * 1024 * 1024;
 
 // Trimmed-video contract for the frozen core corpus: real stock clips run far longer than any
@@ -64,18 +82,14 @@ async function requestJsonWithBackoff(url, options, label) {
   throw new Error(`unreachable: ${label}`);
 }
 
-function pickPhoto(photos, wantOrientation) {
-  if (!photos.length) return { photo: null, orientationMatched: false };
-  const matching = photos.filter((p) => orientationOf(p.width, p.height) === wantOrientation);
-  if (matching.length) return { photo: matching[0], orientationMatched: true };
-  return { photo: photos[0], orientationMatched: false };
-}
-
-function pickVideo(videos, wantOrientation) {
-  if (!videos.length) return { video: null, orientationMatched: false };
-  const matching = videos.filter((v) => orientationOf(v.width, v.height) === wantOrientation);
-  if (matching.length) return { video: matching[0], orientationMatched: true };
-  return { video: videos[0], orientationMatched: false };
+// Ranked rather than picked: semantic verification rejects candidates, so acquisition needs an
+// ORDER to walk, not a single choice. Orientation-matched results come first and provider order is
+// preserved within each group, so the first accepted candidate is the same one the old picker would
+// have taken whenever that candidate actually depicts the subject.
+function rankedByOrientation(items, wantOrientation) {
+  const matching = items.filter((item) => orientationOf(item.width, item.height) === wantOrientation);
+  const rest = items.filter((item) => orientationOf(item.width, item.height) !== wantOrientation);
+  return [...matching.map((item) => ({ item, orientationMatched: true })), ...rest.map((item) => ({ item, orientationMatched: false }))];
 }
 
 function bestPhotoFile(photo) {
@@ -237,7 +251,14 @@ async function main() {
     const relFile = path.posix.join("assets", "fixtures", "corpus", `${id}.${ext}`);
 
     const existing = existingById.get(id);
-    if (!args.force && existing && fs.existsSync(destFile)) {
+    // A CHANGED DECLARED SUBJECT INVALIDATES THE FREEZE (2026-08-07). The frozen asset is evidence
+    // for a specific claim -- "these bytes depict THIS subject". Tightening the subject changes the
+    // claim, so the old verification no longer covers it and the asset must be re-sourced against
+    // the new one. Without this the loosely-worded subjects that admitted the wrong media in the
+    // first place would keep their assets forever precisely because nothing re-checked them.
+    const subjectChanged = existing && existing.subject !== subject;
+    if (subjectChanged) console.log(`resource ${id} (${kind}) — declared subject changed, re-sourcing against: ${subject}`);
+    if (!args.force && !subjectChanged && existing && fs.existsSync(destFile)) {
       // Re-verify rather than trust the index: recompute the on-disk hash and compare it to the
       // recorded contentHash. A corpus that silently repairs a mismatch cannot prove it is frozen
       // -- treat a mismatch as a hard failure naming the file, never a silent refetch.
@@ -254,29 +275,40 @@ async function main() {
 
     try {
       if (kind === "image") {
-        const searchUrl = asUrl("https://api.pexels.com/v1/search", {
-          query: subject,
-          per_page: 15,
-          orientation: wantOrientation,
-        });
+        const searchUrl = asUrl("https://api.pexels.com/v1/search", { query: subject, per_page: 30, orientation: wantOrientation });
         const data = await requestJsonWithBackoff(searchUrl, { headers: { authorization: apiKey } }, `image search "${subject}"`);
-        const photos = Array.isArray(data.photos) ? data.photos : [];
-        let { photo, orientationMatched } = pickPhoto(photos, wantOrientation);
-        if (!photo) {
-          // Retry without an orientation constraint so we still get a top result to record.
-          const fallbackUrl = asUrl("https://api.pexels.com/v1/search", { query: subject, per_page: 15 });
+        let pool = Array.isArray(data.photos) ? data.photos : [];
+        if (pool.length < MAX_CANDIDATE_ATTEMPTS) {
+          const fallbackUrl = asUrl("https://api.pexels.com/v1/search", { query: subject, per_page: 30 });
           const fallbackData = await requestJsonWithBackoff(fallbackUrl, { headers: { authorization: apiKey } }, `image fallback search "${subject}"`);
-          const fallbackPhotos = Array.isArray(fallbackData.photos) ? fallbackData.photos : [];
-          ({ photo, orientationMatched } = pickPhoto(fallbackPhotos, wantOrientation));
+          const seen = new Set(pool.map((p) => p.id));
+          pool = [...pool, ...(Array.isArray(fallbackData.photos) ? fallbackData.photos : []).filter((p) => !seen.has(p.id))];
         }
-        if (!photo) throw new Error(`No Pexels photo results for query "${subject}"`);
+        const ranked = rankedByOrientation(pool, wantOrientation).slice(0, MAX_CANDIDATE_ATTEMPTS);
+        if (!ranked.length) throw new Error(`No Pexels photo results for query "${subject}"`);
 
-        const downloadUrl = bestPhotoFile(photo);
-        if (!downloadUrl) throw new Error(`Pexels photo ${photo.id} has no usable src variant`);
-        await download(downloadUrl, destFile, { expectedKind: "image" });
+        let accepted = null;
+        const rejected = [];
+        for (const { item: photo, orientationMatched } of ranked) {
+          const downloadUrl = bestPhotoFile(photo);
+          if (!downloadUrl) { rejected.push({ sourceId: photo.id, reason: "no usable src variant" }); continue; }
+          await download(downloadUrl, destFile, { expectedKind: "image" });
+          const realDims = jpegDimensions(destFile);
+          if (!(realDims.width > 0 && realDims.height > 0)) { rejected.push({ sourceId: photo.id, reason: "unreadable image dimensions" }); continue; }
+          // THE GATE THIS BUILDER PREVIOUSLY LACKED: the bytes on disk must visibly depict the
+          // declared subject. Provider title/query relevance is not consulted and cannot substitute.
+          const verdict = await verifyDepicts(REPO_ROOT, { file: relFile, kind: "image", subject });
+          if (!verdict.ok) { rejected.push({ sourceId: photo.id, observed: verdict.observed, reason: verdict.reason || verdict.errorClass }); continue; }
+          accepted = { photo, realDims, orientationMatched, verdict };
+          break;
+        }
+        if (!accepted) {
+          try { fs.unlinkSync(destFile); } catch { /* nothing downloaded */ }
+          throw new Error(`no Pexels photo among ${ranked.length} candidate(s) visibly depicts "${subject}" -- rejected: ${rejected.map((r) => `${r.sourceId} (${r.observed || r.reason})`).join("; ")}`);
+        }
 
+        const { photo, realDims, orientationMatched, verdict } = accepted;
         const retrievedAt = new Date().toISOString();
-        const realDims = jpegDimensions(destFile);
         const bytes = fs.statSync(destFile).size;
         const asset = {
           fixtureId: id, subject, kind, file: relFile,
@@ -293,45 +325,50 @@ async function main() {
           rightsSnapshot: `Pexels License — free to use, no attribution required, retrieved ${retrievedAt}`,
           retrievedAt,
           intendedTestUse: intendedTestUseTags(kind, realDims.width, realDims.height, subject),
+          semanticVerification: { depicts: true, observed: verdict.observed, reason: verdict.reason, verifierModel: verdict.verifierModel, candidatesRejected: rejected.length, verifiedAt: retrievedAt },
         };
         resultAssets.push(asset);
         fetchedCount++;
         if (orientationMatched) orientationMatchedCount++;
-        console.log(`fetched  ${id} (image) — ${orientationMatched ? "orientation matched" : "orientation NOT matched, used top result"} — ${relFile}`);
+        console.log(`fetched  ${id} (image) — verified depicts subject after ${rejected.length} rejection(s) — ${relFile}`);
       } else if (kind === "video") {
-        const searchUrl = asUrl("https://api.pexels.com/v1/videos/search", {
-          query: subject,
-          per_page: 15,
-          orientation: wantOrientation,
-        });
+        const searchUrl = asUrl("https://api.pexels.com/v1/videos/search", { query: subject, per_page: 30, orientation: wantOrientation });
         const data = await requestJsonWithBackoff(searchUrl, { headers: { authorization: apiKey } }, `video search "${subject}"`);
-        const videos = Array.isArray(data.videos) ? data.videos : [];
-        let { video, orientationMatched } = pickVideo(videos, wantOrientation);
-        if (!video) {
-          const fallbackUrl = asUrl("https://api.pexels.com/v1/videos/search", { query: subject, per_page: 15 });
+        let pool = Array.isArray(data.videos) ? data.videos : [];
+        if (pool.length < MAX_CANDIDATE_ATTEMPTS) {
+          const fallbackUrl = asUrl("https://api.pexels.com/v1/videos/search", { query: subject, per_page: 30 });
           const fallbackData = await requestJsonWithBackoff(fallbackUrl, { headers: { authorization: apiKey } }, `video fallback search "${subject}"`);
-          const fallbackVideos = Array.isArray(fallbackData.videos) ? fallbackData.videos : [];
-          ({ video, orientationMatched } = pickVideo(fallbackVideos, wantOrientation));
+          const seen = new Set(pool.map((v) => v.id));
+          pool = [...pool, ...(Array.isArray(fallbackData.videos) ? fallbackData.videos : []).filter((v) => !seen.has(v.id))];
         }
-        if (!video) throw new Error(`No Pexels video results for query "${subject}"`);
+        const ranked = rankedByOrientation(pool, wantOrientation).slice(0, MAX_CANDIDATE_ATTEMPTS);
+        if (!ranked.length) throw new Error(`No Pexels video results for query "${subject}"`);
 
-        const file = bestVideoFile(video);
-        if (!file?.link) throw new Error(`Pexels video ${video.id} has no usable mp4 rendition`);
-        const rawDownloadPath = path.join(corpusDir, `${id}.raw.mp4`);
-        await download(file.link, rawDownloadPath, { expectedKind: "video" });
-        try {
-          reencodeVideoForCore(rawDownloadPath, destFile, wantOrientation);
-        } finally {
-          // Only the re-encoded file is kept -- delete the full-length intermediate regardless of
-          // whether the re-encode succeeded, so a failed run never leaves stray raw downloads.
-          try { fs.unlinkSync(rawDownloadPath); } catch { /* already gone */ }
+        let accepted = null;
+        const rejected = [];
+        for (const { item: video, orientationMatched } of ranked) {
+          const file = bestVideoFile(video);
+          if (!file?.link) { rejected.push({ sourceId: video.id, reason: "no usable mp4 rendition" }); continue; }
+          const rawDownloadPath = path.join(corpusDir, `${id}.raw.mp4`);
+          await download(file.link, rawDownloadPath, { expectedKind: "video" });
+          try { reencodeVideoForCore(rawDownloadPath, destFile, wantOrientation); }
+          finally { try { fs.unlinkSync(rawDownloadPath); } catch { /* already gone */ } }
+          const finalStats = ffprobeVideoStats(destFile);
+          if (finalStats.durationSec > CORE_VIDEO_MAX_DURATION_SEC + 0.5) { rejected.push({ sourceId: video.id, reason: `re-encoded to ${finalStats.durationSec.toFixed(1)}s, over the ${CORE_VIDEO_MAX_DURATION_SEC}s ceiling` }); continue; }
+          // Verified on the RE-ENCODED file, not the source: the frames the pipeline will actually
+          // review are these, and a re-encode that lost the subject must not pass on the original.
+          const verdict = await verifyDepicts(REPO_ROOT, { file: relFile, kind: "video", subject });
+          if (!verdict.ok) { rejected.push({ sourceId: video.id, observed: verdict.observed, reason: verdict.reason || verdict.errorClass }); continue; }
+          accepted = { video, finalStats, orientationMatched, verdict };
+          break;
+        }
+        if (!accepted) {
+          try { fs.unlinkSync(destFile); } catch { /* nothing kept */ }
+          throw new Error(`no Pexels video among ${ranked.length} candidate(s) visibly depicts "${subject}" -- rejected: ${rejected.map((r) => `${r.sourceId} (${r.observed || r.reason})`).join("; ")}`);
         }
 
+        const { video, finalStats, orientationMatched, verdict } = accepted;
         const retrievedAt = new Date().toISOString();
-        const finalStats = ffprobeVideoStats(destFile);
-        if (finalStats.durationSec > CORE_VIDEO_MAX_DURATION_SEC + 0.5) {
-          throw new Error(`Re-encoded ${relFile} is ${finalStats.durationSec.toFixed(1)}s, exceeds the ${CORE_VIDEO_MAX_DURATION_SEC}s core-corpus ceiling`);
-        }
         const bytes = fs.statSync(destFile).size;
         const realWidth = finalStats.width;
         const realHeight = finalStats.height;
@@ -349,12 +386,14 @@ async function main() {
           photographerUrl: video.user?.url || "",
           rightsSnapshot: `Pexels License — free to use, no attribution required, retrieved ${retrievedAt}`,
           retrievedAt,
+          durationSec: finalStats.durationSec,
           intendedTestUse: intendedTestUseTags(kind, realWidth, realHeight, subject),
+          semanticVerification: { depicts: true, observed: verdict.observed, reason: verdict.reason, verifierModel: verdict.verifierModel, candidatesRejected: rejected.length, verifiedAt: retrievedAt },
         };
         resultAssets.push(asset);
         fetchedCount++;
         if (orientationMatched) orientationMatchedCount++;
-        console.log(`fetched  ${id} (video) — ${orientationMatched ? "orientation matched" : "orientation NOT matched, used top result"} — ${relFile}`);
+        console.log(`fetched  ${id} (video) — verified depicts subject after ${rejected.length} rejection(s) — ${relFile}`);
       } else {
         throw new Error(`Unknown media kind "${kind}" for entry ${id}`);
       }
