@@ -113,8 +113,14 @@ const RELEVANCE_STOPWORDS = new Set([
   "details","category","categories","major","company","companies","record","records",
 ]);
 
+const RELEVANCE_MINIMUM_TERM_LENGTH = 4;
+
+/** The definitional inputs of relevance derivation, exposed so lib/relevance_derivation.mjs can
+ *  fingerprint the algorithm without importing its internals or duplicating them. */
+export const relevanceDerivationInputs = () => ({ stopwords: RELEVANCE_STOPWORDS, minimumTermLength: RELEVANCE_MINIMUM_TERM_LENGTH });
+
 export function relevanceTerms(query) {
-  return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !RELEVANCE_STOPWORDS.has(term)))];
+  return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= RELEVANCE_MINIMUM_TERM_LENGTH && !RELEVANCE_STOPWORDS.has(term)))];
 }
 
 // LEXICAL EQUIVALENCE IS A LANGUAGE QUESTION, NOT A NICHE ONE (2026-08-08). This compared whole

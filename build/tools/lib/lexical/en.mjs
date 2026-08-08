@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 
 const require = createRequire(import.meta.url);
 
@@ -55,6 +56,20 @@ const RULES = [
 ];
 
 export const language = "en";
+
+/** A stable fingerprint of this adapter's BEHAVIOUR: its rule table and the word list every rule is
+ *  validated against. Changing either changes the scores this adapter produces, so anything that
+ *  persisted a derived relevance score can detect that its scores are stale. Deliberately not a
+ *  hash of the source file -- a comment edit must not invalidate a corpus. */
+export function adapterSignature() {
+  const dict = dictionary();
+  const payload = JSON.stringify({
+    language,
+    rules: RULES.map(([pattern, replacements]) => [String(pattern), replacements]),
+    dictionaryEntries: dict.size,
+  });
+  return createHash("sha256").update(payload).digest("hex").slice(0, 16);
+}
 
 /** The base form of a token, or the token unchanged when English morphology has nothing to say
  *  about it. Never throws, never invents a word the dictionary does not carry. */

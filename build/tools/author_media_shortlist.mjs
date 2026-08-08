@@ -22,6 +22,7 @@ import { requireStageContext } from "./lib/stage_context.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
+import { ensureFreshRelevance } from "./lib/relevance_derivation.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -164,6 +165,17 @@ function shortlistFor(beats, backbone) {
 function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+  // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
+  // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance
+  // ALGORITHM leaves the stored numbers untouched and this ranking would silently use the old ones.
+  // Proven live: the exact-token fix moved the ranked top three on 8 of 26 beats. Refreshing here,
+  // in the stage that consumes the score, is what makes the guarantee automatic instead of
+  // depending on an operator running materialization first.
+  const freshness = ensureFreshRelevance(sheet);
+  if (freshness.refreshed) {
+    fs.writeFileSync(CANDIDATES, `${JSON.stringify(sheet, null, 2)}\n`);
+    console.log(`relevance derivation ${freshness.version}: refreshed ${freshness.changed} changed score(s) before ranking (batchHash unaffected -- relevance is derived)`);
+  }
   const beats = eligibility(sheet);
   const { feasible, assignment, blockers } = findAssignment(beats);
 

@@ -8,7 +8,8 @@ import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
-import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
+import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN} from "./lib/provider_clients.mjs";
+import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
@@ -669,22 +670,10 @@ async function materializeStrips() {
   // choosing from the old scores. These fields are derived, and computeBatchHash deliberately
   // excludes them (see lib/batch_hash.mjs's immutableItemPayload), so recomputing them in place is
   // safe: batchHash is unchanged, and every strip, reviewEvidence and cached verdict stays valid.
-  let rescored = 0;
-  for (const [, record] of Object.entries(sheet.items || {})) {
-    for (const candidate of record.candidates || []) {
-      const fresh = assessCandidateRelevance(candidate.query, [candidate.title, candidate.description, candidate.recordUrl]);
-      if (candidate.relevanceScore !== fresh.relevanceScore) rescored++;
-      candidate.relevanceQueryTerms = fresh.queryTerms;
-      candidate.relevanceMatchedTerms = fresh.matchedTerms;
-      candidate.relevanceNormalizedMatches = fresh.normalizedMatches;
-      candidate.relevanceTermCount = fresh.queryTerms.length;
-      candidate.relevanceMatchedTermCount = fresh.matchedTerms.length;
-      candidate.relevanceCoverage = fresh.relevanceCoverage;
-      candidate.relevanceScore = fresh.relevanceScore;
-      candidate.relevanceWarning = fresh.relevanceWarning;
-    }
-  }
-  if (rescored) log(`RELEVANCE REFRESHED: ${rescored} candidate score(s) changed under the current scorer; batchHash is unaffected (relevance is a derived field)`);
+  // The shortlist stage owns this guarantee (it is the stage that RANKS on relevance); this call is
+  // the same shared idempotent operation, so a sheet already refreshed there does no work here.
+  const freshness = ensureFreshRelevance(sheet);
+  if (freshness.refreshed) log(`RELEVANCE REFRESHED: ${freshness.changed} candidate score(s) changed under derivation ${freshness.version}; batchHash is unaffected (relevance is a derived field)`);
 
   const expansionFile = path.join(REVIEW, "frontier_expansion.json");
   if (fs.existsSync(expansionFile)) {

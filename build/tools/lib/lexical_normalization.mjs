@@ -35,6 +35,13 @@ export function normalizeToken(token, { language = DEFAULT_LANGUAGE } = {}) {
   return adapter.normalizeToken(word);
 }
 
+/** A fingerprint of the normalization behaviour in force for a language. An unsupported language is
+ *  exact matching, which is itself a stable, nameable behaviour rather than an absence. */
+export function normalizationSignature(language = DEFAULT_LANGUAGE) {
+  const adapter = ADAPTERS.get(languageOf(language));
+  return adapter ? `${languageOf(language)}:${adapter.adapterSignature()}` : `${languageOf(language) || "unknown"}:exact-token`;
+}
+
 /** Normalize a list of tokens, preserving order and dropping nothing. The caller keeps the raw
  *  tokens: normalization is an ADDITIONAL comparison key, never a replacement for the evidence. */
 export function normalizeTokens(tokens, options) {

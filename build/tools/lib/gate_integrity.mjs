@@ -81,6 +81,10 @@ export const GATE_FILES_HARDCODED = [
   // here changes what media is reachable, upstream of every review. HARDCODED, with all morphology
   // delegated to per-language adapters so no single locale quietly becomes the universal rule.
   "build/tools/lib/lexical_normalization.mjs",
+  // Guarantees a ranking stage never consumes relevance derived by a superseded algorithm. HARDCODED
+  // because a silent edit could reintroduce stale ranking, which changes what media is selected while
+  // every gate still reports green.
+  "build/tools/lib/relevance_derivation.mjs",
   "build/tools/lib/lexical/en.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
