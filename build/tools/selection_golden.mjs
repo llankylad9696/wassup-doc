@@ -20,7 +20,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import {
-  semanticReviewInputHash, finalSelectionInputHash,
+  semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
 verifyGateIntegrity("selection_golden.mjs");
@@ -30,7 +30,9 @@ const ACCEPT = process.argv.includes("--accept");
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const SELECTIONS = path.join(REVIEW_DIR, "selections.json");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
-const GOLDEN = path.join(REVIEW_DIR, "selection_golden.json");
+// Resolved per episode once the batch's own identity is known -- see goldenFileFor for why this is
+// deliberately not kept beside the review staging it was computed from.
+let GOLDEN = null;
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const rel = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
@@ -49,6 +51,7 @@ function describeCurrentState() {
   // An artifact that cannot name its episode cannot be bound to a golden at all.
   const episode = episodeFrom(ROOT, sheet.episode || "");
   if (!episode) die("cannot resolve the episode identity for this batch -- a golden must be attributable to an episode, never frozen against a blank one");
+  GOLDEN = goldenFileFor(ROOT, episode);
 
   const semantic = {};
   const beats = [];
@@ -127,6 +130,7 @@ function freeze(state) {
     finalSelectionInputHash: state.finalSelectionInputHash,
     semantic: Object.fromEntries(Object.entries(state.semantic).sort(([a], [b]) => a.localeCompare(b))),
   };
+  fs.mkdirSync(path.dirname(GOLDEN), { recursive: true });
   fs.writeFileSync(GOLDEN, `${JSON.stringify(golden, null, 2)}\n`);
   console.log(`GOLDEN FROZEN ${rel(GOLDEN)}`);
   console.log(`  episode                  ${golden.episode}`);

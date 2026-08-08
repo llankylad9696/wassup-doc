@@ -31,6 +31,24 @@ import {
 
 const short = (value) => hashJson(value).slice(0, 24);
 
+/**
+ * Where a frozen golden lives -- deliberately NOT under assets/history/_review.
+ *
+ * That directory is gitignored, and reset_episode.mjs deletes every _review* staging directory
+ * under the media roots on purpose, so one episode's attestation can never satisfy the next
+ * episode's gates. Both properties are correct and must stay. They also make it precisely the wrong
+ * home for a golden, which exists to outlive the run that produced it: freezing one there would
+ * destroy it at the moment the episode was accepted, and it would never reach review in git.
+ *
+ * build/ is outside the reset's media roots -- the same reason build/media_library survives -- and
+ * the filename carries the episode so one episode's golden can never be read as another's.
+ */
+export function goldenFileFor(root, episode) {
+  const id = String(episode || "").toUpperCase();
+  if (!/^EP\d{3}$/.test(id)) throw new Error(`goldenFileFor: refusing to resolve a golden path for unusable episode identity "${episode}"`);
+  return `${root}/build/goldens/${id}_selection_golden.json`.replaceAll("\\", "/");
+}
+
 /** What the reviewer is held to: the acceptance floors and the tiering rule they belong to. */
 export function reviewFloorPolicyVersion() {
   return short({ schema: 1, floors: REVIEW_FLOORS });

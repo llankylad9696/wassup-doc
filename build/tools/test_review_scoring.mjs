@@ -28,7 +28,7 @@ import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import {
-  semanticReviewInputHash, finalSelectionInputHash,
+  semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
 
@@ -1064,6 +1064,21 @@ check("golden: policy fingerprints follow the rules in force, not a hand-maintai
   assert.equal(new Set(versions).size, versions.length, "distinct policies must have distinct fingerprints");
   for (const version of versions) assert.match(version, /^[0-9a-f]{24}$/, "a policy version is a content fingerprint");
   assert.equal(reviewFloorPolicyVersion(), reviewFloorPolicyVersion(), "and it is stable while the rules are");
+});
+
+check("golden: a frozen golden outlives the run that produced it", () => {
+  // It was first frozen into assets/history/_review, which is gitignored AND deleted by
+  // reset_episode.mjs's _review* sweep -- so the artifact whose whole purpose is to outlive the run
+  // would have been destroyed at the moment the episode was accepted, and never reviewed in git.
+  // Both of those behaviours are deliberate and must stay; the golden simply does not belong there.
+  const file = goldenFileFor("/repo", anEpisode(900));
+  assert.ok(!/_review/.test(file), `a golden must not live in review staging that reset deletes: ${file}`);
+  assert.ok(!/^\/repo\/assets\//.test(file), `a golden must not live under the media roots reset walks: ${file}`);
+  assert.ok(file.includes(anEpisode(900)), "the filename must carry the episode so one golden is never read as another's");
+  assert.notEqual(goldenFileFor("/repo", anEpisode(900)), goldenFileFor("/repo", anEpisode(1)));
+  // An unusable identity must not resolve to a path at all -- that is how a blank episode would
+  // otherwise acquire a real file on disk.
+  for (const bad of ["", null, "EPXXX", "900"]) assert.throws(() => goldenFileFor("/repo", bad), `"${bad}" must not resolve to a golden path`);
 });
 
 check("golden: the floors are read from one definition, not restated", () => {
