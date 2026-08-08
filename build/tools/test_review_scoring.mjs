@@ -317,10 +317,35 @@ check("ledger: same id, different bytes is a different verdict", () => {
   const base = { provider: "fixture-local", providerId: "tuna-label", record };
   const verdict = { selection: { note: "judged against the placeholder" } };
 
-  recordLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64), verdict, episodeId: "ledger-identity-test" });
+  const authoredBy = { provider: "google", model: "gemma-4-31b-it" };
+  recordLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64), verdict, episodeId: "ledger-identity-test", authoredBy });
   assert.ok(lookupLedgerVerdict(root, { ...base, contentSha256: "a".repeat(64) }), "the verdict must be reusable for the very bytes it judged");
   assert.equal(lookupLedgerVerdict(root, { ...base, contentSha256: "b".repeat(64) }), null,
     "a verdict was replayed for the same provider id after the bytes behind it changed -- the ledger key is ignoring content");
+});
+
+check("ledger: a cached verdict carries the model that produced it", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-authored-"));
+  fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
+  const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
+  const base = { provider: "fixture-local", providerId: "tuna-tin", contentSha256: "d".repeat(64), record };
+  const authoredBy = { provider: "google", model: "gemma-4-31b-it" };
+
+  recordLedgerVerdict(root, { ...base, verdict: { selection: {} }, episodeId: "ledger-authored-test", authoredBy });
+  assert.deepEqual(lookupLedgerVerdict(root, base).authoredBy, authoredBy,
+    "a replayed verdict must be able to name its reviewer, or a fully-cached run cannot be attested");
+});
+
+check("ledger: an unattributable verdict is a miss, not cheap evidence", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-unattributed-"));
+  fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
+  const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
+  const base = { provider: "fixture-local", providerId: "sugar-spoons", contentSha256: "e".repeat(64), record };
+
+  // Exactly the shape of every entry written before authorship was recorded.
+  recordLedgerVerdict(root, { ...base, verdict: { selection: {} }, episodeId: "ledger-unattributed-test" });
+  assert.equal(lookupLedgerVerdict(root, base), null,
+    "serving a verdict no model can be named for would put an unattributable judgement into the attestation");
 });
 
 check("ledger: different ids sharing bytes stay distinguishable", () => {

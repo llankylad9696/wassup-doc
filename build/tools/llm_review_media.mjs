@@ -369,6 +369,10 @@ async function reviewCandidate(name, record, candidate) {
   const ledgerRelevanceValid = !candidate.relevanceWarning || String(ledgerHit?.verdict?.selection?.relevanceOverride || "").trim().length >= 40;
   if (ledgerHit && ledgerWindowValid(candidate.mediaType) && ledgerRelevanceValid) {
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
+    // A replayed verdict is still that model's judgement, so it belongs in the attestation's list of
+    // reviewers. Only fresh calls used to register here, which meant a run served entirely from the
+    // ledger named no reviewer at all and could not be attested.
+    reviewerModels.add(`${ledgerHit.authoredBy.provider}/${ledgerHit.authoredBy.model}`);
     const v = ledgerHit.verdict;
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };
   }
@@ -501,6 +505,7 @@ async function reviewCandidate(name, record, candidate) {
   recordLedgerVerdict(ROOT, {
     provider: candidate.provider, providerId: candidate.providerId, contentSha256, record,
     verdict: { selection, weighted, passesFloor, passesTolerance }, episodeId: EP || null,
+    authoredBy: result.authoredBy || null,
   });
   return { ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit };
 }

@@ -110,6 +110,10 @@ export function lookupLedgerVerdict(root, { provider, providerId, contentSha256,
   const key = ledgerKey({ provider, providerId, contentSha256, signature });
   const entry = doc.entries[key];
   if (!entry) return null;
+  // An entry that cannot say which model judged it is not usable evidence, only a usable answer.
+  // Treating it as a miss costs one real review and yields an attributable verdict; serving it
+  // would put an unattributable judgement into an attestation that must name its reviewer.
+  if (!entry.authoredBy?.model) return null;
   return { ...entry, ledgerKey: key };
 }
 
@@ -138,7 +142,7 @@ function withLedgerLock(file, fn) {
   finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
 }
 
-export function recordLedgerVerdict(root, { provider, providerId, contentSha256, record, verdict, episodeId }) {
+export function recordLedgerVerdict(root, { provider, providerId, contentSha256, record, verdict, episodeId, authoredBy }) {
   if (!provider || (!providerId && !contentSha256)) return;
   const signature = intentSignature(record);
   const key = ledgerKey({ provider, providerId, contentSha256, signature });
@@ -154,6 +158,13 @@ export function recordLedgerVerdict(root, { provider, providerId, contentSha256,
       signature,
       mediaType: record?.mediaType || null,
       verdict,
+      // WHICH MODEL PRODUCED THIS VERDICT (2026-08-08). A replayed verdict is still a model's
+      // judgement, and the review attestation has to name the reviewer -- so the identity has to
+      // survive caching. Without it a fully-cached run could produce a complete selection that no
+      // reviewer could be named for, and history:review rightly refuses that evidence. Entries
+      // written before this carry no identity and are treated as a miss by the caller, so they heal
+      // into a properly attributed verdict the next time they are actually used.
+      authoredBy: authoredBy || prior?.authoredBy || null,
       firstRecordedAt: prior?.firstRecordedAt || new Date().toISOString(),
       lastRecordedAt: new Date().toISOString(),
       episodeIds: [...new Set([...(prior?.episodeIds || []), episodeId].filter(Boolean))],
