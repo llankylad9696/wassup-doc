@@ -686,8 +686,8 @@ function assembleSelection(beat, winnerId, reviewTier) {
     .filter((c) => c.id !== winner.candidate.id && !consideredIds.has(c.id))
     .map((c) => ({
       id: c.id,
-      failedDimension: notShortlisted,
-      rejectionStage: shortlist,
+      failedDimension: "notShortlisted",
+      rejectionStage: "shortlist",
       note: `not shortlisted for this beat: relevance ${c.relevanceScore ?? 0} ranked below the candidates carried forward, so it was excluded deterministically before review and never judged by a reviewer.`,
     }));
   winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections, ...shortlistRejections];

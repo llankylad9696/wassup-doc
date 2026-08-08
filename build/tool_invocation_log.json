@@ -11848,5 +11848,25 @@
     "outputSummary": "",
     "prevHash": "e0375b9bd45d2a15e8d8ccd6193d7d6e19bbc60b92f93f86cd79faf1194d5c64",
     "entryHash": "37b4a8e58ba7e68f6fd644e29c386afd38b06caf9fc063d930716c6e7d9eeb0b"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason relevance normalization materially changes candidate ranking, but derived relevance was refreshed only during strip materialization, after the canonical shortlist stage, allowing stale relevance to drive production shortlisting unless an operator manually reordered stages;",
+    "startedAt": "2026-08-08T11:43:22.033Z",
+    "finishedAt": "2026-08-08T11:43:28.973Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: relevance normalization materially changes candidate ranking, but derived relevance was refreshed only during strip materialization, after the canonical shortlist stage, allowing stale relevance to drive production shortlisting unless an operator manually reordered stages; shortlist now guarantees current relevance derivation before ranking while semantic verdict cache identity remains independent of ranking-only relevance changes",
+    "prevHash": "37b4a8e58ba7e68f6fd644e29c386afd38b06caf9fc063d930716c6e7d9eeb0b",
+    "entryHash": "2a9a76a92a850091ad5b9a54efc1138b995c7b2c7f7fe521e13915cccd657bab"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason relevance normalization materially changes candidate ranking, but derived relevance was refreshed only during strip materialization, after the canonical shortlist stage, allowing stale relevance to drive production shortlisting unless an operator manually reordered stages;",
+    "startedAt": "2026-08-08T11:43:22.033Z",
+    "finishedAt": "2026-08-08T11:43:28.991Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2a9a76a92a850091ad5b9a54efc1138b995c7b2c7f7fe521e13915cccd657bab",
+    "entryHash": "97e0e9b14ed8a47e583b77e91c14b71ef45c00fbf51ee3243457f98994fcf355"
   }
 ]
