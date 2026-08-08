@@ -8,6 +8,7 @@ import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
+import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -116,11 +117,23 @@ export function relevanceTerms(query) {
   return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !RELEVANCE_STOPWORDS.has(term)))];
 }
 
-export function assessCandidateRelevance(query, values = []) {
+// LEXICAL EQUIVALENCE IS A LANGUAGE QUESTION, NOT A NICHE ONE (2026-08-08). This compared whole
+// tokens, so "shelves" and "shelf" were unrelated words -- and a fixture video genuinely showing
+// shelves of packaged food scored 0 against a cereal-shelf query whose own mustShow explicitly
+// accepted general grocery-shelf context. It was never shortlisted, so never materialized, so never
+// reviewable: the one missing content identity in a proven Hall deficit of exactly one.
+//
+// Normalization is an ADDITIONAL comparison key. The raw query terms and raw matched terms are still
+// what gets recorded as evidence, an exact match still counts exactly as it did, and nothing here
+// touches the provider query, the source metadata, mustShow/mustAvoid, or the reviewer prompt.
+// All morphology lives behind lib/lexical_normalization.mjs, owned per language.
+export function assessCandidateRelevance(query, values = [], { language = DEFAULT_LANGUAGE } = {}) {
   const queryTerms = relevanceTerms(query);
   const haystack = values.map(value => String(value || "")).join(" ").toLowerCase();
   const haystackTerms = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
-  const matchedTerms = queryTerms.filter(term => haystackTerms.has(term));
+  const normalizedHaystack = new Set([...haystackTerms].map(term => normalizeToken(term, { language })));
+  const matchedTerms = queryTerms.filter(term => haystackTerms.has(term)
+    || normalizedHaystack.has(normalizeToken(term, { language })));
   const relevanceCoverage = queryTerms.length ? matchedTerms.length / queryTerms.length : 0;
   const minimumStrongMatches = Math.min(2, queryTerms.length);
   const relevanceWarning = queryTerms.length > 0 && (
@@ -131,6 +144,11 @@ export function assessCandidateRelevance(query, values = []) {
   return {
     queryTerms,
     matchedTerms,
+    // Diagnostics, not scoring: which terms needed normalization to match at all. Keeping this
+    // visible is what lets a future reader tell a genuine subject match from a morphological one
+    // without re-deriving it, and it is how the shelf/shelves defect would have been caught earlier.
+    normalizedMatches: queryTerms.filter(term => !haystackTerms.has(term)
+      && normalizedHaystack.has(normalizeToken(term, { language }))),
     relevanceCoverage,
     relevanceScore:Math.round(relevanceCoverage * 100 + phraseBonus),
     relevanceWarning,
@@ -142,7 +160,7 @@ function candidate(provider, query, data) {
   const title = stripHtml(data.title) || "Untitled";
   const description = stripHtml(data.description);
   const recordUrl = data.recordUrl || "";
-  const {queryTerms,matchedTerms,relevanceCoverage,relevanceScore,relevanceWarning} =
+  const {queryTerms,matchedTerms,normalizedMatches,relevanceCoverage,relevanceScore,relevanceWarning} =
     assessCandidateRelevance(query,[title,description,recordUrl]);
   return {
     id: `${provider}:${data.providerId}`,
@@ -168,6 +186,7 @@ function candidate(provider, query, data) {
     fetchedAt: new Date().toISOString(),
     relevanceQueryTerms: queryTerms,
     relevanceMatchedTerms: matchedTerms,
+    relevanceNormalizedMatches: normalizedMatches,
     relevanceTermCount: queryTerms.length,
     relevanceMatchedTermCount: matchedTerms.length,
     relevanceCoverage,

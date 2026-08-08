@@ -28,8 +28,18 @@ export const CANDIDATE_STATE = {
   REVIEWED_PASS: "REVIEWED_PASS",
   REVIEWED_FAIL: "REVIEWED_FAIL",
   UNREVIEWED_ELIGIBLE: "UNREVIEWED_ELIGIBLE",
+  // NOT THE SAME AS INELIGIBLE (2026-08-08). "No strip on disk" was classified as deterministic
+  // ineligibility, which is circular: strips are only made for shortlisted candidates, so a
+  // candidate outside the initial K could never be materialized, therefore never reviewed,
+  // therefore permanently invisible to a frontier whose whole purpose is to look past the initial
+  // K. Missing review material is a state to resolve, not a verdict on the candidate.
+  UNMATERIALIZED_ELIGIBLE: "UNMATERIALIZED_ELIGIBLE",
   DETERMINISTICALLY_INELIGIBLE: "DETERMINISTICALLY_INELIGIBLE",
 };
+
+/** The states a review budget can actually be spent on. Both are "eligible and unjudged"; they
+ *  differ only in whether the media has been fetched into review form yet. */
+export const BUYABLE_STATES = new Set([CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE]);
 
 /** Outcomes of asking "can more review budget help?". Separated because they demand different human
  *  responses: expandable means keep going, exhausted means buy media, relevance-blocked means the
@@ -52,7 +62,7 @@ export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENT
 /** Label each candidate in a beat's full deterministic pool. `verdicts` are the reviewer's own
  *  recorded judgements; `ineligible` is the model-free disqualification map (wrong media type, rights,
  *  no artifact, too short to cover the slot). A candidate is only buyable if neither applies. */
-export function classifyCandidates({ pool = [], verdicts = [], ineligible = new Map() } = {}) {
+export function classifyCandidates({ pool = [], verdicts = [], ineligible = new Map(), isMaterialized = () => true } = {}) {
   const byId = new Map(verdicts.map((v) => [v.id, v]));
   return pool.map((c) => {
     const verdict = byId.get(c.id);
@@ -71,7 +81,14 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
     if (reason) {
       return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, ineligibleReason: reason };
     }
-    return { id: c.id, state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance, contentHash: null };
+    const materialized = isMaterialized(c);
+    return {
+      id: c.id,
+      state: materialized ? CANDIDATE_STATE.UNREVIEWED_ELIGIBLE : CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE,
+      relevance,
+      contentHash: null,
+      materializationRequired: !materialized,
+    };
   });
 }
 
@@ -103,7 +120,7 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
     const name = binding.beat;
     const reviewed = reviewedCounts.get(name) ?? 0;
     const contested = new Set((binding.contestedHashes || []).map((h) => h.contentHash));
-    const unreviewed = (pools.get(name) || []).filter((c) => c.state === CANDIDATE_STATE.UNREVIEWED_ELIGIBLE);
+    const unreviewed = (pools.get(name) || []).filter((c) => BUYABLE_STATES.has(c.state));
     if (!unreviewed.length) continue;
     if (reviewed >= MAX_REVIEWED_PER_BEAT) { suppressedByPerBeatCap += unreviewed.length; continue; }
 
@@ -126,6 +143,10 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
         : "every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one",
       priorVerdict: false,
       remoteCallRequired: true,
+      // Materialize ONLY what the conflict selected. Fetching every candidate eagerly would trade
+      // one avoidable cost for a larger one, on beats that were never in conflict.
+      materializationRequired: !!pick.materializationRequired,
+      state: pick.state,
       deadEndCount: binding.deadEndCount ?? null,
     });
     if (exposures.length >= remainingBudget) break;
@@ -183,6 +204,10 @@ export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, revie
       beatsExpanded.add(exposure.beat);
     }
     rounds += 1;
+    // A round that could only ASK for media produced no new verdict, so solving again would return
+    // the identical conflict and re-select the identical candidates until the round bound stopped
+    // it. Hand back instead, with the requests intact.
+    if (frontier.exposures.every((e) => e.materializationRequired)) break;
     state = await solve();
   }
   return { ...state, rounds, judgments, beatsExpanded, frontier };

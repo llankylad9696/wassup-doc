@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// LEXICAL NORMALIZATION IN RELEVANCE SCORING. Relevance compared whole tokens, so "shelves" and
+// "shelf" were unrelated words. Live consequence: a fixture video genuinely showing shelves of
+// packaged food scored 0 against a cereal-shelf query whose own mustShow explicitly accepted general
+// grocery-shelf context -- so it was never shortlisted, never materialized, never reviewable, and it
+// was the single missing content identity in a proven Hall deficit of exactly one.
+//
+// These checks pin both directions: the morphology that must now be recovered, AND the
+// over-normalization that must never creep in behind it.
+import assert from "node:assert/strict";
+import { normalizeToken, supportsLanguage, DEFAULT_LANGUAGE } from "./lib/lexical_normalization.mjs";
+import { assessCandidateRelevance } from "./lib/provider_clients.mjs";
+
+let failures = 0;
+const check = (name, fn) => {
+  try { fn(); console.log(`  ok   ${name}`); }
+  catch (error) { failures++; console.log(`  FAIL ${name}\n       ${error.message.split("\n")[0]}`); }
+};
+
+console.log("LEXICAL RELEVANCE NORMALIZATION");
+
+check("shelf and shelves normalize to one form", () => {
+  assert.equal(normalizeToken("shelves"), "shelf");
+  assert.equal(normalizeToken("shelf"), "shelf");
+});
+
+check("can and cans normalize to one form", () => {
+  assert.equal(normalizeToken("cans"), "can");
+  assert.equal(normalizeToken("can"), "can");
+});
+
+check("canned stays its own lemma, because the dictionary carries it as one", () => {
+  // Deliberate and documented: "canned" is a dictionary headword, and the guard that protects
+  // "news" from becoming "new" protects this too. Collapsing it would need part-of-speech
+  // knowledge this normalizer does not have and must not fake.
+  assert.equal(normalizeToken("canned"), "canned");
+});
+
+check("package and packages normalize to one form", () => {
+  assert.equal(normalizeToken("packages"), "package");
+  assert.equal(normalizeToken("package"), "package");
+});
+
+check("regular inflections resolve to their dictionary base", () => {
+  assert.equal(normalizeToken("categories"), "category");
+  assert.equal(normalizeToken("bottles"), "bottle");
+  assert.equal(normalizeToken("stacked"), "stack");
+});
+
+check("an unrelated token is not pulled toward a similar-looking word", () => {
+  // The failure this guards: prefix or fuzzy matching would happily relate these to "shelf".
+  assert.equal(normalizeToken("shelter"), "shelter");
+  assert.equal(normalizeToken("shelving"), "shelving");
+  assert.notEqual(normalizeToken("shelter"), normalizeToken("shelves"));
+});
+
+check("words that merely look inflected are left intact", () => {
+  for (const word of ["news", "species", "cactus", "address", "focus"]) {
+    assert.equal(normalizeToken(word), word, `${word} was over-normalized`);
+  }
+});
+
+check("brand tokens the dictionary does not know survive unchanged", () => {
+  // The guarantee is bounded and worth stating exactly: a token with no dictionary base form
+  // cannot be normalized into one, because every rule must land on a real headword. A name the
+  // dictionary DOES carry ("watsons" -> "watson") still inflects, which is correct English and
+  // helps relevance rather than harming it -- the two are different cases, not one leaky rule.
+  for (const word of ["kikkoman", "pexels", "hyperframes"]) {
+    assert.equal(normalizeToken(word), word, `${word} was altered`);
+  }
+});
+
+check("an unsupported language falls back to exact matching, never to English morphology", () => {
+  assert.equal(supportsLanguage("es"), false);
+  assert.equal(normalizeToken("shelves", { language: "es-ES" }), "shelves");
+  assert.equal(normalizeToken("estantes", { language: "es" }), "estantes");
+  // And the default language is declared in one place rather than assumed at each call site.
+  assert.equal(DEFAULT_LANGUAGE, "en");
+});
+
+check("a locale tag resolves to its language adapter", () => {
+  assert.equal(normalizeToken("shelves", { language: "en-GB" }), "shelf");
+});
+
+// ------------------------------------------------------------ the live blocking case
+
+check("the proven blocker: shelves-of-packaged-food scores above zero for a shelf query", () => {
+  const before = { queryTerms: ["cereal", "shelf"], exactOnly: 0 };
+  const result = assessCandidateRelevance(
+    "cereal box supermarket shelf grocery shelf video",
+    ["shelves stacked with packaged food", "Fixture corpus asset depicting shelves stacked with packaged food.", ""],
+  );
+  assert.deepEqual(result.queryTerms, before.queryTerms);
+  assert.ok(result.relevanceScore > before.exactOnly, `scored ${result.relevanceScore}, the exact-token scorer gave 0`);
+  assert.deepEqual(result.matchedTerms, ["shelf"]);
+  // Recorded as a morphological match, not passed off as a literal subject hit.
+  assert.deepEqual(result.normalizedMatches, ["shelf"]);
+});
+
+check("normalization adds matches without inventing them", () => {
+  const result = assessCandidateRelevance("cereal box supermarket shelf grocery shelf video",
+    ["water running from a kitchen tap into a sink", "", ""]);
+  assert.equal(result.relevanceScore, 0, "an genuinely unrelated candidate must still score zero");
+  assert.deepEqual(result.normalizedMatches, []);
+});
+
+check("an exact match is still recorded as exact, not as normalized", () => {
+  const result = assessCandidateRelevance("cereal box supermarket shelf grocery shelf video",
+    ["a breakfast cereal box standing on a supermarket shelf", "", ""]);
+  assert.deepEqual(result.matchedTerms, ["cereal", "shelf"]);
+  assert.deepEqual(result.normalizedMatches, [], "neither term needed normalization");
+  assert.equal(result.relevanceScore, 100);
+});
+
+console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
+process.exit(failures ? 1 : 0);

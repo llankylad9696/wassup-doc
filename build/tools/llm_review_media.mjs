@@ -791,10 +791,18 @@ const run = async () => {
     const pool = [...byId.values()];
     const ineligible = new Map();
     for (const c of pool) {
-      const reason = disqualify(record, c) || (hasArtifact(c) ? null : (c.reviewSkipped || "no materialized review artifact on disk"));
+      // A candidate history:strips already REFUSED (dead link, oversized, face-check) is genuinely
+      // ineligible and carries its recorded reason. A candidate merely never offered a strip is
+      // not -- see CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE.
+      const reason = disqualify(record, c) || (c.reviewSkipped && !hasArtifact(c) ? c.reviewSkipped : null);
       if (reason) ineligible.set(c.id, reason);
     }
-    return classifyCandidates({ pool, verdicts: selectionDoc.candidateVerdicts?.[name] || [], ineligible });
+    return classifyCandidates({
+      pool,
+      verdicts: selectionDoc.candidateVerdicts?.[name] || [],
+      ineligible,
+      isMaterialized: hasArtifact,
+    });
   };
 
   // ADAPTIVE REVIEW FRONTIER (2026-08-08). A fixed K-candidate review budget can leave the whole
@@ -802,7 +810,18 @@ const run = async () => {
   // already paid for at fetch time. Rather than raise K for all 26 beats -- most of which were never
   // in conflict -- expand only the beats the solver actually dead-ended on, one candidate each,
   // recompute, and stop the moment the graph goes feasible. The loop lives in lib/review_frontier.mjs.
+  // MATERIALIZE ON DEMAND, FOR THE SELECTED PAIR ONLY. The review stage does not download media --
+  // that is history:strips' job, and duplicating it here would put a second, unaudited fetch path
+  // inside the reviewer. Instead the frontier records exactly which candidate/beat pairs its
+  // conflict analysis needs, and the materializer picks them up. Requesting is cheap and precise;
+  // eagerly materializing every candidate would cost far more than the review calls it saves.
+  const materializationRequests = [];
   const reviewPair = async (exposure) => {
+    if (exposure.materializationRequired) {
+      materializationRequests.push({ name: exposure.beat, candidateId: exposure.candidateId, relevance: exposure.relevance, why: exposure.relief });
+      console.log(`  ${exposure.beat} <- ${exposure.candidateId}: needs materialization before it can be reviewed`);
+      return;
+    }
     const addition = await scoreBeat(exposure.beat, [exposure.candidateId]);
     totalCostUsd += addition.costUsd || 0;
     const prior = beatState.get(exposure.beat);
@@ -857,6 +876,20 @@ const run = async () => {
     if (beat.eligible.length) continue;
     failures.push({ ok: false, name: beat.name, needsResourcing: true, error: `no candidate for "${beat.name}" cleared the semantic floors among the ${beat.reviewed} reviewed -- this beat needs different media, not a different schedule` });
     if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
+  }
+  if (materializationRequests.length) {
+    const requestFile = path.join(REVIEW_DIR, "frontier_expansion.json");
+    fs.writeFileSync(requestFile, `${JSON.stringify({
+      schemaVersion: 1,
+      batchHash: sheet.batchHash,
+      episode: EPISODE,
+      requestedBy: "llm_review_media.mjs adaptive review frontier",
+      requestedAt: new Date().toISOString(),
+      pairs: materializationRequests,
+    }, null, 2)}\n`);
+    console.error(`\nMATERIALIZATION REQUIRED: the conflict-directed frontier selected ${materializationRequests.length} candidate/beat pair(s) that have no review artifact yet.`);
+    for (const r of materializationRequests) console.error(`  ${r.name} <- ${r.candidateId} (relevance ${r.relevance})`);
+    console.error(`  recorded in ${rel(requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
   if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy

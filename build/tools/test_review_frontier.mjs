@@ -54,11 +54,15 @@ const world = (beats, oracle = () => true) => {
       pool: (pools.get(name) || []).map((c) => ({ id: c.id, relevanceScore: c.relevance })),
       verdicts: verdicts[name] || [],
       ineligible: new Map((pools.get(name) || []).filter((c) => c.ineligible).map((c) => [c.id, c.ineligible])),
+      isMaterialized: (c) => !(pools.get(name) || []).find((x) => x.id === c.id)?.unmaterialized,
     }),
     reviewedCountOf: (name) => (verdicts[name] || []).length,
     reviewPair: (exposure) => {
-      calls.push(`${exposure.beat}<-${exposure.candidateId}`);
       const c = (pools.get(exposure.beat) || []).find((x) => x.id === exposure.candidateId);
+      // Mirrors the driver: a pair with no review material is REQUESTED, not judged. No verdict is
+      // produced and no remote call is made.
+      if (exposure.materializationRequired) { calls.push(`materialize:${exposure.beat}<-${exposure.candidateId}`); return; }
+      calls.push(`${exposure.beat}<-${exposure.candidateId}`);
       const passed = oracle(exposure);
       verdicts[exposure.beat] = [...(verdicts[exposure.beat] || []), {
         id: c.id, contentHash: c.hash, weighted: passed ? 88 : 15,
@@ -84,6 +88,46 @@ check("a candidate nobody judged is UNREVIEWED_ELIGIBLE, never a pass", () => {
   assert.equal(by.failed, CANDIDATE_STATE.REVIEWED_FAIL);
   assert.equal(by.fresh, CANDIDATE_STATE.UNREVIEWED_ELIGIBLE);
   assert.equal(by.unusable, CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE);
+});
+
+check("a candidate with no review artifact is unmaterialized, NOT deterministically ineligible", () => {
+  // The circularity this pins: strips are only made for shortlisted candidates, so treating a
+  // missing strip as ineligibility made everything outside the initial K permanently unreachable
+  // by the very frontier that exists to look past the initial K.
+  const states = classifyCandidates({
+    pool: [{ id: "nostrip", relevanceScore: 50 }, { id: "hasstrip", relevanceScore: 50 }],
+    verdicts: [],
+    isMaterialized: (c) => c.id === "hasstrip",
+  });
+  const by = Object.fromEntries(states.map((s) => [s.id, s]));
+  assert.equal(by.nostrip.state, CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE);
+  assert.equal(by.nostrip.materializationRequired, true);
+  assert.equal(by.hasstrip.state, CANDIDATE_STATE.UNREVIEWED_ELIGIBLE);
+  assert.equal(by.hasstrip.materializationRequired, false);
+});
+
+check("a candidate strips genuinely REFUSED stays deterministically ineligible", () => {
+  // The other half: "never offered a strip" and "we tried and the media is unusable" are different
+  // facts, and only the first is a state the frontier may resolve by spending.
+  const [state] = classifyCandidates({
+    pool: [{ id: "dead", relevanceScore: 90 }],
+    ineligible: new Map([["dead", "download failed: 404"]]),
+    isMaterialized: () => false,
+  });
+  assert.equal(state.state, CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE);
+});
+
+check("an unmaterialized candidate is selectable by the frontier and flagged for materialization", () => {
+  const plan = planExpansion({
+    bindingBeats: [{ beat: "b1", deadEndCount: 1, contestedHashes: [] }],
+    pools: new Map([["b1", [
+      { id: "fresh", state: CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE, relevance: 50, materializationRequired: true },
+    ]]]),
+    reviewedCounts: new Map([["b1", 3]]),
+  });
+  assert.equal(plan.status, FRONTIER_STATUS.EXPANDABLE);
+  assert.equal(plan.exposures[0].candidateId, "fresh");
+  assert.equal(plan.exposures[0].materializationRequired, true);
 });
 
 check("a tolerant-tier verdict counts as reviewed and passing", () => {
@@ -265,6 +309,22 @@ await checkAsync("a conflict whose only remaining candidates score zero relevanc
   assert.equal(out.frontier.status, FRONTIER_STATUS.RELEVANCE_BLOCKED);
   assert.deepEqual(w.calls, [], "zero-relevance candidates must not be bought without a deliberate decision");
   assert.notEqual(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
+await checkAsync("a materialization-only round hands back instead of spinning, and materializes only the selected pair", async () => {
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "u1", hash: "sha256:U", relevance: 50, unmaterialized: true },
+      { id: "u2", hash: "sha256:V", relevance: 40, unmaterialized: true },
+      { id: "u3", hash: "sha256:W", relevance: 30, unmaterialized: true },
+    ] },
+  ]);
+  const out = await resolveByExpansion(w);
+  assert.deepEqual(w.calls, ["materialize:b1<-u1"], "only the conflict-selected pair may be materialized");
+  assert.equal(out.rounds, 1, "asking for media twice for the same unchanged conflict is wasted work");
+  assert.equal(out.judgments, 1);
 });
 
 await checkAsync("a deterministically ineligible candidate is never offered, however relevant it looks", async () => {

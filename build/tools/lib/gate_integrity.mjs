@@ -77,6 +77,11 @@ export const GATE_FILES_HARDCODED = [
   // HARDCODED and shared: the shortlist producer and the review frontier must refuse exactly the
   // same candidates, and a loosened copy here would put unusable media in front of a paid reviewer.
   "build/tools/lib/candidate_eligibility.mjs",
+  // Lexical equivalence decides which candidates a relevance query can reach at all -- a silent edit
+  // here changes what media is reachable, upstream of every review. HARDCODED, with all morphology
+  // delegated to per-language adapters so no single locale quietly becomes the universal rule.
+  "build/tools/lib/lexical_normalization.mjs",
+  "build/tools/lib/lexical/en.mjs",
   "build/tools/lib/media_review_ledger.mjs",
   // HARDCODED, not AUTO: this decides the tone and audience every media verdict is scored against.
   // Loosening its fail-closed behaviour would let a run score candidates against a default or empty
@@ -196,6 +201,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_review_scoring.mjs",
   "build/tools/test_corpus_identity.mjs",
   "build/tools/test_review_frontier.mjs",
+  "build/tools/test_lexical_relevance.mjs",
   "build/tools/test_scene_router.mjs",
   "build/tools/test_episode_flow.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real

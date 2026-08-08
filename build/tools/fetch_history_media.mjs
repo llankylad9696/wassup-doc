@@ -8,7 +8,7 @@ import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
-import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN} from "./lib/provider_clients.mjs";
+import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
@@ -655,6 +655,54 @@ async function materializeStrips() {
     const record = sheet.items[name];
     if (!record || !Array.isArray(ids) || !ids.length) throw new Error(`Invalid shortlist entry ${name}`);
     for (const id of ids) materializeJobs.push({ name, id, record });
+  }
+  // ADAPTIVE FRONTIER EXPANSION PAIRS (2026-08-08). The shortlist fixes the review budget before
+  // anything is known about the whole-video assignment, and strips are only ever made for shortlisted
+  // candidates -- so a candidate outside the initial K could never be materialized, therefore never
+  // reviewed, therefore permanently invisible to the conflict-directed frontier that exists to look
+  // past that K. The frontier records the exact pairs its solver conflict needs; they are added here
+  // and nowhere else. Only named pairs, never the whole pool: eager materialization would cost far
+  // more than the review calls it saves, on beats that were never in conflict.
+  // REFRESH DERIVED RELEVANCE (2026-08-08). relevanceScore is computed at fetch time and frozen into
+  // candidates.json, so a fix to the relevance SCORER has no effect on an already-fetched batch --
+  // which is how a lexical-normalization fix could be live and correct and still leave the shortlist
+  // choosing from the old scores. These fields are derived, and computeBatchHash deliberately
+  // excludes them (see lib/batch_hash.mjs's immutableItemPayload), so recomputing them in place is
+  // safe: batchHash is unchanged, and every strip, reviewEvidence and cached verdict stays valid.
+  let rescored = 0;
+  for (const [, record] of Object.entries(sheet.items || {})) {
+    for (const candidate of record.candidates || []) {
+      const fresh = assessCandidateRelevance(candidate.query, [candidate.title, candidate.description, candidate.recordUrl]);
+      if (candidate.relevanceScore !== fresh.relevanceScore) rescored++;
+      candidate.relevanceQueryTerms = fresh.queryTerms;
+      candidate.relevanceMatchedTerms = fresh.matchedTerms;
+      candidate.relevanceNormalizedMatches = fresh.normalizedMatches;
+      candidate.relevanceTermCount = fresh.queryTerms.length;
+      candidate.relevanceMatchedTermCount = fresh.matchedTerms.length;
+      candidate.relevanceCoverage = fresh.relevanceCoverage;
+      candidate.relevanceScore = fresh.relevanceScore;
+      candidate.relevanceWarning = fresh.relevanceWarning;
+    }
+  }
+  if (rescored) log(`RELEVANCE REFRESHED: ${rescored} candidate score(s) changed under the current scorer; batchHash is unaffected (relevance is a derived field)`);
+
+  const expansionFile = path.join(REVIEW, "frontier_expansion.json");
+  if (fs.existsSync(expansionFile)) {
+    const request = readJson(expansionFile);
+    if (request.batchHash !== batchHash) {
+      log(`IGNORING ${expansionFile}: batchHash ${request.batchHash} is not the current ${batchHash} -- a stale expansion request must never materialize media for a batch it was not computed against.`);
+    } else {
+      let added = 0;
+      for (const pair of request.pairs || []) {
+        const record = sheet.items[pair.name];
+        if (!record) throw new Error(`frontier_expansion.json names unknown beat "${pair.name}"`);
+        if (!record.candidates?.some((c) => c.id === pair.candidateId)) throw new Error(`frontier_expansion.json names candidate "${pair.candidateId}" that is not in the pool for "${pair.name}"`);
+        if (materializeJobs.some((j) => j.name === pair.name && j.id === pair.candidateId)) continue;
+        materializeJobs.push({ name: pair.name, id: pair.candidateId, record });
+        added++;
+      }
+      if (added) log(`FRONTIER EXPANSION: materializing ${added} conflict-directed candidate/beat pair(s) beyond the shortlist`);
+    }
   }
   // A CACHED DOWNLOAD MUST STILL BE THE SOURCE IT CLAIMS TO BE (2026-08-07).
   //
