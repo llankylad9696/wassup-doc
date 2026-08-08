@@ -10,7 +10,7 @@ import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
-import {validateSelection} from "./lib/review.mjs";
+import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
@@ -365,7 +365,13 @@ async function buildCandidates() {
     }
     return Object.keys(marks).length ? marks : null;
   };
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
+    // Only present when the plan actually authors an override, so adding this field does not change
+    // a single existing key (JSON.stringify omits an absent key) and therefore does not invalidate
+    // any already-earned candidate batch -- while a future authored minWidth still forces the
+    // re-search it genuinely requires. Same rule applied to the batch hash in lib/batch_hash.mjs.
+    ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
+    timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
@@ -431,7 +437,16 @@ async function buildCandidates() {
     // action-required. Dropping the field here therefore did not lose a requirement, it silently
     // imposed the strictest one on every video beat -- 13 of 26 fixture beats were refused for "narration
     // asserts a visible action" when every one of them had been classified contextual.
-    actionRequirement:item.actionRequirement, searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(({provider}) => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
+    actionRequirement:item.actionRequirement,
+    // THE RESOLUTION FLOOR MUST TRAVEL WITH THE BEAT (2026-08-08). An authored per-item minWidth
+    // was consulted for the first time inside --apply-selections, after download -- so candidate
+    // generation, shortlisting, review and global assignment all decided without ever holding the
+    // requirement that would later invalidate their choice. Carrying it on the record is what lets
+    // lib/candidate_eligibility.mjs exclude an undersized candidate before anything is paid for.
+    // null means "no authored override, class default applies" -- resolved by one shared function,
+    // never re-derived locally.
+    minWidth: item.minWidth ?? null,
+    searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(({provider}) => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
     // Offer previously-verified library reuse candidates alongside fresh provider results.
     // This never skips review -- it only skips redundant search/strip work for a subject the
     // library already has a genuinely reviewed answer for.
@@ -835,6 +850,12 @@ async function applySelections() {
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
     const errors = validateSelection(selection, selected, record.candidates, record);
     if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
+    // REQUIREMENT PARITY (2026-08-08). validateSelection above enforces the resolution floor from
+    // the RECORD's copy of the requirement. If that copy ever disagrees with the plan item apply
+    // measures against below, the reviewer was answering a different question than the one being
+    // gated -- exactly the propagation defect this change exists to close. Refuse rather than pick
+    // a side: a disagreement means the batch is stale and --candidates must be re-run.
+    if ((record.minWidth ?? null) !== (item.minWidth ?? null)) errors.push(`reviewed record minWidth ${record.minWidth ?? "unset"} disagrees with the plan's ${item.minWidth ?? "unset"}; re-run history:candidates so selection and apply enforce the same requirement`);
     if (selected.relevanceWarning && String(selection.relevanceOverride || "").trim().length < 40) errors.push("relevance-warning candidate cannot be selected without a 40+ character visible-content relevanceOverride proving the exact requested subject");
     if (selected.mediaType === "video") {
       // THE COVERAGE QUESTION DEPENDS ON THE BEAT'S TYPED INTENT (2026-08-08), exactly as
@@ -932,7 +953,11 @@ async function applySelections() {
       if (transfer.detectedKind === "image") {
         const meta = await sharp(staged).metadata();
         if (!meta.width || !meta.height) throw new Error(`${job.item.name}: downloaded image has no decodable dimensions`);
-        const minimum=Number(job.item.minWidth||((job.item.mediaType==="brand-logo"||job.item.tier==="logo-api"||["logo-dev","brandfetch"].includes(job.selected.provider))?512:1200));if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
+        // DEFENSE IN DEPTH, DELIBERATELY RETAINED. The same floor is now enforced before selection
+        // (lib/candidate_eligibility.mjs) and at review/apply validation from candidate metadata --
+        // but metadata is the PROVIDER's claim about the file, and this is the only place the real
+        // decoded pixels are measured. It uses the one shared definition so the two can never drift.
+        const minimum=requiredImageMinWidth(job.item,job.selected);if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
         const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
       } else if (["video","audio"].includes(transfer.detectedKind)) {
         const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8", timeout:PROBE_TIMEOUT_MS});

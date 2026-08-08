@@ -9,7 +9,7 @@
 // further candidates are worth paying to judge. A second copy of the rule would let the frontier
 // spend a review call on a candidate the shortlister had already refused on rights or duration, and
 // this repo's single most repeated failure is exactly that: two copies of a check drifting apart.
-import { licenseAllowed } from "./review.mjs";
+import { licenseAllowed, imageWidthShortfall } from "./review.mjs";
 
 export function disqualify(record, candidate) {
   if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
@@ -22,5 +22,16 @@ export function disqualify(record, candidate) {
       && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
     return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
   }
+  // Found by the same parity audit (2026-08-08): apply hard-fails an Unsplash pick with no
+  // download_location, because the API's attribution contract requires triggering that endpoint
+  // before the file may be used. The field is captured at search time and sits in candidates.json,
+  // so an Unsplash candidate missing it is knowably unusable long before anyone reviews it.
+  if (candidate.provider === "unsplash" && !candidate.downloadLocation) return "unsplash candidate has no download_location, so its mandatory download trigger cannot be fired";
+  // An image narrower than the beat's resolution floor can never be applied -- apply refuses it
+  // after download, so reviewing or selecting it is spend on an outcome that cannot happen. Same
+  // arithmetic character as the duration rule above: no judgement, one shared definition
+  // (review.mjs requiredImageMinWidth), and apply keeps its own post-download measurement.
+  const short = imageWidthShortfall(record, candidate);
+  if (short) return `width ${short.width}px is below the ${short.minimum}px minimum for this beat`;
   return null;
 }

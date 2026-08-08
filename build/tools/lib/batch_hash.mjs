@@ -40,6 +40,11 @@ function immutableItemPayload(record) {
     mustShow: record.mustShow,
     mustAvoid: record.mustAvoid,
     mediaType: record.mediaType,
+    // An AUTHORED resolution floor is a sourcing-relevant requirement: change it and the batch's
+    // eligible candidate set genuinely changes, so it must invalidate. Included only when authored
+    // (2026-08-08) -- emitting `minWidth: null` for the overwhelmingly common no-override case would
+    // change every existing batchHash in flight and force a full, unnecessary re-review.
+    ...(record.minWidth == null ? {} : {minWidth: record.minWidth}),
     searchPasses: record.searchPasses,
     queries: record.queries,
     expectedProviders: record.expectedProviders,

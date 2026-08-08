@@ -18,7 +18,10 @@ import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
+  requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH,
 } from "./lib/review.mjs";
+import { disqualify } from "./lib/candidate_eligibility.mjs";
+import { computeItemHash } from "./lib/batch_hash.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
@@ -703,6 +706,82 @@ check("the selected candidate's own tier is reported, not the beat pool's best",
     assert.equal(s.reviewTier, expected, `${s.name} selected ${s.assetId} but was marked ${s.reviewTier}`);
   }
   assert.ok(out.selections.some((s) => s.reviewTier === "tolerant"), "the cap must have forced at least one tolerant pick");
+});
+
+console.log("\nDECISION-INPUT PROPAGATION: THE IMAGE RESOLUTION FLOOR");
+
+// THE REGRESSION (2026-08-08). fetch_history_media.mjs --apply-selections has always refused an
+// image narrower than 1200px, but the number lived only inside that post-download branch. Nothing
+// that CHOOSES a candidate could see it, so the fixture episode selected -- and paid to review --
+// fixture-local:tuna-label at 867px for item_3_detail_shot001_stock while nine of the ten
+// candidates in the same pool were 1733-1880px. These checks pin the requirement reaching the
+// earliest stage able to exclude the bad choice, WITHOUT apply's own measurement being relaxed.
+//
+// The beat id appears here as fixture data only. Nothing in production logic knows it.
+const undersized = { id: "fixture-local:tuna-label", provider: "fixture-local", mediaType: "image", width: 867, height: 1300, license: "cc0", downloadUrl: "file:///tuna-label.jpg" };
+const validSize = { ...undersized, id: "fixture-local:stacked-tuna-tins", width: 1733 };
+const imageBeat = { mediaType: "image", tier: "stock-api", timelineStartSec: 19.73, timelineEndSec: 22.83 };
+
+check("THE REGRESSION: an undersized image is ineligible BEFORE any reviewer is paid", () => {
+  const reason = disqualify(imageBeat, undersized);
+  assert.ok(reason && /867px is below the 1200px minimum/.test(reason), `expected a width disqualification, got ${reason}`);
+});
+
+check("a candidate that meets the floor stays eligible", () => {
+  assert.equal(disqualify(imageBeat, validSize), null);
+});
+
+check("the same beat cannot select the undersized asset at review or apply either", () => {
+  const errors = validateSelection(goodSelection({ pick: undersized.id }), undersized, 1, imageBeat);
+  assert.ok(errors.some((e) => /below the 1200px minimum/.test(e)), `expected a validateSelection width error, got ${JSON.stringify(errors)}`);
+  assert.deepEqual(validateSelection(goodSelection(), validSize, 1, imageBeat), [], "the 1733px alternative must validate clean");
+});
+
+check("the floor is one definition, and an unrecognizable record fails closed on the strict default", () => {
+  assert.equal(requiredImageMinWidth(imageBeat, undersized), DEFAULT_IMAGE_MIN_WIDTH);
+  assert.equal(requiredImageMinWidth({ mediaType: "brand-logo" }, {}), LOGO_IMAGE_MIN_WIDTH);
+  assert.equal(requiredImageMinWidth({ tier: "logo-api" }, {}), LOGO_IMAGE_MIN_WIDTH);
+  assert.equal(requiredImageMinWidth({}, { provider: "brandfetch" }), LOGO_IMAGE_MIN_WIDTH);
+  // A missing/garbage requirement must never resolve to "no floor".
+  for (const bad of [undefined, null, {}, { minWidth: null }, { minWidth: "wide" }, { minWidth: 0 }, { minWidth: -5 }]) {
+    assert.equal(requiredImageMinWidth(bad, {}), DEFAULT_IMAGE_MIN_WIDTH, `${JSON.stringify(bad)} must fall back to the strict default, not skip the check`);
+  }
+});
+
+check("an authored per-item minWidth governs both eligibility and selection", () => {
+  const strict = { ...imageBeat, minWidth: 1800 };
+  assert.equal(requiredImageMinWidth(strict, validSize), 1800);
+  assert.ok(/1733px is below the 1800px minimum/.test(disqualify(strict, validSize) || ""));
+  assert.equal(disqualify(strict, { ...validSize, width: 1880 }), null);
+});
+
+check("a width that is simply unknown is left to apply's post-download measurement", () => {
+  // Not silently accepted -- unanswerable from metadata. The decoded-pixel check in
+  // --apply-selections is the one that resolves it, which is why that check is retained.
+  assert.equal(disqualify(imageBeat, { ...undersized, width: undefined }), null);
+  assert.deepEqual(validateSelection(goodSelection(), { ...validSize, width: undefined }, 1, imageBeat), []);
+});
+
+check("the floor never touches video/audio, which have their own coverage rules", () => {
+  const videoBeat = { mediaType: "video", timelineStartSec: 0, timelineEndSec: 3 };
+  assert.equal(disqualify(videoBeat, { mediaType: "video", width: 640, height: 360, duration: 10, license: "cc0", downloadUrl: "x" }), null);
+});
+
+check("an unsplash candidate with no download_location is ineligible before selection", () => {
+  // Same parity audit: apply hard-fails this after review has already been paid for.
+  const base = { mediaType: "image", width: 2000, license: "cc0", downloadUrl: "https://images.unsplash.com/x" };
+  assert.ok(/download_location/.test(disqualify(imageBeat, { ...base, provider: "unsplash" }) || ""));
+  assert.equal(disqualify(imageBeat, { ...base, provider: "unsplash", downloadLocation: "https://api.unsplash.com/photos/x/download" }), null);
+});
+
+check("an authored minWidth invalidates the batch; the common no-override case does not", () => {
+  const record = { mediaType: "image", candidates: [] };
+  const sheet = { items: { beat: record } };
+  const unset = computeItemHash("beat", sheet);
+  assert.equal(computeItemHash("beat", { items: { beat: { ...record, minWidth: null } } }), unset,
+    "emitting a null override would change every in-flight batchHash and force an unnecessary re-review");
+  assert.notEqual(computeItemHash("beat", { items: { beat: { ...record, minWidth: 1800 } } }), unset,
+    "a real authored floor changes which candidates are eligible, so it must invalidate the batch");
 });
 
 if (failures) {

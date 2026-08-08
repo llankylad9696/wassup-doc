@@ -1,6 +1,48 @@
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
 
+// IMAGE RESOLUTION FLOOR — ONE DEFINITION, REACHABLE BEFORE SELECTION (2026-08-08).
+//
+// The floor itself is not new: fetch_history_media.mjs's --apply-selections has always refused a
+// downloaded image narrower than 1200px (512px for a brand-logo route). What WAS wrong is that the
+// number existed ONLY inside that post-download branch, so no stage that actually CHOOSES a
+// candidate could see it. Proven live on the current fixture episode: item_3_detail_shot001_stock selected
+// fixture-local:tuna-label (867px) and paid for a full independent review of it, while nine of the
+// ten candidates in the very same pool were 1733-1880px. That is not a media shortage, it is a
+// decision-input propagation defect -- a hard downstream requirement that never reached the
+// earliest stage capable of excluding the invalid choice.
+//
+// This is the single definition. lib/candidate_eligibility.mjs uses it to make an undersized
+// candidate deterministically ineligible before any reviewer is paid; validateSelection below uses
+// it so history:review and history:apply both refuse an undersized pick from candidate metadata;
+// and apply still re-measures the DOWNLOADED pixels against this same function afterwards, because
+// provider metadata can lie and that check is defense-in-depth, not a duplicate to be deleted.
+export const DEFAULT_IMAGE_MIN_WIDTH = 1200;
+export const LOGO_IMAGE_MIN_WIDTH = 512;
+export const LOGO_PROVIDERS = ["logo-dev", "brandfetch"];
+
+// A media plan MAY author an explicit per-item minWidth; when it does that value governs. Absent
+// one, the class default applies. Never returns undefined -- an unrecognized shape gets the strict
+// default, so a malformed record fails closed rather than skipping the floor.
+export function requiredImageMinWidth(requirements = {}, candidate = {}) {
+  const authored = Number(requirements?.minWidth);
+  if (Number.isFinite(authored) && authored > 0) return authored;
+  const logoClass = requirements?.mediaType === "brand-logo"
+    || requirements?.tier === "logo-api"
+    || LOGO_PROVIDERS.includes(candidate?.provider);
+  return logoClass ? LOGO_IMAGE_MIN_WIDTH : DEFAULT_IMAGE_MIN_WIDTH;
+}
+
+// Only answers for a candidate whose width is actually known. A missing width is not "fine" -- it
+// is simply unanswerable from metadata, and apply's post-download measurement is what resolves it.
+export function imageWidthShortfall(requirements, candidate) {
+  if (!candidate || ["video", "audio"].includes(candidate.mediaType)) return null;
+  const width = Number(candidate.width);
+  if (!Number.isFinite(width) || width <= 0) return null;
+  const minimum = requiredImageMinWidth(requirements, candidate);
+  return width < minimum ? {width, minimum} : null;
+}
+
 // ASSET REUSE CAP (2026-07-31, user-directed): "the same media can be used across the same video
 // maximum of 2 to 3 times ... I am sure competitors do the same." The reference-video forensics
 // (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md) back this: "Generic food footage supplies
@@ -184,6 +226,11 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   const show=Array.isArray(requirements.mustShow)?requirements.mustShow:[],avoid=Array.isArray(requirements.mustAvoid)?requirements.mustAvoid:[];
   if(show.length){const evidence=selection.mustShowEvidence;if(!Array.isArray(evidence)||evidence.length!==show.length)errors.push("mustShowEvidence must cover every required visual fact exactly once");else for(const requirement of show){const row=evidence.find(entry=>entry?.requirement===requirement);if(!row||String(row.evidence||"").trim().length<12)errors.push(`mustShowEvidence missing substantive proof for: ${requirement}`);}}
   if(avoid.length){const evidence=selection.mustAvoidEvidence;if(!Array.isArray(evidence)||evidence.length!==avoid.length)errors.push("mustAvoidEvidence must verify every forbidden visual exactly once");else for(const exclusion of avoid){const row=evidence.find(entry=>entry?.exclusion===exclusion);if(!row||row.verifiedAbsent!==true||String(row.evidence||"").trim().length<12)errors.push(`mustAvoidEvidence missing verified absence for: ${exclusion}`);}}
+  // The resolution floor is checked here, not only after download, so an undersized pick is refused
+  // by history:review and history:apply from the same evidence the reviewer saw. See the
+  // requiredImageMinWidth header for why it was invisible to every selecting stage before.
+  const shortfall = imageWidthShortfall(requirements, candidate);
+  if (shortfall) errors.push(`candidate width ${shortfall.width}px is below the ${shortfall.minimum}px minimum for this beat; an undersized image cannot be selected`);
   if (!licenseAllowed(selection.rightsVerdict || candidate.license,candidate)) errors.push("rightsVerdict is not allowed for this exact provider and asset class");
   if (String(selection.rightsEvidence || "").trim().length < 12) errors.push("rightsEvidence must identify the record/license evidence reviewed");
   if (candidate.mediaType === "video") {
