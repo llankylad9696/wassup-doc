@@ -936,7 +936,7 @@ const run = async () => {
     fs.writeFileSync(requestFile, `${JSON.stringify({
       schemaVersion: 1,
       batchHash: sheet.batchHash,
-      episode: EPISODE,
+      episode: EP,
       requestedBy: "llm_review_media.mjs adaptive review frontier",
       requestedAt: new Date().toISOString(),
       pairs: materializationRequests,
