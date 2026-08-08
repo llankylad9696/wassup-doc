@@ -614,6 +614,22 @@ function assembleSelection(beat, winnerId, reviewTier) {
     winner.selection.reviewTier = "tolerant";
     winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
   }
+  // RIGHTS ARE DERIVED FROM PROVENANCE, NEVER REPLAYED FROM A CACHED JUDGEMENT (2026-08-08).
+  //
+  // The review ledger caches the whole selection payload, rightsVerdict included, keyed on content
+  // plus intent. That made a rights classification permanent at the moment it was first recorded:
+  // 19 ledger entries still carried "synthetic-fixture-no-rights" from when this corpus held
+  // synthetic placeholders, and replayed it onto real Pexels media -- which history:review then
+  // correctly refused, twice, for two runs running.
+  //
+  // A reviewer judges what the media SHOWS. What the media is LICENSED as is a deterministic
+  // function of the candidate record, so it is recomputed here on every assembly, cache hit or not.
+  // Caching a derived rights classification is the same error as caching a derived relevance score:
+  // the fix outlives the cache only if the consumer re-derives it.
+  const rights = normalizeLicense(winner.candidate.rawRights);
+  winner.selection.rightsVerdict = rights === "review-required" ? winner.candidate.license : rights;
+  winner.selection.rightsEvidence = `${winner.candidate.rawRights || winner.candidate.license || "unknown"} recorded on the source candidate record (${winner.candidate.provider}:${winner.candidate.providerId})`;
+
   const losers = scored.filter((r) => r !== winner);
   const scoredRejections = losers.map((r) => {
     const dims = Object.entries(r.selection.scorecard || {});

@@ -2,155 +2,35 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-08T11:45:37.335Z",
+  "updatedAt": "2026-08-08T11:46:31.659Z",
   "lastCompleted": {
-    "runId": "31d43a78-beb6-4c40-aefe-e06223c32a3b",
-    "stage": "production-mode",
+    "runId": "50530919-431c-4fa1-95ff-abbeb96cc10d",
+    "stage": "llm-media-review-draft",
     "status": "completed",
-    "agent": "user",
+    "agent": "claude",
     "episode": "EP900",
-    "pid": 18704,
+    "pid": 16188,
     "parentRunId": null,
-    "startedAt": "2026-08-08T11:43:21.967Z",
-    "updatedAt": "2026-08-08T11:43:29.010Z",
-    "next": "run production preflight",
+    "startedAt": "2026-08-08T11:45:52.608Z",
+    "updatedAt": "2026-08-08T11:46:15.356Z",
+    "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
-      "build/tools/production_mode.mjs",
-      "--reapprove-gates",
-      "--reason",
-      "relevance normalization materially changes candidate ranking, but derived relevance was refreshed only during strip materialization, after the canonical shortlist stage, allowing stale relevance to drive production shortlisting unless an operator manually reordered stages; shortlist now guarantees current relevance derivation before ranking while semantic verdict cache identity remains independent of ranking-only relevance changes"
+      "build/tools/llm_review_media.mjs",
+      "--all"
     ],
     "details": {
-      "internalTokenHash": "a8bc20fd7eb35198ce59c78a1193f245ef0fc2e192f9a6e06dfbf28942d272a6",
-      "approvedScript": "mode",
+      "internalTokenHash": "7af2883032a73435f42e79da2db6fdf63c1d8db54c92016c51b64cc4b4d3492b",
+      "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-08T11:43:29.010Z"
+    "completedAt": "2026-08-08T11:46:15.356Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "f4aceae8-1911-43de-aca6-2443b28140a4",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 23976,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T15:27:08.149Z",
-      "updatedAt": "2026-08-07T15:27:08.150Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "27654e0a984b9260c47b090046ee7daf4714515bbc73239bad057db229300dce",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "f4aceae8-1911-43de-aca6-2443b28140a4",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 23976,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T15:27:08.149Z",
-      "updatedAt": "2026-08-07T15:27:08.450Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "27654e0a984b9260c47b090046ee7daf4714515bbc73239bad057db229300dce",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "6a41703f-38f7-414c-9de6-ee103ae51b0e",
-      "stage": "history-candidates",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 25032,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T15:27:26.089Z",
-      "updatedAt": "2026-08-07T15:27:26.089Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "0fcdbee1ff2a429b84e90deed434b58f3dcc73b18d829c5219671e11a6960240",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "6a41703f-38f7-414c-9de6-ee103ae51b0e",
-      "stage": "history-candidates",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 25032,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T15:27:26.089Z",
-      "updatedAt": "2026-08-07T15:27:26.380Z",
-      "next": "shortlist current immutable batch",
-      "command": [
-        "node",
-        "build/tools/fetch_history_media.mjs",
-        "--candidates"
-      ],
-      "details": {
-        "internalTokenHash": "0fcdbee1ff2a429b84e90deed434b58f3dcc73b18d829c5219671e11a6960240",
-        "approvedScript": "history:candidates",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "076172b3-0e40-432a-be6f-104ce469253c",
-      "stage": "production-mode",
-      "status": "started",
-      "agent": "user",
-      "episode": "EP900",
-      "pid": 7128,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T15:29:57.400Z",
-      "updatedAt": "2026-08-07T15:29:57.401Z",
-      "next": "run production preflight",
-      "command": [
-        "node",
-        "build/tools/production_mode.mjs",
-        "--reapprove-gates",
-        "--reason",
-        "mustShow was built from hardcoded niche literals in the universal planner ('Bread/grocery-category', 'truthful bread category context'), and since llm_review_media hands mustShow to the reviewer as a literal checklist that lib/review hard-fails against, those literals were the semantic contract every candidate on every channel was judged by; the wording now comes from channel_profile media_semantics with a fail-closed check and is led by each shot's own intent, with a behavioural regression test in test_grocery_sourcing proven to fail when niche vocabulary is reintroduced"
-      ],
-      "details": {
-        "internalTokenHash": "2add4ba176018c62bf1e565285b2e47eb41e2bab15ba8e29683b0ffa85e47674",
-        "approvedScript": "mode",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
     {
       "runId": "076172b3-0e40-432a-be6f-104ce469253c",
       "stage": "production-mode",
@@ -12267,30 +12147,147 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "50530919-431c-4fa1-95ff-abbeb96cc10d",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 16188,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T11:45:52.608Z",
+      "updatedAt": "2026-08-08T11:45:52.608Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "7af2883032a73435f42e79da2db6fdf63c1d8db54c92016c51b64cc4b4d3492b",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "50530919-431c-4fa1-95ff-abbeb96cc10d",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 16188,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T11:45:52.608Z",
+      "updatedAt": "2026-08-08T11:46:07.646Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "7af2883032a73435f42e79da2db6fdf63c1d8db54c92016c51b64cc4b4d3492b",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "50530919-431c-4fa1-95ff-abbeb96cc10d",
+      "stage": "llm-media-review-draft",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 16188,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T11:45:52.608Z",
+      "updatedAt": "2026-08-08T11:46:15.356Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "7af2883032a73435f42e79da2db6fdf63c1d8db54c92016c51b64cc4b4d3492b",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "531c8151-ecc1-4eb6-815f-7279246a2a67",
+      "stage": "independent-media-review",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15480,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T11:46:31.419Z",
+      "updatedAt": "2026-08-08T11:46:31.421Z",
+      "next": "apply only this attested immutable selection batch",
+      "command": [
+        "node",
+        "build/tools/verify_media_review.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "77d49b273a9d86c9ce72b0e5db9e900869571ca188861722e140866fdccbdf7a",
+        "approvedScript": "history:review",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "531c8151-ecc1-4eb6-815f-7279246a2a67",
+      "stage": "independent-media-review",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 15480,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T11:46:31.419Z",
+      "updatedAt": "2026-08-08T11:46:31.659Z",
+      "next": "apply only this attested immutable selection batch",
+      "command": [
+        "node",
+        "build/tools/verify_media_review.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "77d49b273a9d86c9ce72b0e5db9e900869571ca188861722e140866fdccbdf7a",
+        "approvedScript": "history:review",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "937acb8e-83c0-496d-99d3-ee89e5c60c6e",
-    "stage": "llm-media-review-draft",
+    "runId": "531c8151-ecc1-4eb6-815f-7279246a2a67",
+    "stage": "independent-media-review",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 22236,
+    "pid": 15480,
     "parentRunId": null,
-    "startedAt": "2026-08-08T11:45:36.968Z",
-    "updatedAt": "2026-08-08T11:45:37.335Z",
-    "next": "run history:review as a separate stage to independently verify this evidence",
+    "startedAt": "2026-08-08T11:46:31.419Z",
+    "updatedAt": "2026-08-08T11:46:31.659Z",
+    "next": "apply only this attested immutable selection batch",
     "command": [
       "node",
-      "build/tools/llm_review_media.mjs",
-      "--all"
+      "build/tools/verify_media_review.mjs"
     ],
     "details": {
-      "internalTokenHash": "ea17a0b444fde2b2985ba96ecbd51b541db198bb28d783a7cc34a02fd6a61147",
-      "approvedScript": "media:review:llm",
+      "internalTokenHash": "77d49b273a9d86c9ce72b0e5db9e900869571ca188861722e140866fdccbdf7a",
+      "approvedScript": "history:review",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-08T11:45:37.335Z"
+    "failedAt": "2026-08-08T11:46:31.659Z"
   }
 }
