@@ -81,6 +81,10 @@ export const GATE_FILES_HARDCODED = [
   // HARDCODED and shared: the shortlist producer and the review frontier must refuse exactly the
   // same candidates, and a loosened copy here would put unusable media in front of a paid reviewer.
   "build/tools/lib/candidate_eligibility.mjs",
+  // Separates what an owned-library asset IS FOR from what media kind it happens to be. HARDCODED
+  // because loosening it would let decorative collections back into evidence candidacy, and
+  // tightening it would silently withhold real media from independent review.
+  "build/tools/lib/media_role.mjs",
   // Lexical equivalence decides which candidates a relevance query can reach at all -- a silent edit
   // here changes what media is reachable, upstream of every review. HARDCODED, with all morphology
   // delegated to per-language adapters so no single locale quietly becomes the universal rule.

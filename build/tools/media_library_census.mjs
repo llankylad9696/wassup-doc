@@ -6,6 +6,7 @@ import {spawnSync} from "node:child_process";
 import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
+import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -47,7 +48,9 @@ for (const file of [PLAN, CONFIG]) if (!fs.existsSync(file)) throw new Error(`mi
 const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
 const config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
 if (plan.schemaVersion !== 3 || !Array.isArray(plan.items)) throw new Error("schema-v3 media plan required");
-if (config.schemaVersion !== 1 || !Array.isArray(config.roots) || !config.roots.length) throw new Error("media library roots config is invalid");
+if (config.schemaVersion !== 2 || !Array.isArray(config.roots) || !config.roots.length) throw new Error("media library roots config is invalid: schema 2 declares a media role per root");
+const declarations = rootDeclarations(config);
+for (const declaration of declarations) if (!declaration.role) throw new Error(`media library root "${declaration.path}" declares no media role -- kind compatibility alone once offered decorative backdrops as evidence candidates for every video beat, so an undeclared root fails closed`);
 const items = plan.items.filter(item => item.tier === "owned-library");
 if (!items.length) throw new Error("media plan has no owned-library rung to inventory");
 
@@ -77,7 +80,7 @@ const walk = directory => {
   }
 };
 const searchedRoots = [];
-for (const relative of config.roots) { const root = inside(relative); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root)}); walk(root); }
+for (const declaration of declarations) { const root = inside(declaration.path); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root), role: declaration.role}); walk(root); }
 
 const inventory = [];
 const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets : undefined;
@@ -86,6 +89,8 @@ const creditedAssets = creditedManifestAssets || [];
 for (const file of files.sort()) {
   const kind = mediaKind(file);
   const row = {file: path.relative(ROOT, file), fileSha256: sha(file), bytes: fs.statSync(file).size, kind};
+  // Declared by the collection the file lives in, never inferred from its name.
+  row.role = assetRole(row.file, declarations);
   row.id = hash({file: row.file, fileSha256: row.fileSha256});
   const credited = creditedAssets.find(entry => path.resolve(ROOT, entry.file || "") === file && entry.fileSha256 === row.fileSha256);
   if (credited) row.creditedExcerpt = credited;
@@ -99,6 +104,24 @@ for (const file of files.sort()) {
   }
   inventory.push(row);
 }
+
+// TWO SEPARATE QUESTIONS, RECORDED SEPARATELY (2026-08-08). Kind compatibility asks whether a file
+// could technically fill the slot; role compatibility asks whether it is the kind of asset the slot
+// calls for. Only what passes both becomes a candidate a critic is asked to judge. Everything
+// refused here is refused deterministically with a typed reason, and is never presented later as an
+// independent semantic verdict -- because nobody reviewed it.
+const candidacy = (item) => {
+  const kindMatched = inventory.filter(row => compatible(item.mediaType, row.kind) && !row.probeError);
+  const candidateIds = [], deterministicExclusions = [];
+  for (const row of kindMatched) {
+    const { serves, reason } = roleServesItem(row.role, item);
+    if (serves) candidateIds.push(row.id);
+    else deterministicExclusions.push({id: row.id, file: row.file, role: row.role, failedDimension: "mediaRole", reason});
+  }
+  // What the numbers mean is part of the evidence: "40 inventoried, 14 the right kind, 0 the right
+  // role" is a stronger and more honest claim than 14 repeated critic rows saying the same thing.
+  return {candidateIds, deterministicExclusions, inventoryConsidered: inventory.length, kindCompatibleCount: kindMatched.length};
+};
 
 const document = {
   schemaVersion: 1,
@@ -120,7 +143,7 @@ const document = {
     visualIntent: item.visualIntent,
     mustShow: item.mustShow,
     mustAvoid: item.mustAvoid,
-    candidateIds: inventory.filter(row => compatible(item.mediaType, row.kind) && !row.probeError).map(row => row.id),
+    ...candidacy(item),
   }])),
   generatedAt: new Date().toISOString(),
 };

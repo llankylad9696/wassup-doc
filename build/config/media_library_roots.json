@@ -1,14 +1,26 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "roots": [
-    "assets/vendor",
-    "assets/New folder",
-    "assets/credited_excerpts"
+    {
+      "path": "assets/vendor",
+      "role": "decorative-background",
+      "note": "Vendor motion backdrops, textures and plates. They exist to sit behind a subject, not to depict one, so they can never evidence or contextualize a beat."
+    },
+    {
+      "path": "assets/New folder",
+      "role": "subject-media",
+      "note": "Durable user-owned footage and stills that depict real subjects."
+    },
+    {
+      "path": "assets/credited_excerpts",
+      "role": "credited-excerpt",
+      "note": "Third-party excerpts usable only under credited_excerpt_policy.json and its verifier."
+    }
   ],
   "excludeDirectoryNames": [
     "_review",
     "node_modules",
     ".git"
   ],
-  "note": "Only durable user-owned, licensed, public-domain, or separately legal-reviewed reusable media belongs here. Credited excerpts must pass credited_excerpt_policy.json and its verifier. Episode downloads and generated episode assets are forbidden."
+  "note": "Only durable user-owned, licensed, public-domain, or separately legal-reviewed reusable media belongs here. Credited excerpts must pass credited_excerpt_policy.json and its verifier. Episode downloads and generated episode assets are forbidden. Every root must declare a media role: kind compatibility alone once let decorative backdrops be offered as evidence candidates for every video beat."
 }

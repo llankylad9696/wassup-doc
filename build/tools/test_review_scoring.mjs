@@ -27,6 +27,7 @@ import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdict
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import { MEDIA_ROLE, assetRole, roleServesItem, rootDeclarations } from "./lib/media_role.mjs";
 import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
@@ -1093,6 +1094,75 @@ check("golden: the floors are read from one definition, not restated", () => {
   const belowStrict = goodSelection({ scorecard: { semantic: REVIEW_FLOORS.strict.semantic - 1, tone: 9, audienceFit: 9, editability: 9, quality: 9 } });
   assert.ok(validateSelection(belowStrict, { mediaType: "image" }, 1, { mediaType: "image", semanticallyReviewedCount: 1 }).some((e) => /semantic must be at least 8/.test(e)),
     "and the strict floor still refuses one point below it");
+});
+
+// OWNED-LIBRARY ROLE COMPATIBILITY. Candidacy asked only "same media kind?", so every video
+// evidence beat was offered all 14 vendor backdrops and every image beat was offered none -- a
+// 13/13 split on media kind, which is a type filter standing in for retrieval.
+const BACKDROP_ROOTS = [
+  { path: "assets/vendor", role: MEDIA_ROLE.DECORATIVE_BACKGROUND },
+  { path: "assets/New folder", role: MEDIA_ROLE.SUBJECT_MEDIA },
+  { path: "assets/credited_excerpts", role: MEDIA_ROLE.CREDITED_EXCERPT },
+];
+const evidenceBeat = { productionClass: "product-proof", mediaType: "video" };
+
+check("library role: a decorative backdrop cannot serve an evidence beat, deterministically", () => {
+  const role = assetRole("assets/vendor/backdrops/wireframe-floor-scifi.mp4", BACKDROP_ROOTS);
+  assert.equal(role, MEDIA_ROLE.DECORATIVE_BACKGROUND, "role comes from the declaring collection, not the filename");
+  const { serves, reason } = roleServesItem(role, evidenceBeat);
+  assert.equal(serves, false);
+  assert.match(reason, /decorative background/, "and the refusal states the categorical reason");
+});
+
+check("library role: a role-compatible asset stays a candidate for the critic to judge", () => {
+  const role = assetRole("assets/New folder/tuna-shelf.mp4", BACKDROP_ROOTS);
+  assert.equal(role, MEDIA_ROLE.SUBJECT_MEDIA);
+  assert.equal(roleServesItem(role, evidenceBeat).serves, true, "deterministic filtering must not pre-empt semantic review");
+});
+
+check("library role: zero lexical overlap is not grounds for exclusion", () => {
+  // The mistake this fix must not recreate. Lexical relevance was already proven non-predictive
+  // here -- zero-scoring candidates were graded 96.3, 86.3 and 80.5 -- so a subject-media asset
+  // whose name shares nothing with the beat stays a candidate and the reviewer decides.
+  const role = assetRole("assets/New folder/DSC_0041.mp4", BACKDROP_ROOTS);
+  assert.equal(roleServesItem(role, { productionClass: "context-action", mediaType: "video" }).serves, true,
+    "an asset was excluded for having an uninformative name, which is a lexical judgement, not a role one");
+});
+
+check("library role: an undeclared root fails closed rather than defaulting permissive", () => {
+  assert.equal(assetRole("assets/somewhere-new/clip.mp4", BACKDROP_ROOTS), null);
+  assert.equal(roleServesItem(null, evidenceBeat).serves, false,
+    "a collection nobody declared a role for must not silently become evidence media");
+  // A nested collection may refine its parent rather than being shadowed by it.
+  const nested = [...BACKDROP_ROOTS, { path: "assets/vendor/real-footage", role: MEDIA_ROLE.SUBJECT_MEDIA }];
+  assert.equal(assetRole("assets/vendor/real-footage/shelf.mp4", nested), MEDIA_ROLE.SUBJECT_MEDIA);
+});
+
+check("library role: credited excerpts stay bound to items that ask for one", () => {
+  const excerpt = assetRole("assets/credited_excerpts/clip.mp4", BACKDROP_ROOTS);
+  assert.equal(roleServesItem(excerpt, evidenceBeat).serves, false, "third-party footage is not ordinary owned media");
+  assert.equal(roleServesItem(excerpt, { ...evidenceBeat, treatmentClass: "credited-commentary-excerpt" }).serves, true);
+  assert.equal(roleServesItem(MEDIA_ROLE.SUBJECT_MEDIA, { ...evidenceBeat, treatmentClass: "credited-commentary-excerpt" }).serves, false,
+    "and an excerpt item cannot be quietly served by uncredited media");
+});
+
+check("library role: an unknown declared role is a config error, not a silent pass", () => {
+  assert.throws(() => rootDeclarations({ roots: [{ path: "assets/x", role: "vibes" }] }), /unknown role/);
+  assert.deepEqual(rootDeclarations({ roots: ["assets/legacy"] }), [{ path: "assets/legacy", role: null }],
+    "a legacy string root resolves to no role so the census can refuse it loudly");
+});
+
+check("library role: the live fixture shape no longer offers backdrops to every video beat", () => {
+  // The measured defect, reproduced as data: 14 vendor backdrops against a video evidence beat.
+  const backdrops = [
+    "digital-grid-black", "grayscale-grid-dots", "grid-mono-loop", "grid-motion-generic",
+    "network-lines", "network-nodes-hud", "perspective-grid-tunnel-loop", "scifi-net-dynamic",
+    "tile-blue", "tile-green", "virtual-space-violet", "white-grid-deformed",
+    "wireframe-floor-scifi", "wireframe-white-minimal",
+  ].map((name) => `assets/vendor/backdrops/${name}.mp4`);
+  assert.equal(backdrops.length, 14);
+  const admitted = backdrops.filter((file) => roleServesItem(assetRole(file, BACKDROP_ROOTS), evidenceBeat).serves);
+  assert.equal(admitted.length, 0, "kind compatibility alone admitted all 14 of these to every video evidence beat");
 });
 
 if (failures) {

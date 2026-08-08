@@ -41,6 +41,19 @@ const ownedItems = plan.items.filter(item => item.tier === "owned-library");
 
 const items = {};
 const manualReviewNeeded = [];
+// The honest shape of a zero-candidate finding, in the terms the inventory actually recorded.
+function buildMissReason(item, record, inventory) {
+  const roots = (inventory.searchedRoots || []).map(r => `${r.root}${r.role ? ` (${r.role})` : ""}`).join(", ");
+  const considered = Number.isInteger(record.inventoryConsidered) ? record.inventoryConsidered : (inventory.files || []).length;
+  const kindCompatible = Number.isInteger(record.kindCompatibleCount) ? record.kindCompatibleCount : 0;
+  const excluded = record.deterministicExclusions || [];
+  if (!excluded.length) {
+    return `No owned-library asset is even the right media kind for this ${item.mediaType} allocation: ${considered} asset(s) were inventoried across ${roots}, ${kindCompatible} matched the requested media kind, and none remained. Nothing local was withheld from review -- there was nothing to review.`;
+  }
+  const byRole = [...new Set(excluded.map((row) => row.role))].join(", ");
+  return `No owned-library asset can serve this ${item.mediaType} "${item.productionClass}" allocation: ${considered} asset(s) were inventoried across ${roots}, ${kindCompatible} matched the requested media kind, and all ${excluded.length} of those were excluded deterministically by declared media role (${byRole}) because they are not assets that depict a subject. This is a categorical role mismatch recorded from collection provenance, not a semantic judgement about their content -- no independent critic reviewed them, and none is claimed to have.`;
+}
+
 for (const item of ownedItems) {
   const record = inventory.items?.[item.name];
   if (!record) { manualReviewNeeded.push(`${item.name}: no inventory record`); continue; }
@@ -49,7 +62,12 @@ for (const item of ownedItems) {
     if (item.outcome !== "documented-miss") { manualReviewNeeded.push(`${item.name}: plan expects ${item.outcome} but inventory found zero candidates -- needs manual attention`); continue; }
     items[item.name] = {
       outcome: "documented-miss",
-      reason: `No local candidate files were found in any configured owned-library root (${(inventory.searchedRoots || []).map(r => r.root).join(", ")}) for this allocation -- media_library_census.mjs's inventory returned zero candidateIds, so there is nothing local to review against this item's mediaType/visual intent.`,
+      // SAY WHAT WAS ACTUALLY FOUND. "Zero candidates" was true but incomplete once role
+      // compatibility existed: an item can have no candidates because the roots hold nothing of the
+      // right kind, or because everything of the right kind is categorically the wrong kind of asset
+      // (a decorative backdrop offered to an evidence beat). Those are different findings and the
+      // miss should state which one it is, with counts.
+      reason: buildMissReason(item, record, inventory),
       reviewedCandidates: [],
     };
   } else {
