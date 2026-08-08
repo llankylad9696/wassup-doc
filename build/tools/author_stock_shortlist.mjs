@@ -103,7 +103,21 @@ for(const [name,record] of Object.entries(data.items)){
     const owners = claimedOwners.get(candidate.id) || [];
     return reuseAllowed(owners, name) && spacingAllowed(owners, name, position);
   });
-  const pool = unclaimed.length ? unclaimed : deduped;
+  // TOP UP A SHORT LIST, DO NOT SHIP IT SHORT (2026-08-08). This was all-or-nothing: a beat with
+  // ZERO unclaimed candidates fell back to its whole pool, but a beat with one or two got exactly
+  // those and never saw its best candidates again. That inverts the intent -- the more starved beat
+  // was treated more generously. Proven live: a tuna beat was left with three off-topic
+  // drinks/water clips and starved at 43.5/100 while genuinely on-topic tuna footage sat in its own
+  // pool, claimed only by earlier beats' OFFERS. Claiming counts offers, not picks, so an id at the
+  // offer cap frequently still has real headroom under the pick cap.
+  //
+  // Topping up is safe because the cap is enforced where it actually matters: llm_review_media.mjs
+  // treats an over-cap candidate as preclaimed and cannot pick it, and the global selector enforces
+  // MAX_ASSET_REUSE/MIN_REUSE_GAP on final assignment. Unclaimed candidates keep strict priority, and
+  // the gap is still recorded below -- this makes the degrade honest, it does not hide it.
+  const pool = unclaimed.length >= limit
+    ? unclaimed
+    : [...unclaimed, ...deduped.filter(candidate => !unclaimed.includes(candidate))];
   if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }

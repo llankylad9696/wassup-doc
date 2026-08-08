@@ -11988,5 +11988,55 @@
     "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
     "prevHash": "bb7d7df6d742f68b8f70747a796e92005bb74faeacd723120694c8803b0d59bb",
     "entryHash": "7cc7e4a5eb008d571ebe4b1e1adaa1382c4dbb91a1641b580565dabcfc34025c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason author_stock_shortlist.mjs -- the tool history:shortlist actually runs -- had no candidate eligibility filter at all, while its sibling author_media_shortlist.mjs has called lib/candidate_eligibility.mjs disqualify() since that rule was extracted. Being the stage that deci",
+    "startedAt": "2026-08-08T16:08:32.620Z",
+    "finishedAt": "2026-08-08T16:08:40.065Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: author_stock_shortlist.mjs -- the tool history:shortlist actually runs -- had no candidate eligibility filter at all, while its sibling author_media_shortlist.mjs has called lib/candidate_eligibility.mjs disqualify() since that rule was extracted. Being the stage that decides which candidates get paid for review, it is the earliest place an unusable candidate can be excluded, and it was shortlisting an 867px asset as the top entry for beats w",
+    "prevHash": "7cc7e4a5eb008d571ebe4b1e1adaa1382c4dbb91a1641b580565dabcfc34025c",
+    "entryHash": "de70aa773d3baf86b22ee7fab11187a20f6a9f823f47001727ad63c9a3879116"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason author_stock_shortlist.mjs -- the tool history:shortlist actually runs -- had no candidate eligibility filter at all, while its sibling author_media_shortlist.mjs has called lib/candidate_eligibility.mjs disqualify() since that rule was extracted. Being the stage that deci",
+    "startedAt": "2026-08-08T16:08:32.620Z",
+    "finishedAt": "2026-08-08T16:08:40.080Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "de70aa773d3baf86b22ee7fab11187a20f6a9f823f47001727ad63c9a3879116",
+    "entryHash": "d43c57c3b10e0b8d3ae89722b9f8b0e87080256436a38a55c83350488e8284d0"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-08T16:08:53.231Z",
+    "finishedAt": "2026-08-08T16:08:53.255Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit",
+    "prevHash": "d43c57c3b10e0b8d3ae89722b9f8b0e87080256436a38a55c83350488e8284d0",
+    "entryHash": "cd4b3da277830fadc84bb026e12b3f1836be03052bc9e311eba4ab4af5361b89"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-08T16:09:27.476Z",
+    "finishedAt": "2026-08-08T16:09:27.508Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "cd4b3da277830fadc84bb026e12b3f1836be03052bc9e311eba4ab4af5361b89",
+    "entryHash": "2e0bdf3a90bb3752528d3706b883826da2ca87667410ac576cf34f07c713593b"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--strips",
+    "startedAt": "2026-08-08T16:09:54.539Z",
+    "finishedAt": "2026-08-08T16:10:05.311Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "2e0bdf3a90bb3752528d3706b883826da2ca87667410ac576cf34f07c713593b",
+    "entryHash": "27f323b3bfe550ba99d825594328ac990852e14adae9b192ef3553a4ca604707"
   }
 ]
