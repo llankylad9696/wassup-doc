@@ -30,14 +30,16 @@ import { probeGeometry } from "./lib/media_geometry.mjs";
  * failed later at selection. Same shape as the minWidth propagation defect: a hard requirement
  * cannot be enforced upstream if its decision input never arrives.
  */
-export function measureLibraryFile(absolute) {
+export function measureLibraryFile(absolute, mediaType) {
   const probe = probeGeometry(absolute);
   if (probe.error) return { width: null, height: null, duration: null, geometryError: probe.error };
   return {
     width: probe.width,
     height: probe.height,
-    // A still has no meaningful duration; reporting 0 would read as "too short for every slot".
-    duration: probe.durationSec > 0 ? probe.durationSec : null,
+    // Only a video has a duration worth reporting. ffprobe gives a single-frame still a nominal
+    // frame-length duration (0.04s at 25fps), and passing that on would describe every image as a
+    // clip far too short for any slot.
+    duration: mediaType === "video" && probe.durationSec > 0 ? probe.durationSec : null,
     geometryError: null,
   };
 }
@@ -142,7 +144,7 @@ export function registerEntry({
     mediaType, subjectTags, mustShow, intendedUse: intendedUse || "", verifiedContent: verifiedContent || "", storyFunction,
     addedFromProject: addedFromProject || "unknown", addedFromEpisode: addedFromEpisode || "unknown",
     addedAt: new Date().toISOString(), timesReused: 0, lastUsedAt: null,
-    ...measureLibraryFile(dest),
+    ...measureLibraryFile(dest, mediaType),
   };
   index.entries.push(entry);
   saveIndex(index);

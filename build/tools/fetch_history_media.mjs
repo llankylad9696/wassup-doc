@@ -130,8 +130,17 @@ function rejectIfClipHasFace(mediaFile) {
 const libraryGeometry = new Map();
 function geometryOf(entry, absolute) {
   if (Number(entry.width) > 0) return { width: entry.width, height: entry.height, duration: entry.duration ?? null };
-  if (!libraryGeometry.has(absolute)) libraryGeometry.set(absolute, measureLibraryFile(absolute));
+  if (!libraryGeometry.has(absolute)) libraryGeometry.set(absolute, measureLibraryFile(absolute, entry.mediaType));
   return libraryGeometry.get(absolute);
+}
+
+/** Re-measure a persisted library candidate from the local file it already names. */
+function refreshLibraryGeometry(candidate) {
+  const absolute = candidate.downloadUrl || candidate.previewUrl;
+  if (!absolute) return {};
+  if (!libraryGeometry.has(absolute)) libraryGeometry.set(absolute, measureLibraryFile(absolute, candidate.mediaType));
+  const { width, height, duration } = libraryGeometry.get(absolute);
+  return { width, height, duration };
 }
 
 function libraryCandidate(entry) {
@@ -422,7 +431,18 @@ async function buildCandidates() {
       // records carried no decision at all, and the reviewer fail-closed every one of them to
       // action-required. Any future field the reviewer reads but sourcing does not key on belongs
       // in this refresh too.
-      sheet.items[item.name] = { ...priorRecord, actionRequirement: item.actionRequirement };
+      // Library geometry is the same class of field: it describes the bytes, not the search, so a
+      // record whose sourcing key is unchanged can still be carrying the nulls that libraryCandidate
+      // used to emit. Re-measuring on reuse is what stops the deterministic gates staying blind to a
+      // reused beat forever, since its key will never change on its own.
+      sheet.items[item.name] = {
+        ...priorRecord,
+        actionRequirement: item.actionRequirement,
+        candidates: (priorRecord.candidates || []).map((candidate) =>
+          candidate.provider === "library" && !(Number(candidate.width) > 0)
+            ? { ...candidate, ...refreshLibraryGeometry(candidate) }
+            : candidate),
+      };
       reusedNames.add(item.name);
       reusedCount++;
       continue;
