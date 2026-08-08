@@ -725,6 +725,16 @@ async function materializeStrips() {
   const expansionFile = path.join(REVIEW, "frontier_expansion.json");
   if (fs.existsSync(expansionFile)) {
     const request = readJson(expansionFile);
+    // EPISODE IDENTITY IS CHECKED BEFORE BATCH IDENTITY (2026-08-08), and refused rather than
+    // ignored. A stale batchHash is this episode's own superseded request, so skipping it is right.
+    // A blank or foreign episode is a different claim entirely: the artifact cannot be attributed,
+    // and honouring it would materialize one episode's media inside another's review batch. batchHash
+    // would not catch that on its own -- two episodes can share a fixture plan and hash alike.
+    const requestEpisode = String(request.episode || "").toUpperCase();
+    const batchEpisode = String(sheet.episode || "").toUpperCase();
+    if (!requestEpisode || (batchEpisode && requestEpisode !== batchEpisode)) {
+      throw new Error(`frontier_expansion.json names episode "${request.episode ?? ""}" but this candidate batch belongs to "${sheet.episode ?? ""}" -- an expansion request that cannot be attributed to this episode must never materialize media for it. Delete ${path.relative(ROOT, expansionFile)} and re-run the review stage to regenerate it.`);
+    }
     if (request.batchHash !== batchHash) {
       log(`IGNORING ${expansionFile}: batchHash ${request.batchHash} is not the current ${batchHash} -- a stale expansion request must never materialize media for a batch it was not computed against.`);
     } else {

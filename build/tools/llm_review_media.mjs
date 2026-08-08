@@ -33,6 +33,7 @@ import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./li
 // than failing. Resolved once at load: it cannot change mid-run, and a missing profile must stop the
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -45,7 +46,18 @@ const argv = process.argv.slice(2);
 const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
-const EP = (arg("--episode") || process.env.EPISODE_ID || "").toUpperCase();
+// EPISODE IDENTITY IS PROVENANCE, NOT DECORATION (2026-08-08). This resolved --episode/EPISODE_ID
+// only, so a canonical run started without either -- which is how the stage is normally invoked --
+// silently produced an empty string. Every artifact this tool attributes then carried a blank or
+// null episode: the frontier's materialization request, the ledger's episodeIds, and the reviewer
+// call's own attribution. episodeFrom() is the repository's required resolver and already reads the
+// declared production mode, so the canonical path resolves correctly with no flag at all.
+//
+// Fail closed rather than write a blank. An unattributable execution artifact is worse than a
+// stopped run: it cannot be bound to a golden, and it silently pollutes a shared ledger that keys
+// reuse by episode.
+const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
+if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
 if (!NAME && !ALL) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all) [--episode EPxxx]"); process.exit(2); }
 
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");

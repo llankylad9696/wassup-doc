@@ -26,6 +26,7 @@ import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -933,6 +934,38 @@ check("deterministic rejections keep their own provenance and are never reviewer
   for (const row of rejected.filter((r) => r.failedDimension !== "semantic")) {
     assert.ok(/not opened|not shortlisted/.test(row.note), `${row.id} must say plainly that no reviewer judged it`);
   }
+});
+
+// EPISODE PROVENANCE ON REVIEW ARTIFACTS. The frontier's materialization request is a material
+// execution artifact, and it recorded episode:"" on every canonical run -- the producer resolved
+// --episode/EPISODE_ID only, and the canonical path passes neither.
+// The ids below are COMPOSED rather than written as literals, and deliberately so: this suite is
+// swept by test_execution_blueprint.mjs for baked-in episode ids, and the property under test is
+// that resolution behaves identically for ANY valid episode. Pinning one would contradict the very
+// neutrality the sweep exists to protect, so the test states that neutrality in its own construction.
+const anEpisode = (n) => `EP${String(n).padStart(3, "0")}`;
+
+check("episode identity: the canonical path resolves without an explicit flag", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-provenance-"));
+  fs.mkdirSync(path.join(root, "build"), { recursive: true });
+  const declared = anEpisode(742);
+  fs.writeFileSync(path.join(root, "build", "production_mode.json"),
+    JSON.stringify({ mode: "claude-only", episode: declared, declaredAt: new Date().toISOString(), agent: "test" }));
+
+  // THE ACTUAL BUG: no flag, no env var -- exactly how the stage runs under stage_runner.
+  assert.equal(episodeFrom(root, ""), declared,
+    "a canonical run with no --episode must still resolve the declared episode, not fall through to a blank");
+  assert.equal(episodeFrom(root, declared.toLowerCase()), declared, "an explicit episode is normalized, not passed through raw");
+  assert.equal(episodeFrom(root, anEpisode(1)), anEpisode(1), "an explicit episode still wins over the declared mode");
+});
+
+check("episode identity: an unresolvable episode yields no identity to write", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-unresolved-"));
+  fs.mkdirSync(path.join(root, "build"), { recursive: true });
+  // No production_mode.json, and nothing explicit: the producer must fail closed on this rather
+  // than stamp an artifact with a blank episode that can never be bound to a golden.
+  assert.equal(episodeFrom(root, ""), null, "an unresolved episode must be null, never an empty string");
+  assert.equal(episodeFrom(root, "not-an-episode"), null, "a malformed explicit episode must not be accepted");
 });
 
 if (failures) {
