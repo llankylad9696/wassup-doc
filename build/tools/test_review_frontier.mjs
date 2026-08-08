@@ -296,7 +296,13 @@ await checkAsync("an unrelievable conflict exhausts its bounds and stops with an
   assert.notEqual(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE", "a blocked frontier must never report a schedulable video");
 });
 
-await checkAsync("a conflict whose only remaining candidates score zero relevance stops for diagnosis, unexpanded", async () => {
+await checkAsync("SUPERSEDED BY TIER 2: a zero-relevance-only conflict is now put to the reviewer, not abandoned", async () => {
+  // This check previously asserted the opposite -- that the loop stopped at RELEVANCE_BLOCKED and
+  // bought nothing "without a deliberate decision". That decision has now been taken, on evidence:
+  // 8 of 24 selected picks in the accepted fixture assignment scored lexical relevance 0 and the
+  // semantic reviewer graded them as high as 96.3, so refusing to even ASK about a zero-scored
+  // candidate was withholding likely-good media from a beat the solver had already dead-ended on.
+  // The ordering is unchanged (positive first); only the hard stop is gone.
   const w = world([
     { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
     { name: "b1", pool: [
@@ -306,9 +312,10 @@ await checkAsync("a conflict whose only remaining candidates score zero relevanc
     ] },
   ]);
   const out = await resolveByExpansion(w);
-  assert.equal(out.frontier.status, FRONTIER_STATUS.RELEVANCE_BLOCKED);
-  assert.deepEqual(w.calls, [], "zero-relevance candidates must not be bought without a deliberate decision");
-  assert.notEqual(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+  assert.equal(w.calls.length, 1, `exactly one zero-scored candidate should be bought, got ${w.calls.join(", ")}`);
+  assert.ok(w.calls[0].startsWith("b1<-z"), "and only on the binding beat");
+  assert.equal(out.frontier.exposures[0].tier, 2);
+  assert.equal(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
 });
 
 await checkAsync("a materialization-only round hands back instead of spinning, and materializes only the selected pair", async () => {
@@ -340,6 +347,91 @@ await checkAsync("a deterministically ineligible candidate is never offered, how
   assert.deepEqual(w.calls, ["b1<-u1"]);
   assert.equal(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
 });
+
+
+// ------------------------------------------- tier 2: zero lexical relevance is not an eligibility gate
+//
+// Tier 2 changes what may be ASKED, never what may be CONCLUDED. It fires only when the
+// positive-relevance frontier is exhausted on a beat the solver itself named as binding.
+
+await checkAsync("tier 1 first: a positive-relevance candidate is bought before any zero-scored one", async () => {
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "zero", hash: "sha256:Z", relevance: 0 },
+      { id: "positive", hash: "sha256:P", relevance: 40 },
+    ] },
+  ]);
+  const out = await resolveByExpansion(w);
+  assert.deepEqual(w.calls, ["b1<-positive"], "the ranked signal still orders spend; zero is last, not first");
+  assert.equal(out.frontier.exposures[0].tier, 1);
+  assert.equal(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
+await checkAsync("THE ADVERSARIAL CASE: a zero-scored candidate the reviewer likes is no longer withheld", async () => {
+  // The live shape. The only unreviewed candidate left on the binding beat scores zero and turns out
+  // to be perfectly good -- which is the semantic reviewer's call, not the lexical scorer's.
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "zero", hash: "sha256:Z", relevance: 0 },
+    ] },
+  ]);
+  const out = await resolveByExpansion(w);
+  assert.deepEqual(w.calls, ["b1<-zero"]);
+  assert.equal(out.frontier.exposures[0].tier, 2, "the exposure must record that it was bought at tier 2");
+  assert.equal(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE");
+});
+
+await checkAsync("a zero-scored candidate is only REVIEWABLE -- a FAIL never becomes an edge", async () => {
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "zero", hash: "sha256:Z", relevance: 0 },
+    ] },
+  ], () => false);
+  const out = await resolveByExpansion(w);
+  assert.deepEqual(w.calls, ["b1<-zero"], "it was asked");
+  assert.notEqual(out.assignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
+    "and it was refused -- scheduling pressure does not manufacture a semantic pass");
+  assert.equal(w.calls.filter((c) => c === "b1<-zero").length, 1, "a REVIEWED_FAIL is never re-bought");
+});
+
+await checkAsync("tier 2 never widens a beat the solver did not name as binding", async () => {
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "zero", hash: "sha256:Z", relevance: 0 },
+    ] },
+    // A comfortable beat with its own unreviewed zero-scored candidate. Not in conflict, so it must
+    // not be touched however much budget remains.
+    { name: "calm", pool: [
+      { id: "own", hash: "sha256:O", relevance: 70, verdict: "pass" },
+      { id: "spare", hash: "sha256:S", relevance: 0 },
+    ] },
+  ]);
+  await resolveByExpansion(w);
+  assert.ok(!w.calls.some((c) => c.startsWith("calm<-")), `an unrelated beat was widened: ${w.calls.join(", ")}`);
+});
+
+await checkAsync("tier 2 relaxes the ranking signal, never a real eligibility gate", async () => {
+  const w = world([
+    { name: "b0", pool: [{ id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" }] },
+    { name: "b1", pool: [
+      { id: "a", hash: "sha256:A", relevance: 90, verdict: "pass" },
+      { id: "undersized", hash: "sha256:U", relevance: 0, ineligible: "width 867px is below the 1200px minimum for this beat" },
+    ] },
+  ]);
+  const out = await resolveByExpansion(w);
+  assert.deepEqual(w.calls, [], "a deterministically ineligible candidate is never bought at any tier");
+  assert.equal(out.frontier.status, FRONTIER_STATUS.EXHAUSTED,
+    "with nothing buyable left this is exhaustion, not relevance-blocking");
+});
+
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);

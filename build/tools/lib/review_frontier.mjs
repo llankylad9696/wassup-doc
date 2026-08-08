@@ -186,9 +186,10 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
       relevance: pick.relevance,
       // Honest about what is and is not known: content identity is only established by opening the
       // media during review, so before that this can describe the conflict but not promise relief.
-      relief: contested.size
+      relief: (contested.size
         ? `the ${contested.size} content ${contested.size === 1 ? "identity" : "identities"} currently eligible here were refused by the reuse cap or the minimum gap; this candidate has not been judged, so it is a distinct source of a possible edge rather than a fourth claim on the same bytes`
-        : "every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one",
+        : "every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one")
+        + (mode === "positive" ? "" : "; it scores zero lexical relevance, which ranks it last but says nothing about whether it satisfies the beat -- the semantic reviewer decides that"),
       priorVerdict: false,
       remoteCallRequired: true,
       // Materialize ONLY what the conflict selected. Fetching every candidate eagerly would trade
@@ -196,6 +197,9 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
       materializationRequired: !!pick.materializationRequired,
       state: pick.state,
       deadEndCount: binding.deadEndCount ?? null,
+      // Which expansion tier bought this judgement. Tier 2 means the lexical signal had nothing left
+      // to offer for this beat and the semantic reviewer is being asked the question directly.
+      tier: mode === "positive" ? 1 : 2,
     });
     if (exposures.length >= remainingBudget) break;
   }
@@ -224,6 +228,21 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
  *
  *  It stops the INSTANT the graph is feasible. Continuing to widen a video that can already be cut
  *  is spending on a contradiction that no longer exists. */
+// TIER 2: ZERO LEXICAL RELEVANCE IS A RANKING SIGNAL, NOT AN ELIGIBILITY GATE (2026-08-08).
+//
+// Tier 1 spends on positive-relevance candidates first -- that ordering is sound and unchanged.
+// What was not defensible is stopping there. Measured on the accepted fixture assignment: 8 of 24
+// selected picks scored lexical relevance 0, and the semantic reviewer graded those 96.3, 86.3 and
+// 80.5. A zero score plainly does not predict a semantic refusal on this corpus, so using it as a
+// HARD gate withheld six candidate/beat pairs on binding conflict beats that the reviewer would very
+// likely have passed -- leaving the frontier unable to relieve the exact conflict it exists for.
+//
+// Tier 2 changes what may be ASKED, never what may be CONCLUDED. A zero-relevance candidate becomes
+// UNREVIEWED_ELIGIBLE -> semantic review -> PASS or FAIL like any other. It never becomes an edge in
+// the semantic-pass graph because scheduling needed one. It fires only when tier 1 is exhausted on a
+// beat the solver itself named as binding, only for candidates already inside the deterministic
+// reservoir that clear every real eligibility gate, and only within the existing round/per-beat/
+// per-run bounds. Everything the lexical scorer does elsewhere is untouched.
 export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, reviewPair, onRound, mode = "positive" }) {
   let state = await solve();
   let rounds = 0;
@@ -243,6 +262,12 @@ export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, revie
       reviewedCounts.set(b.beat, await reviewedCountOf(b.beat));
     }
     frontier = planExpansion({ bindingBeats, pools, reviewedCounts, spent: judgments, round: rounds, mode });
+    // Escalate to tier 2 ONLY on the specific refusal that says the lexical filter -- not a
+    // judgement, not a bound, not an empty pool -- is what is withholding the remaining candidates.
+    // Every other non-expandable status still ends the loop exactly as before.
+    if (frontier.status === FRONTIER_STATUS.RELEVANCE_BLOCKED && mode === "positive") {
+      frontier = planExpansion({ bindingBeats, pools, reviewedCounts, spent: judgments, round: rounds, mode: "any" });
+    }
     if (frontier.status !== FRONTIER_STATUS.EXPANDABLE) break;
 
     await onRound?.({ round: rounds + 1, frontier, judgmentsSpent: judgments });

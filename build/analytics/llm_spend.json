@@ -125488,6 +125488,23 @@
       "promptSha256": "748756b78c6b365dd95c21828ef622bfdd5b71f0a850cc6accdfd7a43cedc170",
       "outcome": "error",
       "errorClass": "unknown"
+    },
+    {
+      "at": "2026-08-08T16:41:42.473Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "promptTokens": 1705,
+      "completionTokens": 608,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "last-probed-2026-07-26",
+      "attempts": 1,
+      "promptSha256": "748756b78c6b365dd95c21828ef622bfdd5b71f0a850cc6accdfd7a43cedc170",
+      "outcome": "ok",
+      "errorClass": null
     }
   ]
 }

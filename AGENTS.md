@@ -77,6 +77,28 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   and is permanently ledgered with that commit and before/after hashes; uncommitted AUTO drift
   fails closed. Moving a file between tiers is itself HARDCODED. Always inspect the exact lists
   before editing. `build/approved_designed_assets.json` is USER-ONLY/HARDCODED.
+  **Gate integrity is CHANGE control, not RUN control (2026-08-08, recorded as the intended
+  production contract).** Every `--reapprove-gates` in this project's history so far has come from
+  modifying the agent itself — engine code, gate semantics, schemas, invariant-sensitive logic —
+  which is exactly when a human must re-establish the trusted baseline. It is NOT what a healthy
+  production run looks like. The end state is one command or UI action producing an episode
+  top to bottom with no approval prompts:
+
+      NORMAL PRODUCTION:  approved engine + approved profiles/config + episode inputs
+                          -> startup integrity verification -> PASS -> unattended execution
+      INTEGRITY MISMATCH: protected engine changed unexpectedly -> FAIL CLOSED, do not produce
+      ENGINE/POLICY EDIT: deliberate change to protected files -> drift detected
+                          -> explicit integrator/user reapproval of the new baseline
+
+  Runtime variation — a different episode, topic, niche, language, channel, format, media set or
+  pacing — must resolve through approved runtime profiles and context, never by editing a HARDCODED
+  engine file. If a new episode cannot be produced without a reapproval, that is a defect in where a
+  decision lives, not a property of the gate system. This is the reason channel/niche/audience/format
+  decisions keep being moved out of universal code. Deliberate human checkpoints that remain later
+  (final publish approval, credential changes, major policy changes, LOCKED profile edits) are
+  product decisions, not engine limitations. Do not redesign the gate system to achieve this; it is
+  recorded here so later autonomy work does not quietly turn change-control gates into runtime gates.
+
   `stage_runner.mjs` accepts only exact HARDCODED package-script stage/child prefixes.
   `requireStageContext()` validates the random capability hash, fresh heartbeat, and process
   owner; copied run IDs and static environment markers are not authority.

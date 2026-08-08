@@ -12078,5 +12078,25 @@
     "outputSummary": "",
     "prevHash": "c979d906b0d67c7a2a03d925730ba34e2fae3eaf611ceb0588ea8347adcce7f5",
     "entryHash": "e163f95bd99f1d699edb1c4838dce73e4b1696a89704fcf06e79b4f6a6701f56"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run ",
+    "startedAt": "2026-08-08T16:40:24.816Z",
+    "finishedAt": "2026-08-08T16:40:32.509Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run at 170 judgements across 26 beats with zero adaptive expansions. Review frontier membership is now explicit and separate from cache availability, with build/config/media_rev",
+    "prevHash": "e163f95bd99f1d699edb1c4838dce73e4b1696a89704fcf06e79b4f6a6701f56",
+    "entryHash": "6775d12b85129ed3fc35bc1be1e8158fd3bd06fe81aeb7ea9f912457d5906ed8"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run ",
+    "startedAt": "2026-08-08T16:40:24.816Z",
+    "finishedAt": "2026-08-08T16:40:32.526Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "6775d12b85129ed3fc35bc1be1e8158fd3bd06fe81aeb7ea9f912457d5906ed8",
+    "entryHash": "b4ad81d33ce314f17a9db2dd53879218f0e312383787c0d85b36c29a0c7b8095"
   }
 ]

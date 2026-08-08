@@ -2,254 +2,36 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-08T16:26:45.094Z",
+  "updatedAt": "2026-08-08T16:41:43.258Z",
   "lastCompleted": {
-    "runId": "4d068f51-0b73-4bc3-bb62-2a9ebc36abe6",
-    "stage": "history-selections",
+    "runId": "a1515997-bfd7-4681-b83a-61ad522a67cb",
+    "stage": "production-mode",
     "status": "completed",
-    "agent": "claude",
+    "agent": "user",
     "episode": "EP900",
-    "pid": 12496,
+    "pid": 31732,
     "parentRunId": null,
-    "startedAt": "2026-08-08T16:26:40.170Z",
-    "updatedAt": "2026-08-08T16:26:45.094Z",
-    "next": "run the immutable media census",
+    "startedAt": "2026-08-08T16:40:24.749Z",
+    "updatedAt": "2026-08-08T16:40:32.543Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--apply-selections"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--reason",
+      "the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run at 170 judgements across 26 beats with zero adaptive expansions. Review frontier membership is now explicit and separate from cache availability, with build/config/media_review_policy.json initialReviewBudgetPerBeat activating the top three candidates initially and solver-directed expansion activating additional reservoir candidates only when required, while cached verdicts satisfy activated requests without themselves widening the frontier (candidateVerdicts is cleared per full pass, since the populated fixture ledger would otherwise have honoured the budget in remote calls while restoring the old 6-7-wide decision surface for free). The comparative rejected[] floor now derives from candidates actually reviewed rather than the whole batch, because a 3-review beat has 2 real losers and a batch-derived floor of 3 could only be met by buying a review to fill the record or by labelling an unjudged reservoir candidate rejected; deterministic exclusions keep their own rejectionStage provenance. The wide shortlist that fixed candidate starvation is unchanged. 11 new regressions in test_review_scoring.mjs."
     ],
     "details": {
-      "internalTokenHash": "b396ab687e68ff8164375ace3069a12dced34c23b21289ee03852761a07fc1fc",
-      "approvedScript": "history:apply",
+      "internalTokenHash": "37a7f07221f6af35bafdad53f20688508f7fa4f2f22e811e1f1a61ba4e573417",
+      "approvedScript": "mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-08T16:26:45.094Z"
+    "completedAt": "2026-08-08T16:40:32.543Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "103a3aa9-ec3e-4af0-8568-10eb9e404772",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 6108,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:07.836Z",
-      "updatedAt": "2026-08-07T16:13:07.836Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_3_detail_shot003_open-media"
-      ],
-      "details": {
-        "internalTokenHash": "614fcf7d9a4d159e01c29cff294e1a5951f88ec85db4f50dbb501d6bc312547b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "103a3aa9-ec3e-4af0-8568-10eb9e404772",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 6108,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:07.836Z",
-      "updatedAt": "2026-08-07T16:13:08.452Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_3_detail_shot003_open-media"
-      ],
-      "details": {
-        "internalTokenHash": "614fcf7d9a4d159e01c29cff294e1a5951f88ec85db4f50dbb501d6bc312547b",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "71591418-105c-4909-ad50-82dd190ff324",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 27580,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:15.427Z",
-      "updatedAt": "2026-08-07T16:13:15.427Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_shot001_stock"
-      ],
-      "details": {
-        "internalTokenHash": "fe75ca89949dea851523b26a5a9e31df513ea9216ae24f31abaf6a3c793e193f",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "71591418-105c-4909-ad50-82dd190ff324",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 27580,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:15.427Z",
-      "updatedAt": "2026-08-07T16:13:15.807Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_shot001_stock"
-      ],
-      "details": {
-        "internalTokenHash": "fe75ca89949dea851523b26a5a9e31df513ea9216ae24f31abaf6a3c793e193f",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "d5b99bd2-0112-4531-9f23-f7a1ab1f3fff",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 30252,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:22.739Z",
-      "updatedAt": "2026-08-07T16:13:22.739Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_shot002_stock"
-      ],
-      "details": {
-        "internalTokenHash": "04de185d50539145f0a55aac7988f410475c07f48aac6f995afc67c59ebf0f61",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "d5b99bd2-0112-4531-9f23-f7a1ab1f3fff",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 30252,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:22.739Z",
-      "updatedAt": "2026-08-07T16:13:23.384Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_shot002_stock"
-      ],
-      "details": {
-        "internalTokenHash": "04de185d50539145f0a55aac7988f410475c07f48aac6f995afc67c59ebf0f61",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "fd691165-7f50-4152-acb4-b5471ef755f6",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 13976,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:30.315Z",
-      "updatedAt": "2026-08-07T16:13:30.315Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_detail_shot001_stock"
-      ],
-      "details": {
-        "internalTokenHash": "4435f169df1f6ce55f98c63e888820f010a043060806849915ad3045959f732a",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "fd691165-7f50-4152-acb4-b5471ef755f6",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 13976,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:30.315Z",
-      "updatedAt": "2026-08-07T16:13:30.762Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_detail_shot001_stock"
-      ],
-      "details": {
-        "internalTokenHash": "4435f169df1f6ce55f98c63e888820f010a043060806849915ad3045959f732a",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
-    {
-      "runId": "b6ae4712-eb06-4d01-864b-0cfa2c31962f",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 29848,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:13:37.808Z",
-      "updatedAt": "2026-08-07T16:13:37.809Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "item_2_detail_shot002_open-media"
-      ],
-      "details": {
-        "internalTokenHash": "02755383f34b661ae6bb37d87665a2927ef2cd352952a7eb6e132bbc4ce2b17e",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
     {
       "runId": "b6ae4712-eb06-4d01-864b-0cfa2c31962f",
       "stage": "llm-media-review-draft",
@@ -12238,30 +12020,250 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "79756d42-585b-43e3-8de3-c9d871b308c7",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 11584,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:39:52.180Z",
+      "updatedAt": "2026-08-08T16:39:52.180Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "45467872c7e367fb9247453c2e68e1260b46657fd853c8320dd2bc002ad305e8",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "79756d42-585b-43e3-8de3-c9d871b308c7",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 11584,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:39:52.180Z",
+      "updatedAt": "2026-08-08T16:39:52.421Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "45467872c7e367fb9247453c2e68e1260b46657fd853c8320dd2bc002ad305e8",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
+    },
+    {
+      "runId": "a1515997-bfd7-4681-b83a-61ad522a67cb",
+      "stage": "production-mode",
+      "status": "started",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 31732,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:24.749Z",
+      "updatedAt": "2026-08-08T16:40:24.750Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run at 170 judgements across 26 beats with zero adaptive expansions. Review frontier membership is now explicit and separate from cache availability, with build/config/media_review_policy.json initialReviewBudgetPerBeat activating the top three candidates initially and solver-directed expansion activating additional reservoir candidates only when required, while cached verdicts satisfy activated requests without themselves widening the frontier (candidateVerdicts is cleared per full pass, since the populated fixture ledger would otherwise have honoured the budget in remote calls while restoring the old 6-7-wide decision surface for free). The comparative rejected[] floor now derives from candidates actually reviewed rather than the whole batch, because a 3-review beat has 2 real losers and a batch-derived floor of 3 could only be met by buying a review to fill the record or by labelling an unjudged reservoir candidate rejected; deterministic exclusions keep their own rejectionStage provenance. The wide shortlist that fixed candidate starvation is unchanged. 11 new regressions in test_review_scoring.mjs."
+      ],
+      "details": {
+        "internalTokenHash": "37a7f07221f6af35bafdad53f20688508f7fa4f2f22e811e1f1a61ba4e573417",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "a1515997-bfd7-4681-b83a-61ad522a67cb",
+      "stage": "production-mode",
+      "status": "completed",
+      "agent": "user",
+      "episode": "EP900",
+      "pid": 31732,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:24.749Z",
+      "updatedAt": "2026-08-08T16:40:32.543Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--reason",
+        "the production review stage equated shortlist width with paid semantic review breadth, automatically scoring all 6-7 reservoir candidates per beat before global feasibility was known, so the adaptive frontier could not control spend -- measured on the accepted fixture run at 170 judgements across 26 beats with zero adaptive expansions. Review frontier membership is now explicit and separate from cache availability, with build/config/media_review_policy.json initialReviewBudgetPerBeat activating the top three candidates initially and solver-directed expansion activating additional reservoir candidates only when required, while cached verdicts satisfy activated requests without themselves widening the frontier (candidateVerdicts is cleared per full pass, since the populated fixture ledger would otherwise have honoured the budget in remote calls while restoring the old 6-7-wide decision surface for free). The comparative rejected[] floor now derives from candidates actually reviewed rather than the whole batch, because a 3-review beat has 2 real losers and a batch-derived floor of 3 could only be met by buying a review to fill the record or by labelling an unjudged reservoir candidate rejected; deterministic exclusions keep their own rejectionStage provenance. The wide shortlist that fixed candidate starvation is unchanged. 11 new regressions in test_review_scoring.mjs."
+      ],
+      "details": {
+        "internalTokenHash": "37a7f07221f6af35bafdad53f20688508f7fa4f2f22e811e1f1a61ba4e573417",
+        "approvedScript": "mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    },
+    {
+      "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13936,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:55.085Z",
+      "updatedAt": "2026-08-08T16:40:55.085Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13936,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:55.085Z",
+      "updatedAt": "2026-08-08T16:41:10.117Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13936,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:55.085Z",
+      "updatedAt": "2026-08-08T16:41:25.122Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+      "stage": "llm-media-review-draft",
+      "status": "running",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13936,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:55.085Z",
+      "updatedAt": "2026-08-08T16:41:40.127Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "event": "running"
+    },
+    {
+      "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 13936,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:40:55.085Z",
+      "updatedAt": "2026-08-08T16:41:43.258Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "note": "child process still running",
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "3100aa5b-9015-4243-90c6-46af424c52ad",
-    "stage": "history-review-artifacts",
+    "runId": "7c7d8851-831a-432a-9111-7d78184a070a",
+    "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 23544,
+    "pid": 13936,
     "parentRunId": null,
-    "startedAt": "2026-08-08T16:22:53.037Z",
-    "updatedAt": "2026-08-08T16:22:53.460Z",
-    "next": "inspect every preview strip and waveform",
+    "startedAt": "2026-08-08T16:40:55.085Z",
+    "updatedAt": "2026-08-08T16:41:43.258Z",
+    "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--strips"
+      "build/tools/llm_review_media.mjs",
+      "--all"
     ],
     "details": {
-      "internalTokenHash": "2348d527995d7a1b572009e4c5e08d0fb2d94d0bcca0ac08cbb0cc3878aa5692",
-      "approvedScript": "history:strips",
+      "internalTokenHash": "6eca2bc429a190562779d2d86b660bb4ee6837ca9533dcc9d555ac30397aaf8f",
+      "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
+    "note": "child process still running",
     "error": "command exited 1",
-    "failedAt": "2026-08-08T16:22:53.460Z"
+    "failedAt": "2026-08-08T16:41:43.258Z"
   }
 }

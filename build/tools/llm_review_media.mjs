@@ -905,10 +905,11 @@ const run = async () => {
   // PRE-SPEND MANIFEST. Printed before any call is made, because "we widened the search" is not an
   // account of what was bought. Every line here is one paid judgement.
   const announce = ({ round, frontier: plan, judgmentsSpent }) => {
-    console.log(`\nADAPTIVE REVIEW FRONTIER -- round ${round}/${MAX_EXPANSION_ROUNDS}, positive-relevance candidates only`);
+    const tier2 = plan.exposures.some((e) => e.tier === 2);
+    console.log(`\nADAPTIVE REVIEW FRONTIER -- round ${round}/${MAX_EXPANSION_ROUNDS}, ${tier2 ? "TIER 2: the positive-relevance frontier is exhausted on the binding beats, so zero-lexical-relevance candidates are being put to the semantic reviewer" : "tier 1: positive-relevance candidates only"}`);
     console.log(`  bounds: <=${MAX_NEW_JUDGMENTS} new judgement(s)/run (${judgmentsSpent} spent), <=${MAX_REVIEWED_PER_BEAT} reviewed candidate(s)/beat`);
     for (const e of plan.exposures) {
-      console.log(`  ${e.beat} <- ${e.candidateId}  relevance ${e.relevance}  prior verdict: no  remote call: yes`);
+      console.log(`  ${e.beat} <- ${e.candidateId}  relevance ${e.relevance}  tier ${e.tier ?? 1}  prior verdict: no  remote call: yes`);
       console.log(`      ${e.relief}`);
     }
   };
