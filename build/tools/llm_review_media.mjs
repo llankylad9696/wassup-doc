@@ -823,7 +823,13 @@ const run = async () => {
   // real media gap and is reported as one; it must not make the schedulable remainder look broken,
   // so feasibility is proven over the beats that actually have something to schedule.
   const solve = () => {
-    const orderedNames = names.filter((n) => scoredBeats.has(n));
+    // beatState, not scoredBeats: a beat whose activated candidates all failed the floors yields no
+    // pick, so it never reaches scoredBeats -- and until it appears in the graph the frontier cannot
+    // see that it is starved, let alone that it still has candidates worth buying. It enters with
+    // zero eligible candidates, so it can never affect the schedulable assignment; it is here only
+    // so expansion can reach it. beatState's own contract already anticipates this: "a beat that
+    // failed on merit is exactly the kind one more judgement can rescue".
+    const orderedNames = names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
     const assignment = assignGlobally(schedulable);
