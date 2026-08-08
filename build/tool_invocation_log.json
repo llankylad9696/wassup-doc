@@ -11978,5 +11978,15 @@
     "outputSummary": "",
     "prevHash": "85c375061f90ba96628e63b6f2a664918b2af44f4d648d4784f87ba0ec73dcec",
     "entryHash": "bb7d7df6d742f68b8f70747a796e92005bb74faeacd723120694c8803b0d59bb"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/llm_review_media.mjs",
+    "startedAt": "2026-08-08T16:05:48.298Z",
+    "finishedAt": "2026-08-08T16:05:48.298Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
+    "prevHash": "bb7d7df6d742f68b8f70747a796e92005bb74faeacd723120694c8803b0d59bb",
+    "entryHash": "7cc7e4a5eb008d571ebe4b1e1adaa1382c4dbb91a1641b580565dabcfc34025c"
   }
 ]

@@ -1,5 +1,12 @@
 import fs from 'node:fs';
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed } from './lib/review.mjs';
+// THIS IS THE EARLIEST STAGE THAT CAN EXCLUDE AN UNUSABLE CANDIDATE (2026-08-08). It decides the
+// review budget, so anything it shortlists is what gets paid for. It had no eligibility filter at
+// all -- its sibling author_media_shortlist.mjs has called disqualify() since the rule was extracted,
+// and this tool, the one history:shortlist actually runs, was never updated. That is how an 867px
+// candidate became the top shortlist entry for a beat with a 1200px floor, and then the only
+// reviewed candidate that scored. Same single definition every downstream stage uses.
+import { disqualify } from './lib/candidate_eligibility.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -48,7 +55,14 @@ const gaps = [];
 let position = -1;
 for(const [name,record] of Object.entries(data.items)){
   position++;
-  let candidates=Array.isArray(record.candidates)?record.candidates:[];
+  const offered=Array.isArray(record.candidates)?record.candidates:[];
+  const refused=[];
+  let candidates=offered.filter(candidate=>{
+    const reason=disqualify(record,candidate);
+    if(reason)refused.push(`${candidate.id} (${reason})`);
+    return !reason;
+  });
+  if(refused.length)console.log(`  ${name}: ${refused.length} candidate(s) deterministically ineligible, excluded before review: ${refused.join('; ')}`);
   const triageOrder=triageByName[name]?.recommendedOrder;
   if(Array.isArray(triageOrder)&&triageOrder.length){
     const rank=new Map(triageOrder.map((id,i)=>[id,i]));
