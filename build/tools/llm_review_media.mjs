@@ -932,6 +932,10 @@ const run = async () => {
       : addition;
     beatState.set(exposure.beat, merged);
     if (merged.ok) scoredBeats.set(exposure.beat, merged); else scoredBeats.delete(exposure.beat);
+    // RESCUING A BEAT MUST RETRACT ITS GAP. Expansion exists precisely to relieve a beat that
+    // phase 1 could not fill, so the phase-1 failure is now superseded fact. Leaving it standing
+    // reported a beat as needing re-sourcing in the same run that found and picked its media.
+    if (merged.ok) { for (let i = failures.length - 1; i >= 0; i -= 1) if (failures[i].name === exposure.beat) failures.splice(i, 1); }
     recordVerdicts(exposure.beat, merged);
     flush();
   };
