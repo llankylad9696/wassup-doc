@@ -24,7 +24,7 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
-import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS } from "./lib/review_frontier.mjs";
+import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
@@ -89,6 +89,15 @@ const reviewerModels = new Set();
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
+// A PRIOR RUN'S VERDICTS ARE NOT THIS RUN'S FRONTIER (2026-08-08). selections.json is read back in
+// so an interrupted run can resume, but candidateVerdicts is the record of what the CURRENT run
+// activated and judged -- it is what semanticPassGraph builds the edit from. Carrying a previous
+// pass's rows forward would let candidates this run never activated decide the video anyway: the
+// fixture ledger already holds verdicts for every reservoir candidate, so a full pass would honour
+// the initial budget in remote calls while quietly restoring the old 6-7-wide decision surface for
+// free. Every beat this run scores rewrites its own entry below; clearing first means a beat that
+// is NOT scored this pass cannot contribute stale edges either.
+if (ALL) selectionDoc.candidateVerdicts = {};
 
 // Cross-allocation collision awareness (2026-07-29): genuinely comparing every candidate surfaced a
 // new problem -- several beats' honestly-best real candidate is the SAME asset (overlapping stock
@@ -515,7 +524,23 @@ async function scoreBeat(name, onlyIds = null) {
   // scored first took the asset, and a later beat that needed it was told to go find different media.
   // The global selector enforces the cap and the gap properly, so every candidate must be scored --
   // the selector cannot choose an option nobody judged. Cost is bounded by the shortlist size.
-  const reviewable = candidates;
+  // ACTIVATE THE INITIAL BUDGET, NOT THE WHOLE RESERVOIR (2026-08-08). `candidates` is the beat's
+  // review RESERVOIR -- deliberately wide, because the global selector and the adaptive frontier both
+  // need real alternatives to reach for. Scoring all of it before the solver has said anything is
+  // what made the frontier unable to control spend: measured 170 judgements over 26 beats with zero
+  // adaptive expansions, because everything the frontier could have expanded into was already bought.
+  //
+  // `onlyIds` is the adaptive frontier activating a specific pair, so it is honoured exactly. The
+  // unactivated remainder stays UNREVIEWED_ELIGIBLE and is genuinely unjudged -- it is not rejected,
+  // and (see activatedVerdicts) any historical ledger verdict it may have does not speak for it.
+  //
+  // Initial activation takes the reservoir's own ranking order, which is relevance-ranked by
+  // candidate generation and preserved by the shortlister. Choosing by scheduling convenience instead
+  // would optimise the wrong thing: the first pass is asking "what is the strongest fit for this
+  // beat", and constraint relief is the adaptive round's job.
+  const activationLimit = Array.isArray(onlyIds) ? candidates.length : INITIAL_REVIEW_BUDGET_PER_BEAT;
+  const reviewable = candidates.slice(0, activationLimit);
+  const deferred = candidates.slice(activationLimit);
   const preclaimed = [];
   const preclaimedCount = preclaimed.length;
 
@@ -541,7 +566,7 @@ async function scoreBeat(name, onlyIds = null) {
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
-  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason }, costUsd: totalCostUsd });
+  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
 }
 
 // TURN A SET OF SCORED ROWS INTO A BEAT VERDICT. Shared by the initial review pass and by every
@@ -865,6 +890,8 @@ const run = async () => {
           skipped: prior.context.skipped,
           ineligible: prior.context.ineligible,
           ineligibleReason: prior.context.ineligibleReason,
+          // An expansion activates one deferred candidate; the rest stay deferred and unjudged.
+          deferred: (prior.context.deferred || []).filter((c) => !addition.context.candidates.some((a) => a.id === c.id)),
         },
         costUsd: (prior.costUsd || 0) + (addition.costUsd || 0),
       })

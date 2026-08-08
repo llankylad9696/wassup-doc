@@ -55,9 +55,57 @@ export const FRONTIER_STATUS = {
 // widening until something works is the same failure as a retry loop that keeps trying until the
 // error goes away. Each bound is a separate question: how many times may we reconsider, how deep may
 // any one beat go, and how much may a single run spend in total.
-export const MAX_EXPANSION_ROUNDS = Number(process.env.REVIEW_FRONTIER_MAX_ROUNDS || 3);
-export const MAX_REVIEWED_PER_BEAT = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || 6);
-export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENTS || 12);
+import fs from "node:fs";
+import path from "node:path";
+
+// Owned by build/config/media_review_policy.json so every review-cost input sits in one policy file
+// rather than as literals spread through reviewer code. Env vars still override for diagnosis.
+const POLICY = (() => {
+  const fallback = {initialReviewBudgetPerBeat: 3, maxExpansionRounds: 3, maxReviewedPerBeat: 6, maxNewJudgmentsPerRun: 12};
+  try {
+    const file = path.join(process.cwd(), "build", "config", "media_review_policy.json");
+    const loaded = JSON.parse(fs.readFileSync(file, "utf8"));
+    // Fail closed on a malformed value rather than silently reverting to an unbounded-feeling default.
+    for (const key of Object.keys(fallback)) {
+      const value = Number(loaded[key]);
+      if (!Number.isFinite(value) || value < 1) throw new Error(`media_review_policy.json: ${key} must be a positive number, got ${JSON.stringify(loaded[key])}`);
+    }
+    return loaded;
+  } catch (error) {
+    if (error instanceof Error && /media_review_policy\.json:/.test(error.message)) throw error;
+    return fallback;
+  }
+})();
+
+// THE INITIAL REVIEW BUDGET IS NOT THE RESERVOIR WIDTH (2026-08-08).
+//
+// It used to be, by omission: llm_review_media.mjs scored every materialized shortlisted candidate
+// before the solver had said anything, so "K" was whatever the shortlist happened to be. Measured on
+// the accepted fixture run: 170 judgements across 26 beats (6.5/beat) with ZERO adaptive expansions.
+// The frontier below cannot control spend when it sits downstream of a stage that has already bought
+// everything the frontier could later expand into -- and the narrow-shortlist era only looked
+// correct because cross-beat claiming was starving beats down to three candidates by accident.
+//
+// Four concepts, deliberately independent: the deterministic candidate pool, the review reservoir
+// (shortlist), the ACTIVE semantic frontier, and the final selection. This value governs only the
+// third.
+export const INITIAL_REVIEW_BUDGET_PER_BEAT = Number(process.env.INITIAL_REVIEW_BUDGET || POLICY.initialReviewBudgetPerBeat);
+export const MAX_EXPANSION_ROUNDS = Number(process.env.REVIEW_FRONTIER_MAX_ROUNDS || POLICY.maxExpansionRounds);
+export const MAX_REVIEWED_PER_BEAT = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || POLICY.maxReviewedPerBeat);
+export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENTS || POLICY.maxNewJudgmentsPerRun);
+
+// FRONTIER MEMBERSHIP IS NOT CACHE AVAILABILITY (2026-08-08).
+//
+// The verdict ledger persists across runs, so a reservoir candidate the current run never activated
+// can still have a perfectly valid historical PASS sitting on disk. Letting that verdict into the
+// current semantic-pass graph would honour the new budget in remote calls while quietly restoring
+// the old fan-out in DECISIONS -- the selector would again be choosing among all 6-7, just for free.
+// A cached verdict makes an ACTIVATED candidate cost nothing. It never activates one.
+export function activatedVerdicts(verdicts = [], activatedIds) {
+  if (!activatedIds) return verdicts;
+  const active = activatedIds instanceof Set ? activatedIds : new Set(activatedIds);
+  return verdicts.filter((v) => active.has(v.id));
+}
 
 /** Label each candidate in a beat's full deterministic pool. `verdicts` are the reviewer's own
  *  recorded judgements; `ineligible` is the model-free disqualification map (wrong media type, rights,

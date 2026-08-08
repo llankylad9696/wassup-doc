@@ -848,7 +848,9 @@ async function applySelections() {
     if (!selected) { error(`FAIL ${item.name}: selection pick missing/not found`); failures++; continue; }
     const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
-    const errors = validateSelection(selection, selected, record.candidates, record);
+    // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
+    const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
+    const errors = validateSelection(selection, selected, record.candidates, {...record, semanticallyReviewedCount});
     if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
     // REQUIREMENT PARITY (2026-08-08). validateSelection above enforces the resolution floor from
     // the RECORD's copy of the requirement. If that copy ever disagrees with the plan item apply

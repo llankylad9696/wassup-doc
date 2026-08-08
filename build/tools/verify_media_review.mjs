@@ -137,7 +137,13 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
     else errors.push(`${name}: current review artifact missing or changed`);
     continue;
   }
-  errors.push(...validateSelection(selection, candidate, record.candidates, record).map(error => `${name}: ${error}`));
+  // The comparative floor is measured against the comparisons this beat actually bought, not the
+  // whole reservoir -- see lib/review.mjs's note at minimumRejected. candidateVerdicts is the
+  // producer's record of exactly which candidates were activated and judged for this beat, and each
+  // row carries its own scorecard and content hash, so it is checkable evidence rather than a bare
+  // claim. Absent it, the batch-derived floor still applies.
+  const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[name] || []).length;
+  errors.push(...validateSelection(selection, candidate, record.candidates, {...record, semanticallyReviewedCount}).map(error => `${name}: ${error}`));
 }
 for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !selectionDoc.items[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
 

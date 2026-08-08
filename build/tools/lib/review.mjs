@@ -271,7 +271,24 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     if (Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil) && (selection.actionVisibleUntil - selection.actionVisibleFrom) > 9) errors.push("youtube-transformative clip window exceeds the 9s maximumClipSeconds cap");
   }
   const rejected = selection.rejected;
-  const minimumRejected = Math.min(Math.max(candidateCount - 1, 0), 3);
+  // THE COMPARATIVE FLOOR COUNTS COMPARISONS THAT HAPPENED (2026-08-08).
+  //
+  // It counted the whole candidate BATCH, which was equivalent while the reviewer scored every
+  // shortlisted candidate. Once the initial review budget is decoupled from the reservoir width
+  // (build/config/media_review_policy.json initialReviewBudgetPerBeat), a beat with a budget of 3
+  // has exactly 2 reviewed losers, and a batch-derived floor of 3 would demand a comparison nobody
+  // made. There are only two ways to satisfy that, and both are corruptions of the evidence this
+  // gate exists to protect: buy a fourth review purely to fill the record, or label an unjudged
+  // reservoir candidate "rejected". So the floor now derives from what was actually reviewed.
+  //
+  // NOT WEAKENED. The requirement is still "prove a real comparison happened" -- the same demand,
+  // measured against the real denominator. Deterministic exclusions (wrong media type, undersized,
+  // rights, not shortlisted) still appear in rejected[] with their own rejectionStage provenance and
+  // still count, because those refusals genuinely occurred; they simply never masquerade as reviewer
+  // verdicts. When the caller cannot report a reviewed count, the batch-derived floor stands.
+  const reviewedCount = Number(requirements.semanticallyReviewedCount);
+  const comparisonBase = Number.isFinite(reviewedCount) && reviewedCount > 0 ? reviewedCount : candidateCount;
+  const minimumRejected = Math.min(Math.max(comparisonBase - 1, 0), 3);
   if (!Array.isArray(rejected) || rejected.length < minimumRejected) errors.push(`record at least ${minimumRejected} comparative rejected candidates`);
   for (const rejection of rejected || []) {
     if (!rejection?.id || !rejection?.failedDimension || String(rejection.note || "").trim().length < 12) errors.push("each rejected entry needs id, failedDimension, and a substantive note");

@@ -23,6 +23,7 @@ import {
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { computeItemHash } from "./lib/batch_hash.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
+import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 
@@ -782,6 +783,131 @@ check("an authored minWidth invalidates the batch; the common no-override case d
     "emitting a null override would change every in-flight batchHash and force an unnecessary re-review");
   assert.notEqual(computeItemHash("beat", { items: { beat: { ...record, minWidth: 1800 } } }), unset,
     "a real authored floor changes which candidates are eligible, so it must invalidate the batch");
+});
+
+console.log("\nREVIEW BUDGET: RESERVOIR WIDTH IS NOT PAID-REVIEW WIDTH");
+
+// THE REGRESSION (2026-08-08). The reviewer scored every materialized shortlisted candidate before
+// the solver said anything, so the "initial K" was whatever the shortlist happened to be. Measured
+// on the accepted fixture run: 170 judgements over 26 beats (6.5/beat) with ZERO adaptive
+// expansions -- the frontier could not control spend because everything it might expand into had
+// already been bought. These checks pin the four concepts apart: candidate pool, review reservoir,
+// ACTIVE semantic frontier, and final selection.
+check("the initial budget is policy-owned, not a literal in reviewer code", () => {
+  const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "media_review_policy.json"), "utf8"));
+  assert.equal(INITIAL_REVIEW_BUDGET_PER_BEAT, policy.initialReviewBudgetPerBeat,
+    "the exported budget must come from build/config/media_review_policy.json");
+  assert.equal(INITIAL_REVIEW_BUDGET_PER_BEAT, 3, "current Phase-2 cost policy resolves to 3");
+  // The bounds must not silently collapse into each other again.
+  assert.ok(INITIAL_REVIEW_BUDGET_PER_BEAT < MAX_REVIEWED_PER_BEAT,
+    "the initial budget must leave room for adaptive expansion, or the frontier has nothing to do");
+});
+
+check("THE REGRESSION: a 7-wide reservoir activates exactly the initial budget", () => {
+  const reservoir = Array.from({ length: 7 }, (_, i) => ({ id: `c${i}` }));
+  // The reviewer's own activation rule: reservoir order, truncated to the budget.
+  const activated = reservoir.slice(0, INITIAL_REVIEW_BUDGET_PER_BEAT);
+  const deferred = reservoir.slice(INITIAL_REVIEW_BUDGET_PER_BEAT);
+  assert.equal(activated.length, 3);
+  assert.equal(deferred.length, 4, "the remaining reservoir stays unjudged and available to the frontier");
+});
+
+check("a cached verdict does NOT admit an unactivated candidate to the graph", () => {
+  // The exact leak this pipeline is exposed to: the fixture episode's ledger holds verdicts for every reservoir
+  // candidate, so honouring the budget in remote calls while replaying all of them would restore the
+  // old 6-7-wide decision surface for free.
+  const historical = [
+    { id: "c0", contentHash: "sha256:a", weighted: 90, passesFloor: true, scorecard: { semantic: 9 } },
+    { id: "c1", contentHash: "sha256:b", weighted: 85, passesFloor: true, scorecard: { semantic: 9 } },
+    { id: "c2", contentHash: "sha256:c", weighted: 80, passesFloor: true, scorecard: { semantic: 8 } },
+    { id: "c5", contentHash: "sha256:f", weighted: 99, passesFloor: true, scorecard: { semantic: 10 } },
+  ];
+  const active = new Set(["c0", "c1", "c2"]);
+  const visible = activatedVerdicts(historical, active);
+  assert.deepEqual(visible.map((v) => v.id), ["c0", "c1", "c2"]);
+  assert.ok(!visible.some((v) => v.id === "c5"),
+    "c5 has a valid cached PASS and the highest score, but this run never activated it");
+  const graph = semanticPassGraph({ beat: visible }, ["beat"]);
+  assert.ok(!graph[0].eligible.some((e) => e.assetId === "c5" || e.id === "c5"),
+    "an unactivated candidate must not be an edge in the semantic-pass graph");
+});
+
+check("activating that same candidate makes its cached verdict usable immediately", () => {
+  const historical = [
+    { id: "c0", contentHash: "sha256:a", weighted: 90, passesFloor: true, scorecard: { semantic: 9 } },
+    { id: "c5", contentHash: "sha256:f", weighted: 99, passesFloor: true, scorecard: { semantic: 10 } },
+  ];
+  const expanded = activatedVerdicts(historical, new Set(["c0", "c5"]));
+  assert.equal(expanded.length, 2, "the frontier activated c5; its existing verdict needs no remote call");
+  const graph = semanticPassGraph({ beat: expanded }, ["beat"]);
+  assert.equal(graph[0].eligible.length, 2);
+});
+
+check("no activation filter means no filtering -- the helper cannot silently hide evidence", () => {
+  const rows = [{ id: "c0", contentHash: "sha256:a", weighted: 90, passesFloor: true, scorecard: { semantic: 9 } }];
+  assert.deepEqual(activatedVerdicts(rows, null), rows);
+});
+
+console.log("\nTRUTHFUL COMPARATIVE EVIDENCE UNDER A BOUNDED BUDGET");
+
+check("THE REGRESSION: a 3-review beat satisfies the floor with its 2 real losers", () => {
+  // The old floor counted the whole batch, so this demanded a third comparison nobody made. The only
+  // ways to satisfy that were to buy a review purely to fill the record, or to call an unjudged
+  // reservoir candidate "rejected" -- both corruptions of the evidence the floor protects.
+  const rejected = [
+    { id: "c1", failedDimension: "semantic", note: "scored 62.0/100 against the winner's 88.0" },
+    { id: "c2", failedDimension: "semantic", note: "scored 55.5/100; label unreadable at this crop" },
+  ];
+  const batch = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
+  const selection = goodSelection({ pick: "c0", rejected });
+  const underOldFloor = validateSelection(selection, { mediaType: "image" }, batch, { mediaType: "image" });
+  assert.ok(underOldFloor.some((e) => /at least 3 comparative/.test(e)),
+    "batch-derived floor should still demand 3 when no reviewed count is reported");
+  const underNewFloor = validateSelection(selection, { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 3 });
+  assert.deepEqual(underNewFloor, [], `3 reviewed = 2 truthful comparisons; got ${JSON.stringify(underNewFloor)}`);
+});
+
+check("the floor is not weakened -- a reviewed comparison that was made must be recorded", () => {
+  const batch = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
+  const oneLoser = goodSelection({ pick: "c0", rejected: [{ id: "c1", failedDimension: "semantic", note: "scored 62.0/100 against the winner" }] });
+  assert.ok(validateSelection(oneLoser, { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 3 })
+    .some((e) => /at least 2 comparative/.test(e)), "3 reviewed still requires 2 recorded comparisons");
+  // A larger budget still demands the full three, capped as before.
+  const twoLosers = goodSelection({ pick: "c0", rejected: [
+    { id: "c1", failedDimension: "semantic", note: "scored 62.0/100 against the winner" },
+    { id: "c2", failedDimension: "semantic", note: "scored 55.5/100 against the winner" },
+  ] });
+  assert.ok(validateSelection(twoLosers, { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 6 })
+    .some((e) => /at least 3 comparative/.test(e)), "a 6-review beat must still record 3");
+});
+
+check("a reported reviewed count can never buy a LOWER bar than the comparisons made", () => {
+  // Guard against the obvious abuse: understating the reviewed count to dodge the floor. The cap is
+  // 3 either way, so the only movement possible is downward toward the real denominator, and a
+  // count of 1 (a beat with no alternatives at all) still forbids inventing rejections below.
+  const batch = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
+  const none = goodSelection({ pick: "c0", rejected: [] });
+  assert.deepEqual(validateSelection(none, { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 1 }), [],
+    "one reviewed candidate genuinely has zero comparisons to record");
+  assert.ok(validateSelection(none, { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 2 })
+    .some((e) => /at least 1 comparative/.test(e)));
+});
+
+check("deterministic rejections keep their own provenance and are never reviewer verdicts", () => {
+  // Truthfulness of the record, not its size: an eligibility refusal and a semantic loss are
+  // different claims and must stay distinguishable in rejected[].
+  const rejected = [
+    { id: "c1", failedDimension: "semantic", note: "scored 62.0/100 against the winner's 88.0" },
+    { id: "c2", failedDimension: "deterministicallyIneligible", note: "not opened or scored -- width 867px is below the 1200px minimum." },
+    { id: "c3", failedDimension: "notShortlisted", rejectionStage: "shortlist", note: "not shortlisted: relevance 0 ranked below the candidates carried forward." },
+  ];
+  const batch = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
+  assert.deepEqual(validateSelection(goodSelection({ pick: "c0", rejected }), { mediaType: "image" }, batch, { mediaType: "image", semanticallyReviewedCount: 3 }), []);
+  const semanticOnly = rejected.filter((r) => r.failedDimension === "semantic");
+  assert.equal(semanticOnly.length, 1, "only one of these three is a reviewer verdict");
+  for (const row of rejected.filter((r) => r.failedDimension !== "semantic")) {
+    assert.ok(/not opened|not shortlisted/.test(row.note), `${row.id} must say plainly that no reviewer judged it`);
+  }
 });
 
 if (failures) {
