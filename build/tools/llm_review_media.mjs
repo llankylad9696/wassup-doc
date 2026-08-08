@@ -965,10 +965,20 @@ const run = async () => {
 
   for (const beat of graph) {
     if (beat.eligible.length) continue;
+    // Beats that failed in phase 1 now stay in the graph so expansion can reach them, and they
+    // already reported themselves there -- reporting again would double-count one gap as two.
+    if (failures.some((f) => f.name === beat.name)) continue;
     failures.push({ ok: false, name: beat.name, needsResourcing: true, error: `no candidate for "${beat.name}" cleared the semantic floors among the ${beat.reviewed} reviewed -- this beat needs different media, not a different schedule` });
     if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
   }
   if (materializationRequests.length) {
+    // An unmaterialized pair cannot produce a verdict, so a later round facing the same unrelieved
+    // beat legitimately re-selects it. The request is a set of pairs to fetch, not a log of asks.
+    const seen = new Set();
+    const requestedPairs = materializationRequests.filter((r) => {
+      const key = `${r.name} ${r.candidateId}`;
+      return seen.has(key) ? false : (seen.add(key), true);
+    });
     const requestFile = path.join(REVIEW_DIR, "frontier_expansion.json");
     fs.writeFileSync(requestFile, `${JSON.stringify({
       schemaVersion: 1,
@@ -976,11 +986,11 @@ const run = async () => {
       episode: EP,
       requestedBy: "llm_review_media.mjs adaptive review frontier",
       requestedAt: new Date().toISOString(),
-      pairs: materializationRequests,
+      pairs: requestedPairs,
     }, null, 2)}\n`);
-    console.error(`\nMATERIALIZATION REQUIRED: the conflict-directed frontier selected ${materializationRequests.length} candidate/beat pair(s) that have no review artifact yet.`);
-    for (const r of materializationRequests) console.error(`  ${r.name} <- ${r.candidateId} (relevance ${r.relevance})`);
-    console.error(`  recorded in ${rel(requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
+    console.error(`\nMATERIALIZATION REQUIRED: the conflict-directed frontier selected ${requestedPairs.length} candidate/beat pair(s) that have no review artifact yet.`);
+    for (const r of requestedPairs) console.error(`  ${r.name} <- ${r.candidateId} (relevance ${r.relevance})`);
+    console.error(`  recorded in ${path.relative(ROOT, requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
   if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
