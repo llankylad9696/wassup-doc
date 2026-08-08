@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP900",
+  "batchHash": "e103ccce5544d09bab487c7c53616a905e8101c78dd1551edb4977048e005baa",
+  "policies": {
+    "floor": "1bdb4d78d05c1ca8bec016e5",
+    "eligibility": "6b1617cc86baa562151d0c33",
+    "frontier": "4f02e2e59580ca8e85d59aca",
+    "selection": "430cb6446346b89dc6d4a50f"
+  },
+  "finalSelectionInputHash": "37e3715355b88f578b462a7f8a740283c5279ebd66b50ee1dc97c48688c30089",
+  "semantic": {
+    "hook_shot001_open-media": {
+      "inputHash": "cfd3f7ee56709e7e678dcda74ce68d13facc959d7f932fb227313f48f644ff2e",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewTier": "strict",
+      "weighted": 98.75
+    },
+    "hook_shot002_stock": {
+      "inputHash": "094455adc9531edaa6c752a4f66df43d47254895206d4e2981d9fd2caf871046",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "reviewTier": "strict",
+      "weighted": 81
+    },
+    "hook_shot003_stock": {
+      "inputHash": "2ff46cee63dee3cbb5cfaf275f7a66cdaf243d69c03dff054d76ac5cd9d5ae8f",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "8daec04fb56bcfa6108913b5b4518ec16f1ae028994369a2fb676390e701f0cb",
+      "reviewTier": "strict",
+      "weighted": 98.75
+    },
+    "hook_shot004_stock": {
+      "inputHash": "d663a9c617fc05585f4c33762343d32f3b68546b77723928ceff563200030241",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "2c70ae5c716d0f77db4655f29ea7c86ec45ef698cd7a6bd3a95e74f0c730f0f4",
+      "reviewTier": "strict",
+      "weighted": 75
+    },
+    "item_1_detail_shot001_stock": {
+      "inputHash": "9f0adbae12cec7f9c681e0c7e7cf54538ac81a783a9773bd658bd54b8b01c502",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.1-flash-lite"
+      },
+      "mediaContentSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "reviewTier": "strict",
+      "weighted": 95
+    },
+    "item_1_detail_shot002_stock": {
+      "inputHash": "e2e92a132e554d38e7e5031e7bc55fd46849a10aba9afa298b76dd31764f2919",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "reviewTier": "strict",
+      "weighted": 100
+    },
+    "item_1_shot001_stock": {
+      "inputHash": "ac933a3df2905acf3f3203d245d4b50e46df7193e9bff5c9693c47f7e99efcf9",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.1-flash-lite"
+      },
+      "mediaContentSha256": "10123f5db17bf677004f1df92ff92a7038da0fd7b92c764d58960fa2b9ed2c10",
+      "reviewTier": "strict",
+      "weighted": 95
+    },
+    "item_1_shot002_stock": {
+      "inputHash": "c38c71d1948541ec14ff0fb92a339663b5edad4781811c26b874b5bd67893af4",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      "mediaContentSha256": "bb23e10957543dc755ddd478fe5b693513730847401d48d80c72ff60bed14ddd",
+      "reviewTier": "strict",
+      "weighted": 87
+    },
+    "item_1_shot003_open-media": {
+      "inputHash": "54d084e3d06198050cf81dce831c3d51ebe077b8160f57ea45e6a48dcdbe2e3e",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "567739216370df8757aa731f86dc7d9c2507c69f7ee982b30adb10241efe5adf",
+      "reviewTier": "tolerant",
+      "weighted": 85.625
+    },
+    "item_2_detail_shot001_stock": {
+      "inputHash": "ea81cb03eb6a1a430dfd2936b6785523998cb046805578f12bf07a1b76d08b90",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      "mediaContentSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewTier": "strict",
+      "weighted": 85
+    },
+    "item_2_detail_shot002_open-media": {
+      "inputHash": "3f4d3b3f211751404a6151ce29392d8dbe1807365bb7c0f740b905a7cb7cecb3",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "295bc092d111e5359edd42cdd513205f8d13aa3094cd03820abf49ec1a15fef4",
+      "reviewTier": "strict",
+      "weighted": 94.375
+    },
+    "item_2_detail_shot003_stock": {
+      "inputHash": "c529c2ad8242240f64ff36f6dbdd62461f641bcdd29f612a86cda0dd32e0ab75",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "reviewTier": "tolerant",
+      "weighted": 58
+    },
+    "item_2_shot001_stock": {
+      "inputHash": "15ab09c7834358c4ce8cd9a9ec2cbcf05a420608362e84f3ac6f3e3261608aa5",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewTier": "strict",
+      "weighted": 83.5
+    },
+    "item_2_shot002_stock": {
+      "inputHash": "68519dbacce637b691f5af986e8e929c72d44c958538e70ac6743d855a53fe11",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3-flash-preview"
+      },
+      "mediaContentSha256": "f95fb8587808d5124012aa1391aa257378e355f48d352b9a36635c027f52ae54",
+      "reviewTier": "tolerant",
+      "weighted": 66.25
+    },
+    "item_3_detail_shot001_stock": {
+      "inputHash": "f7a4ff632abd73255a7c5c6586b46e2e483dea51d6a1e1ad0fa92cfd74f11da4",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "7ee4e07ef4c06c9aba0f3f11ac8cd9cec483b23806f5d0e558a93abd0559a31a",
+      "reviewTier": "strict",
+      "weighted": 94.375
+    },
+    "item_3_detail_shot002_stock": {
+      "inputHash": "974712d6b3df39f0c61b2b28cee9a8f08f06fca6926cea901a9bf5293bd7d921",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewTier": "tolerant",
+      "weighted": 74
+    },
+    "item_3_detail_shot003_open-media": {
+      "inputHash": "f063cc9d12111d6260fa7418954a870b483db43eb37de18a4b555bda069fa743",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "8daec04fb56bcfa6108913b5b4518ec16f1ae028994369a2fb676390e701f0cb",
+      "reviewTier": "strict",
+      "weighted": 100
+    },
+    "item_3_shot001_stock": {
+      "inputHash": "911e51faa50a964bb53364fcc9bf42b1d664c74d25e544ecaf3fc9b1749cadc3",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewTier": "strict",
+      "weighted": 82
+    },
+    "item_3_shot002_open-media": {
+      "inputHash": "e7ee3fabc57b65c06f5ef4c9f297c14f1a28c8787d6955b983226abfadfe60d7",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "reviewTier": "strict",
+      "weighted": 96.25
+    },
+    "item_3_shot003_stock": {
+      "inputHash": "17a0159ac2d804f804b45beb987bab4a25e97d1c558d5eb59b8670cbd6cf4390",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "bb23e10957543dc755ddd478fe5b693513730847401d48d80c72ff60bed14ddd",
+      "reviewTier": "tolerant",
+      "weighted": 62
+    },
+    "outro_shot001_stock": {
+      "inputHash": "87139844543537ea703ccda4aa818b993170b82b3d85858535e075ccb599ce28",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      "mediaContentSha256": "3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01",
+      "reviewTier": "strict",
+      "weighted": 85
+    },
+    "promise_shot001_open-media": {
+      "inputHash": "a243b0d566a2ceb008c92a8f7d087d9d851cb2422981c051f69a3a53306355c2",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "reviewTier": "strict",
+      "weighted": 100
+    },
+    "promise_shot002_stock": {
+      "inputHash": "4cc5079152e6c53db9ae8855c029b1c339f5c6a680fb19e17ea22241c5e693ad",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      "mediaContentSha256": "bb23e10957543dc755ddd478fe5b693513730847401d48d80c72ff60bed14ddd",
+      "reviewTier": "strict",
+      "weighted": 79
+    },
+    "promise_shot003_stock": {
+      "inputHash": "753a5a1b8ae0f0ec1a3403edf71b395b4cee4b748d92eaf7974e464a508c371b",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemma-4-31b-it"
+      },
+      "mediaContentSha256": "295bc092d111e5359edd42cdd513205f8d13aa3094cd03820abf49ec1a15fef4",
+      "reviewTier": "strict",
+      "weighted": 100
+    },
+    "recap_shot001_stock": {
+      "inputHash": "65ca4a0ab2ff902f4771ea7998d64d4c18312fe755a2727ae7457d06c7ba70dc",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      "mediaContentSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewTier": "strict",
+      "weighted": 89
+    },
+    "recap_shot002_open-media": {
+      "inputHash": "c7a29de50a8ab710a702c2d26113883df967d1feed70184629acd313a224bd89",
+      "reviewer": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      "mediaContentSha256": "295bc092d111e5359edd42cdd513205f8d13aa3094cd03820abf49ec1a15fef4",
+      "reviewTier": "strict",
+      "weighted": 86.25
+    }
+  }
+}
