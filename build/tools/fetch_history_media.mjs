@@ -18,7 +18,7 @@ import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
 import {loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
-import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor} from "./media_library.mjs";
+import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 
 // Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
@@ -124,14 +124,26 @@ function rejectIfClipHasFace(mediaFile) {
   }
 }
 
+// Entries registered before geometry was recorded (2026-08-08) have no width/duration on the index
+// row. Measure those on read rather than leaving the gates blind, memoized so a library file shared
+// by a dozen beats is probed once per run.
+const libraryGeometry = new Map();
+function geometryOf(entry, absolute) {
+  if (Number(entry.width) > 0) return { width: entry.width, height: entry.height, duration: entry.duration ?? null };
+  if (!libraryGeometry.has(absolute)) libraryGeometry.set(absolute, measureLibraryFile(absolute));
+  return libraryGeometry.get(absolute);
+}
+
 function libraryCandidate(entry) {
   const absolute = path.resolve(CANONICAL_ROOT, entry.localFile);
+  const geometry = geometryOf(entry, absolute);
   return {
     id: entry.id, provider: "library", providerId: entry.providerId || entry.id, query: "library-reuse",
     title: `Library reuse: ${(entry.verifiedContent || entry.intendedUse || "previously verified").slice(0, 80)}`,
     description: entry.verifiedContent || "", mediaType: entry.mediaType,
     previewUrl: absolute, downloadUrl: absolute, recordUrl: entry.recordUrl || "",
-    creator: "Media library reuse", date: "", width: null, height: null, duration: null,
+    creator: "Media library reuse", date: "",
+    width: geometry.width, height: geometry.height, duration: geometry.duration,
     rawRights: entry.license, license: entry.license,
     rightsStatus: "machine-recognized", attribution: "", downloadLocation: "",
     fetchedAt: new Date().toISOString(),

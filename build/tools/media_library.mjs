@@ -17,6 +17,30 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { probeGeometry } from "./lib/media_geometry.mjs";
+
+/**
+ * Measure a library file once, at registration, and remember it on the entry.
+ *
+ * Library candidates are the ONE provider whose bytes are already on local disk when they enter a
+ * candidate pool, so their width and duration are knowable for free -- yet they were the only
+ * candidates offered with width/height/duration null. Every deterministic gate that consumes those
+ * fields (the minWidth floor, the video slot-coverage arithmetic) therefore had no input to judge
+ * and silently skipped them, so a library clip too short for its slot reached a paid reviewer and
+ * failed later at selection. Same shape as the minWidth propagation defect: a hard requirement
+ * cannot be enforced upstream if its decision input never arrives.
+ */
+export function measureLibraryFile(absolute) {
+  const probe = probeGeometry(absolute);
+  if (probe.error) return { width: null, height: null, duration: null, geometryError: probe.error };
+  return {
+    width: probe.width,
+    height: probe.height,
+    // A still has no meaningful duration; reporting 0 would read as "too short for every slot".
+    duration: probe.durationSec > 0 ? probe.durationSec : null,
+    geometryError: null,
+  };
+}
 
 export const CANONICAL_ROOT = process.cwd();
 export const LIBRARY_ROOT = path.join(CANONICAL_ROOT, "build", "media_library");
@@ -118,6 +142,7 @@ export function registerEntry({
     mediaType, subjectTags, mustShow, intendedUse: intendedUse || "", verifiedContent: verifiedContent || "", storyFunction,
     addedFromProject: addedFromProject || "unknown", addedFromEpisode: addedFromEpisode || "unknown",
     addedAt: new Date().toISOString(), timesReused: 0, lastUsedAt: null,
+    ...measureLibraryFile(dest),
   };
   index.entries.push(entry);
   saveIndex(index);
