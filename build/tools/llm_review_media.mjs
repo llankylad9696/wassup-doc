@@ -206,8 +206,17 @@ function reviewableCandidates(name, onlyIds = null) {
   // doesn't check mediaType match either), and only fail later at history:apply, after the whole
   // review pass already ran. Filter incompatible candidates out of the scoring pool up front, same
   // as the reuse-collision filter below; they never had a chance of being selectable.
-  const mismatched = record.mediaType ? shortlisted.filter((c) => hasArtifact(c) && c.mediaType !== record.mediaType) : [];
-  const candidates = shortlisted.filter((c) => hasArtifact(c) && (!record.mediaType || c.mediaType === record.mediaType));
+  // ONE ELIGIBILITY RULE, NOT A LOCAL COPY OF ITS FIRST LINE (2026-08-08). This filtered on
+  // mediaType alone -- a hand-rolled duplicate of exactly one of disqualify()'s rules -- so every
+  // OTHER deterministic reason a candidate can never be applied was invisible here. The image
+  // resolution floor proved it: the frontier's poolOf() below already called disqualify(), but this
+  // function feeds the scoring pool AND therefore candidateVerdicts, and the global selector picks
+  // from those verdicts -- so an 867px asset kept winning a 1200px beat even after eligibility was
+  // fixed everywhere else. Same drift this repo's own build/tools/CLAUDE.md warns about.
+  const ineligibleReason = new Map();
+  for (const c of shortlisted) { if (hasArtifact(c)) { const reason = disqualify(record, c); if (reason) ineligibleReason.set(c.id, reason); } }
+  const ineligible = shortlisted.filter((c) => hasArtifact(c) && ineligibleReason.has(c.id));
+  const candidates = shortlisted.filter((c) => hasArtifact(c) && !ineligibleReason.has(c.id));
   // SKIPPED-AT-STRIPS EVIDENCE (2026-07-31): a shortlisted candidate can legitimately never get a
   // materialized artifact -- history:strips already rejected it for a real, recorded reason
   // (record.reviewSkipped: presenter face-check fail, oversized download, dead link, etc.) and never
@@ -218,8 +227,8 @@ function reviewableCandidates(name, onlyIds = null) {
   // them the same way preclaimed (reuse-collision) candidates already are: real, not fabricated,
   // costs nothing extra to report since the reason already exists on disk.
   const skipped = shortlisted.filter((c) => !hasArtifact(c) && c.reviewSkipped);
-  if (!candidates.length && !skipped.length && !mismatched.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
-  return { record, candidates, skipped, mismatched };
+  if (!candidates.length && !skipped.length && !ineligible.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
+  return { record, candidates, skipped, ineligible, ineligibleReason };
 }
 
 // Build the prompt+media payload for reviewing ONE specific candidate against a beat's requirements.
@@ -493,7 +502,7 @@ async function reviewCandidate(name, record, candidate) {
 async function scoreBeat(name, onlyIds = null) {
   const resolved = reviewableCandidates(name, onlyIds);
   if (resolved.error) return { ok: false, name, error: resolved.error };
-  const { record, candidates, skipped, mismatched } = resolved;
+  const { record, candidates, skipped, ineligible, ineligibleReason } = resolved;
 
   // SKIP CLAIMED CANDIDATES BEFORE SPENDING A CALL (2026-07-30, user-directed: "if an item is
   // picked by another beat we shouldn't waste calls trying to resource"). Previously every
@@ -519,20 +528,20 @@ async function scoreBeat(name, onlyIds = null) {
   }
   const scored0 = results.filter((r) => r.ok);
   if (!scored0.length) {
-    if (!reviewable.length && (preclaimedCount || skipped.length || mismatched.length)) {
+    if (!reviewable.length && (preclaimedCount || skipped.length || ineligible.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
       const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped})`).join(", ");
-      const mismatchedBy = mismatched.map((c) => `${c.id} (${c.mediaType}, need ${record.mediaType})`).join(", ");
+      const ineligibleBy = ineligible.map((c) => `${c.id} (${ineligibleReason.get(c.id)})`).join(", ");
       // needsResourcing:true -- same autonomy fix as the post-scoring collision path below: a
       // shortlist that's entirely pre-claimed, pre-skipped, or wrong-media-type before a single
       // candidate was even opened is just as real a sourcing gap as one that's claimed after scoring,
       // and must feed the same auto-widen.
-      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is the wrong media type${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${mismatchedBy ? ` -- wrong-type: ${mismatchedBy}` : ""}`, costUsd: totalCostUsd };
+      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is deterministically ineligible for this beat${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${ineligibleBy ? ` -- ineligible: ${ineligibleBy}` : ""}`, costUsd: totalCostUsd };
     }
     const first = results[0];
     return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
-  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, mismatched }, costUsd: totalCostUsd });
+  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason }, costUsd: totalCostUsd });
 }
 
 // TURN A SET OF SCORED ROWS INTO A BEAT VERDICT. Shared by the initial review pass and by every
@@ -541,7 +550,7 @@ async function scoreBeat(name, onlyIds = null) {
 // question ("did NOTHING in this beat's whole reviewed pool clear the strict bar") would be answered
 // against a different pool than the one the record claims. One pool, one rule, one answer.
 function summarizeBeat({ name, record, results, context, costUsd }) {
-  const { candidates, preclaimed, skipped, mismatched } = context;
+  const { candidates, preclaimed, skipped, ineligible, ineligibleReason } = context;
   const scored = results.filter((r) => r.ok);
   // VERDICTS ARE EVIDENCE, NOT A BY-PRODUCT OF WINNING (2026-08-07). Built here, before any of the
   // early returns below, because the beats that fail this function are exactly the beats a global
@@ -584,13 +593,13 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
     // Carries its scored rows even though it failed: a later expansion round can add ONE more
     // judgement to this beat and turn it into a pass, and re-reviewing the ones already judged to
     // get there would be paying twice for the same verdicts.
-    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd, candidateVerdicts, record, results, context: { candidates, preclaimed, skipped, mismatched, usingTolerantTier: false } };
+    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd, candidateVerdicts, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, usingTolerantTier: false } };
   }
   // SCORING STOPS HERE. Which candidate wins is a whole-video question -- see lib/selection_graph.mjs.
   // This function's job is to judge candidates and hand over the evidence, nothing more.
   return {
     ok: true, name, record, results, scored, candidateVerdicts,
-    context: { candidates, preclaimed, skipped, mismatched, usingTolerantTier: !passing.length && tolerating.length > 0 },
+    context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, usingTolerantTier: !passing.length && tolerating.length > 0 },
     costUsd, cacheHit: results.every((r) => r.cacheHit),
   };
 }
@@ -600,7 +609,7 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
 // candidate plus its already-known losers into the evidence-carrying record review.mjs requires.
 function assembleSelection(beat, winnerId, reviewTier) {
   const { name, scored, results, context } = beat;
-  const { candidates, preclaimed, skipped, mismatched } = context;
+  const { candidates, preclaimed, skipped, ineligible, ineligibleReason } = context;
   const winner = scored.find((r) => r.candidate.id === winnerId);
   if (!winner) throw new Error(`assembleSelection: "${winnerId}" was never scored for "${name}" -- the selector may only choose from reviewed candidates`);
   // The reuse cap and the minimum gap are enforced by the selector, over the whole video, before
@@ -668,16 +677,16 @@ function assembleSelection(beat, winnerId, reviewTier) {
   // the wrong mediaType was never eligible to be scored (fetch_history_media.mjs's applySelections
   // hard-refuses it), so it's excluded from `candidates` above; the mismatch itself is real, known
   // fact, not fabricated.
-  const mismatchedRejections = mismatched.map((c) => ({
+  const ineligibleRejections = ineligible.map((c) => ({
     id: c.id,
-    failedDimension: "mediaTypeMismatch",
-    note: `candidate mediaType "${c.mediaType}" does not match this beat's required "${record.mediaType}" -- not opened/scored since it could never be applied.`,
+    failedDimension: "deterministicallyIneligible",
+    note: `not opened or scored -- it could never be applied to this beat: ${ineligibleReason?.get(c.id) || "deterministically ineligible"}.`,
   }));
   // FAILED-REVIEW-ATTEMPT REJECTED EVIDENCE (2026-07-31): same class of fix as preclaimed/skipped/
-  // mismatched above -- a candidate that WAS opened and sent for review but came back ok:false (JSON
+  // ineligible above -- a candidate that WAS opened and sent for review but came back ok:false (JSON
   // parse failure, missing relevanceOverride, video window shorter than the beat's allocation, or a
   // quota/rate-limit fallback) was previously just dropped from `results` with no trace: it isn't in
-  // `scored` (so scoredRejections misses it) and it was never preclaimed/skipped/mismatched (so those
+  // `scored` (so scoredRejections misses it) and it was never preclaimed/skipped/ineligible (so those
   // folds miss it too). Confirmed live: item02_shot014_stock/safe01_shot003_stock/outro_shot008_stock
   // each had 3 real, materialized, un-collided candidates whose review calls genuinely ran and failed
   // (429 rate-limit fallbacks during a heavy retry pass), leaving only 2 scoredRejections -- one short
@@ -697,7 +706,7 @@ function assembleSelection(beat, winnerId, reviewTier) {
   // the stage that actually rejected it and is never dressed up as a reviewer verdict: the floor is
   // there to prove a real comparison happened, and satisfying it with invented review would defeat
   // the very thing it protects.
-  const consideredIds = new Set([...candidates, ...preclaimed, ...skipped, ...mismatched].map((c) => c.id));
+  const consideredIds = new Set([...candidates, ...preclaimed, ...skipped, ...ineligible].map((c) => c.id));
   const shortlistRejections = (beat.record?.candidates || [])
     .filter((c) => c.id !== winner.candidate.id && !consideredIds.has(c.id))
     .map((c) => ({
@@ -706,7 +715,7 @@ function assembleSelection(beat, winnerId, reviewTier) {
       rejectionStage: "shortlist",
       note: `not shortlisted for this beat: relevance ${c.relevanceScore ?? 0} ranked below the candidates carried forward, so it was excluded deterministically before review and never judged by a reviewer.`,
     }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...mismatchedRejections, ...failedReviewRejections, ...shortlistRejections];
+  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...ineligibleRejections, ...failedReviewRejections, ...shortlistRejections];
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection };
 }
@@ -854,7 +863,8 @@ const run = async () => {
           candidates: [...prior.context.candidates, ...addition.context.candidates],
           preclaimed: prior.context.preclaimed,
           skipped: prior.context.skipped,
-          mismatched: prior.context.mismatched,
+          ineligible: prior.context.ineligible,
+          ineligibleReason: prior.context.ineligibleReason,
         },
         costUsd: (prior.costUsd || 0) + (addition.costUsd || 0),
       })
