@@ -55,6 +55,15 @@ export function imageWidthShortfall(requirements, candidate) {
 // review-time collision awareness (pick preference), and the final hard gate (authoritative) all
 // enforce the exact identical threshold -- three independently-drifting copies of "how many times can
 // an asset repeat" is exactly the failure mode this file's own header warns about.
+// THE ONLY DEFINITION OF THE ACCEPTANCE FLOORS. These were literals inside validateSelection; they
+// are named here because a golden's identity has to record the thresholds a frozen verdict was
+// accepted under, and a second copy written down for that purpose is exactly the drift this repo
+// keeps paying for. validateSelection still reads them, so there is one source of truth.
+export const REVIEW_FLOORS = Object.freeze({
+  strict: Object.freeze({ semantic: 8, weighted: 75 }),
+  tolerant: Object.freeze({ semantic: 5, weighted: 55 }),
+});
+
 export const MAX_ASSET_REUSE = 3;
 export function reuseAllowed(owners, name) {
   const list = Array.isArray(owners) ? owners : [];
@@ -208,8 +217,7 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   // meaningful lower bar, and requires an honestMissNote explaining why -- it never touches mustAvoid,
   // which stays hard-required exactly as before regardless of tier.
   const tolerant = selection.reviewTier === "tolerant";
-  const semanticFloor = tolerant ? 5 : 8;
-  const weightedFloor = tolerant ? 55 : 75;
+  const { semantic: semanticFloor, weighted: weightedFloor } = REVIEW_FLOORS[tolerant ? "tolerant" : "strict"];
   if ((score?.semantic ?? 0) < semanticFloor) errors.push(`scorecard.semantic must be at least ${semanticFloor}/10`);
   if (tolerant && String(selection.honestMissNote || "").trim().length < 20) errors.push("tolerant-tier selection requires honestMissNote (>=20 chars) explaining why no stricter-floor candidate existed");
   // action was previously a hard >=8/10 FLOOR on every video candidate, independent of whether the

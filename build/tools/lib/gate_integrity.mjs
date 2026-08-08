@@ -68,6 +68,10 @@ export const GATE_FILES_HARDCODED = [
   // it. HARDCODED because a silent edit here could satisfy the reuse cap on paper while assigning
   // media a reviewer never passed -- the constraint would still report green with the evidence gone.
   "build/tools/lib/selection_graph.mjs",
+  // Defines what a frozen media selection is an answer to. A silent edit here would let a golden
+  // keep validating after the question it answered had changed -- replaying paid verdicts, and a
+  // whole assignment, for inputs that no longer hold. HARDCODED for the same reason the floors are.
+  "build/tools/lib/selection_identity.mjs",
   // Decides which candidate/beat pairs are worth paying a semantic reviewer to judge, and holds the
   // bounds that stop that decision becoming an open-ended bill. HARDCODED because a silent edit
   // could either spend without limit or, worse, quietly admit unreviewed candidates to the frontier
@@ -136,6 +140,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/audit_gate_security.mjs",
   "build/tools/audit_render_signature.mjs",
   "build/tools/snapshot_regression.mjs",
+  // Freezes and validates the accepted media selection. A judge, so HARDCODED by the rule in
+  // build/tools/CLAUDE.md: it is the thing that decides whether expensive reviewer evidence may be
+  // replayed instead of re-earned.
+  "build/tools/selection_golden.mjs",
   "build/tools/guard_snap.mjs",
   "build/tools/verify_transcript_sync.mjs",
   "build/tools/lib/transcript_cue.mjs",

@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
-  requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH,
+  requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH, REVIEW_FLOORS,
 } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { computeItemHash } from "./lib/batch_hash.mjs";
@@ -27,6 +27,10 @@ import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdict
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import {
+  semanticReviewInputHash, finalSelectionInputHash,
+  reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
+} from "./lib/selection_identity.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -966,6 +970,114 @@ check("episode identity: an unresolvable episode yields no identity to write", (
   // than stamp an artifact with a blank episode that can never be bound to a golden.
   assert.equal(episodeFrom(root, ""), null, "an unresolved episode must be null, never an empty string");
   assert.equal(episodeFrom(root, "not-an-episode"), null, "a malformed explicit episode must not be accepted");
+});
+
+// GOLDEN IDENTITY SEPARATION. The two hashes exist so that a change invalidates what genuinely
+// depends on it and nothing else. These checks are the contract: each mutation is applied on its own
+// and both hashes are examined, so a hash that over-invalidates fails just as loudly as one that
+// under-invalidates.
+const goldenRecord = () => ({
+  visualIntent: "Show the nutrition panel at a readable size.",
+  intendedUse: "evidence for the sugar claim",
+  narrativeContext: "the host reads the label aloud",
+  mustShow: ["a readable nutrition panel"],
+  mustAvoid: ["a competitor logo"],
+  mediaType: "image",
+  minWidth: 1200,
+  timelineStartSec: 10,
+  timelineEndSec: 13,
+});
+const goldenCandidate = () => ({ contentSha256: "f".repeat(64), mediaType: "image" });
+const goldenReviewer = () => ({ rubricSha256: "a".repeat(64), reviewSchemaVersion: 3, model: "gemma-4-31b-it", provider: "gemini" });
+const semanticOf = (over = {}) => semanticReviewInputHash({
+  record: { ...goldenRecord(), ...(over.record || {}) },
+  candidate: { ...goldenCandidate(), ...(over.candidate || {}) },
+  reviewer: { ...goldenReviewer(), ...(over.reviewer || {}) },
+});
+const goldenBeat = () => ({
+  name: "item_1_detail_shot001_stock",
+  semanticVerdicts: ["f".repeat(64), "e".repeat(64)],
+  selectedContentSha256: "f".repeat(64),
+  reviewTier: "strict",
+  minWidth: 1200,
+  mediaType: "image",
+  width: 1880, height: 1253, duration: null,
+  allocationSec: 3,
+});
+const finalOf = (over = {}) => finalSelectionInputHash({
+  episode: over.episode ?? anEpisode(900),
+  beats: [{ ...goldenBeat(), ...(over.beat || {}) }],
+});
+
+check("golden: identical inputs reproduce both identities exactly", () => {
+  assert.equal(semanticOf(), semanticOf(), "the semantic identity must be stable for an unchanged question");
+  assert.equal(finalOf(), finalOf(), "the final-selection identity must be stable for an unchanged assignment");
+});
+
+check("golden: the semantic identity tracks what the reviewer was actually asked and shown", () => {
+  assert.notEqual(semanticOf({ record: { mustShow: ["something else entirely"] } }), semanticOf(), "mustShow");
+  assert.notEqual(semanticOf({ record: { mustAvoid: [] } }), semanticOf(), "mustAvoid");
+  assert.notEqual(semanticOf({ record: { visualIntent: "a different beat" } }), semanticOf(), "semantic intent");
+  assert.notEqual(semanticOf({ candidate: { contentSha256: "0".repeat(64) } }), semanticOf(), "the reviewed bytes");
+  assert.notEqual(semanticOf({ candidate: { segment: { startSec: 2, endSec: 5 } } }), semanticOf(), "the reviewed segment");
+  assert.notEqual(semanticOf({ reviewer: { rubricSha256: "b".repeat(64) } }), semanticOf(), "the rubric/prompt");
+  assert.notEqual(semanticOf({ reviewer: { reviewSchemaVersion: 4 } }), semanticOf(), "the answer schema");
+  assert.notEqual(semanticOf({ reviewer: { model: "some-other-model" } }), semanticOf(), "the model that answered");
+});
+
+check("golden: an absent action decision is absent, not bound as null", () => {
+  // Binding a decision the reviewer never received would make every contextual beat's identity
+  // depend on a field that never reached the model.
+  assert.equal(semanticOf(), semanticOf({ record: { actionRequirement: undefined } }));
+  assert.notEqual(semanticOf({ record: { actionRequirement: { mode: "required" } } }), semanticOf(),
+    "a beat that DOES carry an action requirement asks the reviewer a different question");
+});
+
+check("golden: minWidth is a selection input, and provably not a review input", () => {
+  // THE CASE THAT JUSTIFIES TWO HASHES. minWidth is enforced by the selector and never shown to the
+  // reviewer, so raising it must invalidate the assignment while every paid verdict survives intact.
+  assert.equal(semanticOf({ record: { minWidth: 1920 } }), semanticOf(),
+    "a resolution floor the reviewer never saw must not throw away its verdict");
+  assert.notEqual(finalOf({ beat: { minWidth: 1920 } }), finalOf(),
+    "a changed hard requirement must invalidate the assignment that enforced the old one");
+});
+
+check("golden: the final-selection identity tracks the deterministic inputs", () => {
+  assert.notEqual(finalOf({ beat: { width: 900 } }), finalOf(), "geometry the eligibility rules judge");
+  assert.notEqual(finalOf({ beat: { duration: 2 } }), finalOf(), "duration the slot-coverage rule judges");
+  assert.notEqual(finalOf({ beat: { selectedContentSha256: "1".repeat(64) } }), finalOf(), "which asset was chosen");
+  assert.notEqual(finalOf({ beat: { semanticVerdicts: ["f".repeat(64)] } }), finalOf(), "which verdicts it drew on");
+  assert.notEqual(finalOf({ beat: { reviewTier: "tolerant" } }), finalOf(), "the tier the pick was accepted under");
+  assert.notEqual(finalOf({ episode: anEpisode(1) }), finalOf(), "one episode's assignment must never validate another's");
+});
+
+check("golden: beat order is not part of the assignment's identity", () => {
+  const a = finalSelectionInputHash({ episode: anEpisode(900), beats: [goldenBeat(), { ...goldenBeat(), name: "zz_last" }] });
+  const b = finalSelectionInputHash({ episode: anEpisode(900), beats: [{ ...goldenBeat(), name: "zz_last" }, goldenBeat()] });
+  assert.equal(a, b, "the order beats happened to be walked in is not a material input");
+});
+
+check("golden: policy fingerprints follow the rules in force, not a hand-maintained constant", () => {
+  // Each is a fingerprint of a distinct rule set, so they must not collide -- a shared value would
+  // mean one policy's change silently reported as another's.
+  const versions = [reviewFloorPolicyVersion(), eligibilityPolicyVersion(), frontierPolicyVersion(), selectionPolicyVersion()];
+  assert.equal(new Set(versions).size, versions.length, "distinct policies must have distinct fingerprints");
+  for (const version of versions) assert.match(version, /^[0-9a-f]{24}$/, "a policy version is a content fingerprint");
+  assert.equal(reviewFloorPolicyVersion(), reviewFloorPolicyVersion(), "and it is stable while the rules are");
+});
+
+check("golden: the floors are read from one definition, not restated", () => {
+  // REVIEW_FLOORS was extracted from literals inside validateSelection so the golden could record
+  // the thresholds a verdict was accepted under. If validateSelection stopped honouring it, the
+  // golden would attest a floor nothing enforces.
+  assert.equal(REVIEW_FLOORS.strict.semantic, 8);
+  assert.equal(REVIEW_FLOORS.tolerant.weighted, 55);
+  const atTolerantFloor = goodSelection({ reviewTier: "tolerant", honestMissNote: "No candidate in the reviewed pool cleared the strict floor for this beat.", scorecard: { semantic: REVIEW_FLOORS.tolerant.semantic, tone: 6, audienceFit: 6, editability: 6, quality: 6 } });
+  assert.deepEqual(validateSelection(atTolerantFloor, { mediaType: "image" }, 1, { mediaType: "image", semanticallyReviewedCount: 1 }), [],
+    "a selection exactly at the tolerant floor is accepted by the same constant the golden records");
+  const belowStrict = goodSelection({ scorecard: { semantic: REVIEW_FLOORS.strict.semantic - 1, tone: 9, audienceFit: 9, editability: 9, quality: 9 } });
+  assert.ok(validateSelection(belowStrict, { mediaType: "image" }, 1, { mediaType: "image", semanticallyReviewedCount: 1 }).some((e) => /semantic must be at least 8/.test(e)),
+    "and the strict floor still refuses one point below it");
 });
 
 if (failures) {

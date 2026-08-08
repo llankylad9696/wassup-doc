@@ -16,6 +16,8 @@
     "gemini:status": "node build/tools/stage_runner.mjs gemini-key-status --next \"observational only -- no next pipeline step\" -- node build/tools/gemini_key_status.mjs",
     "snapshot:check": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs",
     "snapshot:accept": "node build/tools/stage_runner.mjs snapshot-regression --next \"observational only -- no next pipeline step\" -- node build/tools/snapshot_regression.mjs --accept",
+    "golden:check": "node build/tools/stage_runner.mjs selection-golden --next \"observational only -- no next pipeline step\" -- node build/tools/selection_golden.mjs",
+    "golden:accept": "node build/tools/stage_runner.mjs selection-golden --next \"observational only -- no next pipeline step\" -- node build/tools/selection_golden.mjs --accept",
     "history:entity-inventory": "node build/tools/stage_runner.mjs entity-inventory --next \"author or refresh the media plan, then fetch history candidates\" -- node build/tools/fetch_entity_inventory.mjs",
     "media:plan:author": "node build/tools/stage_runner.mjs media-plan-authoring --next \"validate the plan, then fetch history candidates\" -- node build/tools/author_grocery_media_plan.mjs",
     "history": "node build/tools/stage_runner.mjs history-candidates --next \"shortlist current immutable batch\" -- node build/tools/fetch_history_media.mjs",
