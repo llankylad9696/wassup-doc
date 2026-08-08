@@ -11908,5 +11908,35 @@
     "outputSummary": "uncaught: 9 selection(s) failed validation; nothing was downloaded or changed.",
     "prevHash": "d8c090b6d030830a61fbca8210fdca8b61de891e49b1a77a5115544b1ba85ae2",
     "entryHash": "52d019c1fd6ad9aa92b8cec2ad019cc3044efd0e7c299beb2be605fb435e6939"
+  },
+  {
+    "tool": "gate_integrity(auto-repin)",
+    "args_summary": "build/tools/fetch_history_media.mjs",
+    "startedAt": "2026-08-08T11:57:32.770Z",
+    "finishedAt": "2026-08-08T11:57:32.770Z",
+    "exitCode": 0,
+    "outputSummary": "AUTO-tier drift self-approved for fetch_history_media.mjs: build/tools/fetch_history_media.mjs",
+    "prevHash": "52d019c1fd6ad9aa92b8cec2ad019cc3044efd0e7c299beb2be605fb435e6939",
+    "entryHash": "af7f77c3fe80ffcd61e0744a0530cc700bab066b4b005ddf62612eb9ceafc759"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-08T11:57:32.777Z",
+    "finishedAt": "2026-08-08T11:57:34.811Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: item_3_detail_shot001_stock: image width 867px is below planned minimum 1200px",
+    "prevHash": "af7f77c3fe80ffcd61e0744a0530cc700bab066b4b005ddf62612eb9ceafc759",
+    "entryHash": "2912c6bc414e7428c438211e5f3537257de5a44ab9a0592277f51c2f27024fb4"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-08T11:57:51.821Z",
+    "finishedAt": "2026-08-08T11:57:53.750Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: item_3_detail_shot001_stock: image width 867px is below planned minimum 1200px",
+    "prevHash": "2912c6bc414e7428c438211e5f3537257de5a44ab9a0592277f51c2f27024fb4",
+    "entryHash": "0908d1c7d396b45a14657e6043b446d66fc89ce2728d7d7d60e6cedeecbbae22"
   }
 ]
