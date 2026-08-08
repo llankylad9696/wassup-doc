@@ -24,7 +24,7 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
-import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
+import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
@@ -826,7 +826,35 @@ const run = async () => {
     const orderedNames = names.filter((n) => scoredBeats.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
-    return { graph: g, schedulable, assignment: assignGlobally(schedulable) };
+    const assignment = assignGlobally(schedulable);
+    // A BEAT WITH NOTHING ELIGIBLE IS ONLY A MEDIA GAP ONCE ITS RESERVOIR IS ACTUALLY SPENT
+    // (2026-08-08). When every candidate was reviewed, "all of them failed" did mean the pool was
+    // wrong. Under a budgeted frontier it no longer does: the K activated candidates can all fail
+    // while the one asset that answers the beat sits unreviewed at position K+1, and the beat then
+    // gets dropped from the graph and reported as needing re-sourcing -- re-sourcing that returns
+    // the same pool, so the widen loop converges on a false corpus miss. Observed live: a beat whose
+    // literal subject was in its own reservoir at position 4 under an initial budget of 3.
+    //
+    // So a starved beat holding unreviewed eligible candidates is handed to the frontier as binding,
+    // exactly like a scheduling dead-end. It is the same question -- which unreviewed candidate is
+    // worth paying to judge -- and planExpansion already carries the rationale for this case. Only
+    // when expansion is genuinely exhausted does the beat report as a resourcing gap.
+    const underReviewed = g
+      .filter((b) => !b.eligible.length)
+      .filter((b) => poolOf(b.name).some((c) => BUYABLE_STATES.has(c.state)))
+      .map((b) => ({ beat: b.name, deadEndCount: 0, contestedHashes: [] }));
+    if (!underReviewed.length) return { graph: g, schedulable, assignment };
+    const binding = [...(assignment.bindingBeats || []), ...underReviewed];
+    return {
+      graph: g,
+      schedulable,
+      // The synthetic refusal exists to keep the expansion loop running while there is still
+      // something worth buying. It must never survive as the verdict: once expansion is exhausted a
+      // starved beat is a true media gap, reported as one, and the schedulable remainder is judged
+      // on its own real assignment -- which is what assignmentOverSchedulable preserves.
+      assignment: { ...assignment, status: "SEMANTIC_PASS_GRAPH_INFEASIBLE", bindingBeats: binding },
+      assignmentOverSchedulable: assignment,
+    };
   };
 
   // The full deterministic pool behind each beat, labelled by state. This is where the money is:
@@ -922,7 +950,10 @@ const run = async () => {
     onRound: announce,
     mode: "positive",
   });
-  const { graph, schedulable, assignment, frontier } = resolved;
+  // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
+  // assignment over the beats that genuinely have something to schedule.
+  const { graph, schedulable, frontier } = resolved;
+  const assignment = resolved.assignmentOverSchedulable || resolved.assignment;
   console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
   if (resolved.rounds) console.log(`adaptive frontier: ${resolved.rounds} round(s), ${resolved.judgments} new judgement(s), ${resolved.beatsExpanded.size} beat(s) expanded, ${names.length - resolved.beatsExpanded.size} left at the initial budget`);
 
