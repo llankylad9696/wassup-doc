@@ -837,9 +837,29 @@ async function applySelections() {
     if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
     if (selected.relevanceWarning && String(selection.relevanceOverride || "").trim().length < 40) errors.push("relevance-warning candidate cannot be selected without a 40+ character visible-content relevanceOverride proving the exact requested subject");
     if (selected.mediaType === "video") {
+      // THE COVERAGE QUESTION DEPENDS ON THE BEAT'S TYPED INTENT (2026-08-08), exactly as
+      // lib/review.mjs's validateSelection already decides it. This was a second, ungated copy of
+      // that check: it demanded a full ACTION WINDOW from every video, so the 14 beats whose typed
+      // intent says no action is required -- treated category b-roll, the majority of this channel's
+      // coverage -- were refused for honestly reporting no window, and the only way through was for
+      // the reviewer to invent an interval. That is the fabricated evidence these gates exist to
+      // catch. See build/tools/CLAUDE.md: two copies of a check drifting apart is this repo's single
+      // most repeated failure.
+      //
+      // NOT WEAKENED. When action IS required the window is still mandatory and must cover the
+      // allocation. When it is not, the clip must still be long enough to fill the slot without
+      // looping -- that is a fact about the MEDIA's duration, which is what actually protects the
+      // edit here, rather than a fact about an action nobody asked for.
       const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-      const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
-      if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) errors.push(`reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);
+      const mode = record.actionRequirement?.mode;
+      const actionRequired = mode === undefined ? true : mode === "required"; // fail closed on an un-migrated plan
+      if (actionRequired) {
+        const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
+        if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) errors.push(`reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);
+      } else {
+        const clipSeconds = Number(selected.actualReviewDuration ?? selected.duration);
+        if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(clipSeconds) || clipSeconds <= 0 || clipSeconds + 0.25 < requiredSeconds) errors.push(`clip duration ${Number.isFinite(clipSeconds) ? clipSeconds.toFixed(3) : "invalid"}s cannot cover the ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation without looping; choose a longer clip or revise/split this allocation before census`);
+      }
     }
     if (errors.length) { error(`FAIL ${item.name}: ${errors.join("; ")}`); failures++; continue; }
     const rawExt = extnameOf(selected.downloadUrl).toLowerCase().slice(0,8);

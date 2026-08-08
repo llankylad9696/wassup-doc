@@ -11888,5 +11888,25 @@
     "outputSummary": "AUTO-tier drift self-approved for llm_review_media.mjs: build/tools/llm_review_media.mjs",
     "prevHash": "2a51e7216d204121165f1141373acdd5ea3f743fb4394e5db3024c9d2b62b5fe",
     "entryHash": "dc2b41015918b4ba0e74a6d4024be71bf8b6af84495de78332bb17e32e792038"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-08T11:56:19.932Z",
+    "finishedAt": "2026-08-08T11:56:20.049Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 9 selection(s) failed validation; nothing was downloaded or changed.",
+    "prevHash": "dc2b41015918b4ba0e74a6d4024be71bf8b6af84495de78332bb17e32e792038",
+    "entryHash": "d8c090b6d030830a61fbca8210fdca8b61de891e49b1a77a5115544b1ba85ae2"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-08T11:56:33.961Z",
+    "finishedAt": "2026-08-08T11:56:34.082Z",
+    "exitCode": 1,
+    "outputSummary": "uncaught: 9 selection(s) failed validation; nothing was downloaded or changed.",
+    "prevHash": "d8c090b6d030830a61fbca8210fdca8b61de891e49b1a77a5115544b1ba85ae2",
+    "entryHash": "52d019c1fd6ad9aa92b8cec2ad019cc3044efd0e7c299beb2be605fb435e6939"
   }
 ]
