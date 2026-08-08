@@ -12298,5 +12298,45 @@
     "outputSummary": "",
     "prevHash": "dfcf768ecd6b68e62b65d4afa27e0552f5a0fa0ddb1f7418db331b04736e2777",
     "entryHash": "6025fda8a5b62852439bb2d791ff9599d180048295d3732167eeafb35a62675c"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason two changes. First, an episode-provenance defect: llm_review_media.mjs resolved episode identity from --episode/EPISODE_ID only, and the canonical stage_runner path supplies neither, so every artifact it attributed carried a blank or null episode -- the adaptive frontier's",
+    "startedAt": "2026-08-08T18:09:54.685Z",
+    "finishedAt": "2026-08-08T18:10:01.854Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: two changes. First, an episode-provenance defect: llm_review_media.mjs resolved episode identity from --episode/EPISODE_ID only, and the canonical stage_runner path supplies neither, so every artifact it attributed carried a blank or null episode -- the adaptive frontier's materialization request recorded episode empty-string, the review ledger recorded null episodeIds, and the reviewer call itself was unattributed. Frontier decisions are mat",
+    "prevHash": "6025fda8a5b62852439bb2d791ff9599d180048295d3732167eeafb35a62675c",
+    "entryHash": "7bbd7b30b161a200f011019b3a2cb21881e1a460db2f7977ad084578d8a2dc3f"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason two changes. First, an episode-provenance defect: llm_review_media.mjs resolved episode identity from --episode/EPISODE_ID only, and the canonical stage_runner path supplies neither, so every artifact it attributed carried a blank or null episode -- the adaptive frontier's",
+    "startedAt": "2026-08-08T18:09:54.685Z",
+    "finishedAt": "2026-08-08T18:10:01.870Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "7bbd7b30b161a200f011019b3a2cb21881e1a460db2f7977ad084578d8a2dc3f",
+    "entryHash": "42229d2526c37464da4070ced604874fda07712870812bee2e6882e27f0db875"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason the frozen selection golden was written into assets/history/_review, which is gitignored and which reset_episode.mjs deletes wholesale through its _review* sweep of the media roots. A golden exists to outlive the run that produced it, so freezing it there would have destro",
+    "startedAt": "2026-08-08T18:17:38.663Z",
+    "finishedAt": "2026-08-08T18:17:46.677Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: the frozen selection golden was written into assets/history/_review, which is gitignored and which reset_episode.mjs deletes wholesale through its _review* sweep of the media roots. A golden exists to outlive the run that produced it, so freezing it there would have destroyed it at the exact moment the episode was accepted and it would never have reached review in git -- the artifact would have looked frozen while being guaranteed ephemeral. ",
+    "prevHash": "42229d2526c37464da4070ced604874fda07712870812bee2e6882e27f0db875",
+    "entryHash": "dc18676adcc263c0083dccdfebb1a9d06155c7a9f6853e47989b234fb69379d4"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason the frozen selection golden was written into assets/history/_review, which is gitignored and which reset_episode.mjs deletes wholesale through its _review* sweep of the media roots. A golden exists to outlive the run that produced it, so freezing it there would have destro",
+    "startedAt": "2026-08-08T18:17:38.663Z",
+    "finishedAt": "2026-08-08T18:17:46.704Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "dc18676adcc263c0083dccdfebb1a9d06155c7a9f6853e47989b234fb69379d4",
+    "entryHash": "c957d0a31f1546b17eae30bc6fe3d5bbe85c66a4bc9014c000b143edd6052117"
   }
 ]
