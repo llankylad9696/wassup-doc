@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-08T17:42:34.699Z",
+  "updatedAt": "2026-08-08T18:01:27.333Z",
   "lastCompleted": {
     "runId": "a7cbb228-966a-4f9c-97fb-560a74a63aaa",
     "stage": "history-selections",
@@ -30,57 +30,6 @@
   },
   "active": {},
   "history": [
-    {
-      "runId": "0a095f3b-2083-4f91-ab77-337d045eb786",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20208,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T19:14:05.034Z",
-      "updatedAt": "2026-08-07T19:14:05.035Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all",
-        "--episode",
-        "EP900"
-      ],
-      "details": {
-        "internalTokenHash": "b4503f056568a64018be8dd0c1686bdb0185d366710d4d9cebba4aca43b5e40f",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "0a095f3b-2083-4f91-ab77-337d045eb786",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 20208,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T19:14:05.034Z",
-      "updatedAt": "2026-08-07T19:14:05.305Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all",
-        "--episode",
-        "EP900"
-      ],
-      "details": {
-        "internalTokenHash": "b4503f056568a64018be8dd0c1686bdb0185d366710d4d9cebba4aca43b5e40f",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
     {
       "runId": "a0046daa-35ce-453e-813d-515b185f8292",
       "stage": "llm-media-review-draft",
@@ -12197,18 +12146,65 @@
       "summary": "command exited 0",
       "evidence": [],
       "event": "completed"
+    },
+    {
+      "runId": "404b5e40-1833-4289-a0f5-d356cb3051b7",
+      "stage": "llm-media-review-draft",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20380,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T18:01:27.084Z",
+      "updatedAt": "2026-08-08T18:01:27.085Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "be7525cdf37a641f8adef106b13021eeba32fceed5fc89c7d69a94fd7018b32f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "404b5e40-1833-4289-a0f5-d356cb3051b7",
+      "stage": "llm-media-review-draft",
+      "status": "failed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 20380,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T18:01:27.084Z",
+      "updatedAt": "2026-08-08T18:01:27.333Z",
+      "next": "run history:review as a separate stage to independently verify this evidence",
+      "command": [
+        "node",
+        "build/tools/llm_review_media.mjs",
+        "--all"
+      ],
+      "details": {
+        "internalTokenHash": "be7525cdf37a641f8adef106b13021eeba32fceed5fc89c7d69a94fd7018b32f",
+        "approvedScript": "media:review:llm",
+        "allowDescendants": true
+      },
+      "error": "command exited 1",
+      "event": "failed"
     }
   ],
   "lastFailure": {
-    "runId": "c370694a-59d5-42fd-a31c-a81577856b23",
+    "runId": "404b5e40-1833-4289-a0f5-d356cb3051b7",
     "stage": "llm-media-review-draft",
     "status": "failed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 32004,
+    "pid": 20380,
     "parentRunId": null,
-    "startedAt": "2026-08-08T17:38:55.194Z",
-    "updatedAt": "2026-08-08T17:38:55.396Z",
+    "startedAt": "2026-08-08T18:01:27.084Z",
+    "updatedAt": "2026-08-08T18:01:27.333Z",
     "next": "run history:review as a separate stage to independently verify this evidence",
     "command": [
       "node",
@@ -12216,11 +12212,11 @@
       "--all"
     ],
     "details": {
-      "internalTokenHash": "3d9ec894aec542d36a51c99dabc54dacdb22c6c2dbe32e220d5c4bdf6d5e4bee",
+      "internalTokenHash": "be7525cdf37a641f8adef106b13021eeba32fceed5fc89c7d69a94fd7018b32f",
       "approvedScript": "media:review:llm",
       "allowDescendants": true
     },
     "error": "command exited 1",
-    "failedAt": "2026-08-08T17:38:55.396Z"
+    "failedAt": "2026-08-08T18:01:27.333Z"
   }
 }
