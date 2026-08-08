@@ -2,83 +2,33 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-08T16:20:05.206Z",
+  "updatedAt": "2026-08-08T16:22:23.382Z",
   "lastCompleted": {
-    "runId": "7c016973-0382-410c-a1b1-c6f164709d14",
-    "stage": "history-review-artifacts",
+    "runId": "3486f297-38a2-4913-997a-80407133b810",
+    "stage": "history-shortlist",
     "status": "completed",
     "agent": "claude",
     "episode": "EP900",
-    "pid": 14760,
+    "pid": 30560,
     "parentRunId": null,
-    "startedAt": "2026-08-08T16:09:54.208Z",
-    "updatedAt": "2026-08-08T16:10:05.346Z",
-    "next": "inspect every preview strip and waveform",
+    "startedAt": "2026-08-08T16:22:23.313Z",
+    "updatedAt": "2026-08-08T16:22:23.381Z",
+    "next": "materialize strips with history:strips",
     "command": [
       "node",
-      "build/tools/fetch_history_media.mjs",
-      "--strips"
+      "build/tools/author_stock_shortlist.mjs"
     ],
     "details": {
-      "internalTokenHash": "95a4c33686b5ee79bff4ac47415fe98be8e42a7e1598004cef381ef154155766",
-      "approvedScript": "history:strips",
+      "internalTokenHash": "66a12a1b5a4065ce8c13a41d5ff2cf07d38b4b7cf06ca1a0875b775287d06984",
+      "approvedScript": "history:shortlist",
       "allowDescendants": true
     },
     "summary": "command exited 0",
     "evidence": [],
-    "completedAt": "2026-08-08T16:10:05.346Z"
+    "completedAt": "2026-08-08T16:22:23.381Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "b71a2cb2-6cc0-4ade-9a80-4875cdc41fdd",
-      "stage": "llm-media-review-draft",
-      "status": "started",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 30060,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:11:45.430Z",
-      "updatedAt": "2026-08-07T16:11:45.431Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "hook_shot002_stock"
-      ],
-      "details": {
-        "internalTokenHash": "dac99cf0a8ad91ee3d2c25d2eb84e4f0e64149fae196e483ce1e3efa0e90ba55",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "event": "started"
-    },
-    {
-      "runId": "b71a2cb2-6cc0-4ade-9a80-4875cdc41fdd",
-      "stage": "llm-media-review-draft",
-      "status": "failed",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 30060,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T16:11:45.430Z",
-      "updatedAt": "2026-08-07T16:11:45.959Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--name",
-        "hook_shot002_stock"
-      ],
-      "details": {
-        "internalTokenHash": "dac99cf0a8ad91ee3d2c25d2eb84e4f0e64149fae196e483ce1e3efa0e90ba55",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "error": "command exited 1",
-      "event": "failed"
-    },
     {
       "runId": "fd64e6a0-572c-4809-aed2-6dcc3824c176",
       "stage": "llm-media-review-draft",
@@ -12249,6 +12199,52 @@
       "note": "child process still running",
       "error": "command exited 3",
       "event": "failed"
+    },
+    {
+      "runId": "3486f297-38a2-4913-997a-80407133b810",
+      "stage": "history-shortlist",
+      "status": "started",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30560,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:22:23.313Z",
+      "updatedAt": "2026-08-08T16:22:23.314Z",
+      "next": "materialize strips with history:strips",
+      "command": [
+        "node",
+        "build/tools/author_stock_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "66a12a1b5a4065ce8c13a41d5ff2cf07d38b4b7cf06ca1a0875b775287d06984",
+        "approvedScript": "history:shortlist",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "3486f297-38a2-4913-997a-80407133b810",
+      "stage": "history-shortlist",
+      "status": "completed",
+      "agent": "claude",
+      "episode": "EP900",
+      "pid": 30560,
+      "parentRunId": null,
+      "startedAt": "2026-08-08T16:22:23.313Z",
+      "updatedAt": "2026-08-08T16:22:23.381Z",
+      "next": "materialize strips with history:strips",
+      "command": [
+        "node",
+        "build/tools/author_stock_shortlist.mjs"
+      ],
+      "details": {
+        "internalTokenHash": "66a12a1b5a4065ce8c13a41d5ff2cf07d38b4b7cf06ca1a0875b775287d06984",
+        "approvedScript": "history:shortlist",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
     }
   ],
   "lastFailure": {
