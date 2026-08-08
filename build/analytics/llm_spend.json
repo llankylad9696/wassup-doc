@@ -125454,6 +125454,40 @@
       "promptSha256": "fedb7523383dda6e8db73657efbff925db0525428df645d058b56ff0ea3eb685",
       "outcome": "ok",
       "errorClass": null
+    },
+    {
+      "at": "2026-08-08T16:24:46.364Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 2236,
+      "completionTokens": 651,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": true,
+      "rateSource": "provider_capabilities.json",
+      "attempts": 1,
+      "promptSha256": "42c5b2e89edc0f69d90d6337f2a667ff515f072e52d6daf0472691dbbe63ff69",
+      "outcome": "ok",
+      "errorClass": null
+    },
+    {
+      "at": "2026-08-08T16:26:12.052Z",
+      "task": "media-review",
+      "episode": null,
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "cachedTokens": 0,
+      "costUsd": 0,
+      "priced": false,
+      "rateSource": "none",
+      "attempts": 1,
+      "promptSha256": "748756b78c6b365dd95c21828ef622bfdd5b71f0a850cc6accdfd7a43cedc170",
+      "outcome": "error",
+      "errorClass": "unknown"
     }
   ]
 }

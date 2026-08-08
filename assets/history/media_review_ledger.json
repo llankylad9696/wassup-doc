@@ -284553,8 +284553,8 @@
       "firstRecordedAt": "2026-08-07T16:09:47.698Z",
       "lastRecordedAt": "2026-08-07T16:09:47.698Z",
       "episodeIds": [],
-      "reuseCount": 21,
-      "lastReusedAt": "2026-08-08T16:19:52.040Z"
+      "reuseCount": 22,
+      "lastReusedAt": "2026-08-08T16:24:27.547Z"
     },
     "2f2d458004b89a4aa9f7e799f5fad7464b3d9182d3d95915fdda0a83611bd262": {
       "provider": "fixture-local",
@@ -284783,8 +284783,8 @@
       "firstRecordedAt": "2026-08-07T16:09:50.657Z",
       "lastRecordedAt": "2026-08-07T16:10:27.932Z",
       "episodeIds": [],
-      "reuseCount": 36,
-      "lastReusedAt": "2026-08-08T16:19:48.595Z"
+      "reuseCount": 38,
+      "lastReusedAt": "2026-08-08T16:24:26.998Z"
     },
     "fea4ebd862572bde78546840f4472d09f4b0ecbdb4ef690cddba188b0872c133": {
       "provider": "fixture-local",
@@ -285512,8 +285512,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 9,
-      "lastReusedAt": "2026-08-08T16:18:54.004Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:04.588Z"
     },
     "690d1c6b044c6d9cacd15336ddc1f9f66ed80d7bb40b1788c02ab8a298e06766": {
       "provider": "fixture-local",
@@ -285591,8 +285591,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:18:53.669Z"
+      "reuseCount": 14,
+      "lastReusedAt": "2026-08-08T16:24:10.607Z"
     },
     "d0d388ede982bd69edc64636542f9529c808fe6b6f0b510311151c63e07069ff": {
       "provider": "fixture-local",
@@ -285670,8 +285670,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:18:50.040Z"
+      "reuseCount": 15,
+      "lastReusedAt": "2026-08-08T16:24:06.230Z"
     },
     "697cd2e837ff8e743ae0a3ae8243a968d8568af901f131d21e0d1c76d91a3c8f": {
       "provider": "fixture-local",
@@ -286155,8 +286155,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-08T16:18:54.618Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-08T16:24:11.722Z"
     },
     "f00f82aa4055461aeb57de58c3329a932094ff014ff69df143256ca0c77c7588": {
       "provider": "fixture-local",
@@ -286473,8 +286473,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-08T16:20:02.170Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:26:12.757Z"
     },
     "a97b73cc317e3ffe30c6e915d702d49dd0b20067ac192f02048e006e508761fd": {
       "provider": "fixture-local",
@@ -286552,8 +286552,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 15,
-      "lastReusedAt": "2026-08-08T16:20:01.095Z"
+      "reuseCount": 16,
+      "lastReusedAt": "2026-08-08T16:24:21.553Z"
     },
     "a6c377b2d055576a01c1ecc1c1a747414d9bac00fe0c56d20be09dc0ad2bf5de": {
       "provider": "fixture-local",
@@ -286631,8 +286631,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-08T16:18:51.368Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-08T16:24:14.636Z"
     },
     "7736d365453bb843da3f9398613aab91c2a252c190bdd4caad30dd7e51dd7a4a": {
       "provider": "fixture-local",
@@ -286710,8 +286710,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:18:59.132Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-08T16:24:11.359Z"
     },
     "bb483cd28e88b683a0179687e0397758219f964065f9f8dabcc404821a432ddc": {
       "provider": "fixture-local",
@@ -286946,8 +286946,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-08T16:19:05.478Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:20.645Z"
     },
     "cd363c2881d11ab71223f2e4a15ce288c71e9fab1dd7a678450c76e2e1d364ac": {
       "provider": "fixture-local",
@@ -287025,8 +287025,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 18,
-      "lastReusedAt": "2026-08-08T16:19:41.701Z"
+      "reuseCount": 19,
+      "lastReusedAt": "2026-08-08T16:24:23.255Z"
     },
     "e7faf4f1669c9e153c085b47c7e84be9f825e046789f318d715f3cd85f4000b3": {
       "provider": "fixture-local",
@@ -287104,8 +287104,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 18,
-      "lastReusedAt": "2026-08-08T16:19:00.977Z"
+      "reuseCount": 20,
+      "lastReusedAt": "2026-08-08T16:24:17.672Z"
     },
     "9843e1da18a76b1352ac3810672db0866a19ce1a4d6878543f88abdc85ebf56b": {
       "provider": "fixture-local",
@@ -289459,8 +289459,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:18:51.724Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:10.024Z"
     },
     "1e2f813f105d6e3ab26e8be0fa62f6a67ddfd6520a8b4be3be4d3c82bfefe5b2": {
       "provider": "fixture-local",
@@ -289542,8 +289542,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:18:52.676Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-08T16:24:07.182Z"
     },
     "237afc2be361cf860ddab87e67dff088b7b4797ee910db5c7715aa696bb14d8a": {
       "provider": "fixture-local",
@@ -290196,8 +290196,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:02.746Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:17.867Z"
     },
     "0f83258b50a23812d2b4033345ea091555785cfcc0cce17d569791000e47cded": {
       "provider": "fixture-local",
@@ -290275,8 +290275,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 29,
-      "lastReusedAt": "2026-08-08T16:18:49.022Z"
+      "reuseCount": 31,
+      "lastReusedAt": "2026-08-08T16:24:05.132Z"
     },
     "3480c3a78748d4b176230f8662c7f888ea89ab31da72958bfa466136c00f8fc5": {
       "provider": "fixture-local",
@@ -290358,8 +290358,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 35,
-      "lastReusedAt": "2026-08-08T16:19:43.182Z"
+      "reuseCount": 37,
+      "lastReusedAt": "2026-08-08T16:24:23.036Z"
     },
     "a33da2de65e002644ab20ff3d4a9e9a3772c1c8c2aead268d3f8bea2bab62a4c": {
       "provider": "fixture-local",
@@ -290681,8 +290681,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:38.706Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-08T16:24:09.413Z"
     },
     "1243c19c8475cfb09c41f97614e5a44d182e5b48c6b452091d51689e949ec763": {
       "provider": "fixture-local",
@@ -290760,8 +290760,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 19,
-      "lastReusedAt": "2026-08-08T16:19:49.776Z"
+      "reuseCount": 21,
+      "lastReusedAt": "2026-08-08T16:24:29.102Z"
     },
     "81e2299e2a349be3cd8c11e36fe1a94b18a242efe07ef5590b5aacddc6f41fc8": {
       "provider": "fixture-local",
@@ -291003,8 +291003,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:50.714Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:28.131Z"
     },
     "0d20c559f6cdcd40665552afba8705baca07b2ad657fa6453d9acc9b0dafca9b": {
       "provider": "fixture-local",
@@ -291331,8 +291331,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:46.759Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:23.434Z"
     },
     "114a3247b0c417d7af2b47e0a6276a631a1d4ed665d872d7da04b6756d606f6f": {
       "provider": "fixture-local",
@@ -291897,8 +291897,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:41.123Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:22.277Z"
     },
     "faad10ccbc462781811f74bae305584a8bc34ec0d0718c1a6e54c7b21cd9d764": {
       "provider": "fixture-local",
@@ -291976,8 +291976,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:04.891Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:19.062Z"
     },
     "55b84fdbb62cf983d05ceac5040f9d48e5a3218657579d39db723e84e049b1de": {
       "provider": "fixture-local",
@@ -292055,8 +292055,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:05.177Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-08T16:24:19.866Z"
     },
     "442cb4dc19a56fe4298ee9d581f1c1f37683f80a8de1a45362bec00d7fcb3694": {
       "provider": "fixture-local",
@@ -292134,8 +292134,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:55.864Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:30.976Z"
     },
     "3a20eb022bdf7b63eb3b91d0c1924dc511dadfab5f98a8581109049bf42a55d0": {
       "provider": "fixture-local",
@@ -292451,8 +292451,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 28,
-      "lastReusedAt": "2026-08-08T16:18:49.208Z"
+      "reuseCount": 30,
+      "lastReusedAt": "2026-08-08T16:24:06.418Z"
     },
     "0de47cd5cdc15d97a40a27107b10553a8eb59a5cbee9f8d5c7ccd5abe80c53f7": {
       "provider": "fixture-local",
@@ -292534,8 +292534,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 26,
-      "lastReusedAt": "2026-08-08T16:18:50.221Z"
+      "reuseCount": 28,
+      "lastReusedAt": "2026-08-08T16:24:07.541Z"
     },
     "19539d628b98b703f413b9e6a2cd9cb92d43b346b8a63f664e091b09a065e6ec": {
       "provider": "fixture-local",
@@ -292613,8 +292613,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 27,
-      "lastReusedAt": "2026-08-08T16:18:49.661Z"
+      "reuseCount": 29,
+      "lastReusedAt": "2026-08-08T16:24:12.724Z"
     },
     "3a0e9af051fc6480c3cd40187fe3a61bbee35373956952e1f23503c4da27e69a": {
       "provider": "fixture-local",
@@ -292696,8 +292696,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:18:49.863Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:06.835Z"
     },
     "278cb87990d82fa02bde82c4677af3be398727a6ef9d2550de1c1c3fa95d60f6": {
       "provider": "fixture-local",
@@ -292775,8 +292775,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 7,
-      "lastReusedAt": "2026-08-08T16:19:38.437Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-08T16:24:08.135Z"
     },
     "b2cc73279aa20c9320b6add8ad30099c3954244da9f2dccf5174051de167e5e0": {
       "provider": "fixture-local",
@@ -292854,8 +292854,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 27,
-      "lastReusedAt": "2026-08-08T16:19:37.856Z"
+      "reuseCount": 29,
+      "lastReusedAt": "2026-08-08T16:24:08.529Z"
     },
     "ac9042b547f509963979e9edbc44607c43d62184a7fc874c74f3cb4df0f888ab": {
       "provider": "fixture-local",
@@ -292937,8 +292937,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 26,
-      "lastReusedAt": "2026-08-08T16:18:56.831Z"
+      "reuseCount": 28,
+      "lastReusedAt": "2026-08-08T16:24:15.041Z"
     },
     "3ffd43fff5e2a44d2b2b103838fccba79731f053117704faebe9f2120f56ad4c": {
       "provider": "fixture-local",
@@ -293020,8 +293020,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:18:50.785Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-08T16:24:07.925Z"
     },
     "3caf099e4acc7bbba801f85611cc65849ac097e6464dddf1ab06d13a7a3e15f2": {
       "provider": "fixture-local",
@@ -293103,8 +293103,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 27,
-      "lastReusedAt": "2026-08-08T16:18:57.555Z"
+      "reuseCount": 29,
+      "lastReusedAt": "2026-08-08T16:24:15.943Z"
     },
     "dd6852aaea1fbb49c22ff588253b248cbb8ee71f99713f72255412ffd3696766": {
       "provider": "fixture-local",
@@ -293182,8 +293182,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:20:05.019Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:04.388Z"
     },
     "5a09561ef6b53872da4f24d1c750423ea5aa6336d159a95dd4bca8d01ec11258": {
       "provider": "fixture-local",
@@ -293344,8 +293344,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 11,
-      "lastReusedAt": "2026-08-08T16:19:38.140Z"
+      "reuseCount": 13,
+      "lastReusedAt": "2026-08-08T16:24:09.818Z"
     },
     "6087733e91c4e34f24a19f557094e0402f3fe5f68032cf88f914457eb7697b9e": {
       "provider": "fixture-local",
@@ -293422,8 +293422,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:18:55.556Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:10.992Z"
     },
     "9f938aceded3adc070aabc79ab07991d8962ab939c134f7cc58572d603c45518": {
       "provider": "fixture-local",
@@ -293505,8 +293505,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 14,
-      "lastReusedAt": "2026-08-08T16:05:53.761Z"
+      "reuseCount": 15,
+      "lastReusedAt": "2026-08-08T16:24:14.437Z"
     },
     "c9490f57cdcbbeeae994623e275a3ed85a6851ff70c94ee7703fbc7974c05e10": {
       "provider": "fixture-local",
@@ -293588,8 +293588,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 7,
-      "lastReusedAt": "2026-08-08T16:18:55.223Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-08T16:24:10.819Z"
     },
     "66d98aa73c020c3b91d5c77e512d4b6310d4cdef67502310e9c8c3f93ff0521d": {
       "provider": "fixture-local",
@@ -293827,8 +293827,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:02.428Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:17.299Z"
     },
     "fb16e9a3f0a656daed9ae6a980913a1d8e7450ae0dea658b0417bbd3b1759299": {
       "provider": "fixture-local",
@@ -293910,8 +293910,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 11,
-      "lastReusedAt": "2026-08-08T16:05:54.700Z"
+      "reuseCount": 12,
+      "lastReusedAt": "2026-08-08T16:24:15.398Z"
     },
     "4d16f735e3164d6610973bdbb8ca4a1b5a6564ebba25e226b94db086890f4675": {
       "provider": "fixture-local",
@@ -293988,8 +293988,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:05:53.220Z"
+      "reuseCount": 14,
+      "lastReusedAt": "2026-08-08T16:26:12.195Z"
     },
     "e7690dbe2f3e1a577f547186d4a7ac2c5d4e9d905e6521c034d2fb71dfac5a5f": {
       "provider": "fixture-local",
@@ -294067,8 +294067,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:01.999Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:19.260Z"
     },
     "002a06b3a3949ffc07a7ee3421312e1949cd2e24231a3c8b1f695f90e3831522": {
       "provider": "fixture-local",
@@ -294146,8 +294146,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:04.570Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:18.313Z"
     },
     "e711491a3e4612acb3cff672b7e41431ae8747f8ea9288984f10f8358f38cd51": {
       "provider": "fixture-local",
@@ -294229,8 +294229,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 25,
-      "lastReusedAt": "2026-08-08T16:19:42.871Z"
+      "reuseCount": 27,
+      "lastReusedAt": "2026-08-08T16:24:22.457Z"
     },
     "e4651f66da48605a6c0df3054c6fd8e8854218117067ef6faefbaca84d358c82": {
       "provider": "fixture-local",
@@ -294308,8 +294308,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:18:56.511Z"
+      "reuseCount": 14,
+      "lastReusedAt": "2026-08-08T16:26:12.384Z"
     },
     "4311f25893348a31815b34ccadfaac8a9a55bb908c5534ae7eab266e41c72660": {
       "provider": "fixture-local",
@@ -294391,8 +294391,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 7,
-      "lastReusedAt": "2026-08-08T16:19:00.674Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-08T16:24:12.547Z"
     },
     "554b543c9cb4943d4603697f8cd9f5531da4b506f708e5ea198b51f4c2c17c18": {
       "provider": "fixture-local",
@@ -294470,8 +294470,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 30,
-      "lastReusedAt": "2026-08-08T16:19:49.464Z"
+      "reuseCount": 32,
+      "lastReusedAt": "2026-08-08T16:24:28.490Z"
     },
     "9e3f96b9507ffe734bfe81b31b1f7e04ac9ddc6217da85c0230fd665230f7017": {
       "provider": "fixture-local",
@@ -294628,8 +294628,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-08T16:19:48.879Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-08T16:24:27.182Z"
     },
     "d855c9f634ff12be4a7167e9ef4f3cb716748a06f33f6a76adea430f37d29e70": {
       "provider": "fixture-local",
@@ -294707,8 +294707,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:04.273Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:17.480Z"
     },
     "581a58fb2d307041b9291fcf8a1d5d5447e9dd39f7bc2d7b55e70e3bff9d701a": {
       "provider": "fixture-local",
@@ -294790,8 +294790,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:19:53.826Z"
+      "reuseCount": 14,
+      "lastReusedAt": "2026-08-08T16:24:27.942Z"
     },
     "6dc210d6f5148f845091733ab6c2e85b2e7e40796229e5ccf537dab2b6d6a367": {
       "provider": "fixture-local",
@@ -294872,8 +294872,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:47.059Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:24.223Z"
     },
     "0b0b01e24bb724def8da2a67f2b3471f279c83701c2ff7bd15074ff88b9becb5": {
       "provider": "fixture-local",
@@ -294951,8 +294951,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:57.326Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:33.264Z"
     },
     "f5694c3beabfff6fc76e712abb586a414eda2b609eea55ca4f46f7b938660bbf": {
       "provider": "fixture-local",
@@ -295034,8 +295034,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 9,
-      "lastReusedAt": "2026-08-08T16:19:47.374Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:24.964Z"
     },
     "ecd82a13626aa2173914ef08f89eae753345271b9d90a4045ff5cfc3f0e8c50a": {
       "provider": "fixture-local",
@@ -295113,8 +295113,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:00.385Z"
+      "reuseCount": 18,
+      "lastReusedAt": "2026-08-08T16:24:17.077Z"
     },
     "1a6cf1f1fa372d15c2dab4d68987300f8fd5355816bee1d833d406741929b227": {
       "provider": "fixture-local",
@@ -295274,8 +295274,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:57.628Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:33.650Z"
     },
     "a80f0b38585e83a3409d531163344516fe3db4ed335fddfb594ab88ea23416eb": {
       "provider": "fixture-local",
@@ -295357,8 +295357,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 9,
-      "lastReusedAt": "2026-08-08T16:19:57.938Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:31.951Z"
     },
     "c04b3590c2917a8d29af0d34be7d2270bb6d7f920d5c70404fd4635998ef86a8": {
       "provider": "fixture-local",
@@ -295440,8 +295440,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:19:58.801Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:33.082Z"
     },
     "7647791425c78a19120ddfe616b7df2846fa8d9a30b4e77b8b482c55836151fd": {
       "provider": "fixture-local",
@@ -295522,8 +295522,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 16,
-      "lastReusedAt": "2026-08-08T16:19:50.401Z"
+      "reuseCount": 17,
+      "lastReusedAt": "2026-08-08T16:24:27.366Z"
     },
     "c61342c607710a1a53cc626bba3573c7f70aee1fc083c733eb7b0416d1bfa55e": {
       "provider": "fixture-local",
@@ -295601,8 +295601,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:52.928Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-08T16:24:29.453Z"
     },
     "d1dbfb74e9476f1bc4ae0adc241315e319dcf3cd540887fb2c2cbccd200aefdf": {
       "provider": "fixture-local",
@@ -295680,8 +295680,8 @@
       "episodeIds": [
         "EP900"
       ],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:53.226Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-08T16:24:30.020Z"
     },
     "0ec278710bdc17936b99397260e68b6f3d9136a9cf8469c980c48b8b89ac7c9a": {
       "provider": "fixture-local",
@@ -295761,8 +295761,8 @@
       "firstRecordedAt": "2026-08-07T20:56:26.024Z",
       "lastRecordedAt": "2026-08-07T20:56:26.024Z",
       "episodeIds": [],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:19:44.120Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:25.344Z"
     },
     "5844baa94e5a9174086b7b0d3f07a2246c833b3de9fe77b73836d6f9c81ef67d": {
       "provider": "fixture-local",
@@ -295842,8 +295842,8 @@
       "firstRecordedAt": "2026-08-07T20:56:26.459Z",
       "lastRecordedAt": "2026-08-07T20:56:26.459Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:19:59.079Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:33.465Z"
     },
     "06748486e36ceacc831ae74ea74200f53373b55cfed0ab31dbb18ff06479f454": {
       "provider": "fixture-local",
@@ -295923,8 +295923,8 @@
       "firstRecordedAt": "2026-08-07T20:56:30.290Z",
       "lastRecordedAt": "2026-08-07T20:56:30.290Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:19:54.694Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:29.837Z"
     },
     "91e47c3a9bd1ba8229c3566cad86d90af0808c2339c10a7ee8d22963d9e8de6c": {
       "provider": "fixture-local",
@@ -296004,8 +296004,8 @@
       "firstRecordedAt": "2026-08-07T20:56:32.592Z",
       "lastRecordedAt": "2026-08-07T20:56:32.592Z",
       "episodeIds": [],
-      "reuseCount": 17,
-      "lastReusedAt": "2026-08-08T16:19:43.499Z"
+      "reuseCount": 19,
+      "lastReusedAt": "2026-08-08T16:24:23.810Z"
     },
     "85c86fafbd7d4904dff66c4e938d890ecab4d3c1563674a5050faf5cea93e0fb": {
       "provider": "fixture-local",
@@ -296158,8 +296158,8 @@
       "firstRecordedAt": "2026-08-07T20:57:07.530Z",
       "lastRecordedAt": "2026-08-07T20:57:07.530Z",
       "episodeIds": [],
-      "reuseCount": 10,
-      "lastReusedAt": "2026-08-08T16:20:04.722Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-08T16:24:03.215Z"
     },
     "48fae4471ba0da7598a1cfc602206f636a4aff768e8aa40970369c5ce40a7042": {
       "provider": "fixture-local",
@@ -296235,8 +296235,8 @@
       "firstRecordedAt": "2026-08-07T20:57:57.681Z",
       "lastRecordedAt": "2026-08-07T20:57:57.681Z",
       "episodeIds": [],
-      "reuseCount": 20,
-      "lastReusedAt": "2026-08-08T16:18:52.043Z"
+      "reuseCount": 22,
+      "lastReusedAt": "2026-08-08T16:24:15.580Z"
     },
     "a39668881b3179e40336d8a2b318f58fb91d8171cfa744ead0f2b5d8b8d3ada8": {
       "provider": "fixture-local",
@@ -296393,8 +296393,8 @@
       "firstRecordedAt": "2026-08-07T21:16:09.598Z",
       "lastRecordedAt": "2026-08-07T21:16:09.598Z",
       "episodeIds": [],
-      "reuseCount": 10,
-      "lastReusedAt": "2026-08-08T16:19:58.203Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-08T16:24:32.315Z"
     },
     "0787f5fb086085df9b12740a881b84001fbb45a5d067c0de1a8789a3ad04b30e": {
       "provider": "fixture-local",
@@ -296474,8 +296474,8 @@
       "firstRecordedAt": "2026-08-07T21:16:12.395Z",
       "lastRecordedAt": "2026-08-07T21:16:12.395Z",
       "episodeIds": [],
-      "reuseCount": 7,
-      "lastReusedAt": "2026-08-08T16:19:54.116Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-08T16:24:28.675Z"
     },
     "0be9b88df0e4d58acd9155968f400272cf9c7b50043208210614300350822e57": {
       "provider": "fixture-local",
@@ -296555,8 +296555,8 @@
       "firstRecordedAt": "2026-08-07T21:16:15.647Z",
       "lastRecordedAt": "2026-08-07T21:16:15.648Z",
       "episodeIds": [],
-      "reuseCount": 5,
-      "lastReusedAt": "2026-08-08T16:19:51.130Z"
+      "reuseCount": 6,
+      "lastReusedAt": "2026-08-08T16:24:30.770Z"
     },
     "c61dadcdc75ef6949bf70f1e2034a604b2882e1dfba2e3c6d5e06971c7f9b98e": {
       "provider": "fixture-local",
@@ -296632,8 +296632,8 @@
       "firstRecordedAt": "2026-08-07T21:16:37.904Z",
       "lastRecordedAt": "2026-08-07T21:16:37.904Z",
       "episodeIds": [],
-      "reuseCount": 12,
-      "lastReusedAt": "2026-08-08T16:19:01.640Z"
+      "reuseCount": 14,
+      "lastReusedAt": "2026-08-08T16:24:18.514Z"
     },
     "c9c71500a833c6a090653664831dbf4896ee29f336eedc5b738a40a6fe6aeca2": {
       "provider": "fixture-local",
@@ -296712,8 +296712,8 @@
       "firstRecordedAt": "2026-08-07T21:31:22.898Z",
       "lastRecordedAt": "2026-08-07T21:31:31.413Z",
       "episodeIds": [],
-      "reuseCount": 18,
-      "lastReusedAt": "2026-08-08T16:18:55.893Z"
+      "reuseCount": 20,
+      "lastReusedAt": "2026-08-08T16:24:14.074Z"
     },
     "0a3c2932a20b3af5e7169550b6b46650eb29544ef4206c75d73f687d1819c790": {
       "provider": "fixture-local",
@@ -296793,8 +296793,8 @@
       "firstRecordedAt": "2026-08-07T21:31:25.698Z",
       "lastRecordedAt": "2026-08-07T21:31:25.698Z",
       "episodeIds": [],
-      "reuseCount": 10,
-      "lastReusedAt": "2026-08-08T16:18:51.545Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-08T16:24:09.220Z"
     },
     "e3ff200fd67f9c1a3e7d48c44eac0a35fcef0585f6ae9669f2047e98fb13af26": {
       "provider": "fixture-local",
@@ -296874,8 +296874,8 @@
       "firstRecordedAt": "2026-08-07T21:31:28.791Z",
       "lastRecordedAt": "2026-08-07T21:31:43.706Z",
       "episodeIds": [],
-      "reuseCount": 13,
-      "lastReusedAt": "2026-08-08T16:18:51.012Z"
+      "reuseCount": 15,
+      "lastReusedAt": "2026-08-08T16:24:08.748Z"
     },
     "c2f3db204c008710a317643a787755ba5432b35913bd3ad41a367baea1a44ab6": {
       "provider": "fixture-local",
@@ -296955,8 +296955,8 @@
       "firstRecordedAt": "2026-08-07T21:31:34.746Z",
       "lastRecordedAt": "2026-08-07T21:31:34.746Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-07T22:32:33.011Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:16.352Z"
     },
     "a56375fd3bdf3644608c6c96c9742eb79ab031cb2f02b5676b8d6ae3d818eb57": {
       "provider": "fixture-local",
@@ -297036,8 +297036,8 @@
       "firstRecordedAt": "2026-08-07T21:31:42.755Z",
       "lastRecordedAt": "2026-08-07T21:31:42.755Z",
       "episodeIds": [],
-      "reuseCount": 10,
-      "lastReusedAt": "2026-08-08T16:19:54.410Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-08T16:24:29.277Z"
     },
     "5a056ddde98628573da9e613cfbe143cef526fef0dd618f7934d2a862bf4222d": {
       "provider": "fixture-local",
@@ -297117,8 +297117,8 @@
       "firstRecordedAt": "2026-08-07T21:31:44.436Z",
       "lastRecordedAt": "2026-08-07T21:31:44.436Z",
       "episodeIds": [],
-      "reuseCount": 14,
-      "lastReusedAt": "2026-08-08T16:19:43.805Z"
+      "reuseCount": 16,
+      "lastReusedAt": "2026-08-08T16:24:24.590Z"
     },
     "71cad5b0b4d2bdc96d25d1de88ef11744dad3ee91372ffbce6428479d5ac1b0d": {
       "provider": "fixture-local",
@@ -297198,8 +297198,8 @@
       "firstRecordedAt": "2026-08-07T21:31:47.452Z",
       "lastRecordedAt": "2026-08-07T21:31:47.452Z",
       "episodeIds": [],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:19:47.975Z"
+      "reuseCount": 9,
+      "lastReusedAt": "2026-08-08T16:24:26.244Z"
     },
     "f712cf90d2fa4e7802908aabac814aa30b4783edce39c2241ffe60915f151ee1": {
       "provider": "fixture-local",
@@ -297279,8 +297279,8 @@
       "firstRecordedAt": "2026-08-07T21:31:48.540Z",
       "lastRecordedAt": "2026-08-07T21:31:48.540Z",
       "episodeIds": [],
-      "reuseCount": 10,
-      "lastReusedAt": "2026-08-08T16:19:58.499Z"
+      "reuseCount": 11,
+      "lastReusedAt": "2026-08-08T16:24:32.683Z"
     },
     "16e7c0098000f6114c691ec83d2071103b8c9293d1a0a632a8f9d9dd7752b206": {
       "provider": "fixture-local",
@@ -297360,8 +297360,8 @@
       "firstRecordedAt": "2026-08-07T21:56:49.917Z",
       "lastRecordedAt": "2026-08-07T21:56:49.917Z",
       "episodeIds": [],
-      "reuseCount": 3,
-      "lastReusedAt": "2026-08-08T16:19:03.019Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:18.692Z"
     },
     "586ca0ec5d7694e6d2844ec98465fdcfd1756a6914b97788d61965acd5d893ae": {
       "provider": "fixture-local",
@@ -297441,8 +297441,8 @@
       "firstRecordedAt": "2026-08-08T11:44:21.848Z",
       "lastRecordedAt": "2026-08-08T11:44:21.848Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:18:54.316Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:09.614Z"
     },
     "ccb0aa98af61f60565316c6785677c75fce98b5b9b475dc9bc4e17758ba6156b": {
       "provider": "fixture-local",
@@ -297522,8 +297522,8 @@
       "firstRecordedAt": "2026-08-08T11:44:23.695Z",
       "lastRecordedAt": "2026-08-08T11:44:23.695Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:18:54.915Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:05.698Z"
     },
     "0d5ac07d3580fb23e37749b85066830be9830962fb85776cefd95f5bb2d3c33b": {
       "provider": "fixture-local",
@@ -297684,8 +297684,8 @@
       "firstRecordedAt": "2026-08-08T11:44:33.181Z",
       "lastRecordedAt": "2026-08-08T11:44:33.181Z",
       "episodeIds": [],
-      "reuseCount": 4,
-      "lastReusedAt": "2026-08-08T16:05:54.116Z"
+      "reuseCount": 5,
+      "lastReusedAt": "2026-08-08T16:24:13.117Z"
     },
     "f080f591783f8773c13100e5feb0a200f0420d3052af64e5c2b42f2f2b07abd7": {
       "provider": "fixture-local",
@@ -297846,8 +297846,8 @@
       "firstRecordedAt": "2026-08-08T11:44:38.993Z",
       "lastRecordedAt": "2026-08-08T11:44:38.993Z",
       "episodeIds": [],
-      "reuseCount": 8,
-      "lastReusedAt": "2026-08-08T16:19:44.710Z"
+      "reuseCount": 10,
+      "lastReusedAt": "2026-08-08T16:24:26.611Z"
     },
     "f3e186759e80ec23c35cbfe613c7c4f5bbb6b5fa2534764d15c3620c5373fa33": {
       "provider": "fixture-local",
@@ -297927,8 +297927,8 @@
       "firstRecordedAt": "2026-08-08T11:44:45.899Z",
       "lastRecordedAt": "2026-08-08T11:44:45.899Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:19:59.657Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:34.114Z"
     },
     "b3d9246c39179f62e0bbfa417c6e7a694ddcad1206a85720a56063d974beac38": {
       "provider": "fixture-local",
@@ -298008,8 +298008,8 @@
       "firstRecordedAt": "2026-08-08T11:44:55.051Z",
       "lastRecordedAt": "2026-08-08T11:44:55.051Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:19:55.567Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:31.157Z"
     },
     "9238b0280a7d2362d3c86525d868293b0039093de4eda94127133cc362b16d0e": {
       "provider": "fixture-local",
@@ -298085,8 +298085,8 @@
       "firstRecordedAt": "2026-08-08T11:44:57.381Z",
       "lastRecordedAt": "2026-08-08T11:44:57.381Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:20:01.618Z"
+      "reuseCount": 7,
+      "lastReusedAt": "2026-08-08T16:24:04.009Z"
     },
     "2a57994a224cc0c1bb6df27ea5d9494dc39514466d83a71d459ff2cbe0796758": {
       "provider": "fixture-local",
@@ -298162,8 +298162,8 @@
       "firstRecordedAt": "2026-08-08T11:45:03.863Z",
       "lastRecordedAt": "2026-08-08T11:45:03.863Z",
       "episodeIds": [],
-      "reuseCount": 6,
-      "lastReusedAt": "2026-08-08T16:18:50.608Z"
+      "reuseCount": 8,
+      "lastReusedAt": "2026-08-08T16:24:13.669Z"
     },
     "30e31a36b6d6cf83112c267f9276263b6df102c1bd118c1d1e49130357ac7ae1": {
       "provider": "fixture-local",
@@ -298243,8 +298243,8 @@
       "firstRecordedAt": "2026-08-08T16:10:31.015Z",
       "lastRecordedAt": "2026-08-08T16:10:31.015Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:52.339Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:10.413Z"
     },
     "ac28c0ccf8d8828a06f7e965f2699f3b6ab24c17df7593ef8dad964ca4cab9ab": {
       "provider": "fixture-local",
@@ -298324,8 +298324,8 @@
       "firstRecordedAt": "2026-08-08T16:10:31.227Z",
       "lastRecordedAt": "2026-08-08T16:10:31.227Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:53.372Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:08.339Z"
     },
     "41159c2600b711a907addd255e82ad5b669f2fbe2ca959a1e0dabca035d0d0d5": {
       "provider": "fixture-local",
@@ -298405,8 +298405,8 @@
       "firstRecordedAt": "2026-08-08T16:10:32.266Z",
       "lastRecordedAt": "2026-08-08T16:10:32.266Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:49.458Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:03.001Z"
     },
     "2a8e8f428c7a0f3524c2a25a6319639a282c17e1b1b01b73577f86c37f4d5a24": {
       "provider": "fixture-local",
@@ -298486,8 +298486,8 @@
       "firstRecordedAt": "2026-08-08T16:10:39.093Z",
       "lastRecordedAt": "2026-08-08T16:10:39.093Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:53.085Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:03.414Z"
     },
     "1a368b6836c157876e143fac4ee1bb505de5c416963dae29051b25eea021bbb1": {
       "provider": "fixture-local",
@@ -298567,8 +298567,8 @@
       "firstRecordedAt": "2026-08-08T16:10:42.178Z",
       "lastRecordedAt": "2026-08-08T16:10:42.178Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:56.200Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:11.906Z"
     },
     "1cc8dcb2601e34502b98571e978c0ea65aa5c26244782f9b3400daf78bd18913": {
       "provider": "fixture-local",
@@ -298648,8 +298648,8 @@
       "firstRecordedAt": "2026-08-08T16:10:44.531Z",
       "lastRecordedAt": "2026-08-08T16:10:44.531Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:50.434Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:04.189Z"
     },
     "93692c8645aa3b14d22e987782480fb083d8a53dd26f58c0ea683cd9b720ef61": {
       "provider": "fixture-local",
@@ -298729,8 +298729,8 @@
       "firstRecordedAt": "2026-08-08T16:10:51.566Z",
       "lastRecordedAt": "2026-08-08T16:10:51.566Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:57.127Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:12.907Z"
     },
     "d3488bd64af4727783ac37eab2092df99d4b90e604fafe2a145514b3a6cc621c": {
       "provider": "fixture-local",
@@ -298810,8 +298810,8 @@
       "firstRecordedAt": "2026-08-08T16:10:52.336Z",
       "lastRecordedAt": "2026-08-08T16:10:52.336Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:51.182Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:05.306Z"
     },
     "1d154df603393e2542d164f7ed2793f7b733f4d96f5d406b3db47007bfc06a76": {
       "provider": "fixture-local",
@@ -298972,8 +298972,8 @@
       "firstRecordedAt": "2026-08-08T16:11:09.288Z",
       "lastRecordedAt": "2026-08-08T16:11:09.288Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:58.184Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:11.167Z"
     },
     "156830d1a91d9fa85a24417c05654331e881c59813c3dab5813142fc70ddf5fd": {
       "provider": "fixture-local",
@@ -299053,8 +299053,8 @@
       "firstRecordedAt": "2026-08-08T16:11:17.537Z",
       "lastRecordedAt": "2026-08-08T16:11:17.537Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:18:58.792Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:12.156Z"
     },
     "eebb782d9a0757ca961b77536597b82fea508406b47469f5ed6bf14ff1d50b11": {
       "provider": "fixture-local",
@@ -299134,8 +299134,8 @@
       "firstRecordedAt": "2026-08-08T16:11:30.420Z",
       "lastRecordedAt": "2026-08-08T16:11:30.420Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:00.032Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:11.541Z"
     },
     "364b5d31f36678341482e2b45aca650bd8a59cad4fd5d632e2935061fd67ddc1": {
       "provider": "fixture-local",
@@ -299292,8 +299292,8 @@
       "firstRecordedAt": "2026-08-08T16:11:38.373Z",
       "lastRecordedAt": "2026-08-08T16:11:38.373Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:01.304Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:13.483Z"
     },
     "82342903485ed6e8bab07c7d54508bcab5f2cfb1e491372d7208d51ed15c90d3": {
       "provider": "fixture-local",
@@ -299373,8 +299373,8 @@
       "firstRecordedAt": "2026-08-08T16:11:52.666Z",
       "lastRecordedAt": "2026-08-08T16:11:52.666Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:03.383Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:19.471Z"
     },
     "30f666effc22a0341f802cb568cf154f22958607398eec40def2b25761819498": {
       "provider": "fixture-local",
@@ -299454,8 +299454,8 @@
       "firstRecordedAt": "2026-08-08T16:11:58.647Z",
       "lastRecordedAt": "2026-08-08T16:11:58.647Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:03.688Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:20.269Z"
     },
     "c64d337003fd28a12f1f0e7979cacab5080b8e4980337bd14d27f43a0dbcffbe": {
       "provider": "fixture-local",
@@ -299535,8 +299535,8 @@
       "firstRecordedAt": "2026-08-08T16:12:07.230Z",
       "lastRecordedAt": "2026-08-08T16:12:07.230Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:03.990Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:21.013Z"
     },
     "0549facf2961f60913d0f2dffefc3f1732232be59dc49956069f6eefcbb8569f": {
       "provider": "fixture-local",
@@ -299616,8 +299616,8 @@
       "firstRecordedAt": "2026-08-08T16:12:26.792Z",
       "lastRecordedAt": "2026-08-08T16:12:28.526Z",
       "episodeIds": [],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:44.425Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:26.067Z"
     },
     "7e052d1dcc08edfda8a92757fb7a6095fc730cd9177733d74d23df29695e88c9": {
       "provider": "fixture-local",
@@ -299693,8 +299693,8 @@
       "firstRecordedAt": "2026-08-08T16:13:07.915Z",
       "lastRecordedAt": "2026-08-08T16:13:07.915Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:41.427Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:22.632Z"
     },
     "960ad6b9fac29b03ababa9c1795fd1b7d997aaa7fb87994a033b2f751e1e9340": {
       "provider": "fixture-local",
@@ -299770,8 +299770,8 @@
       "firstRecordedAt": "2026-08-08T16:15:51.753Z",
       "lastRecordedAt": "2026-08-08T16:15:51.753Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:20:00.808Z"
+      "reuseCount": 3,
+      "lastReusedAt": "2026-08-08T16:24:20.826Z"
     },
     "3cd6251cf273d5ee2bc9df76ce4eb636d549f2f664b76c88184fc3dd203fadd8": {
       "provider": "fixture-local",
@@ -299851,8 +299851,8 @@
       "firstRecordedAt": "2026-08-08T16:15:58.273Z",
       "lastRecordedAt": "2026-08-08T16:15:58.273Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:47.670Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:25.695Z"
     },
     "5ac406492aa5cd83f6978360d31342536b9eec08b485d67e3521579095a39b2c": {
       "provider": "fixture-local",
@@ -300086,8 +300086,8 @@
       "firstRecordedAt": "2026-08-08T16:16:27.957Z",
       "lastRecordedAt": "2026-08-08T16:16:27.957Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:48.288Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:26.800Z"
     },
     "66a5b486b6a1992807f03e6432f19c280d346e5ca5e9b13dc5a024d9a0c8da52": {
       "provider": "fixture-local",
@@ -300163,8 +300163,8 @@
       "firstRecordedAt": "2026-08-08T16:16:58.489Z",
       "lastRecordedAt": "2026-08-08T16:16:58.489Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:52.320Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:28.319Z"
     },
     "e53c7232ffe778f0694ab724f0dee153e32937af7e6b667f62a2b05af921405f": {
       "provider": "fixture-local",
@@ -300240,8 +300240,8 @@
       "firstRecordedAt": "2026-08-08T16:17:32.327Z",
       "lastRecordedAt": "2026-08-08T16:17:48.098Z",
       "episodeIds": [],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:49.165Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:27.741Z"
     },
     "b3eb8656289e0ca916aaf729089e8f671f78cf447bb8e91b55ff52acd9bfd5b6": {
       "provider": "fixture-local",
@@ -300321,8 +300321,8 @@
       "firstRecordedAt": "2026-08-08T16:17:33.927Z",
       "lastRecordedAt": "2026-08-08T16:17:33.927Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:51.422Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:31.382Z"
     },
     "e7751d070a3facae2eff96ff511eb74595d174478fda55d26056ea113e74730a": {
       "provider": "fixture-local",
@@ -300398,8 +300398,8 @@
       "firstRecordedAt": "2026-08-08T16:17:46.207Z",
       "lastRecordedAt": "2026-08-08T16:17:46.207Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:20:00.228Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:21.913Z"
     },
     "580f65a1d179d23edc7f79bc66c9fcad14f899cbc05367bc74ecdeaf77da3861": {
       "provider": "fixture-local",
@@ -300475,8 +300475,8 @@
       "firstRecordedAt": "2026-08-08T16:17:52.403Z",
       "lastRecordedAt": "2026-08-08T16:17:52.403Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:41.960Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:24.023Z"
     },
     "8a6497e235912cc67125dabe8046b68009d013952a77f9ad0a45f4d655f6fc52": {
       "provider": "fixture-local",
@@ -300552,8 +300552,8 @@
       "firstRecordedAt": "2026-08-08T16:17:56.729Z",
       "lastRecordedAt": "2026-08-08T16:17:56.729Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:52.604Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:28.917Z"
     },
     "59490e516b3c24adcdd248c3840e9bc549905c777a82d86fcd68746f35b0421d": {
       "provider": "fixture-local",
@@ -300633,8 +300633,8 @@
       "firstRecordedAt": "2026-08-08T16:17:57.692Z",
       "lastRecordedAt": "2026-08-08T16:17:57.692Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:51.725Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:31.758Z"
     },
     "a5debafe9978724d952da7fecd87f8f1f8fb9f1f5e4370af640a0145142ea4a3": {
       "provider": "fixture-local",
@@ -300710,8 +300710,8 @@
       "firstRecordedAt": "2026-08-08T16:17:58.301Z",
       "lastRecordedAt": "2026-08-08T16:18:03.929Z",
       "episodeIds": [],
-      "reuseCount": 2,
-      "lastReusedAt": "2026-08-08T16:19:50.089Z"
+      "reuseCount": 4,
+      "lastReusedAt": "2026-08-08T16:24:29.632Z"
     },
     "74d8fd0b901a80df01098ab4931d610ef6f7048ff91a5a4bc8ec8f607f69bfe2": {
       "provider": "fixture-local",
@@ -300787,8 +300787,8 @@
       "firstRecordedAt": "2026-08-08T16:18:01.654Z",
       "lastRecordedAt": "2026-08-08T16:18:01.654Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:56.156Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:31.575Z"
     },
     "fa07935a09e48bcb9f3ef7ef244894417d14a8c7f50dec1b84171a9a2f4fc201": {
       "provider": "fixture-local",
@@ -300864,8 +300864,8 @@
       "firstRecordedAt": "2026-08-08T16:18:04.348Z",
       "lastRecordedAt": "2026-08-08T16:18:04.348Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:53.543Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:30.406Z"
     },
     "677dbfae504d7ceb258f2f53f44355ff08abd61ed62240a55ab451eaf37c559f": {
       "provider": "fixture-local",
@@ -300945,8 +300945,8 @@
       "firstRecordedAt": "2026-08-08T16:18:05.249Z",
       "lastRecordedAt": "2026-08-08T16:18:05.249Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:54.994Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:30.200Z"
     },
     "e3e5764787c68063731a3404bd855f34b830a2e8c5233699f63b9b5f371c8fec": {
       "provider": "fixture-local",
@@ -301022,8 +301022,8 @@
       "firstRecordedAt": "2026-08-08T16:18:06.015Z",
       "lastRecordedAt": "2026-08-08T16:18:06.015Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:42.246Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:24.780Z"
     },
     "5f93854f5965dba8d40eba6ae71a30a383604c7d554b3141b9932d2fec559d4a": {
       "provider": "fixture-local",
@@ -301103,8 +301103,8 @@
       "firstRecordedAt": "2026-08-08T16:18:08.852Z",
       "lastRecordedAt": "2026-08-08T16:18:08.852Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:55.266Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:30.587Z"
     },
     "86537576c5fc91433961eaf8587fbc7816b0ec4a37fb64160a07c0d7859a295b": {
       "provider": "fixture-local",
@@ -301184,8 +301184,8 @@
       "firstRecordedAt": "2026-08-08T16:18:11.638Z",
       "lastRecordedAt": "2026-08-08T16:18:11.638Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:59.373Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:33.855Z"
     },
     "c4f73d23ba9cb8d9ce5309f26069af4d39827e59e39b4a5fff545590e6d248ad": {
       "provider": "fixture-local",
@@ -301261,8 +301261,8 @@
       "firstRecordedAt": "2026-08-08T16:18:12.873Z",
       "lastRecordedAt": "2026-08-08T16:18:12.873Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:56.445Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:32.124Z"
     },
     "8e096a41828be5c00a0f36d3dc80cab124f2de8e74f0ed6a93a4292245bf0157": {
       "provider": "fixture-local",
@@ -301338,8 +301338,8 @@
       "firstRecordedAt": "2026-08-08T16:18:13.226Z",
       "lastRecordedAt": "2026-08-08T16:18:13.226Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:42.567Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:25.520Z"
     },
     "a53fce14c24be5addc24ec0c1725e61b8a5214b4948190bf28fcb50fc03e9b7a": {
       "provider": "fixture-local",
@@ -301415,8 +301415,8 @@
       "firstRecordedAt": "2026-08-08T16:18:21.300Z",
       "lastRecordedAt": "2026-08-08T16:18:21.300Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:56.735Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:32.501Z"
     },
     "5c055f13e0a2967535e03e267d93f0eda94c26ac3d361c9fc291bf06aef1cc11": {
       "provider": "fixture-local",
@@ -301492,8 +301492,8 @@
       "firstRecordedAt": "2026-08-08T16:18:26.116Z",
       "lastRecordedAt": "2026-08-08T16:18:26.116Z",
       "episodeIds": [],
-      "reuseCount": 1,
-      "lastReusedAt": "2026-08-08T16:19:57.034Z"
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:32.881Z"
     },
     "bafd5202fe8d06735b0f834f7b55aab082eac4afc700c6d7e9e3efb39ef44777": {
       "provider": "fixture-local",
@@ -301569,7 +301569,8 @@
       "firstRecordedAt": "2026-08-08T16:19:37.562Z",
       "lastRecordedAt": "2026-08-08T16:19:37.562Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:07.359Z"
     },
     "d6825a154865f37e75ff8d56632644ced08e7a01663aad34a646f5b2d1830848": {
       "provider": "fixture-local",
@@ -301645,7 +301646,8 @@
       "firstRecordedAt": "2026-08-08T16:19:59.934Z",
       "lastRecordedAt": "2026-08-08T16:19:59.934Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-08T16:24:21.377Z"
     },
     "4b21af9dbb5599a623ff5ee1fcc278791b5b5acc1a1e1ccb87a62aee571a8426": {
       "provider": "fixture-local",
@@ -301721,7 +301723,8 @@
       "firstRecordedAt": "2026-08-08T16:20:00.501Z",
       "lastRecordedAt": "2026-08-08T16:20:00.501Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:20.060Z"
     },
     "247f616039b94814691e3073f12cbfdb3df4f946d2a2c8e0487d2abd1e76260c": {
       "provider": "fixture-local",
@@ -301797,7 +301800,8 @@
       "firstRecordedAt": "2026-08-08T16:20:01.333Z",
       "lastRecordedAt": "2026-08-08T16:20:01.333Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-08T16:24:02.803Z"
     },
     "0f3a62ce63ca952533d88ea634105eb190a82ae21277c448bc597573a9f2c3b7": {
       "provider": "fixture-local",
@@ -301873,7 +301877,8 @@
       "firstRecordedAt": "2026-08-08T16:20:01.888Z",
       "lastRecordedAt": "2026-08-08T16:20:01.888Z",
       "episodeIds": [],
-      "reuseCount": 0
+      "reuseCount": 1,
+      "lastReusedAt": "2026-08-08T16:26:12.576Z"
     },
     "e1cb65b9487a037798c3ca6f2cb6d73bb2f279dd104fef3eacfcefcb5167d654": {
       "provider": "fixture-local",
@@ -301948,6 +301953,87 @@
       },
       "firstRecordedAt": "2026-08-08T16:20:04.414Z",
       "lastRecordedAt": "2026-08-08T16:20:04.414Z",
+      "episodeIds": [],
+      "reuseCount": 2,
+      "lastReusedAt": "2026-08-08T16:24:16.577Z"
+    },
+    "2cc892756ec2069c470736f32eac33271329b5fdf97a304f24085c423ab0313d": {
+      "provider": "fixture-local",
+      "providerId": "a-bowl-of-breakfast",
+      "contentSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "signature": "10bb7fc5a4d4dc58185c7624b44d90a50679ebef9625994743b6addb00c1c504",
+      "mediaType": "video",
+      "verdict": {
+        "selection": {
+          "pick": "fixture-local:a-bowl-of-breakfast",
+          "scorecard": {
+            "semantic": 5,
+            "action": 8,
+            "tone": 9,
+            "audienceFit": 8,
+            "editability": 9,
+            "quality": 9
+          },
+          "reason": "The candidate shows cornflakes being poured into a bowl, providing general grocery food context, though it lacks direct connection to canned food drained weight metrics.",
+          "verifiedContent": "Yellow cornflakes are poured from above into a white ceramic bowl containing a blue plastic spoon on a wooden tabletop.",
+          "mustShowEvidence": [
+            {
+              "requirement": "Grocery-category content plausibly connected to a nutrition label photographed close up / nutrition label; food packaging text / a nutrition label photographed close up; small print on a food tin -- literal brand-specific footage, generic food-industry process or supply-chain b-roll, category stock imagery, or general grocery-category context are ALL acceptable; a literal depiction of a nutrition label photographed close up specifically is not required",
+              "evidence": "Yellow cornflake cereal is poured into a white bowl as generic grocery food context."
+            },
+            {
+              "requirement": "truthful grocery category context supporting the narration",
+              "evidence": "Genuinely shows common breakfast cereal food content being poured into a bowl."
+            },
+            {
+              "requirement": "clear editable framing at 1920 by 1080",
+              "evidence": "Clean 16:9 high-definition framing centered on the white cereal bowl."
+            }
+          ],
+          "mustAvoidEvidence": [
+            {
+              "exclusion": "an unrelated pastry, croissant, cake, or generic food substituted for bread evidence",
+              "verifiedAbsent": true,
+              "evidence": "No pastries, croissants, or cakes are present in the footage."
+            },
+            {
+              "exclusion": "a different brand or product variant presented as the named subject",
+              "verifiedAbsent": true,
+              "evidence": "No specific branded box or mismatched product variant is identified."
+            },
+            {
+              "exclusion": "fabricated, hallucinated, or unreadable package and source text",
+              "verifiedAbsent": true,
+              "evidence": "No text or packaging overlays are shown in the frame."
+            },
+            {
+              "exclusion": "another episode brand (a tin of canned tuna on a shelf or a cereal box on a supermarket shelf) presented as a nutrition label photographed close up",
+              "verifiedAbsent": true,
+              "evidence": "No cereal boxes on supermarket shelves or canned tuna tins are shown."
+            }
+          ],
+          "rightsVerdict": "pexels-license",
+          "rightsEvidence": "pexels-license recorded on the source candidate record (fixture-local:a-bowl-of-breakfast)",
+          "authoredBy": {
+            "provider": "gemini",
+            "model": "gemini-3.6-flash",
+            "thinking": false,
+            "promptSha256": "42c5b2e89edc0f69d90d6337f2a667ff515f072e52d6daf0472691dbbe63ff69",
+            "requestId": "",
+            "costUsd": 0,
+            "priced": true
+          },
+          "relevanceOverride": "The footage visibly depicts cornflake cereal pouring into a bowl, offering standard grocery food category visuals despite the query misaligning with nutrition labels.",
+          "actionVisibleFrom": 1,
+          "actionVisibleUntil": 5,
+          "hasCameraMotion": false
+        },
+        "weighted": 75,
+        "passesFloor": false,
+        "passesTolerance": true
+      },
+      "firstRecordedAt": "2026-08-08T16:24:46.460Z",
+      "lastRecordedAt": "2026-08-08T16:24:46.460Z",
       "episodeIds": [],
       "reuseCount": 0
     }

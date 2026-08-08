@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-08T16:22:23.382Z
+Updated: 2026-08-08T16:26:45.094Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- history-shortlist by claude at 2026-08-08T16:22:23.381Z
-- Next: materialize strips with history:strips
+- history-selections by claude at 2026-08-08T16:26:45.094Z
+- Next: run the immutable media census
 
 ## Active or interrupted work
 - none
