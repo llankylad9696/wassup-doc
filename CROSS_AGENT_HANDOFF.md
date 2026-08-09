@@ -135,15 +135,25 @@ render-input model, not the canonical IR**. Do not start the full IR during Phas
 
 **Phase 3.0 — eliminate the `build/data.mjs` manual autonomy bridge.**
 
-Objective:
+Objective, as corrected by the 2026-08-09 Sol review and accepted by the user. **Creative authoring
+happens before the deterministic bridge, never inside it:**
 
 ```
-authoritative upstream editorial artifacts
-  → typed renderer-neutral render input
-    → deterministic compatibility serializer
-      → generated build/data.mjs
-        → existing geometry/audit/storyboard/gen consumers
+authored script / evidence
+  → storyboard creative direction
+    → LOCKED STORYBOARD
+        beats[]           beat-level cardHeadline / cardClaim   (already exists)
+        editorialScenes[] global/editorial card copy + placement (to be added)
+      → deterministic render-input producer
+        → typed renderer-neutral render_input  (hash-bound)
+          → deterministic compatibility serializer
+            → generated build/data.mjs
+              → legacy consumers (geometry, audits, slice, concat, gen)
 ```
+
+The producer and the serializer **must not write missing editorial prose and must not invent scene
+placement**. Missing required storyboard-owned editorial data fails closed. `build/data.mjs` stays
+compatibility-only; new code should read `render_input` directly where practical.
 
 `build/data.mjs` must stop being creative source-of-truth and become a generated compatibility
 artifact. The same producer must serve the EP900 fixture and real production episodes with no
@@ -216,7 +226,20 @@ Derivable today — the bridge can own these:
 | `ITEMS[].announce`, `.end` | `lib/transcript_cue.mjs` cue resolution against `videos/<EP>/build/transcript/audio.json` — genuinely word-start bound, so the ±0.05s provenance check in `audit_all.mjs:203` is satisfiable honestly |
 | `ITEMS[].img`, `RECAP[].img` | accepted selections / `history_manifest.json` |
 
-**Not derivable — no upstream owner anywhere in the repository:**
+**Already authored upstream — do NOT re-derive, do NOT re-own** (this list was materially wrong
+before the 2026-08-09 Sol review; see CODEX REVIEW below):
+
+- **Per-beat designed-scene copy** is already authored in the storyboard path and consumed by the
+  renderer: `beat.media.cardHeadline` / `beat.media.cardClaim`, propagated at
+  `build/tools/llm_draft_storyboard.mjs:60-61` and rendered at `build/gen.mjs:1355-1365`. The
+  historical locked `final.json` carried 31 such designed scenes. **Any claim that "on-screen copy
+  has no upstream owner" is false and must not be repeated.**
+- **Item cue and start alignment**: `build/tools/lib/entity_manifest.mjs:203` already aligns item
+  opening sentences to transcript words and emits `cue` / `startSec`.
+- **Structured stats**: `beats[].claims`, defined in `SCRIPT_RESEARCH_CONTRACT.md:49`.
+
+**Not derivable — the genuinely missing owner is the GLOBAL / EDITORIAL-CARD package, not on-screen
+copy in general:**
 
 - **`SPECIAL`, 10 mandatory slots** (`gen.mjs` dereferences these unguarded and crashes without
   them): `title`, `hookStat`, `promises`, `commentQ`, `midLikeCTA`, `summary`, `disclaimer`,
@@ -239,12 +262,23 @@ script-package schema declares them. The historical EP001 module states it in it
 authored "from `scripts/EP001/script.md` and `build/storyboard/final.json`", supplying "channel
 layout, **copy**, chapter timing, and cue anchors" (`git show 5c940f4:build/data.mjs`).
 
-Recommended owner layer (**awaiting the user's decision, not implemented**): a channel-level slot
-schema in `production/FORMAT_DNA.json` declaring which slots exist and their format role, plus a
-per-episode on-screen-copy artifact in the script package (`scripts/<EP>/`), which
-`scripts/CLAUDE.md` already assigns to Claude editorially. That split keeps timing derivation
-deterministic and copy editorial, and is the only arrangement found that keeps the serializer free
-of creative decisions.
+**ACCEPTED OWNER — locked storyboard / editorial layer.** Decided by the user 2026-08-09 after the
+Sol review, superseding Claude's earlier proposal.
+
+Claude originally proposed a `scripts/<EP>/screen_copy.json` artifact. **That is rejected and must
+not be created.** `PRODUCTION_MASTER.md:699` already assigns "every card, type, zone, timing" to
+storyboard creative direction; `scripts/CLAUDE.md` and `SCRIPT_RESEARCH_CONTRACT.md` give the script
+package narration, evidence and drawable claims — not a complete overlay package. Putting global
+card copy in the script package would have silently widened the script contract.
+
+The missing global/editorial-card copy and placement therefore belong in the **locked storyboard
+layer**, conceptually as `editorialScenes[]` alongside `beats[]`. `editorialScenes[]` is a
+*conceptual requirement*, not permission to invent a parallel duplicate storyboard format: if the
+existing locked structure can carry these scenes cleanly, extend and reuse it, and follow existing
+schema naming conventions.
+
+Exact field list must be confirmed from current consumers (`gen.mjs`, `audit_prose.mjs`,
+`audit_layout.mjs`), never inferred from any prose list including this one.
 
 **Genericity hazard found during the trace, relevant to whatever resolution is chosen:**
 `scripts/EP001/beats.json` beats have **no `role` field**; only the fixture-generated
@@ -257,12 +291,28 @@ real episode in the repository.
 
 1. **`build/data.mjs` — OPEN.** The manual/agent-authored composition bridge. Phase 3.0's entire
    subject. Detail above.
-2. **On-screen editorial copy has no upstream owner — OPEN, and newly proven this session.** This is
-   the deeper of the two: even a perfect serializer cannot close #1 until this layer exists
-   somewhere authoritative.
+2. **Global/editorial-card copy has no upstream owner — OPEN.** Owner now *decided* (locked
+   storyboard layer) but not yet *implemented*. Even a perfect serializer cannot close #1 until the
+   storyboard layer actually carries this data.
+3. **`snap_timestamps.mjs` is a second writer to `data.mjs` — OPEN.** Found by Sol, verified by
+   Claude: it regex-rewrites `announce`/`end` inside the module's source (`:138`) and writes the file
+   back to disk (`:275`), covering `ITEMS`, `CHAPTERS`, `SPECIAL` and `RECAP`. A generated artifact
+   that a later stage mutates in place is not a compatibility artifact. Timing must be resolved
+   *before* render-input serialization, and snap demoted to a verifier — without deleting its
+   validation behaviour.
+4. **Canonical orchestration does not schedule the bridge or geometry — OPEN.** Found by Sol,
+   verified by Claude: `production/EXECUTION_MAP.json` goes S22 `storyboard-lock-compile` straight to
+   S23 `composition-generation`. Searching the whole map, `media:geometry` and `data.mjs` appear
+   **zero times**, yet `measure_media_geometry.mjs:62` imports `data.mjs`. Phase 3.0 is not complete
+   while normal execution depends on undocumented commands.
+5. **`scene_bindings.mjs` treats legacy `ITEMS` as an ownership-edge source — OPEN (narrow).** Found
+   by Sol. Claude's inspection: it receives `items` as a parameter rather than importing `data.mjs`,
+   and consumes only `name`, `org`, `orgDetail`, `announce` to build brand→parent edges and an
+   announce window (`:78-95`). It makes no new creative inference, so it is a lossless deterministic
+   projection consumer and can migrate to render input directly. It currently has **no live caller**
+   in `build/` outside `test_scene_router.mjs`.
 
-No other manual bridge has been *proven* this session. Absence of proof is not proof of absence —
-the trace above covered `data.mjs`'s consumers only.
+Absence of proof is not proof of absence — the trace above covered `data.mjs`'s consumers only.
 
 ---
 
@@ -342,10 +392,31 @@ run a test        rename a variable      read one file
 fix formatting    routine mechanical coding
 ```
 
-Measured cost basis: the 2026-08-09 read-only smoke test consumed ~25,251 tokens for a trivial
-three-fact request, because each Codex session loads its own repository and skill context cold.
-Budget every Codex call as a five-figure-token session regardless of how small the question is, and
-batch questions into one call rather than issuing several.
+**BOUNDED-EVIDENCE RULE (mandatory, adopted 2026-08-09).** Never instruct Codex to broadly inspect
+the repository unless the user explicitly approves it. Every Codex prompt must name an exact file
+list, bounded line ranges for large files, and the exact identifiers it may `rg` for. The
+alternative has been measured and is not affordable.
+
+```
+BAD   "Read the repo and investigate build/data.mjs"
+GOOD  "You may inspect ONLY: CROSS_AGENT_HANDOFF.md;
+        build/tools/foo.mjs lines 40-130; PRODUCTION_MASTER.md lines 680-715;
+        production/EXECUTION_MAP.json.
+        Use rg only for: data.mjs, editorialScenes, cardHeadline, cardClaim.
+        Do not read entire large files."
+```
+
+Measured cost basis — every Codex session loads its own repository and skill context cold:
+
+```
+2026-08-09  read-only smoke test, three trivial facts        ~25,251 tokens
+2026-08-09  unbounded Phase 3.0 architecture review          174,339 tokens
+```
+
+The second call was worth its cost once, because it found three material defects Claude had missed
+and corrected the ownership boundary. It is not repeatable at that price. Budget every Codex call as
+a five-figure-token session at minimum, batch questions into one call rather than issuing several,
+and prefer sending an exact diff over letting Codex find the changes itself.
 
 Invocation shape that worked:
 
@@ -395,41 +466,76 @@ One Codex invocation to date. It was a connectivity test, not substantive work.
 | # | Date | Prompt | Mode | Result | Cost | Claude's disposition |
 |---|---|---|---|---|---|---|
 | 1 | 2026-08-09 | Bridge smoke test: report folder, short HEAD, worktree state, emit sentinel | `--ephemeral -m gpt-5.6-sol -s read-only` | `Wassup Doc` / `2ca42ab` / clean / `CLAUDE_TO_CODEX_BRIDGE=PASS` | ~25,251 tokens | **Accepted.** Independently corroborates Claude's own reading of repository state. No architectural content, so nothing to adjudicate. |
+| 2 | 2026-08-09 | Independent Phase 3.0 architecture review of the `build/data.mjs` field-ownership blocker; challenge Claude's conclusion | `--ephemeral -m gpt-5.6-sol -s read-only` | `PHASE3_OWNERSHIP_VERDICT=MISSING_OWNER` | 174,339 tokens | **Accepted in full by the user.** See below. |
 
-**No substantive Codex architecture review has happened yet.** Every architectural conclusion
-currently in this file is Claude's, derived from repository inspection, and has not been
-adversarially reviewed. The Phase 3.0 field-ownership blocker in particular is a good candidate for
-the first real Sol call.
+**CODEX REVIEW — call 2, the one that changed the design**
+
+```
+model:        gpt-5.6-sol
+mode:         read-only / ephemeral
+result:       PHASE3_OWNERSHIP_VERDICT=MISSING_OWNER
+token usage:  174339
+```
+
+Sol agreed the blocker exists and agreed on the six exports, the five consumers, the 10 unguarded
+`SPECIAL` slots, and the EP001-has-no-`role` genericity hazard. It **corrected Claude on two points
+and found three defects Claude missed.** Claude independently verified every disputed claim against
+the repository rather than accepting it; all seven held.
+
+| Sol's finding | Claude's verification | Disposition |
+|---|---|---|
+| "On-screen copy has no upstream owner *anywhere*" is too broad — `cardHeadline`/`cardClaim` are authored upstream | Verified at `llm_draft_storyboard.mjs:60-61` and `gen.mjs:1355-1365` | **Claude was wrong.** Claim retracted; blocker narrowed to global/editorial cards |
+| Owner belongs in the locked storyboard layer, not the script package (`PRODUCTION_MASTER.md:699`) | Verified — the line reads as quoted | **Claude was wrong.** `scripts/<EP>/screen_copy.json` proposal withdrawn |
+| `snap_timestamps.mjs` is a second writer to `data.mjs` (`:138`, `:275`) | Verified | **Missed by Claude.** Now open blocker #3 |
+| `EXECUTION_MAP.json` schedules neither the bridge nor geometry (`:402`, S22→S23) | Verified — `media:geometry` and `data.mjs` appear zero times in the whole map | **Missed by Claude.** Now open blocker #4 |
+| `scene_bindings.mjs:78` treats `ITEMS` as the sole ownership-edge source | Verified, and narrowed: it takes `items` as a parameter, makes no creative inference, and has no live caller outside tests | **Accepted with refinement.** Now open blocker #5 |
+| Additional conditional legacy `ITEMS` fields exist: `exit`, `logo`, `stat`, `stat2`, `story`, `storyAt`, `src`, `overlayStyle` | Not yet re-verified | Accepted pending confirmation from consumers |
+| `entity_manifest.mjs:203` already emits item `cue`/`startSec`; `beats[].claims` carries structured stats | Accepted as stated | Reduces what the producer must derive |
+
+Sol's own caution, worth keeping: *"Deterministic summarization is still invention if no approved
+rule selected the words."* That is the standing test for whether a serializer decision is legitimate.
 
 ---
 
 ## LAST COMPLETED ACTION
 
-Committed `2ca42ab` (pipeline run-state from the post-reapproval library/census chain), then
-verified the Claude ↔ Codex bridge with a read-only smoke test that agreed on HEAD and worktree
-state. Before that: completed the Phase 3.0 field-ownership trace of every `build/data.mjs`
-consumer and reported the blocker rather than inventing values to get past it.
+Ran the first substantive independent Sol review of the Phase 3.0 ownership blocker, verified all
+seven of its disputed claims against the repository, accepted the two corrections and three
+newly-found defects, and recorded the corrected ownership model plus the bounded-evidence Codex
+policy here. Documentation only — no production logic touched.
+
+Before that: committed `2ca42ab` (pipeline run-state from the post-reapproval library/census chain),
+verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ---
 
 ## NEXT EXACT ACTION
 
-**Awaiting a user decision — this is a scope call, not an implementation detail.**
+Ownership is decided. Implementation is planned but **not started**. The bounded slices, in
+dependency order — each names its files, whether it is creative authoring or deterministic
+derivation, and whether it touches a gate-pinned file:
 
-The Phase 3.0 bridge splits into a mechanical half that can be built now (`DURATION`,
-`LOCKED_MEDIA_PATHS`, `ITEMS` timing/`n`/`cue`/`img`, `RECAP[].img`) and a creative half that needs
-an owner the user names (the ~60 authored on-screen-copy values, `CHAPTERS` grouping, `RECAP`
-names). Claude's proposal, not yet approved: declare the slot schema in
-`production/FORMAT_DNA.json` and author per-episode copy in a new `scripts/<EP>/` artifact, adding
-the narrowest possible authoring stage.
+| # | Slice | Likely files | Kind | Gate |
+|---|---|---|---|---|
+| A | Storyboard schema carries `editorialScenes[]` | `build/config/storyboard_intelligence.json`, `build/tools/storyboard.mjs` (`validateBeats`) | schema for creative data | **HARDCODED** (config) / AUTO (tool) |
+| B | Authoring stage populates it | `build/tools/llm_draft_storyboard.mjs`, `build/tools/storyboard_cycle.mjs` | **creative authoring** | AUTO / **HARDCODED** |
+| C | `render_input` schema + identity | new `build/tools/lib/render_input.mjs` | deterministic | new → **HARDCODED** |
+| D | Deterministic producer | new `build/tools/author_render_input.mjs` | deterministic | new → HARDCODED (judge-adjacent) |
+| E | Compatibility serializer → `build/data.mjs` | new `build/tools/serialize_data_module.mjs` | deterministic, **zero creative decisions** | new → HARDCODED |
+| F | Snap-timestamp ownership move | `build/tools/snap_timestamps.mjs` (AUTO), `build/tools/guard_snap.mjs` (**HARDCODED**), `build/pipeline.contract.mjs` (**HARDCODED**) | deterministic | mixed |
+| G | Canonical execution-map insertion | `production/EXECUTION_MAP.json`, `package.json`, `PRODUCTION_EXECUTION_BLUEPRINT.md` | orchestration | map is **not** gate-registered |
+| H | `scene_bindings` migration | `build/tools/lib/scene_bindings.mjs` | deterministic projection | **HARDCODED** |
+| I | Tests + invalidation | `build/tools/test_review_scoring.mjs` or a new suite | deterministic | HARDCODED |
 
-Once that owner is settled, the sequence is: build the typed render input → build the deterministic
-compatibility serializer → register the producer in canonical orchestration → `media:geometry` →
-storyboard lock → `storyboard:compile` → `gen`.
+Slices C–E and H are Claude-only deterministic work. Slice B is where episode copy actually gets
+authored and is the only creative step. Slices A, F and G touch pinned files and will need one
+batched gate reapproval.
 
 Note that EP900 has **no storyboard yet** — `build/storyboard/` contains only `media_census.json`.
-The storyboard revision cycle and lock must run before `compile_storyboard` regardless of how the
-`data.mjs` question resolves.
+The storyboard revision cycle and lock must run before `compile_storyboard` regardless.
+
+**Next Codex review point: after the first complete bridge implementation, not during it** — and
+constrained to the exact changed diff under the bounded-evidence rule above.
 
 ---
 
