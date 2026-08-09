@@ -29,6 +29,7 @@ import {
   ownershipPolicyVersion, canonicalize, REQUIRED_SOURCE_KINDS, RenderInputError,
 } from "./lib/render_input.mjs";
 import { ContractError } from "./lib/editorial_scenes.mjs";
+import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
 
 const ROOT = process.cwd();
 const POLICY = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8")).editorialScenes;
@@ -155,7 +156,9 @@ test("a missing creative-authored value fails closed and is never defaulted", ()
     expectFail(doc, "authored in the locked storyboard", `dropping chapters[].${key}`);
   }
   // And the global card package: gen.mjs dereferences the required slots unguarded.
-  for (const [slot, spec] of Object.entries(CONTRACT.slots)) {
+  // Only legacy SPECIAL slots are projected. recapWindow remains material input for RECAP timing,
+  // but it has no legacy SPECIAL export and therefore cannot be a serializer preservation claim.
+  for (const [slot, spec] of Object.entries(CONTRACT.contract.exports.SPECIAL.slots || {})) {
     if (spec.required !== true) continue;
     const doc = mutate((d) => { delete d.special[slot]; });
     expectFail(doc, `special.${slot} is missing`, `dropping special.${slot}`);
@@ -410,6 +413,59 @@ test("runtime noise cannot enter the identity", () => {
     "a source's path (its bytes are already pinned)": (d) => { d.sources.transcript.file = "build/moved/elsewhere.json"; },
   }))
     assert.equal(renderInputIdentity(mutate(fn)), base, `${what} must not change material identity`);
+});
+
+test("serializer is projection-only for every timing-bearing legacy field", () => {
+  const doc = validDoc();
+  const projected = projectLegacyData({ doc, contract: CONTRACT, policy: POLICY });
+  assert.deepEqual(projected.CHAPTERS.map(({ start, end }) => ({ start, end })), doc.chapters.map(({ start, end }) => ({ start, end })), "CHAPTERS[].start/end must be preserved exactly");
+  assert.deepEqual(projected.RECAP.map(({ t }) => t), doc.recap.map(({ t }) => t), "RECAP[].t must be preserved exactly");
+  // Only legacy SPECIAL slots are projected. recapWindow remains material input for RECAP timing,
+  // but it has no legacy SPECIAL export and therefore cannot be a serializer preservation claim.
+  for (const [slot, spec] of Object.entries(CONTRACT.contract.exports.SPECIAL.slots || {})) {
+    const originals = spec.list ? doc.special[slot] : [doc.special[slot]];
+    const outputs = spec.list ? projected.SPECIAL[slot] : [projected.SPECIAL[slot]];
+    for (const [index, original] of originals.entries()) {
+      assert.ok(original?.placement, `SPECIAL.${slot}[${index}] must retain its source placement package`);
+      assert.ok(outputs[index], `SPECIAL.${slot}[${index}] must retain its projected package`);
+      for (const field of spec.placement || []) {
+        if (!/^(start|end)$/.test(field)) continue;
+        assert.equal(outputs[index][field], original.placement[field], `SPECIAL.${slot}[${index}].${field} must be preserved exactly`);
+      }
+    }
+  }
+  const originalBytes = serializeLegacyDataModule({ doc, contract: CONTRACT, policy: POLICY });
+  const changed = structuredClone(doc);
+  changed.special.title.placement.start += 1;
+  assert.notEqual(renderInputIdentity(changed), renderInputIdentity(doc), "a material SPECIAL placement timing mutation must change identity");
+  assert.notEqual(serializeLegacyDataModule({ doc: changed, contract: CONTRACT, policy: POLICY }), originalBytes, "a valid SPECIAL placement timing mutation must change serialized output");
+});
+
+test("filesystem material bytes invalidate output while mtime and runtime logs do not", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-filesystem-"));
+  const transcript = path.join(dir, "transcript.json");
+  const journal = path.join(dir, "stage_journal.json");
+  const invocationLog = path.join(dir, "tool_invocation_log.json");
+  fs.writeFileSync(transcript, "transcript bytes A");
+  fs.writeFileSync(journal, "journal A");
+  fs.writeFileSync(invocationLog, "log A");
+  const make = () => {
+    const doc = validDoc();
+    doc.sources.transcript.sha256 = crypto.createHash("sha256").update(fs.readFileSync(transcript)).digest("hex");
+    return doc;
+  };
+  const first = make(), firstIdentity = writeRenderInput(path.join(dir, "first.json"), first);
+  const firstBytes = fs.readFileSync(path.join(dir, "first.json"), "utf8");
+  fs.utimesSync(transcript, new Date(1000), new Date(2000));
+  fs.writeFileSync(journal, "journal B"); fs.writeFileSync(invocationLog, "log B");
+  const noiseOnly = make(), noiseIdentity = writeRenderInput(path.join(dir, "noise.json"), noiseOnly);
+  assert.equal(noiseIdentity, firstIdentity, "mtime-only and runtime-log-only changes must not alter render_input identity");
+  assert.equal(fs.readFileSync(path.join(dir, "noise.json"), "utf8"), firstBytes, "mtime-only and runtime-log-only changes must not alter render_input output");
+  fs.writeFileSync(transcript, "transcript bytes B");
+  const material = make(), materialIdentity = writeRenderInput(path.join(dir, "material.json"), material);
+  assert.notEqual(materialIdentity, firstIdentity, "transcript byte/hash change must invalidate render_input identity");
+  assert.notEqual(fs.readFileSync(path.join(dir, "material.json"), "utf8"), firstBytes, "transcript byte/hash change must alter render_input output");
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("canonicalize preserves array order, because order is part of these values", () => {

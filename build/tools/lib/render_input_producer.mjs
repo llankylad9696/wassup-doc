@@ -43,6 +43,29 @@ function creativeField({ row, scene, n, key }) {
   return scene.copy[key];
 }
 
+// ITEMS[].end is a structural boundary, not an editorial placement.  The canonical script/entity
+// pair owns section starts: entities preserve authored beat order and provide transcript-aligned
+// startSec values.  A final ranked item may be followed by a non-item section (recap/outro), so it
+// must seed its end from that following section boundary; duration is only the true final-section
+// boundary.  resolveItemTimestamps() then remains the sole owner of item announce resolution and
+// replaces every nonfinal item end with the next resolved announce.
+function finalItemEndSeed({ structure, scriptBeats, entitiesByBeat, duration }) {
+  const finalItem = structure.items.at(-1);
+  const finalBeatId = finalItem?.beatIds?.at(-1);
+  const finalBeatIndex = scriptBeats.findIndex((beat) => beat?.id === finalBeatId);
+  if (finalBeatIndex < 0)
+    fail(`ITEMS[${finalItem?.n ?? "?"}].end: final structural item has no canonical script beat boundary`);
+  for (const beat of scriptBeats.slice(finalBeatIndex + 1)) {
+    const boundary = entitiesByBeat.get(beat?.id);
+    if (!boundary)
+      fail(`FIELD OWNERSHIP BLOCKER: final item following-section boundary (script beat "${beat?.id ?? "?"}" has no canonical entity owner)`);
+    if (!Number.isFinite(boundary.startSec))
+      fail(`FIELD OWNERSHIP BLOCKER: final item following-section boundary (entity "${beat.id}" has no finite transcript-aligned startSec)`);
+    return boundary.startSec;
+  }
+  return duration;
+}
+
 function specialFrom({ slots, globals }) {
   const out = {};
   for (const [slot, spec] of Object.entries(slots)) {
@@ -87,7 +110,8 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     }
     itemRows.push(base);
   }
-  const timedItems = resolveItemTimestamps({ items: itemRows.map(item => ({ ...item, end: storyboardFinal.durationSec })), words: transcriptWords });
+  const finalEnd = finalItemEndSeed({ structure, scriptBeats, entitiesByBeat, duration: storyboardFinal.durationSec });
+  const timedItems = resolveItemTimestamps({ items: itemRows.map((item, index) => ({ ...item, end: index + 1 === itemRows.length ? finalEnd : null })), words: transcriptWords });
   for (const item of timedItems) delete item.matchedWords;
 
   const chapters = editorial.chapters.map((chapter, i) => {

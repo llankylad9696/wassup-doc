@@ -23,7 +23,7 @@ const contract = {
   slots: { recapWindow: slot },
 };
 const sources = Object.fromEntries(["legacyDataContract", "storyboardFinal", "storyboardCompiled", "transcript", "scriptPackage", "mediaSelections", "mediaGeometry"].map((kind) => [kind, { file: `fixture/${kind}.json`, sha256: digest(kind) }]));
-const input = (needsPlate = false) => ({
+const input = (needsPlate = false, { finalSection = false } = {}) => ({
   episode: "EP742", contract, policy, sources,
   storyboardFinal: { durationSec: 120, editorialScenes: [
     { kind: "global", slot: "recapWindow", copy: {}, placement: { start: 80, end: 100 } },
@@ -33,8 +33,12 @@ const input = (needsPlate = false) => ({
   storyboardCompiled: { mediaRows: [{ file: "assets/history/three.jpg" }, { file: "assets/history/two.jpg" }] },
   scriptBeats: [
     { id: "opaque_three", role: "item", itemGroup: "ranked", displayRank: 3 }, { id: "opaque_two", role: "item", itemGroup: "ranked", displayRank: 2 },
+    ...(!finalSection ? [{ id: "recap_boundary", role: "recap" }] : []),
   ],
-  entities: [{ section: "opaque_three", subject: "Three", cue: "number three", startSec: 10 }, { section: "opaque_two", subject: "Two", cue: "number two", startSec: 50 }],
+  entities: [
+    { section: "opaque_three", subject: "Three", cue: "number three", startSec: 10 }, { section: "opaque_two", subject: "Two", cue: "number two", startSec: 50 },
+    ...(!finalSection ? [{ section: "recap_boundary", subject: "Recap", cue: "recap", startSec: 80 }] : []),
+  ],
   mediaSelections: { assets: [{ beatId: "opaque_three", file: "assets/history/three.jpg" }, { beatId: "opaque_two", file: "assets/history/two.jpg" }] },
   transcriptWords: [{ text: "number", norm: "number", start: 12, end: 12.2 }, { text: "three", norm: "three", start: 12.2, end: 12.4 }, { text: "number", norm: "number", start: 55, end: 55.2 }, { text: "two", norm: "two", start: 55.2, end: 55.4 }], corpus: "",
 });
@@ -45,6 +49,9 @@ assert.deepEqual(doc.items.map((item) => item.displayRank), [3, 2], "displayRank
 assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.announce), [12, 55], "authoritative transcript word timing must resolve before serialization");
+assert.deepEqual(doc.items.map((item) => item.end), [55, 80], "the last ranked item must end at the next canonical non-item section boundary, never episode duration");
+const trueFinalSection = produceRenderInput(input(true, { finalSection: true }));
+assert.equal(trueFinalSection.items.at(-1).end, 120, "only a final structural section may seed its final item end from DURATION");
 assert.deepEqual(doc.lockedMediaPaths, ["assets/history/three.jpg", "assets/history/two.jpg"], "compiled mediaRows ordering is authoritative");
 const bytes = serializeLegacyDataModule({ doc, contract, policy });
 assert.equal(bytes, serializeLegacyDataModule({ doc: produceRenderInput(input(true)), contract, policy }), "same material render input must serialize to byte-identical data.mjs");
@@ -58,6 +65,12 @@ const projected = projectLegacyData({ doc, contract, policy });
 assert.deepEqual(Object.keys(projected), ["DURATION", "LOCKED_MEDIA_PATHS", "ITEMS", "RECAP", "SPECIAL", "CHAPTERS"], "serializer emits exactly six legacy exports");
 assert.deepEqual(projected.ITEMS.map((item) => item.needsPlate), [true, false], "needsPlate must survive render_input -> data.mjs unchanged");
 assert.deepEqual(projected.ITEMS.map((item) => item.hold), [3, 3.5], "hold must survive render_input -> data.mjs unchanged");
+assert.deepEqual(projected.CHAPTERS.map(({ start, end }) => ({ start, end })), doc.chapters.map(({ start, end }) => ({ start, end })), "serializer must preserve every CHAPTERS start/end unchanged");
+assert.deepEqual(projected.RECAP.map(({ t }) => t), doc.recap.map(({ t }) => t), "serializer must preserve every RECAP.t unchanged");
+assert.deepEqual(projected.SPECIAL.recapWindow, { ...doc.special.recapWindow.copy, ...doc.special.recapWindow.placement }, "serializer must preserve SPECIAL placement start/end unchanged");
+const timingChanged = structuredClone(doc);
+timingChanged.chapters[0].end += 1; timingChanged.chapters[1].start += 1;
+assert.notEqual(bytes, serializeLegacyDataModule({ doc: timingChanged, contract, policy }), "material chapter timing mutation must change serialized data");
 const changed = produceRenderInput(input(false));
 assert.notEqual(bytes, serializeLegacyDataModule({ doc: changed, contract, policy }), "material needsPlate mutation must change data.mjs bytes");
 const missing = input(true); delete missing.storyboardFinal.editorialScenes[3].copy.needsPlate;

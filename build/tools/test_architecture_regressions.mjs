@@ -264,8 +264,22 @@ for (const profileFile of fs.readdirSync(path.join(ROOT, "build/style_profiles")
 
 // Phase 3 F/G: compatibility data is serialized once, then only verified. The two historical
 // renderer fallbacks were hidden creative decisions and must never return.
-const snapSource = read("build/tools/snap_timestamps.mjs"), genSource = read("build/gen.mjs");
+const snapSource = read("build/tools/snap_timestamps.mjs"), authorRenderInputSource = read("build/tools/author_render_input.mjs"), producerSource = read("build/tools/lib/render_input_producer.mjs"), genSource = read("build/gen.mjs");
 assert(!/writeFileSync\(dataPath/.test(snapSource), "snap_timestamps.mjs must be a read-only verifier, never a data.mjs writer");
+assert(!/snap_report\.json/.test(authorRenderInputSource), "author_render_input.mjs must not write or attest snap_report.json");
+assert(!/end:\s*storyboardFinal\.durationSec/.test(producerSource), "render-input producer must not seed every final item end with unconditional storyboard duration");
+assert(/finalItemEndSeed/.test(producerSource) && /FIELD OWNERSHIP BLOCKER: final item following-section boundary/.test(producerSource), "final item end must use the canonical following-section owner and fail clearly if absent");
+const snapReportWriters = [];
+const collectMjs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+  const file = path.join(dir, entry.name);
+  return entry.isDirectory() ? collectMjs(file) : (entry.name.endsWith(".mjs") ? [file] : []);
+});
+for (const file of collectMjs(path.join(ROOT, "build/tools"))) {
+  if (path.basename(file).startsWith("test_")) continue;
+  const source = fs.readFileSync(file, "utf8");
+  if (/(?:writeFileSync|writeFile)\([\s\S]{0,300}?snap_report\.json/.test(source)) snapReportWriters.push(path.relative(ROOT, file).replaceAll("\\", "/"));
+}
+assert.deepEqual(snapReportWriters, ["build/tools/snap_timestamps.mjs"], "snap_timestamps.mjs must be the sole production snap_report writer");
 assert(!/\[1\s*,\s*4\s*,\s*5\s*,\s*7\]\s*\.includes\(it\.n\)/.test(genSource), "generated renderer must not restore the historical needsPlate rank fallback");
 assert(!/it\.hold\s*\?\?\s*Math\.max\(2\.5/.test(genSource), "generated renderer must not restore the duration-derived hold fallback");
 for (const [file, source] of [
@@ -286,16 +300,80 @@ for (const [file, source] of [
 }
 assert(/displayRank/.test(genSource), "generated display labels must use first-class displayRank");
 const executionMap = JSON.parse(read("production/EXECUTION_MAP.json"));
+const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const bridgeStages = executionMap.stages.filter(stage => stage.id === "S22" && stage.name === "storyboard-lock-compile-render-input-bridge");
 assert.equal(bridgeStages.length, 1, "canonical execution map must contain exactly one deterministic render-input bridge");
 assert.equal(bridgeStages[0].next, "S23", "composition generation must follow the deterministic bridge");
 assert.equal(executionMap.stages.find(stage => stage.id === "S23")?.requires?.join(","), "S22", "composition generation must not bypass render-input serialization");
-assert(/run_render_bridge\.mjs/.test(scripts["render:bridge"] || ""), "the canonical bridge must be package-reachable, not a manual helper");
+assert.equal(Object.hasOwn(scripts, "render:bridge"), false, "render:bridge must not reappear as a competing production package route");
 for (const recoveryControlPlane of ["build/tools/lib/recovery_resolver.mjs", "build/tools/resume_episode.mjs", "build/tools/test_recovery_resume.mjs"]) {
   assert(GATE_FILES_HARDCODED.includes(recoveryControlPlane), `${recoveryControlPlane} controls recovery routing and must remain HARDCODED`);
 }
 assert.equal(bridgeStages[0].script, "storyboard:bridge", "S22 must use the aggregate package route as its sole executable identity");
+assert(/run_render_bridge\.mjs/.test(scripts["storyboard:bridge"] || ""), "storyboard:bridge must remain the sole package-reachable aggregate bridge");
 assert.equal(Object.hasOwn(bridgeStages[0], "command"), false, "S22 must not retain a competing shell command");
 assert.equal(bridgeStages[0].recoveryValidator, "aggregate-bridge-v1", "S22 historic recovery requires its explicit aggregate validator");
+const stage = (id) => executionMap.stages.find((entry) => entry.id === id);
+assert.equal(stage("S21")?.script, "storyboard:cycle", "S21 owns the revision/final creative cycle only");
+assert.equal(stage("S21")?.name, "storyboard-cycles", "S21 must not own lock/compile execution");
+assert.equal(stage("S22")?.script, "storyboard:bridge", "S22 names storyboard:bridge as its only route");
+assert.equal(stage("S23")?.script, "gen", "S23 owns composition generation");
+// Blueprint/control-plane parity (Phase 3 F/G). Parse every row in the deterministic
+// state-machine table: a first-match lookup can conceal a duplicate ID and leave a real stage
+// absent. The execution map owns stage identity, dependencies, transition, and package route.
+const stateMachine = blueprint.match(/## 4\. Deterministic episode state machine\r?\n([\s\S]*?)(?=\r?\n## 5\.)/);
+assert(stateMachine, "blueprint deterministic state-machine table missing");
+const blueprintRows = stateMachine[1].split(/\r?\n/).filter((line) => /^\| S\d{2} \|/.test(line));
+const blueprintById = new Map();
+for (const row of blueprintRows) {
+  const cells = row.split("|").slice(1, -1).map((cell) => cell.trim());
+  const id = cells[0];
+  assert(!blueprintById.has(id), `blueprint deterministic state machine duplicates ${id}`);
+  blueprintById.set(id, {row, cells});
+}
+assert.throws(() => {
+  const seen = new Set();
+  for (const row of blueprintRows.map((value) => value.replace(/^\| S25 \|/, "| S24 |"))) {
+    const id = row.split("|")[1].trim();
+    assert(!seen.has(id), `blueprint deterministic state machine duplicates ${id}`);
+    seen.add(id);
+  }
+}, /duplicates S24/, "duplicate-ID guard must reject the historical second-S24 malformed blueprint");
+const parityIds = Array.from({length: 17}, (_, offset) => `S${String(offset + 14).padStart(2, "0")}`);
+assert.deepEqual([...blueprintById.keys()].filter((id) => /^S(?:1[4-9]|2\d|30)$/.test(id)), parityIds,
+  "blueprint S14-S30 must appear once each in execution order with no gaps or duplicates");
+const blueprintSemantics = new Map([
+  ["S14", {name: "review-artifacts", terms: ["Review artifacts", "history:strips"]}],
+  ["S15", {name: "media-review", terms: ["Independent media review", "history:review"]}],
+  ["S16", {name: "apply-selections", terms: ["Apply selections", "history:apply"]}],
+  ["S17", {name: "generated-residuals", terms: ["Generated residuals", "media:generated-review"]}],
+  ["S18", {name: "media-census", terms: ["Media census", "media:census"]}],
+  ["S19", {name: "music", terms: ["Music", "music:apply"]}],
+  ["S20", {name: "sfx", terms: ["SFX", "sfx:review"]}],
+  ["S21", {name: "storyboard-cycles", terms: ["Storyboard revision/final creative cycle", "storyboard:cycle"], excludes: ["storyboard:lock", "storyboard:compile"]}],
+  ["S22", {name: "storyboard-lock-compile-render-input-bridge", terms: ["Aggregate storyboard lock/compile/render-input bridge", "storyboard:bridge"], excludes: ["render:bridge"]}],
+  ["S23", {name: "composition-generation", terms: ["Composition generation", "gen"]}],
+  ["S24", {name: "slice-and-audit", terms: ["Slice and structural audit", "audit"]}],
+  ["S25", {name: "user-owned-assembly", terms: ["User-owned guarded assembly", "run:episode"]}],
+  ["S26", {name: "run-summary-recovery", terms: ["Run-summary routing"]}],
+  ["S27", {name: "semantic-and-visual-qa", terms: ["Semantic frame QA", "audit:semantic"]}],
+  ["S28", {name: "delivery-verification", terms: ["Delivery verification"]}],
+  ["S29", {name: "accept-pass", terms: ["Acceptance phase 1", "final:accept"]}],
+  ["S30", {name: "accept-reset", terms: ["Acceptance phase 2/reset", "final:accept"]}],
+]);
+for (const id of parityIds) {
+  const stage = executionMap.stages.find((entry) => entry.id === id);
+  const expected = blueprintSemantics.get(id), blueprintStage = blueprintById.get(id);
+  assert(stage && expected, `missing parity authority for ${id}`);
+  assert.equal(stage.name, expected.name, `EXECUTION_MAP ${id} identity drifted from its blueprint parity contract`);
+  for (const term of expected.terms) assert(blueprintStage.row.includes(term), `blueprint ${id} must semantically match EXECUTION_MAP: missing ${term}`);
+  for (const term of expected.excludes || []) assert(!blueprintStage.row.includes(term), `blueprint ${id} claims ownership reserved for a different stage: ${term}`);
+  if (stage.script) assert(blueprintStage.row.includes(stage.script), `blueprint ${id} omits canonical EXECUTION_MAP package route ${stage.script}`);
+  for (const requirement of stage.requires || []) {
+    const predecessor = requirement.match(/^S\d{2}/)?.[0];
+    if (predecessor) assert(blueprintStage.cells[2].includes(predecessor), `blueprint ${id} prerequisites contradict EXECUTION_MAP: missing ${requirement}`);
+  }
+  if (stage.next) assert(blueprintStage.cells[6].includes(stage.next), `blueprint ${id} next transition contradicts EXECUTION_MAP: missing ${stage.next}`);
+}
 
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
