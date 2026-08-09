@@ -141,7 +141,7 @@ function alignCue(words, sentence, fromIdx) {
  * @param {string} options.episode     the active episode id, EP followed by three digits
  * @param {string} [options.transcript] explicit transcript path; defaults to the episode's
  *        canonical transcript as resolved by transcript_path.mjs
- * @returns {Array<{section,cue,domain,subject,exact,context,broaderTerms,startSec}>}
+ * @returns {Array<{section,scriptBeatId,cue,domain,subject,exact,context,broaderTerms,startSec}>}
  *          in script order. The first beat carries cue:null (its boundary is t=0 by definition),
  *          matching what every downstream consumer already expects of the opening section.
  */
@@ -228,6 +228,8 @@ export function loadEntities({ root, episode, transcript } = {}) {
 
     entities.push({
       section: beat.id,
+      // Stable foreign key for downstream visual allocations; never recover this from an allocation id.
+      scriptBeatId: beat.id,
       cue,
       startSec,
       subject: override.subject || derivedSubject,

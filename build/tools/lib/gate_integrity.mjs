@@ -259,6 +259,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_render_input.mjs",
   "build/tools/test_render_bridge.mjs",
   "build/tools/test_timestamp_authority.mjs",
+  "build/tools/test_script_beat_lineage.mjs",
   // Phase 3.0 slice D. Pins that an episode's item set comes from explicit script metadata and never
   // from beat-id spelling, that the legacy n encoding is ONE rule (with EP001's historical numbering
   // as a read-only oracle, including the bonus list where history was internally inconsistent), and

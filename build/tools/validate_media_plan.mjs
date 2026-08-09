@@ -21,6 +21,12 @@ if (!fs.existsSync(REGISTRY)) throw new Error("provider registry missing");
 const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
 const registry = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
 const errors = [];
+const scriptBeatsFile = path.join(ROOT, "scripts", String(plan.episode || ""), "beats.json");
+let scriptBeatIds = new Set();
+try {
+  const scriptDoc = JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8"));
+  scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
+} catch (error) { errors.push(`cannot read canonical script beats for lineage: ${error.message}`); }
 
 if (plan.schemaVersion !== 3 || !/^EP\d{3}$/i.test(plan.episode || "") || !(Number(plan.durationSec) > 0) || !Array.isArray(plan.items) || !plan.items.length) {
   errors.push("schemaVersion 3, EP episode id, positive durationSec, and non-empty items[] are required");
@@ -32,6 +38,7 @@ for (const item of plan.items || []) {
   if (!item.name || names.has(item.name)) errors.push(`${label}: name must be present and unique`);
   names.add(item.name);
   if (!item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) || Number(item.rung) < 1) errors.push(`${label}: beatId, allocationId, and positive integer rung are required`);
+  if (typeof item.scriptBeatId !== "string" || !scriptBeatIds.has(item.scriptBeatId)) errors.push(`${label}: scriptBeatId must exactly name a canonical scripts/${plan.episode}/beats.json beat`);
   if (!item.tier || !item.mediaType || !item.lane || !item.productionClass) errors.push(`${label}: tier, mediaType, lane, and productionClass are required`);
   if (!Number.isFinite(item.timelineStartSec) || !Number.isFinite(item.timelineEndSec) || item.timelineEndSec <= item.timelineStartSec) errors.push(`${label}: exact positive timeline bounds are required`);
   if (!substantive(item.narrativeContext, 40) || !substantive(item.visualIntent || item.intendedUse, 30)) errors.push(`${label}: substantive narrativeContext and visualIntent are required before any search`);
@@ -57,7 +64,7 @@ for (const allocationId of [...new Set((plan.items || []).map(item => item.alloc
   const terminals = chain.filter(item => TERMINAL_OUTCOMES.has(item.outcome));
   if (terminals.length !== 1 || terminals[0] !== chain.at(-1)) errors.push(`${prefix} exactly one terminal selection must be the final rung`);
   if (chain.slice(0, -1).some(item => item.outcome !== "documented-miss")) errors.push(`${prefix} every earlier rung must be a documented miss`);
-  for (const field of ["beatId", "lane", "productionClass", "timelineStartSec", "timelineEndSec", "narrativeContext", "visualIntent", "searchPasses", "queryFamilies", "fallbackLadder", "excludedTierRationales"]) {
+  for (const field of ["beatId", "scriptBeatId", "lane", "productionClass", "timelineStartSec", "timelineEndSec", "narrativeContext", "visualIntent", "searchPasses", "queryFamilies", "fallbackLadder", "excludedTierRationales"]) {
     if (new Set(chain.map(item => JSON.stringify(item[field]))).size !== 1) errors.push(`${prefix} ${field} drifted inside the fallback chain`);
   }
   const ladder = chain[0]?.fallbackLadder || [];

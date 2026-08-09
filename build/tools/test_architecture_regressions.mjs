@@ -268,6 +268,23 @@ const snapSource = read("build/tools/snap_timestamps.mjs"), genSource = read("bu
 assert(!/writeFileSync\(dataPath/.test(snapSource), "snap_timestamps.mjs must be a read-only verifier, never a data.mjs writer");
 assert(!/\[1\s*,\s*4\s*,\s*5\s*,\s*7\]\s*\.includes\(it\.n\)/.test(genSource), "generated renderer must not restore the historical needsPlate rank fallback");
 assert(!/it\.hold\s*\?\?\s*Math\.max\(2\.5/.test(genSource), "generated renderer must not restore the duration-derived hold fallback");
+for (const [file, source] of [
+  ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],
+  ["build/tools/audit_semantic_frames.mjs", read("build/tools/audit_semantic_frames.mjs")],
+  ["build/tools/lib/scene_bindings.mjs", read("build/tools/lib/scene_bindings.mjs")],
+]) {
+  assert(!/itemNumberForBeat|\^item\\\(\\d\+\\\)_|\^safe\\\(\\d\+\\\)_/.test(source), `${file} must not recover item identity/rank from beat-id spelling`);
+  assert(/readItemStructure/.test(source), `${file} must resolve item structure through the canonical resolver`);
+}
+for (const [file, source] of [
+  ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],
+  ["build/tools/audit_semantic_frames.mjs", read("build/tools/audit_semantic_frames.mjs")],
+  ["build/tools/lib/scene_bindings.mjs", read("build/tools/lib/scene_bindings.mjs")],
+]) {
+  assert(!/beat\.id\?\.startsWith|beatId\?\.startsWith|startsWith\(`\$\{.*id/.test(source), `${file} must not infer script ancestry from identifier spelling`);
+  assert(/scriptBeatId/.test(source), `${file} must carry explicit scriptBeatId lineage`);
+}
+assert(/displayRank/.test(genSource), "generated display labels must use first-class displayRank");
 const executionMap = JSON.parse(read("production/EXECUTION_MAP.json"));
 const bridgeStages = executionMap.stages.filter(stage => stage.id === "S22" && stage.name === "storyboard-lock-compile-render-input-bridge");
 assert.equal(bridgeStages.length, 1, "canonical execution map must contain exactly one deterministic render-input bridge");

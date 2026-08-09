@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { produceRenderInput, RenderInputProducerError } from "./lib/render_input_producer.mjs";
 import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+import { TimestampResolutionError, verifyResolvedItemTimestamps } from "./lib/timestamp_resolver.mjs";
 
 const digest = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const row = (category, renderShape, renderRequired = true, extra = {}) => ({ category, renderShape, renderRequired, inEditorialScenes: category === "CREATIVE_AUTHORED", ...extra });
 const fields = {
+  itemGroup: row("DETERMINISTIC_DERIVATION", "text"), displayRank: row("DETERMINISTIC_DERIVATION", "number"),
   n: row("DETERMINISTIC_DERIVATION", "number"), cue: row("EXISTING_UPSTREAM", "text"), announce: row("DETERMINISTIC_DERIVATION", "number"), end: row("DETERMINISTIC_DERIVATION", "number"),
   name: row("EXISTING_UPSTREAM", "text"), img: row("DETERMINISTIC_DERIVATION", "path"), hold: row("CREATIVE_AUTHORED", "number", true, { source: "locked storyboard editorialScenes[] item decision" }),
   needsPlate: row("CREATIVE_AUTHORED", "boolean", true, { source: "locked storyboard editorialScenes[] item decision", editorialRequired: true }), stock: row("LEGACY_COMPATIBILITY_ONLY", "list", false, { emitFixed: [] }),
@@ -39,12 +41,19 @@ const input = (needsPlate = false) => ({
 
 const doc = produceRenderInput(input(true));
 assert.deepEqual(doc.items.map((item) => item.n), [3, 2], "ITEMS.n must come from explicit itemGroup/displayRank, not opaque ids");
+assert.deepEqual(doc.items.map((item) => item.displayRank), [3, 2], "displayRank remains the semantic display value");
 assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.announce), [12, 55], "authoritative transcript word timing must resolve before serialization");
 assert.deepEqual(doc.lockedMediaPaths, ["assets/history/three.jpg", "assets/history/two.jpg"], "compiled mediaRows ordering is authoritative");
 const bytes = serializeLegacyDataModule({ doc, contract, policy });
 assert.equal(bytes, serializeLegacyDataModule({ doc: produceRenderInput(input(true)), contract, policy }), "same material render input must serialize to byte-identical data.mjs");
+const serialized = await import(`data:text/javascript,${encodeURIComponent(bytes)}`);
+const timestampVerified = verifyResolvedItemTimestamps({ items: serialized.ITEMS, words: input(true).transcriptWords });
+assert.deepEqual(timestampVerified.map((item) => item.announce), doc.items.map((item) => item.announce), "post-serialization timestamp verifier agrees with producer-owned cue timing");
+assert.equal(bytes, serializeLegacyDataModule({ doc, contract, policy }), "the actual verifier path leaves serialized data.mjs bytes unchanged");
+const timingMismatch = serialized.ITEMS.map((item) => ({ ...item })); timingMismatch[0].announce += 0.01;
+assert.throws(() => verifyResolvedItemTimestamps({ items: timingMismatch, words: input(true).transcriptWords }), TimestampResolutionError, "post-serialization timestamp verifier must reject a timing mismatch");
 const projected = projectLegacyData({ doc, contract, policy });
 assert.deepEqual(Object.keys(projected), ["DURATION", "LOCKED_MEDIA_PATHS", "ITEMS", "RECAP", "SPECIAL", "CHAPTERS"], "serializer emits exactly six legacy exports");
 assert.deepEqual(projected.ITEMS.map((item) => item.needsPlate), [true, false], "needsPlate must survive render_input -> data.mjs unchanged");
@@ -53,4 +62,12 @@ const changed = produceRenderInput(input(false));
 assert.notEqual(bytes, serializeLegacyDataModule({ doc: changed, contract, policy }), "material needsPlate mutation must change data.mjs bytes");
 const missing = input(true); delete missing.storyboardFinal.editorialScenes[3].copy.needsPlate;
 assert.throws(() => produceRenderInput(missing), RenderInputProducerError, "missing authored needsPlate must fail rather than default");
+for (const [label, mutate] of [
+  ["hold", value => delete value.storyboardFinal.editorialScenes[3].copy.hold],
+  ["global recap window", value => delete value.storyboardFinal.editorialScenes[0]],
+  ["chapter membership", value => delete value.storyboardFinal.editorialScenes[2].memberItemNumbers],
+]) {
+  const invalid = input(true); mutate(invalid);
+  assert.throws(() => produceRenderInput(invalid), RenderInputProducerError, `missing authored ${label} must fail closed`);
+}
 console.log("test_render_bridge: PASS (D/E producer + serializer)");

@@ -23,6 +23,7 @@ import { pathToFileURL } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
+import { readItemStructure } from "./lib/item_structure.mjs";
 
 verifyGateIntegrity("verify_transcript_sync.mjs");
 
@@ -41,6 +42,12 @@ let transcriptPath;
 try { transcriptPath = resolveTranscript(ROOT, EP).path; }
 catch (error) { die(error.message); }
 const { words, durationSec } = loadWords(transcriptPath);
+const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
+let structure;
+try {
+  const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
+  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+} catch (error) { die(`cannot read first-class item structure: ${error.message}`); }
 
 const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());
 const ITEMS = (dataMod.ITEMS || []).slice().sort((a, b) => a.announce - b.announce);
@@ -85,29 +92,21 @@ const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
 if (fs.existsSync(finalPath)) {
   const final = JSON.parse(fs.readFileSync(finalPath, "utf8"));
   const beats = (final.beats || []).slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
-  const groups = new Map(); // itemNumber -> beats[]
+  const groups = new Map(); // compatibility n -> beats[]; n is a stable join key, not display rank
+  const structuralFor = (beat) => {
+    const exact = structure.byBeatId.get(beat.scriptBeatId);
+    if (!exact) errors.push(`storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+    return exact;
+  };
   for (const b of beats) {
-    const m = /^item(\d+)_/.exec(b.id || "");
-    if (!m) continue;
-    const n = Number(m[1]);
-    if (!groups.has(n)) groups.set(n, []);
-    groups.get(n).push(b);
-  }
-  const safeMatch = (id) => /^safe(\d+)_/.exec(id || "");
-  for (const b of beats) {
-    const m = safeMatch(b.id);
-    if (!m) continue;
-    const n = 100 + Number(m[1]);
-    if (!groups.has(n)) groups.set(n, []);
-    groups.get(n).push(b);
+    const structural = structuralFor(b);
+    if (!structural) continue;
+    if (!groups.has(structural.n)) groups.set(structural.n, []);
+    groups.get(structural.n).push(b);
   }
   for (const it of ITEMS) {
     const group = groups.get(it.n);
-    // Fail closed: every ITEMS entry (item1-N and safe-pick 101+) is expected to have a matching
-    // item{n}_/safe{n}_ beat group in a locked storyboard. A missing/empty group here means the
-    // storyboard never got beats for this item at all -- that must be a hard failure, not a
-    // silent skip, or a missing/corrupt storyboard would pass this gate untested.
-    if (!group || !group.length) { errors.push(`item ${it.n}: no matching item${it.n}_/safe beat group found in build/storyboard/final.json — storyboard has no beats for this item`); continue; }
+    if (!group || !group.length) { errors.push(`item ${it.n}: no storyboard beat resolved through exact scriptBeatId in build/storyboard/final.json`); continue; }
     const first = group.reduce((a, b) => (a.timelineStartSec <= b.timelineStartSec ? a : b));
     if (!Number.isFinite(Number(first.timelineStartSec))) { errors.push(`item ${it.n}: storyboard beat ${first.id} has no numeric timelineStartSec`); continue; }
     if (!Number.isFinite(Number(it.announce))) { errors.push(`item ${it.n}: data.mjs has no numeric announce`); continue; }

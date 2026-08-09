@@ -152,6 +152,14 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/snap_timestamps.mjs", // comment citing an EP021-measured card-growth case
   "build/tools/validate_media_plan.mjs", // comments citing EP021-observed segment data as the calibration source
   "build/config/provider_docs_audit.json", // dated change-log prose citing the runs that prompted each provider rule
+  "build/tools/lib/editorial_scenes.mjs", // narrow historical pacing example in a fail-closed diagnostic
+  "build/tools/lib/item_structure.mjs", // read-only historical oracle and migration documentation
+  "build/tools/make_fixture_episode.mjs", // synthetic fixture migration note, not a production default
+  "build/tools/test_editorial_scenes.mjs", // synthetic-test scope documentation
+  "build/tools/test_item_structure.mjs", // read-only historical compatibility oracle
+  "build/tools/test_render_bridge.mjs", // neutral synthetic episode identity used by the in-memory bridge
+  "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
+  "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They

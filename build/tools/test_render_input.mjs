@@ -383,10 +383,15 @@ test("every material input moves the identity", () => {
     "locked media order": (d) => { d.lockedMediaPaths.reverse(); },
     "a source digest (transcript)": (d) => { d.sources.transcript.sha256 = digest("moved"); },
     "a source digest (geometry)": (d) => { d.sources.mediaGeometry.sha256 = digest("moved"); },
+    "item semantic group": (d) => { d.items[0].itemGroup = "another-ranked-list"; },
+    "item semantic display rank": (d) => { d.items[0].displayRank = 11; },
     "resolved snapped timing": (d) => { d.items[1].announce = 151; },
-    "measured luminance -> needsPlate": (d) => { d.items[0].needsPlate = true; },
+    "authored hold": (d) => { d.items[0].hold = 4.25; },
+    "authored needsPlate": (d) => { d.items[0].needsPlate = true; },
     "authored editorial copy": (d) => { d.items[0].sub = "a different authored subtitle"; },
     "chapter grouping": (d) => { d.chapters[1].membership = [10]; d.chapters[2].membership = [9, 8, 101]; },
+    "authored recap window timing": (d) => { d.special.recapWindow.placement.start += 1; },
+    "authored recap row timing": (d) => { d.recap[0].t += 1; },
   };
   for (const [what, fn] of Object.entries(moves))
     assert.notEqual(renderInputIdentity(mutate(fn)), base, `${what} must invalidate the render input`);
@@ -401,6 +406,7 @@ test("runtime noise cannot enter the identity", () => {
     "a cost figure": (d) => { d.costUsd = 0.42; },
     "a temporary path": (d) => { d.workDir = "C:/Temp/whatever"; },
     "journal append state": (d) => { d.journalOffset = 91; },
+    "filesystem mtime": (d) => { d.mtimeMs = 123456789; },
     "a source's path (its bytes are already pinned)": (d) => { d.sources.transcript.file = "build/moved/elsewhere.json"; },
   }))
     assert.equal(renderInputIdentity(mutate(fn)), base, `${what} must not change material identity`);

@@ -1095,3 +1095,32 @@ Slices F+G are implemented, but all changes are unstaged because `git add` canno
 
 Integrator next: commit all D+E+F+G files, review HARDCODED drift, then obtain user-only gate
 reapproval before gated CLIs. LUNA may then take H+I. Do not run providers, EP900 authoring, or render.
+
+---
+
+## FINAL CHECKPOINT - TERRA SCRIPT-BEAT LINEAGE (2026-08-09)
+
+Slices H and I are locally complete. Git staging/commit still requires user action if this sandbox
+cannot write `.git`; all changes remain unstaged. Start engineering HEAD was
+`42da4ea6e6ea44b51b775b678f0b8736f92110ef`.
+
+- H: `scriptBeatId` is the owned ancestry edge: the media-plan allocation fan-out copies the exact
+  canonical `scripts/<episode>/beats.json#beats[].id`, then census, draft, revisions, and the locked
+  storyboard preserve it. Storyboard IDs remain opaque. Unknown/missing lineage and revision-time
+  changes fail closed. `verify_transcript_sync`, `audit_semantic_frames`, and `scene_bindings` all
+  resolve exact `scriptBeatId` lineage; none use prefix inference. `displayRank` remains the
+  viewer-facing rank and `n` remains only the deterministic compatibility key.
+- I: deterministic bridge tests cover byte-identical serialization, material identity invalidation,
+  runtime-noise exclusion, timestamp verification without mutation, authored hold/needsPlate/global/
+  chapter fail-closed behavior, opaque IDs, and the single ordered bridge.
+- Blueprint: cursor hash refreshed to the current execution map. Historical/test fixture literals are
+  documented through narrow allow-list entries; the real scene-binding production hardcode was removed.
+
+Passing local proof: script-beat lineage opaque-id/prefix-collision/missing/unknown/revision-immutability
+test; item structure 11/11; editorial 33/33; render input 29/29; render bridge; timestamp authority;
+blueprint; architecture regression. No provider, model-backed stage, live render, EP001 work, gate
+reapproval, or future IR work was run.
+
+Next exact action: manually stage and commit the unstaged H+I files, then review protected-file drift
+and obtain the one user-owned batched gate reapproval after A-I are complete. Reapproval remains
+pending; do not run production stages until that user gate is handled.

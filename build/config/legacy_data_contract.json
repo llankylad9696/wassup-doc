@@ -114,12 +114,28 @@
     "ITEMS": {
       "consumers": ["gen.mjs", "audit_crossref.mjs", "audit_layout.mjs", "lib/scene_bindings.mjs"],
       "fields": {
-        "n": {
-          "meaning": "countdown rank; 101+ marks a bonus/safe pick",
+        "itemGroup": {
+          "meaning": "the first-class ranked list containing this item",
+          "renderShape": "text",
+          "renderRequired": true,
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "lib/item_structure.mjs readItemStructure() over the script beat's declared itemGroup",
+          "inEditorialScenes": false
+        },
+        "displayRank": {
+          "meaning": "the first-class number shown on screen for this item",
           "renderShape": "number",
           "renderRequired": true,
           "category": "DETERMINISTIC_DERIVATION",
-          "source": "lib/item_structure.mjs readItemStructure() over the script beats' declared itemGroup + displayRank",
+          "source": "lib/item_structure.mjs readItemStructure() over the script beat's declared displayRank",
+          "inEditorialScenes": false
+        },
+        "n": {
+          "meaning": "deterministic LEGACY COMPATIBILITY encoding: stable compatibility join key / DOM identity where legacy consumers require it; not the semantic display rank",
+          "renderShape": "number",
+          "renderRequired": true,
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "derived by lib/item_structure.mjs readItemStructure() from first-class itemGroup + displayRank",
           "ownershipDecision": [
             "2026-08-09, Phase 3.0 slice D. USER DECISION, option (b): item ordering is FIRST-CLASS",
             "SCRIPT STRUCTURE, and legacy n is a compatibility encoding derived from it.",
@@ -146,7 +162,7 @@
             "their deterministic encoding. Sequence position is deliberately NOT stored: script beat",
             "order already gives it and no live consumer needs a second field."
           ],
-          "note": "The encoding does NOT reproduce EP001's bonus numbering, deliberately. History numbered the countdown by display rank (item10_ -> 10) but the bonus list by sequence position (safe01_ -> 101), even though that item's cue is 'Best option number 3.' -- two rules, each mirroring an id spelling. lib/item_structure.mjs applies one rule; see its header and test_item_structure.mjs's oracle.",
+          "note": "displayRank is the number shown to the viewer. Historical 101-style values document compatibility history only; the encoding algorithm remains the single deterministic rule in lib/item_structure.mjs (see its header and test_item_structure.mjs's oracle).",
           "inEditorialScenes": false
         },
         "cue": {

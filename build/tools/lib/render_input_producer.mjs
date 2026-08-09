@@ -76,6 +76,8 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
   for (const item of structure.items) {
     const n = item.n, scene = editorial.items.get(n), entity = itemUpstream({ entitiesByBeat, item, n });
     const base = { n, cue: entity.cue, announce: entity.startSec, name: entity.subject, img: assetFor(mediaSelections, item.anchorBeatId, n) };
+    if (contract.groups.items.itemGroup) base.itemGroup = item.itemGroup;
+    if (contract.groups.items.displayRank) base.displayRank = item.displayRank;
     for (const [key, row] of Object.entries(contract.groups.items)) {
       if (own(base, key)) continue;
       if (row.category === "CREATIVE_AUTHORED") base[key] = creativeField({ row, scene, n, key });

@@ -351,6 +351,8 @@ const items = [];
 const seenQuerySignatures = new Map();
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
 for (const [globalIndex, shot] of shots.entries()) {
+  if (typeof shot.topic.scriptBeatId !== "string" || !shot.topic.scriptBeatId)
+    throw new Error(`media-plan lineage missing for canonical script beat ${JSON.stringify(shot.topic.section)} — allocation fan-out refuses to infer ancestry from an id`);
   const cls = shotClass(shot, globalIndex);
   const beatId = `${shot.topic.section}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
@@ -439,6 +441,8 @@ for (const [globalIndex, shot] of shots.entries()) {
         : [permissivePhrase(), `${semantics.categoryContextPhrase} without impersonating the named brand`, framing];
   const base = {
     beatId,
+    // Owned at the allocation fan-out: copied directly from the canonical script beat projection.
+    scriptBeatId: shot.topic.scriptBeatId,
     allocationId,
     lane: "visual-primary",
     productionClass: cls.productionClass,

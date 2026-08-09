@@ -223,6 +223,8 @@ const allocations = [...census.allocations].sort((a, b) => a.timelineStartSec - 
 
 const beats = allocations.map((allocation, index) => {
   const item = planByName.get(allocation.terminalItem);
+  if (typeof allocation.scriptBeatId !== "string" || !allocation.scriptBeatId || item?.scriptBeatId !== allocation.scriptBeatId)
+    throw new Error(`storyboard draft lineage missing or drifted for allocation ${allocation.allocationId} — refuse to infer from opaque storyboard beat id`);
   const span = allocation.timelineEndSec - allocation.timelineStartSec;
   const cue = extractCue(item);
   const isDesigned = allocation.selectedMediaType === "designed";
@@ -266,6 +268,7 @@ const beats = allocations.map((allocation, index) => {
 
   return {
     id: allocation.beatId,
+    scriptBeatId: allocation.scriptBeatId,
     cue,
     visual_intent: item?.visualIntent || rationale,
     narrativeRole: allocation.productionClass,

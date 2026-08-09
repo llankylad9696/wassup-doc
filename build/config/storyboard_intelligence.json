@@ -57,7 +57,7 @@
     "low": 1.2
   },
   "requiredSceneFields": [
-    "id", "beatId", "start", "end", "narrativeFunction", "informationDensity",
+    "id", "scriptBeatId", "beatId", "start", "end", "narrativeFunction", "informationDensity",
     "audienceCognitiveLoad", "narrativeRole", "concept", "mood", "media",
     "motionTreatment", "motionRationale", "transition", "depthLayers", "skillsInvoked"
   ],

@@ -23,6 +23,20 @@ export function resolveItemTimestamps({ items, words }) {
   return resolved;
 }
 
+/**
+ * Read-only post-serialization verifier.  This deliberately delegates cue resolution to
+ * resolveItemTimestamps() so the producer and verifier cannot drift into two algorithms.
+ */
+export function verifyResolvedItemTimestamps({ items, words }) {
+  const expected = resolveItemTimestamps({ items, words });
+  for (const item of expected) {
+    const actual = items.find(row => row.n === item.n);
+    if (!actual || actual.announce !== item.announce || actual.end !== item.end)
+      throw new TimestampResolutionError(`ITEMS[${item.n}] differs from deterministic transcript resolution; regenerate render_input and serialize data.mjs`);
+  }
+  return expected;
+}
+
 export function timingReport({ episode, transcript, transcriptHash, items }) {
   return { episode, transcript, transcriptHash, items: items.map(item => ({ n: item.n, cue: item.cue, matchedWords: item.matchedWords, announce: item.announce })) };
 }

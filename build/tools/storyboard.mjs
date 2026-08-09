@@ -87,6 +87,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
+import { readItemStructure } from "./lib/item_structure.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -131,6 +132,13 @@ function validateBeats(doc, stage) {
   if (!fs.existsSync(profPath)) die(`${stage}: unknown styleProfile "${doc.styleProfile}"`);
   const prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
   const errs = [];
+  const scriptBeatsFile = path.join(ROOT, "scripts", doc.episode, "beats.json");
+  let scriptBeatIds;
+  try {
+    const scriptDoc = JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8"));
+    scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
+    readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
+  } catch (error) { die(`${stage}: cannot read canonical script beats for lineage (${error.message})`); }
 
   // WEIGHTED CHANNEL PROFILE (2026-07-13 architecture upgrade, doc P1 "Dynamic audience and
   // niche profiles"): the single styleProfile pick is no longer the ONLY audience input — every
@@ -265,6 +273,7 @@ function validateBeats(doc, stage) {
   }
   for(let i=0;i<beats.length;i++){
     const beat=beats[i],start=Number(beat.timelineStartSec),end=Number(beat.timelineEndSec);
+    if(typeof beat.scriptBeatId!=="string"||!scriptBeatIds.has(beat.scriptBeatId))errs.push(`beat ${beat.id||i}: scriptBeatId must exactly name a canonical scripts/${doc.episode}/beats.json beat`);
     if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)errs.push(`beat ${beat.id||i}: timelineStartSec/timelineEndSec must define a positive exact interval`);
     if(i===0&&Math.abs(start)>continuity)errs.push(`beat ${beat.id||i}: timeline must begin at 0s`);
     if(i&&Number.isFinite(start)&&Number.isFinite(Number(beats[i-1].timelineEndSec))&&Math.abs(start-Number(beats[i-1].timelineEndSec))>continuity)errs.push(`beats ${beats[i-1].id} -> ${beat.id}: timeline gap/overlap exceeds ${continuity}s`);

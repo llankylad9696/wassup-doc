@@ -18,6 +18,7 @@
 // the deficit is recorded rather than papered over.
 import fs from "node:fs";
 import path from "node:path";
+import { readItemStructure } from "./item_structure.mjs";
 
 const str = (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const num = (value) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : undefined);
@@ -29,39 +30,20 @@ function readJson(file) {
   catch { return null; }   // unparseable == absent; the caller's kinds go ineligible, which is correct
 }
 
-/**
- * Map a beat id to its ITEMS row. The countdown uses `item<rank>` (item10..item01) and the bonus
- * picks use `safe01..safe03`, which are ITEMS n=101..103 -- a convention this repo already encodes
- * in beat ids and data.mjs but nowhere states in one place, so it is stated here.
- */
-export function itemForBeat(beatId, items) {
-  const n = itemNumberForBeat(beatId);
-  return n === undefined ? undefined : items.find((it) => it.n === n);
+/** Resolve a storyboard beat to its structural item, never from beat-id spelling. */
+export function itemForBeat(beat, items, structure) {
+  const scriptBeatId = typeof beat === "string" ? beat : beat?.scriptBeatId;
+  const structural = structure?.byBeatId?.get(scriptBeatId);
+  if (!structural) return undefined;
+  return items.find((item) => item.n === structural.n);
 }
 
-/**
- * LEGACY COMPATIBILITY ONLY -- NOT AUTHORITATIVE (demoted 2026-08-09, Phase 3.0 slice D).
- *
- * DO NOT TEACH THIS ADDITIONAL CHANNEL GRAMMARS, and do not use it to answer "which items does this
- * episode have". A beat id is an opaque identifier; item ordering is explicit script structure, read
- * by lib/item_structure.mjs from the beat's declared `itemGroup` + `displayRank`
- * (SCRIPT_RESEARCH_CONTRACT.md, user decision 2026-08-09).
- *
- * Why it was demoted rather than deleted: this pattern resolves 0 items on EP900 (`item_3`) and 10 of
- * 13 on EP001 (`ownership_structure` was item 5; `best03_..` were the 101+ picks), so as an item-set
- * source it silently produced an EMPTY answer. It survives only to keep the remaining legacy
- * id-parsing consumers -- gen.mjs:250-252, verify_transcript_sync.mjs:88-100,
- * audit_semantic_frames.mjs:164 -- reading one shared implementation until slice G/H migrates them to
- * the typed structure. Its callers below match a storyboard beat to an ITEMS row that already exists;
- * they never decide what the item set is.
- */
-export function itemNumberForBeat(beatId) {
-  const id = String(beatId || "");
-  const rank = /^item(\d{2})_/.exec(id);
-  if (rank) return Number(rank[1]);
-  const safe = /^safe(\d{2})_/.exec(id);
-  if (safe) return 100 + Number(safe[1]);
-  return undefined;
+/** Exact foreign-key resolution; storyboard ids are deliberately opaque. */
+export function scriptBeatForStoryboardBeat(beat, context) {
+  const scriptBeatId = str(beat?.scriptBeatId);
+  const scriptBeat = scriptBeatId ? context?.beatsById?.get(scriptBeatId) : undefined;
+  if (!scriptBeat) throw new Error(`scene bindings: storyboard beat ${JSON.stringify(beat?.id)} has missing or unknown scriptBeatId`);
+  return scriptBeat;
 }
 
 // The announce window. data.mjs ITEMS carries a real `announce` timestamp, so this is measured
@@ -90,6 +72,9 @@ export function loadBindingContext({ root, episode, items }) {
   const geo = readJson(path.join(root, "build", "task_cache", "geocode.json")) || {};
 
   const beats = Array.isArray(beatsDoc) ? beatsDoc : (beatsDoc?.beats || []);
+  let structure;
+  try { structure = readItemStructure({ beats, source: `scripts/${episode}/beats.json` }); }
+  catch (error) { throw new Error(`scene bindings: ${error.message}`); }
   const citations = new Map();
   for (const source of sourcesDoc?.sources || []) {
     const id = str(source?.id);
@@ -110,7 +95,7 @@ export function loadBindingContext({ root, episode, items }) {
   }
   const nodes = [...new Set([...edges.map((e) => e.from), ...parents])];
 
-  return { beats, citations, geo, ownership: { nodes, edges, parentCount: parents.size }, items };
+  return { beats, beatsById: new Map(beats.map(beat => [beat.id, beat])), structure, citations, geo, ownership: { nodes, edges, parentCount: parents.size }, items };
 }
 
 /**
@@ -123,9 +108,8 @@ export function loadBindingContext({ root, episode, items }) {
  * @returns {object} bindings, with absent values left undefined
  */
 export function bindingsForBeat({ beat, context, brandAssets = {} }) {
-  const beatId = str(beat?.id);
-  const item = itemForBeat(beatId, context.items);
-  const scriptBeat = context.beats.find((b) => beatId?.startsWith(`${b.id}_`) || b.id === beatId);
+  const scriptBeat = scriptBeatForStoryboardBeat(beat, context);
+  const item = itemForBeat(beat, context.items, context.structure);
   // Forward-compatible: the script contract will emit `claims` per beat. Absent today, so every
   // kind that depends on it stays ineligible and says so.
   const claims = scriptBeat?.claims || {};

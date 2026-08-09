@@ -23,6 +23,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
+import { readItemStructure } from "./lib/item_structure.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -125,6 +126,18 @@ const chapters = [...dataSrc.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d
 const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
   .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
 if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
+const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
+let structure;
+try {
+  const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
+  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+} catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
+const itemByN = new Map(items.map(item => [item.n, item]));
+const structuralFor = (beat) => {
+  const exact = structure.byBeatId.get(beat.scriptBeatId);
+  if (!exact) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+  return exact;
+};
 
 // word-level transcript for non-item beat anchoring
 // P2e-class fix (2026-07-27): transcribe_aai.mjs always writes audio.json regardless of the
@@ -160,10 +173,10 @@ const findCueStart = (cue) => {
 const windows = [];
 for (let i = 0; i < beats.length; i++) {
   const b = beats[i];
-  const itemM = (b.id || "").match(/^item(\d+)_/);
+  const structural = structuralFor(b);
   let start = null, end = null;
-  if (itemM) {
-    const it = items.find(x => x.n === +itemM[1]);
+  if (structural) {
+    const it = itemByN.get(structural.n);
     if (it) { start = it.announce; end = it.end; }
   }
   if (start == null) start = findCueStart(b.cue);
@@ -182,8 +195,8 @@ for (let i = 0; i < beats.length; i++) {
     } else {
       let next = null;
       for (let j = i + 1; j < beats.length && next == null; j++) {
-        const nm = (beats[j].id || "").match(/^item(\d+)_/);
-        next = nm ? (items.find(x => x.n === +nm[1])?.announce ?? null) : findCueStart(beats[j].cue);
+        const nextStructural = structuralFor(beats[j]);
+        next = nextStructural ? (itemByN.get(nextStructural.n)?.announce ?? null) : findCueStart(beats[j].cue);
       }
       end = next != null && next > start ? next : start + 10;
     }

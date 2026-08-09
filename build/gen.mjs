@@ -1595,7 +1595,7 @@ export function buildChapter(ch){
     const h=host(`tko${it.n}`, rel(winStart), holdA, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="tko${it.n}"><div class="itemtko full clipwipe" data-el="bg">
         <div class="tko-wash"></div>
-        <div class="tko-pno" data-el="pno">${it.n}</div>
+        <div class="tko-pno" data-el="pno">${it.displayRank}</div>
         <div class="tko-img" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="tko-name" data-el="name">
           ${it.logo ? `<img class="tko-logo" src="assets/${esc(it.logo)}" alt="">` : ""}
@@ -1665,7 +1665,7 @@ export function buildChapter(ch){
     const chipDur = Q(Math.max(0, stockWindow - 0.55));
     if(chipDur > 2){
       const chipId = `chip${it.n}`;
-      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.n}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.displayRank}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
       tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
@@ -1681,7 +1681,7 @@ export function buildChapter(ch){
     {const h=host(`num${it.n}`, rel(it.announce), 2.8, {l:0,t:0,w:900,h:1080}, `
       <div class="card" data-card-id="num${it.n}"><div class="numc">
         <div class="kick" data-el="k">NUMBER</div>
-        <div class="big" data-el="b">${it.n}</div>
+        <div class="big" data-el="b">${it.displayRank}</div>
         <div class="rule" data-el="r"></div>
       </div></div>`);
       life(h,0.35,0.45);
@@ -1746,7 +1746,7 @@ export function buildChapter(ch){
        : Math.min(55, Math.max(4, next - phStart - 0.5));
      const h=host(`ph${it.n}`, rel(phStart), Q(phVis), {l:0,t:0,w:900,h:1080}, `
       <div class="card" data-card-id="ph${it.n}"><div class="phero" data-el="ph">
-        <div class="pno">${it.n}</div>
+        <div class="pno">${it.displayRank}</div>
         <div class="shadow" data-el="sh"></div>
         <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="plate" data-el="plate">
@@ -1826,7 +1826,7 @@ export function buildChapter(ch){
         const imgUrl2 = `assets/${it.img}`;
         const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
-          <div class="pno">${it.n}</div>
+          <div class="pno">${it.displayRank}</div>
           <div class="shadow" data-el="sh"></div>
           <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl2}')"></div>
           <div class="plate" data-el="plate">
