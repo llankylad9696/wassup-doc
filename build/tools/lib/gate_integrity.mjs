@@ -72,6 +72,19 @@ export const GATE_FILES_HARDCODED = [
   // keep validating after the question it answered had changed -- replaying paid verdicts, and a
   // whole assignment, for inputs that no longer hold. HARDCODED for the same reason the floors are.
   "build/tools/lib/selection_identity.mjs",
+  // Phase 3.0 slices A + C. editorial_scenes.mjs IS the rule about what an author may write into the
+  // locked storyboard's editorial layer and what must instead be derived downstream; render_input.mjs
+  // is the same rule enforced on the way OUT, plus the material identity the generated build/data.mjs
+  // is bound to. Weakening either would let creative copy be invented by a deterministic serializer,
+  // let a derivable value be authored as prose, or let a render input keep validating after the
+  // ownership policy it answered had changed -- the three failure directions Phase 3.0 exists to
+  // close. HARDCODED for the same reason lib/selection_identity.mjs is: a definition of what a
+  // derived artifact is an ANSWER to must not move without a human seeing the diff. (Slice A left
+  // editorial_scenes.mjs in the AUTO block by mistake -- its own note there argued the HARDCODED
+  // case -- and the cross-agent record already described it as HARDCODED. Corrected here, in the
+  // same pending reapproval batch.)
+  "build/tools/lib/editorial_scenes.mjs",
+  "build/tools/lib/render_input.mjs",
   // Decides which candidate/beat pairs are worth paying a semantic reviewer to judge, and holds the
   // bounds that stop that decision becoming an open-ended bill. HARDCODED because a silent edit
   // could either spend without limit or, worse, quietly admit unreviewed candidates to the frontier
@@ -225,6 +238,13 @@ export const GATE_FILES_HARDCODED = [
   // prose, and that placeholder copy does not satisfy a card. Its valid fixture is SYNTHESIZED from
   // legacy_data_contract.json rather than hand-written, so the two cannot drift apart silently.
   "build/tools/test_editorial_scenes.mjs",
+  // Phase 3.0 slice C. Pins that the typed render_input artifact executes the ownership contract:
+  // every renderRequired field enforced one at a time, a missing CREATIVE_AUTHORED value failing
+  // closed instead of defaulting, a legacy-compatibility row refusing invented content, and the
+  // material-identity property in both directions -- every material input invalidates, no runtime
+  // noise does. Its fixture is SYNTHESIZED from legacy_data_contract.json and is deliberately not
+  // EP900-shaped, so the schema cannot silently specialize to one episode.
+  "build/tools/test_render_input.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real
   // episode. HARDCODED because it IS the security boundary: the reserved-range refusal, the
   // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live
@@ -297,12 +317,6 @@ export const GATE_FILES_AUTO = [
   "production/BACKDROP_LIBRARY.json",
   "build/tools/fetch_entity_inventory.mjs",
   "build/tools/storyboard.mjs",
-  // Phase 3.0 slice A. This module IS the rule about what an author may write into the locked
-  // storyboard's editorial layer and what must instead be derived downstream. Weakening it would
-  // let creative copy be invented by a deterministic serializer, or let a derivable value be
-  // authored as prose -- the two failure directions Phase 3.0 exists to close. Both the authoring
-  // gate (storyboard.mjs) and the render-input producer import it, so a single edit here moves both.
-  "build/tools/lib/editorial_scenes.mjs",
   "build/tools/storyboard_advisor.mjs",
   "build/tools/study_competitor.mjs",
   "build/tools/analyze_reference_videos.mjs",

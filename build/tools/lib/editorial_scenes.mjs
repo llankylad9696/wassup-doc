@@ -160,65 +160,33 @@ export function buildEditorialScaffold({ contract, itemNumbers = [] }) {
 const numericTokens = (v) => String(v ?? "").replace(/,/g, "").match(/\d+(?:\.\d+)?/g) || [];
 
 /**
- * Enforce the SPLIT OWNERSHIP of a stat: choosing to show one and naming it is editorial, but the
- * NUMBER must be selected from the script or transcript, never composed. audit_crossref.mjs:80-90
- * hard-fails any stat value absent from those sources, so an untraceable value authored here would
- * either fail that gate later or force it to be weakened.
- *
- * Runs wherever a caller can supply the corpus (the authoring stage and the render-input producer);
- * the shape-only half in validateEditorialScenes runs everywhere and only proves a value was given.
- * `corpus` is the raw script/transcript text to search. Fails closed: an empty corpus cannot clear
- * any value, so it reports every stat rather than silently passing them all.
+ * The digits a script/transcript corpus actually contains. Fails closed by construction: an empty
+ * corpus yields an empty set, so it clears nothing rather than clearing everything.
+ * Exported so the render-input producer traces the SAME digits the authoring gate did.
  */
-export function checkStatTraceability({ doc, contract, corpus }) {
-  const errs = [];
-  const statKeys = [...contract.authorableItems].filter(([, r]) => r.editorialShape === "stat").map(([k]) => k);
-  if (!statKeys.length) return errs;
-  const haystack = String(corpus ?? "").replace(/,/g, "");
-  const seen = new Set(haystack.match(/\d+(?:\.\d+)?/g) || []);
-  for (const [i, sc] of (doc.editorialScenes || []).entries()) {
-    if (sc?.kind !== "item" || !sc.copy) continue;
-    for (const key of statKeys) {
-      const stat = sc.copy[key];
-      if (!stat || typeof stat !== "object" || stat.value === undefined || stat.value === null || stat.value === "") continue;
-      const tokens = numericTokens(stat.value);
-      if (!tokens.length) {
-        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" contains no number to trace — a stat's value must be a figure selected from the script or transcript`);
-        continue;
-      }
-      const missing = tokens.filter((t) => !seen.has(t));
-      if (missing.length)
-        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" is not traceable — ${missing.join(", ")} appears in neither the script claims nor the transcript. audit_crossref.mjs hard-fails an untraceable stat, so it must be SELECTED from the evidence, never composed.`);
-    }
-  }
-  return errs;
+export const corpusDigits = (corpus) => new Set(String(corpus ?? "").replace(/,/g, "").match(/\d+(?:\.\d+)?/g) || []);
+
+/**
+ * Which numbers in an authored stat value do NOT appear in the corpus. `null` means the value
+ * carries no number at all, which is a different failure from an untraceable one.
+ */
+export function untraceableStatTokens(value, digits) {
+  const tokens = numericTokens(value);
+  if (!tokens.length) return null;
+  return tokens.filter((t) => !digits.has(t));
 }
 
 /**
- * Validate doc.editorialScenes[] against the contract and the storyboard policy block.
- * Returns an array of violation strings; the caller merges them into its own error list.
- * `hasSubstance` is injected so this module shares the caller's presence-is-not-correctness floor
- * rather than defining a second, quietly different one.
+ * The card shape checkers, shared (2026-08-09, Phase 3.0 slice C).
+ *
+ * Two validators must read a card the same way: the authoring gate below, and the render-input
+ * validator in lib/render_input.mjs, which sees the SAME contract-declared copy/placement/arity
+ * rules again after the producer has projected them. A second copy of these rules is exactly the
+ * drift build/tools/CLAUDE.md names as this repo's most repeated failure, so there is one copy and
+ * both import it. Errors are appended to the caller's list rather than returned, because both
+ * callers accumulate violations across many other checks.
  */
-export function validateEditorialScenes({ doc, stage, policy, contract, durationSec, continuity = 0.05, hasSubstance, expectedItemNumbers = null }) {
-  const errs = [];
-  const { slots: slotCatalog, itemRows, authorableItems } = contract;
-  const kinds = new Set(policy.kinds || []);
-  const req = policy.requiredFields || {};
-  const minCopy = Number(policy.copyMinChars ?? 2);
-  const chapterIdRe = new RegExp(String(policy.chapterIdPattern || "^ch[0-9]+_[a-z0-9_]+$"));
-  const requiredAt = String(policy.requiredAtStage || "final");
-  const scenes = doc.editorialScenes;
-
-  if (!Array.isArray(scenes) || !scenes.length) {
-    if (stage === requiredAt)
-      errs.push(`${stage}: editorialScenes[] is missing or empty — the locked storyboard owns the global/editorial-card package (SPECIAL slots, chapter grouping, item card copy, recap window). It is authored here, never derived downstream.`);
-    return errs;
-  }
-
-  const copyOk = (v) => typeof v === "number" ? Number.isFinite(v) : hasSubstance(v, minCopy);
-  const seenSlots = new Map(), seenChapters = new Set(), seenItems = new Set(), itemOwner = new Map();
-
+export function makeCardCheckers({ errs, copyOk, durationSec, continuity = 0.05 }) {
   const checkPlacement = (obj, keys, label) => {
     for (const k of keys) {
       const v = Number(obj?.[k]);
@@ -257,6 +225,69 @@ export function validateEditorialScenes({ doc, stage, policy, contract, duration
       if (!(spec.copy || []).includes(key))
         errs.push(`${label}: copy.${key} is not a declared copy key for this slot [${(spec.copy || []).join(", ") || "none"}] — the contract decides what a card carries, not the author`);
   };
+
+  return { checkCopy, checkPlacement };
+}
+
+/**
+ * Enforce the SPLIT OWNERSHIP of a stat: choosing to show one and naming it is editorial, but the
+ * NUMBER must be selected from the script or transcript, never composed. audit_crossref.mjs:80-90
+ * hard-fails any stat value absent from those sources, so an untraceable value authored here would
+ * either fail that gate later or force it to be weakened.
+ *
+ * Runs wherever a caller can supply the corpus (the authoring stage and the render-input producer);
+ * the shape-only half in validateEditorialScenes runs everywhere and only proves a value was given.
+ * `corpus` is the raw script/transcript text to search. Fails closed: an empty corpus cannot clear
+ * any value, so it reports every stat rather than silently passing them all.
+ */
+export function checkStatTraceability({ doc, contract, corpus }) {
+  const errs = [];
+  const statKeys = [...contract.authorableItems].filter(([, r]) => r.editorialShape === "stat").map(([k]) => k);
+  if (!statKeys.length) return errs;
+  const seen = corpusDigits(corpus);
+  for (const [i, sc] of (doc.editorialScenes || []).entries()) {
+    if (sc?.kind !== "item" || !sc.copy) continue;
+    for (const key of statKeys) {
+      const stat = sc.copy[key];
+      if (!stat || typeof stat !== "object" || stat.value === undefined || stat.value === null || stat.value === "") continue;
+      const missing = untraceableStatTokens(stat.value, seen);
+      if (missing === null) {
+        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" contains no number to trace — a stat's value must be a figure selected from the script or transcript`);
+        continue;
+      }
+      if (missing.length)
+        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" is not traceable — ${missing.join(", ")} appears in neither the script claims nor the transcript. audit_crossref.mjs hard-fails an untraceable stat, so it must be SELECTED from the evidence, never composed.`);
+    }
+  }
+  return errs;
+}
+
+/**
+ * Validate doc.editorialScenes[] against the contract and the storyboard policy block.
+ * Returns an array of violation strings; the caller merges them into its own error list.
+ * `hasSubstance` is injected so this module shares the caller's presence-is-not-correctness floor
+ * rather than defining a second, quietly different one.
+ */
+export function validateEditorialScenes({ doc, stage, policy, contract, durationSec, continuity = 0.05, hasSubstance, expectedItemNumbers = null }) {
+  const errs = [];
+  const { slots: slotCatalog, itemRows, authorableItems } = contract;
+  const kinds = new Set(policy.kinds || []);
+  const req = policy.requiredFields || {};
+  const minCopy = Number(policy.copyMinChars ?? 2);
+  const chapterIdRe = new RegExp(String(policy.chapterIdPattern || "^ch[0-9]+_[a-z0-9_]+$"));
+  const requiredAt = String(policy.requiredAtStage || "final");
+  const scenes = doc.editorialScenes;
+
+  if (!Array.isArray(scenes) || !scenes.length) {
+    if (stage === requiredAt)
+      errs.push(`${stage}: editorialScenes[] is missing or empty — the locked storyboard owns the global/editorial-card package (SPECIAL slots, chapter grouping, item card copy, recap window). It is authored here, never derived downstream.`);
+    return errs;
+  }
+
+  const copyOk = (v) => typeof v === "number" ? Number.isFinite(v) : hasSubstance(v, minCopy);
+  const seenSlots = new Map(), seenChapters = new Set(), seenItems = new Set(), itemOwner = new Map();
+
+  const { checkCopy, checkPlacement } = makeCardCheckers({ errs, copyOk, durationSec, continuity });
 
   scenes.forEach((sc, i) => {
     const base = `editorialScenes[${i}]`;
