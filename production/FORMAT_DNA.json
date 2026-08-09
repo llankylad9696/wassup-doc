@@ -43,6 +43,7 @@
     "productLowerThird": {"durationSec": [4, 7], "maxLines": 2},
     "evidenceCard": {"durationSec": [5, 8], "required": ["source", "date", "fact", "supportingCropOrUrl"], "treatment": "document crop with a single animated underline/highlight"},
     "sectionTakeover": {"durationSec": [1.2, 2], "maxPerFiveMinutes": 3},
+    "itemTakeover": {"durationSec": [2, 5], "_doc": "The full-screen numbered brand-reveal card held at the top of each item window -- ITEMS[].hold in the legacy data module. Declared here as DATA (2026-08-09, Phase 3.0) because it was previously enforced only as a silent clamp inside gen.mjs:1574, which would quietly shorten an authored value rather than refusing it. Provenance: BRAND_SYSTEM.md:59 states the item takeover is 2-5 seconds, and gen.mjs:1556-1565 cites that same contract plus TwelveLabs analysis of all five reference channels (build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md) as the origin of its 5s ceiling. This is a CONSTRAINT on an editorial decision, not a derivation of one: hold is CREATIVE_AUTHORED and a range selects no value. Deliberately NOT proofHoldSec [4.5, 8], which describes how long a proof/evidence visual is held and is a different concept -- binding hold to it was the field-ownership error this row's decision record documents."},
     "finalRule": {"durationSec": [6, 10], "maxWords": 16},
     "defaultCaptionProfile": "competitor-native-sentence",
     "captionProfiles": {

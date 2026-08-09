@@ -73,7 +73,10 @@ const itemAt = (n, announce, end) => {
   for (const [key, row] of Object.entries(CONTRACT.groups.items)) {
     if (row.emitFixed !== undefined) { out[key] = row.emitFixed; continue; }
     switch (row.renderShape) {
-      case "number": out[key] = 1; break;
+      // Inside any declared envelope, derived from the contract rather than typed in here: a
+      // hand-picked literal would silently fall out of range the first time a channel moved its
+      // format data, and the test would then be asserting a bound nobody holds.
+      case "number": out[key] = row.constraintRange ? (row.constraintRange[0] + row.constraintRange[1]) / 2 : 1; break;
       case "boolean": out[key] = false; break;
       case "path": out[key] = `assets/history/${key}_${n}.jpg`; break;
       case "list": out[key] = []; break;
@@ -202,6 +205,95 @@ test("placeholder copy does not satisfy an authored card", () => {
   assert.ok(slot, "contract should declare a required slot with scalar copy");
   const key = slot[1].copy.find((k) => !(slot[1].arrayCopy || []).includes(k));
   expectFail(mutate((d) => { d.special[slot[0]].copy[key] = "tbd"; }), "missing or placeholder copy", `placeholder in ${slot[0]}.${key}`);
+});
+
+// ---------------------------------------------------------------- authored pacing (ITEMS[].hold)
+// The 2026-08-09 user decision: hold is CREATIVE_AUTHORED per-item pacing, NOT derived. These cases
+// pin both halves — the value is the author's, and the only checks applied to it are technical
+// validity ones the channel's own format data actually declares. Nothing here names a legacy field
+// by hand; every case reads which fields carry the relevant contract flags.
+const pacingFields = Object.entries(CONTRACT.groups.items).filter(([, r]) => r.constraintWithinItemWindow);
+
+test("authored pacing is CREATIVE_AUTHORED, required, and never derived", () => {
+  assert.ok(pacingFields.length, "the contract should declare at least one per-item pacing field");
+  for (const [key, row] of pacingFields) {
+    assert.equal(row.category, "CREATIVE_AUTHORED", `${key} must be authored, not derived`);
+    assert.equal(row.inEditorialScenes, true, `${key} must be authorable in the editorial layer`);
+    assert.equal(row.renderRequired, true, `${key} must reach render_input on every item`);
+    expectFail(mutate((d) => { delete d.items[1][key]; }), `items[1].${key} is missing`, `dropping ${key}`);
+    expectFail(mutate((d) => { d.items[1][key] = "3"; }), `${key} must be a finite number`, `non-numeric ${key}`);
+    expectFail(mutate((d) => { d.items[1][key] = 0; }), "is outside the", `zero ${key}`);
+  }
+});
+
+test("the pacing envelope is RESOLVED from channel format data, not restated", () => {
+  for (const [key, row] of pacingFields) {
+    assert.ok(row.constraintRef, `${key} must point at its envelope rather than inline numbers`);
+    assert.deepEqual(row.constraintRange, JSON.parse(fs.readFileSync(path.join(ROOT, row.constraintRef.split("#")[0]), "utf8"))
+      .graphics.itemTakeover.durationSec, "the enforced envelope must be the one the channel declares");
+    const [min, max] = row.constraintRange;
+    expectFail(mutate((d) => { d.items[0][key] = max + 0.5; }), "is outside the", `over-envelope ${key}`);
+    expectFail(mutate((d) => { d.items[0][key] = min - 0.5; }), "is outside the", `under-envelope ${key}`);
+    // Anything inside it is the author's call and passes untouched, including the bounds themselves.
+    for (const ok of [min, (min + max) / 2, max]) {
+      const doc = validDoc();
+      doc.items[0][key] = ok;
+      assert.deepEqual(run(doc), [], `${key}=${ok} is a legitimate editorial choice and must pass untouched`);
+    }
+  }
+});
+
+test("a re-skinned channel moves the envelope without touching the validator", () => {
+  // The pointer is resolved, not restated: rewriting the CHANNEL's format data changes what the
+  // universal validator enforces. This is the portability requirement made checkable — a new
+  // channel edits its own production/ data and no pipeline code at all.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-channel-"));
+  for (const rel of ["build/config", "production"]) fs.mkdirSync(path.join(dir, rel), { recursive: true });
+  const [key, row] = pacingFields[0];
+  const [fileRel, pointer] = row.constraintRef.split("#");
+  const channel = JSON.parse(fs.readFileSync(path.join(ROOT, fileRel), "utf8"));
+  const leaf = pointer.split(".");
+  leaf.reduce((node, k, i) => (i === leaf.length - 1 ? (node[k] = [11, 13]) : node[k]), channel);
+  fs.writeFileSync(path.join(dir, fileRel), JSON.stringify(channel));
+  fs.writeFileSync(path.join(dir, "build", "config", "c.json"), fs.readFileSync(path.join(ROOT, POLICY.contractFile)));
+  const reskinned = loadRenderContract(dir, "build/config/c.json");
+  assert.deepEqual(reskinned.groups.items[key].constraintRange, [11, 13], "the validator must enforce the channel's declared envelope");
+  const errs = validateRenderInput({ doc: validDoc(), contract: { ...reskinned, top: CONTRACT.top }, policy: POLICY });
+  assert.ok(errs.some((e) => e.includes("outside the 11-13 envelope")), `${key} must now be judged against the re-skinned channel's envelope`);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a pacing value that cannot fit its own item window is refused, never shortened", () => {
+  for (const [key, row] of pacingFields) {
+    const reserve = Number(row.constraintWithinItemWindow.reserveSec || 0);
+    const doc = mutate((d) => {
+      // A short window whose usable room is below the envelope floor: the value is legal in the
+      // abstract and unexecutable here, which is exactly what must fail upstream.
+      d.items[0].end = d.items[0].announce + row.constraintRange[0] + reserve - 0.25;
+      d.items[0][key] = row.constraintRange[0];
+    });
+    expectFail(doc, "does not fit this item's", `${key} larger than its window`);
+  }
+});
+
+test("two different authored pacing values are two different render inputs", () => {
+  for (const [key, row] of pacingFields) {
+    const [min, max] = row.constraintRange;
+    assert.notEqual(
+      renderInputIdentity(mutate((d) => { d.items[0][key] = min; })),
+      renderInputIdentity(mutate((d) => { d.items[0][key] = max; })),
+      `a different authored ${key} is a different episode and must not reuse the previous identity`);
+  }
+});
+
+test("no legacy pacing heuristic survives in the generated path's producers", () => {
+  // The rejected option (a): promoting gen.mjs:1574's `Math.max(2.5, Math.min(5, dur * 0.15))` into
+  // upstream policy. It would have moved the hidden decision rather than removed it, so no module on
+  // the render_input -> data.mjs path may compute a dwell from a fraction of a duration.
+  for (const rel of ["build/tools/lib/render_input.mjs", "build/tools/lib/editorial_scenes.mjs"]) {
+    const source = fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.equal(/dur\w*\s*\*\s*0?\.\d/.test(source), false, `${rel} must not derive a dwell duration from a percentage of a window`);
+  }
 });
 
 // ---------------------------------------------------------------- structural invariants

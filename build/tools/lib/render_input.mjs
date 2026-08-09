@@ -113,7 +113,10 @@ export function loadRenderContract(root, contractRel) {
 
   const groups = {
     chapters: exports_.CHAPTERS?.fields || {},
-    items: exports_.ITEMS?.fields || {},
+    // The authorable rows come back from loadEditorialContract with their constraintRef POINTERS
+    // already resolved to real envelopes. Overlaying them here means the render side enforces the
+    // identical resolved bound the authoring gate did, rather than resolving it a second time.
+    items: { ...(exports_.ITEMS?.fields || {}), ...Object.fromEntries(editorial.authorableItems) },
     recap: exports_.RECAP?.fields || {},
   };
   for (const [name, fields] of Object.entries(groups)) {
@@ -215,7 +218,15 @@ function checkFieldValue({ errs, label, key, row, value, minCopy }) {
   const authored = row.category === "CREATIVE_AUTHORED";
   switch (row.renderShape) {
     case "number":
-      if (!isNum(value)) errs.push(`${label}.${key} must be a finite number (${row.renderShape}, ${row.category})`);
+      if (!isNum(value)) { errs.push(`${label}.${key} must be a finite number (${row.renderShape}, ${row.category})`); break; }
+      // TECHNICAL VALIDITY ONLY. An authored value survives to the renderer exactly as authored; a
+      // value the channel's own format data says cannot be executed is refused here rather than
+      // quietly altered downstream. No envelope is invented where the contract declares none.
+      if (row.constraintRange) {
+        const [min, max] = row.constraintRange;
+        if (value < min || value > max)
+          errs.push(`${label}.${key} ${value} is outside the ${min}-${max} envelope declared by ${row.constraintRef} — refused here so the renderer never silently shortens an authored value`);
+      }
       break;
     case "boolean":
       if (typeof value !== "boolean") errs.push(`${label}.${key} must be a boolean (${row.category})`);
@@ -326,6 +337,15 @@ export function validateRenderInput({ doc, contract, policy }) {
       errs.push(`${label}: end ${item.end}s is not after announce ${item.announce}s — an item window must be positive`);
     if (isNum(item.end) && isNum(duration) && item.end > duration + CONTINUITY_SEC)
       errs.push(`${label}: end ${item.end}s is past the episode duration ${duration}s`);
+    // A field the contract declares must FIT INSIDE this item's own window. Keyed off the contract
+    // flag, not off a field name, so the tool carries no legacy field list of its own.
+    for (const [key, spec] of Object.entries(groups.items)) {
+      const bound = spec.constraintWithinItemWindow;
+      if (!bound || !isNum(item[key]) || !isNum(item.announce) || !isNum(item.end)) continue;
+      const usable = item.end - item.announce - Number(bound.reserveSec || 0);
+      if (item[key] > usable)
+        errs.push(`${label}.${key} ${item[key]}s does not fit this item's ${(item.end - item.announce).toFixed(2)}s window with the ${bound.reserveSec}s reserve (usable ${usable.toFixed(2)}s) — ${bound.note || "it must be refused upstream rather than shortened at render"}`);
+    }
     if (i > 0) {
       const prev = doc.items[i - 1];
       if (isNum(prev?.announce) && isNum(item.announce) && item.announce < prev.announce)

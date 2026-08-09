@@ -54,6 +54,31 @@ export function hasSubstance(s, minLen = 15) {
 export class ContractError extends Error {}
 
 /**
+ * Resolve a `constraintRef` of the form "relative/file.json#a.b.c" to a numeric [min, max] envelope.
+ *
+ * WHY A POINTER AND NOT A NUMBER. An envelope restated inside this contract is a second copy that
+ * drifts from the channel's own format data, and the drift would be invisible: the validator would
+ * keep enforcing a bound the channel no longer holds. It also keeps the constraint CHANNEL-SCOPED —
+ * re-skinning a channel edits its own production/ data, never this universal validator.
+ */
+export function resolveConstraintRange(root, rel, field, ref) {
+  const [fileRel, pointer] = String(ref).split("#");
+  if (!fileRel || !pointer) throw new ContractError(`${rel} ${field}.constraintRef "${ref}" is not of the form path/to.json#a.b.c`);
+  const file = path.join(root, ...fileRel.split("/"));
+  if (!fs.existsSync(file)) throw new ContractError(`${rel} ${field}.constraintRef names ${fileRel}, which does not exist — a constraint that cannot be read must fail, never be skipped`);
+  let node;
+  try { node = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (e) { throw new ContractError(`${rel} ${field}.constraintRef target ${fileRel} is unreadable: ${e.message}`); }
+  for (const key of pointer.split(".")) {
+    node = node?.[key];
+    if (node === undefined) throw new ContractError(`${rel} ${field}.constraintRef "${ref}" resolves to nothing at "${key}"`);
+  }
+  if (!Array.isArray(node) || node.length !== 2 || !node.every((n) => typeof n === "number" && Number.isFinite(n)) || node[0] > node[1])
+    throw new ContractError(`${rel} ${field}.constraintRef "${ref}" must resolve to a numeric [min, max] envelope, got ${JSON.stringify(node)}`);
+  return node;
+}
+
+/**
  * Read the field-ownership contract and reduce it to exactly what an editorial-scene author or the
  * downstream producer may act on. Throws ContractError when the contract cannot be trusted.
  */
@@ -78,9 +103,14 @@ export function loadEditorialContract(root, contractRel) {
   const itemRows = contract.exports?.ITEMS?.fields || {};
   const authorableItems = new Map(Object.entries(itemRows).filter(([, r]) => r?.inEditorialScenes === true));
   if (!authorableItems.size) throw new ContractError(`${rel} flags no ITEMS field inEditorialScenes:true — the item-card contract is empty`);
-  for (const [k, r] of authorableItems)
+  for (const [k, r] of authorableItems) {
     if (!EDITORIAL_SHAPES.has(r.editorialShape))
       throw new ContractError(`${rel} ITEMS.${k} is authorable but declares no valid editorialShape (${[...EDITORIAL_SHAPES].join("|")}) — this validator refuses to guess a shape it was not told`);
+    // A resolved envelope, never a restated one: the numbers live in the channel's own format data
+    // and are read through the pointer, so a channel that changes its card envelope changes it in
+    // exactly one place. A constraint CONSTRAINS an authored value and never selects one.
+    if (r.constraintRef) authorableItems.set(k, { ...r, constraintRange: resolveConstraintRange(root, rel, `ITEMS.${k}`, r.constraintRef) });
+  }
 
   return { rel, contract, slots, itemRows, authorableItems };
 }
@@ -134,7 +164,13 @@ export function buildEditorialScaffold({ contract, itemNumbers = [] }) {
       authorableFields: [...authorableItems].map(([key, row]) => ({
         key,
         shape: row.editorialShape,
+        // Declared by the contract, so a field every item must decide reads as a requirement in the
+        // worklist rather than as one more optional card field an author may skip.
+        required: row.editorialRequired === true,
         meaning: row.meaning,
+        // A CONSTRAINT on the author's choice, never a selection of it: the scaffold states the
+        // envelope and supplies no value inside it.
+        mustFallWithin: row.constraintRange ? { range: row.constraintRange, declaredBy: row.constraintRef } : undefined,
         valueMustTraceTo: row.valueMustTraceTo || undefined,
         note: row.note || undefined,
       })),
@@ -341,6 +377,13 @@ export function validateEditorialScenes({ doc, stage, policy, contract, duration
         errs.push(`${label}: copy must be a non-empty object of authorable item-card fields`);
         return;
       }
+      // Most item-card fields are optional by nature (not every item carries a stat or a story).
+      // A row the contract marks editorialRequired is one every item MUST decide -- currently
+      // `hold`, the per-item dwell/pacing decision. Its absence must fail at authoring time, where
+      // the decision belongs, rather than reaching a renderer that would quietly pick for itself.
+      for (const [key, row] of authorableItems)
+        if (row.editorialRequired === true && (copy[key] === undefined || copy[key] === null))
+          errs.push(`${label}: copy.${key} is required on every item — ${row.meaning}. It is a ${row.category} decision (${row.source}); nothing downstream has authority to choose it.`);
       for (const [key, v] of Object.entries(copy)) {
         const row = authorableItems.get(key);
         if (!row) {
@@ -348,7 +391,17 @@ export function validateEditorialScenes({ doc, stage, policy, contract, duration
           continue;
         }
         if (row.editorialShape === "text" && !hasSubstance(v, minCopy)) errs.push(`${label}: copy.${key} is missing or placeholder copy ("${v ?? ""}")`);
-        if (row.editorialShape === "number" && !Number.isFinite(Number(v))) errs.push(`${label}: copy.${key} must be a number`);
+        if (row.editorialShape === "number") {
+          if (!Number.isFinite(Number(v))) errs.push(`${label}: copy.${key} must be a number`);
+          // TECHNICAL VALIDITY, NOT CREATIVE JUDGEMENT. The author picks the value; a resolved
+          // envelope only refuses one the channel's own format data says cannot be executed. Where
+          // no constraintRef is declared there is no envelope, and none is invented here.
+          else if (row.constraintRange) {
+            const [min, max] = row.constraintRange;
+            if (Number(v) < min || Number(v) > max)
+              errs.push(`${label}: copy.${key} ${v} is outside the ${min}-${max} envelope declared by ${row.constraintRef} — the value is an editorial choice, but it must be one the channel's format can actually execute. An out-of-envelope value is refused here rather than silently altered downstream.`);
+          }
+        }
         if (row.editorialShape === "boolean" && typeof v !== "boolean") errs.push(`${label}: copy.${key} must be a boolean`);
         if (row.editorialShape === "stat") {
           if (!v || typeof v !== "object" || Array.isArray(v)) errs.push(`${label}: copy.${key} must be an object { value, label, suffix? }`);
