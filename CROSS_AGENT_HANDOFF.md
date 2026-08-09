@@ -18,11 +18,21 @@ the rest alone unless the underlying canonical document changed.
 
 ```
 repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
-BASE ENGINEERING HEAD    2ca42ab
+BASE ENGINEERING HEAD    b7236ba
 CURRENT REPOSITORY HEAD  verify with `git rev-parse --short HEAD`
 worktree state           verify with `git status --short`
 as of                    2026-08-09
 ```
+
+**GATE REAPPROVAL IS PENDING AS OF `b7236ba`.** Slice A edited four HARDCODED files
+(`build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`,
+`build/tools/storyboard.mjs`, `build/tools/lib/gate_integrity.mjs`) and added two new HARDCODED
+files (`build/tools/lib/editorial_scenes.mjs`, `build/tools/test_editorial_scenes.mjs`). Every
+gated `npm run` command will hard-exit until the user reapproves. That is expected, not a fault.
+Unwrapped test scripts (`npm run test:editorial`, and any `node build/tools/test_*.mjs`) still run,
+because they are in `test_architecture_regressions.mjs`'s `allowedDirect` set and do not call
+`verifyGateIntegrity`. **Do not batch the reapproval yet** — slices B–I touch more pinned files, and
+the whole point of one batched reapproval is that it happens once, after A–I, against one commit.
 
 **BASE ENGINEERING HEAD** is the last repository state *before* this cross-agent documentation
 checkpoint was created — i.e. the newest commit carrying engineering work rather than handoff
@@ -331,9 +341,12 @@ real episode in the repository.
 
 1. **`build/data.mjs` — OPEN.** The manual/agent-authored composition bridge. Phase 3.0's entire
    subject. Detail above.
-2. **Global/editorial-card copy has no upstream owner — OPEN.** Owner now *decided* (locked
-   storyboard layer) but not yet *implemented*. Even a perfect serializer cannot close #1 until the
-   storyboard layer actually carries this data.
+2. **Global/editorial-card copy has no upstream owner — HALF CLOSED (`b7236ba`).** The locked
+   storyboard schema now *carries* the data and hard-refuses an incomplete or dishonestly-filled
+   package (slice A). It is not yet *populated* by any authoring stage, so no episode has an
+   editorial layer today and the blocker stays open until slice B lands. Note the failure mode this
+   deliberately creates in the meantime: any storyboard lock attempted before slice B will fail with
+   `editorialScenes[] is missing or empty`. That is the gate working, not a regression.
 3. **`snap_timestamps.mjs` is a second writer to `data.mjs` — OPEN.** Found by Sol, verified by
    Claude: it regex-rewrites `announce`/`end` inside the module's source (`:138`) and writes the file
    back to disk (`:275`), covering `ITEMS`, `CHAPTERS`, `SPECIAL` and `RECAP`. A generated artifact
@@ -539,9 +552,51 @@ rule selected the words."* That is the standing test for whether a serializer de
 
 ## LAST COMPLETED ACTION
 
-Froze the legacy field-ownership matrix (`c32aa84`), then traced both suspected dependency cycles
-around `media:geometry` and `storyboard:compile` and proved the canonical order above. No
-architecture decision remains open. No production logic touched.
+**Slice A is implemented, tested and committed (`b7236ba`).** The locked storyboard now carries
+`editorialScenes[]`, so the global/editorial-card package has a real owner instead of being
+hand-written into `build/data.mjs`.
+
+What landed, and the two judgment calls a reviewer should check rather than assume:
+
+1. **The validator lives in `build/tools/lib/editorial_scenes.mjs`, not inline in `storyboard.mjs`.**
+   The slice table said `storyboard.mjs (validateBeats)`, and it was written there first. It was
+   moved because slice D's producer must read the same contract the same way and fail closed on a
+   missing authored value — two copies of that reading drifting apart is the failure
+   `lib/episode_mode.mjs`'s header documents. `storyboard.mjs` now imports it and is 19 lines longer.
+   Secondary benefit, and the reason it could be proven today: a pure `lib/` module has no
+   `verifyGateIntegrity()` call, so `test_editorial_scenes.mjs` exercises the real gate logic
+   directly while gated commands are locked out pending reapproval.
+2. **`build/config/legacy_data_contract.json` was NOT registered in `gate_integrity.mjs`**, despite
+   its own header claiming "Registered HARDCODED in lib/gate_integrity.mjs" since `c32aa84`. It is
+   now registered. This mattered the moment slice A made `storyboard.mjs` execute the contract:
+   unpinned gate data is the decorative-gate failure `build/config/CLAUDE.md` warns about, and
+   loosening a row from `CREATIVE_AUTHORED` to `DETERMINISTIC_DERIVATION` would silently license
+   the serializer to invent that value.
+
+Contract additions, all shape declarations rather than new policy, so the validator executes the
+contract instead of hardcoding key names:
+
+```
+editorialShape   per authorable ITEMS row: text | number | boolean | stat
+arrayCopy        which copy keys are LISTS (promises.rows, summary.chips, prescription.chips),
+                 so arity is declared, not inferred from what an author happened to write
+rowCopy          required keys inside each list row when its entries are objects
+recapWindow      now declares required/copy/placement, giving RECAP[].t an explicit owner instead
+                 of the implied gen.mjs:2012 prescription.end -> poll2.start derivation
+```
+
+`npm run test:editorial` — 20/20 cases, no episode, no LLM, no spend. The valid fixture is
+**synthesized from the contract**, not hand-written, so adding a slot to the contract automatically
+extends the test and the two cannot drift. The negative cases pin, among others: every required
+global slot is enforced individually; a `DETERMINISTIC_DERIVATION` field (`announce`, `img`, `hold`,
+`needsPlate`, `name`, `org`, `cue`, `n`) is refused as item-card copy with a message naming its
+contract category; placeholder copy (`tbd`, `x`, whitespace) does not satisfy a card; copy arity is
+enforced in both directions; chapter membership is a partition; a stat with a label but no value is
+refused, because the number must be selected from the script or transcript, never composed.
+
+Before that: froze the legacy field-ownership matrix (`c32aa84`), then traced both suspected
+dependency cycles around `media:geometry` and `storyboard:compile` and proved the canonical order
+above. No architecture decision remains open.
 
 Before that: ran the first substantive independent Sol review of the Phase 3.0 ownership blocker,
 verified all seven of its disputed claims against the repository, accepted the two corrections and
@@ -555,9 +610,9 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**RESUME HERE. Start slice A.** Everything above it is decided, traced and committed; nothing below
+**RESUME HERE. Start slice B.** Everything above it is decided, traced and committed; nothing below
 it is started. Do not re-derive the ownership matrix, do not re-run the dependency traces, do not
-repeat the Sol review.
+repeat the Sol review, and **do not reopen slice A** — it is implemented, tested and committed.
 
 Completed so far in Phase 3.0:
 
@@ -565,27 +620,50 @@ Completed so far in Phase 3.0:
 step 1  field-ownership matrix frozen   build/config/legacy_data_contract.json   c32aa84
 step 2  geometry dependency trace       cycle 1 confirmed + removable            (this file)
 step 3  storyboard-compile trace        cycle 2 does not exist                   (this file)
+step 4  SLICE A  editorialScenes[]      schema + contract-driven gate + 20 tests  b7236ba
 ```
 
-Immediate next action: **slice A** — add `editorialScenes[]` to the locked storyboard schema.
-Files: `build/config/storyboard_intelligence.json` (add the editorial-scene slot catalog beside the
-existing `requiredSceneFields`) and `build/tools/storyboard.mjs` `validateBeats()`. Take the slot
-list and the required/optional split from `legacy_data_contract.json#exports.SPECIAL.slots` — that
-file is the contract; do not re-enumerate slots from `gen.mjs` by hand. Only rows carrying
-`inEditorialScenes: true` may enter the payload.
+**SLICE B FILE CORRECTION — the slice table below was wrong and is now fixed.** Slice B was
+assigned to `build/tools/llm_draft_storyboard.mjs`. That tool does **not** author storyboards. Its
+own header states it "never authors a revision itself", because an LLM inventing or reshuffling
+media bindings would produce a plausible-looking scene graph that fails `storyboard_cycle.mjs`'s
+`censusErrors()` check; it drafts a *review* (`review_draft.json`) and nothing else. Its
+`:60-61` `cardHeadline`/`cardClaim` lines — the ones the Sol review cited — merely copy those values
+into a review summary. That citation was ownership evidence, not evidence of an authoring path.
 
-Then slice B in the same acceptance unit, per the user's decision: test A+B with a **non-EP900
-authoring-contract fixture** — no LLM spend, no fake editorial copy baked into EP900, no reopening
-EP001. One bounded real S21 authoring canary runs on EP900 **after** A–I is complete and green, and
-its generated prose must not be frozen as golden truth merely because a model produced it.
+The real storyboard author is **`build/tools/author_storyboard_draft.mjs`** (365 lines, HARDCODED,
+a direct/manual entry point that deliberately cannot call `verifyGateIntegrity()` itself — see its
+header). It mechanically assembles the ~90% of a revision that is pure transcription from S08–S19
+artifacts and deliberately leaves real editorial judgment to the agent.
+
+Immediate next action: **slice B — populate `editorialScenes[]` at authoring time.** The unresolved
+design decision, which is why this was not started rather than half-started: `editorialScenes[]` is
+100% editorial judgment (card copy and placement), so `author_storyboard_draft.mjs` must **not**
+generate its content. The shape that fits both its existing contract and slice A's gate is a
+contract-derived **skeleton**: emit one `global` scene per slot the contract marks `required:true`
+with every declared copy key present and empty, plus one `item` scene per item number that actually
+exists in the plan/census, and emit **no** chapter scenes at all, because grouping is pacing
+judgment (`production/FORMAT_DNA.json` declares only fractional ranges, never membership). Such a
+skeleton is structurally invalid on purpose: slice A's gate rejects empty copy and zero chapters, so
+it reads as a precise authoring worklist and can never be mistaken for authored content. Confirm
+that reading before coding it — it changes `author_storyboard_draft.mjs`'s output from
+"submittable after adding hero moments" to "submittable after adding hero moments AND editorial
+copy". Then `storyboard_cycle.mjs` carries the payload through `--submit-revision`.
+
+Test A+B with a **non-EP900 authoring-contract fixture** — no LLM spend, no fake editorial copy
+baked into EP900, no reopening EP001. `build/tools/test_editorial_scenes.mjs` already establishes
+that pattern (in-memory document, fixture synthesized from the contract) and slice B's cases belong
+in it rather than in a second suite. One bounded real S21 authoring canary runs on EP900 **after**
+A–I is complete and green, and its generated prose must not be frozen as golden truth merely because
+a model produced it.
 
 The bounded slices, in dependency order — each names its files, whether it is creative authoring or
 deterministic derivation, and whether it touches a gate-pinned file:
 
 | # | Slice | Likely files | Kind | Gate |
 |---|---|---|---|---|
-| A | Storyboard schema carries `editorialScenes[]` | `build/config/storyboard_intelligence.json`, `build/tools/storyboard.mjs` (`validateBeats`) | schema for creative data | **HARDCODED** (config) / AUTO (tool) |
-| B | Authoring stage populates it | `build/tools/llm_draft_storyboard.mjs`, `build/tools/storyboard_cycle.mjs` | **creative authoring** | AUTO / **HARDCODED** |
+| A | ~~Storyboard schema carries `editorialScenes[]`~~ **DONE `b7236ba`** | `build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`, `build/tools/lib/editorial_scenes.mjs` (new), `build/tools/storyboard.mjs`, `build/tools/lib/gate_integrity.mjs`, `build/tools/test_editorial_scenes.mjs` (new), `package.json`, `build/tools/test_architecture_regressions.mjs` | schema for creative data | **HARDCODED** (all but package.json) |
+| B | Authoring stage populates it | `build/tools/author_storyboard_draft.mjs` (**not** `llm_draft_storyboard.mjs` — see the correction above), `build/tools/storyboard_cycle.mjs` | **creative authoring** | **HARDCODED** / **HARDCODED** |
 | C | `render_input` schema + identity | new `build/tools/lib/render_input.mjs` | deterministic | new → **HARDCODED** |
 | D | Deterministic producer | new `build/tools/author_render_input.mjs` | deterministic | new → HARDCODED (judge-adjacent) |
 | E | Compatibility serializer → `build/data.mjs` | new `build/tools/serialize_data_module.mjs` | deterministic, **zero creative decisions** | new → HARDCODED |
