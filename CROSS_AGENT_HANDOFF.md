@@ -155,6 +155,46 @@ The producer and the serializer **must not write missing editorial prose and mus
 placement**. Missing required storyboard-owned editorial data fails closed. `build/data.mjs` stays
 compatibility-only; new code should read `render_input` directly where practical.
 
+### PROVEN CANONICAL ORDER (traced 2026-08-09, not aspirational)
+
+```
+accepted media state -> media:census
+  -> storyboard revision cycle -> storyboard lock
+    -> storyboard:compile            (PRODUCER — no data.mjs)
+      -> media:geometry              (reads storyboard_compiled.json, NOT data.mjs)
+        -> render_input              (consumes measured geometry incl. luminance)
+          -> data.mjs serializer     (write-once, immutable thereafter)
+            -> compile_storyboard --verify   (LEGACY PARITY — consumes data.mjs)
+              -> gen / audits
+```
+
+Two dependency cycles were suspected and both are resolved. Neither needs a two-pass writer.
+
+**Cycle 1 — `data.mjs` -> `media:geometry` -> `needsPlate` -> `data.mjs`. CONFIRMED, removable.**
+`measure_media_geometry.mjs` imports `data.mjs` at `:62` to reach exactly one value,
+`LOCKED_MEDIA_PATHS` at `:87`, which it then unions with a filesystem sweep of `MEDIA_ROOTS`
+(`:69`, `:84-89`). It is a convenience completeness source, not a real dependency, and carries no
+creative data whatsoever. Replacement: `build/storyboard_compiled.json#mediaRows[].file`, which
+`compile_storyboard.mjs:44-46` already asserts is element-by-element identical.
+
+Geometry nonetheless stays **after** the storyboard lock, because `measure_media_geometry.mjs:38-57`
+reads `final.json` for each asset's *declared* media kind. Its own header states why: "a scanned
+newspaper and a food photograph are both `.jpg` and only the plan knows which is which." Extension
+fallback misclassifies documents and maps, which is the silent centre-crop the stage exists to
+prevent. So the dependency that moved is the `data.mjs` one, not the storyboard one.
+
+**Cycle 2 — does `storyboard:compile` itself need `data.mjs`? NO.** `compile_storyboard.mjs` imports
+only node builtins and `gate_integrity.mjs`. The producer path writes `storyboard_compiled.json`
+from `final.json` + `storyboard_lock.json` and **exits at `:37`** before any `data.mjs` reference
+exists. The `data.mjs` import at `:41` sits inside the `--verify` branch only. The file is therefore
+**already split** along exactly the right line — authoritative producer pre-render, legacy parity
+verifier post-`data.mjs` — and needs no restructuring. `guard_snap.mjs` runs `--verify` before `gen`,
+by which point `data.mjs` exists. `guard_snap.mjs:33-35` independently states the intended flow:
+"data.mjs is authored FROM the locked storyboard ... then author build/data.mjs from the compiled".
+
+This was verified from the producer path, not from the presence of a stale
+`storyboard_compiled.json`.
+
 `build/data.mjs` must stop being creative source-of-truth and become a generated compatibility
 artifact. The same producer must serve the EP900 fixture and real production episodes with no
 source-code changes.
@@ -499,10 +539,14 @@ rule selected the words."* That is the standing test for whether a serializer de
 
 ## LAST COMPLETED ACTION
 
-Ran the first substantive independent Sol review of the Phase 3.0 ownership blocker, verified all
-seven of its disputed claims against the repository, accepted the two corrections and three
-newly-found defects, and recorded the corrected ownership model plus the bounded-evidence Codex
-policy here. Documentation only — no production logic touched.
+Froze the legacy field-ownership matrix (`c32aa84`), then traced both suspected dependency cycles
+around `media:geometry` and `storyboard:compile` and proved the canonical order above. No
+architecture decision remains open. No production logic touched.
+
+Before that: ran the first substantive independent Sol review of the Phase 3.0 ownership blocker,
+verified all seven of its disputed claims against the repository, accepted the two corrections and
+three newly-found defects, and recorded the corrected ownership model plus the bounded-evidence
+Codex policy here.
 
 Before that: committed `2ca42ab` (pipeline run-state from the post-reapproval library/census chain),
 verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
@@ -511,9 +555,32 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-Ownership is decided. Implementation is planned but **not started**. The bounded slices, in
-dependency order — each names its files, whether it is creative authoring or deterministic
-derivation, and whether it touches a gate-pinned file:
+**RESUME HERE. Start slice A.** Everything above it is decided, traced and committed; nothing below
+it is started. Do not re-derive the ownership matrix, do not re-run the dependency traces, do not
+repeat the Sol review.
+
+Completed so far in Phase 3.0:
+
+```
+step 1  field-ownership matrix frozen   build/config/legacy_data_contract.json   c32aa84
+step 2  geometry dependency trace       cycle 1 confirmed + removable            (this file)
+step 3  storyboard-compile trace        cycle 2 does not exist                   (this file)
+```
+
+Immediate next action: **slice A** — add `editorialScenes[]` to the locked storyboard schema.
+Files: `build/config/storyboard_intelligence.json` (add the editorial-scene slot catalog beside the
+existing `requiredSceneFields`) and `build/tools/storyboard.mjs` `validateBeats()`. Take the slot
+list and the required/optional split from `legacy_data_contract.json#exports.SPECIAL.slots` — that
+file is the contract; do not re-enumerate slots from `gen.mjs` by hand. Only rows carrying
+`inEditorialScenes: true` may enter the payload.
+
+Then slice B in the same acceptance unit, per the user's decision: test A+B with a **non-EP900
+authoring-contract fixture** — no LLM spend, no fake editorial copy baked into EP900, no reopening
+EP001. One bounded real S21 authoring canary runs on EP900 **after** A–I is complete and green, and
+its generated prose must not be frozen as golden truth merely because a model produced it.
+
+The bounded slices, in dependency order — each names its files, whether it is creative authoring or
+deterministic derivation, and whether it touches a gate-pinned file:
 
 | # | Slice | Likely files | Kind | Gate |
 |---|---|---|---|---|
@@ -523,7 +590,7 @@ derivation, and whether it touches a gate-pinned file:
 | D | Deterministic producer | new `build/tools/author_render_input.mjs` | deterministic | new → HARDCODED (judge-adjacent) |
 | E | Compatibility serializer → `build/data.mjs` | new `build/tools/serialize_data_module.mjs` | deterministic, **zero creative decisions** | new → HARDCODED |
 | F | Snap-timestamp ownership move | `build/tools/snap_timestamps.mjs` (AUTO), `build/tools/guard_snap.mjs` (**HARDCODED**), `build/pipeline.contract.mjs` (**HARDCODED**) | deterministic | mixed |
-| G | Canonical execution-map insertion | `production/EXECUTION_MAP.json`, `package.json`, `PRODUCTION_EXECUTION_BLUEPRINT.md` | orchestration | map is **not** gate-registered |
+| G | Canonical execution-map insertion, per the PROVEN CANONICAL ORDER above | `production/EXECUTION_MAP.json`, `package.json`, `PRODUCTION_EXECUTION_BLUEPRINT.md` | orchestration | map is **not** gate-registered — decide and record why |
 | H | `scene_bindings` migration | `build/tools/lib/scene_bindings.mjs` | deterministic projection | **HARDCODED** |
 | I | Tests + invalidation | `build/tools/test_review_scoring.mjs` or a new suite | deterministic | HARDCODED |
 
