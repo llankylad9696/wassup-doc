@@ -29,7 +29,7 @@ number out of this file — `build/tools/CLAUDE.md` bans hardcoded episode ids, 
 
 5. Run `npm.cmd run preflight`, then continue the media-first pipeline from its next
    recorded stage. Every meaningful stage writes durable state.
-6. The user launches the final mechanical assembly only through:
+6. The outer supervisor launches guarded assembly only through:
 
    ```powershell
    npm.cmd run run:episode -- <EPxxx>

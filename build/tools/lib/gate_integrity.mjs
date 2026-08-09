@@ -38,6 +38,8 @@ import {logInvocation} from "./invocation_log.mjs";
 export const GATE_FILES_HARDCODED = [
   "package.json",
   "package-lock.json",
+  // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.
+  "build/tools/lib/delivery_integrity.mjs",
   "AGENTS.md",
   "CLAUDE.md",
   "PRODUCTION_MASTER.md",
@@ -140,6 +142,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/stage_runner.mjs",
   "build/tools/stage_status.mjs",
   "build/tools/run_episode.mjs",
+  "build/tools/delivery_verify.mjs",
+  "build/tools/run_summary_router.mjs",
+  "build/tools/delivery_finalize.mjs",
+  "build/tools/project_close.mjs",
   "build/tools/reset_episode.mjs",
   "build/tools/prepare_concat.mjs",
   "build/tools/verify_final_media.mjs",
@@ -219,6 +225,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",
   "build/tools/test_architecture_regressions.mjs",
+  "build/tools/test_zero_touch_delivery.mjs",
   // Phase 3.2: the authored music-plan validator must retain its standalone
   // regression proof; otherwise a future change could weaken the control-plane
   // contract while its production routes still appear intact.

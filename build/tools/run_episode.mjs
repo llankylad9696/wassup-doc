@@ -23,9 +23,14 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
+import { requireStageContext } from "./lib/stage_context.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
 import { sha256File } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
+// S25 is callable only through the integrity-pinned npm route's stage_runner.  The
+// runner's random, live capability is the narrow outer-supervisor authority; the
+// child handoff grants below remain separately scoped to the guarded tools.
+requireStageContext("run_episode.mjs");
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -74,6 +79,19 @@ const chaptersDir = path.join("videos", ep, "chapters");
 const buildDir = path.join(ROOT, "build");
 const logPath = path.join(buildDir, `RUN_LOG_${ep}.txt`);
 const summaryPath = path.join(buildDir, "RUN_SUMMARY.md");
+const summaryIdentityPath = path.join(buildDir, "run_summary_identity.json");
+
+function writeSummaryIdentity(classification, completedAt = new Date().toISOString()) {
+  // S26 must be able to prove that the bytes it classifies came from this exact S25 capability run.
+  const bytes = fs.readFileSync(summaryPath);
+  const identity = {
+    schemaVersion: 2, episode: ep, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly",
+    assemblyRunId: parentTracker.runId, completedAt, classification,
+    runSummary: {path: "build/RUN_SUMMARY.md", sha256: crypto.createHash("sha256").update(bytes).digest("hex")}
+  };
+  const temporary = `${summaryIdentityPath}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(identity, null, 2)}\n`, {flag:"wx"}); fs.renameSync(temporary, summaryIdentityPath);
+}
 
 // CLEANUP (per-episode): archive/clear any stale run artifacts from a PREVIOUS episode so
 // Claude never audits a leftover summary from last time.
@@ -239,6 +257,7 @@ function writeSummary(stoppedEarly) {
   }
   md += outputMd;
   fs.writeFileSync(summaryPath, md);
+  writeSummaryIdentity(stoppedEarly ? "failed-producer" : "fresh-final-pass");
   fs.rmSync(HANDOFF_GRANT,{force:true});
   logStream.end();
   console.log(`\nRUN_SUMMARY.md written → ${summaryPath}`);
@@ -246,7 +265,7 @@ function writeSummary(stoppedEarly) {
   if (stoppedEarly) {
     parentTracker.fail("episode assembly did not produce a fresh fully-gated final",{next:"read build/RUN_SUMMARY.md and fix the first failed producer"});
     process.exitCode = 1;
-  } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"ask the user whether the final render passes"});
+  } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"route the current run summary through deterministic delivery verification"});
 }
 
 // H1 EXPLICIT SEMANTIC-REVIEW YIELD (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
@@ -275,11 +294,12 @@ function writeSemanticReviewSummary(ep2, extractOk) {
   md += `## Failure classification\nproducer=SEMANTIC_REVIEW\nnext=agent-review-current-semantic-sheet-then-rerun-wrapper\n\n`;
   md += `This is a deliberate review yield, not a generic producer failure. Visual QA and concat were not run.\n`;
   fs.writeFileSync(summaryPath, md);
+  writeSummaryIdentity("semantic-review-required");
   fs.rmSync(HANDOFF_GRANT,{force:true});
   logStream.end();
   console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW yield) → ${summaryPath}`);
   parentTracker.park("yielded for mandatory semantic-frame review before visual QA/concat",
-    {next:"agent-review-current-semantic-sheet-then-rerun-wrapper"});
+    {next:"independent outer-supervisor review of current semantic sheet, then guarded assembly rerun"});
   process.exitCode = REVIEW_YIELD_EXIT_CODE;
 }
 

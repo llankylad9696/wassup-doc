@@ -643,38 +643,50 @@
     },
     {
       "id": "S25",
-      "name": "user-owned-assembly",
-      "stageRunnerName": "episode-user-assembly",
+      "name": "autonomous-guarded-assembly",
+      "stageRunnerName": "outer-supervisor-guarded-assembly",
       "script": "run:episode",
       "requires": [
         "S24"
       ],
       "evidence": [
-        "build/RUN_SUMMARY.md"
+        "build/RUN_SUMMARY.md",
+        "build/run_summary_identity.json"
       ],
       "transitions": {
-        "semantic-review-required": "S26",
-        "failed-producer": "S26",
-        "fresh-final-pass": "S28"
+        "result": "S26"
       },
-      "owner": "user",
+      "next": "S26",
+      "owner": "outer-supervisor",
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "A stage-runner-issued, episode-scoped capability may invoke only the canonical guarded wrapper; child render/concat grants remain separately one-use scoped.",
+        "workflow": [{"id":"guarded-assembly","kind":"producer","packageScript":"run:episode","args":["EP###"]}]
+      },
       "note": "S24 (snapshot-smoke, script:null, evidence:temporary-reviewed-snapshots) removed 2026-07-27 -- it was an ungated, schema-less, no-independence informal duplicate of S27, which now has a real gated Gemini reviewer (llm_review_frames.mjs) with provenance and a producer!=reviewer check. See D7 in PIPELINE_STATE.md."
     },
     {
       "id": "S26",
-      "name": "run-summary-recovery",
-      "script": null,
+      "name": "run-summary-routing",
+      "script": "run-summary:route",
+      "stageRunnerName": "run-summary-routing",
       "requires": [
         "S25"
       ],
       "evidence": [
-        "build/RUN_SUMMARY.md"
+        "build/RUN_SUMMARY.md",
+        "build/run_summary_identity.json",
+        "build/run_summary_route.json"
       ],
       "transitions": {
         "semantic-review-required": "S27",
-        "failed-producer": "repair-producing-artifact-then-S25"
+        "failed-producer": "repair-producing-artifact-then-S25",
+        "fresh-final-pass": "S28"
       },
-      "next": "S27"
+      "next": "dynamic-by-classification",
+      "owner": "deterministic-control-plane",
+      "unattended": {"safe": true, "reason":"hash-bound local RUN_SUMMARY routing only"}
     },
     {
       "id": "S27",
@@ -691,52 +703,63 @@
       ],
       "next": "S25",
       "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
-      "independentReview": true
+      "independentReview": true,
+      "owner": "independent-outer-supervisor-reviewer",
+      "outerSupervisor": {"owner":"outer-supervisor","classification":"agent-owned-outer-supervisor-stage","reason":"A separate multimodal reviewer must inspect current frames and may not be fabricated by deterministic recovery.","workflow":[{"id":"independent-semantic-review","kind":"independent-review","owner":"outer-supervisor","artifact":"build/semantic_qa_pass.json"},{"id":"verify-semantic-review","kind":"deterministic-review-verifier","packageScript":"audit:semantic","args":["EP###","--verify"]},{"id":"return-through-guarded-assembly","kind":"producer","packageScript":"run:episode","args":["EP###"]}]}
     },
     {
       "id": "S28",
       "name": "delivery-verification",
-      "script": null,
       "requires": [
-        "S25:fresh-final-pass"
+        "S26:fresh-final-pass"
       ],
       "evidence": [
+        "build/delivery_verification.json",
         "build/RUN_SUMMARY.md",
+        "build/run_summary_identity.json",
+        "build/run_summary_route.json",
         "build/final_media_pass.json",
+        "build/semantic_qa_pass.json",
+        "build/visual_qa_pass.json",
+        "build/youtube_meta_pass.json",
         "videos/EP###/EP###_FINAL.mp4"
       ],
-      "next": "S29"
+      "next": "S29",
+      "owner": "deterministic-control-plane",
+      "script": "delivery:verify",
+      "stageRunnerName": "delivery-verification",
+      "unattended": {"safe": true, "reason":"local hash-bound verification of current final and independently produced QA evidence"}
     },
     {
       "id": "S29",
-      "name": "accept-pass",
-      "stageRunnerName": "final-acceptance",
-      "script": "final:accept",
+      "name": "delivery-finalization",
+      "stageRunnerName": "delivery-finalization",
+      "script": "delivery:finalize",
       "requires": [
-        "S28",
-        "user-confirmation-1"
+        "S28"
       ],
       "evidence": [
-        "build/final_acceptance_pending.json",
-        "build/final_acceptance_ledger.jsonl"
+        "build/delivery_complete.json"
       ],
       "next": "S30",
-      "owner": "user+agent"
+      "owner": "deterministic-control-plane",
+      "unattended": {"safe": true, "reason":"writes completion only from current delivery verification; cannot authorize reset"}
     },
     {
       "id": "S30",
-      "name": "accept-reset",
-      "stageRunnerName": "final-acceptance",
-      "script": "final:accept",
+      "name": "project-close",
+      "stageRunnerName": "project-close",
+      "script": "project:close",
       "requires": [
-        "S29",
-        "user-confirmation-2"
+        "S29"
       ],
       "evidence": [
-        "videos/EP###/EP###_FINAL.mp4"
+        "build/project_close.json"
       ],
       "next": null,
-      "owner": "user+agent"
+      "owner": "deterministic-control-plane",
+      "nonDestructive": true,
+      "unattended": {"safe": true, "reason":"writes a retention handoff only; it never invokes reset"}
     }
   ],
   "recovery": {

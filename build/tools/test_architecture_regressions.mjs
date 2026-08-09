@@ -125,7 +125,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
@@ -325,7 +325,7 @@ assert.equal(stage("S23")?.script, "gen", "S23 owns composition generation");
 assert.equal(stage("S18")?.unattended?.safe, true, "S18 must remain deterministic unattended-safe");
 assert.notEqual(stage("S19")?.unattended?.safe, true, "S19 must never become unattended-safe");
 assert.equal(stage("S22")?.unattended?.safe, true, "S22 must remain deterministic unattended-safe");
-assert.equal(stage("S25")?.owner, "user", "S25 must remain genuinely user-owned");
+assert.equal(stage("S25")?.owner, "outer-supervisor", "S25 must be outer-supervisor-owned through its scoped stage capability");
 const outerWorkflow = (id) => stage(id)?.outerSupervisor?.workflow || [];
 const workflowStep = (id, stepId) => outerWorkflow(id).find((step) => step.id === stepId);
 const musicAuthor = workflowStep("S19", "author-music-plan");
@@ -397,12 +397,12 @@ const blueprintSemantics = new Map([
   ["S22", {name: "storyboard-lock-compile-render-input-bridge", terms: ["Aggregate storyboard lock/compile/render-input bridge", "storyboard:bridge"], excludes: ["render:bridge"]}],
   ["S23", {name: "composition-generation", terms: ["Composition generation", "gen"]}],
   ["S24", {name: "slice-and-audit", terms: ["Slice and structural audit", "audit"]}],
-  ["S25", {name: "user-owned-assembly", terms: ["User-owned guarded assembly", "run:episode"]}],
-  ["S26", {name: "run-summary-recovery", terms: ["Run-summary routing"]}],
+  ["S25", {name: "autonomous-guarded-assembly", terms: ["Autonomous guarded assembly", "run:episode"]}],
+  ["S26", {name: "run-summary-routing", terms: ["Run-summary routing"]}],
   ["S27", {name: "semantic-and-visual-qa", terms: ["Semantic frame QA", "audit:semantic"]}],
   ["S28", {name: "delivery-verification", terms: ["Delivery verification"]}],
-  ["S29", {name: "accept-pass", terms: ["Acceptance phase 1", "final:accept"]}],
-  ["S30", {name: "accept-reset", terms: ["Acceptance phase 2/reset", "final:accept"]}],
+  ["S29", {name: "delivery-finalization", terms: ["Delivery finalization", "delivery:finalize"]}],
+  ["S30", {name: "project-close", terms: ["Project close", "project:close"]}],
 ]);
 for (const id of parityIds) {
   const stage = executionMap.stages.find((entry) => entry.id === id);
@@ -412,11 +412,25 @@ for (const id of parityIds) {
   for (const term of expected.terms) assert(blueprintStage.row.includes(term), `blueprint ${id} must semantically match EXECUTION_MAP: missing ${term}`);
   for (const term of expected.excludes || []) assert(!blueprintStage.row.includes(term), `blueprint ${id} claims ownership reserved for a different stage: ${term}`);
   if (stage.script) assert(blueprintStage.row.includes(stage.script), `blueprint ${id} omits canonical EXECUTION_MAP package route ${stage.script}`);
-  for (const requirement of stage.requires || []) {
+  for (const requirement of (stage.requires || [])) {
     const predecessor = requirement.match(/^S\d{2}/)?.[0];
     if (predecessor) assert(blueprintStage.cells[2].includes(predecessor), `blueprint ${id} prerequisites contradict EXECUTION_MAP: missing ${requirement}`);
   }
-  if (stage.next) assert(blueprintStage.cells[6].includes(stage.next), `blueprint ${id} next transition contradicts EXECUTION_MAP: missing ${stage.next}`);
+  if (stage.next && stage.next !== "dynamic-by-classification") assert(blueprintStage.cells[6].includes(stage.next), `blueprint ${id} next transition contradicts EXECUTION_MAP: missing ${stage.next}`);
 }
 
+// Phase 3.3 downstream zero-touch contract: no active delivery stage may smuggle a
+// per-project user boundary back into the graph or bypass the canonical assembly guard.
+const downstream=(executionMap.stages||[]).filter(stage=>/^S(?:2[5-9]|30)$/.test(stage.id));
+assert.equal(downstream.length,6,"S25-S30 must all exist");
+for(const stage of downstream){assert.notEqual(stage.owner,"user",`${stage.id} must not be user-owned`);assert(!JSON.stringify(stage).match(/user-confirmation|user rerun|ask the user|have user/i),`${stage.id} contains a forbidden human production boundary`);}
+const s25=executionMap.stages.find(stage=>stage.id==="S25"),s26=executionMap.stages.find(stage=>stage.id==="S26"),s27=executionMap.stages.find(stage=>stage.id==="S27"),s28=executionMap.stages.find(stage=>stage.id==="S28"),s29=executionMap.stages.find(stage=>stage.id==="S29"),s30=executionMap.stages.find(stage=>stage.id==="S30");
+assert.equal(s25.script,"run:episode");assert.equal(s25.owner,"outer-supervisor");assert.equal(s25.next,"S26");assert.deepEqual(s25.outerSupervisor.workflow[0].args,["EP###"]);assert(/requireStageContext\("run_episode\.mjs"\)/.test(runEpisodeSrc),"direct run_episode invocation must require the outer-supervisor stage capability");
+assert(/requireHandoffOrDeclare/.test(renderChapterSrc)&&/HYPERFRAMES_RUN_EPISODE/.test(read("build/final_concat.sh")),"bare render and concat protections must remain");
+assert.equal(s26.script,"run-summary:route");assert.equal(s26.next,"dynamic-by-classification");assert.deepEqual(s26.transitions,{"semantic-review-required":"S27","failed-producer":"repair-producing-artifact-then-S25","fresh-final-pass":"S28"});assert.equal(s27.owner,"independent-outer-supervisor-reviewer");assert.equal(s27.next,"S25");assert.deepEqual(workflowStep("S27","return-through-guarded-assembly").args,["EP###"]);
+assert.equal(s28.script,"delivery:verify");assert(s28.evidence.includes("build/final_media_pass.json")&&s28.evidence.includes("build/semantic_qa_pass.json")&&s28.evidence.includes("build/youtube_meta_pass.json"),"S28 lacks required current delivery evidence");
+assert.equal(s29.script,"delivery:finalize");assert(!read("build/tools/delivery_finalize.mjs").includes("FINAL RENDER PASSES"),"S29 must not fake user acceptance");assert.equal(s30.script,"project:close");assert.equal(s30.nonDestructive,true);assert(!read("build/tools/project_close.mjs").includes("reset_episode"),"S30 must not call reset_episode");
+assert(/PIPELINE_RESET_TOKEN/.test(read("build/tools/reset_episode.mjs"))&&/PRODUCTION_AGENT/.test(read("build/tools/final_acceptance.mjs")),"destructive reset authorization must remain separately protected");
+assert(!blueprint.match(/\| S(?:2[5-9]|30) \|[^\n]*(?:Give user|have user rerun|user says the render passes)/i),"active blueprint retains a downstream human bridge");
+assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"delivery integrity helper must be HARDCODED");
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);

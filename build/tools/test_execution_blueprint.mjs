@@ -58,7 +58,7 @@ for (const stage of map.stages || []) {
   }
 }
 for (const stage of map.stages || []) {
-  if (stage.next && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
+  if (stage.next && stage.next !== "dynamic-by-classification" && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
   // requires[] was only checked to BE an array; its contents were never resolved, so a typo'd or
   // deleted stage prerequisite (requires:["S99"]) passed the gate and the dependency graph was a
   // lie. Entries are a mixed grammar: real stage ids, optionally qualified ("S08:fresh"), plus
@@ -171,6 +171,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
   "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
+  "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
   "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements

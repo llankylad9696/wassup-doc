@@ -151,9 +151,9 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
 - Storyboard is staged and machine-gated: structured semantic beats + query families at draft,
   independent critic subagent at review, sequence audit + scorecard checks at lock,
   `npm run storyboard:compile` before authoring data.mjs (guard verifies drift before gen).
-- ASSEMBLY (slice/render/concat/ytmeta) is handed to the USER in EVERY mode:
-  `cd "<this project root>"; npm.cmd run run:episode -- EPxxx` — the agent afterwards
-  reads ONLY `build/RUN_SUMMARY.md`, never the raw log. handoff_guard blocks render/concat
+- ASSEMBLY (slice/render/concat/ytmeta) is owned by the OUTER SUPERVISOR in EVERY mode through
+  `npm.cmd run run:episode -- EPxxx`; it routes the resulting `build/RUN_SUMMARY.md` through
+  deterministic S26-S30 completion, never the raw log. handoff_guard blocks render/concat
   processes not spawned by run_episode.mjs regardless of which agent tried.
 - After every MANUAL step: `npm run state -- step "<name>" --status done --evidence "<path>"
   --commit "<sha>"`. Errors/fixes: `npm run state -- log "<msg>" --level error|fix` (feeds
