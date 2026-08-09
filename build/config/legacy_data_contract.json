@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "_doc": [
+    "LEGACY build/data.mjs FIELD-OWNERSHIP MATRIX (2026-08-09, Phase 3.0).",
+    "",
+    "build/data.mjs was hand-authored: its own historical header (git show 5c940f4:build/data.mjs)",
+    "says it supplied 'channel layout, copy, chapter timing, and cue anchors'. Phase 3.0 turns it into",
+    "a GENERATED compatibility artifact. That is only honest if every value it carries has a declared",
+    "owner, so this file is that declaration -- one row per legacy field, classified into exactly one",
+    "category, with the authoritative source named.",
+    "",
+    "WHY THIS IS DATA AND NOT A DESIGN NOTE. The serializer reads it and refuses to emit a field whose",
+    "declared source produced nothing. Prose drifts from code; a contract the producer executes cannot.",
+    "",
+    "CATEGORIES",
+    "  EXISTING_UPSTREAM         already authored in an authoritative artifact. Copy it. Never re-author.",
+    "  DETERMINISTIC_DERIVATION  computable from authoritative state by a stated rule. Derive it.",
+    "  CREATIVE_AUTHORED         a genuine editorial decision with no upstream owner. MUST be authored",
+    "                            in the locked storyboard's editorialScenes[] before serialization.",
+    "  LEGACY_COMPATIBILITY_ONLY the renderer reads it but nothing depends on its value; emit the fixed",
+    "                            legacy shape. Never invent content for one.",
+    "",
+    "THE RULE THIS FILE EXISTS TO ENFORCE: only CREATIVE_AUTHORED rows may enter editorialScenes[].",
+    "Putting a derived value into an LLM-authored object turns deterministic metadata into prose, which",
+    "is the exact failure Phase 3.0 is removing. Sol's formulation, worth keeping: 'deterministic",
+    "summarization is still invention if no approved rule selected the words.'",
+    "",
+    "Registered HARDCODED in lib/gate_integrity.mjs: loosening a row from CREATIVE_AUTHORED to",
+    "DETERMINISTIC_DERIVATION would silently license the serializer to invent that value."
+  ],
+
+  "exports": {
+    "DURATION": {
+      "consumers": ["gen.mjs", "compile_storyboard.mjs --verify"],
+      "meaning": "total episode runtime in seconds",
+      "category": "EXISTING_UPSTREAM",
+      "source": "build/storyboard/final.json#durationSec",
+      "note": "compile_storyboard.mjs:42 already hard-fails on any disagreement, so this is not merely available upstream -- equality is enforced.",
+      "inEditorialScenes": false
+    },
+
+    "LOCKED_MEDIA_PATHS": {
+      "consumers": ["measure_media_geometry.mjs", "compile_storyboard.mjs --verify"],
+      "meaning": "every bound media path, in exact locked-storyboard order",
+      "category": "EXISTING_UPSTREAM",
+      "source": "build/storyboard_compiled.json#mediaRows[].file",
+      "note": "compile_storyboard.mjs:44-46 compares element by element. Order is part of the value.",
+      "inEditorialScenes": false
+    },
+
+    "CHAPTERS": {
+      "consumers": ["gen.mjs", "slice_episode.mjs", "prepare_concat.mjs"],
+      "fields": {
+        "id": {
+          "meaning": "chapter slug, also the render slice basename",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] chapter declaration",
+          "note": "EP001 used ch0_intro, ch1_items_10_9, ch2_items_8_7_6 -- the grouping IS the label. Not derivable.",
+          "inEditorialScenes": true
+        },
+        "membership": {
+          "meaning": "which items belong to which chapter",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] chapter declaration",
+          "note": "EP001 grouped ten items 10/9 | 8/7/6 | 5/4/3 | 2 | 1. production/FORMAT_DNA.json declares only itemDurationSec [90,180] and fractional ranges -- a range constrains a grouping, it does not choose one. Pacing judgment.",
+          "inEditorialScenes": true
+        },
+        "start": {
+          "meaning": "chapter start second",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "first member item's resolved announce, or 0 for the opening chapter",
+          "inEditorialScenes": false
+        },
+        "end": {
+          "meaning": "chapter end second",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "next chapter's start, or DURATION for the final chapter",
+          "inEditorialScenes": false
+        }
+      }
+    },
+
+    "ITEMS": {
+      "consumers": ["gen.mjs", "audit_crossref.mjs", "audit_layout.mjs", "lib/scene_bindings.mjs"],
+      "fields": {
+        "n": {
+          "meaning": "countdown rank; 101+ marks a bonus/safe pick",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "script beat id rank (item<NN>_ / safe<NN>_), per lib/scene_bindings.mjs itemForBeat()",
+          "inEditorialScenes": false
+        },
+        "cue": {
+          "meaning": "the narrator's actual opening words for this item, used to snap timing",
+          "category": "EXISTING_UPSTREAM",
+          "source": "lib/entity_manifest.mjs:203, which already aligns item opening sentences to transcript words",
+          "inEditorialScenes": false
+        },
+        "announce": {
+          "meaning": "resolved timestamp at which the item is announced",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "lib/transcript_cue.mjs resolution of `cue` against the canonical transcript",
+          "note": "audit_all.mjs:203 requires this to equal a transcript word start within 0.05s. Derivation is the only honest route; an authored value would fail that gate or force it to be weakened.",
+          "inEditorialScenes": false
+        },
+        "end": {
+          "meaning": "item window end",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "next item's resolved announce, or the following section boundary",
+          "inEditorialScenes": false
+        },
+        "exit": {
+          "meaning": "optional early exit for the item takeover",
+          "category": "LEGACY_COMPATIBILITY_ONLY",
+          "source": null,
+          "note": "gen.mjs reads it only as `it.exit ?? it.end`. Absent everywhere in the historical module.",
+          "inEditorialScenes": false
+        },
+        "name": {
+          "meaning": "the brand or subject as shown on screen",
+          "category": "EXISTING_UPSTREAM",
+          "source": "lib/entity_manifest.mjs entity resolution over scripts/<EP>/beats.json + entities.json",
+          "inEditorialScenes": false
+        },
+        "sub": {
+          "meaning": "one-line editorial subtitle under the item name",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "note": "EP001: '5 additive categories in one loaf'. A compression of the narration's argument, not an extract of it.",
+          "inEditorialScenes": true
+        },
+        "img": {
+          "meaning": "the item's hero still",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "accepted selection for the item's primary beat, via assets/history/history_manifest.json",
+          "inEditorialScenes": false
+        },
+        "stock": {
+          "meaning": "legacy b-roll pool",
+          "category": "LEGACY_COMPATIBILITY_ONLY",
+          "source": null,
+          "note": "gen.mjs:1710 records that every ITEMS entry's stock[] is empty and the pool is unused; the storyboard owns b-roll now. Emit [].",
+          "inEditorialScenes": false
+        },
+        "hold": {
+          "meaning": "seconds the item card holds before release",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "production/FORMAT_DNA.json pacing envelope (proofHoldSec)",
+          "note": "Constant 2.4 across all 13 EP001 rows -- a policy value that was copied by hand, not a per-item decision.",
+          "inEditorialScenes": false
+        },
+        "org": {
+          "meaning": "parent company / owning organisation",
+          "category": "EXISTING_UPSTREAM",
+          "source": "scripts/<EP>/entities.json + sources.json via lib/entity_manifest.mjs",
+          "note": "A sourced real-world fact, in the same class as the existing `domain` override. It must NOT be authored as copy -- scene_bindings.mjs builds the brand->parent ownership graph from it, so an invented value would fabricate a claim.",
+          "inEditorialScenes": false
+        },
+        "orgDetail": {
+          "meaning": "editorial gloss on the parent company",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "note": "EP001: 'also owns Nature's Own and Dave's Killer Bread'. Which fact about the parent to surface is an editorial choice, even though the fact itself is sourced.",
+          "inEditorialScenes": true
+        },
+        "store": {
+          "meaning": "the in-store takeaway line for this item",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "inEditorialScenes": true
+        },
+        "stat": {
+          "meaning": "optional headline number { value, suffix, label }",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "note": "Split ownership, deliberately. WHETHER to show a stat and its `label` are editorial. Its `value` is NOT: audit_crossref.mjs:80-90 hard-fails any stat.value absent from the script or transcript, so the value must be selected from scripts/<EP>/beats.json claims or the transcript, never composed.",
+          "valueMustTraceTo": ["scripts/<EP>/beats.json#beats[].claims", "canonical transcript"],
+          "inEditorialScenes": true
+        },
+        "stat2": {
+          "meaning": "optional second headline number",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "valueMustTraceTo": ["scripts/<EP>/beats.json#beats[].claims", "canonical transcript"],
+          "inEditorialScenes": true
+        },
+        "story": {
+          "meaning": "optional narrative callout copy",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "inEditorialScenes": true
+        },
+        "storyAt": {
+          "meaning": "when the story callout appears",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "note": "Placement inside the item window is a composition decision, which PRODUCTION_MASTER.md:699 assigns to storyboard creative direction.",
+          "inEditorialScenes": true
+        },
+        "src": {
+          "meaning": "optional source badge for the item card",
+          "category": "EXISTING_UPSTREAM",
+          "source": "scripts/<EP>/sources.json entry referenced by the item's beat",
+          "inEditorialScenes": false
+        },
+        "logo": {
+          "meaning": "brand logo asset",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "resolved brand asset for `name` (logo-dev / brandfetch lane, keyed by entities.json `domain`)",
+          "inEditorialScenes": false
+        },
+        "overlayStyle": {
+          "meaning": "optional per-item overlay treatment override",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "inEditorialScenes": true
+        },
+        "fullStat": {
+          "meaning": "render this item as a full-frame stat takeover",
+          "category": "CREATIVE_AUTHORED",
+          "source": "editorialScenes[] item card copy",
+          "inEditorialScenes": true
+        },
+        "needsPlate": {
+          "meaning": "the hero still needs a contrast plate behind the text",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "measured mean luminance of the item's hero still (build/media_geometry.json)",
+          "note": "gen.mjs:1750 currently falls back to `[1,4,5,7].includes(it.n)` when the flag is absent -- EP001's own item numbers hardcoded in the renderer. Deriving it from measured luminance removes that; see the Phase 3.0 findings.",
+          "inEditorialScenes": false
+        }
+      }
+    },
+
+    "RECAP": {
+      "consumers": ["gen.mjs"],
+      "fields": {
+        "img": {
+          "meaning": "recap thumbnail",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "the item's own resolved ITEMS[].img",
+          "inEditorialScenes": false
+        },
+        "name": {
+          "meaning": "recap row label",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "the item's own resolved ITEMS[].name",
+          "inEditorialScenes": false
+        },
+        "t": {
+          "meaning": "the moment each recap row reveals",
+          "category": "DETERMINISTIC_DERIVATION",
+          "source": "even stagger across the authored recap window",
+          "note": "EP001's rows are 0.59s apart across a fixed window -- an arithmetic spread, not thirteen decisions. The WINDOW is authored (see editorialScenes recap slot); the stagger inside it is derived.",
+          "inEditorialScenes": false
+        }
+      }
+    },
+
+    "SPECIAL": {
+      "consumers": ["gen.mjs", "audit_prose.mjs", "audit_layout.mjs"],
+      "_doc": [
+        "The global/editorial-card package -- the genuinely missing owner Phase 3.0 exists to give a home.",
+        "Every slot carries authored copy AND its own placement, and none of it is spoken narration.",
+        "`required` marks the slots gen.mjs dereferences unguarded: their absence is a crash, not a",
+        "degraded render. The optional eight are guarded by `if (SPECIAL.x)` at their use sites.",
+        "",
+        "Per-beat designed-scene copy is NOT here and must not be moved here: beat.media.cardHeadline and",
+        "beat.media.cardClaim already have an owner in the storyboard beats, authored at",
+        "llm_draft_storyboard.mjs:60-61 and rendered at gen.mjs:1355-1365."
+      ],
+      "category": "CREATIVE_AUTHORED",
+      "source": "editorialScenes[] global slots",
+      "inEditorialScenes": true,
+      "slots": {
+        "title":        { "required": true,  "copy": ["title", "title2", "sub"], "placement": ["start", "end"] },
+        "hookStat":     { "required": true,  "copy": ["org", "line", "note"], "placement": ["start", "end"] },
+        "promises":     { "required": true,  "copy": ["title", "foot", "rows"], "placement": ["start", "end"], "rowCopy": ["k", "label"] },
+        "commentQ":     { "required": true,  "copy": ["q", "foot"], "placement": ["start", "end"] },
+        "midLikeCTA":   { "required": true,  "copy": ["line", "foot"], "placement": ["start", "end"] },
+        "summary":      { "required": true,  "copy": ["kicker", "title", "chips"], "placement": ["start", "end"] },
+        "disclaimer":   { "required": true,  "copy": ["line"], "placement": ["start", "end"] },
+        "prescription": { "required": true,  "copy": ["kicker", "title", "chips", "foot"], "placement": ["start", "end"] },
+        "poll2":        { "required": true,  "copy": ["q", "foot"], "placement": ["start", "end"] },
+        "outro":        { "required": true,  "copy": ["line", "wordmark"], "placement": ["start", "end"] },
+        "introTeaser":  { "required": false, "copy": ["badge", "line"], "placement": ["start", "dur"] },
+        "subscribeAsk": { "required": false, "copy": ["line"], "placement": ["start", "end"] },
+        "ch0Stat":      { "required": false, "copy": ["value", "suffix", "fmt", "label"], "placement": ["start", "dur"] },
+        "ch0Src":       { "required": false, "copy": ["badge", "org", "det"], "placement": ["start", "dur"] },
+        "sectionCards": { "required": false, "copy": ["kicker", "title", "sub"], "placement": ["start", "end"], "list": true },
+        "midrollTip":   { "required": false, "copy": ["line"], "placement": ["start", "end"] },
+        "primaryBroll": { "required": false, "copy": [], "placement": ["start", "end"], "list": true, "note": "media windows, not copy; empty in the historical module" },
+        "illustrations":{ "required": false, "copy": [], "placement": ["start", "end"], "list": true, "note": "generated illustrative plates; empty in the historical module" }
+      },
+      "recapWindow": {
+        "meaning": "the window the recap grid staggers across",
+        "category": "CREATIVE_AUTHORED",
+        "note": "gen.mjs:2012 currently derives it as prescription.end -> poll2.start, i.e. it is implied by two other authored slots rather than declared. Declare it explicitly so RECAP[].t has a stated owner."
+      }
+    },
+
+    "CASES": {
+      "consumers": ["audit_layout.mjs:766"],
+      "meaning": "portrait assets for a case-study format",
+      "category": "LEGACY_COMPATIBILITY_ONLY",
+      "source": null,
+      "note": "A sibling-project shape. audit_layout.mjs:765 states it 'no-ops harmlessly where a data.mjs has no CASES array'. Never emitted for this channel; never authored.",
+      "inEditorialScenes": false
+    }
+  }
+}
