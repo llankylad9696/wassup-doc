@@ -40,11 +40,20 @@ export function itemForBeat(beatId, items) {
 }
 
 /**
- * The beat-id -> countdown-rank convention on its own, with no ITEMS array required. Split out
- * 2026-08-09 (Phase 3.0 slice B) because the editorial-authoring scaffold must publish WHICH items
- * exist before any ITEMS row has been built -- that is the whole point of the scaffold, it runs
- * before the values it describes exist. itemForBeat() now delegates here so the convention has one
- * home rather than a second regex pair that drifts.
+ * LEGACY COMPATIBILITY ONLY -- NOT AUTHORITATIVE (demoted 2026-08-09, Phase 3.0 slice D).
+ *
+ * DO NOT TEACH THIS ADDITIONAL CHANNEL GRAMMARS, and do not use it to answer "which items does this
+ * episode have". A beat id is an opaque identifier; item ordering is explicit script structure, read
+ * by lib/item_structure.mjs from the beat's declared `itemGroup` + `displayRank`
+ * (SCRIPT_RESEARCH_CONTRACT.md, user decision 2026-08-09).
+ *
+ * Why it was demoted rather than deleted: this pattern resolves 0 items on EP900 (`item_3`) and 10 of
+ * 13 on EP001 (`ownership_structure` was item 5; `best03_..` were the 101+ picks), so as an item-set
+ * source it silently produced an EMPTY answer. It survives only to keep the remaining legacy
+ * id-parsing consumers -- gen.mjs:250-252, verify_transcript_sync.mjs:88-100,
+ * audit_semantic_frames.mjs:164 -- reading one shared implementation until slice G/H migrates them to
+ * the typed structure. Its callers below match a storyboard beat to an ITEMS row that already exists;
+ * they never decide what the item set is.
  */
 export function itemNumberForBeat(beatId) {
   const id = String(beatId || "");

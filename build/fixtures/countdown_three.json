@@ -44,7 +44,9 @@
       "queryFamilies": [
         "canned fish",
         "tinned food shelf"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 3
     },
     {
       "id": "item_3_detail",
@@ -58,7 +60,9 @@
       "queryFamilies": [
         "nutrition label",
         "food packaging text"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 3
     },
     {
       "id": "item_2",
@@ -72,7 +76,9 @@
       "queryFamilies": [
         "breakfast cereal",
         "cereal aisle"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 2
     },
     {
       "id": "item_2_detail",
@@ -86,7 +92,9 @@
       "queryFamilies": [
         "sugar spoons",
         "sugar quantity"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 2
     },
     {
       "id": "item_1",
@@ -100,7 +108,9 @@
       "queryFamilies": [
         "sports drink bottle",
         "energy drink shelf"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 1
     },
     {
       "id": "item_1_detail",
@@ -114,7 +124,9 @@
       "queryFamilies": [
         "tap water",
         "glass of water"
-      ]
+      ],
+      "itemGroup": "countdown",
+      "displayRank": 1
     },
     {
       "id": "recap",

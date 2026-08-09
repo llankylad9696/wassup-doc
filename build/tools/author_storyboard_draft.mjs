@@ -33,7 +33,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
-import { itemNumberForBeat } from "./lib/scene_bindings.mjs";
+import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
   loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
   checkStatTraceability, hasSubstance,
@@ -375,7 +375,30 @@ const statCorpus = () => {
 
 const editorialScaffoldOut = value("--emit-editorial-scaffold");
 const editorialPayloadPath = value("--editorial");
-const itemNumbers = [...new Set(beats.map((b) => itemNumberForBeat(b.id)).filter((n) => Number.isInteger(n)))];
+// THE EPISODE'S ITEM SET, from explicit script structure (2026-08-09, Phase 3.0 slice D).
+//
+// This used to be `beats.map(b => itemNumberForBeat(b.id))` over the STORYBOARD allocation beats, so
+// the scaffold's item list depended on how those ids were spelled. On EP900 (`item_3_shot001`) that
+// regex matched nothing, the scaffold published `itemNumbers: []`, and validateEditorialScenes()'s
+// coverage check would then have rejected every authored item scene as belonging to no item -- a
+// silent empty item set presented to the author as their mistake.
+//
+// The item set is now read from the authored script beats, where the user decision places it, and it
+// FAILS CLOSED: an unreadable item set stops the run here, before any creative authoring happens,
+// rather than becoming the empty one.
+const scriptBeatsFile = path.join(ROOT, "scripts", String(census.episode || ""), "beats.json");
+let itemNumbers;
+try {
+  if (!fs.existsSync(scriptBeatsFile))
+    throw new ItemStructureError(`${path.relative(ROOT, scriptBeatsFile).split("\\").join("/")} is missing — the authored script beats are where an episode's item set is declared`);
+  itemNumbers = legacyItemNumbers(readItemStructure({
+    beats: JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8")).beats,
+    source: path.relative(ROOT, scriptBeatsFile).split("\\").join("/"),
+  }));
+} catch (e) {
+  console.error(`author_storyboard_draft: ${e.message}`);
+  process.exit(1);
+}
 let editorialContract;
 try { editorialContract = loadEditorialContract(ROOT, intel.editorialScenes?.contractFile); }
 catch (e) { console.error(`author_storyboard_draft: ${e.message}`); process.exit(1); }

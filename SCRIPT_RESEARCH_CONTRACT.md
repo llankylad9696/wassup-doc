@@ -30,7 +30,25 @@ Both are the same root cause, and one schema fixes both.
 
 For each narration beat, provide:
 
-- `beat_id`, chapter, approximate spoken duration, and narration text.
+- `beat_id`, chapter, approximate spoken duration, and narration text. **The beat id is an opaque
+  identifier.** It is not storage for rank, order or list membership, and no downstream tool may read
+  semantics out of how it is spelled.
+- **Structural item metadata, on every beat that belongs to a ranked item** (added 2026-08-09,
+  Phase 3.0). A ranked list's ordering is fixed the moment the ordered beats are authored, so it is
+  declared here rather than reconstructed downstream:
+  - `role: "item"` (or a role the channel uses for an item's continuation beats, e.g. `"item-detail"`).
+  - `itemGroup` — the ranked LIST this item belongs to, a free string named by the episode
+    (`"countdown"`, `"best-options"`, …). Required because two lists may each restart at rank 1.
+  - `displayRank` — the positive integer shown on screen for this item **within its group**. An
+    item's continuation beats repeat their item's `itemGroup` + `displayRank`, and an item's beats
+    must be consecutive in script order.
+
+  This is structural, not creative: the storyboard groups items into chapters creatively but may
+  never re-decide an item's identity or rank. It is also **not** the renderer's legacy `ITEMS[].n` —
+  that number is a compatibility encoding derived downstream by
+  `build/tools/lib/item_structure.mjs`, and the script must never carry it. A beat declaring
+  `role: "item"` without these fields is a hard failure; so is an episode in which no beat declares
+  them at all.
 - Claim type: verified fact, attributed interpretation, quotation, reconstruction, or transition.
 - Claim sources: primary URLs/records where possible, publication/title, access date, and confidence.
 - **`anchors` — typed, not flattened.** Keys: `orgs`, `people`, `places`, `dates`,

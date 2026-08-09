@@ -85,6 +85,12 @@ export const GATE_FILES_HARDCODED = [
   // same pending reapproval batch.)
   "build/tools/lib/editorial_scenes.mjs",
   "build/tools/lib/render_input.mjs",
+  // Phase 3.0 slice D. The episode's item set and the legacy ITEMS[].n compatibility encoding.
+  // HARDCODED because it decides WHICH items an episode has and what each one's stable join key is:
+  // loosening its fail-closed reads would let an episode silently render with a missing item, which
+  // is precisely the regression that opened this slice (the beat-id regex it replaces returned an
+  // empty item set for EP900 and presented it to the author as their own omission).
+  "build/tools/lib/item_structure.mjs",
   // Decides which candidate/beat pairs are worth paying a semantic reviewer to judge, and holds the
   // bounds that stop that decision becoming an open-ended bill. HARDCODED because a silent edit
   // could either spend without limit or, worse, quietly admit unreviewed candidates to the frontier
@@ -245,6 +251,12 @@ export const GATE_FILES_HARDCODED = [
   // noise does. Its fixture is SYNTHESIZED from legacy_data_contract.json and is deliberately not
   // EP900-shaped, so the schema cannot silently specialize to one episode.
   "build/tools/test_render_input.mjs",
+  // Phase 3.0 slice D. Pins that an episode's item set comes from explicit script metadata and never
+  // from beat-id spelling, that the legacy n encoding is ONE rule (with EP001's historical numbering
+  // as a read-only oracle, including the bonus list where history was internally inconsistent), and
+  // that every half-declared, duplicated or interleaved structure fails closed rather than yielding
+  // a quietly smaller item set.
+  "build/tools/test_item_structure.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real
   // episode. HARDCODED because it IS the security boundary: the reserved-range refusal, the
   // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live

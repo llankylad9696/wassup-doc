@@ -131,6 +131,14 @@ writeJson(beatsPath, stampSynthetic({
     return {
       id: line.id,
       role: line.role,
+      // STRUCTURAL ITEM METADATA (2026-08-09, Phase 3.0). Carried through from the spec, which has
+      // always declared it -- it was simply dropped here, so the fixture's item set became
+      // unreadable downstream and lib/scene_bindings.mjs's beat-id regex silently returned zero
+      // items for EP900. It is INPUT structure, not a downstream conclusion the fixture would be
+      // generating for itself: SCRIPT_RESEARCH_CONTRACT.md assigns it to the authored beat, and the
+      // beat id stays an opaque identifier. Undefined keys drop out of the JSON for a non-item line.
+      itemGroup: line.itemGroup,
+      displayRank: line.displayRank,
       narration: line.text,
       approxDurationSec: Math.round((line.endSec - line.startSec) * 100) / 100,
       visualAnchors: line.visualAnchors,

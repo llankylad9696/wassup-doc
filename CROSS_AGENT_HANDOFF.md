@@ -261,8 +261,79 @@ separation of the two golden identities; and the media-kind vs media-role candid
 
 ## CURRENT BLOCKER
 
-**FIELD OWNERSHIP BLOCKER #2 — `ITEMS[].n` has no working derivation rule. Opened 2026-08-09
-at the start of slice D, before any producer code was written.**
+**NEEDSPLATE POLICY OWNER BLOCKER — opened 2026-08-09. `ITEMS[].needsPlate` is `renderRequired`,
+but no policy anywhere owns the rule that decides it, and the contract's stated derivation is wrong.**
+
+Traced on the user's instruction not to invent a threshold. What exists:
+
+```
+gen.mjs:599   /* cream backing plate for originals that still have white bg */
+gen.mjs:600   .phero .img.needs-plate{background-color:var(--cream);border-radius:18px;
+                padding:16px;box-shadow:...;background-origin:content-box;}
+gen.mjs:1750  <div class="img${(it.needsPlate||[1,4,5,7].includes(it.n))?' needs-plate':''}" ...>
+gen.mjs:1830  the same expression again
+```
+
+Three findings, in order of importance:
+
+1. **The contract's `meaning` and `source` for this row are both wrong.** It reads "the hero still
+   needs a **contrast plate behind the text**", derived from "measured mean luminance". There is no
+   text over the hero image. `.phero .img` is a `background-size:contain` product shot with a
+   drop-shadow, and the plate is a cream panel behind the IMAGE. The renderer's own comment states
+   the actual intent: *originals that still have a white background*.
+2. **"Has a white background" is not mean luminance.** A mean cannot separate a white-background
+   product cutout from a bright outdoor photograph, which is the discrimination the rule needs. The
+   honest signal is border/edge sampling or an alpha check — a different measurement, not a
+   threshold on the one already being taken. So the derivation contract cannot be frozen until the
+   rule is chosen.
+3. **No rule exists to move.** `luminance` appears in no file under `build/config/`.
+   `production/BACKDROP_LIBRARY.json` and `build/config/media_framing_policy.json` do own a
+   *different* plate — the opaque `paper-plate` backdrop for text-bearing insets (documents, maps) —
+   which is a backdrop-selection rule for inset framing, not this per-item hero decision, and must
+   not be borrowed for it. The only executable "rule" for this field is
+   `[1,4,5,7].includes(it.n)`: four hand-picked EP001 item numbers, i.e. a per-item human judgment.
+
+**Decision needed: who owns "when does a hero still get a backing plate", and on what evidence.**
+Claude has not chosen a threshold and has not touched `measure_media_geometry.mjs`. The measurement
+half (currently `meanLuminance` only for `framing === "inset-card"`, `measure_media_geometry.mjs:193`)
+is a deterministic correction that can follow once the rule names which fact it needs. Until then
+slice D cannot emit a `renderRequired` `needsPlate`, and the `[1,4,5,7]` renderer fallback must stay.
+
+---
+
+**FIELD OWNERSHIP BLOCKER #2 — `ITEMS[].n`. RESOLVED 2026-08-09 by user decision, option (b).
+Implemented; the record below is kept because the evidence in it is still load-bearing.**
+
+Resolution: item ordering is **first-class script structure**, not beat-id syntax and not storyboard
+creative authoring. Beat ids are opaque identifiers. `scripts/<EP>/beats.json` item beats now declare
+`itemGroup` (which ranked list) and `displayRank` (the number shown on screen, within that list), and
+`build/tools/lib/item_structure.mjs` reads them and derives legacy `ITEMS[].n` as a compatibility
+encoding. Option (a) was rejected as preserving id-as-database; option (c) as letting the storyboard
+re-decide structure the script already fixed.
+
+**Two fields, not one, and the consumer trace is what decided that.** Legacy `n` carries three live
+concepts: the number PRINTED on screen (`gen.mjs:1597` `.tko-pno`, `:1683` `.big`), ranked-LIST
+membership (`n>=100` at `gen.mjs:793-803` and `scene_bindings.mjs:65`), and a stable JOIN KEY that is
+also a DOM id and the per-item track `30+it.n` (`gen.mjs:1154`). Sequence position is deliberately NOT
+stored — script beat order already gives it and nothing reads a second field.
+
+**The historical `n` was not one rule, which is why the encoding deliberately differs from EP001.**
+History numbered the countdown by display rank (`item10_` → 10) and the bonus list by sequence
+position (`safe01_` → 101) — yet that item's own cue is *"Best option number 3."*
+(`git show 5c940f4:build/data.mjs:31`). Two rules, each mirroring an id spelling. One coherent rule
+gives that list 103/102/101 in script order; the countdown half is byte-identical to history, which is
+what proves it is the same rule and not a re-typing. `test_item_structure.mjs` holds EP001's numbering
+as a read-only oracle and asserts the divergence rather than accepting it quietly. EP001 was not
+reopened and no per-episode production override was introduced.
+
+**Consequence to schedule, not a regression:** `verify_transcript_sync.mjs:88-100` and
+`audit_semantic_frames.mjs:164` still rebuild `n` from `item(\d+)_` / `safe(\d+)_` and will disagree
+with the new encoding on a multi-list episode. They are the same legacy parsers slice G/H retires.
+Also exposed: `gen.mjs:1597`/`:1683` print `${it.n}`, so EP001's bonus cards printed "101/102/103"
+while the narrator said "Best option number 3" — once `displayRank` reaches the renderer, that is what
+those two elements must print.
+
+**Original report, retained as evidence.**
 
 The contract declares `ITEMS.n` as `DETERMINISTIC_DERIVATION` with source *"script beat id rank
 (`item<NN>_` / `safe<NN>_`), per lib/scene_bindings.mjs itemForBeat()"*, and the slice-D source map
@@ -731,10 +802,31 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**BLOCKED. Slice D cannot start until FIELD OWNERSHIP BLOCKER #2 (`ITEMS[].n`) is decided — see
-CURRENT BLOCKER, top.** Everything below this line remains correct and is the brief to execute the
-moment that decision lands; the `ITEMS[].hold` question is separately decided and implemented
-(`16ba976`) and is not reopened by this.
+**PARTIALLY BLOCKED. `ITEMS[].n` is resolved and implemented; slice D's producer is blocked only on
+`ITEMS[].needsPlate`, whose policy owner is undecided — see CURRENT BLOCKER, top.** Everything below
+remains the brief; the `ITEMS[].hold` question is separately decided (`16ba976`) and untouched by this.
+
+Done for slice D so far (item structure, user decision option (b)):
+
+```
+build/tools/lib/item_structure.mjs      NEW, HARDCODED. readItemStructure() + legacy n encoding
+build/tools/test_item_structure.mjs     NEW, HARDCODED. 11/11, in memory, no episode, no spend
+SCRIPT_RESEARCH_CONTRACT.md             declares itemGroup / displayRank; ids are opaque
+build/config/legacy_data_contract.json  ITEMS.n source corrected + ownershipDecision recorded
+build/fixtures/countdown_three.json     spec narration lines carry itemGroup/displayRank
+build/tools/make_fixture_episode.mjs    propagates them into scripts/<EP>/beats.json
+scripts/EP900/beats.json                the same transformation, already applied
+build/tools/author_storyboard_draft.mjs scaffold item set now READ from script structure, fail-closed
+build/tools/lib/scene_bindings.mjs      itemNumberForBeat() demoted to documented legacy compat
+build/tools/lib/gate_integrity.mjs      both new files registered HARDCODED
+package.json + test_architecture_regressions.mjs   test:item-structure, in allowedDirect
+```
+
+EP900 now resolves **3 items where the regex resolved 0**. Suites green with no episode and no spend:
+`test:item-structure` 11/11, `test:editorial` 33/33, `test:render-input` 29/29,
+`test_architecture_regressions` PASS at 220 gate files.
+
+Remaining slice-D work, unchanged and unblocked apart from `needsPlate`: the producer split below.
 
 Intended shape of the slice-D work once unblocked, so it is not re-derived: the pure producer goes in
 a new `build/tools/lib/render_input_producer.mjs` (no `verifyGateIntegrity()` call, so its test runs
