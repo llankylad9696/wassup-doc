@@ -365,13 +365,15 @@
           "inEditorialScenes": true
         },
         "needsPlate": {
-          "meaning": "the hero still needs a contrast plate behind the text",
+          "meaning": "whether the product hero IMAGE needs a backing panel to contain an opaque white or near-white rectangular original remaining around it",
           "renderShape": "boolean",
           "renderRequired": true,
-          "category": "DETERMINISTIC_DERIVATION",
-          "source": "measured mean luminance of the item's hero still (build/media_geometry.json)",
-          "note": "gen.mjs:1750 currently falls back to `[1,4,5,7].includes(it.n)` when the flag is absent -- EP001's own item numbers hardcoded in the renderer. Deriving it from measured luminance removes that; see the Phase 3.0 findings.",
-          "inEditorialScenes": false
+          "category": "CREATIVE_AUTHORED",
+          "source": "locked storyboard editorialScenes[] item decision",
+          "note": "The item editor decides this per product original. Geometry may supply objective evidence but never derives the decision: mean luminance cannot distinguish a white-background original from an ordinary bright scene photograph, and no RGB tolerance is declared here. Exclude transparent cutouts and ordinary scene photographs. gen.mjs's historical [1,4,5,7] fallback remains only until an explicit end-to-end propagation proof reaches every rendered item.",
+          "editorialShape": "boolean",
+          "editorialRequired": true,
+          "inEditorialScenes": true
         }
       }
     },

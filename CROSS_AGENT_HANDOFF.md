@@ -261,6 +261,28 @@ separation of the two golden identities; and the media-kind vs media-role candid
 
 ## CURRENT BLOCKER
 
+### TERRA D+E CHECKPOINT — 2026-08-09 (authoritative; supersedes the stale needsPlate blocker below)
+
+Slices D and E are implemented and focused tests pass. `ITEMS[].needsPlate` is now
+`CREATIVE_AUTHORED`, required on every locked `editorialScenes[]` item, and copied unchanged through
+`render_input` and the generated compatibility module. `production/FORMAT_DNA.json#graphics.productHero.backingPlate`
+owns channel treatment policy; geometry is material provenance only and does not derive the boolean.
+`measure_media_geometry.mjs` now reads `storyboard_compiled.json#mediaRows[].file` instead of
+`build/data.mjs`, preserving declared media-kind handling and completeness checks.
+
+The new producer/serializer files are registered HARDCODED but cannot be exercised through their
+gated CLIs until the user reapproves the changed baseline. No reapproval was run. Pure tests passed:
+`test:item-structure` 11/11, `test:editorial` 33/33, `test:render-input` 29/29,
+`test:render-bridge` PASS, and architecture regression PASS. The bridge test is non-EP900-shaped and
+proves byte-identical serialization, material mutation invalidation, explicit needsPlate/hold
+propagation, opaque-id item structure, compiled media order, six-export projection, and missing
+authored needsPlate fail-closed behavior.
+
+Commit attempt is blocked by this environment's read-only `.git` permission (`.git/index.lock` cannot
+be created). Changes remain unstaged in the working tree; an integrator with git write authority must
+commit D and E before reapproval. Do not start F. Historical renderer `[1,4,5,7]` needsPlate fallback
+and hold fallback/clamp remain untouched pending explicit end-to-end propagation proof.
+
 **NEEDSPLATE POLICY OWNER BLOCKER — opened 2026-08-09. `ITEMS[].needsPlate` is `renderRequired`,
 but no policy anywhere owns the rule that decides it, and the contract's stated derivation is wrong.**
 

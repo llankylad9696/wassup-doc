@@ -1,0 +1,108 @@
+// RENDER-INPUT PRODUCER — deterministic bridge from locked state to the Slice-C schema.
+// This module is deliberately pure: the gated CLI owns filesystem and stage authority; this file
+// only projects already-resolved authoritative inputs and refuses every missing ownership source.
+import { buildRenderInput, validateRenderInput, checkRenderStatTraceability, RenderInputError } from "./render_input.mjs";
+import { readItemStructure } from "./item_structure.mjs";
+
+export class RenderInputProducerError extends Error {}
+
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
+const fail = (message) => { throw new RenderInputProducerError(message); };
+
+function editorialIndex(scenes) {
+  if (!Array.isArray(scenes)) fail("storyboardFinal.editorialScenes[] is missing — locked storyboard editorial decisions are required; the producer may not fill them");
+  const globals = new Map(), items = new Map(), chapters = [];
+  for (const scene of scenes) {
+    if (scene?.kind === "global") globals.set(scene.slot, scene);
+    else if (scene?.kind === "item") items.set(scene.itemNumber, scene);
+    else if (scene?.kind === "chapter") chapters.push(scene);
+  }
+  return { globals, items, chapters };
+}
+
+function assetFor(manifest, beatId, n) {
+  const assets = Array.isArray(manifest?.assets) ? manifest.assets : [];
+  const found = assets.find((asset) => asset?.beatId === beatId);
+  if (!found?.file) fail(`ITEMS[${n}].img: accepted media selection has no asset for script anchor beat "${beatId}" — expected mediaSelections.assets[].beatId/file`);
+  return String(found.file).replaceAll("\\", "/");
+}
+
+function itemUpstream({ entitiesByBeat, item, n }) {
+  const entity = entitiesByBeat.get(item.anchorBeatId);
+  if (!entity) fail(`ITEMS[${n}]: authoritative entity manifest has no row for script anchor beat "${item.anchorBeatId}" — name/cue must come from lib/entity_manifest.mjs, never fallback prose`);
+  if (typeof entity.subject !== "string" || !entity.subject.trim()) fail(`ITEMS[${n}].name: entity manifest row "${item.anchorBeatId}" has no subject`);
+  if (typeof entity.cue !== "string" || !entity.cue.trim()) fail(`ITEMS[${n}].cue: entity manifest row "${item.anchorBeatId}" has no transcript-aligned cue`);
+  if (!Number.isFinite(entity.startSec)) fail(`ITEMS[${n}].announce: entity manifest row "${item.anchorBeatId}" has no finite transcript-aligned startSec`);
+  return entity;
+}
+
+function creativeField({ row, scene, n, key }) {
+  if (!scene?.copy || !own(scene.copy, key))
+    fail(`ITEMS[${n}].${key}: missing locked storyboard editorialScenes[] item decision — contract classifies this field CREATIVE_AUTHORED (${row.source}) and the producer has no authority to choose it`);
+  return scene.copy[key];
+}
+
+function specialFrom({ slots, globals }) {
+  const out = {};
+  for (const [slot, spec] of Object.entries(slots)) {
+    const scene = globals.get(slot);
+    if (!scene) {
+      if (spec.required) fail(`SPECIAL.${slot}: missing locked storyboard editorialScenes[] global slot — contract marks it required and the producer may not write its copy or placement`);
+      continue;
+    }
+    if (spec.list) out[slot] = scene.entries;
+    else out[slot] = { copy: scene.copy, placement: scene.placement };
+  }
+  return out;
+}
+
+/**
+ * Produce one typed render input from resolved, authoritative source objects. `sources` is the
+ * already-digested REQUIRED_SOURCE_KINDS map supplied by the thin CLI; no runtime metadata enters.
+ */
+export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, corpus = "" }) {
+  if (!storyboardFinal || !Number.isFinite(storyboardFinal.durationSec)) fail("DURATION: storyboardFinal.durationSec is missing or non-finite");
+  if (!Array.isArray(storyboardCompiled?.mediaRows)) fail("LOCKED_MEDIA_PATHS: storyboardCompiled.mediaRows[] is missing — compiled locked order is authoritative");
+  const lockedMediaPaths = storyboardCompiled.mediaRows.map((row, i) => {
+    if (!row?.file) fail(`LOCKED_MEDIA_PATHS[${i}]: storyboardCompiled.mediaRows[${i}].file is missing`);
+    return String(row.file).replaceAll("\\", "/");
+  });
+  const structure = readItemStructure({ beats: scriptBeats, source: `scripts/${episode}/beats.json` });
+  const editorial = editorialIndex(storyboardFinal.editorialScenes);
+  const entitiesByBeat = new Map((entities || []).map((entity) => [entity.section, entity]));
+  const itemRows = [];
+
+  for (const item of structure.items) {
+    const n = item.n, scene = editorial.items.get(n), entity = itemUpstream({ entitiesByBeat, item, n });
+    const base = { n, cue: entity.cue, announce: entity.startSec, name: entity.subject, img: assetFor(mediaSelections, item.anchorBeatId, n) };
+    for (const [key, row] of Object.entries(contract.groups.items)) {
+      if (own(base, key)) continue;
+      if (row.category === "CREATIVE_AUTHORED") base[key] = creativeField({ row, scene, n, key });
+      else if (key === "end" && row.category === "DETERMINISTIC_DERIVATION") continue;
+      else if (row.category === "LEGACY_COMPATIBILITY_ONLY" && row.emitFixed !== undefined) base[key] = row.emitFixed;
+      else if (row.renderRequired) fail(`ITEMS[${n}].${key}: no deterministic resolver is declared for required ${row.category} field (${row.source || "no source"})`);
+    }
+    itemRows.push(base);
+  }
+  for (let i = 0; i < itemRows.length; i++) itemRows[i].end = i + 1 < itemRows.length ? itemRows[i + 1].announce : storyboardFinal.durationSec;
+
+  const chapters = editorial.chapters.map((chapter, i) => {
+    const membership = chapter.memberItemNumbers;
+    if (!Array.isArray(membership)) fail(`CHAPTERS[${i}].membership: chapter "${chapter.id ?? "?"}" lacks authored memberItemNumbers[]`);
+    const first = membership.length ? itemRows.find((item) => item.n === membership[0]) : null;
+    if (membership.length && !first) fail(`CHAPTERS[${i}].start: chapter "${chapter.id}" first member ${membership[0]} is not a structural item`);
+    return { id: chapter.id, membership, start: first ? first.announce : 0, end: 0 };
+  });
+  if (!chapters.length) fail("CHAPTERS: locked storyboard editorialScenes[] declares no chapter decisions");
+  for (let i = 0; i < chapters.length; i++) chapters[i].end = i + 1 < chapters.length ? chapters[i + 1].start : storyboardFinal.durationSec;
+
+  const special = specialFrom({ slots: contract.slots, globals: editorial.globals });
+  const recapWindow = special.recapWindow?.placement;
+  if (!recapWindow || !Number.isFinite(recapWindow.start) || !Number.isFinite(recapWindow.end)) fail("RECAP.t: locked storyboard recapWindow placement is missing — the stagger has no authored window");
+  const span = recapWindow.end - recapWindow.start;
+  const recap = itemRows.map((item, index) => ({ img: item.img, name: item.name, t: recapWindow.start + (span * index / itemRows.length) }));
+  const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: itemRows, recap, special });
+  const errors = [...validateRenderInput({ doc, contract, policy }), ...checkRenderStatTraceability({ doc, contract, corpus })];
+  if (errors.length) fail(`render_input production refused ${errors.length} violation(s):\n${errors.map((error) => `  - ${error}`).join("\n")}`);
+  return doc;
+}

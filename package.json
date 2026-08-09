@@ -86,6 +86,7 @@
     "test:flow": "node build/tools/test_episode_flow.mjs",
     "test:editorial": "node build/tools/test_editorial_scenes.mjs",
     "test:render-input": "node build/tools/test_render_input.mjs",
+    "test:render-bridge": "node build/tools/test_render_bridge.mjs",
     "test:item-structure": "node build/tools/test_item_structure.mjs",
     "fixture": "node build/tools/stage_runner.mjs fixture-episode --next \"declare the fixture episode, then run the local stages against it\" -- node build/tools/make_fixture_episode.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",

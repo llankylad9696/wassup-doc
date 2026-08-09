@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// Thin gated writer. Semantic projection lives in lib/legacy_data_serializer.mjs for model-free tests.
+import fs from "node:fs";
+import path from "node:path";
+import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { loadRenderContract, readRenderInput } from "./lib/render_input.mjs";
+import { serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+
+const ROOT = process.cwd();
+const args = process.argv.slice(2);
+const value = (flag, fallback) => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : fallback; };
+verifyGateIntegrity("serialize-data-module");
+const policy = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/storyboard_intelligence.json"), "utf8")).editorialScenes;
+const contract = loadRenderContract(ROOT, policy.contractFile);
+const input = path.resolve(ROOT, value("--input", "build/render_input.json"));
+const output = path.resolve(ROOT, value("--out", "build/data.mjs"));
+try {
+  const body = serializeLegacyDataModule({ doc: readRenderInput(input), contract, policy });
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  const tmp = `${output}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, body);
+  fs.renameSync(tmp, output);
+  console.log(`serialize_data_module: wrote ${path.relative(ROOT, output).replaceAll("\\", "/")}`);
+} catch (error) {
+  console.error(`serialize_data_module: ${error.message}`);
+  process.exit(1);
+}

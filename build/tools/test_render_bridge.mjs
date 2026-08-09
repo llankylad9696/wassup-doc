@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// Slice D+E deterministic bridge test. Fully in-memory, deliberately not episode-shaped.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { produceRenderInput, RenderInputProducerError } from "./lib/render_input_producer.mjs";
+import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+
+const digest = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const row = (category, renderShape, renderRequired = true, extra = {}) => ({ category, renderShape, renderRequired, inEditorialScenes: category === "CREATIVE_AUTHORED", ...extra });
+const fields = {
+  n: row("DETERMINISTIC_DERIVATION", "number"), cue: row("EXISTING_UPSTREAM", "text"), announce: row("DETERMINISTIC_DERIVATION", "number"), end: row("DETERMINISTIC_DERIVATION", "number"),
+  name: row("EXISTING_UPSTREAM", "text"), img: row("DETERMINISTIC_DERIVATION", "path"), hold: row("CREATIVE_AUTHORED", "number", true, { source: "locked storyboard editorialScenes[] item decision" }),
+  needsPlate: row("CREATIVE_AUTHORED", "boolean", true, { source: "locked storyboard editorialScenes[] item decision", editorialRequired: true }), stock: row("LEGACY_COMPATIBILITY_ONLY", "list", false, { emitFixed: [] }),
+};
+const slot = { required: true, copy: [], placement: ["start", "end"] };
+const policy = { copyMinChars: 2, chapterIdPattern: "^ch[0-9]+_[a-z]+$" };
+const contract = {
+  contract: { schemaVersion: 1, exports: { DURATION: row("EXISTING_UPSTREAM", "number"), LOCKED_MEDIA_PATHS: row("EXISTING_UPSTREAM", "list"), SPECIAL: { slots: { recapWindow: slot } } } },
+  top: { DURATION: row("EXISTING_UPSTREAM", "number"), LOCKED_MEDIA_PATHS: row("EXISTING_UPSTREAM", "list") },
+  groups: { items: fields, chapters: { id: row("CREATIVE_AUTHORED", "text"), membership: row("CREATIVE_AUTHORED", "list"), start: row("DETERMINISTIC_DERIVATION", "number"), end: row("DETERMINISTIC_DERIVATION", "number") }, recap: { img: row("DETERMINISTIC_DERIVATION", "path"), name: row("DETERMINISTIC_DERIVATION", "text"), t: row("DETERMINISTIC_DERIVATION", "number") } },
+  slots: { recapWindow: slot },
+};
+const sources = Object.fromEntries(["legacyDataContract", "storyboardFinal", "storyboardCompiled", "transcript", "scriptPackage", "mediaSelections", "mediaGeometry"].map((kind) => [kind, { file: `fixture/${kind}.json`, sha256: digest(kind) }]));
+const input = (needsPlate = false) => ({
+  episode: "EP742", contract, policy, sources,
+  storyboardFinal: { durationSec: 120, editorialScenes: [
+    { kind: "global", slot: "recapWindow", copy: {}, placement: { start: 80, end: 100 } },
+    { kind: "chapter", id: "ch0_open", memberItemNumbers: [] }, { kind: "chapter", id: "ch1_items", memberItemNumbers: [3, 2] },
+    { kind: "item", itemNumber: 3, copy: { hold: 3, needsPlate } }, { kind: "item", itemNumber: 2, copy: { hold: 3.5, needsPlate: !needsPlate } },
+  ] },
+  storyboardCompiled: { mediaRows: [{ file: "assets/history/three.jpg" }, { file: "assets/history/two.jpg" }] },
+  scriptBeats: [
+    { id: "opaque_three", role: "item", itemGroup: "ranked", displayRank: 3 }, { id: "opaque_two", role: "item", itemGroup: "ranked", displayRank: 2 },
+  ],
+  entities: [{ section: "opaque_three", subject: "Three", cue: "number three", startSec: 10 }, { section: "opaque_two", subject: "Two", cue: "number two", startSec: 50 }],
+  mediaSelections: { assets: [{ beatId: "opaque_three", file: "assets/history/three.jpg" }, { beatId: "opaque_two", file: "assets/history/two.jpg" }] }, corpus: "",
+});
+
+const doc = produceRenderInput(input(true));
+assert.deepEqual(doc.items.map((item) => item.n), [3, 2], "ITEMS.n must come from explicit itemGroup/displayRank, not opaque ids");
+assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");
+assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
+assert.deepEqual(doc.lockedMediaPaths, ["assets/history/three.jpg", "assets/history/two.jpg"], "compiled mediaRows ordering is authoritative");
+const bytes = serializeLegacyDataModule({ doc, contract, policy });
+assert.equal(bytes, serializeLegacyDataModule({ doc: produceRenderInput(input(true)), contract, policy }), "same material render input must serialize to byte-identical data.mjs");
+const projected = projectLegacyData({ doc, contract, policy });
+assert.deepEqual(Object.keys(projected), ["DURATION", "LOCKED_MEDIA_PATHS", "ITEMS", "RECAP", "SPECIAL", "CHAPTERS"], "serializer emits exactly six legacy exports");
+assert.deepEqual(projected.ITEMS.map((item) => item.needsPlate), [true, false], "needsPlate must survive render_input -> data.mjs unchanged");
+assert.deepEqual(projected.ITEMS.map((item) => item.hold), [3, 3.5], "hold must survive render_input -> data.mjs unchanged");
+const changed = produceRenderInput(input(false));
+assert.notEqual(bytes, serializeLegacyDataModule({ doc: changed, contract, policy }), "material needsPlate mutation must change data.mjs bytes");
+const missing = input(true); delete missing.storyboardFinal.editorialScenes[3].copy.needsPlate;
+assert.throws(() => produceRenderInput(missing), RenderInputProducerError, "missing authored needsPlate must fail rather than default");
+console.log("test_render_bridge: PASS (D/E producer + serializer)");

@@ -85,7 +85,7 @@ const validDoc = () => {
       { kind: "chapter", id: "ch1_items_10_9", memberItemNumbers: [10, 9] },
       { kind: "chapter", id: "ch2_items_8_7", memberItemNumbers: [8, 7] },
       { kind: "item", itemNumber: 10, copy: itemCopy() },
-      { kind: "item", itemNumber: 9, copy: { sub: "one authored subtitle line", hold: 3 } },
+      { kind: "item", itemNumber: 9, copy: { sub: "one authored subtitle line", hold: 3, needsPlate: false } },
     ],
   };
 };
@@ -139,7 +139,7 @@ test("an optional slot may be omitted entirely", () => {
 test("a derived field cannot be authored as item-card copy", () => {
   // These are the contract's DETERMINISTIC_DERIVATION / EXISTING_UPSTREAM rows. Authoring one is
   // the precise failure Phase 3.0 removes: it turns a computed value into prose nobody derived.
-  for (const key of ["announce", "img", "needsPlate", "name", "org", "cue", "n"]) {
+  for (const key of ["announce", "img", "name", "org", "cue", "n"]) {
     assert.ok(CONTRACT.itemRows[key], `contract should classify ITEMS.${key}`);
     assert.notEqual(CONTRACT.itemRows[key].inEditorialScenes, true, `ITEMS.${key} must not be authorable`);
     const doc = mutate((d, s) => { findScene(s, (x) => x.kind === "item" && x.itemNumber === 9).copy[key] = "42"; });
@@ -256,7 +256,7 @@ test("chapter membership is a partition, and the id is the slice basename", () =
 });
 
 test("an item scene cannot be declared twice", () => {
-  const doc = mutate((d, s) => { s.push({ kind: "item", itemNumber: 9, copy: { sub: "a second scene for the same item", hold: 3 } }); });
+  const doc = mutate((d, s) => { s.push({ kind: "item", itemNumber: 9, copy: { sub: "a second scene for the same item", hold: 3, needsPlate: false } }); });
   expectFail(doc, "duplicate item scene", "duplicate item");
 });
 
@@ -362,7 +362,7 @@ test("the scaffold publishes the real item numbers and refuses to group them", (
 test("the scaffold names what may NOT be authored", () => {
   const sc = buildEditorialScaffold({ contract: CONTRACT, itemNumbers: EPISODE_ITEMS });
   const forbidden = new Map(sc.forbiddenFields.map((f) => [f.key, f.category]));
-  for (const key of ["org", "name", "announce", "img", "needsPlate", "cue", "n"])
+  for (const key of ["org", "name", "announce", "img", "cue", "n"])
     assert.ok(forbidden.has(key), `${key} must be listed as unauthorable so the author is told, not just refused later`);
   assert.equal(forbidden.get("org"), "EXISTING_UPSTREAM",
     "ITEMS.org is a sourced fact -- scene_bindings builds the brand->parent graph from it, so authoring one would fabricate a claim");

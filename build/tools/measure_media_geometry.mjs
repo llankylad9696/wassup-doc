@@ -17,7 +17,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { loadFramingPolicy, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 
@@ -56,10 +56,17 @@ if (fs.existsSync(finalPath)) {
   }
 }
 
-// pathToFileURL, not a raw path: Node's ESM loader rejects a Windows absolute path ("c:" is read
-// as an unsupported URL scheme). A bare string works on POSIX and throws here, which is exactly
-// the kind of platform split that only surfaces on the machine that runs the pipeline.
-const data = await import(pathToFileURL(path.join(ROOT, "build", "data.mjs")).href);
+// Geometry runs before the compatibility serializer. The compiled storyboard is the authoritative
+// producer for this exact bound order; compile_storyboard verifies its mediaRows element by element.
+const compiledPath = path.join(ROOT, "build", "storyboard_compiled.json");
+let compiled;
+try { compiled = JSON.parse(fs.readFileSync(compiledPath, "utf8")); }
+catch (error) { console.error(`storyboard_compiled.json is required for LOCKED_MEDIA_PATHS: ${error.message}`); process.exit(1); }
+if (!Array.isArray(compiled.mediaRows)) { console.error("storyboard_compiled.json has no mediaRows[] — cannot measure a guessed locked-media set"); process.exit(1); }
+const lockedMediaPaths = compiled.mediaRows.map((row, index) => {
+  if (!row?.file) { console.error(`storyboard_compiled.json mediaRows[${index}].file is missing — locked media completeness cannot be evaluated`); process.exit(1); }
+  return String(row.file).replaceAll("\\", "/");
+});
 
 // LOCKED_MEDIA_PATHS covers the storyboard's bound media, but gen.mjs also hosts b-roll from
 // assets/stock (ITEMS[].stock) and illustrations from assets/illus, and those hosts need framing
@@ -84,7 +91,7 @@ function walkMedia(dir, out = []) {
 const discovered = MEDIA_ROOTS.flatMap((rel) => walkMedia(path.join(ROOT, rel)))
   .map((abs) => path.relative(ROOT, abs).replaceAll("\\", "/"));
 const paths = [...new Set([
-  ...(data.LOCKED_MEDIA_PATHS || []).map((p) => String(p).replaceAll("\\", "/")),
+  ...lockedMediaPaths,
   ...discovered,
 ])].sort();
 if (!paths.length) {
