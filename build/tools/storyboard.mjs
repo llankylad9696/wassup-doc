@@ -86,7 +86,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import { loadEditorialContract, validateEditorialScenes } from "./lib/editorial_scenes.mjs";
+import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -109,15 +109,9 @@ function verifyCycleLock(){
 // must contain an actual explanation to pass. The 15-char floor is deliberately low (this is a
 // floor, not a quality bar) — it exists to structurally block one-word non-answers, not to judge
 // prose quality, which no automated check can do reliably.
-const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
-  "looks good", "correct", "valid", "done", "fits", "works", "test", "placeholder", "tbd", "todo"]);
-function hasSubstance(s, minLen = 15) {
-  if (typeof s !== "string") return false;
-  const t = s.trim();
-  if (t.length < minLen) return false;
-  if (GENERIC_FILLER.has(t.toLowerCase())) return false;
-  return true;
-}
+// Moved to lib/editorial_scenes.mjs on 2026-08-09 (Phase 3.0 slice B) and imported above. The
+// authoring stage must apply the identical floor to the identical payload -- had the two kept
+// separate copies, author_storyboard_draft.mjs could accept editorial copy this gate then refused.
 
 // Fetched tiers (searched, not owned/generated) — the beats that need semantic direction
 // BEFORE search and visual confirmation AFTER. Shared by the semantic-beat gate, the reuse

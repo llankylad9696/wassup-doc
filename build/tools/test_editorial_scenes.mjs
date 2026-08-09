@@ -23,7 +23,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { loadEditorialContract, validateEditorialScenes, ContractError } from "./lib/editorial_scenes.mjs";
+import {
+  loadEditorialContract, validateEditorialScenes, buildEditorialScaffold,
+  checkStatTraceability, ContractError, hasSubstance,
+} from "./lib/editorial_scenes.mjs";
 
 const ROOT = process.cwd();
 const POLICY = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8")).editorialScenes;
@@ -31,15 +34,9 @@ assert.ok(POLICY, "storyboard_intelligence.json must declare an editorialScenes 
 const CONTRACT = loadEditorialContract(ROOT, POLICY.contractFile);
 const DURATION = 900;
 
-// The same presence-is-not-correctness floor storyboard.mjs injects. Kept identical on purpose:
-// if the two ever diverge, this test is no longer testing the gate that actually runs.
-const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
-  "looks good", "correct", "valid", "done", "fits", "works", "test", "placeholder", "tbd", "todo"]);
-const hasSubstance = (s, minLen = 15) => {
-  if (typeof s !== "string") return false;
-  const t = s.trim();
-  return t.length >= minLen && !GENERIC_FILLER.has(t.toLowerCase());
-};
+// The presence-is-not-correctness floor is IMPORTED, not restated: storyboard.mjs (the lock gate)
+// and author_storyboard_draft.mjs (the authoring stage) inject this same function, so the test
+// exercises the floor that actually runs rather than a lookalike that could drift from it.
 
 const run = (doc, stage = "final") => validateEditorialScenes({
   doc, stage, policy: POLICY, contract: CONTRACT, durationSec: DURATION, continuity: 0.05, hasSubstance,
@@ -269,6 +266,154 @@ test("every authorable item field declares a shape the validator understands", (
   for (const [key, row] of CONTRACT.authorableItems)
     assert.ok(["text", "number", "boolean", "stat"].includes(row.editorialShape),
       `ITEMS.${key} declares editorialShape "${row.editorialShape}", which the validator cannot act on`);
+});
+
+// ---------------------------------------------------------------- slice B: authoring contract
+// The three states stay separate and are tested as three things:
+//     authoring scaffold  ->  authored payload  ->  locked valid storyboard
+// The scaffold is prompt/worklist input and is never a storyboard. The authored payload is a
+// COMPLETE creative response, injected here as a deterministic stub -- no model is called, so this
+// proves the contract without manufacturing episode editorial truth or spending anything.
+const EPISODE_ITEMS = [10, 9, 8, 7, 101];
+
+test("the scaffold derives its requirements from the contract, not from hardcoded names", () => {
+  const sc = buildEditorialScaffold({ contract: CONTRACT, itemNumbers: EPISODE_ITEMS });
+  assert.equal(sc.kind, "editorial-authoring-scaffold", "the scaffold must not be shaped like a storyboard");
+  assert.equal(sc.generatedFrom, CONTRACT.rel);
+  assert.deepEqual(sc.globalSlots.map((s) => s.slot).sort(), Object.keys(CONTRACT.slots).sort(),
+    "every contract slot, and only those, must appear in the scaffold");
+  for (const [slot, spec] of Object.entries(CONTRACT.slots)) {
+    const row = sc.globalSlots.find((s) => s.slot === slot);
+    assert.equal(row.required, spec.required === true, `${slot}: required status must come from the contract`);
+    assert.deepEqual(row.copy, spec.copy || [], `${slot}: copy keys must come from the contract`);
+    assert.deepEqual(row.placement, spec.placement || [], `${slot}: placement keys must come from the contract`);
+  }
+  assert.deepEqual(sc.itemScenes.authorableFields.map((f) => f.key).sort(), [...CONTRACT.authorableItems.keys()].sort());
+  for (const f of sc.itemScenes.authorableFields)
+    assert.ok(["text", "number", "boolean", "stat"].includes(f.shape), `${f.key}: shape must be declared`);
+});
+
+test("no tool duplicates the slot catalog by hand", () => {
+  // The failure this pins: a second enumeration of the slot names inside a tool, which drifts from
+  // the contract the first time a slot changes and silently stops enforcing the new one.
+  const slotNames = Object.keys(CONTRACT.slots).filter((s) => s !== "recapWindow");
+  for (const rel of ["build/tools/lib/editorial_scenes.mjs", "build/tools/author_storyboard_draft.mjs", "build/tools/storyboard.mjs"]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+    const found = slotNames.filter((s) => code.includes(`"${s}"`) || code.includes(`'${s}'`));
+    assert.deepEqual(found, [], `${rel} names slot(s) ${found.join(", ")} literally — read them from the contract instead`);
+  }
+});
+
+test("the scaffold publishes the real item numbers and refuses to group them", () => {
+  const sc = buildEditorialScaffold({ contract: CONTRACT, itemNumbers: EPISODE_ITEMS });
+  assert.deepEqual(sc.itemScenes.itemNumbers, [101, 10, 9, 8, 7], "item numbers come from the episode's beats, sorted");
+  assert.equal(sc.chapters.supplied, false, "the scaffold must not supply chapter grouping");
+  assert.equal(sc.chapters.decisionOwner, "creative authoring");
+  assert.ok(!("memberItemNumbers" in sc.chapters), "the scaffold must not pre-create membership");
+  assert.equal(JSON.stringify(sc).includes("\"kind\":\"chapter\""), false, "the scaffold must contain no chapter scenes at all");
+  const empty = buildEditorialScaffold({ contract: CONTRACT, itemNumbers: [] });
+  assert.deepEqual(empty.itemScenes.itemNumbers, [], "no items in, no items invented out");
+});
+
+test("the scaffold names what may NOT be authored", () => {
+  const sc = buildEditorialScaffold({ contract: CONTRACT, itemNumbers: EPISODE_ITEMS });
+  const forbidden = new Map(sc.forbiddenFields.map((f) => [f.key, f.category]));
+  for (const key of ["org", "name", "announce", "img", "hold", "needsPlate", "cue", "n"])
+    assert.ok(forbidden.has(key), `${key} must be listed as unauthorable so the author is told, not just refused later`);
+  assert.equal(forbidden.get("org"), "EXISTING_UPSTREAM",
+    "ITEMS.org is a sourced fact -- scene_bindings builds the brand->parent graph from it, so authoring one would fabricate a claim");
+  for (const key of forbidden.keys())
+    assert.notEqual(CONTRACT.authorableItems.has(key), true, `${key} cannot be both authorable and forbidden`);
+});
+
+// A complete, deterministic stub of what a real creative authoring stage returns.
+const authoredPayload = () => ({
+  editorialScenes: [
+    ...globalScenes(),
+    { kind: "chapter", id: "ch0_intro", memberItemNumbers: [] },
+    { kind: "chapter", id: "ch1_items_10_9", memberItemNumbers: [10, 9] },
+    { kind: "chapter", id: "ch2_items_8_7", memberItemNumbers: [8, 7] },
+    { kind: "chapter", id: "ch3_safe_pick", memberItemNumbers: [101] },
+    ...EPISODE_ITEMS.map((n) => ({ kind: "item", itemNumber: n, copy: itemCopy() })),
+  ],
+});
+const runCovered = (doc) => validateEditorialScenes({
+  doc, stage: "final", policy: POLICY, contract: CONTRACT, durationSec: DURATION,
+  continuity: 0.05, hasSubstance, expectedItemNumbers: EPISODE_ITEMS,
+});
+const mutateAuthored = (fn) => {
+  cursor = 10;
+  const doc = authoredPayload();
+  const before = JSON.stringify(doc);
+  fn(doc, doc.editorialScenes);
+  assert.notEqual(JSON.stringify(doc), before, "mutation was a no-op — the test would prove nothing");
+  return doc;
+};
+const expectCoveredFail = (doc, needle, what) => {
+  const errs = runCovered(doc);
+  assert.ok(errs.length, `${what}: expected a violation, got none`);
+  assert.ok(errs.some((e) => e.includes(needle)), `${what}: no violation mentioned "${needle}".\n  got: ${errs.join("\n       ")}`);
+};
+
+test("a complete authored payload passes the strict lock validation", () => {
+  cursor = 10;
+  const errs = runCovered(authoredPayload());
+  assert.deepEqual(errs, [], `a complete creative response must lock cleanly, got:\n  ${errs.join("\n  ")}`);
+});
+
+test("chapter grouping comes from the authored payload, and every item must land in one", () => {
+  expectCoveredFail(mutateAuthored((d, s) => { const c = s.find((x) => x.id === "ch3_safe_pick"); c.memberItemNumbers = []; }),
+    "item 101 belongs to no chapter", "an item grouped nowhere");
+  // Grouping is the author's call: a completely different, equally valid partition must also pass.
+  cursor = 10;
+  const regrouped = authoredPayload();
+  regrouped.editorialScenes = regrouped.editorialScenes.filter((s) => s.kind !== "chapter").concat([
+    { kind: "chapter", id: "ch0_open", memberItemNumbers: [] },
+    { kind: "chapter", id: "ch1_countdown", memberItemNumbers: [10, 9, 8] },
+    { kind: "chapter", id: "ch2_finish", memberItemNumbers: [7, 101] },
+  ]);
+  assert.deepEqual(runCovered(regrouped), [], "a different but valid grouping must be equally acceptable");
+});
+
+test("a missing item scene fails closed", () => {
+  expectCoveredFail(mutateAuthored((d) => { d.editorialScenes = d.editorialScenes.filter((s) => !(s.kind === "item" && s.itemNumber === 8)); }),
+    "item 8 exists in this episode but has no item editorialScene", "dropped item scene");
+  expectCoveredFail(mutateAuthored((d, s) => { s.push({ kind: "item", itemNumber: 42, copy: { sub: "a scene for an item that does not exist" } }); }),
+    "does not correspond to any item", "invented item scene");
+});
+
+test("a missing required global slot fails closed in the authored payload too", () => {
+  expectCoveredFail(mutateAuthored((d) => { d.editorialScenes = d.editorialScenes.filter((s) => s.slot !== "outro"); }),
+    "required global slot", "dropped required slot");
+});
+
+test("a stat value must be traceable to the script or transcript", () => {
+  const corpus = "Independent testing found 62% of loaves carried the additive, across 1200 samples.";
+  cursor = 10;
+  const ok = authoredPayload();
+  assert.deepEqual(checkStatTraceability({ doc: ok, contract: CONTRACT, corpus }), [],
+    "a value that appears in the evidence must pass");
+  const statKey = [...CONTRACT.authorableItems].find(([, r]) => r.editorialShape === "stat")[0];
+  const invented = mutateAuthored((d, s) => { s.find((x) => x.kind === "item" && x.itemNumber === 10).copy[statKey].value = "97"; });
+  const errs = checkStatTraceability({ doc: invented, contract: CONTRACT, corpus });
+  assert.ok(errs.some((e) => e.includes("not traceable")), `an invented number must fail traceability, got: ${errs.join(" | ")}`);
+  // Fails closed: no corpus cannot mean "nothing to check".
+  assert.ok(checkStatTraceability({ doc: ok, contract: CONTRACT, corpus: "" }).length,
+    "an empty corpus must report every stat, never pass them all");
+});
+
+test("per-beat designed-scene copy ownership is untouched by this layer", () => {
+  // beat.media.cardHeadline / cardClaim are authored in the storyboard beats
+  // (llm_draft_storyboard.mjs:60-61, rendered at gen.mjs:1355-1365). They must never migrate here.
+  const blob = JSON.stringify(CONTRACT.contract);
+  for (const key of ["cardHeadline", "cardClaim"])
+    assert.equal(blob.includes(`"${key}"`), false, `${key} must not become an editorialScenes field — it already has an owner in the beats`);
+  cursor = 10;
+  const doc = authoredPayload();
+  doc.editorialScenes.find((s) => s.kind === "item").copy.cardHeadline = "smuggled beat copy";
+  assert.ok(runCovered(doc).some((e) => e.includes("not in the legacy field-ownership contract at all")),
+    "beat-level card copy must be refused if authored into the editorial layer");
 });
 
 // ---------------------------------------------------------------- runner

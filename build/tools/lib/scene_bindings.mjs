@@ -35,11 +35,23 @@ function readJson(file) {
  * in beat ids and data.mjs but nowhere states in one place, so it is stated here.
  */
 export function itemForBeat(beatId, items) {
+  const n = itemNumberForBeat(beatId);
+  return n === undefined ? undefined : items.find((it) => it.n === n);
+}
+
+/**
+ * The beat-id -> countdown-rank convention on its own, with no ITEMS array required. Split out
+ * 2026-08-09 (Phase 3.0 slice B) because the editorial-authoring scaffold must publish WHICH items
+ * exist before any ITEMS row has been built -- that is the whole point of the scaffold, it runs
+ * before the values it describes exist. itemForBeat() now delegates here so the convention has one
+ * home rather than a second regex pair that drifts.
+ */
+export function itemNumberForBeat(beatId) {
   const id = String(beatId || "");
   const rank = /^item(\d{2})_/.exec(id);
-  if (rank) return items.find((it) => it.n === Number(rank[1]));
+  if (rank) return Number(rank[1]);
   const safe = /^safe(\d{2})_/.exec(id);
-  if (safe) return items.find((it) => it.n === 100 + Number(safe[1]));
+  if (safe) return 100 + Number(safe[1]);
   return undefined;
 }
 

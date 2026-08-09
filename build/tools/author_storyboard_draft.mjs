@@ -33,6 +33,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import { itemNumberForBeat } from "./lib/scene_bindings.mjs";
+import {
+  loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
+  checkStatTraceability, hasSubstance,
+} from "./lib/editorial_scenes.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -337,10 +342,87 @@ const bgmFiles = fs.existsSync(path.join(ROOT, "assets", "bgm")) ? fs.readdirSyn
 const musicPick = musicSelections?.selections ? Object.values(musicSelections.selections)[0] : null;
 const bgmFile = bgmFiles.find((f) => f.includes(census.episode?.toLowerCase?.() || "")) || bgmFiles[0];
 
+// EDITORIAL LAYER (2026-08-09, Phase 3.0 slice B). This tool assembles what is transcription and
+// leaves what is judgment to the author -- editorialScenes[] is entirely judgment (card copy,
+// placement, chapter grouping), so it is never generated here. Three states stay separate:
+//
+//   authoring scaffold  ->  authored payload  ->  locked valid storyboard
+//
+// --emit-editorial-scaffold writes the REQUIREMENTS (which slots, which item numbers, which field
+// shapes, what may not be authored), derived wholly from legacy_data_contract.json. That file is
+// prompt/worklist input; it is not a storyboard and is never embedded in one.
+// --editorial reads a COMPLETED payload back and embeds it, but only after it passes the same
+// strict slice-A validation the lock gate applies. An incomplete authoring response is a failed
+// run, not a draft to be locked later: this tool refuses it rather than writing a storyboard whose
+// invalidity is meant to be read as a to-do list. Without --editorial the draft simply carries no
+// editorial layer, which is a legitimate pre-authoring draft state (the gate requires the layer at
+// "final", not before) rather than a half-written one.
+// The evidence a stat's NUMBER must come from: the script package's drawable claims and the
+// canonical transcript. Never hardcodes an episode id -- it resolves from the census, per
+// build/tools/CLAUDE.md. Fails closed by construction: if neither source is present the corpus is
+// empty and every authored stat is reported as untraceable, rather than all of them passing.
+const statCorpus = () => {
+  const ep = String(census.episode || "");
+  const parts = [];
+  for (const rel of [["scripts", ep, "beats.json"], ["scripts", ep, "script.md"],
+                     ["videos", ep, "build", "transcript", "audio.json"]]) {
+    const p = path.join(ROOT, ...rel);
+    if (fs.existsSync(p)) parts.push(fs.readFileSync(p, "utf8"));
+  }
+  if (!parts.length) console.error(`author_storyboard_draft: WARNING — no script package or transcript found for ${ep}; every authored stat value will be reported as untraceable (fail-closed, not a skip)`);
+  return parts.join("\n");
+};
+
+const editorialScaffoldOut = value("--emit-editorial-scaffold");
+const editorialPayloadPath = value("--editorial");
+const itemNumbers = [...new Set(beats.map((b) => itemNumberForBeat(b.id)).filter((n) => Number.isInteger(n)))];
+let editorialContract;
+try { editorialContract = loadEditorialContract(ROOT, intel.editorialScenes?.contractFile); }
+catch (e) { console.error(`author_storyboard_draft: ${e.message}`); process.exit(1); }
+
+if (editorialScaffoldOut) {
+  const scaffold = buildEditorialScaffold({ contract: editorialContract, itemNumbers });
+  const p = path.resolve(ROOT, editorialScaffoldOut);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, `${JSON.stringify(scaffold, null, 2)}\n`);
+  console.log(`author_storyboard_draft: wrote editorial authoring scaffold -> ${path.relative(ROOT, p)}`);
+  console.log(`  ${scaffold.globalSlots.filter((s) => s.required).length} required global slot(s), ${itemNumbers.length} item(s), chapter grouping NOT supplied (creative decision)`);
+}
+
+let editorialScenes;
+if (editorialPayloadPath) {
+  const p = path.resolve(ROOT, editorialPayloadPath);
+  let payload;
+  try { payload = readJson(p); } catch (e) { console.error(`author_storyboard_draft: --editorial ${path.relative(ROOT, p)}: ${e.message}`); process.exit(1); }
+  const scenes = Array.isArray(payload) ? payload : payload.editorialScenes;
+  if (!Array.isArray(scenes)) { console.error(`author_storyboard_draft: --editorial ${path.relative(ROOT, p)} has no editorialScenes[] array`); process.exit(1); }
+  const doc = { editorialScenes: scenes };
+  // Validated at "final" strictness deliberately: an editorial layer that could not lock has no
+  // business being embedded, and catching it here names the missing slot instead of surfacing it
+  // much later as an unguarded gen.mjs dereference.
+  const errs = validateEditorialScenes({
+    doc, stage: "final", policy: intel.editorialScenes, contract: editorialContract,
+    durationSec, continuity: Number(intel.timeline?.continuityToleranceSec || 0.05), hasSubstance,
+    expectedItemNumbers: itemNumbers,
+  });
+  // Stat values are the one authored field with a sourced half: the number must be SELECTED from
+  // the script or transcript, never composed. Checked here because this is the first stage that
+  // has both the authored payload and the evidence corpus open.
+  errs.push(...checkStatTraceability({ doc, contract: editorialContract, corpus: statCorpus() }));
+  if (errs.length) {
+    for (const e of errs) console.error(`  ✘ ${e}`);
+    console.error(`author_storyboard_draft: --editorial payload has ${errs.length} violation(s) — an incomplete or untraceable editorial layer is a failed authoring run, not a draft. Fix the payload and re-run; nothing downstream has authority to fill these in.`);
+    process.exit(1);
+  }
+  editorialScenes = scenes;
+  console.log(`author_storyboard_draft: embedded ${scenes.length} editorial scene(s) (validated at lock strictness)`);
+}
+
 const storyboard = {
   episode: census.episode,
   styleProfile: styleProfileId,
   durationSec,
+  ...(editorialScenes ? { editorialScenes } : {}),
   nicheConfirmation: {
     method: "clear_from_script",
     confidence: channelProfile.confidence >= 0.6 ? "high" : "medium",

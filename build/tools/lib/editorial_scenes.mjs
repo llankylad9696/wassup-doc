@@ -32,6 +32,22 @@ import path from "node:path";
 
 export const EDITORIAL_SHAPES = new Set(["text", "number", "boolean", "stat"]);
 
+// PRESENCE-IS-NOT-CORRECTNESS floor, shared. A copy/rationale field that merely exists is trivially
+// satisfiable ("x", "ok", "-") and proves nothing, so a value must clear a length floor AND not be
+// known-generic filler. The 15-char default is deliberately low: it structurally blocks one-word
+// non-answers, it does not judge prose quality, which no automated check can do reliably.
+// Lives here rather than in each caller because storyboard.mjs (the lock gate) and
+// author_storyboard_draft.mjs (the authoring stage) must apply the SAME floor to the same payload --
+// two copies quietly diverging would mean the authoring stage accepts what the gate later refuses.
+export const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
+  "looks good", "correct", "valid", "done", "fits", "works", "test", "placeholder", "tbd", "todo"]);
+export function hasSubstance(s, minLen = 15) {
+  if (typeof s !== "string") return false;
+  const t = s.trim();
+  if (t.length < minLen) return false;
+  return !GENERIC_FILLER.has(t.toLowerCase());
+}
+
 // A configuration problem is not a content violation: it means the gate cannot evaluate its input
 // at all. Those are raised as ContractError and the caller must die() rather than collect them
 // alongside authoring errors, so a broken contract can never read as "0 violations".
@@ -70,12 +86,121 @@ export function loadEditorialContract(root, contractRel) {
 }
 
 /**
+ * Build the AUTHORING SCAFFOLD: the machine-readable statement of what an editorial author must
+ * supply, derived entirely from the contract.
+ *
+ * THIS IS PROMPT / WORKLIST INPUT, NOT A STORYBOARD ARTIFACT. It is deliberately a different shape
+ * from editorialScenes[] so it can never be mistaken for authored creative state, and it is never
+ * written into a storyboard document. Three states stay separate:
+ *     authoring scaffold  ->  authored payload  ->  locked valid storyboard
+ * An earlier design had the authoring tool emit a structurally-invalid editorialScenes[] and let
+ * the strict validator's errors act as the worklist. That was rejected (user, 2026-08-09): it
+ * blurs draft state and locked-valid state, and it teaches the lock gate to treat "missing required
+ * prose" as a normal intermediate condition. The lock gate must only ever see complete work.
+ *
+ * WHAT IT DOES NOT DECIDE. Chapter grouping is CREATIVE_AUTHORED (pacing judgment;
+ * production/FORMAT_DNA.json declares only fractional ranges, never membership), so the scaffold
+ * publishes the item numbers that EXIST and stops there. It states the decision, names its owner,
+ * and supplies nothing. `itemNumbers` are a fact about the episode and are passed in by the caller
+ * from real plan/census data; this function never invents one.
+ */
+export function buildEditorialScaffold({ contract, itemNumbers = [] }) {
+  const { slots, itemRows, authorableItems } = contract;
+  const numbers = [...new Set(itemNumbers)].filter((n) => Number.isInteger(n)).sort((a, b) => b - a);
+  return {
+    schemaVersion: 1,
+    kind: "editorial-authoring-scaffold",
+    _doc: [
+      "AUTHORING REQUIREMENTS, not authored content and not a storyboard artifact.",
+      "Every requirement below is derived from the contract named in generatedFrom -- no slot name,",
+      "field name or required/optional status is duplicated by hand in any tool.",
+      "Fill these decisions in an editorialScenes[] payload; the locked storyboard must be COMPLETE,",
+      "so an incomplete response is a failed authoring run, never a draft to be locked as-is.",
+    ],
+    generatedFrom: contract.rel,
+    globalSlots: Object.entries(slots).map(([slot, spec]) => ({
+      slot,
+      required: spec.required === true,
+      list: spec.list === true,
+      copy: spec.copy || [],
+      arrayCopy: spec.arrayCopy || [],
+      rowCopy: spec.rowCopy || null,
+      placement: spec.placement || [],
+      note: spec.note || undefined,
+    })),
+    itemScenes: {
+      // A fact about the episode, supplied by the caller from plan/census data.
+      itemNumbers: numbers,
+      authorableFields: [...authorableItems].map(([key, row]) => ({
+        key,
+        shape: row.editorialShape,
+        meaning: row.meaning,
+        valueMustTraceTo: row.valueMustTraceTo || undefined,
+        note: row.note || undefined,
+      })),
+    },
+    chapters: {
+      decisionOwner: "creative authoring",
+      availableItemNumbers: numbers,
+      supplied: false,
+      note: "Chapter ids and item grouping are CREATIVE_AUTHORED pacing judgment. This scaffold publishes which items exist and deliberately does NOT group them; membership must partition the items exactly once.",
+    },
+    // Naming what may NOT be authored is as load-bearing as naming what must be: these rows have a
+    // real upstream or derivational owner, and authoring one would fabricate a value nobody derived.
+    // ITEMS.org is the sharpest case -- scene_bindings.mjs builds the brand->parent ownership graph
+    // from it, so an invented value would fabricate a sourced claim about a real company.
+    forbiddenFields: Object.entries(itemRows)
+      .filter(([, row]) => row?.inEditorialScenes !== true)
+      .map(([key, row]) => ({ key, category: row.category, owner: row.source || null })),
+  };
+}
+
+// Extract the comparable numeric tokens from an authored stat value. "62", 62, "62%" and "1,200"
+// all reduce to the digits a script or transcript would actually contain.
+const numericTokens = (v) => String(v ?? "").replace(/,/g, "").match(/\d+(?:\.\d+)?/g) || [];
+
+/**
+ * Enforce the SPLIT OWNERSHIP of a stat: choosing to show one and naming it is editorial, but the
+ * NUMBER must be selected from the script or transcript, never composed. audit_crossref.mjs:80-90
+ * hard-fails any stat value absent from those sources, so an untraceable value authored here would
+ * either fail that gate later or force it to be weakened.
+ *
+ * Runs wherever a caller can supply the corpus (the authoring stage and the render-input producer);
+ * the shape-only half in validateEditorialScenes runs everywhere and only proves a value was given.
+ * `corpus` is the raw script/transcript text to search. Fails closed: an empty corpus cannot clear
+ * any value, so it reports every stat rather than silently passing them all.
+ */
+export function checkStatTraceability({ doc, contract, corpus }) {
+  const errs = [];
+  const statKeys = [...contract.authorableItems].filter(([, r]) => r.editorialShape === "stat").map(([k]) => k);
+  if (!statKeys.length) return errs;
+  const haystack = String(corpus ?? "").replace(/,/g, "");
+  const seen = new Set(haystack.match(/\d+(?:\.\d+)?/g) || []);
+  for (const [i, sc] of (doc.editorialScenes || []).entries()) {
+    if (sc?.kind !== "item" || !sc.copy) continue;
+    for (const key of statKeys) {
+      const stat = sc.copy[key];
+      if (!stat || typeof stat !== "object" || stat.value === undefined || stat.value === null || stat.value === "") continue;
+      const tokens = numericTokens(stat.value);
+      if (!tokens.length) {
+        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" contains no number to trace — a stat's value must be a figure selected from the script or transcript`);
+        continue;
+      }
+      const missing = tokens.filter((t) => !seen.has(t));
+      if (missing.length)
+        errs.push(`editorialScenes[${i}] item ${sc.itemNumber}: copy.${key}.value "${stat.value}" is not traceable — ${missing.join(", ")} appears in neither the script claims nor the transcript. audit_crossref.mjs hard-fails an untraceable stat, so it must be SELECTED from the evidence, never composed.`);
+    }
+  }
+  return errs;
+}
+
+/**
  * Validate doc.editorialScenes[] against the contract and the storyboard policy block.
  * Returns an array of violation strings; the caller merges them into its own error list.
  * `hasSubstance` is injected so this module shares the caller's presence-is-not-correctness floor
  * rather than defining a second, quietly different one.
  */
-export function validateEditorialScenes({ doc, stage, policy, contract, durationSec, continuity = 0.05, hasSubstance }) {
+export function validateEditorialScenes({ doc, stage, policy, contract, durationSec, continuity = 0.05, hasSubstance, expectedItemNumbers = null }) {
   const errs = [];
   const { slots: slotCatalog, itemRows, authorableItems } = contract;
   const kinds = new Set(policy.kinds || []);
@@ -219,6 +344,18 @@ export function validateEditorialScenes({ doc, stage, policy, contract, duration
         errs.push(`${stage}: required global slot "${slot}" is not authored in editorialScenes[] — gen.mjs dereferences the required slots unguarded, so its absence is a render crash, not a degraded card. Author it; nothing downstream has authority to invent it.`);
     if (!seenChapters.size)
       errs.push(`${stage}: no chapter editorialScene — chapter ids and item grouping are pacing judgment (EP001 grouped ten items 10/9 | 8/7/6 | 5/4/3 | 2 | 1) and production/FORMAT_DNA.json declares only fractional ranges, never membership`);
+    // COVERAGE. Supplied by whichever caller knows which items the episode actually has (the
+    // authoring stage from the beat ids, the producer from the same). Without it the gate can only
+    // check the scenes it was given; with it, a silently-skipped item is caught at authoring time
+    // rather than surfacing as a blank card at render.
+    if (Array.isArray(expectedItemNumbers)) {
+      for (const n of [...new Set(expectedItemNumbers)].sort((a, b) => b - a)) {
+        if (!seenItems.has(n)) errs.push(`${stage}: item ${n} exists in this episode but has no item editorialScene — every item's card copy is authored, never defaulted`);
+        if (!itemOwner.has(n)) errs.push(`${stage}: item ${n} belongs to no chapter — chapter membership must partition every item exactly once`);
+      }
+      for (const n of seenItems) if (!expectedItemNumbers.includes(n))
+        errs.push(`${stage}: item editorialScene ${n} does not correspond to any item in this episode`);
+    }
   }
   return errs;
 }
