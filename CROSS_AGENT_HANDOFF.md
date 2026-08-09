@@ -261,6 +261,88 @@ separation of the two golden identities; and the media-kind vs media-role candid
 
 ## CURRENT BLOCKER
 
+**FIELD OWNERSHIP BLOCKER #2 — `ITEMS[].n` has no working derivation rule. Opened 2026-08-09
+at the start of slice D, before any producer code was written.**
+
+The contract declares `ITEMS.n` as `DETERMINISTIC_DERIVATION` with source *"script beat id rank
+(`item<NN>_` / `safe<NN>_`), per lib/scene_bindings.mjs itemForBeat()"*, and the slice-D source map
+repeats it. That rule resolves **no items on the fixture episode and 10 of 13 on the only real
+episode**. Verified against the repository, not inferred:
+
+```
+lib/scene_bindings.mjs:49-56   itemNumberForBeat matches ^item(\d{2})_ and ^safe(\d{2})_ only
+
+scripts/EP900/beats.json       item_3, item_2, item_1            -> 0 matches
+                               role:"item" IS present, but NO beat carries a rank field;
+                               the rank exists only as the id suffix "_3"
+build/storyboard/media_census.json
+                               storyboard beat ids are <scriptBeatId>_shotNNN
+                               (item_3_shot001 ...) -> 0 matches there either
+
+scripts/EP001/beats.json       item10_.. item01_                 -> 10 matches
+                               ownership_structure               -> 0  (historically n=5)
+                               best03_/best02_/best01_ezekiel..  -> 0  (historically 101/102/103,
+                                                                   and REVERSE-ordered: best03 -> 101)
+```
+
+`git show 5c940f4:build/data.mjs` lines 21-33 is the evidence for the historical numbers, including
+`img: 'history/item05_shot003_stock.jpg'` for the `ownership_structure` beat and
+`history/safe01_shot002_stock.png` for `best03_ezekiel`. Those storyboard beat ids cannot be produced
+from today's `scripts/EP001/beats.json` at all, so the historical mapping was hand-assigned; it is not
+recoverable by any regex over the current script package.
+
+**Why this stops slice D rather than being routed around.** Item enumeration is the spine of the
+producer: `items[]`, `chapters[].start/.end` (first member item's announce), `recap[]`, the
+`expectedItemNumbers` coverage check, and stat traceability all hang off it. A producer that
+enumerated items by a rule that silently returns `[]` would fail closed on EP900 with a message
+blaming the author for missing editorial scenes, which is the opposite of naming the real defect.
+
+**It is also already live, one slice upstream.** `author_storyboard_draft.mjs:378` builds the
+scaffold's `itemNumbers` from the same function, so on EP900 the authoring scaffold publishes
+`itemNumbers: []` and `validateEditorialScenes()`'s coverage check would then reject every authored
+item scene as "not corresponding to any item in this episode". Slice B is not wrong — it correctly
+delegated to the one declared convention — but the convention underneath it does not hold.
+
+**Decision required, because every honest fix is an ownership change to a HARDCODED contract row:**
+
+```
+(a) declare the convention as CHANNEL/FORMAT DATA
+    a beatIdRank pattern (+ bonus-rank mapping) resolved from production/ the way
+    ITEMS.hold's constraintRef already resolves its envelope. Keeps n DETERMINISTIC_DERIVATION,
+    keeps universal code free of any channel's id grammar, and is the portability-consistent
+    answer. Cost: EP001's ownership_structure -> 5 still needs a per-episode override, because
+    no pattern derives 5 from that id.
+
+(b) require the SCRIPT PACKAGE to carry it
+    beats[].role already exists on EP900; add an explicit rank alongside it and make
+    SCRIPT_RESEARCH_CONTRACT.md own it. n stays derived, from a declared field instead of a
+    parsed id. Cost: widens the script contract, and EP001 must be back-filled.
+
+(c) make it CREATIVE_AUTHORED
+    the countdown rank is an editorial ordering decision and editorialScenes[] item scenes
+    already carry itemNumber. Cost: it is genuinely derivable where the convention holds, and
+    "can a value be calculated" is not "should the system calculate it" cuts BOTH ways here —
+    this row is not a pacing/dwell decision.
+```
+
+Claude's recommendation is **(a)**, with a per-episode override file for the residual cases, because
+it is the only option that changes no universal code when a channel changes its id grammar. It is not
+implemented, because changing `exports.ITEMS.fields.n`'s declared `source` is exactly the HARDCODED
+contract edit this file forbids an agent from self-deciding.
+
+**Secondary gap found in the same trace, smaller and NOT blocking a decision.**
+`ITEMS[].needsPlate` is `renderRequired: true` and derived from *"measured mean luminance of the
+item's hero still"*, but `measure_media_geometry.mjs:193` measures `meanLuminance` **only when
+`framing === "inset-card"`** — its own comment says measuring every asset would spend an ffmpeg call
+"for a value nothing reads". A hero still framed full-frame therefore has no luminance, so the
+producer would fail closed on every item. There is also **no declared luminance threshold anywhere**:
+`luminance` appears in no file under `build/config/`. Both halves are fixable inside slice D/G
+without a new ownership decision — measure luminance for every asset (the justification for skipping
+it no longer holds once render_input reads it) and declare the threshold as channel format data next
+to `graphics.itemTakeover.durationSec` — and that is the intended plan once the `n` decision lands.
+
+---
+
 **A field-ownership blocker in Phase 3.0. Reported, not worked around. No code written.**
 
 `media:geometry EP900` fails because `build/data.mjs` does not exist. Five real importers:
@@ -649,8 +731,16 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**RESUME HERE. Write the slice-D producer, `build/tools/author_render_input.mjs`. Nothing is
-blocked.** The `ITEMS[].hold` ownership question is decided and implemented (`16ba976`).
+**BLOCKED. Slice D cannot start until FIELD OWNERSHIP BLOCKER #2 (`ITEMS[].n`) is decided — see
+CURRENT BLOCKER, top.** Everything below this line remains correct and is the brief to execute the
+moment that decision lands; the `ITEMS[].hold` question is separately decided and implemented
+(`16ba976`) and is not reopened by this.
+
+Intended shape of the slice-D work once unblocked, so it is not re-derived: the pure producer goes in
+a new `build/tools/lib/render_input_producer.mjs` (no `verifyGateIntegrity()` call, so its test runs
+while gated commands are locked out pending reapproval) and `build/tools/author_render_input.mjs`
+stays a thin gated CLI that resolves paths, digests the seven `REQUIRED_SOURCE_KINDS`, and writes.
+That is the same split slice A made for `editorial_scenes.mjs` and for the same two reasons.
 
 ### RESOLVED — `ITEMS[].hold` is CREATIVE_AUTHORED. Do not reopen.
 
