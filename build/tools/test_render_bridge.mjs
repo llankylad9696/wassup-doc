@@ -33,13 +33,15 @@ const input = (needsPlate = false) => ({
     { id: "opaque_three", role: "item", itemGroup: "ranked", displayRank: 3 }, { id: "opaque_two", role: "item", itemGroup: "ranked", displayRank: 2 },
   ],
   entities: [{ section: "opaque_three", subject: "Three", cue: "number three", startSec: 10 }, { section: "opaque_two", subject: "Two", cue: "number two", startSec: 50 }],
-  mediaSelections: { assets: [{ beatId: "opaque_three", file: "assets/history/three.jpg" }, { beatId: "opaque_two", file: "assets/history/two.jpg" }] }, corpus: "",
+  mediaSelections: { assets: [{ beatId: "opaque_three", file: "assets/history/three.jpg" }, { beatId: "opaque_two", file: "assets/history/two.jpg" }] },
+  transcriptWords: [{ text: "number", norm: "number", start: 12, end: 12.2 }, { text: "three", norm: "three", start: 12.2, end: 12.4 }, { text: "number", norm: "number", start: 55, end: 55.2 }, { text: "two", norm: "two", start: 55.2, end: 55.4 }], corpus: "",
 });
 
 const doc = produceRenderInput(input(true));
 assert.deepEqual(doc.items.map((item) => item.n), [3, 2], "ITEMS.n must come from explicit itemGroup/displayRank, not opaque ids");
 assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
+assert.deepEqual(doc.items.map((item) => item.announce), [12, 55], "authoritative transcript word timing must resolve before serialization");
 assert.deepEqual(doc.lockedMediaPaths, ["assets/history/three.jpg", "assets/history/two.jpg"], "compiled mediaRows ordering is authoritative");
 const bytes = serializeLegacyDataModule({ doc, contract, policy });
 assert.equal(bytes, serializeLegacyDataModule({ doc: produceRenderInput(input(true)), contract, policy }), "same material render input must serialize to byte-identical data.mjs");

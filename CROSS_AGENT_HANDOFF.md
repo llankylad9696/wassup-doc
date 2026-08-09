@@ -1072,3 +1072,26 @@ If Codex becomes unavailable, rate-limited, or quota-exhausted:
    and resume the manual Claude ↔ ChatGPT loop with full context: current HEAD, everything
    accepted, the current blocker, what Claude changed, what Codex reviewed, decisions made, and the
    exact next action.
+
+---
+
+## FINAL CHECKPOINT - TERRA F+G (2026-08-09)
+
+Slices F+G are implemented, but all changes are unstaged because `git add` cannot create
+`.git/index.lock` (permission denied). Start head was `ddbef90` and no commit was made.
+
+- F: `timestamp_resolver.mjs` is the sole cue resolver. `author_render_input.mjs` resolves it
+  before `render_input` and the serializer's one write to `data.mjs`; `snap_timestamps.mjs` is
+  now read-only verification/reporting and asserts unchanged data bytes. Missing cues fail closed.
+  Transcript material is a render-input source hash, while report/runtime timing is not identity.
+  The generated renderer now executes explicit authored hold unchanged and uses explicit
+  needsPlate only; historic duration/rank fallbacks are removed.
+- G: S22 canonically performs compile then the package-reachable `render:bridge`, which runs
+  geometry -> render_input -> serializer -> compile verify -> timestamp verify before S23 gen.
+  EXECUTION_MAP is HARDCODED because it controls executable production routing.
+- Tests PASS: item structure 11/11; editorial 33/33; render input 29/29; render bridge;
+  timestamp authority; architecture regression. `test:blueprint` has pre-existing cursor and
+  fixture allow-list failures, but no invalid stage ID after numeric S22 routing was retained.
+
+Integrator next: commit all D+E+F+G files, review HARDCODED drift, then obtain user-only gate
+reapproval before gated CLIs. LUNA may then take H+I. Do not run providers, EP900 authoring, or render.

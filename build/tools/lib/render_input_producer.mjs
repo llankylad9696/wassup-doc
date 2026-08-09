@@ -3,6 +3,7 @@
 // only projects already-resolved authoritative inputs and refuses every missing ownership source.
 import { buildRenderInput, validateRenderInput, checkRenderStatTraceability, RenderInputError } from "./render_input.mjs";
 import { readItemStructure } from "./item_structure.mjs";
+import { resolveItemTimestamps } from "./timestamp_resolver.mjs";
 
 export class RenderInputProducerError extends Error {}
 
@@ -60,7 +61,7 @@ function specialFrom({ slots, globals }) {
  * Produce one typed render input from resolved, authoritative source objects. `sources` is the
  * already-digested REQUIRED_SOURCE_KINDS map supplied by the thin CLI; no runtime metadata enters.
  */
-export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, corpus = "" }) {
+export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, transcriptWords, corpus = "" }) {
   if (!storyboardFinal || !Number.isFinite(storyboardFinal.durationSec)) fail("DURATION: storyboardFinal.durationSec is missing or non-finite");
   if (!Array.isArray(storyboardCompiled?.mediaRows)) fail("LOCKED_MEDIA_PATHS: storyboardCompiled.mediaRows[] is missing — compiled locked order is authoritative");
   const lockedMediaPaths = storyboardCompiled.mediaRows.map((row, i) => {
@@ -84,12 +85,13 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     }
     itemRows.push(base);
   }
-  for (let i = 0; i < itemRows.length; i++) itemRows[i].end = i + 1 < itemRows.length ? itemRows[i + 1].announce : storyboardFinal.durationSec;
+  const timedItems = resolveItemTimestamps({ items: itemRows.map(item => ({ ...item, end: storyboardFinal.durationSec })), words: transcriptWords });
+  for (const item of timedItems) delete item.matchedWords;
 
   const chapters = editorial.chapters.map((chapter, i) => {
     const membership = chapter.memberItemNumbers;
     if (!Array.isArray(membership)) fail(`CHAPTERS[${i}].membership: chapter "${chapter.id ?? "?"}" lacks authored memberItemNumbers[]`);
-    const first = membership.length ? itemRows.find((item) => item.n === membership[0]) : null;
+    const first = membership.length ? timedItems.find((item) => item.n === membership[0]) : null;
     if (membership.length && !first) fail(`CHAPTERS[${i}].start: chapter "${chapter.id}" first member ${membership[0]} is not a structural item`);
     return { id: chapter.id, membership, start: first ? first.announce : 0, end: 0 };
   });
@@ -100,8 +102,8 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
   const recapWindow = special.recapWindow?.placement;
   if (!recapWindow || !Number.isFinite(recapWindow.start) || !Number.isFinite(recapWindow.end)) fail("RECAP.t: locked storyboard recapWindow placement is missing — the stagger has no authored window");
   const span = recapWindow.end - recapWindow.start;
-  const recap = itemRows.map((item, index) => ({ img: item.img, name: item.name, t: recapWindow.start + (span * index / itemRows.length) }));
-  const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: itemRows, recap, special });
+  const recap = timedItems.map((item, index) => ({ img: item.img, name: item.name, t: recapWindow.start + (span * index / timedItems.length) }));
+  const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: timedItems, recap, special });
   const errors = [...validateRenderInput({ doc, contract, policy }), ...checkRenderStatTraceability({ doc, contract, corpus })];
   if (errors.length) fail(`render_input production refused ${errors.length} violation(s):\n${errors.map((error) => `  - ${error}`).join("\n")}`);
   return doc;

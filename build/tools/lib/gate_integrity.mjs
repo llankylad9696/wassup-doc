@@ -86,6 +86,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/editorial_scenes.mjs",
   "build/tools/lib/render_input.mjs",
   "build/tools/lib/render_input_producer.mjs",
+  "build/tools/lib/timestamp_resolver.mjs",
   "build/tools/lib/legacy_data_serializer.mjs",
   // Phase 3.0 slice D. The episode's item set and the legacy ITEMS[].n compatibility encoding.
   // HARDCODED because it decides WHICH items an episode has and what each one's stable join key is:
@@ -196,6 +197,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/measure_media_geometry.mjs",
   "build/tools/author_render_input.mjs",
   "build/tools/serialize_data_module.mjs",
+  "build/tools/run_render_bridge.mjs",
   "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_media_shortlist.mjs",
   "build/tools/author_storyboard_draft.mjs",
@@ -256,6 +258,7 @@ export const GATE_FILES_HARDCODED = [
   // EP900-shaped, so the schema cannot silently specialize to one episode.
   "build/tools/test_render_input.mjs",
   "build/tools/test_render_bridge.mjs",
+  "build/tools/test_timestamp_authority.mjs",
   // Phase 3.0 slice D. Pins that an episode's item set comes from explicit script metadata and never
   // from beat-id spelling, that the legacy n encoding is ONE rule (with EP001's historical numbering
   // as a read-only oracle, including the bonus list where history was internally inconsistent), and
@@ -294,6 +297,7 @@ export const GATE_FILES_HARDCODED = [
   "production/AUDIENCE_STYLE.md",
   "production/DESIGN.md",
   "production/FORMAT_DNA.json",
+  "production/EXECUTION_MAP.json",
   "production/OWNED_SFX_LIBRARY.json",
   "production/OPERATIONAL_PLAN.md",
   "production/KPI_MONITORING.md",

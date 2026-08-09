@@ -2,8 +2,7 @@
 // Imported as the FIRST import of gen.mjs — ESM executes it before data.mjs loads.
 // gen CANNOT run on estimated timings any more:
 //   1. Determines EPISODE_ID (env, else data.mjs header) and exports it via process.env.
-//   2. If the episode transcript exists and data.mjs is unsnapped (inline [EST] tags present
-//      OR no valid snap_report), AUTO-RUNS snap_timestamps.mjs once.
+//   2. Verifies the already-serialized data.mjs; it never mutates it.
 //   3. Verifies build/snap_report.json: transcriptHash matches the live transcript AND every
 //      reported item announce matches data.mjs exactly. Any mismatch → hard abort (exit 2).
 // EP020 shipped desynced because snap was skippable; EP021 shipped desynced because the audit
@@ -73,17 +72,7 @@ function reportValid() {
 
 let why = reportValid();
 const hasEstTags = /\/\/[^\n]*\[EST\]/.test(dataSrc.split("\n").filter(l => /\b(announce|start|end|t|src|dur)\s*:/.test(l)).join("\n"));
-if (why || hasEstTags) {
-  console.error(`TIMING GUARD: snap required (${why || "[EST] tags present"}) — auto-running snap_timestamps.mjs ${EP}`);
-  try {
-    execFileSync(process.execPath, [path.join(ROOT, "build", "tools", "snap_timestamps.mjs"), EP], { stdio: "inherit", cwd: ROOT });
-  } catch { die("snap_timestamps.mjs failed — see output above (bad cues? missing transcript?)"); }
-  dataSrc = fs.readFileSync(dataPath, "utf8");
-  why = reportValid();
-  if (why) die("snap ran but verification still fails: " + why);
-  const stillEst = /\/\/[^\n]*\[EST\]/.test(dataSrc.split("\n").filter(l => /\b(announce|start|end|t|src|dur)\s*:/.test(l)).join("\n"));
-  if (stillEst) die("snap_timestamps.mjs ran but [EST] tags remain in build/data.mjs — snap did not fully resolve estimated timings");
-}
+if (why || hasEstTags) die(`timestamp verification required (${why || "[EST] tags present"}) — regenerate render_input, serialize data.mjs, then run npm run snap`);
 // INDEPENDENT TRANSCRIPT-TIMING TRUTH GATE (2026-07-19, EP001 timing-drift incident remediation
 // -- see verify_transcript_sync.mjs header for the full incident). The snap_report check above
 // only proves data.mjs matches ITS OWN LAST snap run; it does not independently re-derive

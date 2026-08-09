@@ -9,6 +9,8 @@ import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
 import { loadRenderContract, writeRenderInput, REQUIRED_SOURCE_KINDS } from "./lib/render_input.mjs";
 import { produceRenderInput } from "./lib/render_input_producer.mjs";
+import { loadWords } from "./lib/transcript_cue.mjs";
+import { timingReport } from "./lib/timestamp_resolver.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -48,11 +50,13 @@ try {
   // it is intentionally NOT read to decide ITEMS[].needsPlate: that value is locked editorial data.
   readJson(files.mediaGeometry, "media geometry");
   const transcript = readJson(files.transcript, "canonical transcript");
+  const { words: transcriptWords, hash: transcriptHash } = loadWords(files.transcript);
   const entities = loadEntities({ root: ROOT, episode, transcript: files.transcript });
   const corpus = `${JSON.stringify(script)}\n${JSON.stringify(transcript)}`;
-  const doc = produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats: script.beats, entities, mediaSelections, corpus });
+  const doc = produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats: script.beats, entities, mediaSelections, transcriptWords, corpus });
   const output = path.resolve(ROOT, value("--out", "build/render_input.json"));
   const identity = writeRenderInput(output, doc);
+  fs.writeFileSync(path.join(ROOT, "build", "snap_report.json"), `${JSON.stringify(timingReport({ episode, transcript: path.relative(ROOT, files.transcript).replaceAll("\\", "/"), transcriptHash, items: doc.items }), null, 2)}\n`);
   console.log(`author_render_input: wrote ${path.relative(ROOT, output).replaceAll("\\", "/")} (${identity})`);
 } catch (error) {
   console.error(`author_render_input: ${error.message}`);

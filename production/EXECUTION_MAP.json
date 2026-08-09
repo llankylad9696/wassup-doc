@@ -400,10 +400,10 @@
     },
     {
       "id": "S22",
-      "name": "storyboard-lock-compile",
+      "name": "storyboard-lock-compile-render-input-bridge",
       "stageRunnerName": "storyboard-compile",
       "script": "storyboard:compile",
-      "command": "npm.cmd run storyboard -- lock; npm.cmd run storyboard:compile",
+      "command": "npm.cmd run storyboard -- lock; npm.cmd run storyboard:compile; npm.cmd run render:bridge -- EP###",
       "commandNote": "2026-07-19 correction: the prior command (storyboard:validate then storyboard:compile) was stale/dead-end. storyboard:validate (build/tools/validate_storyboard.mjs) validates production/SCENES.json against production/storyboard/lock.json -- an orphaned scenes[]-schema subsystem nothing in S08-S20 produces, and build/gen.mjs never reads it. The real, load-bearing lock step is `npm run storyboard -- lock` (build/tools/storyboard.mjs), which validates build/storyboard/final.json (beats[]) against storyboard_cycle_lock.json + media_census.json + storyboard_intelligence.json and writes build/storyboard_lock.json (schemaVersion 2) -- the file storyboard:compile actually consumes. Do not run storyboard:validate as part of this stage. See PIPELINE_STATE.md 'S20 genuine architecture blocker'.",
       "requires": [
         "S21"
@@ -411,9 +411,14 @@
       "evidence": [
         "build/storyboard/final.json",
         "build/storyboard_lock.json",
-        "build/storyboard_compiled.json"
+        "build/storyboard_compiled.json",
+        "build/media_geometry.json",
+        "build/render_input.json",
+        "build/data.mjs",
+        "build/snap_report.json"
       ],
-      "next": "S23"
+      "next": "S23",
+      "note": "Phase 3.0: after the locked storyboard compile, this canonical stage runs geometry, transcript resolution into render_input, serialization, storyboard compatibility verification, and read-only timestamp verification in order before composition generation."
     },
     {
       "id": "S23",

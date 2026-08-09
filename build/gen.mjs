@@ -1571,7 +1571,8 @@ export function buildChapter(ch){
     // Phase C [dur-thTail, dur]  — b-roll ends early on long windows so the TH (host) is
     //                              visible again before the next item (keeps a human on screen
     //                              without breaching the TH ceiling — chip stays).
-    const holdA = Q(Math.min(it.hold ?? Math.max(2.5, Math.min(5, dur * 0.15)), 5, dur - 0.5));
+    if (!Number.isFinite(it.hold) || it.hold <= 0 || it.hold >= dur) throw new Error(`gen: ITEMS[${it.n}].hold must be an explicit authored value inside its item window`);
+    const holdA = Q(it.hold);
     const thTail = dur - holdA > 30 ? Q(Math.min(12, (dur - holdA) * 0.25)) : 0;
     // B-roll starts 0.5s before the card exits (crossfade under the fade-out) and stops at the
     // TH tail — during phase A the card owns the frame, so b-roll there would be wasted pixels.
@@ -1747,7 +1748,7 @@ export function buildChapter(ch){
       <div class="card" data-card-id="ph${it.n}"><div class="phero" data-el="ph">
         <div class="pno">${it.n}</div>
         <div class="shadow" data-el="sh"></div>
-        <div class="img${(it.needsPlate||[1,4,5,7].includes(it.n))?' needs-plate':''}" data-el="img" style="background-image:url('${imgUrl}')"></div>
+        <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="plate" data-el="plate">
           <div class="pname">${esc(it.name)}</div>
           <div class="psub">${esc(it.sub)}</div>
@@ -1827,7 +1828,7 @@ export function buildChapter(ch){
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
           <div class="pno">${it.n}</div>
           <div class="shadow" data-el="sh"></div>
-          <div class="img${(it.needsPlate||[1,4,5,7].includes(it.n))?' needs-plate':''}" data-el="img" style="background-image:url('${imgUrl2}')"></div>
+          <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl2}')"></div>
           <div class="plate" data-el="plate">
             <div class="pname">${esc(it.name)}</div>
             <div class="psub">${esc(it.sub)}</div>

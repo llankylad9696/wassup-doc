@@ -125,7 +125,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
@@ -261,5 +261,18 @@ for (const profileFile of fs.readdirSync(path.join(ROOT, "build/style_profiles")
       `style_profiles/${profileFile} offers motionTreatment "${treatment}" but gen.mjs has no renderer for it — implement it, route it in LANE_ROUTED with a destination, or remove it from the profile`);
   }
 }
+
+// Phase 3 F/G: compatibility data is serialized once, then only verified. The two historical
+// renderer fallbacks were hidden creative decisions and must never return.
+const snapSource = read("build/tools/snap_timestamps.mjs"), genSource = read("build/gen.mjs");
+assert(!/writeFileSync\(dataPath/.test(snapSource), "snap_timestamps.mjs must be a read-only verifier, never a data.mjs writer");
+assert(!/\[1\s*,\s*4\s*,\s*5\s*,\s*7\]\s*\.includes\(it\.n\)/.test(genSource), "generated renderer must not restore the historical needsPlate rank fallback");
+assert(!/it\.hold\s*\?\?\s*Math\.max\(2\.5/.test(genSource), "generated renderer must not restore the duration-derived hold fallback");
+const executionMap = JSON.parse(read("production/EXECUTION_MAP.json"));
+const bridgeStages = executionMap.stages.filter(stage => stage.id === "S22" && stage.name === "storyboard-lock-compile-render-input-bridge");
+assert.equal(bridgeStages.length, 1, "canonical execution map must contain exactly one deterministic render-input bridge");
+assert.equal(bridgeStages[0].next, "S23", "composition generation must follow the deterministic bridge");
+assert.equal(executionMap.stages.find(stage => stage.id === "S23")?.requires?.join(","), "S22", "composition generation must not bypass render-input serialization");
+assert(/run_render_bridge\.mjs/.test(scripts["render:bridge"] || ""), "the canonical bridge must be package-reachable, not a manual helper");
 
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
