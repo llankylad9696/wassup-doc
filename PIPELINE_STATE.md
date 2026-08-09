@@ -2,6 +2,10 @@
 
 ## Current position
 
+- Phase 3.4 is accepted at **HEAD `e2d9241`** with the approved 244-file protected baseline and persistent zero-touch autopilot runtime.
+- EP900 remains a synthetic fixture: last valid S18, first required S19. It must not be advanced and is intentionally not the Phase 3.5 production canary.
+- Normal runtime front door is `npm.cmd run autopilot -- --watch`, not a manual mode declaration. The next engineering/operational milestone is the Phase 3.5 fresh-job zero-touch canary; it has not run.
+
 - Episode in flight: **EP900 (synthetic fixture)** — media selection accepted, `media:census`
   READY 26/26, blocked before `media:geometry` on the `build/data.mjs` autonomy bridge. This line
   read "idle" until 2026-08-09; it was stale.
@@ -15,7 +19,7 @@
   `PRODUCTION_EXECUTION_BLUEPRINT.md` with machine-readable stage graph at
   `production/EXECUTION_MAP.json`. Claude and Codex must use these before attempting the
   next stage; no stage may be inferred from chat context.
-- Next command: `npm run mode -- <mode> --episode EPxxx`.
+- Historical manual next-command entry superseded by the persistent autopilot front door above.
 
 ## Live log (machine-appended)
 

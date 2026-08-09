@@ -16,6 +16,8 @@ the rest alone unless the underlying canonical document changed.
 
 ## POSITION
 
+**Current Phase 3.4 position (supersedes the older engineering checkpoint below):** accepted at `e2d9241`, with the approved 244-file protected baseline and persistent zero-touch supervisor runtime. No further Phase 3.4 architecture work is pending. The next milestone is the Phase 3.5 live fresh-job zero-touch canary; it has not run. EP900 remains a synthetic fixture (last valid S18, first required S19) and is not that canary.
+
 ```
 repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
 BASE ENGINEERING HEAD    16ba976
@@ -260,6 +262,8 @@ separation of the two golden identities; and the media-kind vs media-role candid
 ---
 
 ## CURRENT BLOCKER
+
+No active Phase 3.4 architecture blocker. The Phase 3.5 fresh-job zero-touch canary is the next operational milestone; do not advance EP900. The checkpoint material below is historical provenance, not active work.
 
 ### TERRA D+E CHECKPOINT — 2026-08-09 (authoritative; supersedes the stale needsPlate blocker below)
 
@@ -735,6 +739,8 @@ rule selected the words."* That is the standing test for whether a serializer de
 
 ## LAST COMPLETED ACTION
 
+Phase 3.4 accepted at `e2d9241`: approved 244-file protected baseline and persistent zero-touch supervisor runtime. This Phase 3.5 doctrine synchronization is documentation/state reconciliation only; it makes no architecture, gate, provider, model, render, or EP900 change.
+
 **Slice C is implemented, tested and committed (`ba1c5de`).** The typed renderer-neutral
 `render_input` schema and its material identity now exist in `build/tools/lib/render_input.mjs`
 (new, HARDCODED). `npm run test:render-input` — 23/23, in memory, no episode, no model, no spend.
@@ -823,6 +829,8 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 ---
 
 ## NEXT EXACT ACTION
+
+Run the Phase 3.5 live fresh-job zero-touch canary through persistent autopilot, using a fresh job and not EP900. Do not perform further Phase 3.4 architecture work; notes below are historical.
 
 **PARTIALLY BLOCKED. `ITEMS[].n` is resolved and implemented; slice D's producer is blocked only on
 `ITEMS[].needsPlate`, whose policy owner is undecided — see CURRENT BLOCKER, top.** Everything below

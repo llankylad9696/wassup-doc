@@ -1,5 +1,14 @@
 # CLAUDE.md — Claude channel contract
 
+## Current Phase 3.4 normal-production override
+
+Normal delivery completes through S28-S30 with machine evidence and a non-destructive project
+close. The persistent supervisor owns normal job intake, configured mode, preflight, recovery, and
+guarded S25 assembly via `run:episode`; its front door is `npm.cmd run autopilot -- --watch`.
+The two separate user messages apply only to optional destructive reset through
+`final_acceptance.mjs`/`reset_episode.mjs`; they are not required for normal delivery completion.
+Manual mode, preflight, resume, and assembly commands remain diagnostics or maintenance routes.
+
 All rules in `AGENTS.md` and `PRODUCTION_MASTER.md` apply equally to Claude and Codex.
 
 Read `build/STAGE_STATUS.md` after `PIPELINE_STATE.md` on every start/resume (or run
@@ -84,7 +93,7 @@ passes; the second confirms permanent workspace reset. Never infer either respon
 the phases. The accepted-episode reset retains no local archive and deletes all pulled/generated
 episode media and working artifacts, preserving only the exact final MP4.
 
-Final production is also agent-neutral. The user runs `npm.cmd run run:episode -- EPxxx`; Claude or
+Final production is also agent-neutral. The persistent supervisor runs `npm.cmd run run:episode -- EPxxx`; Claude or
 Codex reads `build/RUN_SUMMARY.md`. At `SEMANTIC QA — REVIEW REQUIRED`, inspect every extracted
 scene frame against the bound intent and record substantive verdicts. Do not claim completion or
 ask for concat before the rerun verifies those verdicts and produces a fresh hash-bound final.

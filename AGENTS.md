@@ -1,5 +1,14 @@
 # AGENTS.md — HyperFrames suite project (read me first, ANY agent: Claude Code, OpenAI Codex CLI, or other)
 
+## Current Phase 3.4 normal-production override
+
+The persistent supervisor owns prepare, configured production mode, preflight, recovery, S25
+guarded assembly, QA, delivery completion, and S30 non-destructive close. Start normal production
+with `npm.cmd run autopilot -- --watch`; do not ask a user to manually declare mode or run preflight
+for each project. Manual mode/preflight commands are diagnostics or maintenance routes. User-only
+gate reapproval and the separate optional destructive-reset authorization remain unchanged; neither
+final-render acceptance nor reset is required for normal S28-S30 delivery completion.
+
 Codex CLI reads this file the way Claude Code reads CLAUDE.md. Both files route to the SAME
 master docs — nothing in this suite is agent-specific: every tool and gate is a plain Node
 script, all state lives in files. Set env `PRODUCTION_AGENT=codex` (or your agent name) so
@@ -16,7 +25,7 @@ and a session in the other CLI continues from here:
    active/interrupted run, actor, heartbeat, evidence hashes, command, and exact next action).
 Or simply follow `SESSION_START_PROMPT.md` (agent-neutral) / `START_HERE.md`.
 
-Hard contract (from the master, non-negotiable, identical in every mode and for every agent):
+Legacy manual-agent contract (diagnostic/maintenance reference only; superseded for normal production by the Phase 3.4 override above):
 - **PRODUCTION MODE FIRST (stop #0).** No `build/production_mode.json` for the current episode
   → ASK THE USER which mode (`claude-only` | `codex-only` | `claude+codex`) and run
   `npm run mode -- <mode> --episode EPxxx`. briefing/guard_snap/pipeline-contract all refuse
@@ -180,7 +189,7 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   resumable in Claude and vice versa purely from these files, with zero extra context.
 - No rudimentary fallbacks: fix the root cause or write build/BLOCKED.md and wait for the user.
 - RETENTION/AVD are the #1 goals: no looping b-roll ever; hook rules (master §4) are strict.
-- On any user-owned assembly failure, follow `RUN_FAILURE_PLAYBOOK.md`. Read
+- On any outer-supervisor assembly failure, follow `RUN_FAILURE_PLAYBOOK.md`. Read
   `build/RUN_SUMMARY.md` first, classify the failed stage, and fix its producing artifact or
   generator. Never retry unchanged, never substitute unrelated media, and never edit a gate.
 - **Every background/gated stage job, on every machine this repo is checked out on:** follow
@@ -227,7 +236,7 @@ Hard contract (from the master, non-negotiable, identical in every mode and for 
   determines a library entry is wrong (bad subject match, revoked rights, superseded pick),
   remove it via `removeEntry()` rather than leaving a dangling bad reference for future episodes.
 
-- **FINAL ACCEPTANCE + NO-ARCHIVE RESET:** After delivering the exact final MP4, ask the user
+- **OPTIONAL DESTRUCTIVE RESET + NO-ARCHIVE:** Normal production completes non-destructively through S28-S30. Only when optional destructive workspace reset is requested, ask the user
   whether it passes. A first affirmative reply only records `FINAL RENDER PASSES` through
   `npm run final:accept -- EPxxx --mark-pass --confirmation "FINAL RENDER PASSES"`; it never
   deletes anything. Then ask separately: “Are you sure the final is accepted and I can reset

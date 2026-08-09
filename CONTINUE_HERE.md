@@ -8,7 +8,17 @@ Substitute the real episode id for `<EPxxx>` throughout. Never copy a literal ep
 number out of this file — `build/tools/CLAUDE.md` bans hardcoded episode ids, and
 `test_execution_blueprint.mjs` scans for them.
 
-## Starting a new episode
+## Normal production entry
+
+Normal new-job intake and resume are owned by the persistent supervisor. Jobs enter through the production inbox; the supervisor claims them, allocates the episode, prepares inputs, establishes the configured mode, runs preflight, and drives the recorded lifecycle through S30.
+
+```powershell
+npm.cmd run autopilot -- --watch
+```
+
+`--once` and `--dry-run` are diagnostic/testing modes. The manual commands in the legacy section below are engineering/recovery diagnostics, not normal per-project lifecycle instructions.
+
+## Legacy manual diagnostic/recovery routes
 
 1. Read `AGENTS.md`, `PRODUCTION_MASTER.md`, `PIPELINE_STATE.md`, then
    `build/STAGE_STATUS.md` when present.

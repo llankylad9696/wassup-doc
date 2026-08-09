@@ -75,7 +75,11 @@ It writes START, 15-second heartbeat, PASS/FAIL/INTERRUPTED, command, actor, evi
 exact next action to `build/stage_journal.json` and `build/STAGE_STATUS.md`; either agent reads
 those immediately after `PIPELINE_STATE.md`, so a switch remains possible even mid-command.
 
-## 0. INTERACTION CONTRACT (hard rule)
+## 0. NORMAL PRODUCTION CONTRACT (hard rule)
+
+**Current Phase 3.4 production truth (supersedes the legacy per-episode instructions immediately below):** normal production is zero-touch persistent operation. A job appears in `production/inbox`; the persistent supervisor claims it, allocates the episode, prepares inputs, establishes the globally configured production mode, runs preflight, and drives S01â€“S30. The supported runtime front door is `npm.cmd run autopilot -- --watch`; `--once` and `--dry-run` are diagnostic/testing modes. No routine per-project user command or approval belongs to this lifecycle.
+
+The supervisor owns prepare, production mode, preflight, recovery, outer-supervisor workflow dispatch, guarded S25 assembly, repair loops, QA, delivery completion, and non-destructive project close. Individual package commands remain canonical internal stage routes and diagnostics, not the normal operator entrypoint. The optional final-acceptance/reset sequence remains user-only destructive maintenance, never a normal delivery requirement.
 
 An episode build has **four** intentional user-facing stops. The authoritative classification —
 including the conditional stops, the machine conditions that are *not* stops, and the code site
@@ -1191,7 +1195,9 @@ clear pass below — episode inputs, script, prompts file, render intermediates 
 transcription artifacts, assets/nano staging, loose logs. The actual removal only executes as
 part of the two-message final-acceptance flow. PROMOTE before accepting (persistent libraries are
 never touched).
-**NEXT-EPISODE INTAKE (automatic doctrine).** When the user confirms the episode is uploaded /
+**NEXT-EPISODE INTAKE (persistent doctrine).** Normal intake is a job appearing in `production/inbox`: the persistent supervisor claims it, allocates episode identity, prepares inputs, establishes configured mode, runs preflight, and starts or resumes automatically. It does not wait for an upload/moving-on confirmation and does not invoke destructive reset. The job contract, not this prose, defines input fields. The legacy text below is historical pre-Phase 3.4 intake guidance.
+
+**Legacy intake guidance.** When the user confirms the episode is uploaded /
 "moving on": (1) the cleanup pass already ran as part of accepted-final reset (or preview it first
 with `npm run reset` if unsure what remains); (2) reset PIPELINE_STATE.md to
 "idle — awaiting next episode" (keep LESSONS.md forever — it never resets); (3) look for the
@@ -1237,8 +1243,8 @@ flagged in PIPELINE_STATE.md, never silent.
 | Ready-made blocks/components            | `/hyperframes-registry` (`hyperframes add`) before hand-rolling |
 | Stock footage/photos                    | schema-v3 library census, then every enabled relevant stock provider; independent combined-batch review |
 | Open-license diagrams/photos/maps       | `npm run openmedia -- "<query>"` (Tier 4b, before AI)     |
-| All chapter renders (primary)           | user-owned `run_episode.mjs`; its audited render producer chooses the declared execution target and verifies identical evidence |
-| Episode shipped / "moving on"           | `npm run reset -- EpXXX` (§13 hygiene, mechanized)        |
+| All chapter renders (primary)           | S25 outer-supervisor-owned guarded assembly via canonical `run:episode`; its audited render producer verifies identical evidence |
+| Normal delivery completion              | S28 -> S29 -> S30 machine evidence and non-destructive project close |
 | Suite-relevant lesson learned           | `state.mjs log "<msg>" --level error\|fix --suite`         |
 | Documentary episode (no talking head)   | Master §1 documentary variant + read /faceless-explainer (invented-visual craft) and /motion-graphics (scene design) BEFORE storyboarding; pipeline/gates unchanged |
 | Captions burned into footage             | DEFAULT since 2026-07-10 — `gen.mjs` composites a `.cc-bar` caption strip from the episode transcript (word-level, same source snap_timestamps.mjs uses), one cue per chapter window; SRT sidecar via ytmeta still ships alongside for accessibility/toggle, but the video itself is captioned on arrival — most viewers watch muted/social-scroll. /embedded-captions is for a heavier bespoke identity treatment on a special request only. |
@@ -1413,7 +1419,11 @@ run identical files under different host policies; the hard gate detects that co
 storyboarding or sourcing. Host outbound access must be enabled by the execution environment,
 not simulated, bypassed, or hidden by repository code.
 
-## 17. FINAL ACCEPTANCE AND STORAGE RESET
+## 17. OPTIONAL DESTRUCTIVE WORKSPACE RESET AUTHORIZATION
+
+Normal delivery completes through S28 -> S29 -> S30 with machine evidence and a non-destructive
+project close. It neither calls nor depends on `final_acceptance.mjs` or `reset_episode.mjs`.
+The user-confirmation sequence below is the separate optional destructive maintenance path.
 
 Final delivery is not cleanup authorization. Ask “Does the final render pass?” first. If the
 user explicitly confirms, record phase one with `final_acceptance.mjs`; then ask in a separate
