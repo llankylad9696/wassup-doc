@@ -195,10 +195,30 @@
         "hold": {
           "meaning": "seconds the item card holds before release",
           "renderShape": "number",
-          "renderRequired": true,
+          "renderRequired": false,
           "category": "DETERMINISTIC_DERIVATION",
-          "source": "production/FORMAT_DNA.json pacing envelope (proofHoldSec)",
+          "source": "UNRESOLVED -- see ownershipOpenQuestion below",
           "note": "Constant 2.4 across all 13 EP001 rows -- a policy value that was copied by hand, not a per-item decision.",
+          "ownershipOpenQuestion": [
+            "2026-08-09, Phase 3.0 slice C/D. The source declared here until this commit was",
+            "'production/FORMAT_DNA.json pacing envelope (proofHoldSec)'. That is provably wrong and could",
+            "not have produced the historical values: proofHoldSec is the RANGE [4.5, 8], EP001's hold is",
+            "2.4, and a range constrains a value without choosing one -- the same argument this contract",
+            "already uses to classify chapter membership as CREATIVE_AUTHORED.",
+            "",
+            "renderRequired is therefore false for now, which is also what the renderer actually says:",
+            "gen.mjs:1574 reads `it.hold ?? Math.max(2.5, Math.min(5, dur * 0.15))` and then clamps to",
+            "min(5, dur - 0.5). Unlike the SPECIAL slots, an absent hold is a guarded fallback, not a crash.",
+            "",
+            "Two defensible owners, and they differ materially, so this is a user decision and not one the",
+            "producer may make for itself:",
+            "  (a) DETERMINISTIC_DERIVATION from the renderer's OWN existing envelope rule, restated here and",
+            "      computed upstream. Changes no render output; only makes the value explicit before the",
+            "      renderer, exactly as needsPlate is being made explicit. Note it does not reproduce EP001's",
+            "      2.4 either -- 2.4 is below that rule's own 2.5 floor, so EP001 was a hand-authored override.",
+            "  (b) CREATIVE_AUTHORED per-item pacing, authored in editorialScenes[] like storyAt.",
+            "Until it is decided, the producer must emit hold ONLY when it can name the rule that chose it."
+          ],
           "inEditorialScenes": false
         },
         "org": {

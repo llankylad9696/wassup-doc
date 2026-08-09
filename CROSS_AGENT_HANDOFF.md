@@ -18,15 +18,18 @@ the rest alone unless the underlying canonical document changed.
 
 ```
 repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
-BASE ENGINEERING HEAD    89c37d6
+BASE ENGINEERING HEAD    ba1c5de
 CURRENT REPOSITORY HEAD  verify with `git rev-parse --short HEAD`
 worktree state           verify with `git status --short`
 as of                    2026-08-09
 ```
 
-**GATE REAPPROVAL IS PENDING AS OF `89c37d6`, and slice B added to it** —
+**GATE REAPPROVAL IS PENDING, and slices B and C added to it.** Slice B:
 `build/tools/author_storyboard_draft.mjs`, `build/tools/storyboard_cycle.mjs`,
-`build/tools/lib/scene_bindings.mjs`. Everything below still applies.
+`build/tools/lib/scene_bindings.mjs`. Slice C: `build/config/legacy_data_contract.json`,
+`build/tools/lib/editorial_scenes.mjs`, `build/tools/lib/gate_integrity.mjs`, and two new
+HARDCODED files `build/tools/lib/render_input.mjs`, `build/tools/test_render_input.mjs`.
+Everything below still applies.
 
 Slice A edited four HARDCODED files
 (`build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`,
@@ -557,6 +560,37 @@ rule selected the words."* That is the standing test for whether a serializer de
 
 ## LAST COMPLETED ACTION
 
+**Slice C is implemented, tested and committed (`ba1c5de`).** The typed renderer-neutral
+`render_input` schema and its material identity now exist in `build/tools/lib/render_input.mjs`
+(new, HARDCODED). `npm run test:render-input` — 23/23, in memory, no episode, no model, no spend.
+
+What landed, and the judgment calls a reviewer should check rather than assume:
+
+1. **The contract gained `renderShape` / `renderRequired` / `emitFixed`.** Slice A made the contract
+   executable for the AUTHORED half; slice C needs the same for the DERIVED half, or the validator
+   would have had to enumerate legacy field names in a second place. Requiredness and transport type
+   are now declared data. Loosening one is the same class of change as loosening a category.
+2. **The card copy/arity/placement reading is now shared, not duplicated.** `makeCardCheckers()`,
+   `corpusDigits()` and `untraceableStatTokens()` were extracted from `editorial_scenes.mjs` and are
+   imported by both the lock gate and the render-input gate. Behaviour is unchanged (`test:editorial`
+   still 30/30) — this closes the case where the authoring gate and the downstream gate could accept
+   different things.
+3. **Identity is a WHITELIST, not a blacklist.** `materialPayload()` names the fields that count, so
+   a producer that later stamps a run id, cost or wall-clock time into the document cannot leak it
+   into identity by accident. Both directions are pinned by tests: every material input (episode,
+   duration, media binding, locked media ORDER, any source digest, snapped timing, luminance-derived
+   `needsPlate`, authored copy, chapter grouping) invalidates; runtime noise does not.
+4. **`readRenderInput()` refuses a hand-edited artifact.** Hand-editing the render input would be the
+   `build/data.mjs` bridge reappearing one layer up, so the stamped identity is re-checked on read.
+5. **`editorial_scenes.mjs` was moved from AUTO to HARDCODED.** Slice A left it in the AUTO block
+   while the note it wrote there argued the HARDCODED case, and this file already described it as
+   HARDCODED. Corrected inside the same pending reapproval batch.
+
+Also proven and worth not re-deriving: the chapter rows must be contiguous from 0 to `DURATION`
+(a gap is footage no slice renders), item rows carry timeline order (slice/concat read it), and
+`recap[].t` must fall inside the AUTHORED `recapWindow` — the window is authored, the stagger in it
+is derived.
+
 **Slice A is implemented, tested and committed (`b7236ba`).** The locked storyboard now carries
 `editorialScenes[]`, so the global/editorial-card package has a real owner instead of being
 hand-written into `build/data.mjs`.
@@ -615,7 +649,72 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**RESUME HERE. Start slice C.** Everything above it is decided, traced and committed; nothing below
+**RESUME HERE. Slice D is BLOCKED on one field-ownership decision; everything else in D is
+unblocked and specified below.**
+
+### FIELD OWNERSHIP BLOCKER — `ITEMS[].hold`. USER DECISION REQUIRED.
+
+Found while specifying slice D, reported rather than worked around. The contract declared
+`hold`'s source as "production/FORMAT_DNA.json pacing envelope (proofHoldSec)". **That is provably
+wrong and cannot have produced the historical values:** `proofHoldSec` is the RANGE `[4.5, 8]`,
+EP001's `hold` is `2.4`, and a range constrains a value without choosing one — the identical
+argument this contract already uses to classify chapter membership as CREATIVE_AUTHORED.
+
+Unlike the `SPECIAL` slots, an absent `hold` is **not** a crash: `gen.mjs:1574` reads
+`it.hold ?? Math.max(2.5, Math.min(5, dur * 0.15))`, then clamps to `min(5, dur - 0.5)`. So slice C
+set `renderRequired: false` and replaced the false source with an `ownershipOpenQuestion` block in
+the contract. Nothing was invented, and the producer must emit `hold` only once it can name the rule
+that chose it.
+
+Two defensible owners, materially different:
+
+```
+(a) DETERMINISTIC_DERIVATION from the renderer's OWN existing envelope rule, restated in the
+    contract and computed upstream. Changes no render output; only makes the value explicit
+    before the renderer, exactly as needsPlate is being made explicit. Note it does not
+    reproduce EP001's 2.4 either -- 2.4 is below that rule's own 2.5 floor, so EP001 was a
+    hand-authored override.
+(b) CREATIVE_AUTHORED per-item pacing, authored in editorialScenes[] alongside storyAt.
+```
+
+Claude's recommendation is **(a)**: it is the rule already in force, it is honest about who chose
+the number, and it keeps a per-item authoring burden off every future episode. But it is a pacing
+decision, so the user picks.
+
+### The rest of slice D, already resolved — do not re-derive
+
+```
+producer file          build/tools/author_render_input.mjs (new -> HARDCODED, judge-adjacent)
+episode identity       episodeFrom() from lib/stage_journal.mjs -- never a literal
+DURATION               build/storyboard/final.json#durationSec
+LOCKED_MEDIA_PATHS     build/storyboard_compiled.json#mediaRows[].file, in order
+item numbers           lib/scene_bindings.mjs itemNumberForBeat() over the script beat ids
+name / cue / startSec  lib/entity_manifest.mjs loadEntities({root, episode}) -- already aligns
+                       each item's opening sentence to transcript words and emits cue + startSec
+announce               lib/transcript_cue.mjs resolveCue() against the canonical transcript
+                       resolved by lib/transcript_path.mjs resolveTranscript()
+img                    assets/history/history_manifest.json assets[] (keyed by beatId + file)
+needsPlate             build/media_geometry.json measured luminance -- NOTE the file does not
+                       exist yet for EP900; media:geometry must run first, and it still imports
+                       build/data.mjs at measure_media_geometry.mjs:62 until slice G removes it
+editorial half         final.json#editorialScenes[] -> special / chapters / item card copy,
+                       copied verbatim; the producer fails closed and writes none of it
+stat traceability      checkRenderStatTraceability({doc, contract, corpus}) with the script
+                       claims + transcript as corpus
+```
+
+`REQUIRED_SOURCE_KINDS` in `lib/render_input.mjs` is the exact provenance set slice D must pin:
+`legacyDataContract, storyboardFinal, storyboardCompiled, transcript, scriptPackage,
+mediaSelections, mediaGeometry`.
+
+Then E (serializer), F, G, H, I in the proven canonical order recorded above. No stage before
+`data.mjs` may depend on `data.mjs`.
+
+---
+
+**Historical, for provenance: the slice-C brief that has now been carried out.**
+
+**Start slice C.** Everything above it is decided, traced and committed; nothing below
 it is started. Do not re-derive the ownership matrix, do not re-run the dependency traces, do not
 repeat the Sol review, and **do not reopen slices A or B** — both are implemented, tested and
 committed, and slice B's authoring-state contract was decided by the user, not inferred.
@@ -646,6 +745,7 @@ step 2  geometry dependency trace       cycle 1 confirmed + removable           
 step 3  storyboard-compile trace        cycle 2 does not exist                   (this file)
 step 4  SLICE A  editorialScenes[]      schema + contract-driven gate + 20 tests  b7236ba
 step 5  SLICE B  authoring contract     scaffold + payload validation, 30 tests   89c37d6
+step 6  SLICE C  render_input schema    typed schema + material identity, 23 tests ba1c5de
 ```
 
 Slice B also closed two gaps found while wiring it, both worth knowing so they are not re-derived:
@@ -720,7 +820,7 @@ deterministic derivation, and whether it touches a gate-pinned file:
 |---|---|---|---|---|
 | A | ~~Storyboard schema carries `editorialScenes[]`~~ **DONE `b7236ba`** | `build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`, `build/tools/lib/editorial_scenes.mjs` (new), `build/tools/storyboard.mjs`, `build/tools/lib/gate_integrity.mjs`, `build/tools/test_editorial_scenes.mjs` (new), `package.json`, `build/tools/test_architecture_regressions.mjs` | schema for creative data | **HARDCODED** (all but package.json) |
 | B | ~~Authoring stage populates it~~ **DONE `89c37d6`** | `build/tools/author_storyboard_draft.mjs` (**not** `llm_draft_storyboard.mjs`), `build/tools/storyboard_cycle.mjs`, `build/tools/lib/editorial_scenes.mjs`, `build/tools/lib/scene_bindings.mjs`, `build/tools/test_editorial_scenes.mjs` | **creative authoring** | **HARDCODED** |
-| C | `render_input` schema + identity | new `build/tools/lib/render_input.mjs` | deterministic | new → **HARDCODED** |
+| C | ~~`render_input` schema + identity~~ **DONE `ba1c5de`** | `build/tools/lib/render_input.mjs` (new), `build/tools/test_render_input.mjs` (new), `build/config/legacy_data_contract.json`, `build/tools/lib/editorial_scenes.mjs`, `build/tools/lib/gate_integrity.mjs`, `package.json`, `build/tools/test_architecture_regressions.mjs` | deterministic | **HARDCODED** (all but package.json) |
 | D | Deterministic producer | new `build/tools/author_render_input.mjs` | deterministic | new → HARDCODED (judge-adjacent) |
 | E | Compatibility serializer → `build/data.mjs` | new `build/tools/serialize_data_module.mjs` | deterministic, **zero creative decisions** | new → HARDCODED |
 | F | Snap-timestamp ownership move | `build/tools/snap_timestamps.mjs` (AUTO), `build/tools/guard_snap.mjs` (**HARDCODED**), `build/pipeline.contract.mjs` (**HARDCODED**) | deterministic | mixed |
