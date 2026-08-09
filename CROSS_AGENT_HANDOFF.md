@@ -18,13 +18,17 @@ the rest alone unless the underlying canonical document changed.
 
 ```
 repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
-BASE ENGINEERING HEAD    b7236ba
+BASE ENGINEERING HEAD    89c37d6
 CURRENT REPOSITORY HEAD  verify with `git rev-parse --short HEAD`
 worktree state           verify with `git status --short`
 as of                    2026-08-09
 ```
 
-**GATE REAPPROVAL IS PENDING AS OF `b7236ba`.** Slice A edited four HARDCODED files
+**GATE REAPPROVAL IS PENDING AS OF `89c37d6`, and slice B added to it** —
+`build/tools/author_storyboard_draft.mjs`, `build/tools/storyboard_cycle.mjs`,
+`build/tools/lib/scene_bindings.mjs`. Everything below still applies.
+
+Slice A edited four HARDCODED files
 (`build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`,
 `build/tools/storyboard.mjs`, `build/tools/lib/gate_integrity.mjs`) and added two new HARDCODED
 files (`build/tools/lib/editorial_scenes.mjs`, `build/tools/test_editorial_scenes.mjs`). Every
@@ -341,12 +345,13 @@ real episode in the repository.
 
 1. **`build/data.mjs` — OPEN.** The manual/agent-authored composition bridge. Phase 3.0's entire
    subject. Detail above.
-2. **Global/editorial-card copy has no upstream owner — HALF CLOSED (`b7236ba`).** The locked
-   storyboard schema now *carries* the data and hard-refuses an incomplete or dishonestly-filled
-   package (slice A). It is not yet *populated* by any authoring stage, so no episode has an
-   editorial layer today and the blocker stays open until slice B lands. Note the failure mode this
-   deliberately creates in the meantime: any storyboard lock attempted before slice B will fail with
-   `editorialScenes[] is missing or empty`. That is the gate working, not a regression.
+2. **Global/editorial-card copy has no upstream owner — STRUCTURALLY CLOSED (`b7236ba`+`89c37d6`),
+   not yet exercised.** The locked storyboard carries the data, refuses an incomplete or dishonestly
+   filled package, and an authoring path exists end to end (scaffold → payload → lock-strict
+   validation → hash-bound through the revision cycle). What has NOT happened is a real episode
+   actually authoring one: no `editorialScenes[]` exists for any episode today, and the bounded S21
+   canary is deliberately deferred until A–I are green. Until then, expect any storyboard lock to
+   fail with `editorialScenes[] is missing or empty` — that is the gate working, not a regression.
 3. **`snap_timestamps.mjs` is a second writer to `data.mjs` — OPEN.** Found by Sol, verified by
    Claude: it regex-rewrites `announce`/`end` inside the module's source (`:138`) and writes the file
    back to disk (`:275`), covering `ITEMS`, `CHAPTERS`, `SPECIAL` and `RECAP`. A generated artifact
@@ -610,9 +615,28 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**RESUME HERE. Start slice B.** Everything above it is decided, traced and committed; nothing below
+**RESUME HERE. Start slice C.** Everything above it is decided, traced and committed; nothing below
 it is started. Do not re-derive the ownership matrix, do not re-run the dependency traces, do not
-repeat the Sol review, and **do not reopen slice A** — it is implemented, tested and committed.
+repeat the Sol review, and **do not reopen slices A or B** — both are implemented, tested and
+committed, and slice B's authoring-state contract was decided by the user, not inferred.
+
+**SLICE B'S ACCEPTED STATE MODEL — binding on C–I.** Three states stay separate:
+
+```
+authoring scaffold  ->  authored payload  ->  locked valid storyboard
+(requirements only)     (complete creative)   (strictly validated)
+```
+
+The scaffold (`buildEditorialScaffold()`) is prompt/worklist input, never a storyboard artifact,
+and never authoritative creative state. An earlier design had the authoring tool emit a
+deliberately-invalid `editorialScenes[]` so the strict validator's errors would act as the worklist;
+the user rejected it because it blurs draft and locked-valid state and teaches the lock gate to
+treat "missing required prose" as a normal intermediate condition. **The lock gate must only ever
+see complete work.** An incomplete authoring response is a failed run, not a draft to lock later.
+Carry this into slice D: the producer fails closed on a missing authored value and never fills one.
+
+Chapter grouping is supplied by the authored payload only. The scaffold publishes which items exist
+and stops; nothing deterministic may group them.
 
 Completed so far in Phase 3.0:
 
@@ -621,9 +645,41 @@ step 1  field-ownership matrix frozen   build/config/legacy_data_contract.json  
 step 2  geometry dependency trace       cycle 1 confirmed + removable            (this file)
 step 3  storyboard-compile trace        cycle 2 does not exist                   (this file)
 step 4  SLICE A  editorialScenes[]      schema + contract-driven gate + 20 tests  b7236ba
+step 5  SLICE B  authoring contract     scaffold + payload validation, 30 tests   89c37d6
 ```
 
-**SLICE B FILE CORRECTION — the slice table below was wrong and is now fixed.** Slice B was
+Slice B also closed two gaps found while wiring it, both worth knowing so they are not re-derived:
+
+- **`storyboard_cycle.mjs:81` did not compare `editorialScenes`.** The revision payload carries the
+  whole storyboard object, so the editorial layer was hash-bound into each revision — but the
+  final-vs-last-revision equality check named `{durationSec, beats, audioAllocations, pacingPlan}`
+  explicitly and stopped there. The episode's entire authored card package was therefore swappable
+  *after* the independent review that approved it, with the cycle still locking clean. Now included.
+- **Item coverage had no check.** `validateEditorialScenes()` gained `expectedItemNumbers`, supplied
+  by whichever caller knows the episode's real items (the authoring stage and, in slice D, the
+  producer). A silently-skipped item now fails at authoring time instead of rendering as a blank
+  card, and every item must land in exactly one chapter.
+
+Known limitation, deliberately not fixed: `storyboard_cycle.mjs` refuses a revision whose
+`sceneGraphHash` is unchanged, and `editorialScenes` is correctly not part of that hash. A
+copy-only revision therefore cannot be submitted as a distinct cycle revision. That is existing
+scene-graph-iteration behaviour, not something slice B changed; raise it only if a real episode
+needs a copy-only revision round.
+
+**Immediate next action: slice C** — the `render_input` schema and identity, in a new
+`build/tools/lib/render_input.mjs`. It is a narrow compatibility render-input model, **not** the
+canonical IR; do not start the full IR, and do not let it grow toward one. Identity is hash-bound to
+episode identity, source identities, schema and policy versions — never timestamps, run ids,
+temporary paths, cost or journal noise. Then D (producer), E (serializer), F, G, H, I in the proven
+canonical order recorded above. No stage before `data.mjs` may depend on `data.mjs`.
+
+`build/tools/test_editorial_scenes.mjs` is the established pattern for C–I's tests: in-memory
+fixtures, no episode, no model, no spend, and any fixture describing contract-owned data is
+synthesized FROM the contract rather than hand-written.
+
+---
+
+**SLICE B FILE CORRECTION (resolved in `89c37d6`, kept for provenance).** Slice B was
 assigned to `build/tools/llm_draft_storyboard.mjs`. That tool does **not** author storyboards. Its
 own header states it "never authors a revision itself", because an LLM inventing or reshuffling
 media bindings would produce a plausible-looking scene graph that fails `storyboard_cycle.mjs`'s
@@ -663,7 +719,7 @@ deterministic derivation, and whether it touches a gate-pinned file:
 | # | Slice | Likely files | Kind | Gate |
 |---|---|---|---|---|
 | A | ~~Storyboard schema carries `editorialScenes[]`~~ **DONE `b7236ba`** | `build/config/legacy_data_contract.json`, `build/config/storyboard_intelligence.json`, `build/tools/lib/editorial_scenes.mjs` (new), `build/tools/storyboard.mjs`, `build/tools/lib/gate_integrity.mjs`, `build/tools/test_editorial_scenes.mjs` (new), `package.json`, `build/tools/test_architecture_regressions.mjs` | schema for creative data | **HARDCODED** (all but package.json) |
-| B | Authoring stage populates it | `build/tools/author_storyboard_draft.mjs` (**not** `llm_draft_storyboard.mjs` — see the correction above), `build/tools/storyboard_cycle.mjs` | **creative authoring** | **HARDCODED** / **HARDCODED** |
+| B | ~~Authoring stage populates it~~ **DONE `89c37d6`** | `build/tools/author_storyboard_draft.mjs` (**not** `llm_draft_storyboard.mjs`), `build/tools/storyboard_cycle.mjs`, `build/tools/lib/editorial_scenes.mjs`, `build/tools/lib/scene_bindings.mjs`, `build/tools/test_editorial_scenes.mjs` | **creative authoring** | **HARDCODED** |
 | C | `render_input` schema + identity | new `build/tools/lib/render_input.mjs` | deterministic | new → **HARDCODED** |
 | D | Deterministic producer | new `build/tools/author_render_input.mjs` | deterministic | new → HARDCODED (judge-adjacent) |
 | E | Compatibility serializer → `build/data.mjs` | new `build/tools/serialize_data_module.mjs` | deterministic, **zero creative decisions** | new → HARDCODED |
