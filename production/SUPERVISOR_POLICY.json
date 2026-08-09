@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "productionMode": "codex-only",
+  "intakeRoot": "production/inbox",
+  "activeRoot": "production/jobs",
+  "completedRoot": "production/completed",
+  "concurrency": 1,
+  "retryLimit": 3,
+  "noProgressLimit": 2,
+  "leaseTimeoutSeconds": 900,
+  "watchPollSeconds": 15,
+  "reasoningAdapter": "codex-cli",
+  "reasoning": {
+    "tier": "cheap",
+    "codexModel": "gpt-5.6-luna",
+    "allowHeavyEscalation": false
+  },
+  "costPolicy": "build/config/llm_routing.json"
+}

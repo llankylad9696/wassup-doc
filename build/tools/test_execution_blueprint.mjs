@@ -170,8 +170,9 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_render_bridge.mjs", // neutral synthetic episode identity used by the in-memory bridge
   "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
-  "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
-  "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
+"build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
+"build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
+"build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
   "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements

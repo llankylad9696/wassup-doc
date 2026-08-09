@@ -63,6 +63,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/recovery_resolver.mjs",
   "build/tools/resume_episode.mjs",
   "build/tools/test_recovery_resume.mjs",
+  // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
+  // episode reservation, and outer-agent dispatch. It must fail closed on any change.
+  "build/tools/autopilot.mjs",
+  "build/tools/lib/autopilot_supervisor.mjs",
+  "build/tools/test_autopilot_supervisor.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.
@@ -315,6 +320,7 @@ export const GATE_FILES_HARDCODED = [
   "production/DESIGN.md",
   "production/FORMAT_DNA.json",
   "production/EXECUTION_MAP.json",
+  "production/SUPERVISOR_POLICY.json",
   "production/OWNED_SFX_LIBRARY.json",
   "production/OPERATIONAL_PLAN.md",
   "production/KPI_MONITORING.md",

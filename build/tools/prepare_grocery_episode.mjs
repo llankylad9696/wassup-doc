@@ -163,6 +163,4 @@ console.log(`script -> ${scriptDestination}`);
 console.log(`voice  -> ${narrationDestination}`);
 console.log(`record -> ${intakeDestination}`);
 console.log("");
-console.log("NEXT (interactive user terminal):");
-console.log(`  $env:PRODUCTION_AGENT='user'; npm.cmd run mode -- claude+codex --episode ${episode}`);
-console.log("  npm.cmd run preflight");
+console.log("NEXT: the persistent autopilot establishes its globally configured mode and preflight.");

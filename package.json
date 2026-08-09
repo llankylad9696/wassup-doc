@@ -77,6 +77,7 @@
     "test:providers": "node build/tools/test_provider_contracts.mjs",
     "test:architecture": "node build/tools/test_architecture_regressions.mjs",
     "test:zero-touch": "node build/tools/test_zero_touch_delivery.mjs",
+    "autopilot": "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs",
     "test:gates": "node build/tools/audit_gate_security.mjs",
     "test:sfx": "node build/tools/test_sfx_library.mjs",
     "test:grocery": "node build/tools/test_grocery_sourcing.mjs",

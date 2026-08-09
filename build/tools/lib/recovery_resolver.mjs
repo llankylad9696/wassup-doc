@@ -59,24 +59,32 @@ export function commandFor(stage,episode){
   // rendered `music:apply -- EP###`, although that producer requires `--plan`). Recovery never
   // executes this boundary, so it must report the boundary rather than invent a command.
   if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage")return null;
-  return stage?.script?`${process.platform==="win32"?"npm.cmd":"npm"} run ${stage.script}${episode?` -- ${episode}`:""}`:null;
+  return invocationFor(stage,episode)?.displayCommand||null;
+}
+// The same restricted object is used for display and execution; arbitrary shell
+// text is never parsed or executed by recovery.
+export function invocationFor(stage,episode){
+  if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage"||!stage?.script||!episode)return null;
+  const executable=process.platform==="win32"?"npm.cmd":"npm",args=["run",stage.script,"--",episode];
+  return {executable,args,displayCommand:`${executable} ${args.join(" ")}`,packageScript:stage.script,episode};
 }
 export function runRecoveryController({root=process.cwd(),episode,map,getJournal,inspectGate,execute,emit=()=>{}}) {
-  let gateState=inspectGate(),recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState});
+  let gateState=inspectGate(),recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState}),advances=0;
   for(;;){
     const row=recovery.firstRequired;
-    if(!row)return {outcome:"complete",recovery,gateState};
+    if(!row)return {outcome:"complete",recovery,gateState,advances};
     if(!gateState.ok)return {outcome:"gate-not-ready",recovery,gateState};
     const stage=(map.stages||[]).find(x=>x.id===row.id),decision=decideResumeAction(row,stage);
-    if(decision.action!==ResumeAction.RUN)return {outcome:"stop",recovery,gateState,stage,decision};
-    const command=commandFor(stage,episode);
-    if(!command||!stage?.script)return {outcome:"stop",recovery,gateState,stage,decision:{action:ResumeAction.STOP,reason:"no canonical package-script command is declared"}};
-    emit({type:"execute",stage,command});
-    const result=execute({stage,command});
-    if(result?.status!==0)return {outcome:"execution-failed",recovery,gateState,stage,command,result};
+    if(decision.action!==ResumeAction.RUN)return {outcome:advances?"progressed-to-boundary":"stop",recovery,gateState,stage,decision,advances};
+    const invocation=invocationFor(stage,episode);
+    if(!invocation)return {outcome:advances?"progressed-to-boundary":"stop",recovery,gateState,stage,decision:{action:ResumeAction.STOP,reason:"no canonical package-script invocation is declared"},advances};
+    emit({type:"execute",stage,command:invocation.displayCommand,invocation});
+    const result=execute({stage,invocation});
+    if(result?.status!==0)return {outcome:"execution-failed",recovery,gateState,stage,command:invocation.displayCommand,invocation,result,advances};
     const before={id:row.id,state:row.state}; gateState=inspectGate(); recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState});
     const after=recovery.firstRequired;
-    if(after?.id===before.id&&after?.state===before.state)return {outcome:"no-progress",recovery,gateState,stage,command,result,error:`${stage.id} reported success but recovery position did not advance`};
+    if(after?.id===before.id&&after?.state===before.state)return {outcome:"no-progress",recovery,gateState,stage,command:invocation.displayCommand,invocation,result,advances,error:`${stage.id} reported success but recovery position did not advance`};
+    advances++;
   }
 }
 export function writeRecoveryFailureBundle({root=process.cwd(),episode,stage,event,map,journal,error,gateState}){const dir=path.join(root,"build","recovery_failures");fs.mkdirSync(dir,{recursive:true});const artifacts=evidenceFor(stage,episode).map(p=>({path:p,exists:fs.existsSync(path.join(root,p)),sha256:fs.existsSync(path.join(root,p))?sha(path.join(root,p)):null}));const row=resolveRecovery({root,episode,map,journal,gateState}).stages.find(x=>x.id===stage.id);const bundle={schemaVersion:2,createdAt:new Date().toISOString(),episode,stage:{id:stage.id,name:stage.name},runId:event?.runId||row?.event?.runId||null,command:commandFor(stage,episode),exitOrError:{classification:row?.state||"UNKNOWN",detail:String(error||row?.reason||"unknown")},artifacts,gateState,executionMapPosition:{requires:stage.requires||[],next:stage.next||null},recentJournalEvidence:(journal.history||[]).filter(x=>x.episode===episode).slice(-25),retryability:decideResumeAction(row||{state:"UNKNOWN"},stage),suggestedRepairScope:["inspect this stage's deterministic producer and listed artifacts","do not edit gate or policy source from production resume"]};const file=path.join(dir,`${episode}-${stage.id}-${Date.now()}.json`);fs.writeFileSync(file,`${JSON.stringify(bundle,null,2)}\n`);return file;}
