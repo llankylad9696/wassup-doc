@@ -2,7 +2,13 @@
 
 ## Current position
 
-- Episode in flight: **idle — awaiting the next episode mode declaration**.
+- Episode in flight: **EP900 (synthetic fixture)** — media selection accepted, `media:census`
+  READY 26/26, blocked before `media:geometry` on the `build/data.mjs` autonomy bridge. This line
+  read "idle" until 2026-08-09; it was stale.
+- Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
+  the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
+  resuming in a different agent session; it references the doctrine files rather than restating
+  them.
 - Resume front door for either agent: `CONTINUE_HERE.md`. It points to every mandatory
   doctrine/state file and the generated cursor's stage-specific `contextFiles.requiredNow`.
 - Exact cross-agent execution contract:

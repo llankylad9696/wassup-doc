@@ -1,0 +1,451 @@
+# CURRENT CROSS-AGENT HANDOFF
+
+Single copy-paste block for resuming work in a *different* agent session — a fresh Claude Code
+session, a Codex/Sol session, or a manual ChatGPT conversation when the Codex quota is exhausted.
+
+**This file is a pointer, not a second doctrine.** Stable architecture, stage contracts and gate
+rules live in the canonical documents referenced below and are not restated here. What this file
+owns is the volatile cross-agent position: where we are, what is accepted, what is blocked, and
+what happens next.
+
+Maintenance rule: rewrite the **POSITION**, **CURRENT BLOCKER**, **CLAUDE ↔ CODEX HISTORY**,
+**LAST COMPLETED ACTION** and **NEXT EXACT ACTION** sections whenever any of them changes. Leave
+the rest alone unless the underlying canonical document changed.
+
+---
+
+## POSITION
+
+```
+repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
+BASE ENGINEERING HEAD    2ca42ab
+CURRENT REPOSITORY HEAD  verify with `git rev-parse --short HEAD`
+worktree state           verify with `git status --short`
+as of                    2026-08-09
+```
+
+**BASE ENGINEERING HEAD** is the last repository state *before* this cross-agent documentation
+checkpoint was created — i.e. the newest commit carrying engineering work rather than handoff
+bookkeeping. It is deliberately not the live HEAD: the commit that adds or updates this file
+advances HEAD by definition, so a "current HEAD" recorded here would be wrong the moment it was
+written. Never trust a HEAD value read out of this document as the live one. Read the live one from
+Git, and treat any commits between the base and live HEAD as this file's own documentation history
+unless a diff shows otherwise.
+
+`2ca42ab` — `chore(EP900): run state from the post-reapproval library/census chain`
+`f0dee85` — `fix(library): owned-library candidacy separates media kind from declared media role`
+
+Between those two commits nothing in production logic changed. `2ca42ab` is pure pipeline
+run-state (history manifest, media-library index, stage journal, invocation log, `STAGE_STATUS.md`,
+plus the new `build/storyboard/media_census.json`) produced by re-running the library → review →
+preflight → census chain after the media-role gate reapproval. Selected media was not reopened;
+every selected asset's `fileSha256` is unchanged.
+
+Independently corroborated: a read-only Codex session on 2026-08-09 reported the same folder,
+the same short HEAD `2ca42ab`, and a clean worktree.
+
+---
+
+## PROJECT GOAL
+
+Wassup Doc is the production engine behind the **Grocery Verdict** YouTube channel and is intended
+to become a *channel-neutral* autonomous long-form video pipeline. The user supplies two files — a
+narration MP3 and a finished, placeholder-free script — and the system performs transcription,
+script-package completion, evidence-first media planning, owned-library and provider search,
+independent visual review, storyboard revision and lock, HyperFrames composition authoring, audits,
+render, semantic QA and delivery preparation, with durable resumable state at every stage
+(`CONTINUE_HERE.md`, "Simple interface, strict internals").
+
+The end state is explicitly **not** "an autonomous media pipeline". Per `AFTER_AUTONOMY_V1.md`, the
+planning layer must become an *adaptive creative director* whose production strategy is **resolved
+per episode, not fixed**, and the renderer must only execute decisions it did not invent.
+
+Portability is a hard requirement, not an aspiration: episode → episode, audience → audience,
+niche → niche, channel → channel, format → format, language → language, project → project, all
+**without editing universal pipeline code**. A new channel needs a profile; a new niche an adapter;
+a new episode only episode inputs.
+
+---
+
+## ARCHITECTURAL NORTH STAR
+
+```
+Universal Engine
+  → Platform Profile
+    → Channel Profile
+      → Audience Profile
+        → Niche Profile
+          → Format Archetype
+            → Episode
+              → Beat/section decisions
+```
+
+**Provenance note, so a reviewer does not over-trust this rendering.** The repository's canonical
+statement of this stack is in `AFTER_AUTONOMY_V1.md` ("Adaptive Creative Director"), where it reads
+`platform -> channel -> audience -> niche -> format -> language/locale -> episode -> beat`. The
+layer names *Universal Engine* and *Format Archetype* are the user's vocabulary from the current
+session and do **not** appear anywhere in the repository. Treat the `AFTER_AUTONOMY_V1.md` chain as
+authoritative and this one as the same idea in the user's words, with `language/locale` sitting
+between format and episode.
+
+Canonical sources — read these rather than trusting a summary:
+
+| Document | What it owns |
+|---|---|
+| `AFTER_AUTONOMY_V1.md` | The north star, the deferred-scope gate, the portability requirement, and what current work must not foreclose |
+| `AGENTS.md` | Cross-agent rules binding on both Claude and Codex |
+| `PRODUCTION_MASTER.md` | The production doctrine (schema-v3 section at the top is current) |
+| `PRODUCTION_EXECUTION_BLUEPRINT.md` + `production/EXECUTION_MAP.json` | The stage graph and exact cross-agent execution contract |
+| `CONTINUE_HERE.md` | The resume front door and mandatory startup sequence |
+| `PIPELINE_STATE.md` | Committed milestone state and the machine-appended live log |
+| `build/STAGE_STATUS.md` | The immediate operational checkpoint written by tools |
+| `LESSONS.md`, `SUITE_LESSONS.md` | Engineering lessons; why several floors and defaults are the way they are |
+| `CAPABILITIES_FOR_CLAUDE.md` | Authoritative map of retrieval/narration/image/map/sound/motion/review capabilities |
+| `build/audit/DOCTRINE_CONFLICTS.md` §B | The enumerated intentional user boundaries (never restate the count in prose — every prose copy has drifted) |
+| `build/audit/AUTONOMY_REMEDIATION_BASELINE.md` | Phase 0 before-numbers |
+
+---
+
+## LONG-TERM IR DIRECTION
+
+```
+ClaimGraph
+  → BeatGraph
+    → MediaIntentGraph
+      → CandidateGraph
+        → SelectionGraph
+          → EditGraph
+            → renderer RenderPlan
+```
+
+**Provenance note.** Of these seven, only three have any repository presence today:
+`build/tools/lib/selection_graph.mjs` exists and is live; `EditGraph` is named in
+`AFTER_AUTONOMY_V1.md`'s explicitly-deferred capability list; `MediaIntentGraph` is named as future
+work in the 2026-08-08 owned-library decision and was explicitly ruled **out of scope for Phase 2**.
+`ClaimGraph`, `BeatGraph`, `CandidateGraph` and `RenderPlan` appear nowhere in the repository — they
+are the user's session vocabulary for the intended direction. Nothing in the current phase may be
+justified by them.
+
+The Phase 3.0 render-input artifact described below is deliberately a **narrow compatibility
+render-input model, not the canonical IR**. Do not start the full IR during Phase 3.0.
+
+---
+
+## CURRENT PHASE
+
+**Phase 3.0 — eliminate the `build/data.mjs` manual autonomy bridge.**
+
+Objective:
+
+```
+authoritative upstream editorial artifacts
+  → typed renderer-neutral render input
+    → deterministic compatibility serializer
+      → generated build/data.mjs
+        → existing geometry/audit/storyboard/gen consumers
+```
+
+`build/data.mjs` must stop being creative source-of-truth and become a generated compatibility
+artifact. The same producer must serve the EP900 fixture and real production episodes with no
+source-code changes.
+
+**Phase numbering is session vocabulary, not a repository document.** There is no canonical
+phase-plan file; `MIGRATION_ROADMAP.md` covers deferred *hardware*-gated upgrades and is a different
+axis entirely. If a future session needs the phase history, it is in the conversation, not the repo.
+
+Status: **BLOCKED** at the field-ownership trace, before any code was written. See CURRENT BLOCKER.
+
+---
+
+## ACCEPTED / CLOSED WORK
+
+Phase 2 (media truth, selection, evidence, offline regression) is accepted. Do not reopen any of
+this without a genuine recurrence.
+
+```
+canonical media selection          ACCEPTED
+history:review                     PASS   (26 selections, 0 misses, five named reviewer models)
+history:apply                      PASS   (26/26 assets present)
+semantic review golden             FROZEN
+final-selection golden             FROZEN (finalSelectionInputHash
+                                   37e3715355b88f578b462a7f8a740283c5279ebd66b50ee1dc97c48688c30089)
+golden invalidation proofs         13/13 PASS
+routine EP900 remote
+  semantic-review calls            0      (measured by diffing llm_spend.json media-review
+                                          entries: 6276 before, 6276 after; 26 reuses, $0.0000)
+reviewer attribution               complete
+owned-library role filtering       PASS   (0 of 14 decorative backdrops admitted to a video
+                                          evidence beat)
+media:library-review               PASS   (26 verified misses, 0 selected assets)
+media:census                       READY  26/26 allocations
+```
+
+Historic rights failures remain in the `historical case not reproduced` state; do not reopen them
+without recurrence.
+
+Subsystems repaired and accepted during Phase 2, worth knowing so they are not re-derived: library
+geometry propagation; the starved-beat vs corpus-miss misdiagnosis; three latent bugs in the
+frontier materialization path; the reviewer-authorship attestation hole in the review ledger;
+episode provenance across three artifact types (`episodeFrom()`, fail-closed, never `episode: ""`);
+separation of the two golden identities; and the media-kind vs media-role candidacy contract
+(`build/tools/lib/media_role.mjs`, `build/config/media_library_roots.json` schema 2).
+
+---
+
+## CURRENT BLOCKER
+
+**A field-ownership blocker in Phase 3.0. Reported, not worked around. No code written.**
+
+`media:geometry EP900` fails because `build/data.mjs` does not exist. Five real importers:
+`measure_media_geometry.mjs` (`LOCKED_MEDIA_PATHS`), `compile_storyboard.mjs --verify`
+(`DURATION`, `LOCKED_MEDIA_PATHS`), `gen.mjs` (`ITEMS`, `RECAP`, `SPECIAL`, `CHAPTERS`, `DURATION`),
+`slice_episode.mjs` and `prepare_concat.mjs` (`CHAPTERS`). Source-text consumers: `audit_all`,
+`audit_crossref`, `audit_layout`, `audit_prose`, `snap_timestamps`, `guard_snap`.
+
+`storyboard.mjs:786` makes the transcript-sync check conditional on `data.mjs` existing, so
+**storyboard lock does not require it**. The producer's canonical slot is therefore after storyboard
+lock and before `media:geometry`.
+
+Derivable today — the bridge can own these:
+
+| field | authoritative source |
+|---|---|
+| `DURATION` | `storyboard/final.json.durationSec`; `compile_storyboard.mjs:42` already enforces exact equality |
+| `LOCKED_MEDIA_PATHS` | `storyboard_compiled.json` `mediaRows` order; enforced element-by-element at `:44-46` |
+| `ITEMS[].n`, `.cue` | `scripts/<EP>/beats.json` beat id + narration head |
+| `ITEMS[].announce`, `.end` | `lib/transcript_cue.mjs` cue resolution against `videos/<EP>/build/transcript/audio.json` — genuinely word-start bound, so the ±0.05s provenance check in `audit_all.mjs:203` is satisfiable honestly |
+| `ITEMS[].img`, `RECAP[].img` | accepted selections / `history_manifest.json` |
+
+**Not derivable — no upstream owner anywhere in the repository:**
+
+- **`SPECIAL`, 10 mandatory slots** (`gen.mjs` dereferences these unguarded and crashes without
+  them): `title`, `hookStat`, `promises`, `commentQ`, `midLikeCTA`, `summary`, `disclaimer`,
+  `prescription`, `poll2`, `outro`; plus 8 guarded-optional (`introTeaser`, `subscribeAsk`,
+  `ch0Stat`, `ch0Src`, `primaryBroll`, `illustrations`, `sectionCards`, `midrollTip`). Each carries
+  on-screen copy (`line`, `q`, `foot`, `kicker`, `title`, `chips[]`, `rows[]`, `wordmark`) **and**
+  its own start/end. None of it is spoken narration; none of it is in the transcript.
+- **`ITEMS[]` copy**: `name`, `sub`, `org`, `orgDetail`, `store`, `hold`.
+- **`CHAPTERS[]`**: ids and, critically, grouping. EP001 grouped ten items 10/9 | 8/7/6 | 5/4/3 |
+  2 | 1 — pacing judgment. `production/FORMAT_DNA.json` declares only fractional ranges, never
+  membership.
+- **`RECAP[]`**: `name` and per-row `t` stagger.
+
+Roughly 60 authored values for a ten-item episode.
+
+Evidence that this is real and not a search failure: `introTeaser`, `subscribeAsk`, `ch0Stat`,
+`midLikeCTA` and `midrollTip` appear in exactly three files repository-wide — `build/gen.mjs`,
+`build/tools/audit_prose.mjs`, `build/tools/audit_layout.mjs`. No config, no `FORMAT_DNA.json`, no
+script-package schema declares them. The historical EP001 module states it in its own header:
+authored "from `scripts/EP001/script.md` and `build/storyboard/final.json`", supplying "channel
+layout, **copy**, chapter timing, and cue anchors" (`git show 5c940f4:build/data.mjs`).
+
+Recommended owner layer (**awaiting the user's decision, not implemented**): a channel-level slot
+schema in `production/FORMAT_DNA.json` declaring which slots exist and their format role, plus a
+per-episode on-screen-copy artifact in the script package (`scripts/<EP>/`), which
+`scripts/CLAUDE.md` already assigns to Claude editorially. That split keeps timing derivation
+deterministic and copy editorial, and is the only arrangement found that keeps the serializer free
+of creative decisions.
+
+**Genericity hazard found during the trace, relevant to whatever resolution is chosen:**
+`scripts/EP001/beats.json` beats have **no `role` field**; only the fixture-generated
+`scripts/EP900/beats.json` does. A producer keyed on `role` would pass on EP900 and fail on the one
+real episode in the repository.
+
+---
+
+## OPEN AUTONOMY BLOCKERS
+
+1. **`build/data.mjs` — OPEN.** The manual/agent-authored composition bridge. Phase 3.0's entire
+   subject. Detail above.
+2. **On-screen editorial copy has no upstream owner — OPEN, and newly proven this session.** This is
+   the deeper of the two: even a perfect serializer cannot close #1 until this layer exists
+   somewhere authoritative.
+
+No other manual bridge has been *proven* this session. Absence of proof is not proof of absence —
+the trace above covered `data.mjs`'s consumers only.
+
+---
+
+## IMPORTANT INVARIANTS
+
+Binding on every agent. Violating one silently is worse than failing loudly.
+
+- **No fabricated evidence.** Never synthesise `verifiedContent`, `failedDimensions[]`, or an
+  independent critic verdict for media no critic reviewed. `DETERMINISTICALLY_INELIGIBLE` is not
+  `SEMANTICALLY_REVIEWED_FAIL`, and deterministic exclusions must stay structurally separate from
+  critic rejections (`deterministicExclusions[]` vs `rejected[]`).
+- **Rights and provenance.** Every selected asset carries rights evidence and attributable
+  provenance, in both the strict and tolerant review tiers.
+- **Bounded retries and cost.** The adaptive review frontier is bounded — `MAX_EXPANSION_ROUNDS=3`,
+  `MAX_REVIEWED_PER_BEAT=6`, `MAX_NEW_JUDGMENTS=12`, `INITIAL_REVIEW_BUDGET_PER_BEAT=3`. Never
+  blind-retry a render crash; classify, propose a permanent fix, get approval, then retry.
+- **Resumability.** Durable state at every stage. Claude and Codex resume each other from
+  `PIPELINE_STATE.md`, manifests, review records and run summaries — **never from private chat
+  context**.
+- **Deterministic state integrity.** Same material inputs → same semantic identity. Policy versions
+  are behaviour fingerprints (sha256 of the rules in force), never hand-maintained constants. Atomic
+  write, temp → validate → promote. No timestamps or run ids inside material identity.
+- **Semantic alignment.** The independent critic is the only authority on whether media satisfies a
+  beat's `mustShow` / `mustAvoid` / intent. Live floors are in `build/tools/lib/review.mjs`
+  `scoreCandidate()` and nowhere else: strict `semantic >= 8` / `weighted >= 75`; tolerant
+  `semantic >= 5` / `weighted >= 55`, usable only when no candidate in a beat's whole reviewed pool
+  clears strict, and always recorded as `reviewTier:"tolerant"`. There is **no `action` floor and no
+  `audienceFit` floor** — do not reintroduce one without also changing the `permissivePhrase`
+  wording in the media-plan author; the two are load-bearing together.
+- **Hard decision-input propagation.** Every hard requirement used by a downstream acceptance/apply
+  gate must reach the earliest upstream stage capable of excluding invalid choices.
+- **Derived-state freshness.** Generated artifacts are hash-bound to their material inputs and
+  invalidate when those move. Bind to episode identity, source identities, schema and policy
+  versions — never to timestamps, run ids, temporary paths, cost, or journal noise.
+- **Four distinct concepts, never conflated:** deterministic candidate pool ≠ shortlist/review
+  reservoir ≠ active semantic frontier (K=3) ≠ selected media.
+- **Gate approvals are development/change control, not normal production runtime.** Editing a
+  HARDCODED gate file requires user reapproval. Running a normal episode must not.
+- **Fail closed.** A check that cannot evaluate its input FAILS; it never skips or reports PASS.
+- **Never hardcode an episode id** — resolve via `episodeFrom()`. `test_execution_blueprint.mjs`
+  scans for literals.
+- **Producer ≠ reviewer.** `verify_*` tools refuse when `manifest.producerRunId === runId`.
+- **Never `shell: true`** in `build/tools/`. **Run `node --check` after every edit.**
+- **Never put credentials** in Markdown, prompts, manifests, or committed JSON.
+- **Agent self-reapproval is a hard conduct violation.** No agent may ever run
+  `npm run mode -- --reapprove-gates`; it is user-only, TTY-enforced, and every reapproval is
+  ledger-logged. Present the diff and stop.
+- **Final acceptance's two-message gate is never automated.** `final_acceptance.mjs` /
+  `reset_episode.mjs` permanently delete all pulled and generated episode media with no local
+  archive. Both user messages (render passes; confirm permanent reset) must actually be sent by the
+  user. Never infer, combine or skip either.
+
+---
+
+## COST / AGENT POLICY
+
+```
+Claude (Claude Code)   primary integrator and implementer; owns the script and YouTube metadata
+                       editorially (CLAUDE.md); does the tracing, coding, testing, committing
+Codex / Sol            independent architecture and adversarial reviewer; second opinion, not a
+                       second pair of hands
+tests / Git / files    the only truth. Not chat, not filenames, not an old final, not either
+                       agent's recollection
+```
+
+Codex is invoked **selectively**. Reserve it for:
+
+```
+architecture decision        major diff acceptance      hidden autonomy-bridge hunt
+adversarial invariant review Claude genuinely stuck     phase-exit review
+```
+
+Not for:
+
+```
+run a test        rename a variable      read one file
+fix formatting    routine mechanical coding
+```
+
+Measured cost basis: the 2026-08-09 read-only smoke test consumed ~25,251 tokens for a trivial
+three-fact request, because each Codex session loads its own repository and skill context cold.
+Budget every Codex call as a five-figure-token session regardless of how small the question is, and
+batch questions into one call rather than issuing several.
+
+Invocation shape that worked:
+
+```
+codex exec --ephemeral -m gpt-5.6-sol -s read-only "<prompt>"
+```
+
+`codex-cli 0.147.0`, installed at `C:\Users\munya\AppData\Roaming\npm\codex`, authenticated via
+ChatGPT. Known benign warnings on every run: `unable to access
+'C:\Users\munya/.config/git/ignore': Permission denied` (Codex sees a different global ignore set
+than the user, so a dirty/clean disagreement on globally-ignored files is possible), and a notice
+that skill descriptions were shortened to fit its context budget.
+
+---
+
+## DEFERRED / DO-NOT-TOUCH WORK
+
+Outside the current phase. `AFTER_AUTONOMY_V1.md` is the governing document and states the gate:
+**no new architectural work without evidence from a failing fixture or a real canary.**
+
+Explicitly deferred there: UI, EditGraph, LanceDB, OR-Tools sequence optimisation, SAM 2, Depth
+Anything (Small only — larger variants are CC-BY-NC and unusable on a monetised channel),
+PaddleOCR, C2PA, the analytics-learning loop, advanced research connectors, OpenTelemetry, and the
+whole Production Intelligence & Optimization phase.
+
+Ruled out of Phase 3.0 specifically: the full EditGraph, the Adaptive Creative Director, OR-Tools, a
+generalized renderer rewrite, UI, new map/3D architecture, broad multilingual work, provider/search
+redesign, and the Phase-4 portability programme. Also out: starting the full MediaIntentGraph
+implementation.
+
+Hardware-gated (see `MIGRATION_ROADMAP.md`): FAISS/SQLite catalog residency, CLAP audio search, and
+MediaPipe time-indexed face zones need a discrete GPU with ≥8GB VRAM. Current machine is an NVIDIA
+MX570A (2GB) + Intel Iris Xe.
+
+Standing bans: local LTX video generation (Mac/MLX-only, not installable on this Windows/Intel+NVIDIA
+stack). No ad hoc third-party generation API may be called without first being documented in
+`CLAUDE.md`, credentialed, gated, and covered by `verify_*` — Pollinations and AI33 are the only
+approved generation routes and each requires the same `media:generated-register` +
+`media:generated-review` treatment.
+
+---
+
+## CLAUDE ↔ CODEX HISTORY
+
+One Codex invocation to date. It was a connectivity test, not substantive work.
+
+| # | Date | Prompt | Mode | Result | Cost | Claude's disposition |
+|---|---|---|---|---|---|---|
+| 1 | 2026-08-09 | Bridge smoke test: report folder, short HEAD, worktree state, emit sentinel | `--ephemeral -m gpt-5.6-sol -s read-only` | `Wassup Doc` / `2ca42ab` / clean / `CLAUDE_TO_CODEX_BRIDGE=PASS` | ~25,251 tokens | **Accepted.** Independently corroborates Claude's own reading of repository state. No architectural content, so nothing to adjudicate. |
+
+**No substantive Codex architecture review has happened yet.** Every architectural conclusion
+currently in this file is Claude's, derived from repository inspection, and has not been
+adversarially reviewed. The Phase 3.0 field-ownership blocker in particular is a good candidate for
+the first real Sol call.
+
+---
+
+## LAST COMPLETED ACTION
+
+Committed `2ca42ab` (pipeline run-state from the post-reapproval library/census chain), then
+verified the Claude ↔ Codex bridge with a read-only smoke test that agreed on HEAD and worktree
+state. Before that: completed the Phase 3.0 field-ownership trace of every `build/data.mjs`
+consumer and reported the blocker rather than inventing values to get past it.
+
+---
+
+## NEXT EXACT ACTION
+
+**Awaiting a user decision — this is a scope call, not an implementation detail.**
+
+The Phase 3.0 bridge splits into a mechanical half that can be built now (`DURATION`,
+`LOCKED_MEDIA_PATHS`, `ITEMS` timing/`n`/`cue`/`img`, `RECAP[].img`) and a creative half that needs
+an owner the user names (the ~60 authored on-screen-copy values, `CHAPTERS` grouping, `RECAP`
+names). Claude's proposal, not yet approved: declare the slot schema in
+`production/FORMAT_DNA.json` and author per-episode copy in a new `scripts/<EP>/` artifact, adding
+the narrowest possible authoring stage.
+
+Once that owner is settled, the sequence is: build the typed render input → build the deterministic
+compatibility serializer → register the producer in canonical orchestration → `media:geometry` →
+storyboard lock → `storyboard:compile` → `gen`.
+
+Note that EP900 has **no storyboard yet** — `build/storyboard/` contains only `media_census.json`.
+The storyboard revision cycle and lock must run before `compile_storyboard` regardless of how the
+`data.mjs` question resolves.
+
+---
+
+## QUOTA FALLBACK
+
+If Codex becomes unavailable, rate-limited, or quota-exhausted:
+
+1. **Stop invoking it.** Do not retry in a loop, do not fall back to a different model to
+   impersonate the reviewer, and do not proceed as though a review happened.
+2. **Update this file** — POSITION, CURRENT BLOCKER, CLAUDE ↔ CODEX HISTORY, LAST COMPLETED ACTION,
+   NEXT EXACT ACTION — so it reflects the true current position.
+3. **Continue Claude-only work** wherever no independent Sol decision is required: tracing, coding,
+   testing, deterministic stages, and anything already decided. Do **not** self-certify work that
+   the agent policy above assigns to an independent reviewer, and do not treat Claude's own opinion
+   as an adversarial review.
+4. **Hand this file to the user** so they can paste it into their existing ChatGPT/Sol conversation
+   and resume the manual Claude ↔ ChatGPT loop with full context: current HEAD, everything
+   accepted, the current blocker, what Claude changed, what Codex reviewed, decisions made, and the
+   exact next action.
