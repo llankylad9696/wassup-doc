@@ -33,7 +33,7 @@ function bindingsMatch(root,event) { if(!Array.isArray(event?.evidence)||!event.
 export function decideResumeAction(row,stage) {
   const safe=stage?.unattended?.safe===true, retry=stage?.recovery?.retrySafe===true, rebuild=stage?.recovery?.rebuildSafe===true;
   if(row.state===RecoveryState.COMPLETED_VALID) return {action:ResumeAction.SKIP,reason:"valid completion"};
-  if(row.state===RecoveryState.NOT_STARTED) return safe ? {action:ResumeAction.RUN,reason:"explicit unattended.safe"} : {action:ResumeAction.STOP,reason:"NOT_STARTED lacks explicit unattended.safe"};
+  if(row.state===RecoveryState.NOT_STARTED) return safe ? {action:ResumeAction.RUN,reason:"explicit unattended.safe"} : stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage" ? {action:ResumeAction.STOP,reason:"OUTER_SUPERVISOR_BOUNDARY: agent-owned creative/remote workflow requires the outer supervisor"} : {action:ResumeAction.STOP,reason:"NOT_STARTED lacks explicit unattended.safe"};
   if(row.state===RecoveryState.FAILED_RETRYABLE) return safe&&retry ? {action:ResumeAction.RUN,reason:"explicit unattended.safe and retrySafe"} : {action:ResumeAction.STOP,reason:"FAILED_RETRYABLE requires unattended.safe and retrySafe"};
   if(row.state===RecoveryState.COMPLETED_STALE) return safe&&rebuild ? {action:ResumeAction.RUN,reason:"explicit unattended.safe and rebuildSafe"} : {action:ResumeAction.STOP,reason:"COMPLETED_STALE requires explicit rebuildSafe recovery policy"};
   if(row.state===RecoveryState.FAILED_NONRETRYABLE) return {action:ResumeAction.STOP,reason:"FAILED_NONRETRYABLE never auto-runs"};
@@ -53,7 +53,14 @@ export function resolveRecovery({root=process.cwd(),episode,map,journal,gateStat
   const last=[...rows].reverse().find(x=>x.state===RecoveryState.COMPLETED_VALID)||null, first=rows.slice(last?rows.findIndex(x=>x.id===last.id)+1:0).find(x=>x.state!==RecoveryState.COMPLETED_VALID)||null;
   return {episode,stages:rows,lastValidCompleted:last,firstRequired:first,episodeEvidenceValid:!!last,engineGateReady:gateState.ok===true,gateState,mapSha256:crypto.createHash("sha256").update(JSON.stringify(map)).digest("hex")};
 }
-export function commandFor(stage,episode){return stage?.script?`${process.platform==="win32"?"npm.cmd":"npm"} run ${stage.script}${episode?` -- ${episode}`:""}`:null;}
+export function commandFor(stage,episode){
+  // Outer-supervisor workflows declare their real sub-operation routes in EXECUTION_MAP.json.
+  // A stage-level route would be a lie for a multi-step creative/review workflow (and formerly
+  // rendered `music:apply -- EP###`, although that producer requires `--plan`). Recovery never
+  // executes this boundary, so it must report the boundary rather than invent a command.
+  if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage")return null;
+  return stage?.script?`${process.platform==="win32"?"npm.cmd":"npm"} run ${stage.script}${episode?` -- ${episode}`:""}`:null;
+}
 export function runRecoveryController({root=process.cwd(),episode,map,getJournal,inspectGate,execute,emit=()=>{}}) {
   let gateState=inspectGate(),recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState});
   for(;;){

@@ -112,10 +112,16 @@ export function validateMusicPlan(plan, root = ROOT) {
   return {cues: plan.cues.length, generated: plan.cues.filter(cue => cue.mode === "suno-generated").length, scoreFields: SCORE_FIELDS};
 }
 
+export function readAndValidateMusicPlan(planPath, root = ROOT) {
+  const file = path.resolve(root, planPath || "");
+  if (!planPath || !fs.existsSync(file)) throw new Error(`music plan missing: ${planPath || "(none)"}`);
+  return validateMusicPlan(readJson(file), root);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   verifyGateIntegrity("validate_music_plan.mjs");
   const planArg = process.argv[2];
   if (!planArg || !fs.existsSync(path.resolve(ROOT, planArg))) throw new Error("Usage: npm run music:validate -- build/music_plan.json");
-  const result = validateMusicPlan(readJson(path.resolve(ROOT, planArg)), ROOT);
+  const result = readAndValidateMusicPlan(planArg, ROOT);
   console.log(`MUSIC PLAN PASS: ${result.cues} cues (${result.generated} Suno), complete timing and adaptive score contracts verified.`);
 }

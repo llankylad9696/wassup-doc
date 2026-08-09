@@ -46,6 +46,16 @@ for (const stage of map.stages || []) {
       );
     }
   }
+  if (stage.outerSupervisor) {
+    if (stage.outerSupervisor.classification !== "agent-owned-outer-supervisor-stage") fail.push(`${stage.id}: outerSupervisor classification missing or unsafe`);
+    if (!Array.isArray(stage.outerSupervisor.workflow) || !stage.outerSupervisor.workflow.length) fail.push(`${stage.id}: outerSupervisor workflow missing`);
+    for (const step of stage.outerSupervisor.workflow || []) {
+      if (!step.id || !step.kind) fail.push(`${stage.id}: outerSupervisor workflow step lacks id/kind`);
+      if (step.packageScript && !pkg.scripts?.[step.packageScript]) fail.push(`${stage.id}: outerSupervisor workflow names missing package route ${step.packageScript}`);
+      if (step.packageScript && !Array.isArray(step.args)) fail.push(`${stage.id}: ${step.id} package route lacks structured args[]`);
+      if (/^author/.test(step.kind) && (!step.owner || !step.artifact)) fail.push(`${stage.id}: ${step.id} authored artifact lacks explicit owner/artifact`);
+    }
+  }
 }
 for (const stage of map.stages || []) {
   if (stage.next && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
@@ -159,6 +169,8 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_item_structure.mjs", // read-only historical compatibility oracle
   "build/tools/test_render_bridge.mjs", // neutral synthetic episode identity used by the in-memory bridge
   "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
+  "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
+  "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
   "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements

@@ -309,6 +309,7 @@ assert.equal(Object.hasOwn(scripts, "render:bridge"), false, "render:bridge must
 for (const recoveryControlPlane of ["build/tools/lib/recovery_resolver.mjs", "build/tools/resume_episode.mjs", "build/tools/test_recovery_resume.mjs"]) {
   assert(GATE_FILES_HARDCODED.includes(recoveryControlPlane), `${recoveryControlPlane} controls recovery routing and must remain HARDCODED`);
 }
+assert(GATE_FILES_HARDCODED.includes("build/tools/test_music_plan.mjs"), "music-plan correctness regression test must remain HARDCODED");
 assert.equal(bridgeStages[0].script, "storyboard:bridge", "S22 must use the aggregate package route as its sole executable identity");
 assert(/run_render_bridge\.mjs/.test(scripts["storyboard:bridge"] || ""), "storyboard:bridge must remain the sole package-reachable aggregate bridge");
 assert.equal(Object.hasOwn(bridgeStages[0], "command"), false, "S22 must not retain a competing shell command");
@@ -318,6 +319,48 @@ assert.equal(stage("S21")?.script, "storyboard:cycle", "S21 owns the revision/fi
 assert.equal(stage("S21")?.name, "storyboard-cycles", "S21 must not own lock/compile execution");
 assert.equal(stage("S22")?.script, "storyboard:bridge", "S22 names storyboard:bridge as its only route");
 assert.equal(stage("S23")?.script, "gen", "S23 owns composition generation");
+// OUTER-SUPERVISOR AUTHORING BRIDGES (Phase 3.2). These are deliberately not recovery-safe:
+// the controller identifies the boundary, while the outer agent authors creative inputs and runs
+// producer/reviewer stages with their own machine-issued identities.
+assert.equal(stage("S18")?.unattended?.safe, true, "S18 must remain deterministic unattended-safe");
+assert.notEqual(stage("S19")?.unattended?.safe, true, "S19 must never become unattended-safe");
+assert.equal(stage("S22")?.unattended?.safe, true, "S22 must remain deterministic unattended-safe");
+assert.equal(stage("S25")?.owner, "user", "S25 must remain genuinely user-owned");
+const outerWorkflow = (id) => stage(id)?.outerSupervisor?.workflow || [];
+const workflowStep = (id, stepId) => outerWorkflow(id).find((step) => step.id === stepId);
+const musicAuthor = workflowStep("S19", "author-music-plan");
+assert.equal(stage("S19")?.outerSupervisor?.classification, "agent-owned-outer-supervisor-stage", "S19 must be classified as an outer-supervisor boundary, not a user boundary");
+assert.equal(musicAuthor?.owner, "outer-supervisor", "build/music_plan.json must have an outer-supervisor author");
+assert.equal(musicAuthor?.artifact, "build/music_plan.json", "S19 music authoring artifact drifted");
+assert.deepEqual(workflowStep("S19", "validate-music-plan"), {id:"validate-music-plan",kind:"deterministic-validator",packageScript:"music:validate",args:["build/music_plan.json"]}, "music:validate must remain the sole deterministic music-plan validator");
+const musicSteps = outerWorkflow("S19");
+const musicIndex = (stepId) => musicSteps.findIndex((step) => step.id === stepId);
+for (const [stepId, packageScript, args] of [
+  ["generate-music-candidates", "music", ["--plan", "build/music_plan.json"]],
+  ["draft-independent-music-review", "music:review:llm", ["--plan", "build/music_plan.json"]],
+  ["verify-independent-music-review", "music:review", ["--plan", "build/music_plan.json"]],
+  ["apply-attested-music-selection", "music:apply", ["--plan", "build/music_plan.json"]],
+]) assert.deepEqual(workflowStep("S19", stepId), {id:stepId,kind:workflowStep("S19", stepId)?.kind,packageScript,args}, `${stepId} must retain its canonical plan-bound route`);
+assert(musicIndex("author-music-plan") < musicIndex("validate-music-plan") && musicIndex("validate-music-plan") < musicIndex("generate-music-candidates") && musicIndex("generate-music-candidates") < musicIndex("draft-independent-music-review") && musicIndex("draft-independent-music-review") < musicIndex("verify-independent-music-review") && musicIndex("verify-independent-music-review") < musicIndex("apply-attested-music-selection"), "S19 author -> validate -> generate -> separate review -> verify -> apply order regressed");
+assert.notEqual(workflowStep("S19", "generate-music-candidates")?.kind, workflowStep("S19", "verify-independent-music-review")?.kind, "music producer and reviewer must remain separate stages");
+for (const step of [...outerWorkflow("S19"), ...outerWorkflow("S20"), ...outerWorkflow("S21")]) if (step.packageScript) assert(Object.hasOwn(scripts, step.packageScript), `outer workflow advertises missing package route ${step.packageScript}`);
+const musicProducer=read("build/tools/generate_music_ai33.mjs"),musicReview=read("build/tools/verify_music_review.mjs"),musicDraft=read("build/tools/llm_review_audio.mjs"),sfxProducer=read("build/tools/generate_sfx_ai33.mjs"),sfxReview=read("build/tools/verify_sfx_review.mjs"),storyboardCycle=read("build/tools/storyboard_cycle.mjs");
+assert(/value\("--plan"\)/.test(musicProducer) && /value\("--plan"\)/.test(musicReview) && /arg\("--plan"\)/.test(musicDraft), "every advertised S19 plan-bound route must accept --plan");
+assert(/value\("--plan"\)/.test(sfxProducer) && /value\("--manifest"\)/.test(sfxReview) && /value\("--review"\)/.test(sfxReview), "generated SFX route forms must match their parsers");
+assert(/--submit-revision/.test(storyboardCycle) && /--submit-review/.test(storyboardCycle) && /--lock/.test(storyboardCycle), "S21 workflow must use only storyboard-cycle accepted argument forms");
+assert.equal(workflowStep("S20", "author-generated-sfx-plan-if-needed")?.artifact, "build/sfx_generation_plan.json", "S20 generated branch must declare its authored plan");
+assert.equal(workflowStep("S21", "author-storyboard-revision")?.owner, "outer-supervisor", "S21 revision input must have an explicit agent owner");
+assert.equal(workflowStep("S21", "submit-independent-storyboard-review")?.kind, "deterministic-review-verifier", "S21 independent review submission must remain explicit");
+const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
+assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
+const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];
+assert(!outerWorkflow("S21").some(step => step.packageScript === "storyboard:bridge" || canonicalS22Outputs.includes(step.artifact)), "S21 workflow must not advertise storyboard:bridge or canonical S22 outputs");
+assert.deepEqual(stage("S22")?.evidence, ["build/storyboard/final.json", ...canonicalS22Outputs], "S22 alone must aggregate the canonical storyboard lock/compile/render bridge outputs");
+assert.match(blueprint, /S21 owns cycle-finalization lock only; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only\./, "blueprint must distinguish the S21 cycle lock from the S22 canonical bridge");
+assert.match(blueprint, /cycle finalization writes only `build\/storyboard_cycle_lock\.json`/, "blueprint must name S21's sole lock artifact");
+assert.match(storyboardCycle, /LOCK=path\.join\(ROOT,"build","storyboard_cycle_lock\.json"\)/, "storyboard_cycle --lock must target only its cycle lock");
+for (const forbidden of canonicalS22Outputs) assert(!storyboardCycle.includes(forbidden), `storyboard_cycle must not own canonical S22 output ${forbidden}`);
+assert(/OUTER_SUPERVISOR_BOUNDARY/.test(read("build/tools/lib/recovery_resolver.mjs")), "recovery must classify S19 as an outer-supervisor boundary");
 // Blueprint/control-plane parity (Phase 3 F/G). Parse every row in the deterministic
 // state-machine table: a first-match lookup can conceal a duplicate ID and leave a real stage
 // absent. The execution map owns stage identity, dependencies, transition, and package route.

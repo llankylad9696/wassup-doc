@@ -366,7 +366,70 @@
         "assets/audio/music/_review/review_attestation.json"
       ],
       "next": "S20",
-      "independentReview": true
+      "independentReview": true,
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "Music taste is an episode-level creative decision and this stage includes remote generation plus a separately attested review; recovery must stop here rather than execute it.",
+        "workflow": [
+          {
+            "id": "author-music-plan",
+            "kind": "author",
+            "owner": "outer-supervisor",
+            "artifact": "build/music_plan.json",
+            "constraints": [
+              "transcript-script-structure",
+              "FORMAT_DNA",
+              "channel-framing",
+              "music-plan-validation-policy"
+            ]
+          },
+          {
+            "id": "validate-music-plan",
+            "kind": "deterministic-validator",
+            "packageScript": "music:validate",
+            "args": [
+              "build/music_plan.json"
+            ]
+          },
+          {
+            "id": "generate-music-candidates",
+            "kind": "producer",
+            "packageScript": "music",
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
+          },
+          {
+            "id": "draft-independent-music-review",
+            "kind": "independent-review-draft",
+            "packageScript": "music:review:llm",
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
+          },
+          {
+            "id": "verify-independent-music-review",
+            "kind": "deterministic-review-verifier",
+            "packageScript": "music:review",
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
+          },
+          {
+            "id": "apply-attested-music-selection",
+            "kind": "apply",
+            "packageScript": "music:apply",
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "S20",
@@ -381,7 +444,61 @@
         "assets/audio/sfx/generated_sfx_review_attestation.json"
       ],
       "next": "S21",
-      "independentReview": true
+      "independentReview": true,
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "The generated-SFX branch needs an episode-specific creative cue plan and a separately attested review; the sourced-SFX route remains available when it satisfies the cue need.",
+        "workflow": [
+          {
+            "id": "source-sfx-candidates",
+            "kind": "producer",
+            "packageScript": "sfx",
+            "args": []
+          },
+          {
+            "id": "author-generated-sfx-plan-if-needed",
+            "kind": "author-if-generated",
+            "owner": "outer-supervisor",
+            "artifact": "build/sfx_generation_plan.json",
+            "constraints": [
+              "beat-and-transition-intents",
+              "last-resort-miss-evidence"
+            ]
+          },
+          {
+            "id": "generate-sfx-if-needed",
+            "kind": "producer-if-generated",
+            "packageScript": "sfx:generate",
+            "args": [
+              "--plan",
+              "build/sfx_generation_plan.json"
+            ]
+          },
+          {
+            "id": "draft-independent-sfx-review",
+            "kind": "independent-review-draft",
+            "packageScript": "sfx:review:llm",
+            "args": [
+              "--manifest",
+              "assets/audio/sfx/generated_sfx_manifest.json",
+              "--out",
+              "assets/audio/sfx/generated_sfx_llm_review.json"
+            ]
+          },
+          {
+            "id": "verify-independent-sfx-review",
+            "kind": "deterministic-review-verifier",
+            "packageScript": "sfx:review",
+            "args": [
+              "--manifest",
+              "assets/audio/sfx/generated_sfx_manifest.json",
+              "--review",
+              "assets/audio/sfx/generated_sfx_llm_review.json"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "S21",
@@ -405,6 +522,55 @@
         "hyperframes-creative"
       ],
       "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op."
+      ,"outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "Creative revisions and independent critique are submitted as distinct stage runs; recovery must not invent either authored input.",
+        "workflow": [
+          {
+            "id": "author-storyboard-revision",
+            "kind": "author",
+            "owner": "outer-supervisor",
+            "artifact": "build/storyboard/outer_supervisor_revision.json"
+          },
+          {
+            "id": "submit-storyboard-revision",
+            "kind": "producer",
+            "packageScript": "storyboard:cycle",
+            "args": [
+              "--submit-revision",
+              "build/storyboard/outer_supervisor_revision.json"
+            ]
+          },
+          {
+            "id": "draft-independent-storyboard-review",
+            "kind": "independent-review-draft",
+            "packageScript": "storyboard:review:llm",
+            "args": [
+              "--out",
+              "build/storyboard/outer_supervisor_review.json"
+            ]
+          },
+          {
+            "id": "submit-independent-storyboard-review",
+            "kind": "deterministic-review-verifier",
+            "packageScript": "storyboard:cycle",
+            "args": [
+              "--submit-review",
+              "build/storyboard/outer_supervisor_review.json"
+            ]
+          },
+          {
+            "id": "cycle-finalization-lock",
+            "kind": "cycle-finalization-lock",
+            "packageScript": "storyboard:cycle",
+            "args": [
+              "--lock"
+            ],
+            "artifact": "build/storyboard_cycle_lock.json"
+          }
+        ]
+      }
     },
     {
       "id": "S22",

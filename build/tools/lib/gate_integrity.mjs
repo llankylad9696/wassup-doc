@@ -219,6 +219,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",
   "build/tools/test_architecture_regressions.mjs",
+  // Phase 3.2: the authored music-plan validator must retain its standalone
+  // regression proof; otherwise a future change could weaken the control-plane
+  // contract while its production routes still appear intact.
+  "build/tools/test_music_plan.mjs",
   "build/tools/test_grocery_sourcing.mjs",
   "build/tools/test_execution_blueprint.mjs",
   // Pins the canonical-transcript contract (2026-08-07), including the repo-wide scan that stops
