@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-08T18:21:07.168Z
+Updated: 2026-08-08T20:21:36.509Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- selection-golden by claude at 2026-08-08T18:21:07.168Z
-- Next: observational only -- no next pipeline step
+- media-census by claude at 2026-08-08T20:21:12.468Z
+- Next: submit storyboard revision one only after the census is ready
 
 ## Active or interrupted work
 - none

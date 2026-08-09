@@ -12338,5 +12338,45 @@
     "outputSummary": "",
     "prevHash": "dc18676adcc263c0083dccdfebb1a9d06155c7a9f6853e47989b234fb69379d4",
     "entryHash": "c957d0a31f1546b17eae30bc6fe3d5bbe85c66a4bc9014c000b143edd6052117"
+  },
+  {
+    "tool": "fetch_history_media.mjs",
+    "args_summary": "--apply-selections",
+    "startedAt": "2026-08-08T18:22:46.546Z",
+    "finishedAt": "2026-08-08T18:22:52.786Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "c957d0a31f1546b17eae30bc6fe3d5bbe85c66a4bc9014c000b143edd6052117",
+    "entryHash": "e0b40d5b8fe0a6372b125a26400be6b7933950d963f76c600292e19c998699dc"
+  },
+  {
+    "tool": "production_mode.mjs --reapprove-gates",
+    "args_summary": "--reapprove-gates --reason owned-library candidate generation treated media-kind compatibility as semantic plausibility. media_library_census.mjs filtered candidates with compatible(item.mediaType, row.kind) alone, so on the fixture all 13 video-typed evidence beats received all 14 files of the vend",
+    "startedAt": "2026-08-08T19:12:20.310Z",
+    "finishedAt": "2026-08-08T19:12:27.961Z",
+    "exitCode": 0,
+    "outputSummary": "GATE BASELINE RE-PINNED by agent-env \"user\" — reason: owned-library candidate generation treated media-kind compatibility as semantic plausibility. media_library_census.mjs filtered candidates with compatible(item.mediaType, row.kind) alone, so on the fixture all 13 video-typed evidence beats received all 14 files of the vendor backdrop collection -- abstract grid, HUD and wireframe motion loops -- while all 13 image-typed beats received none. A 13/13 split on media kind is a type filter standin",
+    "prevHash": "e0b40d5b8fe0a6372b125a26400be6b7933950d963f76c600292e19c998699dc",
+    "entryHash": "04f41d8a71a7875cb34e1560c6cbf2178b164da8d36ce6e72a8f533bce788640"
+  },
+  {
+    "tool": "production_mode.mjs",
+    "args_summary": "--reapprove-gates --reason owned-library candidate generation treated media-kind compatibility as semantic plausibility. media_library_census.mjs filtered candidates with compatible(item.mediaType, row.kind) alone, so on the fixture all 13 video-typed evidence beats received all 14 files of the vend",
+    "startedAt": "2026-08-08T19:12:20.310Z",
+    "finishedAt": "2026-08-08T19:12:27.996Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "04f41d8a71a7875cb34e1560c6cbf2178b164da8d36ce6e72a8f533bce788640",
+    "entryHash": "d17567861117b429abc8884b998a8533cdba93d8d4be98e91fb084157a79e0e8"
+  },
+  {
+    "tool": "preflight_media_sources.mjs",
+    "args_summary": "",
+    "startedAt": "2026-08-08T20:21:05.268Z",
+    "finishedAt": "2026-08-08T20:21:05.311Z",
+    "exitCode": 0,
+    "outputSummary": "",
+    "prevHash": "d17567861117b429abc8884b998a8533cdba93d8d4be98e91fb084157a79e0e8",
+    "entryHash": "593b077ab325ecc4f18dfa716a3faaf2fd082429266b94ceb4420465e7adcc55"
   }
 ]
