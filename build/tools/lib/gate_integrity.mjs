@@ -56,6 +56,11 @@ export const GATE_FILES_HARDCODED = [
   "STORYBOARD_WORKFLOW.md",
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",
+  // Recovery routing decides which production stage may execute. It is control-plane code,
+  // not a producer: changing it must fail closed until the user establishes a new baseline.
+  "build/tools/lib/recovery_resolver.mjs",
+  "build/tools/resume_episode.mjs",
+  "build/tools/test_recovery_resume.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.
@@ -412,6 +417,26 @@ function hashFiles(list, root = process.cwd()) {
 
 export function hashGateFiles(root = process.cwd()) {
   return hashFiles(GATE_FILES, root);
+}
+
+// Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics must report the real
+// baseline state without minting an approval, exiting a process, or AUTO-tier self-repinning.
+export function inspectGateIntegrity(root = process.cwd()) {
+  const manifestFile = path.join(root, "build", "gate_manifest.json");
+  const modeFile = path.join(root, "build", "production_mode.json");
+  const result = { ok: false, modeDeclared: fs.existsSync(modeFile), manifestPresent: fs.existsSync(manifestFile), manifest: null, driftedHardcoded: [], driftedAuto: [], reason: null };
+  if (!result.modeDeclared) { result.reason = "production mode is not declared"; return result; }
+  if (!result.manifestPresent) { result.reason = "gate manifest is missing"; return result; }
+  try { result.manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); }
+  catch (error) { result.reason = `gate manifest unreadable: ${error.message}`; return result; }
+  const live = hashGateFiles(root), hardcoded = new Set(GATE_FILES_HARDCODED);
+  for (const relative of new Set([...Object.keys(result.manifest.files || {}), ...Object.keys(live)])) {
+    if ((result.manifest.files || {})[relative] === live[relative]) continue;
+    (hardcoded.has(relative) ? result.driftedHardcoded : result.driftedAuto).push(relative);
+  }
+  result.ok = result.driftedHardcoded.length === 0 && result.driftedAuto.length === 0;
+  result.reason = result.ok ? "gate baseline matches current control plane" : result.driftedHardcoded.length ? "HARDCODED gate baseline drift requires user reapproval" : "AUTO gate baseline drift requires normal integrity processing";
+  return result;
 }
 
 // Write-to-temp-then-rename so a crash/kill mid-write cannot leave build/gate_manifest.json

@@ -9,9 +9,13 @@ verifyGateIntegrity("run-render-bridge");
 const ROOT = process.cwd();
 const episode = episodeFrom(ROOT, process.argv.slice(2).find(value => /^EP\d+$/i.test(value)));
 if (!episode) throw new Error("render bridge requires a resolved episode");
-const commands = [["build/tools/measure_media_geometry.mjs", episode], ["build/tools/author_render_input.mjs", "--episode", episode], ["build/tools/serialize_data_module.mjs"], ["build/tools/compile_storyboard.mjs", "--verify"], ["build/tools/snap_timestamps.mjs", episode]];
+const aggregate = process.argv.includes("--aggregate");
+const commands = [
+  ...(aggregate ? [["build/tools/storyboard.mjs", "lock"], ["build/tools/compile_storyboard.mjs"]] : []),
+  ["build/tools/measure_media_geometry.mjs", episode], ["build/tools/author_render_input.mjs", "--episode", episode], ["build/tools/serialize_data_module.mjs"], ["build/tools/compile_storyboard.mjs", "--verify"], ["build/tools/snap_timestamps.mjs", episode]
+];
 for (const [tool, ...args] of commands) {
   const result = spawnSync(process.execPath, [path.join(ROOT, tool), ...args], { cwd: ROOT, stdio: "inherit", env: process.env });
   if (result.status !== 0) process.exit(result.status || 1);
 }
-console.log(`render bridge: ${episode} complete`);
+console.log(`${aggregate ? "storyboard aggregate bridge" : "render bridge"}: ${episode} complete`);

@@ -98,6 +98,8 @@
     {
       "id": "S01",
       "name": "resume",
+      "stageRunnerName": "recovery-resume",
+      "recoveryExcluded": true,
       "script": "resume",
       "requires": [],
       "evidence": [
@@ -341,6 +343,12 @@
         "build/storyboard/media_census.json"
       ],
       "next": "S19"
+      ,"recoveryAuthoritativeCheckpoint": true
+      ,"recoveryValidator": "media-census-current-v1"
+      ,"unattended": {
+        "safe": true,
+        "reason": "media census is a deterministic local validation over already-reviewed selections"
+      }
     },
     {
       "id": "S19",
@@ -401,10 +409,11 @@
     {
       "id": "S22",
       "name": "storyboard-lock-compile-render-input-bridge",
-      "stageRunnerName": "storyboard-compile",
-      "script": "storyboard:compile",
-      "command": "npm.cmd run storyboard -- lock; npm.cmd run storyboard:compile; npm.cmd run render:bridge -- EP###",
-      "commandNote": "2026-07-19 correction: the prior command (storyboard:validate then storyboard:compile) was stale/dead-end. storyboard:validate (build/tools/validate_storyboard.mjs) validates production/SCENES.json against production/storyboard/lock.json -- an orphaned scenes[]-schema subsystem nothing in S08-S20 produces, and build/gen.mjs never reads it. The real, load-bearing lock step is `npm run storyboard -- lock` (build/tools/storyboard.mjs), which validates build/storyboard/final.json (beats[]) against storyboard_cycle_lock.json + media_census.json + storyboard_intelligence.json and writes build/storyboard_lock.json (schemaVersion 2) -- the file storyboard:compile actually consumes. Do not run storyboard:validate as part of this stage. See PIPELINE_STATE.md 'S20 genuine architecture blocker'.",
+      "stageRunnerName": "storyboard-aggregate-bridge",
+      "producerStages": [
+        "storyboard-aggregate-bridge"
+      ],
+      "script": "storyboard:bridge",
       "requires": [
         "S21"
       ],
@@ -418,6 +427,11 @@
         "build/snap_report.json"
       ],
       "next": "S23",
+      "recoveryValidator": "aggregate-bridge-v1",
+      "unattended": {
+        "safe": true,
+        "reason": "all S22 child operations are local deterministic validators/serializers under one aggregate journal owner"
+      },
       "note": "Phase 3.0: after the locked storyboard compile, this canonical stage runs geometry, transcript resolution into render_input, serialization, storyboard compatibility verification, and read-only timestamp verification in order before composition generation."
     },
     {

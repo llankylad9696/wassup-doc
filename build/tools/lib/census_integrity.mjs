@@ -33,6 +33,15 @@ export function verifyCensusFresh(root,census){
   // silently iterated characters and "verified" nothing real.
   if(census.manifestBindings!==undefined&&!Array.isArray(census.manifestBindings))errors.push("manifestBindings must be an array");
   else for(const binding of census.manifestBindings||[]){const file=binding&&typeof binding==="object"?resolveInRoot(root,binding.file):null;if(!file||!fs.existsSync(file)||sha(file)!==binding.sha256)errors.push(`manifest binding changed: ${(binding&&binding.file)||"missing path"}`);}
+  // The census preserves the selected byte hash as well as the manifest that introduced it.
+  // Freshness must verify both: a current manifest alone cannot prove that a selected media file
+  // was not replaced after the census was produced.
+  if(!Array.isArray(census.items)) errors.push("census items must be an array");
+  else for(const item of census.items){
+    if(!item?.selected) continue;
+    const file=resolveInRoot(root,item.selected.file);
+    if(!file||!fs.existsSync(file)||typeof item.selected.fileSha256!=="string"||sha(file)!==item.selected.fileSha256)errors.push(`selected media binding changed: ${item?.name||item?.allocationId||"unknown item"}`);
+  }
   if(census.censusHash!==hash({...census,generatedAt:undefined,censusHash:undefined}))errors.push("census payload/hash mismatch");
   return errors;
 }

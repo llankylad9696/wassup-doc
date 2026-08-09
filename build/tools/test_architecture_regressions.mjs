@@ -291,5 +291,11 @@ assert.equal(bridgeStages.length, 1, "canonical execution map must contain exact
 assert.equal(bridgeStages[0].next, "S23", "composition generation must follow the deterministic bridge");
 assert.equal(executionMap.stages.find(stage => stage.id === "S23")?.requires?.join(","), "S22", "composition generation must not bypass render-input serialization");
 assert(/run_render_bridge\.mjs/.test(scripts["render:bridge"] || ""), "the canonical bridge must be package-reachable, not a manual helper");
+for (const recoveryControlPlane of ["build/tools/lib/recovery_resolver.mjs", "build/tools/resume_episode.mjs", "build/tools/test_recovery_resume.mjs"]) {
+  assert(GATE_FILES_HARDCODED.includes(recoveryControlPlane), `${recoveryControlPlane} controls recovery routing and must remain HARDCODED`);
+}
+assert.equal(bridgeStages[0].script, "storyboard:bridge", "S22 must use the aggregate package route as its sole executable identity");
+assert.equal(Object.hasOwn(bridgeStages[0], "command"), false, "S22 must not retain a competing shell command");
+assert.equal(bridgeStages[0].recoveryValidator, "aggregate-bridge-v1", "S22 historic recovery requires its explicit aggregate validator");
 
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
