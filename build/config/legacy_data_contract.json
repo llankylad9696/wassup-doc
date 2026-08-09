@@ -20,6 +20,11 @@
     "  LEGACY_COMPATIBILITY_ONLY the renderer reads it but nothing depends on its value; emit the fixed",
     "                            legacy shape. Never invent content for one.",
     "",
+    "editorialShape (added 2026-08-09, Phase 3.0 slice A) declares HOW an authorable value is shaped so",
+    "storyboard.mjs can validate editorialScenes[] payloads by executing this contract instead of",
+    "hardcoding key names in the tool: text | number | boolean | stat. It is required on every ITEMS",
+    "row with inEditorialScenes:true and meaningless on any other row.",
+    "",
     "THE RULE THIS FILE EXISTS TO ENFORCE: only CREATIVE_AUTHORED rows may enter editorialScenes[].",
     "Putting a derived value into an LLM-authored object turns deterministic metadata into prose, which",
     "is the exact failure Phase 3.0 is removing. Sol's formulation, worth keeping: 'deterministic",
@@ -126,6 +131,7 @@
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
           "note": "EP001: '5 additive categories in one loaf'. A compression of the narration's argument, not an extract of it.",
+          "editorialShape": "text",
           "inEditorialScenes": true
         },
         "img": {
@@ -160,12 +166,14 @@
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
           "note": "EP001: 'also owns Nature's Own and Dave's Killer Bread'. Which fact about the parent to surface is an editorial choice, even though the fact itself is sourced.",
+          "editorialShape": "text",
           "inEditorialScenes": true
         },
         "store": {
           "meaning": "the in-store takeaway line for this item",
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
+          "editorialShape": "text",
           "inEditorialScenes": true
         },
         "stat": {
@@ -174,6 +182,7 @@
           "source": "editorialScenes[] item card copy",
           "note": "Split ownership, deliberately. WHETHER to show a stat and its `label` are editorial. Its `value` is NOT: audit_crossref.mjs:80-90 hard-fails any stat.value absent from the script or transcript, so the value must be selected from scripts/<EP>/beats.json claims or the transcript, never composed.",
           "valueMustTraceTo": ["scripts/<EP>/beats.json#beats[].claims", "canonical transcript"],
+          "editorialShape": "stat",
           "inEditorialScenes": true
         },
         "stat2": {
@@ -181,12 +190,14 @@
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
           "valueMustTraceTo": ["scripts/<EP>/beats.json#beats[].claims", "canonical transcript"],
+          "editorialShape": "stat",
           "inEditorialScenes": true
         },
         "story": {
           "meaning": "optional narrative callout copy",
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
+          "editorialShape": "text",
           "inEditorialScenes": true
         },
         "storyAt": {
@@ -194,6 +205,7 @@
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
           "note": "Placement inside the item window is a composition decision, which PRODUCTION_MASTER.md:699 assigns to storyboard creative direction.",
+          "editorialShape": "number",
           "inEditorialScenes": true
         },
         "src": {
@@ -212,12 +224,14 @@
           "meaning": "optional per-item overlay treatment override",
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
+          "editorialShape": "text",
           "inEditorialScenes": true
         },
         "fullStat": {
           "meaning": "render this item as a full-frame stat takeover",
           "category": "CREATIVE_AUTHORED",
           "source": "editorialScenes[] item card copy",
+          "editorialShape": "boolean",
           "inEditorialScenes": true
         },
         "needsPlate": {
@@ -258,6 +272,11 @@
     "SPECIAL": {
       "consumers": ["gen.mjs", "audit_prose.mjs", "audit_layout.mjs"],
       "_doc": [
+        "Per slot: `copy` names the on-screen text keys, `placement` the timing keys, `arrayCopy` the",
+        "subset of copy keys that are LISTS (a scalar there is a shape error, and vice versa), `rowCopy`",
+        "the required keys inside each list row when its entries are objects, and `list:true` marks a",
+        "slot that is itself repeated (entries[] of {copy, placement}) rather than authored once.",
+        "",
         "The global/editorial-card package -- the genuinely missing owner Phase 3.0 exists to give a home.",
         "Every slot carries authored copy AND its own placement, and none of it is spoken narration.",
         "`required` marks the slots gen.mjs dereferences unguarded: their absence is a crash, not a",
@@ -273,12 +292,12 @@
       "slots": {
         "title":        { "required": true,  "copy": ["title", "title2", "sub"], "placement": ["start", "end"] },
         "hookStat":     { "required": true,  "copy": ["org", "line", "note"], "placement": ["start", "end"] },
-        "promises":     { "required": true,  "copy": ["title", "foot", "rows"], "placement": ["start", "end"], "rowCopy": ["k", "label"] },
+        "promises":     { "required": true,  "copy": ["title", "foot", "rows"], "placement": ["start", "end"], "arrayCopy": ["rows"], "rowCopy": ["k", "label"] },
         "commentQ":     { "required": true,  "copy": ["q", "foot"], "placement": ["start", "end"] },
         "midLikeCTA":   { "required": true,  "copy": ["line", "foot"], "placement": ["start", "end"] },
-        "summary":      { "required": true,  "copy": ["kicker", "title", "chips"], "placement": ["start", "end"] },
+        "summary":      { "required": true,  "copy": ["kicker", "title", "chips"], "placement": ["start", "end"], "arrayCopy": ["chips"] },
         "disclaimer":   { "required": true,  "copy": ["line"], "placement": ["start", "end"] },
-        "prescription": { "required": true,  "copy": ["kicker", "title", "chips", "foot"], "placement": ["start", "end"] },
+        "prescription": { "required": true,  "copy": ["kicker", "title", "chips", "foot"], "placement": ["start", "end"], "arrayCopy": ["chips"] },
         "poll2":        { "required": true,  "copy": ["q", "foot"], "placement": ["start", "end"] },
         "outro":        { "required": true,  "copy": ["line", "wordmark"], "placement": ["start", "end"] },
         "introTeaser":  { "required": false, "copy": ["badge", "line"], "placement": ["start", "dur"] },
@@ -293,7 +312,11 @@
       "recapWindow": {
         "meaning": "the window the recap grid staggers across",
         "category": "CREATIVE_AUTHORED",
-        "note": "gen.mjs:2012 currently derives it as prescription.end -> poll2.start, i.e. it is implied by two other authored slots rather than declared. Declare it explicitly so RECAP[].t has a stated owner."
+        "note": "gen.mjs:2012 currently derives it as prescription.end -> poll2.start, i.e. it is implied by two other authored slots rather than declared. Declare it explicitly so RECAP[].t has a stated owner.",
+        "required": true,
+        "copy": [],
+        "placement": ["start", "end"],
+        "inEditorialScenes": true
       }
     },
 

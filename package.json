@@ -84,6 +84,7 @@
     "test:review": "node build/tools/test_review_scoring.mjs",
     "test:router": "node build/tools/test_scene_router.mjs",
     "test:flow": "node build/tools/test_episode_flow.mjs",
+    "test:editorial": "node build/tools/test_editorial_scenes.mjs",
     "fixture": "node build/tools/stage_runner.mjs fixture-episode --next \"declare the fixture episode, then run the local stages against it\" -- node build/tools/make_fixture_episode.mjs",
     "lint:architecture": "node build/tools/validate_architecture.mjs",
     "resume": "node build/tools/stage_status.mjs",

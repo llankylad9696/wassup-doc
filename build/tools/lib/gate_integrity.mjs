@@ -220,6 +220,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_lexical_relevance.mjs",
   "build/tools/test_scene_router.mjs",
   "build/tools/test_episode_flow.mjs",
+  // Phase 3.0 slice A. Pins that the editorial-authoring contract is actually enforced: that every
+  // required global slot is checked, that a DETERMINISTIC_DERIVATION field cannot be authored as
+  // prose, and that placeholder copy does not satisfy a card. Its valid fixture is SYNTHESIZED from
+  // legacy_data_contract.json rather than hand-written, so the two cannot drift apart silently.
+  "build/tools/test_editorial_scenes.mjs",
   // The scope guard that keeps fabricated review verdicts and rights evidence out of a real
   // episode. HARDCODED because it IS the security boundary: the reserved-range refusal, the
   // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live
@@ -231,6 +236,13 @@ export const GATE_FILES_HARDCODED = [
   "build/config/media_framing_policy.json",
   "build/config/media_library_roots.json",
   "build/config/storyboard_intelligence.json",
+  // Phase 3.0 slice A: storyboard.mjs's editorialScenes gate now EXECUTES this contract -- it reads
+  // the SPECIAL slot catalog, the required/optional split, and each ITEMS row's inEditorialScenes +
+  // editorialShape to decide what an author may write. Loosening a row from CREATIVE_AUTHORED to
+  // DETERMINISTIC_DERIVATION would silently license the downstream serializer to invent that value,
+  // which is the whole failure Phase 3.0 removes. The file's own header claimed it was registered
+  // here from the day it was written (c32aa84); it was not, so this closes that gap too.
+  "build/config/legacy_data_contract.json",
   "build/config/provider_registry.json",
   "build/config/generated_image_profile.json",
   "build/config/documentary_sourcing_policy.json",
@@ -285,6 +297,12 @@ export const GATE_FILES_AUTO = [
   "production/BACKDROP_LIBRARY.json",
   "build/tools/fetch_entity_inventory.mjs",
   "build/tools/storyboard.mjs",
+  // Phase 3.0 slice A. This module IS the rule about what an author may write into the locked
+  // storyboard's editorial layer and what must instead be derived downstream. Weakening it would
+  // let creative copy be invented by a deterministic serializer, or let a derivable value be
+  // authored as prose -- the two failure directions Phase 3.0 exists to close. Both the authoring
+  // gate (storyboard.mjs) and the render-input producer import it, so a single edit here moves both.
+  "build/tools/lib/editorial_scenes.mjs",
   "build/tools/storyboard_advisor.mjs",
   "build/tools/study_competitor.mjs",
   "build/tools/analyze_reference_videos.mjs",

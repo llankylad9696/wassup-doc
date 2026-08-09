@@ -86,6 +86,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { loadEditorialContract, validateEditorialScenes } from "./lib/editorial_scenes.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -250,6 +251,24 @@ function validateBeats(doc, stage) {
   }
   const durationSec=Number(doc.durationSec),continuity=Number(pacingPolicy.timeline.continuityToleranceSec||0.05);
   if(!Number.isFinite(durationSec)||durationSec<=0)errs.push(`${stage}: durationSec must be the positive transcript-bound episode duration`);
+  // EDITORIAL SCENES (2026-08-09, Phase 3.0 slice A) — the locked storyboard now owns the
+  // global/editorial-card package build/data.mjs used to carry by hand: SPECIAL's global card
+  // slots, chapter identity and item grouping, per-item card copy, and the recap window.
+  // PRODUCTION_MASTER.md:699 already assigned "every card, type, zone, timing" to storyboard
+  // creative direction, but nothing in the storyboard schema actually carried it, so it was
+  // authored straight into build/data.mjs by hand instead. That is the bridge Phase 3.0 removes.
+  //
+  // The rules and the reasoning live in lib/editorial_scenes.mjs, which the deterministic
+  // render-input producer imports as well — one reading of one contract, not two that drift.
+  // A ContractError means the gate cannot evaluate its input, which fails rather than skipping.
+  {
+    const pol = pacingPolicy.editorialScenes;
+    if (!pol) die(`${stage}: build/config/storyboard_intelligence.json has no editorialScenes policy block — this gate cannot evaluate its input, so it fails rather than skipping`);
+    let contract;
+    try { contract = loadEditorialContract(ROOT, pol.contractFile); }
+    catch (e) { die(`${stage}: ${e.message}`); }
+    errs.push(...validateEditorialScenes({ doc, stage, policy: pol, contract, durationSec, continuity, hasSubstance }));
+  }
   for(let i=0;i<beats.length;i++){
     const beat=beats[i],start=Number(beat.timelineStartSec),end=Number(beat.timelineEndSec);
     if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)errs.push(`beat ${beat.id||i}: timelineStartSec/timelineEndSec must define a positive exact interval`);

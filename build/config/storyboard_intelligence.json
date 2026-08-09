@@ -60,5 +60,30 @@
     "id", "beatId", "start", "end", "narrativeFunction", "informationDensity",
     "audienceCognitiveLoad", "narrativeRole", "concept", "mood", "media",
     "motionTreatment", "motionRationale", "transition", "depthLayers", "skillsInvoked"
-  ]
+  ],
+  "editorialScenes": {
+    "_doc": [
+      "Phase 3.0 slice A. The locked storyboard now carries the GLOBAL/EDITORIAL-CARD package that",
+      "build/data.mjs used to hold by hand: SPECIAL's global slots, chapter identity and membership,",
+      "and per-item card copy. beats[] keeps per-beat designed-scene copy (media.cardHeadline /",
+      "media.cardClaim) -- that already has an owner upstream and must NOT be migrated here.",
+      "",
+      "THE SLOT LIST IS DELIBERATELY NOT REPEATED HERE. build/config/legacy_data_contract.json is the",
+      "contract: storyboard.mjs reads exports.SPECIAL.slots for slot names, the required/optional",
+      "split, copy keys and placement keys, and reads exports.ITEMS.fields[].inEditorialScenes +",
+      "editorialShape to decide which item-card keys may be authored and how each is shaped. A second",
+      "copy of that list here would drift, and the drift would silently license the serializer to",
+      "invent a value the contract classifies as derivable."
+    ],
+    "contractFile": "build/config/legacy_data_contract.json",
+    "requiredAtStage": "final",
+    "kinds": ["global", "chapter", "item"],
+    "requiredFields": {
+      "global": ["kind", "slot"],
+      "chapter": ["kind", "id", "memberItemNumbers"],
+      "item": ["kind", "itemNumber", "copy"]
+    },
+    "chapterIdPattern": "^ch[0-9]+_[a-z0-9_]+$",
+    "copyMinChars": 2
+  }
 }
