@@ -18,7 +18,7 @@ the rest alone unless the underlying canonical document changed.
 
 ```
 repository path          C:\Users\munya\Desktop\TQP hyper\Wassup Doc
-BASE ENGINEERING HEAD    ba1c5de
+BASE ENGINEERING HEAD    16ba976
 CURRENT REPOSITORY HEAD  verify with `git rev-parse --short HEAD`
 worktree state           verify with `git status --short`
 as of                    2026-08-09
@@ -26,7 +26,7 @@ as of                    2026-08-09
 
 **GATE REAPPROVAL IS PENDING, and slices B and C added to it.** Slice B:
 `build/tools/author_storyboard_draft.mjs`, `build/tools/storyboard_cycle.mjs`,
-`build/tools/lib/scene_bindings.mjs`. Slice C: `build/config/legacy_data_contract.json`,
+`build/tools/lib/scene_bindings.mjs`. Slice C + the hold decision: `build/config/legacy_data_contract.json`, `production/FORMAT_DNA.json`,
 `build/tools/lib/editorial_scenes.mjs`, `build/tools/lib/gate_integrity.mjs`, and two new
 HARDCODED files `build/tools/lib/render_input.mjs`, `build/tools/test_render_input.mjs`.
 Everything below still applies.
@@ -649,37 +649,46 @@ verified the Claude ↔ Codex bridge, and committed the cross-agent checkpoint.
 
 ## NEXT EXACT ACTION
 
-**RESUME HERE. Slice D is BLOCKED on one field-ownership decision; everything else in D is
-unblocked and specified below.**
+**RESUME HERE. Write the slice-D producer, `build/tools/author_render_input.mjs`. Nothing is
+blocked.** The `ITEMS[].hold` ownership question is decided and implemented (`16ba976`).
 
-### FIELD OWNERSHIP BLOCKER — `ITEMS[].hold`. USER DECISION REQUIRED.
+### RESOLVED — `ITEMS[].hold` is CREATIVE_AUTHORED. Do not reopen.
 
-Found while specifying slice D, reported rather than worked around. The contract declared
-`hold`'s source as "production/FORMAT_DNA.json pacing envelope (proofHoldSec)". **That is provably
-wrong and cannot have produced the historical values:** `proofHoldSec` is the RANGE `[4.5, 8]`,
-EP001's `hold` is `2.4`, and a range constrains a value without choosing one — the identical
-argument this contract already uses to classify chapter membership as CREATIVE_AUTHORED.
-
-Unlike the `SPECIAL` slots, an absent `hold` is **not** a crash: `gen.mjs:1574` reads
-`it.hold ?? Math.max(2.5, Math.min(5, dur * 0.15))`, then clamps to `min(5, dur - 0.5)`. So slice C
-set `renderRequired: false` and replaced the false source with an `ownershipOpenQuestion` block in
-the contract. Nothing was invented, and the producer must emit `hold` only once it can name the rule
-that chose it.
-
-Two defensible owners, materially different:
+User decision, 2026-08-09, option (b). `hold` controls how long a viewer dwells on a visual, which
+is editorial intent, so it is authored in the locked storyboard's editorial layer and the renderer
+executes it. The contract carries the full record in `exports.ITEMS.fields.hold.ownershipDecision`;
+the short version:
 
 ```
-(a) DETERMINISTIC_DERIVATION from the renderer's OWN existing envelope rule, restated in the
-    contract and computed upstream. Changes no render output; only makes the value explicit
-    before the renderer, exactly as needsPlate is being made explicit. Note it does not
-    reproduce EP001's 2.4 either -- 2.4 is below that rule's own 2.5 floor, so EP001 was a
-    hand-authored override.
-(b) CREATIVE_AUTHORED per-item pacing, authored in editorialScenes[] alongside storyAt.
+proofHoldSec [4.5, 8]      a range, and a DIFFERENT concept (how long a proof visual is held)
+EP001 hold 2.4             evidence hold was historically an AUTHORED override, not a default
+gen.mjs fallback           a function of duration -- not evidence of intent
 ```
 
-Claude's recommendation is **(a)**: it is the rule already in force, it is honest about who chose
-the number, and it keeps a per-item authoring burden off every future episode. But it is a pacing
-decision, so the user picks.
+The rejected option (a) — promoting `Math.max(2.5, Math.min(5, dur * 0.15))` upstream — would have
+*moved* the renderer's hidden pacing decision rather than removed it. **Can a value be calculated is
+not the same question as should the system calculate it.** That principle generalizes past this row.
+
+What landed with it, all contract-driven so no tool names the field by hand:
+
+- `production/FORMAT_DNA.json` gained `graphics.itemTakeover.durationSec [2, 5]` — the technical
+  envelope that previously existed *only* as a silent clamp inside `gen.mjs`. Its semantic identity
+  is proven, not assumed: `BRAND_SYSTEM.md:59` states the item takeover is 2-5s, and
+  `gen.mjs:1556-1565` cites that same contract as the origin of its `5` ceiling.
+- `constraintRef` is **resolved, never restated** (`resolveConstraintRange()`), so the envelope has
+  one home and re-skinning a channel edits only `production/` data. A test rewrites the channel file
+  in a temp root and watches the universal validator enforce the new bound.
+- Creative choice and technical validity stay separate. Validation refuses only: non-finite, outside
+  the declared envelope, and does-not-fit-its-own-item-window (contract-declared `reserveSec: 0.5`,
+  which is `gen.mjs`'s `dur - 0.5`). Anything inside the envelope passes untouched.
+- `editorialRequired: true` is enforced per item scene at authoring time; the scaffold publishes the
+  requirement and the envelope and supplies no value inside it.
+
+**Carry into E/F, already traced:** `gen.mjs:1574` still silently *shortens* an out-of-envelope
+`hold` rather than refusing it. Upstream validation makes that unreachable on the generated path, so
+removing `?? Math.max(2.5, Math.min(5, dur * 0.15))` and the `min(…, 5, dur - 0.5)` clamp is a
+narrow slice-E/F change — and must not land before the replacement path is demonstrated end to end,
+exactly like the `[1,4,5,7].includes(it.n)` `needsPlate` fallback.
 
 ### The rest of slice D, already resolved — do not re-derive
 
@@ -694,6 +703,8 @@ name / cue / startSec  lib/entity_manifest.mjs loadEntities({root, episode}) -- 
 announce               lib/transcript_cue.mjs resolveCue() against the canonical transcript
                        resolved by lib/transcript_path.mjs resolveTranscript()
 img                    assets/history/history_manifest.json assets[] (keyed by beatId + file)
+hold                   final.json#editorialScenes[] item copy -- CREATIVE_AUTHORED, copied
+                       verbatim, never computed; missing => FAIL (see the decision above)
 needsPlate             build/media_geometry.json measured luminance -- NOTE the file does not
                        exist yet for EP900; media:geometry must run first, and it still imports
                        build/data.mjs at measure_media_geometry.mjs:62 until slice G removes it
@@ -745,7 +756,8 @@ step 2  geometry dependency trace       cycle 1 confirmed + removable           
 step 3  storyboard-compile trace        cycle 2 does not exist                   (this file)
 step 4  SLICE A  editorialScenes[]      schema + contract-driven gate + 20 tests  b7236ba
 step 5  SLICE B  authoring contract     scaffold + payload validation, 30 tests   89c37d6
-step 6  SLICE C  render_input schema    typed schema + material identity, 23 tests ba1c5de
+step 6  SLICE C  render_input schema    typed schema + material identity, 29 tests ba1c5de
+step 7  ITEMS[].hold ownership       CREATIVE_AUTHORED, user option (b), 33 tests 16ba976
 ```
 
 Slice B also closed two gaps found while wiring it, both worth knowing so they are not re-derived:
