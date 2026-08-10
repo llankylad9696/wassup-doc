@@ -7,18 +7,27 @@ import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveC
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
 import { readStageJournal } from "./lib/stage_journal.mjs";
+import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
+import crypto from "node:crypto";
+const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
+export function startupFingerprint({root,jobDir,job,policy,gate}) {
+  const episode=job.episode,evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
+  return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
+}
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
 const runPackage=(script,argv,step)=>{const result=npmLauncher.run({packageScript:script,argv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,result}:{ok:true,result};};
-return {
-  startup: ({jobDir,job,policy}) => {
-    if (!inspectGate(root).ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start"};
-    const prepare = runPackage("prepare:episode",[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script)],{kind:"deterministic-validator"});
-    if (!prepare.ok) return prepare;
-    const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});
-    if (!mode.ok) return mode;
-    const preflight = runPackage("preflight",[],{kind:"package"});
-    return preflight.ok?preflight:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":"credential-blocked"};
+  return {
+   startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root)}),
+   startup: ({jobDir,job,policy}) => {
+     const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate});
+     if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
+     const prepare = runPackage("prepare:episode",[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"],{kind:"deterministic-validator"});
+     if (!prepare.ok) return {...prepare,...startup};
+     const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});
+     if (!mode.ok) return {...mode,...startup};
+     const preflight = runPackage("preflight",[],{kind:"package"});
+     return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":"credential-blocked",...startup};
   },
   resolve: ({episode,map}) => { const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:inspectGate(root)}); return recovery.engineGateReady ? recovery.firstRequired : { id: "ENGINE_GATE", engineGate: true }; },
   runRecoveryStep: ({episode,map}) => {

@@ -294,6 +294,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/fixture_episode.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
+  // Defect 003 intake ownership, its byte-safety proof, and startup no-repeat proof are
+  // control-plane correctness code: changing any of them must fail closed.
+  "build/tools/lib/episode_intake.mjs",
+  "build/tools/test_episode_intake.mjs",
+  "build/tools/test_startup_reconcile.mjs",
   "build/config/image_treatment_policy.json",
   "build/config/media_framing_policy.json",
   "build/config/media_library_roots.json",
