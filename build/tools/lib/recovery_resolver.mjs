@@ -65,8 +65,8 @@ export function commandFor(stage,episode){
 // text is never parsed or executed by recovery.
 export function invocationFor(stage,episode){
   if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage"||!stage?.script||!episode)return null;
-  const executable=process.platform==="win32"?"npm.cmd":"npm",args=["run",stage.script,"--",episode];
-  return {executable,args,displayCommand:`${executable} ${args.join(" ")}`,packageScript:stage.script,episode};
+  const argv=[episode],displayCommand=`npm run ${stage.script} -- ${episode}`;
+  return {launchKind:"npm-package",argv,displayCommand,packageScript:stage.script,episode};
 }
 export function runRecoveryController({root=process.cwd(),episode,map,getJournal,inspectGate,execute,emit=()=>{}}) {
   let gateState=inspectGate(),recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState}),advances=0;
