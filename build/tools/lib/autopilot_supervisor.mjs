@@ -997,6 +997,7 @@ export class AutopilotSupervisor {
         status: "claimed",
         unownedBoundary: null,
         counters: { ...(job.state?.counters || {}), [before.id]: next },
+        failure: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
         reasoningRuns: [
           ...(job.state?.reasoningRuns || []),
