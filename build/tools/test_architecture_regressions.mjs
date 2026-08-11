@@ -60,6 +60,9 @@ assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"use
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect004.mjs"),"Defect 004 persistent-supervisor correctness proof must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect006.mjs"),"Defect 006 recovery correctness proof must be HARDCODED");
+assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect008.mjs"),"Defect 008 correctness proof must be HARDCODED");
+assert(GATE_FILES_HARDCODED.includes("build/tools/lib/assemblyai_language.mjs"),"AssemblyAI locale boundary must be HARDCODED");
+assert(read("build/tools/transcribe_aai.mjs").includes('from "./lib/assemblyai_language.mjs"'),"transcriber must use the protected shared locale boundary");
 const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);

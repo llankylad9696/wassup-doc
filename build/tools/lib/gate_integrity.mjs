@@ -73,6 +73,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_phase35_defect004.mjs",
   // Defect 006 proves recovery chronology, episode binding, and stage evidence hashing.
   "build/tools/test_phase35_defect006.mjs",
+  "build/tools/test_phase35_defect008.mjs",
+  "build/tools/lib/assemblyai_language.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.

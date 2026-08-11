@@ -259,6 +259,46 @@ export function statusForFailure(classification) {
   return "failed-nonretryable";
 }
 
+export function readTerminalRepairAuthority(root, {gitHead} = {}) {
+  const file = path.join(root, "build", "gate_manifest.json");
+  if (!fs.existsSync(file)) return {ok: false, reason: "missing gate manifest"};
+  let manifest;
+  try { manifest = json(file); } catch { return {ok: false, reason: "malformed gate manifest"}; }
+  const head = gitHead || (() => {
+    const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"});
+    return result.status === 0 ? result.stdout.trim() : null;
+  })();
+  if (!manifest.reapproval || !manifest.commit || manifest.commit !== head)
+    return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
+  const pinnedAt = Date.parse(manifest.pinnedAt || 0);
+  if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
+  return {ok: true, commit: manifest.commit, pinnedAt, reason: manifest.reason || "", manifest, head};
+}
+
+export function terminalRepairEligibility(job, authority) {
+  const state = job?.state || {}, failure = state.failure || job?.failure;
+  if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
+    return {eligible: false, reason: "not a stage-scoped production terminal failure"};
+  if (state.terminalRecovery?.attemptedAt)
+    return {eligible: false, reason: "terminal recovery already attempted"};
+  if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
+  const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+  if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+    return {eligible: false, reason: "reapproval predates terminal failure"};
+  const historicalDefect008 = failure.stage === "S05" &&
+    failure.classification === "nonretryable" && failure.message === "transcribe exit: exit 1" &&
+    state.startupComplete === true &&
+    state.unownedBoundary?.stage === "S05" &&
+    state.unownedBoundary.classification === "unowned-stage" &&
+    state.unownedBoundary.reason === "no persistent-supervisor ownership and not recovery-safe" &&
+    Number.isFinite(Date.parse(state.unownedBoundary.recordedAt || 0)) &&
+    Date.parse(state.unownedBoundary.recordedAt) < terminalFailureAt &&
+    /\bDefect 008\b/i.test(authority.reason || "");
+  if (!historicalDefect008)
+    return {eligible: false, reason: "terminal failure has no matching historical Defect 008 lineage"};
+  return {eligible: true, reason: "historical Defect 008 compatibility"};
+}
+
 export function resolveCodexLauncher({
   configuredPath = process.env.CODEX_CLI_PATH,
   platform = process.platform,
@@ -347,6 +387,7 @@ export class AutopilotSupervisor {
     instanceId,
     beforeReserveMkdir,
     isProcessAlive,
+    gitHead,
   }) {
     this.root = root;
     this.executor = executor;
@@ -355,6 +396,7 @@ export class AutopilotSupervisor {
     this.observeChanges = observeChanges;
     this.instanceId = instanceId || crypto.randomUUID();
     this.beforeReserveMkdir = beforeReserveMkdir;
+    this.gitHead = gitHead;
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -400,9 +442,13 @@ export class AutopilotSupervisor {
       .sort((a, b) => a.name.localeCompare(b.name))
       .find((x) => {
         try {
-          return !["completed", "failed-nonretryable"].includes(
-            json(path.join(p.active, x.name, "job.json")).state?.status,
-          );
+          const dir = path.join(p.active, x.name), job = json(path.join(dir, "job.json"));
+          if (job.state?.status === "failed-nonretryable") {
+            const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+            const eligibility = terminalRepairEligibility(job, authority);
+            return eligibility.eligible;
+          }
+          return job.state?.status !== "completed";
         } catch {
           return true;
         }
@@ -718,6 +764,25 @@ export class AutopilotSupervisor {
     if (!this.acquireLease(dir, null, policy)) return { status: "leased" };
     let job;
     try {
+      job = json(path.join(dir, "job.json"));
+      if (job.state?.status === "failed-nonretryable") {
+        const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+        const eligibility = terminalRepairEligibility(job, authority);
+        if (!eligibility.eligible)
+          return {status: "failed-nonretryable", reason: eligibility.reason};
+        const previous = job.state.failure || job.failure;
+        this.persist(dir, job, {
+          status: "claimed",
+          failureHistory: [...(job.state.failureHistory || []), { ...previous, preservedAt: this.timestamp() }],
+          terminalRecovery: {
+            attemptedAt: this.timestamp(),
+            stage: previous.stage,
+            reason: eligibility.reason,
+            authorityCommit: authority.commit,
+            authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
+          },
+        });
+      }
       job = validateManifest(this.root, dir);
     } catch (error) {
       this.recordManifestFailure(dir, error);
@@ -896,10 +961,19 @@ export class AutopilotSupervisor {
           status = providerRetry
             ? "blocked-infrastructure"
             : statusForFailure(classification);
+        const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
         this.persist(dir, job, {
           status,
           counters: { ...(job.state?.counters || {}), [before.id]: next },
-          failure: { classification, stage: before.id, message: result.error },
+          failure: {
+            classification,
+            stage: before.id,
+            message: result.error,
+            recordedAt: this.timestamp(),
+            engineContract: authority.manifest?.commit
+              ? {commit: authority.manifest.commit, gatePinnedAt: authority.manifest.pinnedAt || null}
+              : null,
+          },
         });
         return { status };
       }
