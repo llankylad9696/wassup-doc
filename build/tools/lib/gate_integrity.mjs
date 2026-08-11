@@ -68,6 +68,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  // Defect 004 proves persistent-supervisor authority against the real map. Removing it would
+  // turn a correctness regression into an untested control-plane change.
+  "build/tools/test_phase35_defect004.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.

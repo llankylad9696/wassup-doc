@@ -214,8 +214,10 @@ Legacy manual-agent contract (diagnostic/maintenance reference only; superseded 
   passes. NARA/LOC/Wikimedia/Europeana/DPLA/Smithsonian/Internet Archive/Trove (when enabled)
   are reviewed before open media or stock. Every evidence pick preserves citation/date/rights,
   exact fact supported, and story function. Stock cannot be labeled as primary evidence.
-- **GENERATED IMAGE FLOOR:** Codex uses its connected image generator; no separate OpenAI API key
-  is required; Claude may use only AI33. Direct/bare OpenAI API generation is refused. Native
+- **GENERATED IMAGE FLOOR:** automatic generated stills are residual-only after terminal attested
+  exhaustion and use Pollinations; AI33 is not an automatic still-image fallback. Codex's connected
+  image generator/GPT Image route is not the normal automatic S17 route. Direct/bare OpenAI API
+  generation is refused. Existing registration and independent review remain mandatory. Native
   4K is not required. Landscape stills must be at least 1600x900 (portrait
   900x1600) and independently verified clear, artifact-free, text-readable, and usable at 1080p.
 - **CURRENT MEDIA-FIRST ORDER (schema v3; identical in Claude/Codex):** `media:preflight` ->

@@ -58,6 +58,7 @@ assert(/production mode must be declared before any gated production command/.te
 assert(!/integrity check skipped/.test(gate),"pre-mode gate skip wording/path reappeared");
 assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"user-only designed assets allowlist is not HARDCODED");
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
+assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect004.mjs"),"Defect 004 persistent-supervisor correctness proof must be HARDCODED");
 const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);

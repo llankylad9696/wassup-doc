@@ -1074,6 +1074,12 @@ async function applySelections() {
     const currentlySelectedNames = new Set(plan.items.filter(entry => entry.outcome === "selected").map(entry => entry.name));
     const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => currentlySelectedNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
     writeJson(manifestFile,nextManifest);
+    // S17's branch authority is not an incidental manifest counter.  Bind the terminal residual
+    // set to the exact applied manifest and independent review evidence so recovery can only skip
+    // generation after the owning producer has made a current, machine-readable attestation.
+    const terminalMisses=sourceItems.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
+    const terminalAttestation={schemaVersion:1,episode:plan.episode,terminalMisses,bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||"")};
+    writeJson(path.join(REVIEW,"terminal_miss_attestation.json"),terminalAttestation);
     for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
     for (const job of prepared) {
       log(`SELECTED ${job.item.name} <- ${job.selected.id}`);

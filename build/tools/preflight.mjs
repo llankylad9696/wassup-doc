@@ -280,6 +280,11 @@ try {
 
 let fail = 0;
 for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘"}  ${r.name}${r.detail ? "  — " + r.detail : ""}`); }
+// The supervisor consumes this machine-readable result rather than guessing from a generic npm
+// exit code. Keep categories deliberately small and operationally distinct.
+const failedChecks=results.filter(r=>!r.ok);
+const failureClassification=failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
+try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify({schemaVersion:1,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checkedAt:new Date().toISOString()}, null, 2)}\n`); } catch {}
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");
 // P2f fix (2026-07-27): S02's EXECUTION_MAP evidence used to be build/stage_journal.json, a

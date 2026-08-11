@@ -1,90 +1,508 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {verifyCensusFresh} from "./census_integrity.mjs";
+import { verifyCensusFresh } from "./census_integrity.mjs";
 
-export const RecoveryState = Object.freeze({ NOT_STARTED:"NOT_STARTED", RUNNING:"RUNNING", COMPLETED_VALID:"COMPLETED_VALID", COMPLETED_STALE:"COMPLETED_STALE", FAILED_RETRYABLE:"FAILED_RETRYABLE", FAILED_NONRETRYABLE:"FAILED_NONRETRYABLE", AWAITING_REVIEW:"AWAITING_REVIEW" });
-export const ResumeAction = Object.freeze({ RUN:"RUN", SKIP:"SKIP", STOP:"STOP" });
-const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const json = file => JSON.parse(fs.readFileSync(file,"utf8"));
-const normal = value => String(value || "").replaceAll("\\", "/");
-const evidenceFor = (stage, episode) => (stage.evidence || []).map(x => normal(x).replaceAll("EP###", episode));
-const namesFor = stage => [stage.stageRunnerName, stage.name].filter(Boolean);
-const eventFor = (stage,journal,episode) => (journal.history || []).filter(x => x.episode === episode && namesFor(stage).includes(x.stage)).sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt))).at(-1) || null;
+export const RecoveryState = Object.freeze({
+  NOT_STARTED: "NOT_STARTED",
+  RUNNING: "RUNNING",
+  COMPLETED_VALID: "COMPLETED_VALID",
+  COMPLETED_STALE: "COMPLETED_STALE",
+  FAILED_RETRYABLE: "FAILED_RETRYABLE",
+  FAILED_NONRETRYABLE: "FAILED_NONRETRYABLE",
+  AWAITING_REVIEW: "AWAITING_REVIEW",
+});
+export const ResumeAction = Object.freeze({
+  RUN: "RUN",
+  SKIP: "SKIP",
+  STOP: "STOP",
+});
+const sha = (file) =>
+  crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const normal = (value) => String(value || "").replaceAll("\\", "/");
+const evidenceFor = (stage, episode) =>
+  (stage.evidence || []).map((x) => normal(x).replaceAll("EP###", episode));
+const namesFor = (stage) => [stage.stageRunnerName, stage.name].filter(Boolean);
+const eventFor = (stage, journal, episode) =>
+  (journal.history || [])
+    .filter((x) => x.episode === episode && namesFor(stage).includes(x.stage))
+    .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
+    .at(-1) || null;
 
 function censusValidator(root, episode, evidence) {
-  const file=path.join(root,evidence[0]); if(!fs.existsSync(file)) return {ok:false,reason:"media census is missing"};
-  try { const doc=json(file); if(String(doc.episode).toUpperCase()!==episode || !Array.isArray(doc.allocations) || doc.allocations.some(x=>x.status!=="ready")) return {ok:false,reason:"media census is not a ready gap-free current episode"};
-    const errors=verifyCensusFresh(root,doc); if(errors.length)return {ok:false,reason:`canonical census validation failed: ${errors.join("; ")}`};
-    return {ok:true,reason:"canonical schema-v3 census and selected-media bindings validate"};
-  } catch(error) { return {ok:false,reason:`media census unreadable: ${error.message}`}; }
+  const file = path.join(root, evidence[0]);
+  if (!fs.existsSync(file))
+    return { ok: false, reason: "media census is missing" };
+  try {
+    const doc = json(file);
+    if (
+      String(doc.episode).toUpperCase() !== episode ||
+      !Array.isArray(doc.allocations) ||
+      doc.allocations.some((x) => x.status !== "ready")
+    )
+      return {
+        ok: false,
+        reason: "media census is not a ready gap-free current episode",
+      };
+    const errors = verifyCensusFresh(root, doc);
+    if (errors.length)
+      return {
+        ok: false,
+        reason: `canonical census validation failed: ${errors.join("; ")}`,
+      };
+    return {
+      ok: true,
+      reason: "canonical schema-v3 census and selected-media bindings validate",
+    };
+  } catch (error) {
+    return { ok: false, reason: `media census unreadable: ${error.message}` };
+  }
 }
-function aggregateBridgeValidator(root,episode,evidence) {
-  if(!evidence.every(x=>fs.existsSync(path.join(root,x)))) return {ok:false,reason:"aggregate bridge artifacts are incomplete"};
-  try { const [final,lock,compiled,,,input,data]=[json(path.join(root,evidence[0])),json(path.join(root,evidence[1])),json(path.join(root,evidence[2])),null,null,json(path.join(root,evidence[4])),fs.readFileSync(path.join(root,evidence[5]),"utf8")];
-    if([final,lock,compiled,input].some(x=>String(x.episode).toUpperCase()!==episode) || lock.finalSha256!==sha(path.join(root,evidence[0])) || compiled.finalSha256!==sha(path.join(root,evidence[0])) || !input.sources || !data.includes("LOCKED_MEDIA_PATHS")) return {ok:false,reason:"aggregate bridge bindings are stale or incomplete"};
-    return {ok:true,reason:"aggregate lock compile geometry render-input serializer verification and timestamp proof validate"};
-  } catch(error) { return {ok:false,reason:`aggregate bridge validation failed: ${error.message}`}; }
+function aggregateBridgeValidator(root, episode, evidence) {
+  if (!evidence.every((x) => fs.existsSync(path.join(root, x))))
+    return { ok: false, reason: "aggregate bridge artifacts are incomplete" };
+  try {
+    const [final, lock, compiled, , , input, data] = [
+      json(path.join(root, evidence[0])),
+      json(path.join(root, evidence[1])),
+      json(path.join(root, evidence[2])),
+      null,
+      null,
+      json(path.join(root, evidence[4])),
+      fs.readFileSync(path.join(root, evidence[5]), "utf8"),
+    ];
+    if (
+      [final, lock, compiled, input].some(
+        (x) => String(x.episode).toUpperCase() !== episode,
+      ) ||
+      lock.finalSha256 !== sha(path.join(root, evidence[0])) ||
+      compiled.finalSha256 !== sha(path.join(root, evidence[0])) ||
+      !input.sources ||
+      !data.includes("LOCKED_MEDIA_PATHS")
+    )
+      return {
+        ok: false,
+        reason: "aggregate bridge bindings are stale or incomplete",
+      };
+    return {
+      ok: true,
+      reason:
+        "aggregate lock compile geometry render-input serializer verification and timestamp proof validate",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `aggregate bridge validation failed: ${error.message}`,
+    };
+  }
 }
-const validators=Object.freeze({"media-census-current-v1":censusValidator,"aggregate-bridge-v1":aggregateBridgeValidator});
-function validateDeclared(root,stage,episode) { const validator=validators[stage.recoveryValidator]; return validator ? validator(root,episode,evidenceFor(stage,episode)) : {ok:false,reason:"no explicit recovery validator"}; }
-function bindingsMatch(root,event) { if(!Array.isArray(event?.evidence)||!event.evidence.length) return {ok:false,reason:"journal completion has no bound evidence hashes",missing:true}; for(const proof of event.evidence){const file=path.join(root,proof.path);if(!proof.exists||!fs.existsSync(file)||sha(file)!==proof.sha256)return {ok:false,reason:`journal binding is stale: ${proof.path}`};} return {ok:true,reason:"journal evidence hashes match"}; }
+const validators = Object.freeze({
+  "media-census-current-v1": censusValidator,
+  "aggregate-bridge-v1": aggregateBridgeValidator,
+});
+function validateDeclared(root, stage, episode) {
+  const validator = validators[stage.recoveryValidator];
+  return validator
+    ? validator(root, episode, evidenceFor(stage, episode))
+    : { ok: false, reason: "no explicit recovery validator" };
+}
+function conditionallySkipped(root, stage, episode) {
+  const condition = stage?.conditional;
+  if (
+    condition?.kind !== "validated-terminal-miss-attestation" ||
+    typeof condition.evidence !== "string" ||
+    typeof condition.field !== "string"
+  )
+    return false;
+  try {
+    const file = path.join(root, condition.evidence),
+      doc = json(file),
+      required = (condition.requires || []).map((rel) => path.join(root, rel));
+    if (
+      doc.schemaVersion !== 1 ||
+      String(doc.episode || "").toUpperCase() !==
+        String(episode).toUpperCase() ||
+      !Array.isArray(doc[condition.field]) ||
+      !required.every(fs.existsSync) ||
+      !doc.bindings ||
+      typeof doc.bindings !== "object"
+    )
+      return false;
+    for (const target of required) {
+      const rel = normal(path.relative(root, target));
+      if (doc.bindings[rel] !== sha(target)) return false;
+    }
+    return doc[condition.field].length === 0;
+  } catch {
+    return false;
+  }
+}
+function bindingsMatch(root, event) {
+  if (!Array.isArray(event?.evidence) || !event.evidence.length)
+    return {
+      ok: false,
+      reason: "journal completion has no bound evidence hashes",
+      missing: true,
+    };
+  for (const proof of event.evidence) {
+    const file = path.join(root, proof.path);
+    if (!proof.exists || !fs.existsSync(file) || sha(file) !== proof.sha256)
+      return { ok: false, reason: `journal binding is stale: ${proof.path}` };
+  }
+  return { ok: true, reason: "journal evidence hashes match" };
+}
 
-export function decideResumeAction(row,stage) {
-  const safe=stage?.unattended?.safe===true, retry=stage?.recovery?.retrySafe===true, rebuild=stage?.recovery?.rebuildSafe===true;
-  if(row.state===RecoveryState.COMPLETED_VALID) return {action:ResumeAction.SKIP,reason:"valid completion"};
-  if(row.state===RecoveryState.NOT_STARTED) return safe ? {action:ResumeAction.RUN,reason:"explicit unattended.safe"} : stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage" ? {action:ResumeAction.STOP,reason:"OUTER_SUPERVISOR_BOUNDARY: agent-owned creative/remote workflow requires the outer supervisor"} : {action:ResumeAction.STOP,reason:"NOT_STARTED lacks explicit unattended.safe"};
-  if(row.state===RecoveryState.FAILED_RETRYABLE) return safe&&retry ? {action:ResumeAction.RUN,reason:"explicit unattended.safe and retrySafe"} : {action:ResumeAction.STOP,reason:"FAILED_RETRYABLE requires unattended.safe and retrySafe"};
-  if(row.state===RecoveryState.COMPLETED_STALE) return safe&&rebuild ? {action:ResumeAction.RUN,reason:"explicit unattended.safe and rebuildSafe"} : {action:ResumeAction.STOP,reason:"COMPLETED_STALE requires explicit rebuildSafe recovery policy"};
-  if(row.state===RecoveryState.FAILED_NONRETRYABLE) return {action:ResumeAction.STOP,reason:"FAILED_NONRETRYABLE never auto-runs"};
-  if(row.state===RecoveryState.RUNNING) return {action:ResumeAction.STOP,reason:"RUNNING stage must not be duplicated"};
-  if(row.state===RecoveryState.AWAITING_REVIEW) return {action:ResumeAction.STOP,reason:"AWAITING_REVIEW requires a separate reviewer"};
-  return {action:ResumeAction.STOP,reason:"unknown recovery state fails closed"};
+export function decideResumeAction(row, stage) {
+  const safe = stage?.unattended?.safe === true,
+    retry = stage?.recovery?.retrySafe === true,
+    rebuild = stage?.recovery?.rebuildSafe === true;
+  if (row.state === RecoveryState.COMPLETED_VALID)
+    return { action: ResumeAction.SKIP, reason: "valid completion" };
+  if (row.state === RecoveryState.NOT_STARTED)
+    return safe
+      ? { action: ResumeAction.RUN, reason: "explicit unattended.safe" }
+      : stage?.outerSupervisor?.classification ===
+          "agent-owned-outer-supervisor-stage"
+        ? {
+            action: ResumeAction.STOP,
+            reason:
+              "OUTER_SUPERVISOR_BOUNDARY: agent-owned creative/remote workflow requires the outer supervisor",
+          }
+        : {
+            action: ResumeAction.STOP,
+            reason: "NOT_STARTED lacks explicit unattended.safe",
+          };
+  if (row.state === RecoveryState.FAILED_RETRYABLE)
+    return safe && retry
+      ? {
+          action: ResumeAction.RUN,
+          reason: "explicit unattended.safe and retrySafe",
+        }
+      : {
+          action: ResumeAction.STOP,
+          reason: "FAILED_RETRYABLE requires unattended.safe and retrySafe",
+        };
+  if (row.state === RecoveryState.COMPLETED_STALE)
+    return safe && rebuild
+      ? {
+          action: ResumeAction.RUN,
+          reason: "explicit unattended.safe and rebuildSafe",
+        }
+      : {
+          action: ResumeAction.STOP,
+          reason:
+            "COMPLETED_STALE requires explicit rebuildSafe recovery policy",
+        };
+  if (row.state === RecoveryState.FAILED_NONRETRYABLE)
+    return {
+      action: ResumeAction.STOP,
+      reason: "FAILED_NONRETRYABLE never auto-runs",
+    };
+  if (row.state === RecoveryState.RUNNING)
+    return {
+      action: ResumeAction.STOP,
+      reason: "RUNNING stage must not be duplicated",
+    };
+  if (row.state === RecoveryState.AWAITING_REVIEW)
+    return {
+      action: ResumeAction.STOP,
+      reason: "AWAITING_REVIEW requires a separate reviewer",
+    };
+  return {
+    action: ResumeAction.STOP,
+    reason: "unknown recovery state fails closed",
+  };
 }
-export function resolveRecovery({root=process.cwd(),episode,map,journal,gateState={ok:false,reason:"gate state not inspected"}}) {
-  if(!episode) throw new Error("recovery resolver requires an episode"); const rows=[];
-  for(const stage of map.stages||[]){if(stage.recoveryExcluded===true)continue;const event=eventFor(stage,journal,episode),active=Object.values(journal.active||{}).find(x=>x.episode===episode&&namesFor(stage).includes(x.stage)); let state=RecoveryState.NOT_STARTED,reason="no valid producer completion",validator=null;
-    if(active){state=active.status==="parked"?RecoveryState.AWAITING_REVIEW:RecoveryState.RUNNING;reason=active.note||active.error||"active journal run";}
-    else if(event?.event==="completed"){const binding=bindingsMatch(root,event); validator=stage.recoveryValidator?validateDeclared(root,stage,episode):null; const authoritativeLegacy=stage.recoveryAuthoritativeCheckpoint===true&&binding.missing&&validator?.ok===true; if((binding.ok&&(!validator||validator.ok))||authoritativeLegacy){state=RecoveryState.COMPLETED_VALID;reason=authoritativeLegacy?`authoritative canonical validator recovered legacy producer record: ${validator.reason}`:(validator?`${binding.reason}; ${validator.reason}`:binding.reason);} else {state=RecoveryState.COMPLETED_STALE;reason=[binding.ok?null:binding.reason,validator&&!validator.ok?validator.reason:null].filter(Boolean).join("; ");}}
-    else if(event?.event==="failed"||event?.event==="interrupted"){state=event.nonretryable?RecoveryState.FAILED_NONRETRYABLE:RecoveryState.FAILED_RETRYABLE;reason=event.error||"journal failure";}
-    else {validator=validateDeclared(root,stage,episode); const artifacts=evidenceFor(stage,episode); if(validator.ok || artifacts.some(x=>fs.existsSync(path.join(root,x)))){state=RecoveryState.COMPLETED_STALE;reason="artifact exists without a producing-stage completion";}}
-    rows.push({id:stage.id,name:stage.name,state,reason,event,validator}); }
-  for(const row of rows) if(row.state===RecoveryState.COMPLETED_VALID){const stage=(map.stages||[]).find(x=>x.id===row.id);const unmet=(stage.requires||[]).map(x=>String(x).split(":")[0]).filter(x=>/^S\d+$/.test(x)).find(id=>rows.find(x=>x.id===id)?.state!==RecoveryState.COMPLETED_VALID);if(unmet&&!stage.recoveryAuthoritativeCheckpoint){row.state=RecoveryState.COMPLETED_STALE;row.reason=`required canonical stage ${unmet} is not valid`;}}
-  const last=[...rows].reverse().find(x=>x.state===RecoveryState.COMPLETED_VALID)||null, first=rows.slice(last?rows.findIndex(x=>x.id===last.id)+1:0).find(x=>x.state!==RecoveryState.COMPLETED_VALID)||null;
-  return {episode,stages:rows,lastValidCompleted:last,firstRequired:first,episodeEvidenceValid:!!last,engineGateReady:gateState.ok===true,gateState,mapSha256:crypto.createHash("sha256").update(JSON.stringify(map)).digest("hex")};
+export function resolveRecovery({
+  root = process.cwd(),
+  episode,
+  map,
+  journal,
+  gateState = { ok: false, reason: "gate state not inspected" },
+}) {
+  if (!episode) throw new Error("recovery resolver requires an episode");
+  const rows = [];
+  for (const stage of map.stages || []) {
+    if (stage.recoveryExcluded === true) continue;
+    const event = eventFor(stage, journal, episode),
+      active = Object.values(journal.active || {}).find(
+        (x) => x.episode === episode && namesFor(stage).includes(x.stage),
+      );
+    let state = RecoveryState.NOT_STARTED,
+      reason = "no valid producer completion",
+      validator = null;
+    if (conditionallySkipped(root, stage, episode)) {
+      state = RecoveryState.COMPLETED_VALID;
+      reason =
+        "conditional stage explicitly skipped: validated zero terminal misses";
+    } else if (active) {
+      state =
+        active.status === "parked"
+          ? RecoveryState.AWAITING_REVIEW
+          : RecoveryState.RUNNING;
+      reason = active.note || active.error || "active journal run";
+    } else if (event?.event === "completed") {
+      const binding = bindingsMatch(root, event);
+      validator = stage.recoveryValidator
+        ? validateDeclared(root, stage, episode)
+        : null;
+      const authoritativeLegacy =
+        stage.recoveryAuthoritativeCheckpoint === true &&
+        binding.missing &&
+        validator?.ok === true;
+      if ((binding.ok && (!validator || validator.ok)) || authoritativeLegacy) {
+        state = RecoveryState.COMPLETED_VALID;
+        reason = authoritativeLegacy
+          ? `authoritative canonical validator recovered legacy producer record: ${validator.reason}`
+          : validator
+            ? `${binding.reason}; ${validator.reason}`
+            : binding.reason;
+      } else {
+        state = RecoveryState.COMPLETED_STALE;
+        reason = [
+          binding.ok ? null : binding.reason,
+          validator && !validator.ok ? validator.reason : null,
+        ]
+          .filter(Boolean)
+          .join("; ");
+      }
+    } else if (event?.event === "failed" || event?.event === "interrupted") {
+      state = event.nonretryable
+        ? RecoveryState.FAILED_NONRETRYABLE
+        : RecoveryState.FAILED_RETRYABLE;
+      reason = event.error || "journal failure";
+    } else {
+      validator = validateDeclared(root, stage, episode);
+      const artifacts = evidenceFor(stage, episode);
+      if (
+        validator.ok ||
+        artifacts.some((x) => fs.existsSync(path.join(root, x)))
+      ) {
+        state = RecoveryState.COMPLETED_STALE;
+        reason = "artifact exists without a producing-stage completion";
+      }
+    }
+    rows.push({
+      id: stage.id,
+      name: stage.name,
+      state,
+      reason,
+      event,
+      validator,
+    });
+  }
+  for (const row of rows)
+    if (row.state === RecoveryState.COMPLETED_VALID) {
+      const stage = (map.stages || []).find((x) => x.id === row.id);
+      const unmet = (stage.requires || [])
+        .map((x) => String(x).split(":")[0])
+        .filter((x) => /^S\d+$/.test(x))
+        .find(
+          (id) =>
+            rows.find((x) => x.id === id)?.state !==
+            RecoveryState.COMPLETED_VALID,
+        );
+      if (unmet && !stage.recoveryAuthoritativeCheckpoint) {
+        row.state = RecoveryState.COMPLETED_STALE;
+        row.reason = `required canonical stage ${unmet} is not valid`;
+      }
+    }
+  const last =
+      [...rows]
+        .reverse()
+        .find((x) => x.state === RecoveryState.COMPLETED_VALID) || null,
+    first =
+      rows
+        .slice(last ? rows.findIndex((x) => x.id === last.id) + 1 : 0)
+        .find((x) => x.state !== RecoveryState.COMPLETED_VALID) || null;
+  return {
+    episode,
+    stages: rows,
+    lastValidCompleted: last,
+    firstRequired: first,
+    episodeEvidenceValid: !!last,
+    engineGateReady: gateState.ok === true,
+    gateState,
+    mapSha256: crypto
+      .createHash("sha256")
+      .update(JSON.stringify(map))
+      .digest("hex"),
+  };
 }
-export function commandFor(stage,episode){
+export function commandFor(stage, episode) {
   // Outer-supervisor workflows declare their real sub-operation routes in EXECUTION_MAP.json.
   // A stage-level route would be a lie for a multi-step creative/review workflow (and formerly
   // rendered `music:apply -- EP###`, although that producer requires `--plan`). Recovery never
   // executes this boundary, so it must report the boundary rather than invent a command.
-  if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage")return null;
-  return invocationFor(stage,episode)?.displayCommand||null;
+  if (
+    stage?.outerSupervisor?.classification ===
+    "agent-owned-outer-supervisor-stage"
+  )
+    return null;
+  return invocationFor(stage, episode)?.displayCommand || null;
 }
 // The same restricted object is used for display and execution; arbitrary shell
 // text is never parsed or executed by recovery.
-export function invocationFor(stage,episode){
-  if(stage?.outerSupervisor?.classification==="agent-owned-outer-supervisor-stage"||!stage?.script||!episode)return null;
-  const argv=[episode],displayCommand=`npm run ${stage.script} -- ${episode}`;
-  return {launchKind:"npm-package",argv,displayCommand,packageScript:stage.script,episode};
+export function invocationFor(stage, episode) {
+  if (
+    stage?.outerSupervisor?.classification ===
+      "agent-owned-outer-supervisor-stage" ||
+    !stage?.script ||
+    !episode
+  )
+    return null;
+  const argv = [episode],
+    displayCommand = `npm run ${stage.script} -- ${episode}`;
+  return {
+    launchKind: "npm-package",
+    argv,
+    displayCommand,
+    packageScript: stage.script,
+    episode,
+  };
 }
-export function runRecoveryController({root=process.cwd(),episode,map,getJournal,inspectGate,execute,emit=()=>{}}) {
-  let gateState=inspectGate(),recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState}),advances=0;
-  for(;;){
-    const row=recovery.firstRequired;
-    if(!row)return {outcome:"complete",recovery,gateState,advances};
-    if(!gateState.ok)return {outcome:"gate-not-ready",recovery,gateState};
-    const stage=(map.stages||[]).find(x=>x.id===row.id),decision=decideResumeAction(row,stage);
-    if(decision.action!==ResumeAction.RUN)return {outcome:advances?"progressed-to-boundary":"stop",recovery,gateState,stage,decision,advances};
-    const invocation=invocationFor(stage,episode);
-    if(!invocation)return {outcome:advances?"progressed-to-boundary":"stop",recovery,gateState,stage,decision:{action:ResumeAction.STOP,reason:"no canonical package-script invocation is declared"},advances};
-    emit({type:"execute",stage,command:invocation.displayCommand,invocation});
-    const result=execute({stage,invocation});
-    if(result?.status!==0)return {outcome:"execution-failed",recovery,gateState,stage,command:invocation.displayCommand,invocation,result,advances};
-    const before={id:row.id,state:row.state}; gateState=inspectGate(); recovery=resolveRecovery({root,episode,map,journal:getJournal(),gateState});
-    const after=recovery.firstRequired;
-    if(after?.id===before.id&&after?.state===before.state)return {outcome:"no-progress",recovery,gateState,stage,command:invocation.displayCommand,invocation,result,advances,error:`${stage.id} reported success but recovery position did not advance`};
+export function runRecoveryController({
+  root = process.cwd(),
+  episode,
+  map,
+  getJournal,
+  inspectGate,
+  execute,
+  emit = () => {},
+}) {
+  let gateState = inspectGate(),
+    recovery = resolveRecovery({
+      root,
+      episode,
+      map,
+      journal: getJournal(),
+      gateState,
+    }),
+    advances = 0;
+  for (;;) {
+    const row = recovery.firstRequired;
+    if (!row) return { outcome: "complete", recovery, gateState, advances };
+    if (!gateState.ok)
+      return { outcome: "gate-not-ready", recovery, gateState };
+    const stage = (map.stages || []).find((x) => x.id === row.id),
+      decision = decideResumeAction(row, stage);
+    if (decision.action !== ResumeAction.RUN)
+      return {
+        outcome: advances ? "progressed-to-boundary" : "stop",
+        recovery,
+        gateState,
+        stage,
+        decision,
+        advances,
+      };
+    const invocation = invocationFor(stage, episode);
+    if (!invocation)
+      return {
+        outcome: advances ? "progressed-to-boundary" : "stop",
+        recovery,
+        gateState,
+        stage,
+        decision: {
+          action: ResumeAction.STOP,
+          reason: "no canonical package-script invocation is declared",
+        },
+        advances,
+      };
+    emit({
+      type: "execute",
+      stage,
+      command: invocation.displayCommand,
+      invocation,
+    });
+    const result = execute({ stage, invocation });
+    if (result?.status !== 0)
+      return {
+        outcome: "execution-failed",
+        recovery,
+        gateState,
+        stage,
+        command: invocation.displayCommand,
+        invocation,
+        result,
+        advances,
+      };
+    const before = { id: row.id, state: row.state };
+    gateState = inspectGate();
+    recovery = resolveRecovery({
+      root,
+      episode,
+      map,
+      journal: getJournal(),
+      gateState,
+    });
+    const after = recovery.firstRequired;
+    if (after?.id === before.id && after?.state === before.state)
+      return {
+        outcome: "no-progress",
+        recovery,
+        gateState,
+        stage,
+        command: invocation.displayCommand,
+        invocation,
+        result,
+        advances,
+        error: `${stage.id} reported success but recovery position did not advance`,
+      };
     advances++;
   }
 }
-export function writeRecoveryFailureBundle({root=process.cwd(),episode,stage,event,map,journal,error,gateState}){const dir=path.join(root,"build","recovery_failures");fs.mkdirSync(dir,{recursive:true});const artifacts=evidenceFor(stage,episode).map(p=>({path:p,exists:fs.existsSync(path.join(root,p)),sha256:fs.existsSync(path.join(root,p))?sha(path.join(root,p)):null}));const row=resolveRecovery({root,episode,map,journal,gateState}).stages.find(x=>x.id===stage.id);const bundle={schemaVersion:2,createdAt:new Date().toISOString(),episode,stage:{id:stage.id,name:stage.name},runId:event?.runId||row?.event?.runId||null,command:commandFor(stage,episode),exitOrError:{classification:row?.state||"UNKNOWN",detail:String(error||row?.reason||"unknown")},artifacts,gateState,executionMapPosition:{requires:stage.requires||[],next:stage.next||null},recentJournalEvidence:(journal.history||[]).filter(x=>x.episode===episode).slice(-25),retryability:decideResumeAction(row||{state:"UNKNOWN"},stage),suggestedRepairScope:["inspect this stage's deterministic producer and listed artifacts","do not edit gate or policy source from production resume"]};const file=path.join(dir,`${episode}-${stage.id}-${Date.now()}.json`);fs.writeFileSync(file,`${JSON.stringify(bundle,null,2)}\n`);return file;}
+export function writeRecoveryFailureBundle({
+  root = process.cwd(),
+  episode,
+  stage,
+  event,
+  map,
+  journal,
+  error,
+  gateState,
+}) {
+  const dir = path.join(root, "build", "recovery_failures");
+  fs.mkdirSync(dir, { recursive: true });
+  const artifacts = evidenceFor(stage, episode).map((p) => ({
+    path: p,
+    exists: fs.existsSync(path.join(root, p)),
+    sha256: fs.existsSync(path.join(root, p)) ? sha(path.join(root, p)) : null,
+  }));
+  const row = resolveRecovery({
+    root,
+    episode,
+    map,
+    journal,
+    gateState,
+  }).stages.find((x) => x.id === stage.id);
+  const bundle = {
+    schemaVersion: 2,
+    createdAt: new Date().toISOString(),
+    episode,
+    stage: { id: stage.id, name: stage.name },
+    runId: event?.runId || row?.event?.runId || null,
+    command: commandFor(stage, episode),
+    exitOrError: {
+      classification: row?.state || "UNKNOWN",
+      detail: String(error || row?.reason || "unknown"),
+    },
+    artifacts,
+    gateState,
+    executionMapPosition: {
+      requires: stage.requires || [],
+      next: stage.next || null,
+    },
+    recentJournalEvidence: (journal.history || [])
+      .filter((x) => x.episode === episode)
+      .slice(-25),
+    retryability: decideResumeAction(row || { state: "UNKNOWN" }, stage),
+    suggestedRepairScope: [
+      "inspect this stage's deterministic producer and listed artifacts",
+      "do not edit gate or policy source from production resume",
+    ],
+  };
+  const file = path.join(dir, `${episode}-${stage.id}-${Date.now()}.json`);
+  fs.writeFileSync(file, `${JSON.stringify(bundle, null, 2)}\n`);
+  return file;
+}

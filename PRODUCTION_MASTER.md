@@ -46,8 +46,10 @@ waiver is historical and MUST NOT be followed. The executable current contract i
    evidence selection preserves title, creator, date/era, record URL, rights, exact fact supported,
    and story function. Newspapers/articles are proof sources only with that provenance; stock is
    connective material, never counterfeit primary evidence.
-   Codex uses its connected image generator directly; no separate OpenAI API key is required.
-   Claude uses only the configured AI33 image route; direct/bare OpenAI API generation is refused.
+   Automatic generated stills are residual-only after terminal attested exhaustion and use the
+   Pollinations route. AI33 is not an automatic still-image fallback, and Codex's connected GPT
+   Image route is not the normal automatic S17 route unless deterministically wired. Direct/bare
+   OpenAI API generation is refused. Existing registration and independent review remain mandatory.
    Native 4K is not mandatory: a landscape image must be at least 1600x900 (portrait 900x1600),
    decode cleanly, and independently pass clear-subject, artifact-free, readable-text, and
    1080p-usability checks, with the exact prompt, file hash, reviewed relevance, verified visible

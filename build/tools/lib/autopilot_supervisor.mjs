@@ -9,79 +9,932 @@ const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
 // UTF-8 BOM. Accept exactly one leading BOM; leave all other JSON semantics to
 // JSON.parse so malformed input still fails closed.
-export const readJson = file => { const raw=fs.readFileSync(file,"utf8"); return JSON.parse(raw.charCodeAt(0)===0xfeff?raw.slice(1):raw); };
+export const readJson = (file) => {
+  const raw = fs.readFileSync(file, "utf8");
+  return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
+};
 const json = readJson;
-const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const norm = value => String(value || "").replaceAll("\\", "/");
-const atomicJson = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive:true }); const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(value,null,2)}\n`); fs.renameSync(temp,file); };
-export const JOB_STATES = Object.freeze(["incoming","claimed","preparing","running","blocked-infrastructure","repair-required","completed","failed-nonretryable"]);
+const sha = (file) =>
+  crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const norm = (value) => String(value || "").replaceAll("\\", "/");
+const atomicJson = (file, value) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+};
+export const JOB_STATES = Object.freeze([
+  "incoming",
+  "claimed",
+  "preparing",
+  "running",
+  "blocked-infrastructure",
+  "repair-required",
+  "completed",
+  "failed-nonretryable",
+]);
 
-export function readPolicy(root) { const file=path.join(root,"production","SUPERVISOR_POLICY.json"); if(!fs.existsSync(file)) throw new Error("SUPERVISOR_POLICY.json is missing"); const policy=json(file); if(policy.schemaVersion!==1 || !["claude-only","codex-only","claude+codex"].includes(policy.productionMode)) throw new Error("SUPERVISOR_POLICY.json has no configured productionMode"); return policy; }
-export function validateManifest(root,jobDir) { const file=path.join(jobDir,"job.json"); if(!fs.existsSync(file)) throw new Error("job.json is required"); const job=json(file); if(!/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(job.jobId||"")) throw new Error("jobId must be a stable filesystem-safe identifier"); if(!job.inputs||typeof job.inputs!=="object") throw new Error("inputs is required"); for(const key of ["audio","script"]){const rel=job.inputs[key];if(typeof rel!=="string"||!rel||path.isAbsolute(rel)||rel.includes(".."))throw new Error(`inputs.${key} must be a relative file inside the job`);const input=path.join(jobDir,rel);if(!fs.existsSync(input)||!fs.statSync(input).isFile())throw new Error(`inputs.${key} is missing: ${rel}`);} if(job.episode&&!/^EP\d{3,}$/i.test(job.episode))throw new Error("episode must match EP### when supplied"); return job; }
-export function isProtectedPath(relative) { const p=norm(relative); return p==="package.json"||p==="package-lock.json"||p.startsWith("build/tools/")||p.startsWith("build/config/")||p.startsWith("production/")||["AGENTS.md","CLAUDE.md","PRODUCTION_MASTER.md"].includes(p); }
+export function readPolicy(root) {
+  const file = path.join(root, "production", "SUPERVISOR_POLICY.json");
+  if (!fs.existsSync(file))
+    throw new Error("SUPERVISOR_POLICY.json is missing");
+  const policy = json(file);
+  if (
+    policy.schemaVersion !== 1 ||
+    !["claude-only", "codex-only", "claude+codex"].includes(
+      policy.productionMode,
+    )
+  )
+    throw new Error("SUPERVISOR_POLICY.json has no configured productionMode");
+  return policy;
+}
+export function validateManifest(root, jobDir) {
+  const file = path.join(jobDir, "job.json");
+  if (!fs.existsSync(file)) throw new Error("job.json is required");
+  const job = json(file);
+  if (!/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(job.jobId || ""))
+    throw new Error("jobId must be a stable filesystem-safe identifier");
+  if (!job.inputs || typeof job.inputs !== "object")
+    throw new Error("inputs is required");
+  for (const key of ["audio", "script"]) {
+    const rel = job.inputs[key];
+    if (
+      typeof rel !== "string" ||
+      !rel ||
+      path.isAbsolute(rel) ||
+      rel.includes("..")
+    )
+      throw new Error(`inputs.${key} must be a relative file inside the job`);
+    const input = path.join(jobDir, rel);
+    if (!fs.existsSync(input) || !fs.statSync(input).isFile())
+      throw new Error(`inputs.${key} is missing: ${rel}`);
+  }
+  if (job.episode && !/^EP\d{3,}$/i.test(job.episode))
+    throw new Error("episode must match EP### when supplied");
+  return job;
+}
+export function isProtectedPath(relative) {
+  const p = norm(relative);
+  return (
+    p === "package.json" ||
+    p === "package-lock.json" ||
+    p.startsWith("build/tools/") ||
+    p.startsWith("build/config/") ||
+    p.startsWith("production/") ||
+    ["AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md"].includes(p)
+  );
+}
 // Snapshot every mutable control-plane directory too. Heartbeats happen before the "before"
 // snapshot, so synchronous supervisor writes cannot be mistaken for a reasoning mutation.
-export function snapshotFiles(root) { const out=new Map(), skip=new Set([".git","node_modules"]); const walk=(dir)=>{for(const ent of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,ent.name),rel=norm(path.relative(root,full));if(skip.has(rel))continue;if(ent.isDirectory())walk(full);else if(ent.isFile())out.set(rel,sha(full));}}; walk(root); return out; }
-export function changedFiles(before,after) { return [...new Set([...before.keys(),...after.keys()])].filter(p=>before.get(p)!==after.get(p)).sort(); }
-export function taskFor(step,stage,job,jobDir,model) { const artifact=step.artifact ? String(step.artifact).replaceAll("EP###",job.episode) : null; const reviewer=/independent-review/.test(step.kind||""); return {runId:`reasoning-${crypto.randomUUID()}`,kind:reviewer?"independent-reviewer":"producer",episode:job.episode,jobId:job.jobId,stage:stage.id,workflowStep:step.id,purpose:step.id,allowedArtifacts:artifact?[artifact]:[],jobDir,model,restrictions:["Never commit.","Never reapprove gates.","Never set PRODUCTION_AGENT=user.","Never edit control-plane source or policy.","Never run reset or destructive maintenance.", reviewer?"Independently evaluate evidence; never simply approve a producer.":""].filter(Boolean)}; }
-export function resolveReasoningModel(root,policy) { const routing=json(path.join(root,policy.costPolicy||"build/config/llm_routing.json")); const ceiling=routing.ceilings?.productionCeiling || routing.ceilings?.production || "cheap", reasoning=policy.reasoning||{}; if(policy.allowHeavyEscalation===true||reasoning.allowHeavyEscalation===true) throw new Error("heavy escalation is unsupported in Phase 3.4"); if(reasoning.tier!=="cheap"||/terra|heavy|xhigh/i.test(String(reasoning.codexModel||""))) throw new Error("normal autopilot reasoning may not select an above-ceiling model"); if(typeof reasoning.codexModel!=="string"||!reasoning.codexModel.trim()) throw new Error("explicit cheap-tier Codex CLI model identifier is required"); return {model:reasoning.codexModel,tier:"cheap",ceiling,escalated:false}; }
+export function snapshotFiles(root) {
+  const out = new Map(),
+    skip = new Set([".git", "node_modules"]);
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name),
+        rel = norm(path.relative(root, full));
+      if (skip.has(rel)) continue;
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile()) out.set(rel, sha(full));
+    }
+  };
+  walk(root);
+  return out;
+}
+export function changedFiles(before, after) {
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .filter((p) => before.get(p) !== after.get(p))
+    .sort();
+}
+export function taskFor(step, stage, job, jobDir, model) {
+  const artifacts = [
+    ...(step.artifacts || []),
+    ...(step.artifact ? [step.artifact] : []),
+  ].map((x) => String(x).replaceAll("EP###", job.episode));
+  const reviewer = /independent-review/.test(step.kind || "");
+  return {
+    runId: `reasoning-${crypto.randomUUID()}`,
+    kind: reviewer ? "independent-reviewer" : "producer",
+    episode: job.episode,
+    jobId: job.jobId,
+    stage: stage.id,
+    workflowStep: step.id,
+    purpose: step.id,
+    allowedArtifacts: artifacts,
+    artifactContract: {
+      schemaRequired: true,
+      paths: artifacts,
+      authoritativeInputs: (step.inputs || []).map((x) =>
+        String(x).replaceAll("EP###", job.episode),
+      ),
+      role: reviewer ? "independent reviewer" : "producer",
+      noFabrication:
+        "Do not invent sources, URLs, authors, dates, citations, media observations, or provenance. Refuse when authoritative evidence is absent.",
+    },
+    jobDir,
+    model,
+    restrictions: [
+      "Never commit.",
+      "Never reapprove gates.",
+      "Never set PRODUCTION_AGENT=user.",
+      "Never edit control-plane source or policy.",
+      "Never run reset or destructive maintenance.",
+      reviewer
+        ? "Inspect the actual hash-bound media files supplied in inputEvidence; metadata-only approval is forbidden. Independently evaluate evidence; never simply approve a producer."
+        : "",
+    ].filter(Boolean),
+  };
+}
+export function resolveReasoningModel(root, policy) {
+  const routing = json(
+    path.join(root, policy.costPolicy || "build/config/llm_routing.json"),
+  );
+  const ceiling =
+      routing.ceilings?.productionCeiling ||
+      routing.ceilings?.production ||
+      "cheap",
+    reasoning = policy.reasoning || {};
+  if (
+    policy.allowHeavyEscalation === true ||
+    reasoning.allowHeavyEscalation === true
+  )
+    throw new Error("heavy escalation is unsupported in Phase 3.4");
+  if (
+    reasoning.tier !== "cheap" ||
+    /terra|heavy|xhigh/i.test(String(reasoning.codexModel || ""))
+  )
+    throw new Error(
+      "normal autopilot reasoning may not select an above-ceiling model",
+    );
+  if (typeof reasoning.codexModel !== "string" || !reasoning.codexModel.trim())
+    throw new Error(
+      "explicit cheap-tier Codex CLI model identifier is required",
+    );
+  return {
+    model: reasoning.codexModel,
+    tier: "cheap",
+    ceiling,
+    escalated: false,
+  };
+}
 // Generic package exit codes have no canonical provider-retry evidence path. Stage-runner
 // failures record an exit/error but no provider-specific authority, so they fail closed.
-export function classifyPackageFailure(result,step) {
+export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
   if (step?.kind === "startup-mode") return "engine-not-ready";
-  if (/(validator|verifier|deterministic-review-verifier)/i.test(String(step?.kind||""))) return "episode-repairable";
+  if (
+    /(validator|verifier|deterministic-review-verifier)/i.test(
+      String(step?.kind || ""),
+    )
+  )
+    return "episode-repairable";
   return "nonretryable";
 }
 
 // Package scripts are always launched through the npm CLI JavaScript entry point.  On
 // Windows, npm.cmd is a CMD shim and is not a native child-process executable.
-export function createNpmPackageLauncher({root,spawn=spawnSync,npmExecPath=process.env.npm_execpath,nodePath=process.execPath,env=process.env,stdio="inherit"}={}) {
-  const unavailable=script=>({status:null,signal:null,error:{code:"NPM_EXECPATH_UNAVAILABLE",message:"npm_execpath is required for the shell-free npm package launcher"},packageScript:script});
-  return { run({packageScript,argv=[]}) { if(typeof npmExecPath!=="string"||!npmExecPath)return unavailable(packageScript); const result=spawn(nodePath,[npmExecPath,"run",packageScript,"--",...argv.map(String)],{cwd:root,stdio,env}); return {...result,packageScript}; } };
+export function createNpmPackageLauncher({
+  root,
+  spawn = spawnSync,
+  npmExecPath = process.env.npm_execpath,
+  nodePath = process.execPath,
+  env = process.env,
+  stdio = "inherit",
+} = {}) {
+  const unavailable = (script) => ({
+    status: null,
+    signal: null,
+    error: {
+      code: "NPM_EXECPATH_UNAVAILABLE",
+      message:
+        "npm_execpath is required for the shell-free npm package launcher",
+    },
+    packageScript: script,
+  });
+  return {
+    run({ packageScript, argv = [] }) {
+      if (typeof npmExecPath !== "string" || !npmExecPath)
+        return unavailable(packageScript);
+      const result = spawn(
+        nodePath,
+        [npmExecPath, "run", packageScript, "--", ...argv.map(String)],
+        { cwd: root, stdio, env },
+      );
+      return { ...result, packageScript };
+    },
+  };
 }
-export function packageFailure(result,packageScript,step) {
-  const classification=classifyPackageFailure(result,step);
-  if(!classification)return null;
-  const error=result?.error;
-  const code=error?.code?` [${error.code}]`:"";
-  const detail=error?.message||`exit ${result?.status}`;
-  return {classification,error:`${packageScript}${result?.status===null&&error?" launch failed":" exit"}${code}: ${detail}`,launcher:error?{code:error.code||null,errno:error.errno??null,syscall:error.syscall||null,message:error.message||null,packageScript}:null};
+export function packageFailure(result, packageScript, step) {
+  const classification = classifyPackageFailure(result, step);
+  if (!classification) return null;
+  const error = result?.error;
+  const code = error?.code ? ` [${error.code}]` : "";
+  const detail = error?.message || `exit ${result?.status}`;
+  return {
+    classification,
+    error: `${packageScript}${result?.status === null && error ? " launch failed" : " exit"}${code}: ${detail}`,
+    launcher: error
+      ? {
+          code: error.code || null,
+          errno: error.errno ?? null,
+          syscall: error.syscall || null,
+          message: error.message || null,
+          packageScript,
+        }
+      : null,
+  };
 }
 export function statusForFailure(classification) {
-  if(["engine-not-ready","credential-blocked","quota-blocked","budget-blocked"].includes(classification))return "blocked-infrastructure";
-  if(classification==="episode-repairable")return "repair-required";
+  if (
+    [
+      "engine-not-ready",
+      "credential-blocked",
+      "quota-blocked",
+      "budget-blocked",
+    ].includes(classification)
+  )
+    return "blocked-infrastructure";
+  if (classification === "episode-repairable") return "repair-required";
   return "failed-nonretryable";
 }
 
-export function resolveCodexLauncher({configuredPath=process.env.CODEX_CLI_PATH,platform=process.platform,exists=fs.existsSync,where=name=>spawnSync("where.exe",[name],{encoding:"utf8"})}={}) {
-  const unavailable=error=>({found:false,runnable:false,error});
-  const pathApi=platform==="win32"?path.win32:path;
-  const describe=launcher=>{
-    if(platform==="win32"&&/\.ps1$/i.test(launcher))return {found:true,runnable:true,launcher,executable:"powershell.exe",prefixArgs:["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",launcher]};
-    if(platform==="win32"&&/\.exe$/i.test(launcher))return {found:true,runnable:true,launcher,executable:launcher,prefixArgs:[]};
-    if(platform==="win32")return {found:true,runnable:false,launcher,error:"Codex CMD/BAT or unsupported launcher is not shell-safe; configure a resolved .exe or .ps1 launcher"};
-    return {found:true,runnable:true,launcher,executable:launcher,prefixArgs:[]};
+export function resolveCodexLauncher({
+  configuredPath = process.env.CODEX_CLI_PATH,
+  platform = process.platform,
+  exists = fs.existsSync,
+  where = (name) => spawnSync("where.exe", [name], { encoding: "utf8" }),
+} = {}) {
+  const unavailable = (error) => ({ found: false, runnable: false, error });
+  const pathApi = platform === "win32" ? path.win32 : path;
+  const describe = (launcher) => {
+    if (platform === "win32" && /\.ps1$/i.test(launcher))
+      return {
+        found: true,
+        runnable: true,
+        launcher,
+        executable: "powershell.exe",
+        prefixArgs: [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          launcher,
+        ],
+      };
+    if (platform === "win32" && /\.exe$/i.test(launcher))
+      return {
+        found: true,
+        runnable: true,
+        launcher,
+        executable: launcher,
+        prefixArgs: [],
+      };
+    if (platform === "win32")
+      return {
+        found: true,
+        runnable: false,
+        launcher,
+        error:
+          "Codex CMD/BAT or unsupported launcher is not shell-safe; configure a resolved .exe or .ps1 launcher",
+      };
+    return {
+      found: true,
+      runnable: true,
+      launcher,
+      executable: launcher,
+      prefixArgs: [],
+    };
   };
-  if(configuredPath){const launcher=pathApi.resolve(configuredPath);return exists(launcher)?describe(launcher):unavailable(`Configured CODEX_CLI_PATH does not exist: ${launcher}`);}
-  if(platform!=="win32")return unavailable("Codex CLI is unavailable; configure the global reasoning adapter");
-  let unsafe=null;
-  for(const query of ["codex.exe","codex.ps1","codex.cmd","codex.bat"]){const result=where(query);if(result?.status!==0)continue;for(const line of String(result.stdout||"").split(/\r?\n/)){const launcher=line.trim().replace(/^"|"$/g,"");if(!pathApi.isAbsolute(launcher)||!exists(launcher))continue;const resolved=describe(launcher);if(resolved.runnable)return resolved;unsafe??=resolved;}}
-  return unsafe||unavailable("Codex CLI is unavailable; configure the global reasoning adapter");
+  if (configuredPath) {
+    const launcher = pathApi.resolve(configuredPath);
+    return exists(launcher)
+      ? describe(launcher)
+      : unavailable(`Configured CODEX_CLI_PATH does not exist: ${launcher}`);
+  }
+  if (platform !== "win32")
+    return unavailable(
+      "Codex CLI is unavailable; configure the global reasoning adapter",
+    );
+  let unsafe = null;
+  for (const query of ["codex.exe", "codex.ps1", "codex.cmd", "codex.bat"]) {
+    const result = where(query);
+    if (result?.status !== 0) continue;
+    for (const line of String(result.stdout || "").split(/\r?\n/)) {
+      const launcher = line.trim().replace(/^"|"$/g, "");
+      if (!pathApi.isAbsolute(launcher) || !exists(launcher)) continue;
+      const resolved = describe(launcher);
+      if (resolved.runnable) return resolved;
+      unsafe ??= resolved;
+    }
+  }
+  return (
+    unsafe ||
+    unavailable(
+      "Codex CLI is unavailable; configure the global reasoning adapter",
+    )
+  );
 }
 
 export class AutopilotSupervisor {
-  constructor({root,executor,reasoningAdapter,now=()=>Date.now(),observeChanges,instanceId,beforeReserveMkdir,isProcessAlive}) { this.root=root;this.executor=executor;this.reasoningAdapter=reasoningAdapter;this.now=now;this.observeChanges=observeChanges;this.instanceId=instanceId||crypto.randomUUID();this.beforeReserveMkdir=beforeReserveMkdir;this.isProcessAlive=isProcessAlive||((pid)=>{if(!Number.isInteger(pid)||pid<=0)return false;try{process.kill(pid,0);return true;}catch(error){return error?.code!=="ESRCH";}}); }
-  timestamp(){ return new Date(this.now()).toISOString(); }
-  paths(policy){return {inbox:path.join(this.root,policy.intakeRoot||"production/inbox"),active:path.join(this.root,policy.activeRoot||"production/jobs"),completed:path.join(this.root,policy.completedRoot||"production/completed"),reservations:path.join(this.root,"production/reservations")};}
-  persist(dir,job,patch){job.state={...(job.state||{}),...patch,updatedAt:this.timestamp(),heartbeatAt:this.timestamp()};atomicJson(path.join(dir,"job.json"),job);}
-  claim(policy){const p=this.paths(policy);for(const dir of [p.inbox,p.active])fs.mkdirSync(dir,{recursive:true});const active=fs.readdirSync(p.active,{withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).find(x=>{try{return !["completed","failed-nonretryable"].includes(json(path.join(p.active,x.name,"job.json")).state?.status)}catch{return true}});if(active)return path.join(p.active,active.name);const incoming=fs.readdirSync(p.inbox,{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name!==".gitkeep"&&!x.name.startsWith(".")).sort((a,b)=>a.name.localeCompare(b.name)),ready=incoming.filter(x=>fs.existsSync(path.join(p.inbox,x.name,"job.json"))),incomplete=incoming.filter(x=>!fs.existsSync(path.join(p.inbox,x.name,"job.json")));if(!ready.length){if(incomplete.length)return {status:"waiting-intake",jobDir:path.join(p.inbox,incomplete[0].name)};return null;}const next=ready[0],source=path.join(p.inbox,next.name),target=path.join(p.active,next.name);try{fs.renameSync(source,target);return target;}catch(error){if(fs.existsSync(target))return null;throw error;}}
-  recordManifestFailure(dir,error){const source=path.join(dir,"job.json"),exists=fs.existsSync(source),bytes=exists?fs.readFileSync(source):null,digest=bytes?crypto.createHash("sha256").update(bytes).digest("hex"):null,base="job.invalid.json",preferred=path.join(dir,base);let evidence=base;if(bytes&&fs.existsSync(preferred)&&sha(preferred)!==digest){evidence=`job.invalid.${digest}.json`;}const evidencePath=path.join(dir,evidence);if(bytes&&!fs.existsSync(evidencePath))fs.writeFileSync(evidencePath,bytes);let original={};if(bytes)try{original=json(source);}catch{}const derived=path.basename(dir),jobId=/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(derived)?derived:"invalid-job";const timestamp=this.timestamp(),originalManifest=bytes?{path:evidence,sha256:digest}:{path:null,sha256:null,missing:true};atomicJson(source,{...original,jobId,state:{...(original.state||{}),status:"failed-nonretryable",updatedAt:timestamp,heartbeatAt:timestamp},failure:{classification:"invalid-manifest",message:error.message,originalManifest,recordedAt:timestamp}});}
-  acquireLease(dir,job,policy){const lease=path.join(dir,".supervisor-lease"),ownerFile=path.join(lease,"owner.json"),writeOwner=reclaimed=>atomicJson(ownerFile,{instanceId:this.instanceId,pid:process.pid,heartbeatAt:this.timestamp(),...(reclaimed?{reclaimed:true}:{})});try{fs.mkdirSync(lease);writeOwner(false);return true;}catch(error){if(error.code!=="EEXIST")throw error;let owner;try{owner=json(ownerFile);}catch{return false}if(owner.instanceId===this.instanceId)return true;const stale=this.now()-Date.parse(owner.heartbeatAt||0)>Number(policy.leaseTimeoutSeconds||900)*1000;if(!stale||this.isProcessAlive(owner.pid))return false;try{fs.rmSync(lease,{recursive:true,force:true});fs.mkdirSync(lease);writeOwner(true);return true;}catch{return false}}}
-  heartbeat(dir){const owner=path.join(dir,".supervisor-lease","owner.json");if(fs.existsSync(owner)){const value=json(owner);if(value.instanceId===this.instanceId)atomicJson(owner,{...value,heartbeatAt:this.timestamp()});}}
-  reserve(policy,job){const p=this.paths(policy);fs.mkdirSync(p.reservations,{recursive:true});const used=id=>fs.existsSync(path.join(p.reservations,id))||fs.existsSync(path.join(this.root,"scripts",id))||fs.existsSync(path.join(this.root,"videos",id));const explicit=job.episode?.toUpperCase();let candidate=explicit||`EP${String(1).padStart(3,"0")}`,n=1;while(true){if(used(candidate)){if(explicit)throw new Error(`episode reservation collision: ${candidate}`);candidate=`EP${String(++n).padStart(3,"0")}`;continue;}this.beforeReserveMkdir?.({candidate,job,root:this.root});try{const dir=path.join(p.reservations,candidate);fs.mkdirSync(dir);atomicJson(path.join(dir,"reservation.json"),{episode:candidate,jobId:job.jobId,reservedAt:this.timestamp()});return candidate;}catch(error){if(error.code!=="EEXIST")throw error;if(explicit)throw new Error(`episode reservation collision: ${candidate}`);candidate=`EP${String(++n).padStart(3,"0")}`;}}}
-  executeWorkflow(stage,job,dir,policy){const model=resolveReasoningModel(this.root,policy),runs=[];for(const step of stage.outerSupervisor.workflow||[]){this.heartbeat(dir);const args=(step.args||[]).map(x=>String(x).replaceAll("EP###",job.episode));if(step.packageScript){const result=this.executor.runPackage({root:this.root,episode:job.episode,stage,step,script:step.packageScript,args});if(!result?.ok)return {ok:false,...result};runs.push({kind:"package",step:step.id,runId:null});continue;}const task=taskFor(step,stage,job,dir,model),before=this.observeChanges?this.observeChanges("before",task):snapshotFiles(this.root),result=this.reasoningAdapter.run(task),after=this.observeChanges?this.observeChanges("after",task):snapshotFiles(this.root),changed=changedFiles(before,after);const allowed=new Set(task.allowedArtifacts.map(norm));const forbidden=changed.filter(file=>!allowed.has(norm(file)));if(forbidden.length){return {ok:false,classification:forbidden.some(isProtectedPath)?"engineering-repair-required":"episode-repairable",error:"reasoning changed files outside its declared writable artifact scope",changedFiles:changed,unauthorized:forbidden};}if(!result?.ok)return {ok:false,...result};runs.push({kind:task.kind,step:step.id,runId:task.runId,model,changedFiles:changed});}return {ok:true,reasoningRuns:runs};}
-  complete(dir,job,policy){let complete;try{complete=validateClose(this.root,job.episode);}catch(error){return {ok:false,error:`canonical S30 delivery integrity failed: ${error.message}`};}const close=path.join(this.root,"build/project_close.json"),delivery=path.join(this.root,"build/delivery_complete.json"),final=path.join(this.root,"videos",job.episode,`${job.episode}_FINAL.mp4`),completion={jobId:job.jobId,episode:job.episode,finalMp4:norm(path.relative(this.root,final)),finalMp4Sha256:complete.final.sha256,metadata:complete.metadata,deliveryComplete:{path:norm(path.relative(this.root,delivery)),sha256:sha(delivery)},projectClose:{path:norm(path.relative(this.root,close)),sha256:sha(close)},completedAt:iso(),reasoningRuns:job.state?.reasoningRuns||[],providerCostQuota:job.state?.providerCostQuota||null,warnings:job.state?.warnings||[]};this.persist(dir,job,{status:"completed",completion});const target=path.join(this.paths(policy).completed,path.basename(dir));fs.mkdirSync(path.dirname(target),{recursive:true});if(!fs.existsSync(target))fs.renameSync(dir,target);return {ok:true,completion};}
-  run({dryRun=false}={}){const policy=readPolicy(this.root),claim=this.claim(policy);if(!claim)return {status:"idle"};if(typeof claim!=="string")return claim;const dir=claim;if(!this.acquireLease(dir,null,policy))return {status:"leased"};let job;try{job=validateManifest(this.root,dir);}catch(error){this.recordManifestFailure(dir,error);return {status:"failed-nonretryable",error:error.message};}this.heartbeat(dir);try{if(!job.episode)job.episode=this.reserve(policy,job);this.persist(dir,job,{status:"claimed",leaseOwner:{instanceId:this.instanceId,pid:process.pid}});if(!job.state?.startupComplete){if(dryRun)return {status:"planned",stage:"startup"};const startupEvidence=this.executor.startupFingerprint?.({root:this.root,jobDir:dir,job,policy})||null;if(job.state?.startupFailure?.fingerprint&&startupEvidence?.fingerprint===job.state.startupFailure.fingerprint)return {status:statusForFailure(job.state.startupFailure.classification),reason:"unchanged-startup-failure"};const start=this.executor.startup?.({root:this.root,jobDir:dir,job,policy});if(!start?.ok){const classification=start?.classification||"engine-not-ready",status=statusForFailure(classification),fingerprint=start?.fingerprint||startupEvidence?.fingerprint||null;this.persist(dir,job,{status,failure:{classification,message:start?.error||"startup failed",launcher:start?.launcher||null},startupFailure:{fingerprint,evidence:start?.evidence||startupEvidence?.evidence||null,classification,recordedAt:this.timestamp()}});return {status};}this.persist(dir,job,{startupComplete:true,startupFailure:null});}const map=json(path.join(this.root,"production/EXECUTION_MAP.json")),before=this.executor.resolve({root:this.root,episode:job.episode,map});if(!before)return this.complete(dir,job,policy).ok?{status:"completed",episode:job.episode}:{status:"repair-required"};if(before.engineGate)return {status:"repair-required"};if(dryRun)return {status:"planned",stage:before.id};const counters=job.state?.counters?.[before.id]||{retries:0,noProgress:0};if(counters.retries>=policy.retryLimit)return {status:"blocked-infrastructure",reason:"retry-limit"};let result;if(before.outerSupervisor?.workflow)result=this.executeWorkflow(before,job,dir,policy);else if(before.unattended?.safe){const canonical=commandFor(before,job.episode);result=this.executor.runRecoveryStep?this.executor.runRecoveryStep({root:this.root,episode:job.episode,map,stage:before,command:canonical}):this.executor.runDeterministic({root:this.root,episode:job.episode,stage:before,command:canonical});}else return {status:"repair-required"};const after=this.executor.resolve({root:this.root,episode:job.episode,map}),advanced=Boolean(result?.progressed)||after?.id!==before.id||after?.state!==before.state;if(!result?.ok){const classification=result.classification||"nonretryable",providerRetry=classification==="provider-retryable",next={retries:providerRetry?counters.retries+1:counters.retries,noProgress:counters.noProgress},status=providerRetry?"blocked-infrastructure":statusForFailure(classification);this.persist(dir,job,{status,counters:{...(job.state?.counters||{}),[before.id]:next},failure:{classification,stage:before.id,message:result.error}});return {status};}const next={retries:0,noProgress:advanced?0:counters.noProgress+1};if(next.noProgress>=policy.noProgressLimit){this.persist(dir,job,{status:"repair-required",counters:{...(job.state?.counters||{}),[before.id]:next},failure:{classification:"episode-repairable",stage:before.id,message:"successful action did not advance canonical recovery"}});return {status:"repair-required",reason:"no-progress-limit"};}this.persist(dir,job,{status:"claimed",counters:{...(job.state?.counters||{}),[before.id]:next},lastProgressStage:advanced?before.id:job.state?.lastProgressStage,reasoningRuns:[...(job.state?.reasoningRuns||[]),...(result.reasoningRuns||[])]});return {status:advanced?"progressed":"no-progress",stage:before.id};}finally{this.heartbeat(dir);}}
+  constructor({
+    root,
+    executor,
+    reasoningAdapter,
+    now = () => Date.now(),
+    observeChanges,
+    instanceId,
+    beforeReserveMkdir,
+    isProcessAlive,
+  }) {
+    this.root = root;
+    this.executor = executor;
+    this.reasoningAdapter = reasoningAdapter;
+    this.now = now;
+    this.observeChanges = observeChanges;
+    this.instanceId = instanceId || crypto.randomUUID();
+    this.beforeReserveMkdir = beforeReserveMkdir;
+    this.isProcessAlive =
+      isProcessAlive ||
+      ((pid) => {
+        if (!Number.isInteger(pid) || pid <= 0) return false;
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch (error) {
+          return error?.code !== "ESRCH";
+        }
+      });
+  }
+  timestamp() {
+    return new Date(this.now()).toISOString();
+  }
+  paths(policy) {
+    return {
+      inbox: path.join(this.root, policy.intakeRoot || "production/inbox"),
+      active: path.join(this.root, policy.activeRoot || "production/jobs"),
+      completed: path.join(
+        this.root,
+        policy.completedRoot || "production/completed",
+      ),
+      reservations: path.join(this.root, "production/reservations"),
+    };
+  }
+  persist(dir, job, patch) {
+    job.state = {
+      ...(job.state || {}),
+      ...patch,
+      updatedAt: this.timestamp(),
+      heartbeatAt: this.timestamp(),
+    };
+    atomicJson(path.join(dir, "job.json"), job);
+  }
+  claim(policy) {
+    const p = this.paths(policy);
+    for (const dir of [p.inbox, p.active])
+      fs.mkdirSync(dir, { recursive: true });
+    const active = fs
+      .readdirSync(p.active, { withFileTypes: true })
+      .filter((x) => x.isDirectory())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .find((x) => {
+        try {
+          return !["completed", "failed-nonretryable"].includes(
+            json(path.join(p.active, x.name, "job.json")).state?.status,
+          );
+        } catch {
+          return true;
+        }
+      });
+    if (active) return path.join(p.active, active.name);
+    const incoming = fs
+        .readdirSync(p.inbox, { withFileTypes: true })
+        .filter(
+          (x) =>
+            x.isDirectory() && x.name !== ".gitkeep" && !x.name.startsWith("."),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      ready = incoming.filter((x) =>
+        fs.existsSync(path.join(p.inbox, x.name, "job.json")),
+      ),
+      incomplete = incoming.filter(
+        (x) => !fs.existsSync(path.join(p.inbox, x.name, "job.json")),
+      );
+    if (!ready.length) {
+      if (incomplete.length)
+        return {
+          status: "waiting-intake",
+          jobDir: path.join(p.inbox, incomplete[0].name),
+        };
+      return null;
+    }
+    const next = ready[0],
+      source = path.join(p.inbox, next.name),
+      target = path.join(p.active, next.name);
+    try {
+      fs.renameSync(source, target);
+      return target;
+    } catch (error) {
+      if (fs.existsSync(target)) return null;
+      throw error;
+    }
+  }
+  recordManifestFailure(dir, error) {
+    const source = path.join(dir, "job.json"),
+      exists = fs.existsSync(source),
+      bytes = exists ? fs.readFileSync(source) : null,
+      digest = bytes
+        ? crypto.createHash("sha256").update(bytes).digest("hex")
+        : null,
+      base = "job.invalid.json",
+      preferred = path.join(dir, base);
+    let evidence = base;
+    if (bytes && fs.existsSync(preferred) && sha(preferred) !== digest) {
+      evidence = `job.invalid.${digest}.json`;
+    }
+    const evidencePath = path.join(dir, evidence);
+    if (bytes && !fs.existsSync(evidencePath))
+      fs.writeFileSync(evidencePath, bytes);
+    let original = {};
+    if (bytes)
+      try {
+        original = json(source);
+      } catch {}
+    const derived = path.basename(dir),
+      jobId = /^[a-z0-9][a-z0-9_-]{2,80}$/i.test(derived)
+        ? derived
+        : "invalid-job";
+    const timestamp = this.timestamp(),
+      originalManifest = bytes
+        ? { path: evidence, sha256: digest }
+        : { path: null, sha256: null, missing: true };
+    atomicJson(source, {
+      ...original,
+      jobId,
+      state: {
+        ...(original.state || {}),
+        status: "failed-nonretryable",
+        updatedAt: timestamp,
+        heartbeatAt: timestamp,
+      },
+      failure: {
+        classification: "invalid-manifest",
+        message: error.message,
+        originalManifest,
+        recordedAt: timestamp,
+      },
+    });
+  }
+  acquireLease(dir, job, policy) {
+    const lease = path.join(dir, ".supervisor-lease"),
+      ownerFile = path.join(lease, "owner.json"),
+      writeOwner = (reclaimed) =>
+        atomicJson(ownerFile, {
+          instanceId: this.instanceId,
+          pid: process.pid,
+          heartbeatAt: this.timestamp(),
+          ...(reclaimed ? { reclaimed: true } : {}),
+        });
+    try {
+      fs.mkdirSync(lease);
+      writeOwner(false);
+      return true;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      let owner;
+      try {
+        owner = json(ownerFile);
+      } catch {
+        return false;
+      }
+      if (owner.instanceId === this.instanceId) return true;
+      const stale =
+        this.now() - Date.parse(owner.heartbeatAt || 0) >
+        Number(policy.leaseTimeoutSeconds || 900) * 1000;
+      if (!stale || this.isProcessAlive(owner.pid)) return false;
+      try {
+        fs.rmSync(lease, { recursive: true, force: true });
+        fs.mkdirSync(lease);
+        writeOwner(true);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  }
+  heartbeat(dir) {
+    const owner = path.join(dir, ".supervisor-lease", "owner.json");
+    if (fs.existsSync(owner)) {
+      const value = json(owner);
+      if (value.instanceId === this.instanceId)
+        atomicJson(owner, { ...value, heartbeatAt: this.timestamp() });
+    }
+  }
+  reserve(policy, job) {
+    const p = this.paths(policy);
+    fs.mkdirSync(p.reservations, { recursive: true });
+    const used = (id) =>
+      fs.existsSync(path.join(p.reservations, id)) ||
+      fs.existsSync(path.join(this.root, "scripts", id)) ||
+      fs.existsSync(path.join(this.root, "videos", id));
+    const explicit = job.episode?.toUpperCase();
+    let candidate = explicit || `EP${String(1).padStart(3, "0")}`,
+      n = 1;
+    while (true) {
+      if (used(candidate)) {
+        if (explicit)
+          throw new Error(`episode reservation collision: ${candidate}`);
+        candidate = `EP${String(++n).padStart(3, "0")}`;
+        continue;
+      }
+      this.beforeReserveMkdir?.({ candidate, job, root: this.root });
+      try {
+        const dir = path.join(p.reservations, candidate);
+        fs.mkdirSync(dir);
+        atomicJson(path.join(dir, "reservation.json"), {
+          episode: candidate,
+          jobId: job.jobId,
+          reservedAt: this.timestamp(),
+        });
+        return candidate;
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        if (explicit)
+          throw new Error(`episode reservation collision: ${candidate}`);
+        candidate = `EP${String(++n).padStart(3, "0")}`;
+      }
+    }
+  }
+  executeWorkflow(stage, job, dir, policy) {
+    const model = resolveReasoningModel(this.root, policy),
+      runs = [],
+      contract = stage.persistentSupervisor || stage.outerSupervisor,
+      profileFile = path.join(this.root, "build/intelligence/channel_profile.json"),
+      language = fs.existsSync(profileFile)
+        ? json(profileFile)?.audience?.language
+        : null;
+    if (!contract?.workflow)
+      return {
+        ok: false,
+        classification: "engineering-repair-required",
+        error: "persistent workflow is missing",
+      };
+    for (const step of contract.workflow) {
+      this.heartbeat(dir);
+      let args;
+      try {
+        args = (step.args || []).map((x) =>
+          String(x)
+            .replaceAll("EP###", job.episode)
+            .replaceAll(
+              "{channelProfile.audience.language}",
+              String(language || ""),
+            ),
+        );
+        if (args.some((x) => x === ""))
+          throw new Error("authoritative channel language is missing");
+      } catch (error) {
+        return {
+          ok: false,
+          classification: "engine-not-ready",
+          error: error.message,
+        };
+      }
+      if (step.packageScript) {
+        const result = this.executor.runPackage({
+          root: this.root,
+          episode: job.episode,
+          stage,
+          step,
+          script: step.packageScript,
+          args,
+        });
+        if (!result?.ok) return { ok: false, ...result };
+        runs.push({
+          kind: "package",
+          step: step.id,
+          runId: null,
+          args,
+          packageScript: step.packageScript,
+        });
+        continue;
+      }
+      const task = taskFor(step, stage, job, dir, model);
+      task.inputEvidence = (step.inputs || []).map((rel) => {
+        const file = path.join(
+          this.root,
+          String(rel).replaceAll("EP###", job.episode),
+        );
+        return {
+          path: norm(path.relative(this.root, file)),
+          sha256: fs.existsSync(file) ? sha(file) : null,
+          exists: fs.existsSync(file),
+        };
+      });
+      const before = this.observeChanges
+          ? this.observeChanges("before", task)
+          : snapshotFiles(this.root),
+        result = this.reasoningAdapter.run(task),
+        after = this.observeChanges
+          ? this.observeChanges("after", task)
+          : snapshotFiles(this.root),
+        changed = changedFiles(before, after);
+      const allowed = new Set(task.allowedArtifacts.map(norm));
+      const forbidden = changed.filter((file) => !allowed.has(norm(file)));
+      if (forbidden.length) {
+        return {
+          ok: false,
+          classification: forbidden.some(isProtectedPath)
+            ? "engineering-repair-required"
+            : "episode-repairable",
+          error:
+            "reasoning changed files outside its declared writable artifact scope",
+          changedFiles: changed,
+          unauthorized: forbidden,
+        };
+      }
+      if (!result?.ok) return { ok: false, ...result };
+      runs.push({
+        kind: task.kind,
+        step: step.id,
+        runId: task.runId,
+        model,
+        changedFiles: changed,
+        inputEvidence: task.inputEvidence,
+      });
+    }
+    return { ok: true, reasoningRuns: runs };
+  }
+  complete(dir, job, policy) {
+    let complete;
+    try {
+      complete = validateClose(this.root, job.episode);
+    } catch (error) {
+      return {
+        ok: false,
+        error: `canonical S30 delivery integrity failed: ${error.message}`,
+      };
+    }
+    const close = path.join(this.root, "build/project_close.json"),
+      delivery = path.join(this.root, "build/delivery_complete.json"),
+      final = path.join(
+        this.root,
+        "videos",
+        job.episode,
+        `${job.episode}_FINAL.mp4`,
+      ),
+      completion = {
+        jobId: job.jobId,
+        episode: job.episode,
+        finalMp4: norm(path.relative(this.root, final)),
+        finalMp4Sha256: complete.final.sha256,
+        metadata: complete.metadata,
+        deliveryComplete: {
+          path: norm(path.relative(this.root, delivery)),
+          sha256: sha(delivery),
+        },
+        projectClose: {
+          path: norm(path.relative(this.root, close)),
+          sha256: sha(close),
+        },
+        completedAt: iso(),
+        reasoningRuns: job.state?.reasoningRuns || [],
+        providerCostQuota: job.state?.providerCostQuota || null,
+        warnings: job.state?.warnings || [],
+      };
+    this.persist(dir, job, { status: "completed", completion });
+    const target = path.join(this.paths(policy).completed, path.basename(dir));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (!fs.existsSync(target)) fs.renameSync(dir, target);
+    return { ok: true, completion };
+  }
+  run({ dryRun = false } = {}) {
+    const policy = readPolicy(this.root),
+      claim = this.claim(policy);
+    if (!claim) return { status: "idle" };
+    if (typeof claim !== "string") return claim;
+    const dir = claim;
+    if (!this.acquireLease(dir, null, policy)) return { status: "leased" };
+    let job;
+    try {
+      job = validateManifest(this.root, dir);
+    } catch (error) {
+      this.recordManifestFailure(dir, error);
+      return { status: "failed-nonretryable", error: error.message };
+    }
+    this.heartbeat(dir);
+    try {
+      if (!job.episode) job.episode = this.reserve(policy, job);
+      this.persist(dir, job, {
+        status: "claimed",
+        leaseOwner: { instanceId: this.instanceId, pid: process.pid },
+      });
+      if (!job.state?.startupComplete) {
+        if (dryRun) return { status: "planned", stage: "startup" };
+        const startupEvidence =
+          this.executor.startupFingerprint?.({
+            root: this.root,
+            jobDir: dir,
+            job,
+            policy,
+          }) || null;
+        if (
+          job.state?.startupFailure?.fingerprint &&
+          startupEvidence?.fingerprint === job.state.startupFailure.fingerprint
+        )
+          return {
+            status: statusForFailure(job.state.startupFailure.classification),
+            reason: "unchanged-startup-failure",
+          };
+        const start = this.executor.startup?.({
+          root: this.root,
+          jobDir: dir,
+          job,
+          policy,
+        });
+        if (!start?.ok) {
+          const classification = start?.classification || "engine-not-ready",
+            status = statusForFailure(classification),
+            fingerprint =
+              start?.fingerprint || startupEvidence?.fingerprint || null;
+          this.persist(dir, job, {
+            status,
+            failure: {
+              classification,
+              message: start?.error || "startup failed",
+              launcher: start?.launcher || null,
+            },
+            startupFailure: {
+              fingerprint,
+              evidence: start?.evidence || startupEvidence?.evidence || null,
+              classification,
+              recordedAt: this.timestamp(),
+            },
+          });
+          return { status };
+        }
+        this.persist(dir, job, {
+          startupComplete: true,
+          startupFailure: null,
+          failure: null,
+        });
+      }
+      const map = json(path.join(this.root, "production/EXECUTION_MAP.json")),
+        before = this.executor.resolve({
+          root: this.root,
+          episode: job.episode,
+          map,
+        });
+      if (!before)
+        return this.complete(dir, job, policy).ok
+          ? { status: "completed", episode: job.episode }
+          : { status: "repair-required" };
+      if (before.engineGate) return { status: "repair-required" };
+      // A prior startup/preflight failure can outlive the successful startup that followed it
+      // (the live canary migration shape has startupComplete=true).  Post-startup failures always carry
+      // their required stage, so clear only an explicitly startup-shaped, stage-less residue.
+      const staleStartupFailure =
+        job.state?.startupComplete === true &&
+        job.state?.failure &&
+        !job.state.failure.stage &&
+        (job.state.startupFailure ||
+          ["credential-blocked", "maintenance-required", "engine-not-ready"].includes(
+            job.state.failure.classification,
+          ));
+      if (staleStartupFailure)
+        this.persist(dir, job, { failure: null, startupFailure: null });
+      if (dryRun) return { status: "planned", stage: before.id };
+      const counters = job.state?.counters?.[before.id] || {
+        retries: 0,
+        noProgress: 0,
+      };
+      if (counters.retries >= policy.retryLimit)
+        return { status: "blocked-infrastructure", reason: "retry-limit" };
+      let result;
+      if (
+        before.persistentSupervisor?.workflow ||
+        before.outerSupervisor?.workflow
+      )
+        result = this.executeWorkflow(before, job, dir, policy);
+      else if (before.unattended?.safe) {
+        const canonical = commandFor(before, job.episode);
+        result = this.executor.runRecoveryStep
+          ? this.executor.runRecoveryStep({
+              root: this.root,
+              episode: job.episode,
+              map,
+              stage: before,
+              command: canonical,
+            })
+          : this.executor.runDeterministic({
+              root: this.root,
+              episode: job.episode,
+              stage: before,
+              command: canonical,
+            });
+      } else {
+        const fingerprint = crypto
+            .createHash("sha256")
+            .update(
+              JSON.stringify({
+                stage: before.id,
+                map,
+                gate: fs.existsSync(
+                  path.join(this.root, "build/gate_manifest.json"),
+                )
+                  ? sha(path.join(this.root, "build/gate_manifest.json"))
+                  : null,
+                evidence: (before.evidence || []).map((x) => {
+                  const f = path.join(
+                    this.root,
+                    String(x).replaceAll("EP###", job.episode),
+                  );
+                  return [x, fs.existsSync(f) ? sha(f) : null];
+                }),
+              }),
+            )
+            .digest("hex"),
+          prior = job.state?.unownedBoundary;
+        if (prior?.fingerprint !== fingerprint)
+          this.persist(dir, job, {
+            status: "repair-required",
+            unownedBoundary: {
+              status: "blocked",
+              stage: before.id,
+              classification: "unowned-stage",
+              reason:
+                "no persistent-supervisor ownership and not recovery-safe",
+              fingerprint,
+              recordedAt: this.timestamp(),
+            },
+          });
+        return {
+          status: "repair-required",
+          reason:
+            prior?.fingerprint === fingerprint
+              ? "unchanged-unowned-boundary"
+              : "unowned-boundary",
+        };
+      }
+      const after = this.executor.resolve({
+          root: this.root,
+          episode: job.episode,
+          map,
+        }),
+        advanced =
+          Boolean(result?.progressed) ||
+          after?.id !== before.id ||
+          after?.state !== before.state;
+      if (!result?.ok) {
+        const classification = result.classification || "nonretryable",
+          providerRetry = classification === "provider-retryable",
+          next = {
+            retries: providerRetry ? counters.retries + 1 : counters.retries,
+            noProgress: counters.noProgress,
+          },
+          status = providerRetry
+            ? "blocked-infrastructure"
+            : statusForFailure(classification);
+        this.persist(dir, job, {
+          status,
+          counters: { ...(job.state?.counters || {}), [before.id]: next },
+          failure: { classification, stage: before.id, message: result.error },
+        });
+        return { status };
+      }
+      const next = {
+        retries: 0,
+        noProgress: advanced ? 0 : counters.noProgress + 1,
+      };
+      if (next.noProgress >= policy.noProgressLimit) {
+        this.persist(dir, job, {
+          status: "repair-required",
+          counters: { ...(job.state?.counters || {}), [before.id]: next },
+          failure: {
+            classification: "episode-repairable",
+            stage: before.id,
+            message: "successful action did not advance canonical recovery",
+          },
+        });
+        return { status: "repair-required", reason: "no-progress-limit" };
+      }
+      this.persist(dir, job, {
+        status: "claimed",
+        unownedBoundary: null,
+        counters: { ...(job.state?.counters || {}), [before.id]: next },
+        lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
+        reasoningRuns: [
+          ...(job.state?.reasoningRuns || []),
+          ...(result.reasoningRuns || []),
+        ],
+      });
+      return {
+        status: advanced ? "progressed" : "no-progress",
+        stage: before.id,
+      };
+    } finally {
+      this.heartbeat(dir);
+    }
+  }
 }

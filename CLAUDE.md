@@ -50,16 +50,13 @@ generic filler capped near 3%. Applies to every future Grocery Verdict episode:
    photographable subject) default to a designed HyperFrames motion-graphics/logo takeover or
    rank/comparison card — never a forced, off-topic stock clip. This is first-class coverage per
    `CAPABILITIES_FOR_CLAUDE.md`'s motion-graphics section, not a fallback of last resort.
-4. AI-generated stills remain the existing last-resort route (`image:generate:ai33`, S16) for
-   genuine gaps only, after real sourcing rungs are exhausted per the unified media-first contract.
-5. Pollinations is now a real, gated last-resort still-image provider (2026-07-21, user-directed
-   change; supersedes the prior blanket ban) for small generation batches only: when a single
-   episode needs fewer than 10 AI-generated stills total, prefer Pollinations
-   (`build/tools/generate_image_pollinations.mjs`, `POLLINATIONS_API_KEY`) over AI33 for speed. At
-   10 or more generated stills in one episode, use AI33 (`image:generate:ai33`) as before. Either
-   route requires the same `media:generated-register` + separate `media:generated-review` stages —
-   a Pollinations image is never registered/reviewed less rigorously than an AI33 one, and both
-   follow `build/config/generated_image_profile.json`'s prompt/accuracy requirements identically.
+4. Automatic AI-generated stills are residual-only after terminal attested exhaustion, and S17
+   uses Pollinations (`image:generate:pollinations`) as its current generated-still route.
+   AI33 remains available for narration/music/SFX but is not an automatic still-image fallback.
+   GPT Image/Codex is not the normal automatic S17 route unless a deterministic supported route
+   is explicitly wired. Every generated still follows the same `media:generated-register` plus
+   separate `media:generated-review` chain and `build/config/generated_image_profile.json`
+   prompt/accuracy requirements.
    Local LTX video remains banned: it is Mac/MLX-only and not installable on this machine's
    Windows/Intel+NVIDIA stack; if real AI video generation is wanted later, it must be added as its
    own properly gated provider (contract + credentials + verify_* gate coverage), not called
