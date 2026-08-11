@@ -356,19 +356,18 @@ export function resolveRecovery({
             );
           },
         );
-      if (unmet && !stage.recoveryAuthoritativeCheckpoint) {
+      if (unmet) {
         row.state = RecoveryState.COMPLETED_STALE;
         row.reason = `required canonical stage ${unmet} is not valid`;
       }
     }
-  const last =
-      [...rows]
-        .reverse()
-        .find((x) => x.state === RecoveryState.COMPLETED_VALID) || null,
-    first =
-      rows
-        .slice(last ? rows.findIndex((x) => x.id === last.id) + 1 : 0)
-        .find((x) => x.state !== RecoveryState.COMPLETED_VALID) || null;
+  // Recovery is an ordered frontier, not a search from the last valid row.
+  // A later authoritative checkpoint may recover its own legacy producer
+  // record, but it cannot hide an invalid required predecessor.
+  const first = rows.find((x) => x.state !== RecoveryState.COMPLETED_VALID) || null,
+    last = first
+      ? rows[rows.findIndex((x) => x.id === first.id) - 1] || null
+      : rows.at(-1) || null;
   return {
     episode,
     stages: rows,
