@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
 import { resolveRecovery, RecoveryState } from "./lib/recovery_resolver.mjs";
+import { createAutopilotExecutor } from "./autopilot.mjs";
 import {buildResidualCommands, runResiduals, materializeResidualPackets} from "./run_generated_residuals.mjs";
 
 const sourceRoot=path.resolve(import.meta.dirname,"../.."),root=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-d004-real-"));
@@ -15,6 +16,30 @@ const read=rel=>JSON.parse(fs.readFileSync(path.join(sourceRoot,rel),"utf8"));
 const map=read("production/EXECUTION_MAP.json"),stages=map.stages.filter(stage=>/^S(?:0[5-9]|1[0-8])$/.test(stage.id));
 assert.deepEqual(stages.map(x=>x.id),["S05","S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18"],"current real map owns exactly S05-S18");
 write("production/EXECUTION_MAP.json",map);write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",retryLimit:3,noProgressLimit:2,reasoning:{tier:"cheap",codexModel:"fixture"},costPolicy:"build/config/llm_routing.json"});write("build/config/llm_routing.json",{ceilings:{production:"cheap"}});write("build/intelligence/channel_profile.json",{audience:{language:"en-US"}});write("production/jobs/proof/audio.mp3","fixture");write("production/jobs/proof/script.md","fixture");write("production/jobs/proof/job.json",{jobId:"proof",episode:"EP777",inputs:{audio:"audio.mp3",script:"script.md"}});
+
+const adapterJournal={active:{},history:[]}, adapterGate={ok:true}, adapter=createAutopilotExecutor({root,readJournal:()=>adapterJournal,inspectGate:()=>adapterGate});
+const syntheticStage={id:"S05",name:"transcription",script:"transcribe",evidence:["build/transcript/EP###.json"],requires:["S04"],conditional:{kind:"fixture"},persistentSupervisor:{owner:"persistent-supervisor",classification:"persistent-supervisor-owned-stage",workflow:[{id:"transcribe-narration",kind:"deterministic-validator",packageScript:"transcribe",args:["EP###"]}]}};
+const resolved=adapter.resolve({episode:"EP777",map:{stages:[syntheticStage]}});
+assert.equal(resolved.id,"S05","real production adapter resolves the canonical S05 stage");
+assert.equal(resolved.state,RecoveryState.NOT_STARTED,"real adapter preserves recovery state on canonical stage");
+assert.deepEqual(resolved.persistentSupervisor.workflow,syntheticStage.persistentSupervisor.workflow,"real adapter preserves the exact persistent workflow");
+assert.equal(resolved.script,"transcribe","real adapter preserves canonical script metadata");
+const ownershipBranch=stage=>stage.persistentSupervisor?.workflow||stage.outerSupervisor?.workflow?"workflow":stage.unattended?.safe?"recovery-safe":"unowned-stage";
+assert.equal(ownershipBranch(resolved),"workflow","resolved recovery shape routes through supervisor ownership");
+const routingRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-d007-routing-")),routingWrite=(rel,value)=>{const file=path.join(routingRoot,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:`${JSON.stringify(value)}\n`);};
+routingWrite("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",retryLimit:3,noProgressLimit:2,reasoning:{tier:"cheap",codexModel:"fixture"},costPolicy:"build/config/llm_routing.json"});
+routingWrite("build/config/llm_routing.json",{ceilings:{production:"cheap"}});routingWrite("production/EXECUTION_MAP.json",{stages:[syntheticStage]});routingWrite("production/inbox/routing/audio.mp3","fixture");routingWrite("production/inbox/routing/script.md","fixture");routingWrite("production/inbox/routing/job.json",{jobId:"routing",episode:"EP777",inputs:{audio:"audio.mp3",script:"script.md"}});
+const routingExecutor=createAutopilotExecutor({root:routingRoot,readJournal:()=>({active:{},history:[]}),inspectGate:()=>({ok:true})});
+const routingSupervisor=new AutopilotSupervisor({root:routingRoot,executor:{...routingExecutor,startup:()=>({ok:true})},reasoningAdapter:{run:()=>{throw new Error("workflow execution must be stubbed after routing");}}});
+routingSupervisor.executeWorkflow=()=>({ok:true,progressed:true});
+assert.equal(routingSupervisor.run().status,"progressed","actual supervisor routing accepts the real adapter's owned workflow boundary");
+fs.rmSync(routingRoot,{recursive:true,force:true});
+assert.equal(adapter.resolve({episode:"EP777",map:{stages:[]}}),null,"no firstRequired remains null");
+assert.equal(ownershipBranch(adapter.resolve({episode:"EP777",map:{stages:[{id:"S99",name:"plain-unowned"}]}})),"unowned-stage","plain non-unattended stage remains unowned");
+const missingCanonicalStages={*[Symbol.iterator](){yield {id:"S99",name:"unowned"};},find:()=>undefined};
+const missingCanonical=adapter.resolve({episode:"EP777",map:{stages:missingCanonicalStages}});
+assert.equal(missingCanonical.id,"S99");assert.equal(missingCanonical.recoveryResolutionError,"recovery row has no canonical execution-map stage");assert.equal(ownershipBranch(missingCanonical),"unowned-stage","missing canonical stage fails closed without manufacturing ownership");
+adapterGate.ok=false;assert.deepEqual(adapter.resolve({episode:"EP777",map:{stages:[syntheticStage]}}),{id:"ENGINE_GATE",engineGate:true},"engine gate remains fail closed");adapterGate.ok=true;
 
 let position=0;const packages=[],tasks=[];
 const executor={startup:()=>({ok:true}),resolve:()=>position<stages.length?stages[position]:map.stages.find(x=>x.id==="S19"),runPackage:({stage,step,script,args})=>{assert.equal(stage.id,stages[position].id,"executor stage is real current-map stage");assert.equal(script,step.packageScript);packages.push({stage:stage.id,step:step.id,script,args});const packageSteps=stage.persistentSupervisor.workflow.filter(x=>x.packageScript);if(packageSteps.at(-1).id===step.id)position++;return {ok:true};}};

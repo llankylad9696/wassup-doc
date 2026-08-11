@@ -30,7 +30,22 @@ const runPackage=(script,argv,step)=>{const result=npmLauncher.run({packageScrip
      const preflight = runPackage("preflight",[],{kind:"package"});
       return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
   },
-  resolve: ({episode,map}) => { const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:inspectGate(root)}); return recovery.engineGateReady ? recovery.firstRequired : { id: "ENGINE_GATE", engineGate: true }; },
+  resolve: ({episode,map}) => {
+   const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:inspectGate(root)});
+   if (!recovery.engineGateReady) return { id: "ENGINE_GATE", engineGate: true };
+   if (!recovery.firstRequired) return null;
+   const canonical = (map.stages || []).find((stage) => stage.id === recovery.firstRequired.id);
+   if (!canonical)
+    return {
+     id: recovery.firstRequired.id,
+     state: recovery.firstRequired.state,
+     reason: recovery.firstRequired.reason,
+     event: recovery.firstRequired.event,
+     validator: recovery.firstRequired.validator,
+     recoveryResolutionError: "recovery row has no canonical execution-map stage",
+    };
+   return { ...canonical, ...recovery.firstRequired };
+  },
   runRecoveryStep: ({episode,map}) => {
     // The recovery controller, not autopilot, remains the sole authority on canonical
     // deterministic package commands and recovery-safe eligibility.
