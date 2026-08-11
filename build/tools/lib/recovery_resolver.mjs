@@ -299,9 +299,14 @@ export function resolveRecovery({
         .map((x) => String(x).split(":")[0])
         .filter((x) => /^S\d+$/.test(x))
         .find(
-          (id) =>
-            rows.find((x) => x.id === id)?.state !==
-            RecoveryState.COMPLETED_VALID,
+          (id) => {
+            const required = (map.stages || []).find((x) => x.id === id);
+            return (
+              required?.recoveryExcluded !== true &&
+              rows.find((x) => x.id === id)?.state !==
+                RecoveryState.COMPLETED_VALID
+            );
+          },
         );
       if (unmet && !stage.recoveryAuthoritativeCheckpoint) {
         row.state = RecoveryState.COMPLETED_STALE;
