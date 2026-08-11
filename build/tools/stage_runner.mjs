@@ -3,14 +3,15 @@ import {spawn} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {beginStage,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
+import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
 const meta=args.slice(0,separator),childArgv=args.slice(separator+1),stage=meta[0];
 const values=flag=>meta.flatMap((value,index)=>value===flag ? [meta[index+1]] : []).filter(Boolean);
 const next=values("--next").at(-1) || "Read build/STAGE_STATUS.md and continue the next incomplete pipeline stage.";
-const evidence=values("--evidence");
+const explicitEpisode=childArgv.find(value=>/^EP\d{3}$/i.test(value));
+const evidence=values("--evidence").map(value=>value.replaceAll("EP###",episodeFrom(process.cwd(),explicitEpisode)||"EP###"));
 if (!childArgv.length) throw new Error("No child command supplied");
 
 function tokenize(command){

@@ -107,7 +107,9 @@
       "name": "production-mode",
       "script": "mode",
       "requires": ["S01"],
-      "evidence": ["build/production_mode.json"],
+      "evidence": ["build/production_mode.json", "production/SUPERVISOR_POLICY.json"],
+      "recoveryValidator": "production-mode-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S03"
     },
     {
@@ -116,7 +118,9 @@
       "stageRunnerName": "production-preflight",
       "script": "preflight",
       "requires": ["S02"],
-      "evidence": ["build/preflight_pass.json"],
+      "evidence": ["build/production_mode.json", "build/preflight_result.json", "build/preflight_pass.json"],
+      "recoveryValidator": "preflight-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S04",
       "note": "P2f fix (2026-07-27): evidence was build/stage_journal.json, a generic file every stage mutates and therefore no real proof S02 itself passed. preflight.mjs now writes a dedicated pass stamp on a clean run."
     },
@@ -126,7 +130,9 @@
       "stageRunnerName": "grocery-episode-intake",
       "script": "prepare:episode",
       "requires": ["S03"],
-      "evidence": ["build/intake"],
+      "evidence": ["build/intake/EP###.json", "build/intake/current_input_binding.json"],
+      "recoveryValidator": "intake-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S05",
       "note": "S04 (narration-review) removed 2026-07-27 -- unsatisfiable: it required <audio.manifest.json>, the schemaVersion-2 manifest only tts_ai33.mjs's machine-generated-narration producer writes, but this project's narration_profile.json locks status to user-supplied MP3 with no TTS producer ever running. A reviewer stage with no producer that can ever feed it is dead weight, not a real gate. See PIPELINE_STATE.md P2f. narration:review/verify_narration_review.mjs remain available, unwired, for a hypothetical future TTS-narrated episode."
     },

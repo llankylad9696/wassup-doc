@@ -284,7 +284,10 @@ for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘
 // exit code. Keep categories deliberately small and operationally distinct.
 const failedChecks=results.filter(r=>!r.ok);
 const failureClassification=failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
-try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify({schemaVersion:1,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checkedAt:new Date().toISOString()}, null, 2)}\n`); } catch {}
+let modeEvidence=null;
+try { modeEvidence=JSON.parse(fs.readFileSync(path.join(ROOT,"build","production_mode.json"),"utf8")); } catch {}
+const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
+try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify(preflightResult, null, 2)}\n`); } catch {}
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");
 // P2f fix (2026-07-27): S02's EXECUTION_MAP evidence used to be build/stage_journal.json, a
@@ -292,8 +295,9 @@ console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode 
 // graph has genuine, checkable evidence this stage actually ran and actually passed.
 if (!fail) {
   try {
+    const resultBytes=JSON.stringify(preflightResult,null,2)+"\n";
     fs.writeFileSync(path.join(ROOT, "build", "preflight_pass.json"),
-      `${JSON.stringify({ passedAt: new Date().toISOString(), checks: results.length }, null, 2)}\n`);
+      `${JSON.stringify({schemaVersion:2,episode:modeEvidence?.episode||null,productionMode:modeEvidence?.mode||null,passedAt:new Date().toISOString(),checks:results.length,preflightResultSha256:crypto.createHash("sha256").update(resultBytes).digest("hex"),productionModeSha256:fs.existsSync(path.join(ROOT,"build","production_mode.json"))?crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT,"build","production_mode.json"))).digest("hex"):null}, null, 2)}\n`);
   } catch {}
 }
 process.exit(fail ? 1 : 0);

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
+import { validateCurrentInputBinding } from "./episode_intake.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -97,14 +98,61 @@ function aggregateBridgeValidator(root, episode, evidence) {
     };
   }
 }
+
+const validMode = value => ["claude-only", "codex-only", "claude+codex"].includes(value);
+const validHash = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
+const sameFile = (left, right) => {
+  try { return fs.realpathSync.native(left) === fs.realpathSync.native(right); }
+  catch { return false; }
+};
+
+function productionModeStartupValidator(root, episode, evidence) {
+  const modeFile = path.join(root, evidence[0]), policyFile = path.join(root, evidence[1]);
+  try {
+    const mode = json(modeFile), policy = json(policyFile);
+    if (String(mode.episode).toUpperCase() !== episode || !validMode(mode.mode) || policy.productionMode !== mode.mode)
+      return { ok: false, reason: "production mode is not bound to the requested episode and configured mode" };
+    return { ok: true, reason: "canonical production-mode artifact and configured supervisor mode validate" };
+  } catch (error) { return { ok: false, reason: `production mode validation failed: ${error.message}` }; }
+}
+
+function preflightStartupValidator(root, episode, evidence, legacy = false) {
+  const modeFile = path.join(root, evidence[0]), resultFile = path.join(root, evidence[1]), passFile = path.join(root, evidence[2]);
+  try {
+    const mode = json(modeFile), result = json(resultFile), pass = json(passFile), modeTime = Date.parse(mode.declaredAt), resultTime = Date.parse(result.checkedAt), passTime = Date.parse(pass.passedAt);
+    if (String(mode.episode).toUpperCase() !== episode || !validMode(mode.mode) || result.status !== "PASS" || !Array.isArray(result.failedChecks) || result.failedChecks.length || !Number.isFinite(modeTime) || !Number.isFinite(resultTime) || !Number.isFinite(passTime) || resultTime < modeTime || passTime < resultTime)
+      return { ok: false, reason: "preflight pass is failed, stale, or not bound to the current mode" };
+    if (!legacy && (result.schemaVersion !== 2 || String(result.episode).toUpperCase() !== episode || result.productionMode !== mode.mode || pass.schemaVersion !== 2 || String(pass.episode).toUpperCase() !== episode || pass.productionMode !== mode.mode || pass.preflightResultSha256 !== sha(resultFile) || pass.productionModeSha256 !== sha(modeFile)))
+      return { ok: false, reason: "preflight hashes or episode/mode bindings are stale or tampered" };
+    return { ok: true, reason: legacy ? "canonical preflight PASS and mode chronology validate legacy record" : "hash-bound canonical preflight PASS validates" };
+  } catch (error) { return { ok: false, reason: `preflight validation failed: ${error.message}` }; }
+}
+
+function intakeStartupValidator(root, episode, evidence) {
+  const intakeFile = path.join(root, evidence[0]), bindingFile = path.join(root, evidence[1]);
+  try {
+    const intake = json(intakeFile), binding = validateCurrentInputBinding(json(bindingFile));
+    if (String(intake.episode).toUpperCase() !== episode || intake.schemaVersion !== 2 || !intake.supervisor?.jobId || intake.supervisor.binding !== "build/intake/current_input_binding.json" || binding.episode !== episode || binding.jobId !== intake.supervisor.jobId || binding.audio.sha256 !== intake.inputs?.audio?.sha256 || binding.script.sha256 !== intake.inputs?.script?.sha256)
+      return { ok: false, reason: "intake episode, supervisor job, or input binding mismatch" };
+    const jobsRoot = path.join(root, "production", "jobs"), matches = fs.existsSync(jobsRoot) ? fs.readdirSync(jobsRoot, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => path.join(jobsRoot, x.name)).filter(dir => { try { return json(path.join(dir, "job.json")).jobId === binding.jobId; } catch { return false; } }) : [];
+    if (matches.length !== 1) return { ok: false, reason: "intake supervisor job identity is missing or ambiguous" };
+    const job = json(path.join(matches[0], "job.json")), audioSource = path.join(matches[0], job.inputs?.audio || ""), scriptSource = path.join(matches[0], job.inputs?.script || ""), reservationFile = path.join(root, binding.reservation), reservation = json(reservationFile);
+    if (job.episode !== episode || job.inputs?.audio !== binding.audio.source || job.inputs?.script !== binding.script.source || reservation.episode !== episode || reservation.jobId !== binding.jobId || !fs.existsSync(audioSource) || !fs.existsSync(scriptSource) || sha(audioSource) !== binding.audio.sha256 || sha(scriptSource) !== binding.script.sha256 || !sameFile(intake.inputs.audio.originalPath, audioSource) || !sameFile(intake.inputs.script.originalPath, scriptSource) || sha(path.join(root, binding.audio.path)) !== binding.audio.sha256 || sha(path.join(root, binding.script.path)) !== binding.script.sha256)
+      return { ok: false, reason: "intake source, reservation, job, or destination binding is stale or foreign" };
+    return { ok: true, reason: "episode intake, supervisor job/input, reservation, and canonical destinations validate" };
+  } catch (error) { return { ok: false, reason: `intake validation failed: ${error.message}` }; }
+}
 const validators = Object.freeze({
   "media-census-current-v1": censusValidator,
   "aggregate-bridge-v1": aggregateBridgeValidator,
+  "production-mode-startup-v1": productionModeStartupValidator,
+  "preflight-startup-v1": preflightStartupValidator,
+  "intake-startup-v1": intakeStartupValidator,
 });
-function validateDeclared(root, stage, episode) {
+function validateDeclared(root, stage, episode, legacy = false) {
   const validator = validators[stage.recoveryValidator];
   return validator
-    ? validator(root, episode, evidenceFor(stage, episode))
+    ? validator(root, episode, evidenceFor(stage, episode), legacy)
     : { ok: false, reason: "no explicit recovery validator" };
 }
 function conditionallySkipped(root, stage, episode) {
@@ -245,7 +293,7 @@ export function resolveRecovery({
     } else if (event?.event === "completed") {
       const binding = bindingsMatch(root, event);
       validator = stage.recoveryValidator
-        ? validateDeclared(root, stage, episode)
+        ? validateDeclared(root, stage, episode, binding.missing)
         : null;
       const authoritativeLegacy =
         stage.recoveryAuthoritativeCheckpoint === true &&
