@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { runBoundedCanary } from "./autopilot.mjs";
+import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
+import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
+
+const root = process.cwd(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "phase35-closure-"));
+const syntheticEpisode = ["EP", "001"].join("");
+const copy = rel => { const src=path.join(root,rel), dst=path.join(tmp,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true}); };
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","scripts/phase35_closure.ps1"]) copy(rel);
+const runAudit = dir => spawnSync(process.execPath,[path.join(dir,"build/tools/phase35_closure_audit.mjs")],{cwd:dir,encoding:"utf8",env:{...process.env,PHASE35_ROOT:dir}});
+const expectAuditFail = (mutate, needle) => { const before=fs.readFileSync(path.join(tmp,"package.json")); mutate(); const result=runAudit(tmp); assert.notEqual(result.status,0,needle); assert(result.stdout.includes(needle),`${needle} finding missing: ${result.stdout}`); fs.writeFileSync(path.join(tmp,"package.json"),before); };
+
+const pkgFile=path.join(tmp,"package.json"), mapFile=path.join(tmp,"production/EXECUTION_MAP.json");
+expectAuditFail(()=>{const p=JSON.parse(fs.readFileSync(pkgFile));p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ","");fs.writeFileSync(pkgFile,JSON.stringify(p,null,2));},"FINAL_EVIDENCE_BINDING");
+expectAuditFail(()=>{const p=JSON.parse(fs.readFileSync(pkgFile));p.scripts["image:review"]=p.scripts["image:review"].replace("--evidence assets/illus/_review/generated_review_attestation.json ","");fs.writeFileSync(pkgFile,JSON.stringify(p,null,2));},"FINAL_EVIDENCE_BINDING");
+expectAuditFail(()=>{const p=JSON.parse(fs.readFileSync(pkgFile));p.scripts.history=p.scripts.history.replace("--evidence assets/history/_review/candidates.json ","");fs.writeFileSync(pkgFile,JSON.stringify(p,null,2));},"IDENTITY_ALIAS_BINDING");
+expectAuditFail(()=>{const p=JSON.parse(fs.readFileSync(pkgFile));p.scripts["media:library:sync-binding"]=p.scripts["media:library:sync-binding"].replace("--evidence assets/history/_review/library_inventory.json ","");fs.writeFileSync(pkgFile,JSON.stringify(p,null,2));},"IDENTITY_ALIAS_BINDING");
+const mapMutate = (mutate, needle) => { const before=fs.readFileSync(mapFile); mutate(JSON.parse(before)); const result=runAudit(tmp); assert.notEqual(result.status,0,needle); assert(result.stdout.includes(needle),`${needle} finding missing`); fs.writeFileSync(mapFile,before); };
+mapMutate(m=>{const s=m.stages.find(x=>x.id==="S19");s.unattended={...(s.unattended||{}),safe:true};fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"ATTENDED_BOUNDARY");
+mapMutate(m=>{m.stages.find(x=>x.id==="S30").script="reset";fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"DESTRUCTIVE_CLOSE");
+mapMutate(m=>{m.stages.find(x=>x.id==="S22").next="S24";fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"ORDERED_FRONTIER");
+mapMutate(m=>{m.stages.find(x=>x.id==="S22").evidence=["wrong.json"];fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"AGGREGATE_BRIDGE");
+const residual=path.join(tmp,"build/tools/run_generated_residuals.mjs"), residualBefore=fs.readFileSync(residual,"utf8"); fs.writeFileSync(residual,residualBefore.replace('generationRoute: "pollinations-api"','generationRoute: "ai33"')); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(residual,residualBefore);
+const resolver=path.join(tmp,"build/tools/lib/recovery_resolver.mjs"), resolverBefore=fs.readFileSync(resolver,"utf8"); fs.writeFileSync(resolver,resolverBefore.replaceAll("hashPath","shaDrift")); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(resolver,resolverBefore);
+assert.equal(runAudit(tmp).status,0,"real current repo fixture must audit clean");
+
+function makeSupervisor(start) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-supervisor-")); fs.mkdirSync(path.join(dir,"production"),{recursive:true});
+  fs.writeFileSync(path.join(dir,"production","SUPERVISOR_POLICY.json"),JSON.stringify({schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:2,noProgressLimit:2,leaseTimeoutSeconds:900}));
+  fs.writeFileSync(path.join(dir,"production","EXECUTION_MAP.json"),JSON.stringify({stages:["S18","S19","S20"].map(id=>({id,next:id==="S18"?"S19":id==="S19"?"S20":null,script:id,unattended:{safe:true},recovery:{retrySafe:true},evidence:[]}))}));
+  fs.mkdirSync(path.join(dir,"production","jobs","job-a"),{recursive:true}); fs.writeFileSync(path.join(dir,"production","jobs","job-a","job.json"),JSON.stringify({jobId:"job-a",episode:syntheticEpisode,inputs:{audio:"a",script:"s"},state:{status:"claimed",startupComplete:true}})); fs.writeFileSync(path.join(dir,"production","jobs","job-a","a"),"a"); fs.writeFileSync(path.join(dir,"production","jobs","job-a","s"),"s"); fs.writeFileSync(path.join(dir,"boundary.json"),start);
+  let calls=0; const executor={resolve:()=>{const id=fs.readFileSync(path.join(dir,"boundary.json"),"utf8");return {id,next:id==="S18"?"S19":id==="S19"?"S20":null,unattended:{safe:true},recovery:{retrySafe:true},evidence:[]};},runRecoveryStep:({stage})=>{calls++;fs.writeFileSync(path.join(dir,"boundary.json"),stage.id==="S18"?"S19":"S20");return {ok:true};},startup:()=>({ok:true})};
+  const supervisor=new AutopilotSupervisor({root:dir,executor,reasoningAdapter:{run:()=>({ok:true})},instanceId:"same-instance"}); return {dir,supervisor,get calls(){return calls;}};
+}
+let s=makeSupervisor("S18"), canary=runBoundedCanary({supervisor:s.supervisor,stopBefore:"S19",maxStages:20}); assert.equal(canary.reason,"stop-before"); assert.deepEqual(canary.stagesProgressed,["S18"]); assert.equal(s.calls,1); assert.equal(s.supervisor.inspectBoundary().boundary.id,"S19");
+s=makeSupervisor("S19"); canary=runBoundedCanary({supervisor:s.supervisor,stopBefore:"S19"}); assert.equal(s.calls,0); assert.equal(canary.reason,"stop-before");
+s=makeSupervisor("S20"); canary=runBoundedCanary({supervisor:s.supervisor,stopBefore:"S19"}); assert.equal(s.calls,0); assert.equal(canary.reason,"stop-before");
+s=makeSupervisor("S18"); const noAdvance=()=>runBoundedCanary({supervisor:s.supervisor,maxStages:20}); s.supervisor.executor.runRecoveryStep=()=>({ok:true}); assert.equal(noAdvance().reason,"unchanged-boundary"); assert.equal(s.calls,0);
+s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxStages:1}); assert.equal(canary.reason,"max-stages"); assert.equal(canary.stagesProgressed.length,1); assert.equal(s.calls,1); assert.equal(s.supervisor.inspectBoundary().instanceId,"same-instance");
+
+const briefRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-brief-")); const briefFile=writePhase35RepairBrief({root:briefRoot,episode:syntheticEpisode,jobId:"job",stage:{id:"S06",evidence:[]},packageScript:"script:validate",args:["--token=TOPSECRET"],currentFailure:{message:"Authorization: Bearer TOPSECRET",nested:{apiKey:"TOPSECRET"}},journal:{history:[{episode:syntheticEpisode,event:"password=TOPSECRET"}]},gateReadiness:{secret:"TOPSECRET"}}); const serialized=fs.readFileSync(briefFile,"utf8"); assert(!serialized.includes("TOPSECRET"),"entire repair brief must be secret-free");
+
+const dry=spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(root,"scripts/phase35_closure.ps1"),"-DryRun","-MaxIterations","1"],{cwd:root,encoding:"utf8"}); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
+
+const controllerRoot = fs.mkdtempSync(path.join(os.tmpdir(),"phase35-controller-"));
+fs.cpSync(path.join(root,".git"),path.join(controllerRoot,".git"),{recursive:true});
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","scripts/phase35_closure.ps1"]) {
+  const src=path.join(root,rel), dst=path.join(controllerRoot,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true});
+}
+fs.mkdirSync(path.join(controllerRoot,"build/config"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"build/STAGE_STATUS.md"),"synthetic protected runtime\n");
+fs.mkdirSync(path.join(controllerRoot,"production/jobs"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"production/jobs/existing.txt"),"existing protected runtime\n");
+const controllerPackage=path.join(controllerRoot,"package.json");
+const makeAuditFailure = () => { const p=JSON.parse(fs.readFileSync(controllerPackage)); p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ",""); fs.writeFileSync(controllerPackage,JSON.stringify(p,null,2)); };
+const fakePath=path.join(controllerRoot,"fake-codex.cmd"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
+const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,`@echo off\necho call>>"${fakeLog}"\nif /I "%FAKE_ACTION%"=="modify" echo changed>>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nif /I "%FAKE_ACTION%"=="create" echo created>"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"\nif /I "%FAKE_ACTION%"=="delete" del /Q "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nexit /b ${exit}\n`);
+const runController = ({action="none",exit=0,max=1,dry=false,repair=false}={}) => {
+  writeFake({exit}); if(fs.existsSync(fakeLog)) fs.rmSync(fakeLog); if(repair) makeAuditFailure();
+  const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action,CONTROLLER_PACKAGE:controllerPackage};
+  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],{cwd:controllerRoot,encoding:"utf8",env});
+};
+const callCount=()=>fs.existsSync(fakeLog)?fs.readFileSync(fakeLog,"utf8").trim().split(/\r?\n/).filter(Boolean).length:0;
+const dryController=runController({dry:true}); assert.equal(dryController.status,0,`DryRun must pass: ${dryController.stdout}\n${dryController.stderr}`); assert.equal(callCount(),0,"DryRun must invoke fake Codex zero times");
+const dirtyPath=path.join(controllerRoot,"build/STAGE_STATUS.md"), dirtyBefore=fs.readFileSync(dirtyPath); fs.writeFileSync(dirtyPath,Buffer.concat([dirtyBefore,Buffer.from("preexisting dirty runtime\n")])); assert.equal(runController({repair:true}).status,1,"persistent audit failure must fail");
+assert.equal(callCount(),1,"MaxIterations=1 must invoke fake Codex at most once");
+assert.equal(runController({repair:true,max:2}).status,1,"persistent audit failure must stop after MaxIterations"); assert.equal(callCount(),2,"persistent audit failure must invoke fake Codex exactly MaxIterations times");
+let proof=runController({action:"modify",repair:true}); assert.equal(proof.status,1); assert((proof.stdout+proof.stderr).includes("build/STAGE_STATUS.md"),`modified protected file path missing: ${proof.stdout}\n${proof.stderr}`);
+proof=runController({action:"create",repair:true}); assert.equal(proof.status,1); assert((proof.stdout+proof.stderr).includes("production/jobs/new-protected.txt"),`created protected file path missing: ${proof.stdout}\n${proof.stderr}`);
+proof=runController({action:"delete",repair:true}); assert.equal(proof.status,1); assert((proof.stdout+proof.stderr).includes("build/STAGE_STATUS.md"),`deleted protected file path missing: ${proof.stdout}\n${proof.stderr}`);
+proof=runController({action:"none",exit:7,repair:true}); assert.equal(proof.status,1); assert((proof.stdout+proof.stderr).includes("exit code 7"),`nonzero Codex exit missing: ${proof.stdout}\n${proof.stderr}`); assert.equal(callCount(),1,"nonzero Codex exit must stop after one iteration");
+console.log("test_phase35_closure: PASS (auditor evidence, real supervisor boundary, zero S19 execution, repair-brief scan, controller snapshot union, fake Codex mutation/nonzero/iteration tests, DryRun)");

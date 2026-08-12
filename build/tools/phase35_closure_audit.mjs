@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = process.env.PHASE35_ROOT || process.cwd();
+const rel = p => path.relative(root, p).replaceAll("\\", "/");
+const read = p => fs.readFileSync(path.join(root, p), "utf8");
+const json = p => JSON.parse(read(p));
+const findings = [];
+const add = (id, severity, stage, cls, message, files = [], suggestedScope = "inspect the declared control-plane contract") =>
+  findings.push({ id, severity, stage, class: cls, message, files, suggestedScope });
+const exists = p => fs.existsSync(path.join(root, p));
+const sha = p => {
+  const absolute = path.join(root, p);
+  if (!fs.existsSync(absolute)) return null;
+  const st = fs.statSync(absolute);
+  if (st.isDirectory()) {
+    const rows = [];
+    for (const name of fs.readdirSync(absolute).sort()) rows.push(`${name}\0${sha(path.posix.join(p, name))}`);
+    return crypto.createHash("sha256").update(`dir\0${rows.join("\0")}`).digest("hex");
+  }
+  return crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex");
+};
+export const parseStageRunnerMetadata = script => {
+  const text = String(script || ""), match = text.match(/stage_runner\.mjs\s+([^\s]+)/);
+  if (!match) return null;
+  const prefix = text.slice(0, match.index + match[0].length), rest = text.slice(match.index + match[0].length);
+  const evidence = [], re = /(?:^|\s)--evidence\s+("[^"]*"|'[^']*'|[^\s]+)/g;
+  let found;
+  while ((found = re.exec(prefix + rest))) evidence.push(found[1].replace(/^['"]|['"]$/g, ""));
+  return { stage: match[1], evidence };
+};
+const stageRunnerIdentity = script => parseStageRunnerMetadata(script)?.stage || null;
+const canonicalEvidence = s => s.id === "S17"
+  ? ["assets/illus/ai_manifest.json", "assets/illus/_review/generated_review_attestation.json"]
+  : s.evidence || [];
+
+let map, pkg;
+try { map = json("production/EXECUTION_MAP.json"); } catch (e) { add("MAP_READ", "blocker", "S05-S30", "map", e.message, ["production/EXECUTION_MAP.json"]); }
+try { pkg = json("package.json"); } catch (e) { add("PACKAGE_READ", "blocker", "S05-S30", "package", e.message, ["package.json"]); }
+if (map && pkg) {
+  const stages = map.stages || [], ids = new Set(), scripts = pkg.scripts || {}, identityMap = new Map();
+  for (const s of stages) {
+    if (ids.has(s.id)) add("MAP_DUPLICATE_ID", "error", s.id, "map", `duplicate stage id ${s.id}`, ["production/EXECUTION_MAP.json"]);
+    ids.add(s.id);
+    for (const target of [...(s.requires || []), s.next].filter(Boolean)) {
+      const id = String(target).split(":")[0];
+      if (!/^S\d+$/.test(id) && id !== "dynamic-by-classification" && !/^[a-z][a-z0-9-]*(?::[a-z0-9-]+)*$/i.test(id)) add("MAP_TARGET", "error", s.id, "map", `invalid prerequisite/transition target ${target}`, ["production/EXECUTION_MAP.json"]);
+      else if (/^S\d+$/.test(id) && !stages.some(x => x.id === id)) add("MAP_TARGET", "error", s.id, "map", `unknown prerequisite/transition target ${target}`, ["production/EXECUTION_MAP.json"]);
+    }
+    if (s.script && !scripts[s.script]) add("PACKAGE_ROUTE_MISSING", "error", s.id, "package", `package route ${s.script} is missing`, ["package.json", "production/EXECUTION_MAP.json"]);
+    const declared = s.stageRunnerName || stageRunnerIdentity(scripts[s.script]);
+    if (s.stageRunnerName && stageRunnerIdentity(scripts[s.script]) !== s.stageRunnerName) add("STAGE_IDENTITY", "error", s.id, "identity", `stageRunnerName ${s.stageRunnerName} does not match package route`, ["package.json", "production/EXECUTION_MAP.json"]);
+    if (declared) identityMap.set(declared, [...(identityMap.get(declared) || []), s.script]);
+    if (s.id >= "S05" && s.id <= "S18" && !s.persistentSupervisor?.workflow?.length) add("PERSISTENT_WORKFLOW", "error", s.id, "workflow", "S05-S18 requires a persistentSupervisor workflow", ["production/EXECUTION_MAP.json"]);
+    if (s.persistentSupervisor?.workflow?.length) {
+      const route = s.persistentSupervisor.workflow.at(-1);
+      if (!route.packageScript) add("FINAL_WORKFLOW_ROUTE", "error", s.id, "workflow", "final real workflow step lacks packageScript", ["production/EXECUTION_MAP.json"]);
+      else if (!scripts[route.packageScript]) add("FINAL_WORKFLOW_PACKAGE", "error", s.id, "workflow", `final workflow package route ${route.packageScript} is missing`, ["package.json"]);
+      if (s.id >= "S05" && s.id <= "S18" && route.packageScript !== s.script && !(s.id === "S17" && route.packageScript === "image:review")) add("FINAL_ROUTE_BINDING", "error", s.id, "workflow", "final workflow route is not the canonical completion route", ["production/EXECUTION_MAP.json"]);
+      if (s.id >= "S05" && s.id <= "S18" && route.packageScript && scripts[route.packageScript]) {
+        const metadata = parseStageRunnerMetadata(scripts[route.packageScript]), expectedIdentity = s.stageRunnerName || s.name, expectedEvidence = canonicalEvidence(s);
+        if (!metadata || metadata.stage !== expectedIdentity) add("FINAL_STAGE_METADATA", "error", s.id, "identity", `final package route ${route.packageScript} does not emit ${expectedIdentity}`, ["package.json", "production/EXECUTION_MAP.json"]);
+        if (JSON.stringify(metadata?.evidence || []) !== JSON.stringify(expectedEvidence)) add("FINAL_EVIDENCE_BINDING", "error", s.id, "evidence", `final package route ${route.packageScript} evidence does not exactly match canonical evidence`, ["package.json", "production/EXECUTION_MAP.json"]);
+      }
+    }
+    if (s.id === "S17") {
+      if (JSON.stringify(canonicalEvidence(s)) !== JSON.stringify(["assets/illus/ai_manifest.json", "assets/illus/_review/generated_review_attestation.json"])) add("S17_EVIDENCE", "error", s.id, "evidence", "S17 canonical evidence changed", ["production/EXECUTION_MAP.json"]);
+      const text = `${scripts["image:generate:residuals"] || ""} ${scripts["image:generate:ai33"] || ""} ${exists("build/tools/run_generated_residuals.mjs") ? read("build/tools/run_generated_residuals.mjs") : ""}`;
+      if (!scripts["image:generate:residuals"]?.includes("run_generated_residuals") || !text.includes("generate_image_pollinations.mjs") || !text.includes("generationRoute: \"pollinations-api\"") || /generationRoute\s*:\s*["']ai33/i.test(text)) add("S17_GENERATION_ROUTE", "blocker", s.id, "generation", "automatic terminal residual generation is not Pollinations-only", ["package.json", "run_generated_residuals.mjs", "build/tools/run_generated_residuals.mjs"]);
+      if (!s.independentReview || !s.persistentSupervisor.workflow.some(x => /review/i.test(x.kind) && x.packageScript === "image:review")) add("S17_REVIEW_CHAIN", "error", s.id, "review", "generated media registration and independent review are not mandatory", ["production/EXECUTION_MAP.json"]);
+    }
+    if (s.recoveryExcluded !== true && !s.evidence?.length && !s.recoveryAuthoritativeCheckpoint) add("PRODUCER_HASH", "error", s.id, "evidence", "required producer evidence is absent", ["production/EXECUTION_MAP.json"]);
+  }
+  for (const [name, route] of Object.entries(scripts)) { const identity=stageRunnerIdentity(route); if(identity) identityMap.set(identity,[...(identityMap.get(identity)||[]),name]); }
+  for (const [identity, names] of identityMap) {
+    const unique=[...new Set(names)], mapped=stages.filter(s=>s.stageRunnerName===identity);
+    if (mapped.length > 1) add("IDENTITY_ALIAS", "error", identity, "alias", `same stageRunner identity is bound to multiple canonical stages: ${unique.join(", ")}`, ["package.json", "production/EXECUTION_MAP.json"]);
+    else if (unique.length > 1 && mapped.length === 1) {
+      const canonical = mapped[0], expected = canonicalEvidence(canonical);
+      for (const routeName of unique) {
+        const metadata = parseStageRunnerMetadata(scripts[routeName]);
+        if (!metadata || metadata.stage !== identity || JSON.stringify(metadata.evidence || []) !== JSON.stringify(expected)) add("IDENTITY_ALIAS_BINDING", "error", identity, "alias", `same-identity route ${routeName} does not bind canonical evidence`, ["package.json", "production/EXECUTION_MAP.json"]);
+      }
+    }
+  }
+  const by = id => stages.find(s => s.id === id);
+  if (!by("S18")?.unattended?.safe || by("S19")?.unattended?.safe) add("ATTENDED_BOUNDARY", "blocker", "S18-S19", "ownership", "S18 must be unattended-safe and S19 must not be unattended-safe", ["production/EXECUTION_MAP.json"]);
+  for (const id of ["S19", "S20", "S21", "S25", "S27"]) if (by(id)?.outerSupervisor?.classification !== "agent-owned-outer-supervisor-stage") add("OUTER_OWNERSHIP", "error", id, "ownership", "outer-supervisor ownership/reviewer separation is missing", ["production/EXECUTION_MAP.json"]);
+  for (const [id, next] of [["S22", "S23"], ["S23", "S24"], ["S25", "S26"], ["S28", "S29"], ["S29", "S30"]]) if (by(id)?.next !== next) add("ORDERED_FRONTIER", "error", id, "ordering", `${id} must transition to ${next}`, ["production/EXECUTION_MAP.json"]);
+  if (!by("S22")?.evidence?.includes("build/data.mjs")) add("AGGREGATE_BRIDGE", "error", "S22", "bridge", "S22 aggregate bridge does not own full canonical evidence", ["production/EXECUTION_MAP.json"]);
+  if (by("S25")?.script !== "run:episode") add("GUARDED_ASSEMBLY", "blocker", "S25", "assembly", "S25 guarded assembly route changed", ["production/EXECUTION_MAP.json"]);
+  if (by("S30")?.script === "reset" || by("S30")?.persistentSupervisor?.workflow?.some(x => /reset/i.test(x.packageScript || ""))) add("DESTRUCTIVE_CLOSE", "blocker", "S30", "destructive", "S30 may not invoke destructive reset", ["production/EXECUTION_MAP.json"]);
+  const gate = read("build/tools/lib/gate_integrity.mjs");
+  for (const f of ["build/tools/phase35_closure_audit.mjs", "build/tools/test_phase35_closure.mjs", "build/tools/lib/phase35_repair_brief.mjs", "scripts/phase35_closure.ps1"]) if (!gate.includes(f)) add("GATE_CLASSIFICATION", "error", "S05-S30", "hardcoded", `${f} is not listed as HARDCODED`, ["build/tools/lib/gate_integrity.mjs"]);
+  const allRoutes = Object.entries(scripts).filter(([, v]) => stageRunnerIdentity(v));
+  const mapReport = Object.fromEntries([...identityMap].map(([k, v]) => [k, v]));
+  // Expose the collision map for operators and tests without making it an input to recovery.
+  globalThis.identityMap = mapReport;
+  if (!gate.includes("reset_episode.mjs") || !gate.includes("--reapprove-gates")) add("USER_ONLY_PROTECTION", "blocker", "S29-S30", "authorization", "user-only reapproval/reset protections are not present", ["build/tools/lib/gate_integrity.mjs"]);
+  if (!exists("build/tools/lib/recovery_resolver.mjs") || !read("build/tools/lib/recovery_resolver.mjs").includes("firstRequired")) add("LEAPFROG_CONTRACT", "error", "S05-S30", "recovery", "ordered-prefix recovery contract is missing", ["build/tools/lib/recovery_resolver.mjs"]);
+  if (!read("build/tools/lib/stage_journal.mjs").includes("hashPath") || !read("build/tools/lib/recovery_resolver.mjs").includes("hashPath")) add("HASH_ALGORITHM", "error", "S14", "hashing", "stage journal and recovery do not share hashPath", ["build/tools/lib/stage_journal.mjs", "build/tools/lib/recovery_resolver.mjs"]);
+}
+const result = { ok: !findings.some(x => x.severity === "blocker" || x.severity === "error"), checkedAt: new Date().toISOString(), head: (() => { try { return execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"}).trim(); } catch { return null; } })(), findings, summary: { total: findings.length, blockers: findings.filter(x => x.severity === "blocker").length, errors: findings.filter(x => x.severity === "error").length, warnings: findings.filter(x => x.severity === "warning").length, stageRunnerIdentityCollisions: globalThis.identityMap || {} } };
+console.log(JSON.stringify(result, null, 2));
+process.exitCode = result.ok ? 0 : 1;

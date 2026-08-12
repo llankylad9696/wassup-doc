@@ -36,7 +36,7 @@ function redact(value) {
   return text.replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]");
 }
 
-function hashPath(target) {
+export function hashPath(target) {
   if (!fs.existsSync(target)) return null;
   const stat = fs.statSync(target);
   const hash = crypto.createHash("sha256");

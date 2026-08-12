@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
+import { hashPath } from "./stage_journal.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -18,8 +19,7 @@ export const ResumeAction = Object.freeze({
   SKIP: "SKIP",
   STOP: "STOP",
 });
-const sha = (file) =>
-  crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const sha = (file) => hashPath(file);
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const normal = (value) => String(value || "").replaceAll("\\", "/");
 const evidenceFor = (stage, episode) =>

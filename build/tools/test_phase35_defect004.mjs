@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Defect 004: real-map, temp-root proof. Never invokes package scripts, providers, or models.
 import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,6 +16,23 @@ const write=(rel,value={})=>{const file=path.join(root,rel);fs.mkdirSync(path.di
 const read=rel=>JSON.parse(fs.readFileSync(path.join(sourceRoot,rel),"utf8"));
 const map=read("production/EXECUTION_MAP.json"),stages=map.stages.filter(stage=>/^S(?:0[5-9]|1[0-8])$/.test(stage.id));
 assert.deepEqual(stages.map(x=>x.id),["S05","S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18"],"current real map owns exactly S05-S18");
+
+// Defect 011: exercise the real stage_runner completion path in a harmless temp root.
+// This proves repeated --evidence, directory hashing, EP### resolution from production mode,
+// and fail-closed recovery for missing/tampered producer evidence without touching live state.
+const runnerRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-d011-runner-")),runnerWrite=(rel,value)=>{const file=path.join(runnerRoot,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
+runnerWrite("build/production_mode.json",JSON.stringify({episode:"EP777",mode:"codex-only"}));
+runnerWrite("proofs/EP777/one.txt","one");runnerWrite("proofs/EP777/bundle/a.txt","a");runnerWrite("proofs/EP777/bundle/b.txt","b");
+runnerWrite("proof_child.mjs","process.exit(0);\n");
+runnerWrite("package.json",JSON.stringify({type:"module",scripts:{"proof:stage":`node build/tools/stage_runner.mjs proof-stage --evidence proofs/EP###/one.txt --evidence proofs/EP###/bundle --next "done" -- node proof_child.mjs EP777`}}));
+const runner=spawnSync(process.execPath,[path.join(sourceRoot,"build/tools/stage_runner.mjs"),"proof-stage","--evidence","proofs/EP###/one.txt","--evidence","proofs/EP###/bundle","--next","done","--","node","proof_child.mjs","EP777"],{cwd:runnerRoot,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,npm_lifecycle_event:"proof:stage",PRODUCTION_AGENT:"codex"}});
+assert.equal(runner.status,0,`real stage_runner temp proof failed: ${runner.stderr}`);
+const runnerJournal=JSON.parse(fs.readFileSync(path.join(runnerRoot,"build/stage_journal.json"),"utf8")),runnerEvent=runnerJournal.history.find(event=>event.stage==="proof-stage"&&event.event==="completed");
+assert(runnerEvent,"real stage_runner wrote a completion event");assert.deepEqual(runnerEvent.evidence.map(item=>item.path.replaceAll("\\","/")),["proofs/EP777/one.txt","proofs/EP777/bundle"],"multiple canonical evidence paths are bound and EP### resolves from production_mode.json");assert(runnerEvent.evidence.every(item=>item.sha256),"file and directory evidence receive SHA-256 bindings");
+const runnerStage={id:"S99",name:"proof-stage",stageRunnerName:"proof-stage",script:"proof:stage",evidence:["proofs/EP###/one.txt","proofs/EP###/bundle"]};
+let runnerRecovery=resolveRecovery({root:runnerRoot,episode:"EP777",map:{stages:[runnerStage]},journal:runnerJournal});assert.equal(runnerRecovery.stages[0].state,RecoveryState.COMPLETED_VALID,"all stage_runner-bound file and directory evidence recovers as valid");
+fs.rmSync(path.join(runnerRoot,"proofs/EP777/bundle/b.txt"));runnerRecovery=resolveRecovery({root:runnerRoot,episode:"EP777",map:{stages:[runnerStage]},journal:runnerJournal});assert.equal(runnerRecovery.stages[0].state,RecoveryState.COMPLETED_STALE,"missing one required evidence item cannot recover as valid");
+runnerWrite("proofs/EP777/bundle/b.txt","b-tampered");runnerRecovery=resolveRecovery({root:runnerRoot,episode:"EP777",map:{stages:[runnerStage]},journal:runnerJournal});assert.equal(runnerRecovery.stages[0].state,RecoveryState.COMPLETED_STALE,"changing one bound evidence item makes the completion stale");fs.rmSync(runnerRoot,{recursive:true,force:true});
 write("production/EXECUTION_MAP.json",map);write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",retryLimit:3,noProgressLimit:2,reasoning:{tier:"cheap",codexModel:"fixture"},costPolicy:"build/config/llm_routing.json"});write("build/config/llm_routing.json",{ceilings:{production:"cheap"}});write("build/intelligence/channel_profile.json",{audience:{language:"en-US"}});write("production/jobs/proof/audio.mp3","fixture");write("production/jobs/proof/script.md","fixture");write("production/jobs/proof/job.json",{jobId:"proof",episode:"EP777",inputs:{audio:"audio.mp3",script:"script.md"}});
 
 const adapterJournal={active:{},history:[]}, adapterGate={ok:true}, adapter=createAutopilotExecutor({root,readJournal:()=>adapterJournal,inspectGate:()=>adapterGate});

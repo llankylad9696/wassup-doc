@@ -9,6 +9,7 @@ import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.
 import { readStageJournal } from "./lib/stage_journal.mjs";
 import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
 import crypto from "node:crypto";
+import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -66,10 +67,39 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const child=spawnSync(codex.executable,[...codex.prefixArgs,"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
+export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {
+  const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
+  let lastProgressStage = null, last = null;
+  const brief = (kind, before, result, extra={}) => {
+    const source = before || {}, stage = source.stage || source.boundary || null;
+    try { return writePhase35RepairBrief({root:supervisor.root, episode:source.job?.episode, jobId:source.job?.jobId, stage, recovery:source.boundary, workflowStep:null, journal:readStageJournal(supervisor.root), currentFailure:{kind,result,...extra}, counters:source.job?.state?.counters, gateReadiness:source.boundary?.engineGate ? "not-ready" : "ready", expectedNextStage:source.boundary?.next, packageScript:stage?.script, args:[]}); } catch { return null; }
+  };
+  const boundary = () => typeof supervisor.inspectBoundary === "function" ? supervisor.inspectBoundary() : null;
+  const order = (snapshot) => { const stages=snapshot?.map?.stages||[]; const id=snapshot?.boundary?.id||snapshot?.stage?.id; return stages.findIndex(x=>x.id===id); };
+  const output = (status, before, reason, result=null, extra={}) => ({status, stagesProgressed:progressed, lastProgressStage, nextStage:before?.boundary?.id||null, stopBefore, reason, repairBrief:extra.repairBrief||null, ...extra, result});
+  for (;;) {
+    const before = boundary();
+    if (!before) return output("failed", before, "unsupported-supervisor-boundary", null, {repairBrief:brief("unsupported-supervisor-boundary", before, null)});
+    if (before.boundary?.engineGate) return output("failed", before, "blocked-engine", null, {repairBrief:brief("blocked-engine", before, null)});
+    const beforeIndex = order(before), stopIndex = before.map?.stages?.findIndex(x=>x.id===stopBefore) ?? -1;
+    if (stopBefore && beforeIndex >= 0 && stopIndex >= 0 && beforeIndex >= stopIndex) return output("stopped", before, "stop-before");
+    if (progressed.length >= limit) return output("stopped", before, "max-stages");
+    const result = supervisor.run({dryRun, stopBefore}); last = result;
+    const after = boundary();
+    if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
+    if (["complete","completed","idle"].includes(result.status)) return output("complete-to-boundary", after || before, result.status, result);
+    const afterIndex = order(after), advanced = after && after.boundary && (after.boundary.id !== before.boundary.id || afterIndex > beforeIndex);
+    if (!advanced) return output("no-progress", after || before, "unchanged-boundary", result, {repairBrief:brief("unchanged-boundary", before, result, {afterBoundary:after?.boundary||null})});
+    progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
+  }
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch");
-  if(!watch&&!args.includes("--once")&&!dryRun)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--dry-run");
+  const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]};
+  if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
+  if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
+  else {
   do { const result=supervisor.run({dryRun}); console.log(JSON.stringify(result)); if(!watch||["idle","blocked-infrastructure","repair-required","failed-nonretryable"].includes(result.status))break; } while(false);
   if(watch)setInterval(()=>{try{console.log(JSON.stringify(supervisor.run({dryRun:false})));}catch(error){console.error(error.message);}},15000);
+  }
 }

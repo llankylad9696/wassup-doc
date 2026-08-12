@@ -134,6 +134,29 @@ assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local cred
 const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
+// Defect 011 architecture contract: every persistent-supervisor stage in the real
+// production S05-S18 span must bind every canonical EXECUTION_MAP evidence path on
+// the final package route of its persistent workflow. The map, not route naming
+// conventions, is authoritative.
+const executionMapForEvidence=JSON.parse(read("production/EXECUTION_MAP.json"));
+const packageTokens=command=>String(command).match(/"[^"]*"|\S+/g)?.map(token=>token.replace(/^"|"$/g,""))||[];
+const stageRunnerIdentity=command=>{const tokens=packageTokens(command),index=tokens.findIndex(token=>token.endsWith("stage_runner.mjs"));return index>=0?tokens[index+1]:null;};
+const routeEvidence=command=>{const tokens=packageTokens(command),bound=[];for(let index=0;index<tokens.length-1;index++)if(tokens[index]==="--evidence")bound.push(tokens[index+1]);return bound;};
+for(const stage of executionMapForEvidence.stages.filter(entry=>/^S(?:0[5-9]|1[0-8])$/.test(entry.id)&&entry.persistentSupervisor&&Array.isArray(entry.evidence))){
+  const expectedRunner=stage.stageRunnerName||stage.name,workflow=stage.persistentSupervisor.workflow||[],packageSteps=workflow.filter(step=>step.packageScript);
+  assert(packageSteps.length,`${stage.id} persistent workflow has no package-script completion route`);
+  const finalStep=packageSteps.at(-1),finalRoute=scripts[finalStep.packageScript];
+  assert(finalRoute,`${stage.id} final workflow package route is missing: ${finalStep.packageScript}`);
+  assert.equal(stageRunnerIdentity(finalRoute),expectedRunner,`${stage.id} final workflow route must emit ${expectedRunner}`);
+  assert.deepEqual(routeEvidence(finalRoute),stage.evidence,`${stage.id} final workflow route ${finalStep.packageScript} evidence binding must exactly equal EXECUTION_MAP canonical evidence`);
+  const owningRoute=scripts[stage.script];
+  if(owningRoute&&stageRunnerIdentity(owningRoute)===expectedRunner)assert.deepEqual(routeEvidence(owningRoute),stage.evidence,`${stage.id} canonical script route ${stage.script} must preserve exact evidence bindings`);
+}
+const s17ForDefect011=executionMapForEvidence.stages.find(stage=>stage.id==="S17"),s17FinalPackage=s17ForDefect011.persistentSupervisor.workflow.filter(step=>step.packageScript).at(-1);
+assert.equal(s17FinalPackage.packageScript,"image:review","S17 final persistent workflow packageScript is image:review");
+assert.equal(stageRunnerIdentity(scripts[s17FinalPackage.packageScript]),"independent-generated-media-review","S17 final workflow route emits the canonical stage runner identity");
+assert.deepEqual(routeEvidence(scripts[s17FinalPackage.packageScript]),["assets/illus/ai_manifest.json","assets/illus/_review/generated_review_attestation.json"],"S17 final workflow route binds both canonical evidence paths");
+
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
 for(const [name,command] of Object.entries(scripts)){
   for(const match of String(command).matchAll(targetPattern)){

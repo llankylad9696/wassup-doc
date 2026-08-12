@@ -755,7 +755,23 @@ export class AutopilotSupervisor {
     if (!fs.existsSync(target)) fs.renameSync(dir, target);
     return { ok: true, completion };
   }
-  run({ dryRun = false } = {}) {
+  inspectBoundary() {
+    const policy = readPolicy(this.root), paths = this.paths(policy), candidates = [];
+    for (const base of [paths.active, paths.inbox]) {
+      if (!fs.existsSync(base)) continue;
+      for (const entry of fs.readdirSync(base, {withFileTypes:true}).filter(x => x.isDirectory() && !x.name.startsWith("."))) candidates.push(path.join(base, entry.name));
+    }
+    const dir = candidates.find(candidate => {
+      try { return json(path.join(candidate, "job.json"))?.state?.status !== "completed"; } catch { return false; }
+    });
+    if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
+    const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
+    let leaseOwner = null;
+    try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
+    return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
+  }
+  run({ dryRun = false, stopBefore = null } = {}) {
     const policy = readPolicy(this.root),
       claim = this.claim(policy);
     if (!claim) return { status: "idle" };
@@ -856,6 +872,8 @@ export class AutopilotSupervisor {
           ? { status: "completed", episode: job.episode }
           : { status: "repair-required" };
       if (before.engineGate) return { status: "repair-required" };
+      if (stopBefore && before.id === stopBefore)
+        return { status: "stopped", stage: before.id, reason: "stop-before" };
       // A prior startup/preflight failure can outlive the successful startup that followed it
       // (the live canary migration shape has startupComplete=true).  Post-startup failures always carry
       // their required stage, so clear only an explicitly startup-shaped, stage-less residue.

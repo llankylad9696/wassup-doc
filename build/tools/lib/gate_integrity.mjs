@@ -74,6 +74,11 @@ export const GATE_FILES_HARDCODED = [
   // Defect 006 proves recovery chronology, episode binding, and stage evidence hashing.
   "build/tools/test_phase35_defect006.mjs",
   "build/tools/test_phase35_defect008.mjs",
+  // Phase 3.5 closure auditor/controller/canary are trust-bearing control-plane code.
+  "build/tools/phase35_closure_audit.mjs",
+  "build/tools/test_phase35_closure.mjs",
+  "build/tools/lib/phase35_repair_brief.mjs",
+  "scripts/phase35_closure.ps1",
   "build/tools/lib/assemblyai_language.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent

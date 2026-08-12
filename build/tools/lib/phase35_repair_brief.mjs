@@ -1,0 +1,22 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { hashPath } from "./stage_journal.mjs";
+
+const SECRET_KEY = /(token|secret|password|api[_-]?key|authorization|bearer|credential|private[_-]?key)/i;
+const redactString = value => String(value ?? "")
+  .replace(/((?:authorization|bearer)\s*[:=]\s*)(?:Bearer\s+)?[^\s,;]+/ig, "$1[REDACTED]")
+  .replace(/(token|secret|password|api[_-]?key|authorization|bearer|credential|private[_-]?key)[^\s=]*\s*[=:]\s*[^\s,;]+/ig, "$1=[REDACTED]")
+  .replace(/\b(Bearer\s+)[^\s]+/ig, "$1[REDACTED]")
+  .replace(/([?&](?:token|secret|password|api[_-]?key|authorization)=[^&\s]+)/ig, "$1=[REDACTED]");
+export const sanitizePhase35 = value => {
+  if (typeof value === "string") return redactString(value);
+  if (Array.isArray(value)) return value.map(sanitizePhase35);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, SECRET_KEY.test(key) ? "[REDACTED]" : sanitizePhase35(val)]));
+  return value;
+};
+const evidence = (root, stage, episode) => (stage?.evidence || []).map(p => { const rel=p.replaceAll("###", episode); const file=path.join(root,rel); return {path:rel,exists:fs.existsSync(file),sha256:fs.existsSync(file)?hashPath(file):null}; });
+export function writePhase35RepairBrief({root=process.cwd(), episode, jobId, stage, recovery, workflowStep, journal, currentFailure, counters, gateReadiness, expectedNextStage, packageScript, args=[]}) {
+  const brief=sanitizePhase35({schemaVersion:1,createdAt:new Date().toISOString(),episode:episode||null,jobId:jobId||null,currentStage:stage?.id||null,recoveryState:recovery?.state||null,recoveryClassification:recovery?.reason||null,workflowStep:workflowStep?.id||null,packageScript:packageScript||stage?.script||null,args,command:["npm run",packageScript||stage?.script,...args].join(" "),canonicalEvidence:evidence(root,stage,episode),latestJournalEvent:(journal?.history||[]).filter(x=>x.episode===episode).at(-1)||null,currentFailure:currentFailure||null,retryNoProgressCounters:counters||{},gateReadiness:gateReadiness||null,expectedNextStage:expectedNextStage||stage?.next||null,likelyRelevantSourceFiles:["production/EXECUTION_MAP.json","build/tools/lib/recovery_resolver.mjs","build/tools/lib/stage_journal.mjs","build/tools/lib/autopilot_supervisor.mjs"],safety:["do not weaken gate","do not rerun unchanged failed stage"]});
+  const dir=path.join(root,"build","repair_briefs");fs.mkdirSync(dir,{recursive:true});const file=path.join(dir,`${episode||"unknown"}-${stage?.id||"unknown"}-phase35.json`);fs.writeFileSync(file,`${JSON.stringify(brief,null,2)}\n`);return file;
+}
