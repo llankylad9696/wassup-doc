@@ -339,6 +339,11 @@ export const GATE_FILES_HARDCODED = [
   "build/config/legacy_data_contract.json",
   "build/config/provider_registry.json",
   "build/config/generated_image_profile.json",
+  "build/config/codex_image_routing.json",
+  "build/tools/run_generated_residuals.mjs",
+  "build/tools/test_codex_image_route.mjs",
+  "build/tools/test_wassupdoc_autonomous.mjs",
+  "build/tools/wassupdoc_autonomous.mjs",
   "build/config/documentary_sourcing_policy.json",
   "build/config/provider_docs_audit.json",
   "build/config/provider_contracts.json",
@@ -379,6 +384,7 @@ export const GATE_FILES_HARDCODED = [
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
   "build/tools/refresh_provider_limits.mjs",
+  "build/tools/generate_image_codex.mjs",
   // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
   // parser are HARDCODED, while this refresh producer is independently consumed and checked.
   "build/tools/refresh_opencode_go_models.mjs",

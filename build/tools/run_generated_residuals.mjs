@@ -53,8 +53,8 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
     const packet = {
       schemaVersion: 1,
       modelFamily: profile.modelFamily,
-      generationRoute: "pollinations-api",
-      routeProvider: profile.routes?.["pollinations-api"]?.provider,
+      generationRoute: "codex-in-house",
+      routeProvider: profile.routes?.["codex-in-house"]?.provider,
       quality: profile.quality,
       target,
       episode,
@@ -67,12 +67,17 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
       prompt,
       disclosure: profile.disclosure,
       preparedBy: plan.preparedBy || "persistent-supervisor",
+      preparedAt: plan.preparedAt || new Date().toISOString(),
       status: "ready-for-generation",
     };
     const packetFile = path.join(root, "build", "image_prompts", `${safeName(episode)}_${safeName(item.beatId)}.json`);
     fs.mkdirSync(path.dirname(packetFile), {recursive: true});
-    writeJson(packetFile, packet);
-    out.push({packet, packetFile, outputFile: path.join(root, "build", "task_cache", "generated_images", `${safeName(episode)}_${safeName(item.beatId)}.jpg`)});
+    const existing = fs.existsSync(packetFile) ? readJson(packetFile, null) : null;
+    // Packet identity excludes provenance timestamps, but equal packets retain their exact bytes
+    // (and therefore their hash) across a recovery restart.
+    const comparable = value => { const copy = {...value}; delete copy.preparedBy; delete copy.preparedAt; return copy; };
+    if (!existing || JSON.stringify(comparable(existing)) !== JSON.stringify(comparable(packet))) writeJson(packetFile, packet);
+    out.push({packet: existing && JSON.stringify(comparable(existing)) === JSON.stringify(comparable(packet)) ? existing : packet, packetFile, outputFile: path.join(root, "build", "task_cache", "generated_images", `${safeName(episode)}_${safeName(item.beatId)}.png`)});
   }
   return out;
 }
@@ -82,14 +87,14 @@ function alreadyRegistered(root, packet, outputFile) {
   if (!fs.existsSync(manifestFile)) return false;
   const manifest = readJson(manifestFile);
   const packetFile = path.join(root, "build", "image_prompts", `${safeName(packet.episode)}_${safeName(packet.beatId)}.json`);
-  return Boolean(manifest.assets?.find(item => item.episode === packet.episode && item.beatId === packet.beatId && item.generationRoute === "pollinations-api" && item.promptPacketSha256 === sha(packetFile) && item.file && fs.existsSync(path.resolve(root, item.file))));
+  return Boolean(manifest.assets?.find(item => item.episode === packet.episode && item.beatId === packet.beatId && item.generationRoute === "codex-in-house" && item.promptPacketSha256 === sha(packetFile) && item.file && fs.existsSync(path.resolve(root, item.file))));
 }
 
 export function buildResidualCommands({root = ROOT, packets, node = process.execPath}) {
-  const generate = path.join(root, "build", "tools", "generate_image_pollinations.mjs");
+  const generate = path.join(root, "build", "tools", "generate_image_codex.mjs");
   const register = path.join(root, "build", "tools", "register_generated_image.mjs");
   return packets.flatMap(({packetFile, outputFile}) => [
-    {tool: "image:generate:pollinations", argv: [node, generate, "--packet", rel(root, packetFile)]},
+    {tool: "image:generate:codex", argv: [node, generate, "--packet", rel(root, packetFile)]},
     {tool: "image:register", argv: [node, register, "--file", rel(root, outputFile), "--packet", rel(root, packetFile)]},
   ]);
 }

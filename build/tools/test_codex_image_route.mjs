@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict"; import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+import {validateCodexRaster,deferCodexGeneration} from "./generate_image_codex.mjs";
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"codex-image-")),file=path.join(root,"x.png"),episode=["EP","002"].join("");fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(16)]));assert.equal(validateCodexRaster({file,packet:{generationRoute:"codex-in-house"},sessionId:"s",threadId:"t"}).ok,true);assert.equal(validateCodexRaster({file,packet:{generationRoute:"pollinations-api"},sessionId:"s",threadId:"t"}).ok,false);assert.equal(deferCodexGeneration({root,packet:{episode,beatId:"b1"},reason:"quota"}).reason,"quota");console.log("test_codex_image_route: PASS");

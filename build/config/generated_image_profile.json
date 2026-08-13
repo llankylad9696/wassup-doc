@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "modelFamily": "gpt-image-2",
   "routes": {
-    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen"},
+    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen","automatic":true},
     "ai33-api": {"owner":"claude-or-codex","provider":"ai33","endpoint":"/v1i/task/generate-image","modelDiscoveryEndpoint":"/v1i/models","modelIdEnv":"AI33_GPT_IMAGE_MODEL_ID","quality":"high"},
-    "pollinations-api": {"owner":"claude-or-codex","provider":"pollinations","endpoint":"https://image.pollinations.ai/prompt/{prompt}","modelIdEnv":"POLLINATIONS_MODEL","apiKeyEnv":"POLLINATIONS_API_KEY","quality":"standard","note":"2026-07-21 (user-directed, small-batch speed preference -- see root CLAUDE.md rule 5): synchronous GET returning raw image bytes, Bearer-token auth, no task/poll cycle. Prefer for an episode needing fewer than 10 total AI-generated stills; use ai33-api at 10+. Same media:generated-register + separate media:generated-review rigor as any other route -- no verification shortcut for using this provider."}
+    "pollinations-api": {"owner":"claude-or-codex","provider":"pollinations","endpoint":"https://image.pollinations.ai/prompt/{prompt}","modelIdEnv":"POLLINATIONS_MODEL","apiKeyEnv":"POLLINATIONS_API_KEY","quality":"standard","automatic":false,"note":"Legacy manual route only; automatic S17 never selects this route."}
   },
   "routeSelection": "The agent that owns storyboard fulfillment writes the prompt. Codex normally uses codex-in-house; Claude normally uses ai33-api or pollinations-api depending on batch size (see pollinations-api route note). Either agent may use ai33-api or pollinations-api when that is the declared run route.",
   "quality": "high",

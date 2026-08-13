@@ -19,7 +19,7 @@
   },
   "routing": {
     "defaultBulkFamilies": ["deepseek", "mimo"],
-    "strongerFamilies": ["deepseek", "mimo", "kimi", "luna"],
+    "strongerFamilies": ["deepseek", "mimo", "kimi"],
     "highRiskIndependentWorkers": 2,
     "maxEscalations": 1,
     "failureCooldownSeconds": 300,
@@ -27,6 +27,7 @@
     "fallbackBackoffMaxMs": 120000,
     "fallbackMaxAttempts": 5,
     "bulkCheapMaxCombinedUsdPerMillion": 1.0,
+    "strongerCheapMaxCombinedUsdPerMillion": 5,
     "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
     "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1}
   },

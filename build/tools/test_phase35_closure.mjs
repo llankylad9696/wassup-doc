@@ -25,7 +25,7 @@ mapMutate(m=>{const s=m.stages.find(x=>x.id==="S19");s.unattended={...(s.unatten
 mapMutate(m=>{m.stages.find(x=>x.id==="S30").script="reset";fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"DESTRUCTIVE_CLOSE");
 mapMutate(m=>{m.stages.find(x=>x.id==="S22").next="S24";fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"ORDERED_FRONTIER");
 mapMutate(m=>{m.stages.find(x=>x.id==="S22").evidence=["wrong.json"];fs.writeFileSync(mapFile,JSON.stringify(m,null,2));},"AGGREGATE_BRIDGE");
-const residual=path.join(tmp,"build/tools/run_generated_residuals.mjs"), residualBefore=fs.readFileSync(residual,"utf8"); fs.writeFileSync(residual,residualBefore.replace('generationRoute: "pollinations-api"','generationRoute: "ai33"')); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(residual,residualBefore);
+const residual=path.join(tmp,"build/tools/run_generated_residuals.mjs"), residualBefore=fs.readFileSync(residual,"utf8"); fs.writeFileSync(residual,residualBefore.replace('generationRoute: "codex-in-house"','generationRoute: "ai33"')); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(residual,residualBefore);
 const resolver=path.join(tmp,"build/tools/lib/recovery_resolver.mjs"), resolverBefore=fs.readFileSync(resolver,"utf8"); fs.writeFileSync(resolver,resolverBefore.replaceAll("hashPath","shaDrift")); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(resolver,resolverBefore);
 assert.equal(runAudit(tmp).status,0,"real current repo fixture must audit clean");
 
