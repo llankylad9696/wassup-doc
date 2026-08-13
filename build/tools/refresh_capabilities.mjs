@@ -70,7 +70,7 @@ async function probeGemini(model) {
   return true;
 }
 
-const run = async () => {
+export const run = async () => {
   const results = {};
   const failures = [];
   for (const [key, { provider, model }] of modelsUsed) {
@@ -123,7 +123,9 @@ const run = async () => {
 };
 
 export function checkFreshness(root = ROOT) {
-  const file = path.join(root, "build", "config", "provider_capabilities.json");
+  const runtimeFile = path.join(root, "build", "runtime", "maintenance", "llm_capabilities.json");
+  const legacyFile = path.join(root, "build", "config", "provider_capabilities.json");
+  const file = fs.existsSync(runtimeFile) ? runtimeFile : legacyFile;
   if (!fs.existsSync(file)) return { status: "missing" };
   const doc = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!doc.checkedAt) return { status: "missing" };

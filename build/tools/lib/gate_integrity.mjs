@@ -65,6 +65,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/worker_scheduler.mjs",
   "build/tools/test_worker_orchestration.mjs",
   "build/tools/phase35_worker_bridge.mjs",
+  // Startup maintenance decides which external-state refreshes may run automatically. The policy,
+  // controller, and proof are trust-bearing; their runtime stamps/catalogs remain outside the gate.
+  "build/config/maintenance_policy.json",
+  "build/tools/lib/maintenance.mjs",
+  "build/tools/test_maintenance.mjs",
   "build/config/provider_rate_limits.json",
   "build/tools/lib/provider_rate_limits.mjs",
   "build/tools/test_provider_rate_limits.mjs",

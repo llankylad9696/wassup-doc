@@ -12,11 +12,16 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {checkFreshness} from "./refresh_capabilities.mjs";
 import {checkStampFreshness} from "./lib/freshness.mjs";
+import {ensureMaintenance} from "./lib/maintenance.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); return ok; };
+let maintenanceError = null;
+try { await ensureMaintenance({ root: ROOT }); }
+catch (error) { maintenanceError = error; }
+check("startup maintenance self-heal", !maintenanceError, maintenanceError?.message || "skills/catalogs/capabilities current");
 const run = (cmd, args) => {
   // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
   // npm's JavaScript entrypoint directly so this probe remains shell-free.
@@ -128,8 +133,8 @@ check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/
 // or silently degraded, mirroring the exact same warn/fail cadence as the LLM and provider-docs
 // checks below. On a passing check, the stamp refreshes; on a failing/stale check, the STALE stamp
 // itself starts aging until fixed.
-const SKILLS_STAMP = path.join(ROOT, "build", "config", "skill_freshness.json");
-if (sk.status === 0) { try { fs.mkdirSync(path.dirname(SKILLS_STAMP), { recursive: true }); fs.writeFileSync(SKILLS_STAMP, `${JSON.stringify({ checkedAt: new Date().toISOString().slice(0, 10) }, null, 2)}\n`); } catch {} }
+const SKILLS_STAMP = path.join(ROOT, "build", "runtime", "maintenance", "skills.json");
+if (sk.status === 0 && !fs.existsSync(SKILLS_STAMP)) { try { fs.mkdirSync(path.dirname(SKILLS_STAMP), { recursive: true }); fs.writeFileSync(SKILLS_STAMP, `${JSON.stringify({ checkedAt: new Date().toISOString() }, null, 2)}\n`); } catch {} }
 const skillsFreshness = checkStampFreshness(SKILLS_STAMP, { dateField: "checkedAt" });
 check("skill currency checked within the last 7 days", skillsFreshness.status !== "fail",
   skillsFreshness.status === "missing" ? "never stamped — this preflight run will stamp it on next PASS"
@@ -195,9 +200,9 @@ check("full media provider suite reachable", mediaPreflight.status === 0,
 // recently. Same warn/fail cadence as every other freshness check here -- run npm run
 // docs:refresh:providers weekly to re-verify and re-stamp.
 {
-  const docsFreshness = checkStampFreshness(path.join(ROOT, "build", "config", "provider_docs_audit.json"), { dateField: "reviewedAt" });
-  check("provider docs audit reviewed within the last 30 days (run: npm run docs:refresh:providers)", docsFreshness.status !== "fail",
-    docsFreshness.status === "missing" ? "no reviewedAt on provider_docs_audit.json"
+  const docsFreshness = checkStampFreshness(path.join(ROOT, "build", "runtime", "maintenance", "provider_docs.json"), { dateField: "verifiedAt" });
+  check("provider docs/contracts verified recently (startup maintenance auto-refreshes)", docsFreshness.status !== "fail",
+    docsFreshness.status === "missing" ? "no runtime provider-doc verification stamp"
       : docsFreshness.status === "fail" ? `${Math.round(docsFreshness.ageDays)}d old, past the 30-day fail threshold` : "");
   if (docsFreshness.status === "warn") console.log(`i  provider docs audit is ${Math.round(docsFreshness.ageDays)}d old — past the 7-day warn threshold, run npm run docs:refresh:providers soon`);
 }

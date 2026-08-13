@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "autoRefresh": true,
+  "statusFile": "build/runtime/maintenance/status.json",
+  "domains": {
+    "skills": {
+      "liveCheckEveryStartup": true,
+      "stampFile": "build/runtime/maintenance/skills.json"
+    },
+    "providerDocs": {
+      "maxAgeSeconds": 604800,
+      "statusFile": "build/runtime/maintenance/provider_docs.json",
+      "sourceFile": "build/config/provider_docs_audit.json"
+    },
+    "llmCapabilities": {
+      "maxAgeSeconds": 604800,
+      "statusFile": "build/runtime/maintenance/llm_capabilities.json",
+      "sourceFile": "build/config/llm_routing.json"
+    },
+    "openCodeGo": {
+      "maxAgeSeconds": 21600,
+      "catalogFile": "build/runtime/opencode_go_models.json"
+    },
+    "providerLimits": {
+      "maxAgeSeconds": 86400,
+      "catalogFile": "build/runtime/provider_limits_catalog.json"
+    }
+  }
+}
