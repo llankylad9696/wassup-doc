@@ -4,21 +4,53 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,classifyRepair,runAutonomous,repairSourceIsolated} from "./wassupdoc_autonomous.mjs";
+import {runBoundedCanary} from "./autopilot.mjs";
+import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,classifyRepair,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
+
 const root=process.cwd(), episode="EP002";
-assert.equal(MAX_CANARY_STAGES,13);assert.equal(STOP_BEFORE,"S19");assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"]);
-const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));fs.mkdirSync(path.join(temp,"build/config"),{recursive:true});fs.mkdirSync(path.join(temp,"build/tools"),{recursive:true});fs.writeFileSync(path.join(temp,"build/config/autonomous_recovery.json"),JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{models:REPAIR_MODELS}}));fs.writeFileSync(path.join(temp,"build/tools/sample.mjs"),"old\n");fs.mkdirSync(path.join(temp,"build/runtime"),{recursive:true});fs.writeFileSync(path.join(temp,"build/runtime/protected.json"),"runtime\n");
-fs.writeFileSync(path.join(temp,"build/tools/wassupdoc_autonomous.mjs"),"old controller\n");
-let calls=0;const normal=await runAutonomous({root:temp,episode,maintenance:async()=>({status:"PASS"}),supervisor:{inspectBoundary:()=>({}),run:()=>{}},canary:args=>{calls++;return{status:"stopped",...args};}});assert.equal(calls,1);assert.equal(normal.stoppedBefore,"S19");assert.equal(normal.maxStages,13);assert.equal(normal.repairClass,"normal-recovery");
-let maintenanceCalls=0;await assert.rejects(()=>runAutonomous({root:temp,episode:"EP900",maintenance:async()=>{maintenanceCalls++;}}),/EP900/);assert.equal(maintenanceCalls,0,"EP900 must stop before maintenance");
-const defer=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({nextEligibleAt:new Date(Date.now()+60000).toISOString()})}});assert.equal(defer.status,"deferred-rate-limit");assert.equal(calls,1,"provider defer must wait, not run");
-const resumed=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({})},canary:args=>({status:"stopped",...args})});assert.equal(resumed.status,"stopped","a later invocation resumes after provider defer");
-const lease=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({state:"RUNNING"})}});assert.equal(lease.status,"waiting-active-lease");
-await assert.rejects(()=>runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode:"EP003"}})}}),/does not match active job/,"requested episode must stay pinned");
+assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
+assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"],"automatic repair has no Sol route");
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
+const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
+write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{models:REPAIR_MODELS}}));
+write("build/tools/sample.mjs","old\n"); write("build/tools/wassupdoc_autonomous.mjs","old controller\n");
+write("build/runtime/protected.json","runtime\n"); write("production/jobs/existing.json","job\n"); write("production/reservations/existing.json","reservation\n");
+
+// The real bounded-canary loop, not a parameter-only mock, must stop at S19 and honor a cap.
+const makeCanarySupervisor=(start="S06")=>{
+  const stages=Array.from({length:14},(_,i)=>({id:`S${String(i+6).padStart(2,"0")}`})); let cursor=start, calls=[];
+  return {root:temp,calls,inspectBoundary:()=>({boundary:{id:cursor},stage:{id:cursor},map:{stages}}),run:()=>{calls.push(cursor);const i=stages.findIndex(x=>x.id===cursor);cursor=stages[i+1]?.id||cursor;return {status:"progressed"};}};
+};
+let bounded=makeCanarySupervisor("S06"); let result=runBoundedCanary({supervisor:bounded,stopBefore:"S19",maxStages:13});
+assert.deepEqual(result.stagesProgressed,["S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18"]);
+assert.equal(result.reason,"stop-before"); assert(!bounded.calls.includes("S19"),"S19 must never execute");
+bounded=makeCanarySupervisor("S06"); result=runBoundedCanary({supervisor:bounded,maxStages:13});
+assert.equal(result.reason,"max-stages"); assert.equal(result.stagesProgressed.length,13,"13-stage cap is hard");
+
+let maintenanceCalls=0,preflightCalls=0,canaryCalls=0;
+const normal=await runAutonomous({root:temp,episode,maintenance:async()=>{maintenanceCalls++;return{status:"PASS"};},preflight:async()=>{preflightCalls++;return{ok:true};},supervisor:{inspectBoundary:()=>({job:{episode}})},canary:args=>{canaryCalls++;assert.equal(args.stopBefore,"S19");assert.equal(args.maxStages,13);return{status:"stopped",reason:"stop-before",stagesProgressed:[]};}});
+assert.equal(normal.repairClass,"normal-recovery");assert.equal(maintenanceCalls,1);assert.equal(preflightCalls,1);assert.equal(canaryCalls,1,"maintenance then preflight must precede production");
+let forbidden=0; await assert.rejects(()=>runAutonomous({root:temp,episode:"EP900",maintenance:async()=>{forbidden++;},preflight:async()=>{forbidden++;}}),/EP900/);assert.equal(forbidden,0,"EP900 rejects before maintenance/preflight/runtime writes");
+await assert.rejects(()=>runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode:"EP003"}})}}),/does not match active job/,"requested episode stays pinned");
+
+const future=new Date(Date.now()+60000).toISOString();
+const defer=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},nextEligibleAt:future})}});
+assert.equal(defer.status,"deferred-rate-limit");assert.equal(defer.nextEligibleAt,future);
+const resumed=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode}})},canary:()=>({status:"stopped"})});assert.equal(resumed.status,"stopped","expired/deferred work resumes automatically");
+const lease=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},leaseOwner:{pid:123}})}});assert.equal(lease.status,"waiting-active-lease","active leases wait and are never removed");assert(fs.existsSync(path.join(temp,"production/reservations/existing.json")),"lease/reservation state is preserved");
+
 assert.equal(classifyRepair({episodeRepair:true}),"episode-repair");assert.equal(classifyRepair({engineeringRepair:true}),"engineering-source-repair");assert.equal(classifyRepair({gateChanged:true}),"awaiting-user-gate");
-const failed=await repairSourceIsolated({root:temp,files:["build/tools/sample.mjs"],edit:async({workspace})=>fs.writeFileSync(path.join(workspace,"build/tools/sample.mjs"),"bad\n"),validate:async()=>({ok:false,reason:"reject"})});assert(!failed.ok&&failed.restored);assert.equal(fs.readFileSync(path.join(temp,"build/tools/sample.mjs"),"utf8"),"old\n","failed isolated repair rolls back");assert.equal(fs.readFileSync(path.join(temp,"build/runtime/protected.json"),"utf8"),"runtime\n","runtime preserved");
-await assert.rejects(()=>repairSourceIsolated({root:temp,files:["build/tools/sample.mjs"],edit:async()=>{throw new Error("interrupted model repair");},validate:async()=>({ok:true})}),/interrupted model repair/);assert.equal(fs.readFileSync(path.join(temp,"build/tools/sample.mjs"),"utf8"),"old\n","interrupted repair leaves source untouched");
-const hard=await repairSourceIsolated({root:temp,files:["build/tools/wassupdoc_autonomous.mjs"],edit:async({workspace})=>fs.writeFileSync(path.join(workspace,"build/tools/wassupdoc_autonomous.mjs"),"accepted controller\n"),validate:async()=>({ok:true})});assert.equal(hard.status,"awaiting-user-gate","accepted HARDCODED repair must await user gate");
+const failed=await repairSourceIsolated({root:temp,files:["build/tools/sample.mjs"],edit:async({workspace})=>writeFile(workspace,"build/tools/sample.mjs","bad\n"),validate:async()=>({ok:false,reason:"reject"})});
+assert(!failed.ok&&failed.restored);assert.equal(fs.readFileSync(path.join(temp,"build/tools/sample.mjs"),"utf8"),"old\n","failed isolated repair rolls source back");assert.equal(fs.readFileSync(path.join(temp,"build/runtime/protected.json"),"utf8"),"runtime\n","failed repair preserves runtime");
+const interrupted=await assert.rejects(()=>repairSourceIsolated({root:temp,files:["build/tools/sample.mjs"],edit:async()=>{throw new Error("interrupted model repair");},validate:async()=>({ok:true})}),/interrupted model repair/);void interrupted;
+assert.equal(fs.readFileSync(path.join(temp,"build/tools/sample.mjs"),"utf8"),"old\n","interrupted repair is resumable without partial source");
+const hard=await repairSourceIsolated({root:temp,files:["build/tools/wassupdoc_autonomous.mjs"],edit:async({workspace})=>writeFile(workspace,"build/tools/wassupdoc_autonomous.mjs","accepted controller\n"),validate:async()=>({ok:true})});assert.equal(hard.status,"awaiting-user-gate","accepted HARDCODED repair must stop for user gate");
+const modelOrder=[];const engineering=await runEngineeringRepair({root:temp,files:["build/tools/sample.mjs"],repair:async ctx=>{assert.equal(ctx.kind,"deterministic-opencode-diagnosis");return{ok:true};},edit:async({workspace,model})=>{modelOrder.push(model);writeFile(workspace,"build/tools/sample.mjs",model==="gpt-5.6-luna"?"bad\n":"good\n");},validate:async({workspace})=>({ok:fs.readFileSync(path.join(workspace,"build/tools/sample.mjs"),"utf8")==="good\n"})});
+assert.equal(engineering.ok,true);assert.deepEqual(modelOrder,["gpt-5.6-luna","gpt-5.6-terra"],"repair model order is Luna then Terra only");
 const old=process.env.PRODUCTION_AGENT;process.env.PRODUCTION_AGENT="user";await assert.rejects(()=>runAutonomous({root:temp,episode,maintenance:async()=>({})}),/refuses inherited/);if(old===undefined)delete process.env.PRODUCTION_AGENT;else process.env.PRODUCTION_AGENT=old;
-const child=spawnSync(process.execPath,[path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"--episode","EP900"],{cwd:root,encoding:"utf8",env:{...process.env,PRODUCTION_AGENT:"codex"}});assert.notEqual(child.status,0,"real CLI must execute and reject EP900");assert(/EP900 is not an allowed live canary/.test(child.stderr),`EP900 rejection missing: ${child.stderr}`);assert(!/maintenance|preflight|autonomous-recovery/.test(child.stdout+child.stderr.replace(/EP900[^\n]*/,"")),"EP900 must not start maintenance or production");
-console.log("test_wassupdoc_autonomous: PASS (runtime preservation, S19 boundary, max bound, defer/lease wait, repair separation/rollback, gate handoff, pinning, user authority, real Windows-safe CLI)");
+
+const child=spawnSync(process.execPath,[path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"--episode","EP900"],{cwd:root,encoding:"utf8",env:{...process.env,PRODUCTION_AGENT:"codex"}});
+assert.notEqual(child.status,0,"real CLI entrypoint must execute and reject EP900");assert.match(child.stderr,/EP900 is not an allowed live canary/);assert(!/maintenance|preflight|autonomous_recovery\.json/i.test(child.stdout+child.stderr.replace(/EP900[^\n]*/,"")),"EP900 rejection precedes maintenance/preflight/production");
+console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
+
+function writeFile(workspace,relative,value){const file=path.join(workspace,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);}

@@ -27,7 +27,7 @@ export function loadPolicy(root=process.cwd()) {
 }
 export function classifyRepair({episodeRepair=false,engineeringRepair=false,gateChanged=false}={}) { return gateChanged ? "awaiting-user-gate" : engineeringRepair ? "engineering-source-repair" : episodeRepair ? "episode-repair" : "normal-recovery"; }
 export function nextEligible(boundary, now=Date.now()) { const at=boundary?.job?.state?.deferredWorker?.nextEligibleAt || boundary?.nextEligibleAt; return Date.parse(at||"") > now ? at : null; }
-const activeLease = boundary => boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING";
+const activeLease = boundary => boundary?.activeLease || boundary?.lease?.active || boundary?.leaseOwner || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING";
 const runtimeSnapshot = root => {
   const out=new Map(); const roots=["build/runtime","build/STAGE_STATUS.md","build/stage_journal.json","production/jobs","production/reservations"];
   const walk=file=>{if(!fs.existsSync(file))return; const stat=fs.statSync(file); if(stat.isDirectory())for(const ent of fs.readdirSync(file))walk(path.join(file,ent));else out.set(norm(path.relative(root,file)),sha(file));};
@@ -45,6 +45,8 @@ export async function repairSourceIsolated({root=process.cwd(),files=[],edit,val
   const beforeRuntime=runtimeSnapshot(root), beforeProtected=protectedSnapshot(root), workspace=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-source-repair-"));
   try {
     copySource(root,workspace,unique);
+    // The caller's diagnosis/edit adapter is deliberately constrained to this throwaway source
+    // tree.  It never receives the production root, runtime files, leases, or credentials.
     const proposed=await edit?.({workspace,files:unique,models:REPAIR_MODELS});
     const verdict=await validate?.({workspace,files:unique,proposed}) || {ok:false,reason:"no deterministic validator"};
     if(!verdict.ok) return {ok:false,restored:true,reason:verdict.reason||"deterministic validation rejected repair"};
@@ -57,11 +59,15 @@ export async function repairSourceIsolated({root=process.cwd(),files=[],edit,val
     return {ok:true,status:"accepted-engineering-repair",changed,hardcoded:[],committed:committed||null};
   } finally { fs.rmSync(workspace,{recursive:true,force:true}); }
 }
-export async function runEngineeringRepair({repair,files,edit,validate,commit}={}) {
-  let last=null; for(const model of REPAIR_MODELS) { last=await repairSourceIsolated({files,edit:ctx=>edit?.({...ctx,model}),validate,commit}); if(last.ok || model===REPAIR_MODELS.at(-1)) return {...last,model}; }
+export async function runEngineeringRepair({root=process.cwd(),repair,files,edit,validate,commit}={}) {
+  let last=null;
+  // Diagnosis is deterministic/OpenCode-owned; model output is only an untrusted proposal.
+  const diagnosis=await repair?.({kind:"deterministic-opencode-diagnosis",files:[...new Set(files||[]) ]});
+  if(diagnosis?.ok===false) return {ok:false,restored:true,reason:diagnosis.reason||"deterministic diagnosis rejected repair",diagnosis};
+  for(const model of REPAIR_MODELS) { last=await repairSourceIsolated({root,files,edit:ctx=>edit?.({...ctx,model,diagnosis}),validate,commit}); if(last.ok || model===REPAIR_MODELS.at(-1)) return {...last,model,diagnosis}; }
   return last;
 }
-export async function runAutonomous({root=process.cwd(),episode,maintenance=ensureMaintenance,supervisor,canary=runBoundedCanary,now=Date.now}={}) {
+export async function runAutonomous({root=process.cwd(),episode,maintenance=ensureMaintenance,preflight,supervisor,canary=runBoundedCanary,now=Date.now}={}) {
   // This ordering intentionally makes the EP900 fixture rejection a zero-side-effect CLI regression.
   const requested=validateControllerRequest(episode);
   if(process.env.PRODUCTION_AGENT === "user") throw new Error("autonomous controller refuses inherited PRODUCTION_AGENT=user authority");
@@ -71,6 +77,12 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   const boundary=active.inspectBoundary?.() || null;
   const boundEpisode=boundary?.job?.episode && String(boundary.job.episode).toUpperCase();
   if(boundEpisode && boundEpisode !== requested) throw new Error(`requested episode ${requested} does not match active job ${boundEpisode}`);
+  // Tests and adapters may expose the production-preflight boundary explicitly. In the live
+  // supervisor, startup owns prepare/mode/preflight atomically before it can advance a stage.
+  if(preflight) {
+    const checked=await preflight({root,episode:requested,supervisor:active,boundary,maintenance:maintained});
+    if(!checked?.ok) throw new Error(checked?.error||"production preflight failed");
+  }
   const deferred=nextEligible(boundary,now());
   const stateFile=path.join(root,policy.stateFile);
   if(deferred) { const result={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:deferred,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
