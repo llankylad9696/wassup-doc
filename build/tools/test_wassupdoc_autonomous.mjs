@@ -5,11 +5,14 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {runBoundedCanary} from "./autopilot.mjs";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,classifyRepair,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
+import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,classifyRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
 
 const root=process.cwd(), episode="EP002";
 assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
 assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"],"automatic repair has no Sol route");
+const wiredSupervisor=createAutonomousSupervisor({root});
+assert.equal(typeof wiredSupervisor.reasoningAdapter?.run,"function","default autonomous supervisor must include the declared production reasoning adapter");
+assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default autonomous supervisor must retain its package executor");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
 const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
 write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{models:REPAIR_MODELS}}));

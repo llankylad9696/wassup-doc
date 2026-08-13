@@ -68,6 +68,7 @@ assert(/pathToFileURL\(path\.resolve\(process\.argv\[1\]\)\)\.href\s*===\s*impor
 const activeLeasePredicate=autonomousSource.match(/const activeLease = boundary => ([^;]+);/)?.[1]||"";
 assert(/boundary\?\.activeLease/.test(activeLeasePredicate)&&/boundary\?\.lease\?\.active/.test(activeLeasePredicate)&&/boundary\?\.boundary\?\.state === "RUNNING"/.test(activeLeasePredicate)&&/boundary\?\.state === "RUNNING"/.test(activeLeasePredicate),"autonomous controller must preserve every explicit/computed active-lease signal");
 assert(!/leaseOwner/.test(activeLeasePredicate),"raw lease-owner metadata must not establish lease liveness");
+assert(/createReasoningAdapter/.test(autonomousSource)&&/reasoningAdapter:createReasoningAdapter\(\{root\}\)/.test(autonomousSource)&&/supervisor \|\| createAutonomousSupervisor\(\{root\}\)/.test(autonomousSource),"autonomous controller must wire the declared production reasoning adapter into the live supervisor");
 assert(/deterministic-opencode-diagnosis/.test(autonomousSource),"engineering repair must begin with deterministic/OpenCode diagnosis");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/assemblyai_language.mjs"),"AssemblyAI locale boundary must be HARDCODED");
 assert(read("build/tools/transcribe_aai.mjs").includes('from "./lib/assemblyai_language.mjs"'),"transcriber must use the protected shared locale boundary");

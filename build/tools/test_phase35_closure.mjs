@@ -32,6 +32,7 @@ const autonomousFile=path.join(tmp,"build/tools/wassupdoc_autonomous.mjs"),auton
 const expectAutonomousContractFail=(mutate,label)=>{const changed=mutate(autonomousBefore);assert.notEqual(changed,autonomousBefore,`${label} mutation must change autonomous source`);fs.writeFileSync(autonomousFile,changed);try{const audited=runAudit(tmp);assert.notEqual(audited.status,0,label);assert(audited.stdout.includes("AUTONOMOUS_RECOVERY_CONTRACT"),`${label} finding missing: ${audited.stdout}`);}finally{fs.writeFileSync(autonomousFile,autonomousBefore);}};
 expectAutonomousContractFail(text=>text.replace("boundary?.lease?.active || boundary?.boundary?.state","boundary?.lease?.active || boundary?.leaseOwner || boundary?.boundary?.state"),"raw leaseOwner metadata must fail the closure auditor");
 expectAutonomousContractFail(text=>text.replace("boundary?.activeLease || ",""),"removing explicit activeLease signal must fail the closure auditor");
+expectAutonomousContractFail(text=>text.replace("reasoningAdapter:createReasoningAdapter({root})",""),"missing production reasoning adapter must fail the closure auditor");
 assert.equal(runAudit(tmp).status,0,"autonomous contract mutations must restore a clean fixture");
 
 function makeSupervisor(start) {

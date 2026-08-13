@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ensureMaintenance } from "./lib/maintenance.mjs";
 import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
-import { createAutopilotExecutor, runBoundedCanary } from "./autopilot.mjs";
+import { createAutopilotExecutor, createReasoningAdapter, runBoundedCanary } from "./autopilot.mjs";
 import { GATE_FILES_HARDCODED } from "./lib/gate_integrity.mjs";
 
 export const MAX_CANARY_STAGES = 13;
@@ -28,6 +28,7 @@ export function loadPolicy(root=process.cwd()) {
 export function classifyRepair({episodeRepair=false,engineeringRepair=false,gateChanged=false}={}) { return gateChanged ? "awaiting-user-gate" : engineeringRepair ? "engineering-source-repair" : episodeRepair ? "episode-repair" : "normal-recovery"; }
 export function nextEligible(boundary, now=Date.now()) { const at=boundary?.job?.state?.deferredWorker?.nextEligibleAt || boundary?.nextEligibleAt; return Date.parse(at||"") > now ? at : null; }
 const activeLease = boundary => boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING";
+export function createAutonomousSupervisor({root=process.cwd()}={}) { return new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})}); }
 const runtimeSnapshot = root => {
   const out=new Map(); const roots=["build/runtime","build/STAGE_STATUS.md","build/stage_journal.json","production/jobs","production/reservations"];
   const walk=file=>{if(!fs.existsSync(file))return; const stat=fs.statSync(file); if(stat.isDirectory())for(const ent of fs.readdirSync(file))walk(path.join(file,ent));else out.set(norm(path.relative(root,file)),sha(file));};
@@ -73,7 +74,7 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   if(process.env.PRODUCTION_AGENT === "user") throw new Error("autonomous controller refuses inherited PRODUCTION_AGENT=user authority");
   const policy=loadPolicy(root); // policy is checked before maintenance or any runtime write.
   const maintained=await maintenance({root});
-  const active=supervisor || new AutopilotSupervisor({root,executor:createAutopilotExecutor({root})});
+  const active=supervisor || createAutonomousSupervisor({root});
   const boundary=active.inspectBoundary?.() || null;
   const boundEpisode=boundary?.job?.episode && String(boundary.job.episode).toUpperCase();
   if(boundEpisode && boundEpisode !== requested) throw new Error(`requested episode ${requested} does not match active job ${boundEpisode}`);
