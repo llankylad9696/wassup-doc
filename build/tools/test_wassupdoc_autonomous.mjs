@@ -37,7 +37,11 @@ const future=new Date(Date.now()+60000).toISOString();
 const defer=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},nextEligibleAt:future})}});
 assert.equal(defer.status,"deferred-rate-limit");assert.equal(defer.nextEligibleAt,future);
 const resumed=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode}})},canary:()=>({status:"stopped"})});assert.equal(resumed.status,"stopped","expired/deferred work resumes automatically");
-const lease=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},leaseOwner:{pid:123}})}});assert.equal(lease.status,"waiting-active-lease","active leases wait and are never removed");assert(fs.existsSync(path.join(temp,"production/reservations/existing.json")),"lease/reservation state is preserved");
+let boundedCanaryCalls=0;
+const explicitLease=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},activeLease:true})},canary:()=>{boundedCanaryCalls++;return{status:"unexpected"};}});
+assert.equal(explicitLease.status,"waiting-active-lease","explicit active leases wait");assert.equal(boundedCanaryCalls,0,"explicit active leases must not call the bounded canary");
+const leaseMetadata=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},leaseOwner:{pid:123}})},canary:args=>{boundedCanaryCalls++;assert.equal(args.stopBefore,"S19");assert.equal(args.maxStages,13);return{status:"stopped"};}});
+assert.equal(leaseMetadata.status,"stopped","lease-owner metadata alone must flow to bounded supervisor arbitration");assert.equal(boundedCanaryCalls,1,"lease-owner metadata must not short-circuit the bounded canary");assert(fs.existsSync(path.join(temp,"production/reservations/existing.json")),"lease/reservation state is preserved");
 
 assert.equal(classifyRepair({episodeRepair:true}),"episode-repair");assert.equal(classifyRepair({engineeringRepair:true}),"engineering-source-repair");assert.equal(classifyRepair({gateChanged:true}),"awaiting-user-gate");
 const failed=await repairSourceIsolated({root:temp,files:["build/tools/sample.mjs"],edit:async({workspace})=>writeFile(workspace,"build/tools/sample.mjs","bad\n"),validate:async()=>({ok:false,reason:"reject"})});

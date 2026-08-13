@@ -28,6 +28,11 @@ mapMutate(m=>{m.stages.find(x=>x.id==="S22").evidence=["wrong.json"];fs.writeFil
 const residual=path.join(tmp,"build/tools/run_generated_residuals.mjs"), residualBefore=fs.readFileSync(residual,"utf8"); fs.writeFileSync(residual,residualBefore.replace('generationRoute: "codex-in-house"','generationRoute: "ai33"')); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(residual,residualBefore);
 const resolver=path.join(tmp,"build/tools/lib/recovery_resolver.mjs"), resolverBefore=fs.readFileSync(resolver,"utf8"); fs.writeFileSync(resolver,resolverBefore.replaceAll("hashPath","shaDrift")); assert.notEqual(runAudit(tmp).status,0); fs.writeFileSync(resolver,resolverBefore);
 assert.equal(runAudit(tmp).status,0,"real current repo fixture must audit clean");
+const autonomousFile=path.join(tmp,"build/tools/wassupdoc_autonomous.mjs"),autonomousBefore=fs.readFileSync(autonomousFile,"utf8");
+const expectAutonomousContractFail=(mutate,label)=>{const changed=mutate(autonomousBefore);assert.notEqual(changed,autonomousBefore,`${label} mutation must change autonomous source`);fs.writeFileSync(autonomousFile,changed);try{const audited=runAudit(tmp);assert.notEqual(audited.status,0,label);assert(audited.stdout.includes("AUTONOMOUS_RECOVERY_CONTRACT"),`${label} finding missing: ${audited.stdout}`);}finally{fs.writeFileSync(autonomousFile,autonomousBefore);}};
+expectAutonomousContractFail(text=>text.replace("boundary?.lease?.active || boundary?.boundary?.state","boundary?.lease?.active || boundary?.leaseOwner || boundary?.boundary?.state"),"raw leaseOwner metadata must fail the closure auditor");
+expectAutonomousContractFail(text=>text.replace("boundary?.activeLease || ",""),"removing explicit activeLease signal must fail the closure auditor");
+assert.equal(runAudit(tmp).status,0,"autonomous contract mutations must restore a clean fixture");
 
 function makeSupervisor(start) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-supervisor-")); fs.mkdirSync(path.join(dir,"production"),{recursive:true});
