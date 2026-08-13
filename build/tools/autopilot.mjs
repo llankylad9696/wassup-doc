@@ -100,6 +100,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   do { const result=supervisor.run({dryRun}); console.log(JSON.stringify(result)); if(!watch||["idle","blocked-infrastructure","repair-required","failed-nonretryable"].includes(result.status))break; } while(false);
-  if(watch)setInterval(()=>{try{console.log(JSON.stringify(supervisor.run({dryRun:false})));}catch(error){console.error(error.message);}},15000);
+  if(watch){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");const wait=Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-Date.now())):15000;schedule(wait);},delay); schedule(); }
   }
 }

@@ -32,17 +32,30 @@ function Snapshot {
 }
 function Audit([string]$outFile) { $prior=$env:PHASE35_ROOT; $env:PHASE35_ROOT=$root; try { & node $audit --json 2>&1 | Out-File -LiteralPath $outFile -Encoding utf8; return $LASTEXITCODE } finally { $env:PHASE35_ROOT=$prior } }
 function Parse-Audit([string]$outFile) { $raw=Get-Content -LiteralPath $outFile -Raw; return ($raw | ConvertFrom-Json) }
+function Cheap-Phase35([string]$mode,[string]$findingsFile) {
+  $out=Join-Path ([IO.Path]::GetTempPath()) ("phase35-cheap-{0}.json" -f [Guid]::NewGuid())
+  try {
+    & node (Join-Path $root 'build/tools/phase35_worker_bridge.mjs') --mode $mode --findings $findingsFile --output $out 2>$null
+    if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $out)){ return (Get-Content -LiteralPath $out -Raw | ConvertFrom-Json) }
+  } catch {}
+  return [pscustomobject]@{ schemaVersion=1; ok=$true; degraded=$true; mode=$mode; findings=@(); recommendation='OpenCode Go unavailable; use the bounded Luna repair path.' }
+}
 if ($MaxIterations -lt 1) { throw 'MaxIterations must be at least 1' }
 $outFile = Join-Path ([IO.Path]::GetTempPath()) ("phase35-audit-{0}.json" -f [Guid]::NewGuid())
 $used=0; $auditExit=Audit $outFile; $result=Parse-Audit $outFile
 while (!$result.ok -and $used -lt $MaxIterations -and !$DryRun) {
   $before=Snapshot; $used++
   $brief = if ($RepairBrief) { Get-Content -LiteralPath $RepairBrief -Raw } else { $result | ConvertTo-Json -Depth 20 }
+  $cheapPlanFile=Join-Path ([IO.Path]::GetTempPath()) ("phase35-findings-{0}.json" -f [Guid]::NewGuid()); [IO.File]::WriteAllText($cheapPlanFile,$brief,(New-Object Text.UTF8Encoding($false)))
+  $cheapPlan=Cheap-Phase35 'plan' $cheapPlanFile
+  $planText=$cheapPlan | ConvertTo-Json -Depth 20
   $prompt = @"
 PHASE 3.5 CLOSURE REPAIR
 HEAD: $((git -C $root rev-parse HEAD).Trim())
 Findings and brief:
 $brief
+Cheap OpenCode Go triage plan (advisory, isolated packet only):
+$planText
 Safety: edit engineering source only; preserve protected runtime bytes; do not weaken gates; no git add/commit, --reapprove-gates, reapproval, preflight, autopilot, production, providers, image generation, rendering, reset, clean, checkout, stash, revert, or runtime/lease edits.
 "@
   $promptFile=Join-Path ([IO.Path]::GetTempPath()) ("phase35-prompt-{0}.txt" -f [Guid]::NewGuid()); [IO.File]::WriteAllText($promptFile,$prompt,(New-Object Text.UTF8Encoding($false)))
@@ -64,6 +77,11 @@ Safety: edit engineering source only; preserve protected runtime bytes; do not w
   }
   if($codexExit -ne 0){ throw "Codex repair invocation failed with exit code $codexExit" }
   $auditExit=Audit $outFile; $result=Parse-Audit $outFile
+  if($result.ok -and !$DryRun){
+    $cheapReview=Cheap-Phase35 'review' $cheapPlanFile
+    $reviewFindings=@($cheapReview.findings)
+    if($reviewFindings.Count){ $result=[pscustomobject]@{ok=$false; source='cheap-adversarial-review'; findings=$reviewFindings; recommendation=$cheapReview.recommendation} }
+  }
 }
 $testsExit=0
 if($result.ok -and !$DryRun){

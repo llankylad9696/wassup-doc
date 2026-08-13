@@ -63,6 +63,14 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect006.mjs"),"
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect008.mjs"),"Defect 008 correctness proof must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/assemblyai_language.mjs"),"AssemblyAI locale boundary must be HARDCODED");
 assert(read("build/tools/transcribe_aai.mjs").includes('from "./lib/assemblyai_language.mjs"'),"transcriber must use the protected shared locale boundary");
+for(const providerRatePolicy of ["build/config/provider_rate_limits.json","build/tools/lib/provider_rate_limits.mjs","build/tools/test_provider_rate_limits.mjs"])assert(GATE_FILES_HARDCODED.includes(providerRatePolicy),`${providerRatePolicy} provider-rate policy/proof must be HARDCODED`);
+assert(GATE_FILES_AUTO.includes("build/tools/refresh_provider_limits.mjs"),"provider limit refresh producer must remain AUTO");
+assert(!GATE_FILES.includes("build/runtime/provider_rate_limit_state.json")&&!GATE_FILES.includes("build/runtime/provider_limits_catalog.json"),"runtime provider limit state/catalog must not be HARDCODED");
+const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),schedulerSource=read("build/tools/lib/worker_scheduler.mjs");
+assert(!/rateLimitCooldownSeconds/.test(workerPoolSource),"fixed rate-limit cooldown reappeared in worker pool");
+assert(/fallbackEligibility/.test(workerPoolSource)&&/fallback-backoff/.test(read("build/tools/lib/provider_rate_limits.mjs"))&&/eligibleAt/.test(workerPoolSource),"provider reset/fallback eligibility is not persisted");
+assert(/effectiveConcurrency/.test(schedulerSource),"scheduler lost quota-aware concurrency reducer");
+assert(/deferred-rate-limit/.test(workerPoolSource),"rate limits must defer rather than become production failures");
 const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);

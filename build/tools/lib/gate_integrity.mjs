@@ -58,6 +58,16 @@ export const GATE_FILES_HARDCODED = [
   "STORYBOARD_WORKFLOW.md",
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",
+  // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
+  // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
+  "build/config/worker_orchestration.json",
+  "build/tools/lib/model_worker_pool.mjs",
+  "build/tools/lib/worker_scheduler.mjs",
+  "build/tools/test_worker_orchestration.mjs",
+  "build/tools/phase35_worker_bridge.mjs",
+  "build/config/provider_rate_limits.json",
+  "build/tools/lib/provider_rate_limits.mjs",
+  "build/tools/test_provider_rate_limits.mjs",
   // Recovery routing decides which production stage may execute. It is control-plane code,
   // not a producer: changing it must fail closed until the user establishes a new baseline.
   "build/tools/lib/recovery_resolver.mjs",
@@ -363,6 +373,10 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/refresh_provider_limits.mjs",
+  // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
+  // parser are HARDCODED, while this refresh producer is independently consumed and checked.
+  "build/tools/refresh_opencode_go_models.mjs",
   // The fixture generator. AUTO, not HARDCODED, and the distinction is the standing one for this
   // tier: it is a PRODUCER whose output is independently judged by HARDCODED validators. Every
   // safety property it has is enforced elsewhere -- lib/fixture_episode.mjs (HARDCODED) owns the

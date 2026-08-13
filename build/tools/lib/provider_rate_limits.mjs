@@ -1,0 +1,119 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const asObject = value => value && typeof value === "object" ? value : {};
+export function sanitizeSerialized(value) { if (Array.isArray(value)) return value.map(sanitizeSerialized); if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k,v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)])); if (typeof value !== "string") return value; return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]"); }
+export const DEFAULT_FALLBACK = { baseMs: 1000, maxMs: 120000, maxAttempts: 5, jitterRatio: 0.2 };
+
+export function scopeIdHash(value) { return value == null || value === "" ? null : sha(value); }
+export function canonicalScopeKey({provider, scope, scopeId, scopeIdHash: idHash, model = "*", endpoint = "*"} = {}) {
+  return [String(provider || "generic").toLowerCase(), String(scope || "endpoint"), idHash || scopeIdHash(scopeId) || "*", model || "*", endpoint || "*"].join("/");
+}
+export function scopeMatches(observation, request = {}) {
+  if (!observation) return false;
+  if (String(observation.provider).toLowerCase() !== String(request.provider || observation.provider).toLowerCase()) return false;
+  const requestId = request.scopeIdHash || scopeIdHash(request.scopeId);
+  if (observation.scopeIdHash && requestId && observation.scopeIdHash !== requestId) return false;
+  if (observation.scopeIdHash && !requestId) return false;
+  const observedScope = String(observation.scope || "endpoint").toLowerCase();
+  const requestedScope = String(request.scope || observedScope).toLowerCase();
+  const parent = /account|project|subscription|credential/.test(observedScope) &&
+    !/model|endpoint|service/.test(observedScope);
+  if (parent) return true;
+  if (observedScope !== requestedScope) return false;
+  const model = observation.model || "*", endpoint = observation.endpoint || "*";
+  return (model === "*" || model === request.model) && (endpoint === "*" || endpoint === request.endpoint);
+}
+export function matchingObservations(state, request = {}) {
+  return Object.values(state?.observations || {}).filter(row => scopeMatches(row, request));
+}
+export function parseDurationMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, value * 1000);
+  const text = String(value).trim().toLowerCase();
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text) * 1000;
+  let total = 0, matched = false;
+  for (const match of text.matchAll(/(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?|h|hours?|d|days?)/g)) {
+    matched = true; const n = Number(match[1]);
+    total += n * ({ms:1,millisecond:1,milliseconds:1,s:1000,sec:1000,second:1000,seconds:1000,m:60000,min:60000,minute:60000,minutes:60000,h:3600000,hour:3600000,hours:3600000,d:86400000,day:86400000,days:86400000}[match[2]] || 0);
+  }
+  return matched ? total : null;
+}
+export function parseRetryAfter(value, nowMs = Date.now()) {
+  if (value == null || value === "") return null;
+  const text = String(value).trim();
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Math.max(0, Number(text) * 1000);
+  const at = Date.parse(text); return Number.isFinite(at) ? Math.max(0, at - nowMs) : null;
+}
+function headerMap(headers = {}) { const out = {}; for (const [k,v] of Object.entries(headers || {})) out[String(k).toLowerCase()] = Array.isArray(v) ? v[0] : v; return out; }
+function resetValue(value, nowMs) { const duration = parseDurationMs(value); if (duration != null) return {duration, resetAt: nowMs + duration}; const at = Date.parse(String(value || "")); return Number.isFinite(at) ? {duration: Math.max(0, at-nowMs), resetAt: at} : {}; }
+function base({provider, model, endpoint, scope, scopeId, scopeIdHash: idHash, nowMs, source, confidence="observed"}) { return {provider, model: model || null, endpoint: endpoint || null, scope, scopeIdHash: idHash || scopeIdHash(scopeId), classification:"rate-limited", dimensions:[], retryAfterMs:null, eligibleAt:null, observedAt:new Date(nowMs).toISOString(), source, confidence, retryable:true}; }
+
+export function parseOpenAI(headers, options = {}) {
+  const h = headerMap(headers), nowMs = options.nowMs ?? Date.now(), out = base({...options, provider:"openai", scope:options.scope || "project-model-endpoint", source:"response-headers", nowMs});
+  for (const [suffix, kind] of [["requests","requests"],["tokens","tokens"]]) {
+    const limit = Number(h[`x-ratelimit-limit-${suffix}`]), remaining = Number(h[`x-ratelimit-remaining-${suffix}`]);
+    const reset = resetValue(h[`x-ratelimit-reset-${suffix}`], nowMs);
+    if (Number.isFinite(limit) || Number.isFinite(remaining) || reset.resetAt) out.dimensions.push({kind, limit:Number.isFinite(limit)?limit:null, remaining:Number.isFinite(remaining)?remaining:null, windowMs:reset.duration ?? null, resetAt:reset.resetAt ? new Date(reset.resetAt).toISOString() : null});
+  }
+  return finalize(out, nowMs);
+}
+export function parseAssemblyAI(headers, options = {}) {
+  const h = headerMap(headers), nowMs=options.nowMs ?? Date.now(), out=base({...options,provider:"assemblyai",scope:options.scope||"account-model-service-endpoint",scopeId:options.accountId||options.scopeId,source:"response-headers",nowMs});
+  const reset=resetValue(h["x-ratelimit-reset"],nowMs), limit=Number(h["x-ratelimit-limit"]), remaining=Number(h["x-ratelimit-remaining"]);
+  if (Number.isFinite(limit)||Number.isFinite(remaining)||reset.resetAt) out.dimensions.push({kind:"requests",limit:Number.isFinite(limit)?limit:null,remaining:Number.isFinite(remaining)?remaining:null,windowMs:reset.duration??null,resetAt:reset.resetAt?new Date(reset.resetAt).toISOString():null});
+  if (options.concurrency != null) out.dimensions.push({kind:"concurrency",limit:options.concurrency.limit??null,remaining:options.concurrency.remaining??null,windowMs:null,resetAt:null});
+  out.model=h["x-ratelimit-model"] || options.model || null; out.service=h["x-ratelimit-service"] || options.service || null; return finalize(out,nowMs);
+}
+function geminiDimension(metric, nowMs, options) {
+  const text=String(metric||"").toLowerCase(); if (/rpd|daily|day/.test(text)) { const reset=nextPacificMidnight(nowMs); return {kind:"daily-requests",limit:null,remaining:0,windowMs:reset-nowMs,resetAt:new Date(reset).toISOString()}; }
+  if (/tpm|token/.test(text)) return {kind:"tokens-minute",limit:null,remaining:0,windowMs:60000,resetAt:new Date(nowMs+60000).toISOString()};
+  return {kind:"requests-minute",limit:null,remaining:0,windowMs:60000,resetAt:new Date(nowMs+60000).toISOString()};
+}
+export function nextPacificMidnight(nowMs) {
+  const zone = "America/Los_Angeles";
+  const parts = new Intl.DateTimeFormat("en-US", {timeZone:zone, year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(new Date(nowMs));
+  const values = Object.fromEntries(parts.map(x => [x.type, Number(x.value)]));
+  const localNext = Date.UTC(values.year, values.month - 1, values.day + 1);
+  const expectedDate = new Date(localNext).toISOString().slice(0, 10);
+  const offsets = [-8, -7];
+  const fmt = new Intl.DateTimeFormat("en-US", {timeZone:zone, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false});
+  for (const offset of offsets) {
+    const candidate = localNext + offset * 3600000;
+    const got = Object.fromEntries(fmt.formatToParts(new Date(candidate)).map(x => [x.type, x.value]));
+    const gotDate = `${got.year}-${got.month}-${got.day}`;
+    if (gotDate === expectedDate && got.hour === "00" && got.minute === "00" && got.second === "00") {
+      if (candidate > nowMs) return candidate;
+    }
+  }
+  // The offset candidates above are exact for current US Pacific rules. This
+  // guarded minute scan is only a timezone-database safety net.
+  for (let candidate = nowMs - nowMs % 60000 + 60000; candidate <= nowMs + 3 * 86400000; candidate += 60000) {
+    const got = Object.fromEntries(fmt.formatToParts(new Date(candidate)).map(x => [x.type, x.value]));
+    if (got.hour === "00" && got.minute === "00" && got.second === "00") return candidate;
+  }
+  throw new Error("unable to calculate next America/Los_Angeles midnight");
+}
+export function parseGemini(payload, options = {}) { const nowMs=options.nowMs??Date.now(), body=asObject(payload), error=asObject(body.error), details=Array.isArray(error.details)?error.details:[], quota=details.find(x=>x['@type']?.includes('QuotaFailure'))?.violations?.[0]||{}; const out=base({...options,provider:"gemini",scope:options.scope||"project-model-endpoint",scopeId:options.projectId||options.scopeId,source:"response-body",nowMs}); const dim=geminiDimension(quota.quotaMetric||quota.quotaId||body.quotaMetric,nowMs,options); if(quota.quotaMetric||quota.quotaId||body.quotaMetric) out.dimensions.push({...dim,quotaId:quota.quotaId||null,metric:quota.quotaMetric||null}); const retry=details.find(x=>x['@type']?.includes('RetryInfo'))?.retryDelay || body.retryDelay; out.retryAfterMs=parseDurationMs(retry); out.classification=/rpd|daily|day/i.test(String(quota.quotaMetric||quota.quotaId))?"quota-window-exhausted":"rate-limited"; return finalize(out,nowMs); }
+export function parseOpenCodeGoUsage(usage, options = {}) { const nowMs=options.nowMs??Date.now(), out=base({...options,provider:"opencode-go",scope:usage.modelSpecific?"model-endpoint":"account-subscription",scopeId:usage.accountSubscriptionId||usage.accountId||options.scopeId,model:usage.modelSpecific?usage.model:options.model,source:usage.source||"runtime-usage",nowMs}); for(const [kind,key] of [["five-hour-spend","fiveHour"],["weekly-spend","weekly"],["monthly-spend","monthly"]]) { const w=usage[key]; if(w) out.dimensions.push({kind,limit:w.limit??null,remaining:w.remaining??null,windowMs:w.windowMs??null,resetAt:w.resetAt||null}); } return finalize(out,nowMs); }
+export function parseGenericResponse({status,headers={},body=null,provider="generic",model,endpoint,scope,scopeId,nowMs=Date.now()}={}) { const h=headerMap(headers), retry=parseRetryAfter(h["retry-after"],nowMs), out=base({provider,model,endpoint,scope:scope||"endpoint",scopeId,source:"response",nowMs}); out.retryAfterMs=retry; if(status===401){out.classification="credential-blocked";out.retryable=false;} else if(status===403){out.classification="permission-blocked";out.retryable=false;} else if(status===400){out.classification="permanent-request-error";out.retryable=false;} else if(status===408||status===429){out.classification=status===429?"rate-limited":"unknown-transient";} else if(status===503){out.classification="transient-overload";} else if(status>=500){out.classification="unknown-transient";} else return null; return finalize(out,nowMs); }
+function finalize(observation, nowMs) {
+  const blocking = observation.dimensions.filter(d => d.remaining === 0 || d.remaining == null && d.limit == null && d.resetAt);
+  const times = blocking.map(d => Date.parse(d.resetAt)).filter(Number.isFinite);
+  const retryAt = observation.retryAfterMs == null ? null : nowMs + observation.retryAfterMs;
+  // Retry-After is a lower bound only. It can never shorten an identified
+  // exhausted quota window, and non-exhausted dimensions never block.
+  const candidates = [...times, ...(retryAt == null ? [] : [retryAt])];
+  if (candidates.length) observation.eligibleAt = new Date(Math.max(...candidates)).toISOString();
+  return observation;
+}
+export function observeProviderResponse(input={}) { const provider=String(input.provider||"generic").toLowerCase(); if(provider==="openai") return parseOpenAI(input.headers,input); if(provider==="assemblyai") return parseAssemblyAI(input.headers,input); if(provider==="gemini" && input.body) return parseGemini(input.body,input); if(provider==="opencode-go" && input.usage) return parseOpenCodeGoUsage(input.usage,input); return parseGenericResponse(input); }
+export function fallbackEligibility(attempt, nowMs=Date.now(), policy=DEFAULT_FALLBACK, random=Math.random) { policy={...DEFAULT_FALLBACK,...policy,baseMs:policy.baseMs??policy.fallbackBackoffBaseMs,maxMs:policy.maxMs??policy.fallbackBackoffMaxMs,maxAttempts:policy.maxAttempts??policy.fallbackMaxAttempts}; const p=Math.max(1,Number(attempt)||1); if(p>Number(policy.maxAttempts)) return {eligibleAt:null,source:"fallback-backoff-exhausted",providerResetAt:null,attempt:p,terminal:true,status:"retry-budget-exhausted"}; const raw=Math.min(policy.maxMs,policy.baseMs*2**(p-1)), jitter=raw*Number(policy.jitterRatio||0)*((random()*2)-1); return {eligibleAt:new Date(nowMs+Math.max(0,raw+jitter)).toISOString(),source:"fallback-backoff",providerResetAt:null,attempt:p,terminal:false}; }
+export function loadLimitState(root, file="build/runtime/provider_rate_limit_state.json") { try{return JSON.parse(fs.readFileSync(path.join(root,file),"utf8"));}catch{return {schemaVersion:1,observations:{},reservations:{}};} }
+export function saveLimitState(root,state,file="build/runtime/provider_rate_limit_state.json") { const target=path.join(root,file); fs.mkdirSync(path.dirname(target),{recursive:true}); const safe=sanitizeSerialized(state); const tmp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,JSON.stringify(safe,null,2)+"\n"); fs.renameSync(tmp,target); return safe; }
+export function recordLimitObservation(root, observation, options={}) { const state=loadLimitState(root,options.file); const key=canonicalScopeKey(observation); state.observations[key]=sanitizeSerialized({...observation}); saveLimitState(root,state,options.file); return observation; }
+export function reserveQuota(state, {reservationId=crypto.randomUUID(),scopeKey,kind,amount=1,nowMs=Date.now(),ttlMs=60000}={}) { state.reservations ||= {}; const active=Object.values(state.reservations).filter(x=>x.expiresAt>nowMs&&x.scopeKey===scopeKey&&x.kind===kind); const limit=state.observations?.[scopeKey]?.dimensions?.find(x=>x.kind===kind)?.remaining; if(limit!=null && active.reduce((n,x)=>n+x.amount,0)+amount>limit) return null; state.reservations[reservationId]={reservationId,scopeKey,kind,amount,expiresAt:nowMs+ttlMs}; return state.reservations[reservationId]; }
+export function releaseQuota(state,reservationId){if(state.reservations) delete state.reservations[reservationId]; return state;}
+export function reapExpiredReservations(state,nowMs=Date.now()){for(const [id,r] of Object.entries(state.reservations||{}))if(r.expiresAt<=nowMs)delete state.reservations[id];return state;}

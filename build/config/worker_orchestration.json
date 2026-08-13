@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "discovery": {
+    "command": ["opencode", "models", "opencode-go", "--refresh", "--verbose"],
+    "cacheFile": "build/runtime/opencode_go_models.json",
+    "refreshMaxAgeSeconds": 21600
+  },
+  "stateFile": "build/runtime/worker_pool_state.json",
+  "rateLimitStateFile": "build/runtime/provider_rate_limit_state.json",
+  "deferredTaskFile": "build/runtime/deferred_worker_tasks.json",
+  "cacheRoot": "build/runtime/worker_cache",
+  "reviewPacketRoot": "build/runtime/review_packets",
+  "classes": {
+    "bulk-cheap": {"rank": 10, "maxConcurrent": 3, "resourceClass": "cheap-llm-text"},
+    "stronger-cheap": {"rank": 20, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"},
+    "luna": {"rank": 30, "maxConcurrent": 1, "resourceClass": "premium-model"}
+  },
+  "routing": {
+    "defaultBulkFamilies": ["deepseek", "mimo"],
+    "strongerFamilies": ["deepseek", "mimo", "kimi", "luna"],
+    "highRiskIndependentWorkers": 2,
+    "maxEscalations": 1,
+    "failureCooldownSeconds": 300,
+    "fallbackBackoffBaseMs": 1000,
+    "fallbackBackoffMaxMs": 120000,
+    "fallbackMaxAttempts": 5,
+    "bulkCheapMaxCost": 0.001,
+    "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
+    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1}
+  },
+  "taskTypes": {
+    "deterministic": {"deterministicFirst": true, "parallel": false},
+    "text-review": {"deterministicFirst": true, "parallel": true},
+    "media-review": {"deterministicFirst": true, "parallel": true, "resourceClass": "cheap-llm-text"},
+    "qa-packet": {"deterministicFirst": true, "parallel": true, "resourceClass": "cheap-llm-text"}
+  }
+}

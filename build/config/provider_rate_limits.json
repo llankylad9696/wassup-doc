@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "catalogKind": "refreshable-provider-limit-policy",
+  "staleAfterSeconds": 86400,
+  "fallback": {
+    "baseMs": 1000,
+    "maxMs": 120000,
+    "maxAttempts": 5,
+    "jitterRatio": 0.2
+  },
+  "providers": {
+    "openai": {"adapter": "openai", "scope": "account-project-model-endpoint"},
+    "assemblyai": {"adapter": "assemblyai", "scope": "account-model-service-endpoint"},
+    "gemini": {"adapter": "gemini", "scope": "project-model-endpoint"},
+    "opencode-go": {"adapter": "opencode-go", "scope": "account-subscription"},
+    "generic": {"adapter": "generic", "scope": "credential-or-account-endpoint"}
+  },
+  "documented": {
+    "opencode-go": {
+      "source": "refreshable-provider-metadata",
+      "verifiedAt": "2026-08-01",
+      "staleAfterSeconds": 604800,
+      "sharedScope": "account-subscription"
+    },
+    "gemini": {"dailyResetTimezone": "America/Los_Angeles", "dailyReset": "midnight"}
+  }
+}

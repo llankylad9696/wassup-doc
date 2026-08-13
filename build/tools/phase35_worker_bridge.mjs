@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createReviewPacket, runModelTask } from "./lib/model_worker_pool.mjs";
+import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
+
+const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]}, root=process.cwd();
+const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
+if(!input||!output) throw new Error("phase35_worker_bridge requires --findings and --output");
+const findings=JSON.parse(fs.readFileSync(input,"utf8")); fs.mkdirSync(path.join(os.tmpdir(),"phase35-review-packets"),{recursive:true});
+const task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversarial-diff-review":"repair-plan",risk:"high",modality:"text",inputHashes:{findings:requireHash(input)},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],preferredFamilies:["deepseek","mimo"],outputSchema:{type:"object",required:["findings","recommendation"]},promptVersion:"phase35-worker-v1"};
+const packet=createReviewPacket({root,task,auditFindings:findings,packetRoot:path.join(os.tmpdir(),"phase35-review-packets")});
+let result={schemaVersion:1,ok:true,mode,usedModel:null,packet:packet.dir,findings:[],recommendation:"No cheap worker was available; retain the Luna-only repair path.",degraded:true};
+if(process.env.PHASE35_DISABLE_OPENCODE!=="1"){
+  const prompt=`Read task.json and return JSON with findings (array of concrete defects) and recommendation (bounded repair/review guidance). Do not edit files.`;
+  const taskResult=await runModelTask({root,task,callModel:({model})=>executeOpenCodeWorker({model,prompt,cwd:packet.dir,executable:process.env.OPENCODE_EXECUTABLE||"opencode"}).then(x=>x.value)});
+  if(taskResult.ok){const value=taskResult.results?.[0]?.value||{};result={...result,...value,usedModel:taskResult.results?.[0]?.model||null,degraded:false};}
+  else if(String(taskResult.status||"").startsWith("deferred")){result={...result,ok:false,status:taskResult.status,nextEligibleAt:taskResult.nextEligibleAt||null,provider:taskResult.provider||"opencode-go",reason:taskResult.reason||"provider rate limit",degraded:true};}
+  else if(taskResult.error) result.error=taskResult.error;
+}
+fs.writeFileSync(output,`${JSON.stringify(sanitize(result),null,2)}\n`);
+function requireHash(file){return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");}
+function sanitize(value){if(Array.isArray(value))return value.map(sanitize);if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,/api[_-]?key|authorization|cookie|access[_-]?token|password|secret/i.test(k)?"[REDACTED]":sanitize(v)]));if(typeof value!=="string")return value;return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]");}

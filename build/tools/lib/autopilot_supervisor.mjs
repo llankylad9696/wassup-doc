@@ -112,6 +112,7 @@ export function taskFor(step, stage, job, jobDir, model) {
     ...(step.artifact ? [step.artifact] : []),
   ].map((x) => String(x).replaceAll("EP###", job.episode));
   const reviewer = /independent-review/.test(step.kind || "");
+  const independentReview = reviewer || /triage|research|candidate|qa|semantic/i.test(`${step.id} ${step.kind || ""}`);
   return {
     runId: `reasoning-${crypto.randomUUID()}`,
     kind: reviewer ? "independent-reviewer" : "producer",
@@ -133,6 +134,13 @@ export function taskFor(step, stage, job, jobDir, model) {
     },
     jobDir,
     model,
+    workerOrchestration: {
+      deterministicFirst: true,
+      reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
+      safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
+      canonicalReducer: independentReview ? "supervisor" : null,
+      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "luna"] : ["luna-source-writer"],
+    },
     restrictions: [
       "Never commit.",
       "Never reapprove gates.",
@@ -443,6 +451,7 @@ export class AutopilotSupervisor {
       .find((x) => {
         try {
           const dir = path.join(p.active, x.name), job = json(path.join(dir, "job.json"));
+          if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now()) return false;
           if (job.state?.status === "failed-nonretryable") {
             const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
             const eligibility = terminalRepairEligibility(job, authority);
@@ -685,7 +694,8 @@ export class AutopilotSupervisor {
         after = this.observeChanges
           ? this.observeChanges("after", task)
           : snapshotFiles(this.root),
-        changed = changedFiles(before, after);
+      changed = changedFiles(before, after);
+      if (result?.status === "deferred-rate-limit") return result;
       const allowed = new Set(task.allowedArtifacts.map(norm));
       const forbidden = changed.filter((file) => !allowed.has(norm(file)));
       if (forbidden.length) {
@@ -958,6 +968,26 @@ export class AutopilotSupervisor {
             prior?.fingerprint === fingerprint
               ? "unchanged-unowned-boundary"
               : "unowned-boundary",
+        };
+      }
+      if (result?.status === "deferred-rate-limit") {
+        this.persist(dir, job, {
+          status: "claimed",
+          deferredWorker: {
+            status: "deferred-rate-limit",
+            nextEligibleAt: result.nextEligibleAt || null,
+            provider: result.provider || null,
+            reason: result.reason || "provider rate limit",
+            recordedAt: this.timestamp(),
+          },
+        });
+        return {
+          status: "deferred-rate-limit",
+          nextStage: before.id,
+          nextEligibleAt: result.nextEligibleAt || null,
+          provider: result.provider || null,
+          reason: result.reason || "provider rate limit",
+          stagesProgressed: job.state?.stagesProgressed || [],
         };
       }
       const after = this.executor.resolve({
