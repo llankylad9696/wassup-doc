@@ -51,15 +51,28 @@ function firstEmbeddedJson(raw){
   return null;
 }
 
+const boundedDiagnostic=value=>String(value||"").trim().slice(0,2000);
+function resultDiagnostic(result){
+  const status=result?.status===null||result?.status===undefined?"null":String(result.status), signal=result?.signal||"none", stderr=boundedDiagnostic(result?.stderr)||"<empty>";
+  return `status=${status} signal=${signal} stderr=${stderr}`;
+}
+
 function parseJsonStdout(result,label){
   if(result?.status===null&&result.error)throw new Error(`${label} launch failed: ${result.error.message}`);
   const raw=String(result?.stdout||"").replace(/^\uFEFF/,"").trim();
+  if(!raw)throw new Error(`${label} returned empty stdout (${resultDiagnostic(result)})`);
   try{return JSON.parse(raw);}
-  catch(error){const embedded=firstEmbeddedJson(raw);if(embedded!==null)return embedded;throw new Error(`${label} returned unreadable JSON: ${error.message}`);}
+  catch(error){const embedded=firstEmbeddedJson(raw);if(embedded!==null)return embedded;throw new Error(`${label} returned unreadable JSON: ${error.message} (${resultDiagnostic(result)})`);}
+}
+
+function retryableEmptySkillsCheck(result){
+  return !result?.error&&(result?.status===0||result?.status===1)&&!result?.signal&&!String(result?.stdout||"").trim()&&!String(result?.stderr||"").trim();
 }
 
 export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}){
-  const result=runHyperframes(root,["skills","check","--json"]), doc=parseJsonStdout(result,"HyperFrames skills check"), summary=doc.summary||{}, staleCount=Number(summary.outdated||0)+Number(summary.missing||0)+Number(summary.removed||0)+Number(summary.coreMissing||0);
+  let result=runHyperframes(root,["skills","check","--json"]);
+  if(retryableEmptySkillsCheck(result))result=runHyperframes(root,["skills","check","--json"]);
+  const doc=parseJsonStdout(result,"HyperFrames skills check"), summary=doc.summary||{}, staleCount=Number(summary.outdated||0)+Number(summary.missing||0)+Number(summary.removed||0)+Number(summary.coreMissing||0);
   return{ok:staleCount===0,stale:staleCount>0,exitCode:result.status,summary,version:doc._meta?.version||null,latestVersion:doc._meta?.latestVersion||null,packageUpdateAvailable:doc._meta?.updateAvailable===true,location:doc.location||null,skills:doc.skills||[]};
 }
 
