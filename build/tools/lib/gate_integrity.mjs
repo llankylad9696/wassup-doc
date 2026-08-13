@@ -89,6 +89,9 @@ export const GATE_FILES_HARDCODED = [
   // Defect 006 proves recovery chronology, episode binding, and stage evidence hashing.
   "build/tools/test_phase35_defect006.mjs",
   "build/tools/test_phase35_defect008.mjs",
+  // Autonomous recovery is executable production authority. Its policy, controller and
+  // regression proof must be reviewed together; runtime recovery state stays untracked.
+  "build/config/autonomous_recovery.json",
   // Phase 3.5 closure auditor/controller/canary are trust-bearing control-plane code.
   "build/tools/phase35_closure_audit.mjs",
   "build/tools/test_phase35_closure.mjs",
