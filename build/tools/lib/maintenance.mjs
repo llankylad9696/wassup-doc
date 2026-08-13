@@ -34,10 +34,28 @@ function hyperframes(root,args){
   return spawnSync(process.execPath,[cli.bin,...args],{cwd:root,shell:false,encoding:"utf8",timeout:180000,maxBuffer:32*1024*1024});
 }
 
+function firstEmbeddedJson(raw){
+  for(let start=0;start<raw.length;start++){
+    const opener=raw[start];if(opener!=="{"&&opener!=="[")continue;
+    const stack=[];let quoted=false,escaped=false;
+    for(let index=start;index<raw.length;index++){
+      const ch=raw[index];
+      if(quoted){if(escaped){escaped=false;continue;}if(ch==="\\"){escaped=true;continue;}if(ch==='"')quoted=false;continue;}
+      if(ch==='"'){quoted=true;continue;}
+      if(ch==="{"||ch==="["){stack.push(ch);continue;}
+      if(ch!=="}"&&ch!=="]")continue;
+      const expected=ch==="}"?"{":"[";if(stack.at(-1)!==expected)break;stack.pop();
+      if(stack.length===0){try{return JSON.parse(raw.slice(start,index+1));}catch{break;}}
+    }
+  }
+  return null;
+}
+
 function parseJsonStdout(result,label){
   if(result?.status===null&&result.error)throw new Error(`${label} launch failed: ${result.error.message}`);
-  try{return JSON.parse(String(result?.stdout||"").replace(/^\uFEFF/,""));}
-  catch(error){throw new Error(`${label} returned unreadable JSON: ${error.message}`);}
+  const raw=String(result?.stdout||"").replace(/^\uFEFF/,"").trim();
+  try{return JSON.parse(raw);}
+  catch(error){const embedded=firstEmbeddedJson(raw);if(embedded!==null)return embedded;throw new Error(`${label} returned unreadable JSON: ${error.message}`);}
 }
 
 export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}){
