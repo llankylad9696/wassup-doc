@@ -66,7 +66,13 @@ assert(read("build/tools/transcribe_aai.mjs").includes('from "./lib/assemblyai_l
 for(const providerRatePolicy of ["build/config/provider_rate_limits.json","build/tools/lib/provider_rate_limits.mjs","build/tools/test_provider_rate_limits.mjs"])assert(GATE_FILES_HARDCODED.includes(providerRatePolicy),`${providerRatePolicy} provider-rate policy/proof must be HARDCODED`);
 assert(GATE_FILES_AUTO.includes("build/tools/refresh_provider_limits.mjs"),"provider limit refresh producer must remain AUTO");
 assert(!GATE_FILES.includes("build/runtime/provider_rate_limit_state.json")&&!GATE_FILES.includes("build/runtime/provider_limits_catalog.json"),"runtime provider limit state/catalog must not be HARDCODED");
-const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),schedulerSource=read("build/tools/lib/worker_scheduler.mjs");
+const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),workerExecutorSource=read("build/tools/lib/opencode_worker_executor.mjs"),workerBridgeSource=read("build/tools/phase35_worker_bridge.mjs"),workerPolicy=JSON.parse(read("build/config/worker_orchestration.json")),schedulerSource=read("build/tools/lib/worker_scheduler.mjs");
+assert(GATE_FILES_AUTO.includes("build/tools/lib/opencode_worker_executor.mjs"),"OpenCode Go transport adapter must be gate-tracked AUTO while routing policy remains HARDCODED");
+for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["phase35_worker_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
+assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1","OpenCode Go worker discovery must use the approved direct API base");
+assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
+assert(/OPENCODE_API_KEY/.test(workerPoolSource)&&/OPENCODE_API_KEY/.test(workerExecutorSource),"OpenCode Go discovery/execution must use the existing project API-key contract");
+assert(!/bulkCheapMaxCost/.test(JSON.stringify(workerPolicy.routing||{}))&&Number(workerPolicy.routing?.bulkCheapMaxCombinedUsdPerMillion)>0,"worker cost threshold must declare its USD-per-million unit explicitly");
 assert(!/rateLimitCooldownSeconds/.test(workerPoolSource),"fixed rate-limit cooldown reappeared in worker pool");
 assert(/fallbackEligibility/.test(workerPoolSource)&&/fallback-backoff/.test(read("build/tools/lib/provider_rate_limits.mjs"))&&/eligibleAt/.test(workerPoolSource),"provider reset/fallback eligibility is not persisted");
 assert(/effectiveConcurrency/.test(schedulerSource),"scheduler lost quota-aware concurrency reducer");

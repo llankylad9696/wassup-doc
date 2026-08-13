@@ -14,8 +14,12 @@ const task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversa
 const packet=createReviewPacket({root,task,auditFindings:findings,packetRoot:path.join(os.tmpdir(),"phase35-review-packets")});
 let result={schemaVersion:1,ok:true,mode,usedModel:null,packet:packet.dir,findings:[],recommendation:"No cheap worker was available; retain the Luna-only repair path.",degraded:true};
 if(process.env.PHASE35_DISABLE_OPENCODE!=="1"){
-  const prompt=`Read task.json and return JSON with findings (array of concrete defects) and recommendation (bounded repair/review guidance). Do not edit files.`;
-  const taskResult=await runModelTask({root,task,callModel:({model})=>executeOpenCodeWorker({model,prompt,cwd:packet.dir,executable:process.env.OPENCODE_EXECUTABLE||"opencode"}).then(x=>x.value)});
+  const packetJson=fs.readFileSync(packet.taskFile,"utf8");
+  const prompt=`You are reviewing an isolated, read-only task packet. Return ONLY a JSON object with findings (array of concrete defects) and recommendation (bounded repair/review guidance). Do not claim to edit files and do not request live-repository access.
+
+TASK PACKET (task.json):
+${packetJson}`;
+  const taskResult=await runModelTask({root,task,callModel:async({model,metadata})=>parseWorkerJson((await executeOpenCodeWorker({root,model,metadata,prompt})).value)});
   if(taskResult.ok){const value=taskResult.results?.[0]?.value||{};result={...result,...value,usedModel:taskResult.results?.[0]?.model||null,degraded:false};}
   else if(String(taskResult.status||"").startsWith("deferred")){result={...result,ok:false,status:taskResult.status,nextEligibleAt:taskResult.nextEligibleAt||null,provider:taskResult.provider||"opencode-go",reason:taskResult.reason||"provider rate limit",degraded:true};}
   else if(taskResult.error) result.error=taskResult.error;
@@ -23,3 +27,5 @@ if(process.env.PHASE35_DISABLE_OPENCODE!=="1"){
 fs.writeFileSync(output,`${JSON.stringify(sanitize(result),null,2)}\n`);
 function requireHash(file){return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");}
 function sanitize(value){if(Array.isArray(value))return value.map(sanitize);if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,/api[_-]?key|authorization|cookie|access[_-]?token|password|secret/i.test(k)?"[REDACTED]":sanitize(v)]));if(typeof value!=="string")return value;return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]");}
+
+function parseWorkerJson(value){if(value&&typeof value==="object"&&!Array.isArray(value))return value;let parsed;try{parsed=JSON.parse(String(value||"").trim());}catch{throw new Error("OpenCode Go worker returned invalid JSON");}if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||!Array.isArray(parsed.findings)||typeof parsed.recommendation!=="string")throw new Error("OpenCode Go worker response does not match the required findings/recommendation object");return parsed;}

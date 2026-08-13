@@ -1,13 +1,52 @@
-import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { loadEnv, credential } from "./env.mjs";
+import { requestJson } from "./http.mjs";
 import { observeProviderResponse } from "./provider_rate_limits.mjs";
 
 export const sanitizeSerialized = value => {
   if (Array.isArray(value)) return value.map(sanitizeSerialized);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? k : k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)]));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)]));
   if (typeof value !== "string") return value;
   return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi, "$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi, "Bearer [REDACTED]");
 };
 const scrub = value => String(sanitizeSerialized(String(value ?? "")));
+const rawModelId = model => String(model || "").replace(/^opencode-go\//, "");
+const policy = root => JSON.parse(fs.readFileSync(path.join(root, "build", "config", "worker_orchestration.json"), "utf8"));
+
+function apiError(error, {model, apiStyle, endpoint} = {}) {
+  const wrapped = new Error(scrub(error?.message || error || "OpenCode Go request failed"));
+  wrapped.status = error?.status ?? error?.statusCode;
+  wrapped.statusCode = wrapped.status;
+  wrapped.retryAfterMs = error?.retryAfterMs ?? null;
+  wrapped.headers = wrapped.retryAfterMs != null ? {"retry-after": String(Math.max(0, wrapped.retryAfterMs) / 1000)} : {};
+  wrapped.body = sanitizeSerialized(error?.body || null);
+  wrapped.provider = "opencode-go";
+  wrapped.model = model || null;
+  wrapped.apiStyle = apiStyle || null;
+  wrapped.endpoint = endpoint || null;
+  if (wrapped.status === 401 || wrapped.status === 403 || /permission|auth|invalid api key|missing api key/i.test(wrapped.message)) wrapped.retryable = false;
+  if (wrapped.status === 429 || /rate.?limit|quota/i.test(wrapped.message)) {
+    wrapped.status = 429;
+    wrapped.statusCode = 429;
+    wrapped.observation = observeProviderResponse({provider:"opencode-go",model,status:429,headers:wrapped.headers,body:wrapped.body});
+  }
+  return wrapped;
+}
+
+function textFromChatResponse(json) {
+  const message = json?.choices?.[0]?.message || {};
+  const value = message.content || message.reasoning_content || "";
+  if (!value) throw new Error("OpenCode Go chat response has no assistant output");
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function textFromMessagesResponse(json) {
+  const blocks = Array.isArray(json?.content) ? json.content : [];
+  const value = blocks.filter(block => block?.type === "text" && typeof block.text === "string").map(block => block.text).join("\n").trim();
+  if (!value) throw new Error("OpenCode Go messages response has no assistant output");
+  return value;
+}
 
 export function parseOpenCodeEventStream(stdout, stderr = "") {
   const events=[];
@@ -24,8 +63,28 @@ export function parseOpenCodeEventStream(stdout, stderr = "") {
   return {value, events:events.length};
 }
 
-export function executeOpenCodeWorker({model, prompt, cwd, runner=spawnSync, executable="opencode", extraArgs=[]}={}) {
-  const result=runner(executable,["run","--model",model,"--format","json",prompt,...extraArgs],{cwd,encoding:"utf8",windowsHide:true,shell:false});
-  if(result?.status!==0) { const raw=scrub(result?.stderr||result?.error?.message||"OpenCode execution failed"), error=new Error(raw); error.status=result?.status; if(result?.status===429 || /rate.?limit|quota/i.test(raw)) { error.status=429; error.observation=observeProviderResponse({provider:"opencode-go",status:429,headers:{},body:{message:raw}}); } if(/401|403|permission|auth/i.test(error.message)) error.retryable=false; throw error; }
-  try { return parseOpenCodeEventStream(result.stdout,result.stderr); } catch(error) { error.message=scrub(error.message); throw error; }
+export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,requestJsonImpl=requestJson,maxTokens=16000}={}) {
+  if (!model) throw new Error("executeOpenCodeWorker requires model");
+  if (!prompt) throw new Error("executeOpenCodeWorker requires prompt");
+  const env=loadEnv(root), key=credential(env,"OPENCODE_API_KEY");
+  if(!key) throw new Error("OpenCode Go worker requires OPENCODE_API_KEY in .env");
+  const apiStyle=metadata?.apiStyle;
+  if(!["chat-completions","messages"].includes(apiStyle)) throw new Error(`OpenCode Go model ${model} has no validated API style`);
+  const base=String(policy(root).discovery?.apiBaseUrl||"").replace(/\/$/,"");
+  if(!/^https:\/\/opencode\.ai\/zen\/go\/v1$/i.test(base)) throw new Error("OpenCode Go API base URL is missing or unexpected");
+  const endpoint=apiStyle==="messages"?`${base}/messages`:`${base}/chat/completions`, raw=rawModelId(model);
+  const headers=apiStyle==="messages"
+    ? {"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"}
+    : {authorization:`Bearer ${key}`,"content-type":"application/json"};
+  const body=apiStyle==="messages"
+    ? {model:raw,max_tokens:maxTokens,messages:[{role:"user",content:prompt}]}
+    : {model:raw,max_tokens:maxTokens,messages:[{role:"user",content:prompt}]};
+  try {
+    // One HTTP attempt only: runModelTask owns provider defer/resume semantics. Generic requestJson
+    // retries would otherwise hammer a shared Go subscription before the scheduler can persist reset state.
+    const json=await requestJsonImpl(endpoint,{method:"POST",headers,body:JSON.stringify(body)},150000,1);
+    return {value:apiStyle==="messages"?textFromMessagesResponse(json):textFromChatResponse(json),usage:json?.usage||null,apiStyle};
+  } catch (error) {
+    throw apiError(error,{model,apiStyle,endpoint});
+  }
 }

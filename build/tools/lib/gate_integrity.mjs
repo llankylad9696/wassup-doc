@@ -408,6 +408,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/render_chapter.mjs",
   "build/tools/slice_episode.mjs",
   "build/tools/lib/http.mjs",
+  // OpenCode Go transport adapter: API protocol/auth plumbing is AUTO, while model selection,
+  // cost classification, catalog normalization, and orchestration policy remain HARDCODED.
+  "build/tools/lib/opencode_worker_executor.mjs",
   "build/tools/lib/env.mjs",
   "build/tools/lib/files.mjs",
   "build/tools/lib/batch_hash.mjs",

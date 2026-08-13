@@ -1,9 +1,11 @@
 {
   "schemaVersion": 1,
   "discovery": {
-    "command": ["opencode", "models", "opencode-go", "--refresh", "--verbose"],
+    "apiBaseUrl": "https://opencode.ai/zen/go/v1",
+    "metadataUrl": "https://models.dev/api.json",
     "cacheFile": "build/runtime/opencode_go_models.json",
-    "refreshMaxAgeSeconds": 21600
+    "refreshMaxAgeSeconds": 21600,
+    "requestTimeoutMs": 20000
   },
   "stateFile": "build/runtime/worker_pool_state.json",
   "rateLimitStateFile": "build/runtime/provider_rate_limit_state.json",
@@ -24,7 +26,7 @@
     "fallbackBackoffBaseMs": 1000,
     "fallbackBackoffMaxMs": 120000,
     "fallbackMaxAttempts": 5,
-    "bulkCheapMaxCost": 0.001,
+    "bulkCheapMaxCombinedUsdPerMillion": 1.0,
     "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
     "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1}
   },

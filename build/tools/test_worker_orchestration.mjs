@@ -3,11 +3,31 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createReviewPacket, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
+import { createReviewPacket, discoverOpenCodeGo, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
+import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
-const catalog=refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);
+const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);
+
+// Direct OpenCode Go discovery must use the existing API key and intersect live availability with
+// models.dev metadata. These are deterministic mocks: the engineering test never calls the network.
+fs.writeFileSync(path.join(root,".env"),"OPENCODE_API_KEY=test-go-key\n");
+const discoveryCalls=[];
+const discovered=await discoverOpenCodeGo({root,requestJsonImpl:async(url,options)=>{discoveryCalls.push({url,options});if(url.endsWith("/models"))return{object:"list",data:[{id:"deepseek-v4-flash"},{id:"qwen3.7-max"},{id:"future-unknown"}]};return{"opencode-go":{models:{"deepseek-v4-flash":{cost:{input:.14,output:.28,cache_read:.0028},limit:{context:1000000,output:131072},modalities:{input:["text"],output:["text"]},provider:{npm:"@ai-sdk/openai-compatible"}},"qwen3.7-max":{cost:{input:2.5,output:7.5,cache_read:.5},limit:{context:1000000,output:131072},modalities:{input:["text"],output:["text"]},provider:{npm:"@ai-sdk/anthropic"}}}}};}});
+assert.equal(discovered.ok,true); assert.equal(discovered.metadataComplete,false); assert.deepEqual(discovered.metadataMissingModelIds,["opencode-go/future-unknown"]);
+assert.equal(discovered.models.find(x=>x.id==="opencode-go/deepseek-v4-flash").apiStyle,"chat-completions");
+assert.equal(discovered.models.find(x=>x.id==="opencode-go/deepseek-v4-flash").inputCost,.14);
+assert.equal(discovered.models.find(x=>x.id==="opencode-go/qwen3.7-max").apiStyle,"messages");
+assert.equal(discoveryCalls[0].options.headers.authorization,"Bearer test-go-key");
+assert(!JSON.stringify(discovered).includes("test-go-key"));
+
+let transportCall=null;
+let transport=await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"findings":[],"recommendation":"ok"}'}}]};}});
+assert.equal(transport.value,'{"findings":[],"recommendation":"ok"}'); assert(transportCall.url.endsWith("/chat/completions")); assert.equal(JSON.parse(transportCall.options.body).model,"deepseek-v4-flash"); assert.equal(transportCall.options.headers.authorization,"Bearer test-go-key");
+transport=await executeOpenCodeWorker({root,model:"opencode-go/qwen3.7-max",metadata:{apiStyle:"messages"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{content:[{type:"text",text:'{"findings":[],"recommendation":"ok"}'}]};}});
+assert(transportCall.url.endsWith("/messages")); assert.equal(JSON.parse(transportCall.options.body).model,"qwen3.7-max"); assert.equal(transportCall.options.headers["x-api-key"],"test-go-key"); assert.equal(transportCall.options.headers["anthropic-version"],"2023-06-01");
+const rateError=new Error("429 quota"); rateError.status=429; rateError.retryAfterMs=7000; await assert.rejects(()=>executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"x",requestJsonImpl:async()=>{throw rateError;}}),error=>error.status===429&&error.headers["retry-after"]==="7"&&!error.message.includes("test-go-key"));
 const task=(id,extra={})=>({taskId:id,role:"review",risk:"low",modality:"text",inputs:[],inputHashes:{source:id},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap"],preferredFamilies:["deepseek","mimo"],outputSchema:{type:"object"},promptVersion:"v1",...extra});
 let calls=0; let r=await runModelTask({root,task:task("det"),deterministic:()=>({pass:true}),callModel:()=>{calls++;return {}}}); assert.equal(r.modelCalls,0); assert.equal(calls,0,"deterministic task must use zero models");
 r=await runModelTask({root,task:task("cheap"),callModel:({model})=>{calls++;return {model}}}); assert.equal(r.selected[0].model,"opencode-go/deepseek-v4-flash"); assert.equal(calls,1);
@@ -20,4 +40,4 @@ const high=task("high",{risk:"high",allowedModelClasses:["bulk-cheap"]}); r=awai
 const failed=task("failed"); let failedCalls=0; await runModelTask({root,task:failed,callModel:()=>{failedCalls++;throw new Error("permanent failure")}}); await runModelTask({root,task:failed,callModel:()=>{failedCalls++;return {}}}); assert.equal(failedCalls,1,"unchanged failed request must not be blindly retried");
 fs.writeFileSync(path.join(root,"source.txt"),"review only"); const packet=createReviewPacket({root,task:task("packet"),sourceFiles:["source.txt"]}); assert(fs.existsSync(packet.taskFile)); assert(!fs.existsSync(path.join(packet.dir,"source.txt")),"cheap reviewer must not receive live-repo path"); assert(fs.existsSync(path.join(packet.dir,"source","source.txt")));
 let active=0,maxActive=0,order=[]; const dag=await runWorkerDag({policy:JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"))),resourceClass:"cheap-llm-text",tasks:[{taskId:"a",dependencies:[]},{taskId:"b",dependencies:[]},{taskId:"c",dependencies:["a","b"]}],runTask:async t=>{active++;maxActive=Math.max(maxActive,active);await new Promise(x=>setTimeout(x,5));order.push(t.taskId);active--;return t.taskId},reduce:entries=>{assert.deepEqual(entries.map(x=>x[0]),["a","b","c"]);assert(order.indexOf("c")>order.indexOf("a")&&order.indexOf("c")>order.indexOf("b"));}}); assert(dag.reducerCalled); assert(maxActive<=2); assert(maxActive>=2,"independent DAG tasks should overlap");
-console.log("test_worker_orchestration: PASS (dynamic discovery, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");
+console.log("test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");
