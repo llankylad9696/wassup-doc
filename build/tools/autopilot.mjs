@@ -58,13 +58,13 @@ const runPackage=(script,argv,step)=>{const result=npmLauncher.run({packageScrip
   runPackage: ({script,args,step}) => runPackage(script,args,step)
 };
 }
-export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"}}={}) { return { run(task) {
-  const codex=resolveCodexLauncher();
+export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
+  const codex=resolveLauncher();
   if (!codex.found) return {ok:false,classification:"credential-blocked",error:codex.error};
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};
   const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
   // Routing is explicit: normal production uses the protected cheap tier, never an inherited default.
-  const child=spawnSync(codex.executable,[...codex.prefixArgs,"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
+  const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {

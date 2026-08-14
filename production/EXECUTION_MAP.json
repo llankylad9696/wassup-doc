@@ -181,22 +181,47 @@
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
         "classification": "persistent-supervisor-owned-stage",
-        "reason": "Editorial package completion needs authored evidence; recovery must never fabricate it.",
+        "reason": "S06 research chain completion needs authored evidence; recovery must never fabricate it.",
         "workflow": [
           {
-            "id": "author-script-evidence",
+            "id": "author-grocery-research-queries",
             "kind": "author",
-            "artifacts": [
-              "scripts/EP###/beats.json",
-              "scripts/EP###/sources.json",
-              "scripts/EP###/pronunciations.json"
-            ],
+            "owner": "persistent-supervisor",
+            "artifact": "research/EP###/grocery_queries.json",
+            "artifacts": ["research/EP###/grocery_queries.json"],
             "inputs": [
               "scripts/EP###/script.md",
               "scripts/EP###/narration.txt",
-              "videos/EP###/build/transcript/audio.json"
+              "videos/EP###/build/transcript/audio.json",
+              "research/grocery_queries.example.json",
+              "build/config/grocery_evidence_sources.json"
             ]
           },
+          {
+            "id": "research-grocery-evidence",
+            "kind": "remote-producer",
+            "packageScript": "research:grocery",
+            "args": ["--input", "research/EP###/grocery_queries.json"]
+          },
+                                                  {
+                                                      "id": "author-script-evidence",
+                                                      "kind": "author",
+                                                      "owner": "persistent-supervisor",
+                                                      "artifacts": [
+                                                        "scripts/EP###/beats.json",
+                                                        "scripts/EP###/sources.json",
+                                                        "scripts/EP###/pronunciations.json"
+                                                      ],
+                                                      "inputs": [
+                                                        "scripts/EP###/script.md",
+                                                        "scripts/EP###/narration.txt",
+                                                        "videos/EP###/build/transcript/audio.json",
+                                                        "research/EP###/grocery_queries.json",
+                                                        "research/EP###/grocery_evidence.json"
+                                                      ],
+                                                      "webSearch": "live",
+                                                      "noFabrication": true
+                                                  },
           {
             "id": "validate-script-evidence",
             "kind": "deterministic-validator",

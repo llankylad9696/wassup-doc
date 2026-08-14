@@ -73,6 +73,14 @@ if (map && pkg) {
       if (!scripts["image:generate:residuals"]?.includes("run_generated_residuals") || !text.includes("generate_image_codex.mjs") || !text.includes("generationRoute: \"codex-in-house\"") || /generationRoute\s*:\s*["'](?:ai33|pollinations-api)/i.test(text)) add("S17_GENERATION_ROUTE", "blocker", s.id, "generation", "automatic terminal residual generation is not Codex-only", ["package.json", "run_generated_residuals.mjs", "build/tools/run_generated_residuals.mjs"]);
       if (!s.independentReview || !s.persistentSupervisor.workflow.some(x => /review/i.test(x.kind) && x.packageScript === "image:review")) add("S17_REVIEW_CHAIN", "error", s.id, "review", "generated media registration and independent review are not mandatory", ["production/EXECUTION_MAP.json"]);
     }
+    if (s.id === "S06") {
+      const workflow = s.persistentSupervisor?.workflow || [], ids = workflow.map(x => x.id);
+      const expected = ["author-grocery-research-queries", "research-grocery-evidence", "author-script-evidence", "validate-script-evidence"];
+      if (JSON.stringify(ids) !== JSON.stringify(expected)) add("S06_RESEARCH_CHAIN", "blocker", "S06", "research", "S06 research chain must author queries, research evidence, author script evidence, then validate", ["production/EXECUTION_MAP.json"]);
+      const query = workflow[0], research = workflow[1], author = workflow[2], validator = workflow[3];
+      if (query?.kind !== "author" || query?.artifact !== "research/EP###/grocery_queries.json" || JSON.stringify(query?.artifacts) !== JSON.stringify(["research/EP###/grocery_queries.json"]) || Object.hasOwn(query || {}, "webSearch") || research?.kind !== "remote-producer" || research?.packageScript !== "research:grocery" || JSON.stringify(research?.args) !== JSON.stringify(["--input", "research/EP###/grocery_queries.json"]) || author?.webSearch !== "live" || author.inputs?.includes("research/EP###/grocery_queries.json") !== true || author.inputs?.includes("research/EP###/grocery_evidence.json") !== true || JSON.stringify(author?.artifacts) !== JSON.stringify(["scripts/EP###/beats.json", "scripts/EP###/sources.json", "scripts/EP###/pronunciations.json"]) || validator?.kind !== "deterministic-validator" || validator?.packageScript !== "script:validate" || JSON.stringify(validator?.args) !== JSON.stringify(["EP###"]))
+        add("S06_RESEARCH_CHAIN", "blocker", "S06", "research", "S06 research chain inputs, live search declaration, or package route are incomplete", ["production/EXECUTION_MAP.json"]);
+    }
     if (s.recoveryExcluded !== true && !s.evidence?.length && !s.recoveryAuthoritativeCheckpoint) add("PRODUCER_HASH", "error", s.id, "evidence", "required producer evidence is absent", ["production/EXECUTION_MAP.json"]);
   }
   for (const [name, route] of Object.entries(scripts)) { const identity=stageRunnerIdentity(route); if(identity) identityMap.set(identity,[...(identityMap.get(identity)||[]),name]); }

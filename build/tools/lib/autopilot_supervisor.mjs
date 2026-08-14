@@ -106,6 +106,27 @@ export function changedFiles(before, after) {
     .filter((p) => before.get(p) !== after.get(p))
     .sort();
 }
+export function reasoningSidecarPaths(task, root = process.cwd()) {
+  const runDir = path.join(task.jobDir, "reasoning-runs");
+  return ["task", "result"].map(kind => norm(path.relative(root, path.join(runDir, `${task.runId}.${kind}.json`))));
+}
+export function validateReasoningSidecars({root = process.cwd(), task, result, changedFiles: changed = []} = {}) {
+  const paths = reasoningSidecarPaths(task, root), changedSet = new Set(changed.map(norm));
+  const hasTaskFile = Object.prototype.hasOwnProperty.call(result || {}, "taskFile") && result.taskFile != null;
+  const hasResultFile = Object.prototype.hasOwnProperty.call(result || {}, "resultFile") && result.resultFile != null;
+  // Fake/injected adapters are allowed to omit both sidecars.  Once either is
+  // declared, provenance is all-or-nothing and the declarations are literal.
+  if (!hasTaskFile && !hasResultFile) return {ok: true, paths: []};
+  if (!hasTaskFile || !hasResultFile || result.taskFile !== paths[0] || result.resultFile !== paths[1])
+    return {ok: false, paths: []};
+  const files = paths.map(p => path.join(root, p));
+  try {
+    const taskSidecar = json(files[0]), resultSidecar = json(files[1]);
+    if (JSON.stringify(taskSidecar) !== JSON.stringify(task) || JSON.stringify(resultSidecar) !== JSON.stringify(result))
+      return {ok: false, paths: []};
+  } catch { return {ok: false, paths: []}; }
+  return {ok: true, paths: paths.filter(p => changedSet.has(p))};
+}
 export function taskFor(step, stage, job, jobDir, model) {
   const artifacts = [
     ...(step.artifacts || []),
@@ -122,6 +143,7 @@ export function taskFor(step, stage, job, jobDir, model) {
     workflowStep: step.id,
     purpose: step.id,
     allowedArtifacts: artifacts,
+    webSearch: step.webSearch,
     artifactContract: {
       schemaRequired: true,
       paths: artifacts,
@@ -147,6 +169,7 @@ export function taskFor(step, stage, job, jobDir, model) {
       "Never set PRODUCTION_AGENT=user.",
       "Never edit control-plane source or policy.",
       "Never run reset or destructive maintenance.",
+      "Do not run npm/package/stage routes.",
       reviewer
         ? "Inspect the actual hash-bound media files supplied in inputEvidence; metadata-only approval is forbidden. Independently evaluate evidence; never simply approve a producer."
         : "",
@@ -280,15 +303,13 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
     return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
   const pinnedAt = Date.parse(manifest.pinnedAt || 0);
   if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
-  return {ok: true, commit: manifest.commit, pinnedAt, reason: manifest.reason || "", manifest, head};
+  return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, reason: manifest.reason || "", manifest, head};
 }
 
 export function terminalRepairEligibility(job, authority) {
   const state = job?.state || {}, failure = state.failure || job?.failure;
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
-  if (state.terminalRecovery?.attemptedAt)
-    return {eligible: false, reason: "terminal recovery already attempted"};
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
@@ -302,9 +323,23 @@ export function terminalRepairEligibility(job, authority) {
     Number.isFinite(Date.parse(state.unownedBoundary.recordedAt || 0)) &&
     Date.parse(state.unownedBoundary.recordedAt) < terminalFailureAt &&
     /\bDefect 008\b/i.test(authority.reason || "");
-  if (!historicalDefect008)
-    return {eligible: false, reason: "terminal failure has no matching historical Defect 008 lineage"};
-  return {eligible: true, reason: "historical Defect 008 compatibility"};
+  // Defect-008 predates failure fingerprints and engineering-contract provenance.
+  // Its original one-shot state is deliberately broader than S06 repair retries.
+  if (historicalDefect008 && state.terminalRecovery?.attemptedAt)
+    return {eligible: false, reason: "terminal recovery already attempted"};
+  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+  const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
+  if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
+    return {eligible: false, reason: "terminal recovery already attempted for this failure/authority pair"};
+  if (historicalDefect008)
+    return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
+  if (authority.pinnedBy !== "user")
+    return {eligible: false, reason: "requires explicit current user reapproval authority"};
+  if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+    return {eligible: false, reason: "requires a newer committed engineering contract"};
+  if (failure.classification !== "engineering-repair-required")
+    return {eligible: false, reason: "terminal failure is not an engineering repair or historical Defect 008 lineage"};
+  return {eligible: true, reason: "newer committed engineering contract", failureFingerprint};
 }
 
 export function resolveCodexLauncher({
@@ -693,9 +728,12 @@ export class AutopilotSupervisor {
         result = this.reasoningAdapter.run(task),
         after = this.observeChanges
           ? this.observeChanges("after", task)
-          : snapshotFiles(this.root),
-      changed = changedFiles(before, after);
+          : snapshotFiles(this.root);
+      let changed = changedFiles(before, after);
       if (result?.status === "deferred-rate-limit") return result;
+      const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
+      if (!sidecars.ok) return {ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed};
+      changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
       const allowed = new Set(task.allowedArtifacts.map(norm));
       const forbidden = changed.filter((file) => !allowed.has(norm(file)));
       if (forbidden.length) {
@@ -800,12 +838,16 @@ export class AutopilotSupervisor {
         this.persist(dir, job, {
           status: "claimed",
           failureHistory: [...(job.state.failureHistory || []), { ...previous, preservedAt: this.timestamp() }],
+          terminalRecoveryHistory: [...(job.state.terminalRecoveryHistory || []), ...(job.state.terminalRecovery ? [job.state.terminalRecovery] : [])],
           terminalRecovery: {
             attemptedAt: this.timestamp(),
             stage: previous.stage,
             reason: eligibility.reason,
             authorityCommit: authority.commit,
             authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
+            failureRecordedAt: previous.recordedAt,
+            failureEngineCommit: previous.engineContract.commit,
+            failureFingerprint: eligibility.failureFingerprint,
           },
         });
       }
