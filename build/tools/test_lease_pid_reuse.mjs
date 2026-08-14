@@ -13,5 +13,10 @@ fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify(
 const supervisor=new AutopilotSupervisor({root,instanceId:"new",processId:process.pid,isProcessAlive:()=>true,now:()=>Date.now()});
 assert.equal(supervisor.acquireLease(dir,null,{leaseTimeoutSeconds:1}),true,"stale reclaimed lease survives PID reuse");
 assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"new");
+fs.mkdirSync(path.join(dir,".supervisor-lease"),{recursive:true});
+fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify({instanceId:"dead",pid:999999,heartbeatAt:new Date().toISOString()}));
+const deadOwnerSupervisor=new AutopilotSupervisor({root,instanceId:"replacement",processId:process.pid,isProcessAlive:()=>false,now:()=>Date.now()});
+assert.equal(deadOwnerSupervisor.acquireLease(dir,null,{leaseTimeoutSeconds:900}),true,"a fresh heartbeat from a definitely dead owner is reclaimable");
+assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"replacement");
 fs.rmSync(root,{recursive:true,force:true});
-console.log("test_lease_pid_reuse: PASS (stale reclaimed lease is not blocked by reused PID)");
+console.log("test_lease_pid_reuse: PASS (reused and definitely-dead lease owners are recoverable)");

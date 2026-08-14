@@ -743,9 +743,9 @@ export class AutopilotSupervisor {
       }
       if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released)
         return true;
-      // A handoff is valid only when the current owner recorded it itself.  This
-      // is deliberately the sole live-owner takeover route: stale/crashed owners
-      // still require the existing stale-heartbeat plus definite-death proof.
+      // A handoff is valid only when the current owner recorded it itself.  A
+      // definitely dead owner may be reclaimed immediately; its last heartbeat
+      // cannot establish a live lease after the process has exited.
       const released =
         owner?.released === true &&
         owner?.release?.instanceId === owner.instanceId &&
@@ -764,10 +764,14 @@ export class AutopilotSupervisor {
           return false;
         }
       }
+      // A malformed release record is not an ordinary dead lease: treating it
+      // as reclaimable would let forged handoff provenance bypass validation.
+      if (owner?.released === true) return false;
       const stale =
         this.now() - Date.parse(owner.heartbeatAt || 0) >
         Number(policy.leaseTimeoutSeconds || 900) * 1000;
-      if (!stale || (this.isProcessAlive(owner.pid) && owner.reclaimed !== true)) return false;
+      const ownerAlive = this.isProcessAlive(owner.pid);
+      if (ownerAlive ? (!stale || owner.reclaimed !== true) : false) return false;
       try {
         fs.rmSync(lease, { recursive: true, force: true });
         fs.mkdirSync(lease);
