@@ -253,6 +253,17 @@ export function taskFor(step, stage, job, jobDir, model) {
       noFabrication:
         "Do not invent sources, URLs, authors, dates, citations, media observations, or provenance. Refuse when authoritative evidence is absent.",
     },
+    // A deterministic validator may reject an otherwise in-scope authored package.
+    // Preserve the exact feedback for a bounded repair writer; it never gains
+    // authority to alter the validator, source, or control-plane files.
+    repairContext: step.repairFailure
+      ? {
+          validator: step.repairFailure.validator || null,
+          error: step.repairFailure.error || "deterministic validation failed",
+          instruction:
+            "Repair only the declared episode artifacts to satisfy the deterministic validator. Preserve claims unless authoritative evidence supports them. Do not change validators, source, runtime control files, or any undeclared artifact.",
+        }
+      : null,
     jobDir,
     model,
     workerOrchestration: {
@@ -763,6 +774,7 @@ export class AutopilotSupervisor {
       language = fs.existsSync(profileFile)
         ? json(profileFile)?.audience?.language
         : null;
+    let lastArtifactAuthor = null;
     if (!contract?.workflow)
       return {
         ok: false,
@@ -799,6 +811,33 @@ export class AutopilotSupervisor {
           script: step.packageScript,
           args,
         });
+        // Never rerun an unchanged validator. One feedback-driven repair is allowed
+        // only for the immediately preceding producer and only when it changes its
+        // declared episode artifacts within the existing mutation boundary.
+        if (!result?.ok && result?.classification === "episode-repairable" &&
+            /(validator|verifier|deterministic-review-verifier)/i.test(String(step.kind || "")) &&
+            lastArtifactAuthor) {
+          const repairStep = {
+            ...lastArtifactAuthor,
+            id: `${lastArtifactAuthor.id}-validation-repair`,
+            repairFailure: {validator: step.packageScript, error: result.error},
+          };
+          const repair = this.executeWorkflow(
+            {persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
+          );
+          if (repair?.status === "deferred-rate-limit") return repair;
+          if (!repair?.ok) return {ok: false, ...repair};
+          const changed = repair.reasoningRuns?.flatMap(run => run.changedFiles || []) || [];
+          if (!changed.length) {
+            return {ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"};
+          }
+          const retry = this.executor.runPackage({
+            root: this.root, episode: job.episode, stage, step, script: step.packageScript, args,
+          });
+          if (!retry?.ok) return {ok: false, ...retry};
+          runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
+          continue;
+        }
         if (!result?.ok) return { ok: false, ...result };
         runs.push({
           kind: "package",
@@ -861,6 +900,7 @@ export class AutopilotSupervisor {
         changedFiles: changed,
         inputEvidence: task.inputEvidence,
       });
+      if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
     }
     return { ok: true, reasoningRuns: runs };
   }
