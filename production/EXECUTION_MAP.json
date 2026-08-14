@@ -347,13 +347,9 @@
         "workflow": [
           {
             "id": "draft-independent-library-review",
-            "kind": "independent-review-draft",
-            "artifact": "assets/history/_review/library_review.json",
-            "inputs": [
-              "build/media_plan.json",
-              "assets/history/_review/library_inventory.json",
-              "assets/history/_review/library_media_bundle.json"
-            ]
+            "kind": "deterministic-producer",
+            "packageScript": "media:library:author-review",
+            "args": ["EP###"]
           },
           {
             "id": "verify-independent-library-review",

@@ -453,6 +453,11 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "OpenCode worker bridge exited 1 without a result sidecar";
   if (knownS11BridgeLaunchFailure && authority.pinnedBy === "user")
     return {eligible: true, reason: "bounded S11 OpenCode bridge recovery", failureFingerprint};
+  const knownS11PacketScopeFailure = failure.stage === "S11" &&
+    failure.classification === "engineering-repair-required" &&
+    failure.message === "reasoning changed files outside its declared writable artifact scope";
+  if (knownS11PacketScopeFailure && authority.pinnedBy === "user")
+    return {eligible: true, reason: "bounded S11 isolated review-packet recovery", failureFingerprint};
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
     return {eligible: false, reason: "reapproval predates terminal failure"};
