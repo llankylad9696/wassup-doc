@@ -300,17 +300,12 @@ export function resolveReasoningModel(root, policy) {
     reasoning.allowHeavyEscalation === true
   )
     throw new Error("heavy escalation is unsupported in Phase 3.4");
-  if (
-    reasoning.tier !== "cheap" ||
-    /terra|heavy|xhigh/i.test(String(reasoning.codexModel || ""))
-  )
+  if (reasoning.tier !== "cheap" || /terra|heavy|xhigh/i.test(String(reasoning.codexModel || "")))
     throw new Error(
       "normal autopilot reasoning may not select an above-ceiling model",
     );
-  if (typeof reasoning.codexModel !== "string" || !reasoning.codexModel.trim())
-    throw new Error(
-      "explicit cheap-tier Codex CLI model identifier is required",
-    );
+  if (policy.reasoningAdapter === "opencode-go") return {adapter:"opencode-go",model:reasoning.codexModel||null,tier:"cheap",ceiling,escalated:false};
+  if (typeof reasoning.codexModel !== "string" || !reasoning.codexModel.trim()) throw new Error("explicit cheap-tier Codex CLI model identifier is required");
   return {
     model: reasoning.codexModel,
     tier: "cheap",
@@ -318,6 +313,29 @@ export function resolveReasoningModel(root, policy) {
     escalated: false,
   };
 }
+
+export function validateArtifactProposal({root,task,result}) {
+  const proposal=result?.proposal;
+  if (!proposal || proposal.runId!==task.runId || proposal.episode!==task.episode || proposal.stage!==task.stage || proposal.workflowStep!==task.workflowStep) return {ok:false,error:"structured artifact proposal identity mismatch"};
+  if (!Array.isArray(proposal.artifacts) || !proposal.artifacts.length) return {ok:false,error:"structured artifact proposal has no artifacts"};
+  const allowed=new Set(task.allowedArtifacts.map(norm)), seen=new Set();
+  for (const artifact of proposal.artifacts) {
+    const p=norm(artifact?.path);
+    if (!p || path.isAbsolute(p) || p.split("/").includes("..") || p!==p.replace(/^\.\//,"")) return {ok:false,error:"structured artifact proposal contains an unsafe path"};
+    if (!allowed.has(p) || seen.has(p) || typeof artifact.content!=="string") return {ok:false,error:"structured artifact proposal contains undeclared or malformed artifact"};
+    seen.add(p);
+    const evidence=task.inputEvidence||[];
+    if (proposal.inputEvidence && !isDeepStrictEqual(proposal.inputEvidence,evidence)) return {ok:false,error:"structured artifact proposal input evidence mismatch"};
+  }
+  if (seen.size!==allowed.size) return {ok:false,error:"structured artifact proposal does not cover the declared artifact set"};
+  for (const evidence of task.inputEvidence||[]) {
+    const file=path.join(root,norm(evidence.path));
+    if (!evidence.path || path.isAbsolute(norm(evidence.path)) || norm(evidence.path).split("/").includes("..") || !fs.existsSync(file) || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+  }
+  for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
+  return {ok:true};
+}
+function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); fs.renameSync(tmp,file); }
 // Generic package exit codes have no canonical provider-retry evidence path. Stage-runner
 // failures record an exit/error but no provider-specific authority, so they fail closed.
 export function classifyPackageFailure(result, step) {
@@ -610,6 +628,10 @@ export class AutopilotSupervisor {
         }
       });
     if (active) return path.join(p.active, active.name);
+    const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+    }).find(Boolean);
+    if (blocked) return blocked;
     const incoming = fs
         .readdirSync(p.inbox, { withFileTypes: true })
         .filter(
@@ -920,7 +942,9 @@ export class AutopilotSupervisor {
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
         before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
         result = this.reasoningAdapter.run(task),
-        controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
+        proposalCheck = result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true};
+      if (!proposalCheck.ok) return {ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]};
+      let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
       if (isolateParentHeartbeat && !controlAfter) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))};
       const afterObserved = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root),
         after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlAfter,afterObserved) : afterObserved;

@@ -59,6 +59,15 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
 };
 }
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
+  if (task.model?.adapter === "opencode-go" && task.webSearch !== "live") {
+    const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
+    const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
+    fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
+    const child=spawn(process.execPath,[path.join(root,"build/tools/episode_worker_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
+    const launchError=child.status===null&&child.error;
+    let bridge={}; try { bridge=JSON.parse(fs.readFileSync(resultFile,"utf8")); } catch {}
+    return {ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"opencode-go-direct",stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`OpenCode worker bridge failed: ${child.error.message}`:bridge.error,proposal:bridge.proposal||null,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
+  }
   const codex=resolveLauncher();
   if (!codex.found) return {ok:false,classification:"credential-blocked",error:codex.error};
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};
