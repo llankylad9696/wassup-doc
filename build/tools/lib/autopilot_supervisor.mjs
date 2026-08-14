@@ -442,6 +442,7 @@ export function terminalRepairEligibility(job, authority) {
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
     return {eligible: false, reason: "reapproval predates terminal failure"};
+  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   const historicalDefect008 = failure.stage === "S05" &&
     failure.classification === "nonretryable" && failure.message === "transcribe exit: exit 1" &&
     state.startupComplete === true &&
@@ -455,7 +456,6 @@ export function terminalRepairEligibility(job, authority) {
   // Its original one-shot state is deliberately broader than S06 repair retries.
   if (historicalDefect008 && state.terminalRecovery?.attemptedAt)
     return {eligible: false, reason: "terminal recovery already attempted"};
-  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
     return {eligible: false, reason: "terminal recovery already attempted for this failure/authority pair"};
@@ -463,6 +463,11 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
   if (authority.pinnedBy !== "user")
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
+  const knownS05TranscriptionFailure = failure.stage === "S05" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "transcribe exit: exit 1";
+  if (knownS05TranscriptionFailure)
+    return {eligible: true, reason: "bounded S05 transcription retry", failureFingerprint};
   if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
     return {eligible: false, reason: "requires a newer committed engineering contract"};
   const knownS09MediaPlanFailure = failure.stage === "S09" &&
