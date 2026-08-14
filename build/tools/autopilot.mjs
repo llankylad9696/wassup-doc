@@ -66,6 +66,13 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
     const child=spawn(process.execPath,[path.join(root,"build/tools/episode_worker_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
     const launchError=child.status===null&&child.error;
     let bridge={}; try { bridge=JSON.parse(fs.readFileSync(resultFile,"utf8")); } catch {}
+    // A bridge launch can fail before its own finally path writes a result.  The
+    // caller declared both sidecars, so persist a literal failure sidecar here
+    // rather than turning an infrastructure error into false provenance drift.
+    if (!Object.keys(bridge).length) {
+      bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`OpenCode worker bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`OpenCode worker bridge exited ${child.status} without a result sidecar`};
+      fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);
+    }
     return {ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"opencode-go-direct",stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`OpenCode worker bridge failed: ${child.error.message}`:bridge.error,proposal:bridge.proposal||null,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
   }
   const codex=resolveLauncher();
