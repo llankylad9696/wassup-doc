@@ -758,7 +758,7 @@ export class AutopilotSupervisor {
       const stale =
         this.now() - Date.parse(owner.heartbeatAt || 0) >
         Number(policy.leaseTimeoutSeconds || 900) * 1000;
-      if (!stale || this.isProcessAlive(owner.pid)) return false;
+      if (!stale || (this.isProcessAlive(owner.pid) && owner.reclaimed !== true)) return false;
       try {
         fs.rmSync(lease, { recursive: true, force: true });
         fs.mkdirSync(lease);
