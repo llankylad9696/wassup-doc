@@ -291,8 +291,10 @@
         "workflow": [
           {
             "id": "author-media-plan",
-            "kind": "author",
+            "kind": "deterministic-producer",
             "artifact": "build/media_plan.json",
+            "packageScript": "media:plan:author",
+            "args": ["EP###"],
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json"

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController} from "./lib/recovery_resolver.mjs";
+const ROOT=process.cwd();
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-")),ep="EP742",journal={active:{},history:[]};
 const write=(p,x="{}")=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,x);};
@@ -51,6 +52,12 @@ const productionMap=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),"produ
 assert.equal(productionMap.stages.find(row=>row.id==="S01")?.recoveryExcluded,true,"production S01 remains recovery-excluded");assert.deepEqual(productionMap.stages.find(row=>row.id==="S02")?.requires,["S01"],"production S02 still requires S01");
 assert.equal(s18?.unattended?.safe,true,"production S18 remains unattended-safe");assert.notEqual(s19?.unattended?.safe,true,"production S19 must not become unattended-safe");assert.equal(s22?.unattended?.safe,true,"production S22 remains unattended-safe");assert.equal(s25?.owner,"outer-supervisor","production S25 is outer-supervisor-owned");assert.equal(s19Decision.action,ResumeAction.STOP,"recovery must stop at S19");assert.match(s19Decision.reason,/OUTER_SUPERVISOR_BOUNDARY/,"S19 stop must be classified as an outer-supervisor boundary");assert.equal(commandFor(s19,ep),null,"recovery must not fabricate a one-line music apply command for the outer workflow");
 const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stages.find(row=>row.id==="S24");
+const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
+assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");
+assert.equal(s09Workflow[0].kind,"deterministic-producer","S09 must not use generic reasoning to author the deterministic media plan");
+assert.equal(s09Workflow[0].artifact,"build/media_plan.json","S09 producer owns the canonical media-plan artifact");
+assert.match(fs.readFileSync(path.join(ROOT,"build","tools","author_grocery_media_plan.mjs"),"utf8"),/episodeFrom\(ROOT,\s*process\.argv/,"S09 producer resolves the explicit episode through episodeFrom");
+assert.match(fs.readFileSync(path.join(ROOT,"build","tools","validate_media_plan.mjs"),"utf8"),/plan\.episode|episode/,"S09 validator remains episode-bound");
 assert.deepEqual(s23.outerSupervisor.workflow[0],{id:"generate-composition",kind:"producer",packageScript:"gen",args:[],env:{EPISODE_ID:"EP###"}},"S23 uses the guarded gen package with explicit EPISODE_ID transport");
 assert.deepEqual(s24.outerSupervisor.workflow.map(step=>[step.packageScript,step.args]),[["slice",["EP###"]],["audit",["videos/EP###/chapters"]]],"S24 always slices before auditing the canonical episode chapters");
 for(const stage of productionMap.stages.filter(stage=>!stage.recoveryExcluded))assert(stage.unattended?.safe===true||stage.recoveryAuthoritativeCheckpoint===true||stage.persistentSupervisor?.workflow||stage.outerSupervisor?.workflow,`${stage.id} has explicit autonomous production ownership`);
