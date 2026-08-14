@@ -191,6 +191,10 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
 "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
+  "build/tools/phase35_closure_audit.mjs", // source-level assertion that the reserved EP900 canary is refused before execution
+  "build/tools/test_architecture_regressions.mjs", // source-level assertion for the same mandatory EP900 refusal
+  "build/tools/test_wassupdoc_autonomous.mjs", // temporary-directory EP002 fixture plus negative EP900 no-side-effect checks
+  "build/tools/wassupdoc_autonomous.mjs", // EP900 is the deliberately reserved synthetic identity this live controller must reject
   "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements

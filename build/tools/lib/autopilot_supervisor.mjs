@@ -80,6 +80,8 @@ export function isProtectedPath(relative) {
   return (
     p === "package.json" ||
     p === "package-lock.json" ||
+    p === "build/stage_journal.json" ||
+    p === "build/STAGE_STATUS.md" ||
     p.startsWith("build/tools/") ||
     p.startsWith("build/config/") ||
     p.startsWith("production/") ||
@@ -111,49 +113,97 @@ export function changedFiles(before, after) {
 const STAGE_JOURNAL = "build/stage_journal.json", STAGE_STATUS = "build/STAGE_STATUS.md";
 const validStageRunId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
 const hasOwn = (value,key) => Object.prototype.hasOwnProperty.call(value || {},key);
+const STAGE_HISTORY_CAP = 499;
+const PARENT_STAGE_RUN_KEYS = new Set(["runId","stage","status","agent","episode","pid","parentRunId","startedAt","updatedAt","next","command","details","note"]);
+function validParentStageRun(run,runId) {
+  return run?.runId === runId && validStageRunId(runId) && ["started","running"].includes(run.status) &&
+    Object.keys(run).every(key=>PARENT_STAGE_RUN_KEYS.has(key)) &&
+    typeof run.stage === "string" && run.stage.length > 1 && typeof run.agent === "string" && run.agent.length > 0 &&
+    (run.episode == null || /^EP\d{3}$/i.test(run.episode)) && Number.isInteger(run.pid) && run.pid > 0 &&
+    (run.parentRunId == null || validStageRunId(run.parentRunId)) && Number.isFinite(Date.parse(run.startedAt || "")) &&
+    timestampAdvances(run.startedAt,run.updatedAt) && typeof run.next === "string" && Array.isArray(run.command) &&
+    run.command.every(value=>typeof value === "string") && run.details && typeof run.details === "object" && !Array.isArray(run.details) &&
+    (!hasOwn(run,"note") || typeof run.note === "string");
+}
 function journalTransientPaths(root) {
   const build=path.join(root,"build");
-  try { return fs.readdirSync(build).filter(name => name === "stage_journal.json.lock" || /^stage_journal\.json\.\d+\.tmp$/.test(name)); }
+  try { return fs.readdirSync(build).filter(name => name === "stage_journal.json.lock" || /^stage_journal\.json\.\d+\.tmp$/.test(name) || /^STAGE_STATUS\.md\.\d+\.tmp$/.test(name)); }
   catch { return []; }
 }
-function quiesceStageJournal(root,runId) {
-  if (!validStageRunId(runId)) return false;
-  for(let attempt=0;attempt<8;attempt++) {
-    if (!journalTransientPaths(root).length) return true;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);
-  }
-  return false;
+function stageStatusMatches(journal,status,runId) {
+  const active=journal?.active?.[runId];
+  if (journal?.schemaVersion !== 1 || !journal.active || typeof journal.active !== "object" || Array.isArray(journal.active) || !Array.isArray(journal.history) || !Number.isFinite(Date.parse(journal.updatedAt || "")) || !validParentStageRun(active,runId)) return false;
+  const rendered=renderStageStatus(journal,{nowMs:Date.parse(journal.updatedAt),isRunAlive:pid => pid === active.pid});
+  return status === rendered;
 }
-function controlPlaneObservation(root,runId) {
-  if (!quiesceStageJournal(root,runId)) return null;
+export function controlPlaneObservation(root,runId) {
+  if (!validStageRunId(runId)) return null;
   const journalFile=path.join(root,STAGE_JOURNAL), statusFile=path.join(root,STAGE_STATUS);
-  if (!fs.existsSync(journalFile) || !fs.existsSync(statusFile)) return null;
-  const journalRaw=fs.readFileSync(journalFile,"utf8"), status=fs.readFileSync(statusFile,"utf8");
-  try { return {journal:JSON.parse(journalRaw),status,journalSha:crypto.createHash("sha256").update(journalRaw).digest("hex"),statusSha:crypto.createHash("sha256").update(status).digest("hex")}; }
-  catch { return null; }
+  for(let attempt=0;attempt<40;attempt++) {
+    if (journalTransientPaths(root).length) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25); continue; }
+    if (!fs.existsSync(journalFile) || !fs.existsSync(statusFile)) return null;
+    try {
+      const journalRaw=fs.readFileSync(journalFile,"utf8"), status=fs.readFileSync(statusFile,"utf8");
+      if (journalTransientPaths(root).length) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25); continue; }
+      if (journalRaw !== fs.readFileSync(journalFile,"utf8") || status !== fs.readFileSync(statusFile,"utf8")) continue;
+      const journal=JSON.parse(journalRaw);
+      if (!stageStatusMatches(journal,status,runId)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25); continue; }
+      return {journal,status,journalSha:crypto.createHash("sha256").update(journalRaw).digest("hex"),statusSha:crypto.createHash("sha256").update(status).digest("hex")};
+    } catch { return null; }
+  }
+  return null;
 }
 function timestampAdvances(before,after) {
   const oldTime=Date.parse(before || ""), newTime=Date.parse(after || "");
   return Number.isFinite(oldTime) && Number.isFinite(newTime) && newTime >= oldTime;
 }
+function addedHeartbeatEvents(priorHistory,nextHistory) {
+  if (!Array.isArray(priorHistory) || !Array.isArray(nextHistory) || nextHistory.length > STAGE_HISTORY_CAP) return null;
+  for(let overlap=Math.min(priorHistory.length,nextHistory.length);overlap>=0;overlap--) {
+    const retained=priorHistory.slice(priorHistory.length-overlap), prefix=nextHistory.slice(0,overlap), added=nextHistory.slice(overlap);
+    if (!added.length || !isDeepStrictEqual(retained,prefix)) continue;
+    if (isDeepStrictEqual([...priorHistory,...added].slice(-STAGE_HISTORY_CAP),nextHistory)) return added;
+  }
+  return null;
+}
 export function verifiedCurrentStageHeartbeat({root=process.cwd(),runId,before,after}={}) {
   if (!validStageRunId(runId) || !before?.journal || !after?.journal || typeof before.status !== "string" || typeof after.status !== "string") return false;
   const prior=before.journal, next=after.journal, priorRun=prior.active?.[runId], nextRun=next.active?.[runId];
-  if (!priorRun || !nextRun || !timestampAdvances(prior.updatedAt,next.updatedAt) || !timestampAdvances(priorRun.updatedAt,nextRun.updatedAt) || nextRun.status !== "running") return false;
-  if (hasOwn(nextRun,"note") && typeof nextRun.note !== "string") return false;
-  const expectedRun={...priorRun,status:"running",updatedAt:nextRun.updatedAt};
-  if (hasOwn(nextRun,"note")) expectedRun.note=nextRun.note;
-  const expected={...prior,updatedAt:next.updatedAt,active:{...prior.active,[runId]:expectedRun}};
-  expected.history=[...(prior.history || []),{...expectedRun,event:"running"}].slice(-499);
+  if (!validParentStageRun(priorRun,runId) || !validParentStageRun(nextRun,runId) || !timestampAdvances(prior.updatedAt,next.updatedAt)) return false;
+  if (!stageStatusMatches(prior,before.status,runId) || !stageStatusMatches(next,after.status,runId)) return false;
+  const events=addedHeartbeatEvents(prior.history,next.history);
+  if (!events) return false;
+  let current={...priorRun};
+  for(const event of events) {
+    if (event?.event !== "running" || event.runId !== runId || event.status !== "running" || !timestampAdvances(current.updatedAt,event.updatedAt)) return false;
+    if (hasOwn(event,"note") && (typeof event.note !== "string" || (!hasOwn(current,"note") && !event.note))) return false;
+    if (hasOwn(current,"note") && !hasOwn(event,"note")) return false;
+    const expectedEvent={...current,status:"running",updatedAt:event.updatedAt};
+    if (hasOwn(event,"note")) expectedEvent.note=event.note;
+    if (!isDeepStrictEqual(event,{...expectedEvent,event:"running"})) return false;
+    current=expectedEvent;
+  }
+  if (!timestampAdvances(current.updatedAt,next.updatedAt) || !isDeepStrictEqual(nextRun,current)) return false;
+  const expected={...prior,updatedAt:next.updatedAt,active:{...prior.active,[runId]:current},history:next.history};
   if (!isDeepStrictEqual(next,expected)) return false;
-  const rendered=renderStageStatus(next,{nowMs:Date.parse(next.updatedAt),isRunAlive:pid => pid === nextRun.pid || (() => { try { process.kill(pid,0); return true; } catch (error) { return error?.code !== "ESRCH"; } })()});
-  return after.status === rendered;
+  return true;
 }
-export function removeVerifiedCurrentStageHeartbeat({root=process.cwd(),runId,before,after,beforeFiles,afterFiles,changed=[]}={}) {
-  const changedSet=new Set(changed.map(norm));
-  const observedExactly=beforeFiles?.get?.(STAGE_JOURNAL) === before?.journalSha && beforeFiles?.get?.(STAGE_STATUS) === before?.statusSha && afterFiles?.get?.(STAGE_JOURNAL) === after?.journalSha && afterFiles?.get?.(STAGE_STATUS) === after?.statusSha;
-  if (!observedExactly || !changedSet.has(STAGE_JOURNAL) || !changedSet.has(STAGE_STATUS) || !verifiedCurrentStageHeartbeat({root,runId,before,after})) return changed;
-  return changed.filter(file => ![STAGE_JOURNAL,STAGE_STATUS].includes(norm(file)));
+export function snapshotReasoningFiles(root,runId,observation,existing=snapshotFiles(root)) {
+  const out=new Map(existing);
+  const run=observation?.journal?.active?.[runId];
+  if (!validStageRunId(runId) || !run || run.runId !== runId) return out;
+  for(const file of [STAGE_JOURNAL,STAGE_STATUS,"build/stage_journal.json.lock",`build/stage_journal.json.${run.pid}.tmp`,`build/STAGE_STATUS.md.${run.pid}.tmp`]) out.delete(file);
+  return out;
+}
+export function removeVerifiedCurrentStageHeartbeat({root=process.cwd(),runId,before,after,changed=[]}={}) {
+  const effective=new Set(changed.map(norm));
+  if (before?.journalSha !== after?.journalSha) effective.add(STAGE_JOURNAL);
+  if (before?.statusSha !== after?.statusSha) effective.add(STAGE_STATUS);
+  const controlChanged=[STAGE_JOURNAL,STAGE_STATUS].filter(file=>effective.has(file));
+  if (controlChanged.length === 2 && verifiedCurrentStageHeartbeat({root,runId,before,after})) {
+    effective.delete(STAGE_JOURNAL); effective.delete(STAGE_STATUS);
+  }
+  return [...effective].sort();
 }
 export function reasoningSidecarPaths(task, root = process.cwd()) {
   const runDir = path.join(task.jobDir, "reasoning-runs");
@@ -772,21 +822,21 @@ export class AutopilotSupervisor {
         };
       });
       const currentStageRunId = process.env.STAGE_RUN_ID,
-        controlBefore = controlPlaneObservation(this.root,currentStageRunId),
-        before = this.observeChanges
-          ? this.observeChanges("before", task)
-          : snapshotFiles(this.root),
+        isolateParentHeartbeat = validStageRunId(currentStageRunId),
+        controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
+      if (isolateParentHeartbeat && !controlBefore) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]};
+      const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
+        before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
         result = this.reasoningAdapter.run(task),
-        controlAfter = controlPlaneObservation(this.root,currentStageRunId),
-        after = this.observeChanges
-          ? this.observeChanges("after", task)
-          : snapshotFiles(this.root);
+        controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
+      if (isolateParentHeartbeat && !controlAfter) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))};
+      const afterObserved = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root),
+        after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlAfter,afterObserved) : afterObserved;
       let changed = changedFiles(before, after);
-      if (result?.status === "deferred-rate-limit") return result;
       const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
       if (!sidecars.ok) return {ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed};
       changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
-      changed = removeVerifiedCurrentStageHeartbeat({root:this.root,runId:currentStageRunId,before:controlBefore,after:controlAfter,beforeFiles:before,afterFiles:after,changed});
+      if (isolateParentHeartbeat) changed = removeVerifiedCurrentStageHeartbeat({root:this.root,runId:currentStageRunId,before:controlBefore,after:controlAfter,changed});
       const allowed = new Set(task.allowedArtifacts.map(norm));
       const forbidden = changed.filter((file) => !allowed.has(norm(file)));
       if (forbidden.length) {
@@ -801,6 +851,7 @@ export class AutopilotSupervisor {
           unauthorized: forbidden,
         };
       }
+      if (result?.status === "deferred-rate-limit") return result;
       if (!result?.ok) return { ok: false, ...result };
       runs.push({
         kind: task.kind,
