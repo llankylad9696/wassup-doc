@@ -60,6 +60,8 @@ for (const stage of map.stages || []) {
   }
 }
 const s06 = map.stages.find(stage => stage.id === "S06");
+const s11 = map.stages.find(stage => stage.id === "S11");
+if (!s11?.evidence?.includes("assets/history/_review/library_review_attestation.json") || !read("build/tools/verify_library_review.mjs").includes("library_review_attestation.json")) fail.push("S11 requires an owned-library review attestation that its verifier does not produce");
 const s06Workflow = s06?.persistentSupervisor?.workflow || [];
 if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-grocery-research-queries", "research-grocery-evidence", "author-script-evidence", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
 if (s06Workflow[0]?.kind !== "author" || s06Workflow[0]?.artifact !== "research/EP###/grocery_queries.json" || Object.hasOwn(s06Workflow[0] || {}, "webSearch")) fail.push("S06 query author must derive queries without live search");
