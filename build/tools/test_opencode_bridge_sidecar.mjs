@@ -12,5 +12,6 @@ assert.equal(result.ok,false,"failed bridge launch is not successful");
 assert.equal(result.classification,"engine-not-ready","failed bridge launch is infrastructure, not provenance drift");
 const sidecar=JSON.parse(fs.readFileSync(path.join(jobDir,"reasoning-runs","reasoning-test.result.json"),"utf8"));
 assert.equal(sidecar.classification,"engine-not-ready","failed bridge launch writes its required result sidecar");
+assert.deepEqual(sidecar,result,"result sidecar is the exact adapter result the supervisor validates");
 fs.rmSync(root,{recursive:true,force:true});
 console.log("test_opencode_bridge_sidecar: PASS (bridge launch failures retain a truthful result sidecar)");
