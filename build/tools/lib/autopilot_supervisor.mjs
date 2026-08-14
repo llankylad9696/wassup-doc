@@ -540,6 +540,7 @@ export class AutopilotSupervisor {
     instanceId,
     beforeReserveMkdir,
     isProcessAlive,
+    processId = process.pid,
     gitHead,
   }) {
     this.root = root;
@@ -550,6 +551,7 @@ export class AutopilotSupervisor {
     this.instanceId = instanceId || crypto.randomUUID();
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
+    this.processId = processId;
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -692,7 +694,7 @@ export class AutopilotSupervisor {
       writeOwner = (reclaimed) =>
         atomicJson(ownerFile, {
           instanceId: this.instanceId,
-          pid: process.pid,
+          pid: this.processId,
           heartbeatAt: this.timestamp(),
           ...(reclaimed ? { reclaimed: true } : {}),
         });
@@ -708,7 +710,29 @@ export class AutopilotSupervisor {
       } catch {
         return false;
       }
-      if (owner.instanceId === this.instanceId) return true;
+      if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released)
+        return true;
+      // A handoff is valid only when the current owner recorded it itself.  This
+      // is deliberately the sole live-owner takeover route: stale/crashed owners
+      // still require the existing stale-heartbeat plus definite-death proof.
+      const released =
+        owner?.released === true &&
+        owner?.release?.instanceId === owner.instanceId &&
+        owner?.release?.pid === owner.pid &&
+        owner?.release?.reason === "engine-not-ready" &&
+        Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
+      if (released) {
+        try {
+          const archive = `${lease}.released.${owner.instanceId}`;
+          if (fs.existsSync(archive)) return false;
+          fs.renameSync(lease, archive);
+          fs.mkdirSync(lease);
+          writeOwner(true);
+          return true;
+        } catch {
+          return false;
+        }
+      }
       const stale =
         this.now() - Date.parse(owner.heartbeatAt || 0) >
         Number(policy.leaseTimeoutSeconds || 900) * 1000;
@@ -727,9 +751,31 @@ export class AutopilotSupervisor {
     const owner = path.join(dir, ".supervisor-lease", "owner.json");
     if (fs.existsSync(owner)) {
       const value = json(owner);
-      if (value.instanceId === this.instanceId)
+      if (value.instanceId === this.instanceId && value.pid === this.processId && !value.released)
         atomicJson(owner, { ...value, heartbeatAt: this.timestamp() });
     }
+  }
+  releaseLease(dir, reason) {
+    const owner = path.join(dir, ".supervisor-lease", "owner.json");
+    let value;
+    try {
+      value = json(owner);
+    } catch {
+      return null;
+    }
+    // No caller can release a peer's lease, including a live peer with a copied
+    // instance id.  Unknown/malformed ownership is intentionally fail-closed.
+    if (
+      value?.released ||
+      value?.instanceId !== this.instanceId ||
+      value?.pid !== this.processId ||
+      reason !== "engine-not-ready"
+    )
+      return null;
+    const releasedAt = this.timestamp();
+    const release = { instanceId: this.instanceId, pid: this.processId, reason, releasedAt };
+    atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
+    return release;
   }
   reserve(policy, job) {
     const p = this.paths(policy);
@@ -963,7 +1009,7 @@ export class AutopilotSupervisor {
     try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
   }
-  run({ dryRun = false, stopBefore = null } = {}) {
+  run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
     const policy = readPolicy(this.root),
       claim = this.claim(policy);
     if (!claim) return { status: "idle" };
@@ -1209,6 +1255,19 @@ export class AutopilotSupervisor {
               : null,
           },
         });
+        if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
+          const release = this.releaseLease(dir, classification);
+          if (release) {
+            this.persist(dir, job, {
+              leaseRelease: {
+                ...release,
+                recordedAt: this.timestamp(),
+                handoff: "owner-controlled",
+              },
+            });
+            return { status: "relinquished", reason: classification, release };
+          }
+        }
         return { status };
       }
       const next = {
