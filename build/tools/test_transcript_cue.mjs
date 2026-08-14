@@ -142,6 +142,11 @@ check("the round tens are covered", () => {
   assert.ok(findCue(wordsFrom("we counted to 90"), tokenize("to ninety")));
 });
 
+check("possessive ASR spelling resolves without broad fuzzy matching", () => {
+  assert.ok(findCue(wordsFrom("Thomas's Original English Muffins"), tokenize("Thomas' Original English Muffins")));
+  assert.ok(findCue(wordsFrom("Martin's Potato Bread"), tokenize("Martin Potato Bread")));
+});
+
 check("COMPOUND numbers are deliberately NOT equivalent, and fail loudly", () => {
   // Documented limitation: equivalence is per-token, so "twenty five" (two tokens) can never equal
   // "25" (one). Pinned so it stays a KNOWN failure rather than becoming a silent near-match if the

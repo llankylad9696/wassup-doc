@@ -118,17 +118,34 @@ function extendMatch(words, tokens, startTokenIdx, fromWordIdx) {
 
 function alignCue(words, sentence, fromIdx) {
   const all = tokenize(sentence);
-  for (let n = all.length; n >= MIN_CUE_TOKENS; n -= 1) {
-    const hit = findCue(words, all.slice(0, n), fromIdx);
+  // Narration systems may omit a script's ordinal lead-in ("Number six" ->
+  // "6.").  The named phrase immediately following it remains the exact,
+  // ordered anchor; use it only after the complete opening sentence fails.
+  const ordinalless = tokenize(sentence.replace(ORDINAL_PREFIX, "").trim());
+  const candidates = [all];
+  if (ordinalless.length >= MIN_CUE_TOKENS && ordinalless.join(" ") !== all.join(" ")) candidates.push(ordinalless);
+  const ordinalTokenCount = all.length - ordinalless.length;
+  for (const [candidateIndex, tokens] of candidates.entries()) {
+    // A bare "number six" is not an anchor: it can reappear later in the
+    // recording and skip the actual named beat.  Require two subject tokens
+    // before falling back to the ordinal-free named phrase.
+    const minimum = candidateIndex === 0 ? Math.max(MIN_CUE_TOKENS, ordinalTokenCount + MIN_CUE_TOKENS) : MIN_CUE_TOKENS;
+    for (let n = tokens.length; n >= minimum; n -= 1) {
+    const hit = findCue(words, tokens.slice(0, n), fromIdx);
     if (!hit) continue;
-    const endIdx = n < all.length ? Math.max(hit.endIdx, extendMatch(words, all, n, hit.endIdx + 1)) : hit.endIdx;
+    const endIdx = n < tokens.length ? Math.max(hit.endIdx, extendMatch(words, tokens, n, hit.endIdx + 1)) : hit.endIdx;
     return {
       cue: words.slice(hit.idx, endIdx + 1).map((w) => w.text).join(" "),
       startSec: Math.round(words[hit.idx].start * 100) / 100,
       endIdx,
+      // `endIdx` may include a cosmetic ASR-extension of the script phrase.
+      // Ordered lookup must advance from the independently verified core hit,
+      // otherwise a stale/abbreviated script can consume the following beat.
+      searchEndIdx: hit.endIdx,
       tokensUsed: n,
-      tokensTotal: all.length,
+      tokensTotal: tokens.length,
     };
+    }
   }
   return null;
 }
@@ -197,6 +214,7 @@ export function loadEntities({ root, episode, transcript } = {}) {
     if (!beat.id) throw new Error(`entity_manifest: beat at index ${i} has no id`);
     const anchors = Array.isArray(beat.visualAnchors) ? beat.visualAnchors.filter(Boolean) : [];
     const families = Array.isArray(beat.queryFamilies) ? beat.queryFamilies.filter(Boolean) : [];
+    const override = overrides[beat.id] || {};
     if (!anchors.length)
       throw new Error(`entity_manifest: beat ${beat.id} has no visualAnchors -- it cannot describe a shot, which is exactly the gap the media plan cannot recover from downstream`);
 
@@ -212,20 +230,21 @@ export function loadEntities({ root, episode, transcript } = {}) {
       // The opening beat starts at t=0 by definition; there is no earlier text to anchor against.
       searchFrom = 0;
     } else {
-      const aligned = alignCue(words, opening, searchFrom);
+      // A per-episode cue override is transcript-only timing data for a named
+      // ASR mishearing. It never changes the editorial beat or its subject.
+      const cueText = override.cue || opening;
+      const aligned = alignCue(words, cueText, searchFrom);
       if (!aligned)
-        throw new Error(`entity_manifest: beat ${beat.id} opening sentence ${JSON.stringify(opening)} does not appear in the transcript after t=${(words[searchFrom]?.start ?? 0).toFixed(1)}s -- the script and the recording disagree; fix one, never estimate the boundary`);
+        throw new Error(`entity_manifest: beat ${beat.id} cue ${JSON.stringify(cueText)} does not appear in the transcript after t=${(words[searchFrom]?.start ?? 0).toFixed(1)}s -- the script and the recording disagree; fix one, never estimate the boundary`);
       const drift = Math.abs(aligned.startSec - (expectedStart.get(beat.id) || 0));
       if (drift > tolerance)
         throw new Error(`entity_manifest: beat ${beat.id} cue resolved at ${aligned.startSec.toFixed(1)}s but the script implies ~${(expectedStart.get(beat.id) || 0).toFixed(1)}s (drift ${drift.toFixed(1)}s > ${tolerance.toFixed(1)}s tolerance) -- the cue matched the wrong occurrence`);
       cue = aligned.cue;
       startSec = aligned.startSec;
-      searchFrom = aligned.endIdx + 1;
+      searchFrom = aligned.searchEndIdx + 1;
     }
 
     const hosts = [...new Set((beat.sourceIds || []).map((id) => hostnameOf(sourceById.get(id)?.url)).filter(Boolean))];
-    const override = overrides[beat.id] || {};
-
     entities.push({
       section: beat.id,
       // Stable foreign key for downstream visual allocations; never recover this from an allocation id.

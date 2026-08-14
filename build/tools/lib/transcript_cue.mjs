@@ -79,7 +79,11 @@ for (const [tens, tensValue] of [["twenty", 20], ["thirty", 30], ["forty", 40], 
   }
 }
 const canon = (n) => { const v = NUM_WORDS[n]; return v != null ? String(v) : n; };
-const eq = (a, b) => a === b || canon(a) === canon(b);
+// AssemblyAI often changes possessive spelling at named entities ("Thomas'" ->
+// "Thomas's").  Treat the one trailing-s variation as equivalent, matching the
+// bounded extension rule used by the entity manifest; do not introduce general
+// fuzzy matching or multi-token number guesses.
+const eq = (a, b) => a === b || a === `${b}s` || b === `${a}s` || canon(a) === canon(b);
 
 export const tokenize = (phrase) => phrase.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
 
