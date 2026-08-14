@@ -638,7 +638,7 @@ export class AutopilotSupervisor {
       });
     if (active) return path.join(p.active, active.name);
     const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
-      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
     const incoming = fs
@@ -750,7 +750,7 @@ export class AutopilotSupervisor {
         owner?.released === true &&
         owner?.release?.instanceId === owner.instanceId &&
         owner?.release?.pid === owner.pid &&
-        owner?.release?.reason === "engine-not-ready" &&
+        ["engine-not-ready","terminal-repair-ineligible"].includes(owner?.release?.reason) &&
         Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
       if (released) {
         try {
@@ -800,7 +800,7 @@ export class AutopilotSupervisor {
       value?.released ||
       value?.instanceId !== this.instanceId ||
       value?.pid !== this.processId ||
-      reason !== "engine-not-ready"
+      !["engine-not-ready","terminal-repair-ineligible"].includes(reason)
     )
       return null;
     const releasedAt = this.timestamp();
@@ -1062,8 +1062,10 @@ export class AutopilotSupervisor {
       if (job.state?.status === "failed-nonretryable") {
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
         const eligibility = terminalRepairEligibility(job, authority);
-        if (!eligibility.eligible)
+        if (!eligibility.eligible) {
+          this.releaseLease(dir, "terminal-repair-ineligible");
           return {status: "failed-nonretryable", reason: eligibility.reason};
+        }
         const previous = job.state.failure || job.failure;
         this.persist(dir, job, {
           status: "claimed",
