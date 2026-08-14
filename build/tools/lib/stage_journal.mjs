@@ -71,25 +71,29 @@ function initial(root) {
   return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},history:[]};
 }
 
-function renderStatus(root,journal) {
+export function renderStageStatus(journal,{nowMs=Date.now(),isRunAlive=isAlive}={}) {
   const active=Object.values(journal.active || {}).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const lines=[`# STAGE STATUS — ${journal.project}`,`Updated: ${journal.updatedAt}`,"","This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.","",`## Last completed`,`- ${journal.lastCompleted ? `${journal.lastCompleted.stage} by ${journal.lastCompleted.agent} at ${journal.lastCompleted.completedAt}` : "none"}`];
   if (journal.lastCompleted?.next) lines.push(`- Next: ${journal.lastCompleted.next}`);
   lines.push("","## Active or interrupted work");
   if (!active.length) lines.push("- none");
   for (const item of active) {
-    const age=Date.now()-Date.parse(item.updatedAt || item.startedAt || 0);
+    const age=nowMs-Date.parse(item.updatedAt || item.startedAt || 0);
     // PARKED (2026-07-27, H1/GATE_HARDENING_AUDIT.md): a deliberate review-yield exit (e.g. the
     // semantic-QA yield) has no more heartbeats coming on purpose -- it is not stale/interrupted,
     // it is correctly waiting on a human. Never apply the staleness heuristic to it.
-    const stale=item.status==="parked" ? "PARKED" : (age > STALE_MS || !isAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
+    const stale=item.status==="parked" ? "PARKED" : (age > STALE_MS || !isRunAlive(item.pid)) ? "STALE/INTERRUPTED" : item.status.toUpperCase();
     lines.push(`- ${item.stage} — ${stale} — ${item.agent} — run ${item.runId} — heartbeat ${item.updatedAt}`);
     if (item.next) lines.push(`  - Intended next: ${item.next}`);
     if (item.command?.length) lines.push(`  - Command: ${item.command.join(" ")}`);
   }
   lines.push("","## Recovery rule","1. If an active record is fresh, do not duplicate it.","2. If it is stale, inspect its command/evidence, then resume from the last completed stage or rerun only the interrupted idempotent stage.","3. Read PIPELINE_STATE.md for committed production truth and this file for the most recent tool boundary.","");
+  return lines.join("\n");
+}
+
+function renderStatus(root,journal) {
   const file=path.join(root,"build","STAGE_STATUS.md"),tmp=`${file}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(tmp,lines.join("\n")); fs.renameSync(tmp,file);
+  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(tmp,renderStageStatus(journal)); fs.renameSync(tmp,file);
 }
 
 function mutate(root,fn) {
