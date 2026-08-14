@@ -465,6 +465,10 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
   if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
     return {eligible: false, reason: "requires a newer committed engineering contract"};
+  const knownS09MediaPlanFailure = failure.stage === "S09" &&
+    failure.message === "media:plan:author exit: exit 1";
+  if (knownS09MediaPlanFailure)
+    return {eligible: true, reason: "newer committed S09 media-plan contract", failureFingerprint};
   if (failure.classification !== "engineering-repair-required")
     return {eligible: false, reason: "terminal failure is not an engineering repair or historical Defect 008 lineage"};
   return {eligible: true, reason: "newer committed engineering contract", failureFingerprint};
