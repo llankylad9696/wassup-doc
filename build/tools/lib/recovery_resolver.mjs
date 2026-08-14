@@ -323,10 +323,10 @@ export function resolveRecovery({
     } else {
       validator = validateDeclared(root, stage, episode);
       const artifacts = evidenceFor(stage, episode);
-      if (
-        validator.ok ||
-        artifacts.some((x) => fs.existsSync(path.join(root, x)))
-      ) {
+      if (stage.recoveryAuthoritativeCheckpoint === true && validator.ok) {
+        state = RecoveryState.COMPLETED_VALID;
+        reason = `authoritative startup validator recovered absent producer record: ${validator.reason}`;
+      } else if (validator.ok || artifacts.some((x) => fs.existsSync(path.join(root, x)))) {
         state = RecoveryState.COMPLETED_STALE;
         reason = "artifact exists without a producing-stage completion";
       }

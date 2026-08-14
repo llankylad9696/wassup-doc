@@ -354,13 +354,13 @@ export function createNpmPackageLauncher({
     packageScript: script,
   });
   return {
-    run({ packageScript, argv = [] }) {
+  run({ packageScript, argv = [], env: extraEnv = {} }) {
       if (typeof npmExecPath !== "string" || !npmExecPath)
         return unavailable(packageScript);
       const result = spawn(
         nodePath,
         [npmExecPath, "run", packageScript, "--", ...argv.map(String)],
-        { cwd: root, stdio, env },
+        { cwd: root, stdio, env: { ...env, ...extraEnv } },
       );
       return { ...result, packageScript };
     },
@@ -829,7 +829,7 @@ export class AutopilotSupervisor {
       };
     for (const step of contract.workflow) {
       this.heartbeat(dir);
-      let args;
+      let args, stepEnv;
       try {
         args = (step.args || []).map((x) =>
           String(x)
@@ -841,6 +841,12 @@ export class AutopilotSupervisor {
         );
         if (args.some((x) => x === ""))
           throw new Error("authoritative channel language is missing");
+        stepEnv = Object.fromEntries(Object.entries(step.env || {}).map(([key, value]) => [
+          key,
+          String(value).replaceAll("EP###", job.episode),
+        ]));
+        if (Object.values(stepEnv).some((value) => value === ""))
+          throw new Error("workflow environment contains an unresolved value");
       } catch (error) {
         return {
           ok: false,
@@ -856,6 +862,7 @@ export class AutopilotSupervisor {
           step,
           script: step.packageScript,
           args,
+          env: stepEnv,
         });
         // Never rerun an unchanged validator. One feedback-driven repair is allowed
         // only for the immediately preceding producer and only when it changes its
@@ -878,7 +885,7 @@ export class AutopilotSupervisor {
             return {ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"};
           }
           const retry = this.executor.runPackage({
-            root: this.root, episode: job.episode, stage, step, script: step.packageScript, args,
+            root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
           if (!retry?.ok) return {ok: false, ...retry};
           runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});

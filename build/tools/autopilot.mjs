@@ -18,7 +18,7 @@ export function startupFingerprint({root,jobDir,job,policy,gate}) {
 }
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
-const runPackage=(script,argv,step)=>{const result=npmLauncher.run({packageScript:script,argv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,result}:{ok:true,result};};
+const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,result}:{ok:true,result};};
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root)}),
    startup: ({jobDir,job,policy}) => {
@@ -55,7 +55,7 @@ const runPackage=(script,argv,step)=>{const result=npmLauncher.run({packageScrip
     const failure=outcome.result?packageFailure(outcome.result,outcome.invocation?.packageScript||outcome.stage?.script,outcome.stage):null;
     return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
   },
-  runPackage: ({script,args,step}) => runPackage(script,args,step)
+  runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
 };
 }
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
@@ -100,6 +100,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   let initialResult; do { initialResult=supervisor.run({dryRun,relinquishOnEngineNotReady:watch}); console.log(JSON.stringify(initialResult)); if(!watch||["idle","blocked-infrastructure","repair-required","failed-nonretryable","relinquished"].includes(initialResult.status))break; } while(false);
-  if(watch&&initialResult?.status!=="relinquished"){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false,relinquishOnEngineNotReady:true});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(result?.status==="relinquished")return;const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");const wait=Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-Date.now())):15000;schedule(wait);},delay); schedule(); }
+  if(watch&&!["relinquished","repair-required","failed-nonretryable"].includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false,relinquishOnEngineNotReady:true});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(["relinquished","repair-required","failed-nonretryable"].includes(result?.status))return;const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");const wait=Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-Date.now())):15000;schedule(wait);},delay); schedule(); }
   }
 }

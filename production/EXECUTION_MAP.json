@@ -798,6 +798,14 @@
       "requires": ["S22"],
       "evidence": ["build/render_plan.json", "videos/EP###/chapters"],
       "next": "S24",
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "Composition generation is a guarded package operation requiring the canonical stage-runner context and EPISODE_ID transport.",
+        "workflow": [
+          {"id": "generate-composition", "kind": "producer", "packageScript": "gen", "args": [], "env": {"EPISODE_ID": "EP###"}}
+        ]
+      },
       "requiredSkills": [
         "hyperframes-core",
         "hyperframes-animation",
@@ -813,6 +821,15 @@
       "requires": ["S23", "slice"],
       "evidence": ["videos/EP###/chapters", "build/audit_pass.json"],
       "next": "S25",
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "The structural audit is valid only after the canonical episode slice has been materialized for the same episode.",
+        "workflow": [
+          {"id": "slice-episode-before-audit", "kind": "producer", "packageScript": "slice", "args": ["EP###"]},
+          {"id": "run-structural-audit", "kind": "deterministic-validator", "packageScript": "audit", "args": ["videos/EP###/chapters"]}
+        ]
+      },
       "requiredSkills": ["hyperframes-cli"],
       "requiredSkillsNote": "Structural/sequence/layout/text/media gates mirror what `npx hyperframes check` validates; consult hyperframes-cli for the equivalent CLI checks before hand-patching a gate failure."
     },
