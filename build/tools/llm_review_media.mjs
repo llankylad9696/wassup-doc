@@ -23,7 +23,8 @@ import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { GEMINI_MAX_INLINE_MEDIA_BYTES, MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { loadEnv } from "./lib/env.mjs";
+import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
@@ -43,6 +44,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
 
 const ROOT = process.cwd();
+const MEDIA_REVIEW_LANES = mediaReviewConcurrency({ keyCount: configuredGeminiKeyCount(loadEnv(ROOT)) });
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
@@ -892,7 +894,7 @@ const run = async () => {
     }
     recordVerdicts(name, result);
     flush();
-  }, MEDIA_REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_LANES);
   flush();
 
   // PHASE 2 -- ASSIGN. One deterministic pass over the whole video. No model call: it reads the
@@ -1037,7 +1039,7 @@ const run = async () => {
     reviewPair,
     onRound: announce,
     mode: "positive",
-  }, MEDIA_REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_LANES);
   // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
   // assignment over the beats that genuinely have something to schedule.
   const { graph, schedulable, frontier } = resolved;

@@ -21,9 +21,11 @@ import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { MEDIA_REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { loadEnv } from "./lib/env.mjs";
+import { configuredGeminiKeyCount, mediaReviewConcurrency, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
+const MEDIA_REVIEW_LANES = mediaReviewConcurrency({ keyCount: configuredGeminiKeyCount(loadEnv(ROOT)) });
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
 const TYPE = arg("--type");
@@ -154,7 +156,7 @@ Listen to the attached sound. Reply with ONLY a JSON object:
     cues[i] = { name: cue.name, auditioned: parsed.auditioned === true, observedSound: parsed.observedSound, reason: parsed.reason, scorecard: parsed.scorecard, authoredBy };
     console.log(`  ${cue.name}: ${String(parsed.observedSound || "").slice(0, 80)}`);
     flush();
-  }, MEDIA_REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_LANES);
 
   flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, outFile)}. Run: npm run sfx:review -- --manifest ${path.relative(ROOT, manifestFile)} --review ${path.relative(ROOT, outFile)}`);
@@ -201,7 +203,7 @@ Listen to the attached track in full. Reply with ONLY a JSON object:
     };
     console.log(`  ${cue.id}: pick ${pick.candidateId}, ${String(parsed.observedMusic || "").slice(0, 70)}`);
     flush();
-  }, MEDIA_REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_LANES);
 
   flush();
   console.log(`llm_review_audio: wrote ${path.relative(ROOT, selectionsFile)}. Run: npm run music:review -- --plan ${path.relative(ROOT, planFile)}`);

@@ -7,10 +7,16 @@ import { createReviewPacket, discoverOpenCodeGo, modelClass, refreshModelCatalog
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
+import { configuredGeminiKeyCount, mediaReviewConcurrency } from "./lib/llm_limits.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
 assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:["gpt-5.6-sol"],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"Sol must be an explicit user-paused escalation, never an automatic worker or monitor");
+assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",GEMINI_API_KEY_3:"PENDING",OTHER:"c"}),2,"media lane sizing must ignore missing/PENDING credentials");
+assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",GEMINI_API_KEY_2_QUOTA_GROUP:"project-a",GEMINI_QUOTA_GROUP:"project-a"}),1,"explicitly shared quota groups must not multiply media lanes");
+assert.equal(mediaReviewConcurrency({keyCount:1}),12,"small credential pools retain a safe media lane floor");
+assert.equal(mediaReviewConcurrency({keyCount:19}),38,"media lanes must scale with an independent credential pool");
+assert.equal(mediaReviewConcurrency({keyCount:100}),48,"media lanes must retain a hard multimodal burst ceiling");
 const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);
 
 // Direct OpenCode Go discovery must use the existing API key and intersect live availability with

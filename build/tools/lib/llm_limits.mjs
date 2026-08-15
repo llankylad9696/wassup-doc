@@ -104,11 +104,44 @@ export const REVIEW_CONCURRENCY = 48;
 // identically. Confirmed live on the EP900 fixture -- a 429 storm at 48 lanes on inline video, with
 // the request budget nowhere near exhausted.
 //
-// 12 is a bounded workhorse pool for the high-RPD Lite route. The shared reservation ledger remains
-// the actual RPM/TPM/RPD ceiling: a lane that cannot reserve a real slot fails/defer-classifies
-// instead of waiting behind an artificial serial queue. Keep this below the 15-RPM Lite headroom
-// per configured bucket while allowing the 19-key pool to make useful progress concurrently.
-export const MEDIA_REVIEW_CONCURRENCY = 12;
+// ADAPTIVE MEDIA LANES (2026-08-15). A fixed 12 is a safe floor, not a key-pool size. It leaves a
+// genuinely independent 19-key pool underutilized, while simply setting 48 recreates the old
+// multimodal burst problem on a one-key or shared-project checkout. Derive a bounded in-flight cap
+// from the configured Gemini credential count: two lanes per credential, with a 12-lane floor for
+// small pools and a 48-lane hard ceiling. This controls work already ready to run; it is NOT quota
+// authority. Every lane still has to reserve its exact model+bucket RPM/TPM/RPD slot in
+// llm_rate_tracker.mjs before a network request, and a full bucket is deferred rather than queued
+// behind a fake sleep. Explicit quota-group aliases are counted by the caller as one credential
+// when they intentionally share a project.
+export const MEDIA_REVIEW_MIN_CONCURRENCY = 12;
+export const MEDIA_REVIEW_MAX_CONCURRENCY = 48;
+export const MEDIA_REVIEW_LANES_PER_CREDENTIAL = 2;
+
+/** Count distinct non-empty Gemini quota units without exposing their values. */
+export function configuredGeminiKeyCount(env = {}) {
+  const identities = new Set();
+  for (const name of Object.keys(env)
+    .filter((name) => /^GEMINI_API_KEY(?:_\d+)?$/.test(name))
+    .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1))) {
+    const value = String(env[name] || "").trim();
+    if (!value || /^PENDING$/i.test(value)) continue;
+    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+    const group = String(env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`] || "").trim();
+    identities.add(group ? `group:${group}` : `key:${value}`);
+  }
+  return identities.size;
+}
+
+/** Return the adaptive media/audio review cap without touching persistent quota state. */
+export function mediaReviewConcurrency({ keyCount = 0, min = MEDIA_REVIEW_MIN_CONCURRENCY, max = MEDIA_REVIEW_MAX_CONCURRENCY } = {}) {
+  const keys = Math.max(1, Math.floor(Number(keyCount) || 0));
+  const floor = Math.max(1, Math.floor(Number(min) || MEDIA_REVIEW_MIN_CONCURRENCY));
+  const ceiling = Math.max(floor, Math.floor(Number(max) || MEDIA_REVIEW_MAX_CONCURRENCY));
+  return Math.min(ceiling, Math.max(floor, keys * MEDIA_REVIEW_LANES_PER_CREDENTIAL));
+}
+
+// Compatibility alias for smaller tools that have not yet adopted adaptive resolution.
+export const MEDIA_REVIEW_CONCURRENCY = MEDIA_REVIEW_MIN_CONCURRENCY;
 export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
   let cursor = 0;
   const results = new Array(items.length);

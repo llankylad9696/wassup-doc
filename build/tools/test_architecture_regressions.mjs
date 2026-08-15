@@ -286,6 +286,10 @@ assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json
 const geminiFallback=Array.isArray(llmRouting.geminiModelFallback)?llmRouting.geminiModelFallback:[];
 assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-3\.1-flash-lite$/.test(String(geminiFallback[1]||"")),"Gemini fallback must start with the high-RPD Lite models; low-RPD flagship models are reserved for explicit quality routes");
 assert.equal(llmRouting.tasks?.["media-review"]?.model,"gemini-3.5-flash-lite","high-volume media-review must start on the high-RPD Lite route");
+const llmLimitsSrc=read("build/tools/lib/llm_limits.mjs"),mediaReviewSrc=read("build/tools/llm_review_media.mjs"),audioReviewSrc=read("build/tools/llm_review_audio.mjs");
+assert(/configuredGeminiKeyCount/.test(llmLimitsSrc)&&/mediaReviewConcurrency/.test(llmLimitsSrc),"media review lane sizing must be derived by the shared limits helper");
+assert(/MEDIA_REVIEW_LANES/.test(mediaReviewSrc)&&/configuredGeminiKeyCount\(loadEnv\(ROOT\)\)/.test(mediaReviewSrc),"media review must size lanes from the configured credential pool");
+assert(/MEDIA_REVIEW_LANES/.test(audioReviewSrc)&&/configuredGeminiKeyCount\(loadEnv\(ROOT\)\)/.test(audioReviewSrc),"audio review must share adaptive media lane sizing");
 const llmClientSrc=read("build/tools/lib/llm_client.mjs");
 const capabilityRefreshSrc=read("build/tools/refresh_capabilities.mjs");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
