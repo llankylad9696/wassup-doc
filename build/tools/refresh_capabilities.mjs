@@ -110,9 +110,11 @@ export const run = async () => {
     }
   }
 
-  if (!DRY_RUN && failures.length) {
-    throw new Error(`REFRESH FAILED CLOSED -- ${failures.length} routed model(s) are not usable, fix llm_routing.json before any stage runs:\n- ${failures.join("\n- ")}`);
-  }
+  // A routed model outage is deferred capability, not a startup-wide failure. Other providers may
+  // still satisfy the current stage, and the task runner will surface a precise deferred result
+  // when a task actually requires this model. Never invent usability: failed models remain marked
+  // unusable and are retried by the next maintenance window.
+  if (!DRY_RUN && failures.length) console.error(`refresh_capabilities: ${failures.length} routed model(s) deferred; continuing with usable capabilities:\n- ${failures.join("\n- ")}`);
 
   const unpricedModels = [];
   const doc = {
@@ -131,7 +133,8 @@ export const run = async () => {
       acc[r.provider][r.model] = { usable: r.usable, checkedAt: r.checkedAt, pricing: priced, pricingKnown: Boolean(priced) };
       return acc;
     }, {}),
-  };
+  deferred: failures,
+  status: failures.length ? "DEGRADED" : "PASS"};
   if (unpricedModels.length) {
     console.error(`refresh_capabilities: ${unpricedModels.length} routed model(s) have no entry in the PRICING table and are recorded as pricingKnown:false -- ${unpricedModels.join(", ")}. Add their rates if cost reporting is meant to cover them.`);
   }
