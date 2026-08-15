@@ -64,6 +64,7 @@ assert(/production mode must be declared before any gated production command/.te
 assert(!/integrity check skipped/.test(gate),"pre-mode gate skip wording/path reappeared");
 assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"user-only designed assets allowlist is not HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/config/media_review_policy.json"),"executable media-review breadth policy must be HARDCODED");
+assert(GATE_FILES_HARDCODED.includes("build/config/provider_capabilities.json"),"provider capability/pricing policy must be HARDCODED");
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect004.mjs"),"Defect 004 persistent-supervisor correctness proof must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect006.mjs"),"Defect 006 recovery correctness proof must be HARDCODED");
