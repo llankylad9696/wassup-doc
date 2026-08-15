@@ -422,7 +422,9 @@ async function buildCandidates() {
   let hardFailures = 0, reusedCount = 0;
   const reusedNames = new Set();
   for (const item of sourceItems) {
-    const priorRecord = priorSheet?.items?.[item.name] || priorCheckpoint?.items?.[item.name];
+    // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
+    // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
+    const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
     const currentSourcingKey=sourcingKeyOf(item);
     // A reused record must still satisfy the comparative floor it is about to skip (2026-08-07).
     // The floor below runs only on the fresh-search path, and a record that FAILED it is still
