@@ -528,6 +528,20 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
         if (distinctLimited.size >= 2) exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
       }
+      // A provider-side 503 is transient capacity/unavailability, not a key-auth defect.  Keep
+      // it out of the persisted model cooldown too; otherwise each subsequent task in a large
+      // review can immediately retry the same unavailable model after the in-process combo set
+      // has been exhausted.
+      if (error.status === 503) {
+        const cooldownMs = Math.max(60_000, Number(error.retryAfterMs || 0));
+        const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
+        recordLimitObservation(root, {
+          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+          classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
+          eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
+          confidence: "observed", retryable: true,
+        });
+      }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
       if (!rotatable || isLastCombo) { error.attempts = attempts; throw error; }
