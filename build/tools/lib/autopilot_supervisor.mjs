@@ -566,6 +566,11 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "history:candidates exit: exit 1";
   if (knownS12StalePreflightFailure)
     return {eligible: true, reason: "bounded S12 stale-preflight recovery", failureFingerprint};
+  const knownS14FinalBatchPreflightFailure = failure.stage === "S14" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "history:strips exit: exit 1";
+  if (knownS14FinalBatchPreflightFailure)
+    return {eligible: true, reason: "bounded S14 final-batch preflight recovery", failureFingerprint};
   const knownS09MediaPlanFailure = failure.stage === "S09" &&
     failure.message === "media:plan:author exit: exit 1";
   if (knownS09MediaPlanFailure)
