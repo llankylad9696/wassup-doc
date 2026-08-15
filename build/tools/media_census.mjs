@@ -6,6 +6,8 @@ import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {attemptCoverageErrors, flattenedQueries, validateExhaustionAttestation, validateSearchPasses, apiTiers, applicableTiersFor} from "./lib/sourcing_policy.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
+import {assessProviderCoverage, coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};
 verifyGateIntegrity("media_census.mjs");
@@ -23,22 +25,30 @@ if(plan.schemaVersion!==3||!/^EP\d{3}$/i.test(plan.episode||"")||!Array.isArray(
 const scriptBeatsFile=path.join(ROOT,"scripts",String(plan.episode||""),"beats.json");
 let scriptBeatIds;
 try{const scriptDoc=read(scriptBeatsFile);scriptBeatIds=new Set((Array.isArray(scriptDoc)?scriptDoc:scriptDoc.beats||[]).map(beat=>beat?.id).filter(Boolean));}catch(error){throw new Error(`MEDIA CENSUS BLOCKED: cannot read canonical script beats for lineage (${error.message})`);}
-// FAIL CLOSED on a preflight this check cannot evaluate. Two of the tests below used to pass on
-// unreadable input rather than fail: an absent/garbled `expiresAt` made Date.parse() return NaN,
-// and `Date.now() >= NaN` is false, so a preflight with NO expiry at all was treated as unexpired
-// forever; and `preflight.providers?.some(...)` short-circuits to undefined (falsy) when
-// `providers` is missing, so a preflight that probed no providers read as "every provider passed".
-// Both are now required to be present and well-formed before they are compared.
-const preflightExpiry=Date.parse(preflight.expiresAt);
-if(!Number.isFinite(preflightExpiry))throw new Error(`media provider preflight has a missing/unparseable expiresAt (${JSON.stringify(preflight.expiresAt)}) -- re-run the provider preflight; an unreadable expiry is never treated as valid`);
-if(!Array.isArray(preflight.providers)||!preflight.providers.length)throw new Error("media provider preflight recorded no providers[] -- there is nothing to attest, so the preflight cannot pass");
-if(preflight.schemaVersion!==3||preflight.status!=="PASS"||preflight.registrySha256!==sha(REGISTRY)||preflight.contractsSha256!==sha(CONTRACTS)||preflight.providerDocsAuditSha256!==sha(DOCS_AUDIT)||Date.now()>=preflightExpiry||preflight.providers.some(p=>p.status!=="pass"||p.liveProbe!==true))throw new Error("media provider preflight is expired, incomplete, or stale for current registry/contracts/docs audit");
+// FAIL CLOSED on a preflight this check cannot evaluate. The preflight is acquisition evidence,
+// not a census-time network lease: it must be schema-v4 and bind the exact episode/plan/configuration.
+// There are two valid evidence modes: live acquisition-window coverage, or an exact current-batch
+// attestation after a stamp was lost/replaced. The latter recomputes coverage from the current
+// candidate file and never claims a provider was live-probed.
+const preflightAt=Date.parse(preflight.at),preflightExpiry=Date.parse(preflight.expiresAt),planSha256=sha(PLAN);
+if(!Number.isFinite(preflightAt)||!Number.isFinite(preflightExpiry)||preflightExpiry<=preflightAt)throw new Error("media provider preflight has missing/unparseable acquisition timestamps or an invalid expiry window");
+if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==plan.episode||preflight.planSha256!==planSha256||preflight.registrySha256!==sha(REGISTRY)||preflight.contractsSha256!==sha(CONTRACTS)||preflight.providerDocsAuditSha256!==sha(DOCS_AUDIT)||preflight.coverageVerified!==true)throw new Error("media provider preflight is schema-invalid or stale for the current episode/plan/registry/contracts");
 const API_TIERS=apiTiers(ROOT),apiItems=plan.items.filter(item=>API_TIERS.has(item.tier)),hasMisses=apiItems.some(item=>item.outcome==="documented-miss"),hasApiSelected=apiItems.some(item=>item.outcome==="selected"),generatedItems=plan.items.filter(item=>item.outcome==="generated-selected");
 for(const file of apiItems.length?[CANDIDATES,ATTESTATION,...(hasApiSelected?[HISTORY]:[])]:[])if(!fs.existsSync(file))throw new Error(`API media evidence missing: ${path.relative(ROOT,file)}`);
 if(hasMisses)for(const file of [MISSES,SHORTLIST])if(!fs.existsSync(file))throw new Error(`documented miss evidence missing: ${path.relative(ROOT,file)}`);
 if(generatedItems.length&&!fs.existsSync(GENERATED_ATTESTATION))throw new Error("generated media review attestation missing; run separate registration and review stages");
 const candidates=apiItems.length?read(CANDIDATES):{items:{},batchHash:null,planSha256:null},attestation=apiItems.length?read(ATTESTATION):null,history=hasApiSelected?read(HISTORY):{assets:[]},misses=hasMisses?read(MISSES):{items:{}},shortlist=hasMisses?read(SHORTLIST):{items:{}};
 const generatedAttestation=generatedItems.length?read(GENERATED_ATTESTATION):null;
+const liveProviderIds=new Set((preflight.providers||[]).filter(provider=>provider.status==="pass"&&provider.liveProbe===true).map(provider=>provider.id));
+const coverage=preflight.coverage,coverageShape=coverage&&coverage.episode===plan.episode&&coverage.planSha256===planSha256&&coverage.priorCandidatesSha256===(preflight.priorCandidatesSha256||null)&&Array.isArray(coverage.liveProviderIds)&&Number.isInteger(coverage.selectedItemCount)&&Number.isInteger(coverage.coveredItemCount)&&Number.isInteger(coverage.uncoveredItemCount)&&coverage.uncoveredItemCount===0&&coverage.selectedItemCount===coverage.coveredItemCount+coverage.uncoveredItemCount&&JSON.stringify(coverage.liveProviderIds)===JSON.stringify([...liveProviderIds].sort());
+const currentCandidatesSha=apiItems.length?sha(CANDIDATES):null;
+const currentCoverage=apiItems.length&&candidates.schemaVersion===2&&candidates.episode===plan.episode&&typeof candidates.producerRunId==="string"&&candidates.producerRunId.trim().length>0&&candidates.batchHash===computeBatchHash(candidates)&&planBindingValid(candidates,PLAN)&&preflight.priorCandidatesSha256===currentCandidatesSha
+  ? assessProviderCoverage({registry,plan,priorCandidates:candidates,planSha256,liveProviderIds:new Set()}) : null;
+const currentBinding=currentCoverage?coverageStampBinding({episode:plan.episode,planSha256,priorCandidatesSha256:currentCandidatesSha,coverage:currentCoverage,liveProviderIds:new Set()}):null;
+const exactCurrentBatch=preflight.coverageMode==="current-batch"&&Boolean(currentCoverage?.ok&&JSON.stringify(preflight.coverage)===JSON.stringify(currentBinding)&&(preflight.providers||[]).every(provider=>provider.status==="skipped"&&provider.liveProbe===false&&provider.coveredByCurrentBatch===true));
+const acquisitionWindow=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&coverageShape&&preflight.providers.every(provider=>provider.status==="pass"&&provider.liveProbe===true);
+if(!exactCurrentBatch&&!acquisitionWindow)throw new Error("media provider preflight is incomplete, lacks exact current-batch coverage, or has no live acquisition evidence");
+if(apiItems.length&&!exactCurrentBatch){const candidatesGeneratedAt=Date.parse(candidates.generatedAt);if(!Number.isFinite(candidatesGeneratedAt)||preflightAt>candidatesGeneratedAt||candidatesGeneratedAt>preflightExpiry)throw new Error("candidate batch was not generated inside the current provider-preflight acquisition window");}
 if(apiItems.length&&(candidates.schemaVersion!==2||!planBindingValid(candidates,PLAN)||!candidates.batchHash||!Array.isArray(history.assets)))throw new Error("candidate batch/history manifest is legacy, stale, or not bound to this exact plan (raw hash or a valid timing-only-replan content hash required)");
 if(apiItems.length&&(attestation?.schemaVersion!==2||attestation.batchHash!==candidates.batchHash||attestation.candidateFileSha256!==sha(CANDIDATES)||attestation.selectionFileSha256!==sha(path.join(REVIEW,"selections.json"))||attestation.candidateProducerRunId!==candidates.producerRunId||attestation.reviewerRunId===candidates.producerRunId||(hasMisses&&(attestation.missFileSha256!==sha(MISSES)||attestation.shortlistFileSha256!==sha(SHORTLIST)))))throw new Error("independent media review attestation is missing, stale, self-reviewed, or incomplete for documented misses");
 const generatedAttestationManifestFile=generatedAttestation?path.resolve(ROOT,generatedAttestation.manifest||""):null;

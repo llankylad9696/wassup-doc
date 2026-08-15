@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import path from "node:path";
 import http from "node:http";
+import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
-import {requestJson} from "./lib/http.mjs";
+import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {supportedProviderIds} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
 
@@ -105,8 +106,56 @@ export async function testJsonBodyDeadlineRegression() {
   return {cases:1};
 }
 
+export async function testProviderProbeDeadlineRegression(root = process.cwd()) {
+  const preflightSource = readFileSync(path.join(root, "build", "tools", "preflight_media_sources.mjs"), "utf8");
+  assert(preflightSource.includes("withRequestPolicy") && preflightSource.includes("DEFAULT_PROBE_DEADLINE_MS=30000") && preflightSource.includes("LOC_PROBE_DEADLINE_MS=45000") && preflightSource.includes("timeoutMs=15000,maxAttempts=0"),
+    "media provider preflight lost its bounded per-probe deadline policy or LOC exception");
+  assert(preflightSource.includes("coverageMode:\"current-batch\"") && preflightSource.includes("coveredByCurrentBatch:true") && preflightSource.includes("computeBatchHash") && preflightSource.includes("priorCandidates.batchHash===computeBatchHash(priorCandidates)"),
+    "exact current-batch preflight must validate the immutable candidate batch before skipping probes");
+  assert(/registry\.providers\.filter\(p=>p\.enabled===true&&p\.required===true\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
+    "disabled providers, including informational AI33, must remain excluded from required probes");
+  const server = http.createServer((_request, response) => {
+    response.writeHead(429, {"content-type":"application/json", "retry-after":"60"});
+    response.end(JSON.stringify({error:"rate limited"}));
+  });
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  const address = server.address(), started = Date.now();
+  let failure = null;
+  try {
+    await withRequestPolicy({totalDeadlineMs:120}, () => requestJson(`http://127.0.0.1:${address.port}/rate-limited`, {}, 100, 5));
+  } catch (error) { failure = error; }
+  finally { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); }
+  const elapsed = Date.now() - started;
+  assert(failure && /deadline exhausted/i.test(String(failure.message)), "rate-limit retry must honor the absolute probe deadline");
+  assert(elapsed < 1000, `rate-limit probe exceeded its bounded deadline (${elapsed}ms)`);
+  return {cases:2};
+}
+
+export function testMediaCensusEvidenceModesRegression(root = process.cwd()) {
+  const censusSource = readFileSync(path.join(root, "build", "tools", "media_census.mjs"), "utf8");
+  assert(censusSource.includes("const acquisitionWindow=") && censusSource.includes("const exactCurrentBatch="),
+    "media census must retain distinct acquisition-window and exact current-batch evidence modes");
+  assert(censusSource.includes("if(apiItems.length&&!exactCurrentBatch)"),
+    "current-batch census must bypass acquisition ordering only after exact current-batch validation");
+  assert(censusSource.includes("every(provider=>provider.status===\"skipped\"&&provider.liveProbe===false&&provider.coveredByCurrentBatch===true)"),
+    "zero-probe current-batch census must require explicit covered-by-current-batch provider evidence");
+  return {cases:3};
+}
+
+export function testMediaPreflightFailureReportRegression(root = process.cwd()) {
+  const source = readFileSync(path.join(root, "build", "tools", "preflight.mjs"), "utf8");
+  assert(source.includes("timeout: 80000") && source.includes("media_preflight_result.json"),
+    "outer media preflight must stay below the child deadline and consume the structured child report");
+  assert(source.includes('filter(line=>!/\\bPENDING\\b/i.test(line))') && source.includes('provider.status==="fail"&&provider.essential!==false'),
+    "disabled PENDING providers must not be selected as the root cause of a media preflight failure");
+  return {cases:2};
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = testProviderContracts();
   const transport=await testJsonBodyDeadlineRegression();
-  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, and ${transport.cases} transport regression verified.`);
+  const probeDeadline=await testProviderProbeDeadlineRegression();
+  const censusModes=testMediaCensusEvidenceModesRegression();
+  const mediaReport=testMediaPreflightFailureReportRegression();
+  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, and ${transport.cases + probeDeadline.cases + censusModes.cases + mediaReport.cases} transport/deadline/census-mode regressions verified.`);
 }

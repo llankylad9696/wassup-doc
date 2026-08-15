@@ -190,6 +190,12 @@ const s17ForDefect011=executionMapForEvidence.stages.find(stage=>stage.id==="S17
 assert.equal(s17FinalPackage.packageScript,"image:review","S17 final persistent workflow packageScript is image:review");
 assert.equal(stageRunnerIdentity(scripts[s17FinalPackage.packageScript]),"independent-generated-media-review","S17 final workflow route emits the canonical stage runner identity");
 assert.deepEqual(routeEvidence(scripts[s17FinalPackage.packageScript]),["assets/illus/ai_manifest.json","assets/illus/_review/generated_review_attestation.json"],"S17 final workflow route binds both canonical evidence paths");
+const s15ForDefect011=executionMapForEvidence.stages.find(stage=>stage.id==="S15"),s15Draft=s15ForDefect011?.persistentSupervisor?.workflow?.find(step=>step.id==="draft-independent-media-review");
+assert.equal(s15Draft?.packageScript,"media:review:llm","S15 must draft through the existing multimodal media-review route");
+assert.deepEqual(s15Draft?.args,["--all","--episode","EP###"],"S15 media-review draft must be episode-neutral and review the complete batch");
+assert(!JSON.stringify(s15Draft?.inputs||[]).includes("visible_review_bundle"),"S15 must not require the removed generic visible-review bundle");
+assert(/preflight\.schemaVersion!==4/.test(censusGate)&&/preflight\.episode!==plan\.episode/.test(censusGate)&&/preflight\.coverageVerified!==true/.test(censusGate)&&/preflightAt>candidatesGeneratedAt/.test(censusGate)&&/candidatesGeneratedAt>preflightExpiry/.test(censusGate)&&/coverageMode===\"current-batch\"/.test(censusGate)&&/assessProviderCoverage/.test(censusGate)&&/computeBatchHash/.test(censusGate),"media census must bind schema-v4 preflight identity, acquisition-time ordering, and exact current-batch coverage");
+assert(!/Date\.now\(\)>=preflightExpiry/.test(censusGate),"media census must not reject an acquisition-valid batch solely because the preflight TTL elapsed afterward");
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
 for(const [name,command] of Object.entries(scripts)){

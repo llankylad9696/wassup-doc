@@ -41,7 +41,7 @@ const run = (cmd, args) => {
   }
   return spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
 };
-const runDirect = (cmd, args) => spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
+const runDirect = (cmd, args) => spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 80000 });
 // Platform-aware bundled-binary paths (2026-08-06). These were hardcoded to ffmpeg.exe and
 // bin/win32/x64/ffprobe.exe, so on macOS/Linux existsSync() was always false and the bundled
 // fallback could never satisfy the check even though ffmpeg-static/ffprobe-static ship a valid
@@ -189,10 +189,21 @@ for (const k of [...providerKeys, "ASSEMBLYAI_API_KEY"]) {
   // actually WORKS is proven by the live probe in preflight_media_sources.mjs, not by its length.
   check(`${k} resolvable`, v.trim().length > 0);
 }
+const mediaPreflightResultFile=path.join(ROOT,"build","media_preflight_result.json");
+try{fs.rmSync(mediaPreflightResultFile,{force:true});}catch{}
+const mediaPreflightStartedAt=Date.now();
 const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools/preflight_media_sources.mjs")]);
+let mediaFailureDetail="";
+try{
+  const report=JSON.parse(fs.readFileSync(mediaPreflightResultFile,"utf8"));
+  if(report.status==="FAIL"&&Date.parse(report.at)>=mediaPreflightStartedAt){
+    const failed=(report.providers||[]).filter(provider=>provider.status==="fail"&&provider.essential!==false).map(provider=>`${provider.id}: ${provider.error||"failed"}`);
+    mediaFailureDetail=`${failed.join("; ")||"provider coverage failure"}${report.uncovered?`; uncovered=${report.uncovered}`:""}`;
+  }
+}catch{}
 check("full media provider suite reachable", mediaPreflight.status === 0,
   mediaPreflight.status === 0 ? `${providerRegistry.providers.filter(p => p.required).length} routes ready`
-    : ((mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).slice(-1)[0]));
+    : (mediaFailureDetail || (mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).filter(line=>!/\bPENDING\b/i.test(line)).slice(-1)[0] || "provider probe failed"));
 
 // 6c'. Provider-docs audit freshness (2026-07-27, user-directed): the live probe above proves
 // every provider still WORKS today; it does not prove provider_docs_audit.json's recorded rules[]

@@ -468,9 +468,10 @@
             "artifact": "assets/history/_review/selections.json",
             "inputs": [
               "assets/history/_review/candidates.json",
-              "assets/history/_review/shortlist.json",
-              "assets/history/_review/visible_review_bundle.json"
-            ]
+              "assets/history/_review/shortlist.json"
+            ],
+            "packageScript": "media:review:llm",
+            "args": ["--all", "--episode", "EP###"]
           },
           {
             "id": "verify-independent-media-review",

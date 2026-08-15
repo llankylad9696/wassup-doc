@@ -5,12 +5,13 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
-import {asUrl, requestJson, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
+import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
 import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
-const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json");
+const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
 // Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
 // so a fixture run cannot be induced by an env var the rest of the pipeline does not honour.
 const EPISODE=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"";
@@ -22,6 +23,8 @@ const PRIOR_CANDIDATES=path.join(ROOT,"assets","history","_review","candidates.j
 const readJsonSafe=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return null;}};
 verifyGateIntegrity("preflight_media_sources.mjs");
 autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
+try{fs.rmSync(RESULT,{force:true});}catch{}
+const writeResult=doc=>{try{fs.writeFileSync(RESULT,`${JSON.stringify(doc,null,2)}\n`);}catch{}};
 
 const keysOnly=process.argv.includes("--keys-only");
 if(process.argv.slice(2).some(arg=>arg!=="--keys-only"))throw new Error("Usage: npm run media:preflight [-- --keys-only]");
@@ -59,15 +62,16 @@ if(!keysOnly){
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
       const stampedCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
       const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds});
+      const stampedCurrentCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
+      const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set()});
+      const currentBatchReuse=existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
       reuse = existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
         && existing.planSha256===planSha256 && existing.priorCandidatesSha256===priorCandidatesSha256
         && Date.now()<Date.parse(existing.expiresAt)
         && JSON.stringify(essentialIdsNow)===JSON.stringify(stampedEssentialIds)
-        && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass")
-        && essentialIdsNow.every(id=>(existing.providers||[]).some(p=>p.id===id)) && existing.coverageVerified===true
-        && JSON.stringify(existing.coverage)===JSON.stringify(stampedBinding)
-        && stampedCoverage.ok;
+        && existing.coverageVerified===true
+        && (currentBatchReuse || ((existing.coverageMode||"acquisition-window")!=="current-batch" && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass") && essentialIdsNow.every(id=>(existing.providers||[]).some(p=>p.id===id)) && JSON.stringify(existing.coverage)===JSON.stringify(stampedBinding) && stampedCoverage.ok));
     }
   }catch{reuse=false;}
   if(reuse){
@@ -80,7 +84,12 @@ const env={...loadEnv(ROOT),...process.env};
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 const present=name=>credential(env,name).length>0;
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
-const j=(url,options)=>requestJson(url,options,15000);
+// The outer stage supervisor has a bounded child deadline. Every probe must therefore carry its
+// own absolute budget through requestJson so 429 retries and Retry-After sleeps cannot outlive the
+// child and leave a false stale-running stage behind. LOC gets the only long exception because its
+// documented endpoint can legitimately take close to a minute; all other routes degrade quickly.
+const DEFAULT_PROBE_DEADLINE_MS=30000,LOC_PROBE_DEADLINE_MS=45000;
+const j=(url,options={},timeoutMs=15000,maxAttempts=0)=>requestJson(url,options,timeoutMs,maxAttempts);
 const bearer=value=>({authorization:`Bearer ${value}`,accept:"application/json"});
 const ua=()=>({"user-agent":credential(env,"DOCUMENTARY_USER_AGENT"),"api-user-agent":credential(env,"DOCUMENTARY_USER_AGENT"),accept:"application/json"});
 
@@ -146,6 +155,23 @@ if(fixtureRun){
   console.log(`FIXTURE EPISODE ${EPISODE}: probing ${FIXTURE_PROVIDER_ID} only; the real providers are not contacted because this run will not source from them.`);
 }
 for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing until explicitly enabled after key/live validation`);
+// A failed/restarted preflight may have deleted the old acquisition stamp after the candidate
+// batch was already written.  If that exact current batch still clears every comparison floor,
+// it is sufficient evidence for census without pretending any provider was live-probed.  This
+// mode is deliberately narrow: exact file hash, exact plan binding, schema-valid coverage, and
+// zero live-provider claims.  Stale or under-floor candidates fall through to ordinary probes.
+const currentBatchCoverage=priorCandidates&&priorCandidates.schemaVersion===2&&priorCandidatesSha256===sha(PRIOR_CANDIDATES)&&priorCandidates.planSha256===planSha256
+  ? assessProviderCoverage({registry,plan,priorCandidates,planSha256,liveProviderIds:new Set()}) : null;
+const exactCurrentBatch=Boolean(!keysOnly&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&currentBatchCoverage?.ok&&priorCandidatesSha256===sha(PRIOR_CANDIDATES));
+if(exactCurrentBatch){
+  const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
+  const TTL_MS=4*60*60*1000;
+  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()})};
+  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
+  console.log(`\nMEDIA SOURCE PREFLIGHT PASS: exact current candidate batch covers every selected item; skipped ${skipped.length} live probes and stamped covered-by-current-batch evidence.`);
+  process.exit(0);
+}
+if(!enabled.length)throw new Error("MEDIA SOURCE PREFLIGHT FAIL: no enabled required provider routes; PASS is permitted only for an exact current-batch coverage attestation");
 // P5 EFFICIENCY FIX (2026-07-27): these are independent live network probes against different
 // providers with no shared state -- running them serially with await in a for-loop meant the
 // total wait was the SUM of every provider's round-trip. Run them all concurrently instead; each
@@ -158,7 +184,7 @@ const probeOne=async(provider)=>{
   else if(missing.length)probe.error=`missing credentials: ${missing.join(",")}`;
   else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
   else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";
-  else try{probe={ok:true,shape:await probes[provider.id](),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
+  else try{const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;probe={ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]()),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
   return {provider,missing,probe};
 };
 const probed=await Promise.all(enabled.map(probeOne));
@@ -183,6 +209,7 @@ const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider}
 const coverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds});
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
+  writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});
   console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures} individually essential provider route(s) failed and ${coverage.uncovered.length} selected item(s) have no current candidate floor or live relevant provider${uncovered?`: ${uncovered}`:""}. No stale pass stamp remains.`);
   process.exitCode=1;
 }
@@ -195,7 +222,8 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
+  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
+  writeResult({schemaVersion:1,status:"PASS",episode:EPISODE,at:payload.at,providers:results.map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe}))});
   // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
   // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the
   // next run that the OS happens to hand the same pid dies on an unhandled EEXIST from "wx" --
