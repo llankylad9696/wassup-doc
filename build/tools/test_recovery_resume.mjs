@@ -79,13 +79,14 @@ const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stage
 const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
 assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");
 assert.equal(s09Workflow[0].kind,"deterministic-producer","S09 must not use generic reasoning to author the deterministic media plan");
-const s08=productionMap.stages.find(row=>row.id==="S08"),s12=productionMap.stages.find(row=>row.id==="S12");
+const s08=productionMap.stages.find(row=>row.id==="S08"),s12=productionMap.stages.find(row=>row.id==="S12"),s13=productionMap.stages.find(row=>row.id==="S13");
 assert.deepEqual(s08.journalNames,["media-provider-preflight-s08"],"S08 refuses the legacy ambiguous preflight journal alias");
 assert.equal(s08.retryIdentity,"media-provider-preflight-s08","S08 retry budget is bound to the distinct protected route");
 assert.deepEqual(s08.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["probe-media-providers","provider-preflight","media:preflight:s08"]],"S08 has its own canonical provider-preflight identity");
 assert.deepEqual(s12.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-media-provider-preflight","provider-preflight","media:preflight:s12-refresh"],["source-candidates-resumable","remote-producer","history:candidates"]],"S12 refreshes through a distinct child identity before canonical candidates");
 assert.equal(s12.stageRunnerName,"history-candidates","S12 refresh identity is never an aggregate S12 recovery alias");
 assert.equal(s12.retryIdentity,"history-candidates-with-s12-preflight-refresh","S12 retry budget is bound to its refreshed workflow identity");
+assert.deepEqual(s13.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["produce-media-shortlist","deterministic-producer","media:shortlist"]],"S13 uses the canonical deterministic feasibility-aware shortlister instead of routing a 37MB candidate batch through a file-capable LLM");
 assert.deepEqual(productionMap.stages.find(row=>row.id==="S06")?.staleRecovery,{kind:"deterministic-validator",packageScript:"script:validate",args:["EP###"],requiresExistingEvidence:true},"evicted S06 producer proof is recovered only through the canonical deterministic validator");
 assert.equal(s09Workflow[0].artifact,"build/media_plan.json","S09 producer owns the canonical media-plan artifact");
 assert.match(fs.readFileSync(path.join(ROOT,"build","tools","author_grocery_media_plan.mjs"),"utf8"),/episodeFrom\(ROOT,\s*process\.argv/,"S09 producer resolves the explicit episode through episodeFrom");

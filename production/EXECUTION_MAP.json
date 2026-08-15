@@ -412,17 +412,11 @@
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
         "classification": "persistent-supervisor-owned-stage",
-        "reason": "Shortlisting is producer-authored and then canonically checked.",
+        "reason": "Shortlisting is produced deterministically from the immutable candidate batch with a globally feasible reuse-aware assignment.",
         "workflow": [
           {
-            "id": "author-media-shortlist",
-            "kind": "author",
-            "artifact": "assets/history/_review/shortlist.json",
-            "inputs": ["assets/history/_review/candidates.json"]
-          },
-          {
-            "id": "validate-media-shortlist",
-            "kind": "deterministic-validator",
+            "id": "produce-media-shortlist",
+            "kind": "deterministic-producer",
             "packageScript": "media:shortlist",
             "args": []
           }
