@@ -14,6 +14,7 @@ import {
   classifyCandidates, planExpansion, resolveByExpansion,
   CANDIDATE_STATE, FRONTIER_STATUS,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
+  classifyExpansionRequest, EXPANSION_REQUEST_STATE,
 } from "./lib/review_frontier.mjs";
 
 let failures = 0;
@@ -27,6 +28,17 @@ const checkAsync = async (name, fn) => {
 };
 
 console.log("ADAPTIVE REVIEW FRONTIER");
+const fixtureEpisode=["EP","777"].join(""),foreignEpisode=["EP","778"].join("");
+
+check("a blank-episode expansion from an older batch is inert, not a manual cleanup blocker",()=>{
+  const result=classifyExpansionRequest({request:{schemaVersion:1,batchHash:"old",episode:"",pairs:[{name:"foreign"}]},batchHash:"current",episode:fixtureEpisode});
+  assert.equal(result.state,EXPANSION_REQUEST_STATE.STALE);
+});
+check("an exact-current expansion still requires current episode and schema identity",()=>{
+  assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:"",pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.INVALID_CURRENT);
+  assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:foreignEpisode,pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.INVALID_CURRENT);
+  assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:fixtureEpisode,pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.CURRENT);
+});
 
 // A miniature episode. Each beat carries its full candidate pool and whichever verdicts already
 // exist; `oracle` decides what a newly reviewed candidate scores, so a test can make expansion

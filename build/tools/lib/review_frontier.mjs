@@ -51,6 +51,19 @@ export const FRONTIER_STATUS = {
   BOUNDS_EXHAUSTED: "REVIEW_FRONTIER_BOUNDS_EXHAUSTED",
 };
 
+export const EXPANSION_REQUEST_STATE = Object.freeze({STALE:"STALE",CURRENT:"CURRENT",INVALID_CURRENT:"INVALID_CURRENT"});
+
+// Batch identity is checked first because a request for a superseded batch is inert: none of its
+// pairs can be materialized. Episode/schema identity remains mandatory for an exact-current request,
+// where accepting a blank or foreign episode could actually cross the production boundary.
+export function classifyExpansionRequest({request,batchHash,episode}){
+  if(!request||request.batchHash!==batchHash)return {state:EXPANSION_REQUEST_STATE.STALE};
+  const requestEpisode=String(request.episode||"").toUpperCase(),batchEpisode=String(episode||"").toUpperCase();
+  if(!requestEpisode||(batchEpisode&&requestEpisode!==batchEpisode))return {state:EXPANSION_REQUEST_STATE.INVALID_CURRENT,reason:`episode ${JSON.stringify(request?.episode??"")} does not match ${JSON.stringify(episode??"")}`};
+  if(request.schemaVersion!==1||!Array.isArray(request.pairs))return {state:EXPANSION_REQUEST_STATE.INVALID_CURRENT,reason:"schemaVersion 1 with pairs[] is required"};
+  return {state:EXPANSION_REQUEST_STATE.CURRENT};
+}
+
 // BOUNDS ARE NOT OPTIONAL. An unbounded expansion loop is an unbounded bill, and a search that keeps
 // widening until something works is the same failure as a retry loop that keeps trying until the
 // error goes away. Each bound is a separate question: how many times may we reconsider, how deep may
