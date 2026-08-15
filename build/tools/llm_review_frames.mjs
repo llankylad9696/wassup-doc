@@ -9,6 +9,7 @@
 // it only writes the artifact for it to judge, same as `git diff` doesn't grade its own review.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -22,6 +23,7 @@ if (!EP) { console.error("usage: llm_review_frames.mjs <EPxxx>"); process.exit(2
 const QA_DIR = path.join(ROOT, "build", "semantic_qa", EP);
 const SHEET = path.join(QA_DIR, "review_sheet.json");
 const PASS = path.join(ROOT, "build", "semantic_qa_pass.json");
+const ROUTING = path.join(ROOT, "build", "config", "llm_routing.json");
 if (!fs.existsSync(SHEET)) { console.error(`missing ${path.relative(ROOT, SHEET)} -- run audit_semantic_frames.mjs ${EP} first`); process.exit(1); }
 const sheet = JSON.parse(fs.readFileSync(SHEET, "utf8"));
 if (sheet.episode !== EP) { console.error(`review sheet is for ${sheet.episode}, not ${EP}`); process.exit(1); }
@@ -61,11 +63,39 @@ The note MUST follow that exact three-part "shows: ... | intent: ... | verdict b
 // the table. Flush after every completed frame so killing the process mid-run loses only the
 // handful of frames in flight, not every verdict written before the kill.
 const run = async () => {
-  const reviewSheetSha256 = (await import("node:crypto")).createHash("sha256").update(fs.readFileSync(SHEET)).digest("hex");
+  const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+  const reviewSheetSha256 = sha256(fs.readFileSync(SHEET));
+  const routingSha256 = sha256(fs.readFileSync(ROUTING));
+  const inputHashFor = frame => sha256(JSON.stringify({
+    schemaVersion:1,
+    task:"semantic-frame-review",
+    routingSha256,
+    reviewSheetSha256,
+    frame:frame.frame,
+    frameSha256:frame.frameSha256,
+    prompt:promptFor(frame),
+  }));
   const verdicts = new Array((sheet.frames || []).length);
-  const flush = () => fs.writeFileSync(PASS, `${JSON.stringify({ episode: EP, at: new Date().toISOString(), reviewerRunId, reviewSheetSha256, verdicts: verdicts.filter(Boolean) }, null, 2)}\n`);
+  let prior=null;
+  try { prior=JSON.parse(fs.readFileSync(PASS,"utf8")); } catch { /* no resumable evidence */ }
+  const priorByBeat=prior?.episode===EP&&prior?.reviewSheetSha256===reviewSheetSha256&&prior?.reviewerRunId&&prior.reviewerRunId!==sheet.producerRunId
+    ? new Map((Array.isArray(prior.verdicts)?prior.verdicts:[]).map(verdict=>[verdict.beat,verdict]))
+    : new Map();
+  for(let index=0;index<(sheet.frames||[]).length;index++){
+    const frame=sheet.frames[index],cached=priorByBeat.get(frame.beat),reviewInputSha256=inputHashFor(frame);
+    if(cached?.frame===frame.frame&&cached?.frameSha256===frame.frameSha256&&cached?.reviewInputSha256===reviewInputSha256&&["PASS","FAIL"].includes(cached?.verdict)&&cached?.authoredBy?.model){
+      verdicts[index]={...cached,reusedFromReviewerRunId:prior.reviewerRunId};
+    }
+  }
+  const flush = () => {
+    const temp=`${PASS}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(temp,`${JSON.stringify({episode:EP,at:new Date().toISOString(),reviewerRunId,reviewSheetSha256,routingSha256,verdicts:verdicts.filter(Boolean)},null,2)}\n`);
+    fs.renameSync(temp,PASS);
+  };
+  const pending=(sheet.frames||[]).map((frame,index)=>({frame,index})).filter(({index})=>!verdicts[index]);
+  if(verdicts.some(Boolean))console.log(`  ↻ reused ${verdicts.filter(Boolean).length} exact frame/input verdict(s); ${pending.length} remain`);
 
-  await runWithConcurrency(sheet.frames || [], async (frame, i) => {
+  await runWithConcurrency(pending, async ({frame,index}) => {
     const framePath = path.resolve(ROOT, frame.frame || "");
     if (framePath !== ROOT && !framePath.startsWith(ROOT + path.sep)) { console.error(`llm_review_frames: frame path escapes project root for beat ${frame.beat}: ${frame.frame}`); process.exit(1); }
     if (!fs.existsSync(framePath)) { console.error(`llm_review_frames: frame missing for beat ${frame.beat}: ${frame.frame}`); process.exit(1); }
@@ -77,7 +107,7 @@ const run = async () => {
     let parsed;
     try { parsed = JSON.parse(result.text); }
     catch (error) { console.error(`llm_review_frames: beat ${frame.beat} did not return valid JSON: ${error.message}`); process.exit(1); }
-    verdicts[i] = { beat: frame.beat, frame: frame.frame, frameSha256: frame.frameSha256, verdict: parsed.verdict, note: parsed.note, authoredBy: result.authoredBy };
+    verdicts[index] = { beat: frame.beat, frame: frame.frame, frameSha256: frame.frameSha256, reviewInputSha256:inputHashFor(frame), verdict: parsed.verdict, note: parsed.note, authoredBy: result.authoredBy };
     console.log(`  ${parsed.verdict === "PASS" ? "✓" : "✘"} ${frame.beat}: ${String(parsed.note || "").slice(0, 90)}...`);
     flush();
   }, REVIEW_CONCURRENCY);
