@@ -203,6 +203,7 @@ const SEARCH_CONCURRENCY = 6;
 // concurrent jobs. 8 is a deliberate middle ground: enough to keep network downloads and ffmpeg
 // overlapping without saturating a 12-core machine on ffmpeg alone.
 const STRIPS_CONCURRENCY = 8;
+const MATERIALIZE_PROVIDER_CONCURRENCY = Object.freeze({youtube:1,unsplash:1});
 async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
   const results = new Array(jobs.length);
   let cursor = 0;
@@ -215,6 +216,44 @@ async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
     }
   }));
   return results;
+}
+
+// Sourcing can contain many aliases of one provider asset across otherwise independent beats.
+// Keep the global machine budget bounded while rotating providers, so a large Pixabay/Library
+// alias group cannot occupy every transfer lane and starve documentary providers. This scheduler
+// is deliberately independent of the query scheduler: it governs downloaded bytes and ffmpeg
+// work, not search API traffic.
+async function runProviderFairBounded(jobs, worker, {globalConcurrency, providerOf}) {
+  const queues=new Map(), order=[];
+  for (const job of jobs) {
+    const provider=String(providerOf(job)||"unknown");
+    if (!queues.has(provider)) { queues.set(provider,[]); order.push(provider); }
+    queues.get(provider).push(job);
+  }
+  const activeByProvider=new Map(order.map(provider=>[provider,0]));
+  const cap=provider=>MATERIALIZE_PROVIDER_CONCURRENCY[provider]||2;
+  const results=new Array(jobs.length); let active=0,remaining=jobs.length,next=0;
+  return await new Promise(resolve=>{
+    const pump=()=>{
+      while(active<globalConcurrency&&remaining>0){
+        let provider=null,index=-1;
+        for(let offset=0;offset<order.length;offset++){
+          const candidate=(next+offset)%order.length, id=order[candidate];
+          if(queues.get(id).length&&activeByProvider.get(id)<cap(id)){provider=id;index=candidate;break;}
+        }
+        if(provider===null)break;
+        next=(index+1)%order.length;
+        const job=queues.get(provider).shift(),jobIndex=jobs.indexOf(job);
+        active++;remaining--;activeByProvider.set(provider,activeByProvider.get(provider)+1);
+        Promise.resolve(worker(job)).then(value=>{results[jobIndex]={ok:true,value};},error=>{results[jobIndex]={ok:false,error};}).finally(()=>{
+          active--;activeByProvider.set(provider,activeByProvider.get(provider)-1);
+          if(!remaining&&!active)resolve(results);else pump();
+        });
+      }
+      if(!remaining&&!active)resolve(results);
+    };
+    pump();
+  });
 }
 
 // Candidate search is a shared, cross-item workload.  The old loop gave every item its own
@@ -359,7 +398,10 @@ if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw 
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
-if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||preflight.priorCandidatesSha256!==priorCandidatesSha256||preflight.coverageVerified!==true||JSON.stringify(preflight.coverage)!==JSON.stringify(coverageBinding)||!Array.isArray(preflight.providers)||preflight.providers.some(p=>p.liveProbe!==true||p.status!=="pass")||!coverage.ok||Date.now()>=Date.parse(preflight.expiresAt))throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;
+const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&preflight.providers.every(p=>p.liveProbe===true&&p.status==="pass")&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageBinding)&&coverage.ok&&Date.now()<Date.parse(preflight.expiresAt);
+const acquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
+if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||preflight.priorCandidatesSha256!==priorCandidatesSha256||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight)||!coverage.ok)throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -557,6 +599,8 @@ async function buildCandidates() {
     const entries = pendingEntries.splice(0);
     const freshEntries = entries.filter(entry => entry.kind === "fresh");
     const queryJobs = freshEntries.flatMap(entry => entry.jobs);
+    const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!acquisitionProviderIds.has(job.provider.id)).map(job=>job.provider.id))];
+    if(unauthorizedProviders.length)throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
     const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
     let resultCursor = 0;
     for (const entry of freshEntries) {
@@ -817,6 +861,132 @@ function extractVideoSegments(source, segments, dest) {
   if (result.status !== 0) throw new Error(`segment extraction failed: ${result.stderr.slice(-1200)}`);
 }
 
+const sha256Text=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
+function stableRecordUrl(value) {
+  try { const url=new URL(String(value||"")); url.search="";url.hash="";return url.toString(); }
+  catch { return String(value||""); }
+}
+function reviewUrlOf(selected) {
+  // Image previews are the intentional review rendition. Full-size downloads can exceed the
+  // review cap without adding useful comparison detail; preserve the original preview-first path.
+  const imageLike=selected.mediaType==="image"||selected.mediaType==="document";
+  return String((imageLike?selected.previewUrl||selected.downloadUrl:selected.downloadUrl||selected.previewUrl)||"");
+}
+function localCandidateSource(selected) {
+  const url=reviewUrlOf(selected);
+  if(!url)return null;
+  const candidatePath=url.startsWith("file:")?new URL(url).pathname.replace(/^\/([A-Za-z]:)/,"$1"):url;
+  if(/^https?:/i.test(candidatePath))return null;
+  try { return fs.existsSync(candidatePath)&&fs.statSync(candidatePath).isFile()?fs.realpathSync(candidatePath):null; }
+  catch { return null; }
+}
+// This is a *request* identity, not a claim that two remotes already have equal bytes. The
+// resulting object name is content-addressed after transfer; the request key only deduplicates
+// an immutable provider record/rendition within this candidate batch. Query strings are excluded
+// because Pixabay-style signed URLs are intentionally transient.
+function materializeSourceIdentity(selected) {
+  const local=localCandidateSource(selected);
+  return sha256Text(JSON.stringify({
+    v:1,provider:String(selected.provider||""),providerId:String(selected.providerId||""),mediaType:String(selected.mediaType||""),
+    recordUrl:stableRecordUrl(selected.recordUrl||selected.downloadLocation||reviewUrlOf(selected)),
+    rendition:{width:Number(selected.width||0),height:Number(selected.height||0),duration:Number(selected.duration||0)},
+    local:local?{realpath:local,sha256:sha256File(local)}:null,
+  }));
+}
+async function verifyMaterializedKind(file, expectedKind) {
+  if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
+  try {
+    if(expectedKind==="image") { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
+    if(expectedKind==="document") {
+      const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
+      if(head.startsWith("%PDF-"))return true;
+      return true; // documents may be image evidence; the downloader already sniffed it.
+    }
+    const probe=spawnSync("ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",file],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
+    if(probe.status!==0)return false;
+    return (JSON.parse(probe.stdout||"{}").streams||[]).some(stream=>stream.codec_type===expectedKind);
+  } catch { return false; }
+}
+function linkOrCopyAtomic(source,dest) {
+  if(fs.existsSync(dest)&&sha256File(dest)===sha256File(source))return;
+  fs.mkdirSync(path.dirname(dest),{recursive:true});
+  const tmp=`${dest}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try { fs.linkSync(source,tmp); } catch { fs.copyFileSync(source,tmp); }
+  fs.rmSync(dest,{force:true});fs.renameSync(tmp,dest);
+}
+async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=selected.mediaType}) {
+  const sourceKey=materializeSourceIdentity(selected), objectDir=path.join(mediaDir,".objects",batchHash), indexFile=path.join(objectDir,`${sourceKey}.json`);
+  fs.mkdirSync(objectDir,{recursive:true});
+  const reusable=async()=>{
+    try {
+      const index=readJson(indexFile),file=path.resolve(objectDir,index.file||"");
+      if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||sha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
+      return {file,objectDir,sourceKey,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
+    } catch { return null; }
+  };
+  const cached=await reusable();if(cached)return cached;
+  const reviewUrl=reviewUrlOf(selected),ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
+  const temp=path.join(objectDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}${ext}.tmp`);
+  try {
+    const transfer=selected.provider==="youtube"
+      ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
+      : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
+    if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
+    const mediaSha256=sha256File(temp),file=path.join(objectDir,`${sourceKey}-${mediaSha256}${ext}`);
+    if(fs.existsSync(file)){
+      if(sha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
+      else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
+    }
+    fs.renameSync(temp,file);
+    writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
+    return {file,objectDir,sourceKey,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
+  } catch(error) { fs.rmSync(temp,{force:true});throw error; }
+}
+// Raw source objects are shared by every alias in a current shortlist batch. Cache the costly
+// *review* rendition beside that object too: strips, waveforms, previews, and the YouTube
+// presenter-face result are functions of immutable bytes plus media type, never of a beat's
+// editorial verdict. Each alias still receives its own path and candidate-local evidence below.
+async function reviewArtifactObject(selected,shared) {
+  const artifactType=selected.mediaType==="video"?"strip":selected.mediaType==="audio"?"waveform":"preview";
+  const metadataFile=path.join(shared.objectDir,`${shared.sourceKey}-${shared.mediaSha256}.review.json`);
+  let prior=null;
+  try {
+    const value=readJson(metadataFile);
+    if(value.schemaVersion===1&&value.sourceKey===shared.sourceKey&&value.mediaSha256===shared.mediaSha256&&value.mediaType===selected.mediaType&&value.artifactType===artifactType)prior=value;
+  } catch { /* corrupt/missing cache metadata is regenerated */ }
+  let faceCheck=prior?.faceCheck&&typeof prior.faceCheck==="object"?prior.faceCheck:null;
+  if(selected.provider==="youtube"&&!faceCheck)faceCheck=rejectIfClipHasFace(shared.file);
+  const artifactMeta=(file,artifactSha256)=>({schemaVersion:1,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,mediaType:selected.mediaType,artifactType,file:file?path.basename(file):null,artifactSha256:artifactSha256||null,faceCheck:faceCheck||null,updatedAt:timestamp()});
+  if(selected.provider==="youtube"&&faceCheck?.hasFace) {
+    writeJson(metadataFile,artifactMeta(null,null));
+    throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${Number(faceCheck.maxFaceAreaFraction||0).toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
+  }
+  const reusable=async()=>{
+    if(!prior?.file||!prior?.artifactSha256)return null;
+    const file=path.resolve(shared.objectDir,prior.file);
+    if(!file.startsWith(`${shared.objectDir}${path.sep}`)||!fs.existsSync(file)||sha256File(file)!==prior.artifactSha256||!(await verifyMaterializedKind(file,"image")))return null;
+    return {file,artifactSha256:prior.artifactSha256,artifactType,faceCheck};
+  };
+  const cached=await reusable();if(cached)return cached;
+  if(artifactType==="preview") {
+    const artifactSha256=shared.mediaSha256;
+    writeJson(metadataFile,artifactMeta(shared.file,artifactSha256));
+    return {file:shared.file,artifactSha256,artifactType,faceCheck};
+  }
+  const ext=artifactType==="strip"?".jpg":".png";
+  const temp=path.join(shared.objectDir,`.${shared.sourceKey}-${shared.mediaSha256}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
+  const file=path.join(shared.objectDir,`${shared.sourceKey}-${shared.mediaSha256}.${artifactType}${ext}`);
+  try {
+    if(artifactType==="strip")makeStrip(shared.file,temp);else makeWaveform(shared.file,temp);
+    if(!(await verifyMaterializedKind(temp,"image")))throw new Error(`canonical ${artifactType} failed image verification`);
+    const artifactSha256=sha256File(temp);
+    if(fs.existsSync(file)&&sha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
+    else { fs.rmSync(file,{force:true});fs.renameSync(temp,file); }
+    writeJson(metadataFile,artifactMeta(file,artifactSha256));
+    return {file,artifactSha256,artifactType,faceCheck};
+  } catch(error) { fs.rmSync(temp,{force:true});throw error; }
+}
+
 async function materializeStrips() {
   const sheet = readJson(path.join(REVIEW, "candidates.json"));
   const batchHash = assertBatch(sheet);
@@ -952,28 +1122,27 @@ async function materializeStrips() {
   //
   // Fail closed: an artifact carrying no recorded source hash re-materializes once to establish one,
   // rather than being trusted on the strength of existing.
-  const localSourcePath = (selected) => {
-    const url = String(selected.downloadUrl || selected.previewUrl || "");
-    if (!url) return null;
-    const candidatePath = url.startsWith("file:") ? new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1") : url;
-    if (/^https?:/i.test(candidatePath)) return null;
-    try { return fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile() ? candidatePath : null; }
-    catch { return null; }
-  };
   const cachedCopyIsCurrent = (selected, file) => {
     if (!fs.existsSync(file)) return false;
-    const source = localSourcePath(selected);
+    const source = localCandidateSource(selected);
     if (!source) return true; // remote: nothing cheap to compare against
     const recorded = selected.reviewEvidence?.sourceSha256;
     if (!recorded) return false; // no recorded provenance -- re-materialize and record it
     return sha256File(source) === recorded;
   };
   const sourceHashOf = (selected) => {
-    const source = localSourcePath(selected);
+    const source = localCandidateSource(selected);
     return source ? sha256File(source) : null;
   };
-
-  await runBounded(materializeJobs, async ({ name, id, record }) => {
+  const sourceGroups=new Map();
+  for(const job of materializeJobs){
+    const selected=job.record.candidates.find(candidate=>candidate.id===job.id);
+    if(!selected)throw new Error(`${job.name}: candidate ${job.id} not found`);
+    const sourceKey=materializeSourceIdentity(selected);
+    if(!sourceGroups.has(sourceKey))sourceGroups.set(sourceKey,{sourceKey,provider:selected.provider,selected,jobs:[]});
+    sourceGroups.get(sourceKey).jobs.push(job);
+  }
+  const materializeOne=async ({ name, id, record }, shared, canonical) => {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
       // 2026-07-18: skip re-materializing (re-hashing, re-running ffmpeg) a candidate that already
@@ -986,8 +1155,8 @@ async function materializeStrips() {
       const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
       if (selected.reviewEvidence?.batchHash === batchHash && selected.reviewEvidence?.candidateId === id && existingArtifactRel) {
         const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
-        const sourceUnchanged = !localSourcePath(selected)
-          || (selected.reviewEvidence.sourceSha256 && sha256File(localSourcePath(selected)) === selected.reviewEvidence.sourceSha256);
+        const local=localCandidateSource(selected);
+        const sourceUnchanged = !local || (selected.reviewEvidence.sourceSha256 && sha256File(local) === selected.reviewEvidence.sourceSha256);
         if (sourceUnchanged && fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
           log(`REVIEW CACHED ${name} ${id}`);
           persistStripCandidate(name, selected);
@@ -996,6 +1165,9 @@ async function materializeStrips() {
       }
       const stem = `${safeName(name)}_${safeName(id)}`;
       try {
+        // Stale fields must never survive a failed re-materialization and masquerade as current
+        // review evidence on the next resume. The shared object remains immutable and retryable.
+        selected.reviewSkipped=null;selected.reviewEvidence=null;
         if (selected.mediaType === "video") {
           const ext = extnameOf(selected.downloadUrl) || ".mp4";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);
@@ -1003,36 +1175,31 @@ async function materializeStrips() {
           // master (a full TV episode, not a clip) is never going to win review anyway, so cap
           // review downloads well below the 4GB production ceiling and skip it fast instead of
           // spending many minutes fully downloading something that was never going to be picked.
-          if (!cachedCopyIsCurrent(selected, mediaFile)) {
-            fs.rmSync(mediaFile, { force: true });
-            if (selected.provider === "youtube") await materializeYoutubeSource(selected.downloadUrl, mediaFile, {maxDurationSec:300});
-            else await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:150_000_000, timeoutMs:120000, expectedKind:"video"});
-          }
-          if (selected.provider === "youtube") {
-            const faceCheck = rejectIfClipHasFace(mediaFile);
-            if (faceCheck.hasFace) throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${faceCheck.maxFaceAreaFraction.toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
+          if (!cachedCopyIsCurrent(selected, mediaFile) || sha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
+          if (selected.provider === "youtube" && canonical.faceCheck) {
+            const faceCheck = canonical.faceCheck;
             selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold ${faceCheck.threshold})`;
           }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
-          makeStrip(mediaFile, stripFile);
+          linkOrCopyAtomic(canonical.file,stripFile);
           selected.localReviewMedia = path.relative(ROOT, mediaFile);
           selected.localStrip = path.relative(ROOT, stripFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(stripFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         } else if (selected.mediaType === "audio") {
           const ext = extnameOf(selected.downloadUrl) || ".mp3";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-          if (!cachedCopyIsCurrent(selected, mediaFile)) { fs.rmSync(mediaFile, { force: true }); await materializeSource(selected.downloadUrl, mediaFile, {maxBytes:250_000_000, timeoutMs:180000, expectedKind:"audio"}); }
+          if (!cachedCopyIsCurrent(selected, mediaFile) || sha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
           const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
-          makeWaveform(mediaFile,waveformFile);
+          linkOrCopyAtomic(canonical.file,waveformFile);
           selected.localReviewMedia = path.relative(ROOT,mediaFile);
           selected.localWaveform = path.relative(ROOT,waveformFile);
           selected.actualReviewDuration = probeDuration(mediaFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),mediaSha256:sha256File(mediaFile),artifactSha256:sha256File(waveformFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         } else {
           const previewFile = path.join(previewsDir, `${stem}.jpg`);
-          if (!cachedCopyIsCurrent(selected, previewFile)) { fs.rmSync(previewFile, { force: true }); await materializeSource(selected.previewUrl || selected.downloadUrl, previewFile, {maxBytes:40_000_000, expectedKind:"image"}); }
+          if (!cachedCopyIsCurrent(selected, previewFile) || sha256File(previewFile)!==canonical.artifactSha256) linkOrCopyAtomic(canonical.file,previewFile);
           selected.localPreview = path.relative(ROOT, previewFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceSha256:sourceHashOf(selected),artifactSha256:sha256File(previewFile)};
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         }
         log(`REVIEW READY ${name} ${id}`);
       } catch (error) {
@@ -1048,7 +1215,22 @@ async function materializeStrips() {
       } finally {
         persistStripCandidate(name, selected);
       }
-  }, STRIPS_CONCURRENCY);
+  };
+  await runProviderFairBounded([...sourceGroups.values()], async group => {
+    let shared,canonical;
+    try {
+      shared=await reviewSourceObject(group.selected,{mediaDir,batchHash,expectedKind:group.selected.mediaType==="document"?"image":group.selected.mediaType});
+      canonical=await reviewArtifactObject(group.selected,shared);
+    }
+    catch(error) {
+      for(const job of group.jobs){
+        const selected=job.record.candidates.find(candidate=>candidate.id===job.id);
+        selected.reviewEvidence=null;selected.reviewSkipped=String(error.message||error).slice(0,300);persistStripCandidate(job.name,selected);
+      }
+      return;
+    }
+    for(const job of group.jobs)await materializeOne(job,shared,canonical);
+  },{globalConcurrency:STRIPS_CONCURRENCY,providerOf:group=>group.provider});
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
