@@ -65,6 +65,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/worker_scheduler.mjs",
   "build/tools/test_worker_orchestration.mjs",
   "build/tools/phase35_worker_bridge.mjs",
+  // The episode bridge constructs hash-bound model prompts and the boundary test proves that
+  // returned artifacts cannot escape their declared paths. Both are production authority.
+  "build/tools/episode_worker_bridge.mjs",
+  "build/tools/test_episode_worker_boundary.mjs",
   // Startup maintenance decides which external-state refreshes may run automatically. The policy,
   // controller, and proof are trust-bearing; their runtime stamps/catalogs remain outside the gate.
   "build/config/maintenance_policy.json",

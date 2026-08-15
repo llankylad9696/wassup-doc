@@ -18,6 +18,56 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const INPUT_ENVELOPE_MAX_BYTES=512*1024;
+const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
+export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
+  const seen=new Map(), evidence=[]; let used=0,requiresFileAccess=false;
+  for(const relative of inputs || []) {
+    const file=path.join(root,String(relative).replaceAll("EP###",episode)), rel=norm(path.relative(root,file)), exists=fs.existsSync(file), bytes=exists&&fs.statSync(file).isFile()?fs.readFileSync(file):null,
+      digest=bytes?crypto.createHash("sha256").update(bytes).digest("hex"):exists?sha(file):null,
+      row={path:rel,sha256:digest,exists};
+    if(bytes&&textInput.test(file)) {
+      if(seen.has(digest)) row.contentRef=seen.get(digest);
+      else if(used+bytes.length<=maxBytes&&Buffer.from(bytes.toString("utf8"),"utf8").equals(bytes)) { row.content=bytes.toString("utf8"); used+=bytes.length; seen.set(digest,rel); }
+      else requiresFileAccess=true;
+    } else if(exists) requiresFileAccess=true;
+    evidence.push(row);
+  }
+  return {evidence,requiresFileAccess,embeddedBytes:used};
+}
+
+function workerInfrastructurePolicy(root) {
+  try {
+    const policy=json(path.join(root,"build/config/worker_orchestration.json"));
+    return {state:norm(policy.stateFile),rate:norm(policy.rateLimitStateFile),cache:norm(policy.cacheRoot).replace(/\/$/,"")};
+  } catch { return null; }
+}
+function safeRuntimeDocument(file,kind) {
+  try {
+    const value=json(file), serialized=JSON.stringify(value);
+    if(!value||serialized.length>2_000_000) return false;
+    if(kind==="cache") return value.ok===true&&typeof value.model==="string"&&value.inputHashes&&typeof value.inputHashes==="object"&&typeof value.promptVersion==="string";
+    if(value.schemaVersion!==1) return false;
+    if(kind==="state"&&(!value.models||typeof value.models!=="object"||!value.taskFailures||typeof value.taskFailures!=="object")) return false;
+    if(kind==="rate"&&(!value.observations||typeof value.observations!=="object"||!value.reservations||typeof value.reservations!=="object")) return false;
+    return true;
+  } catch { return false; }
+}
+export function removeVerifiedWorkerInfrastructure({root=process.cwd(),result,before,after,changed=[]}={}) {
+  if(result?.launcher!=="opencode-go-direct") return {ok:true,changed:[...changed]};
+  const policy=workerInfrastructurePolicy(root), writes=result.infrastructureWrites;
+  if(!policy||!Array.isArray(writes)) return {ok:false,error:"OpenCode bridge infrastructure-write provenance is missing",changed:[...changed]};
+  const declared=new Map();
+  for(const row of writes) {
+    const rel=norm(row?.path), kind=rel===policy.state?"state":rel===policy.rate?"rate":rel.startsWith(`${policy.cache}/`)?"cache":null;
+    if(!kind||declared.has(rel)||row.beforeSha256!==(before.get(rel)||null)||row.afterSha256!==(after.get(rel)||null)||!row.afterSha256||!safeRuntimeDocument(path.join(root,rel),kind))
+      return {ok:false,error:`OpenCode bridge infrastructure-write provenance is invalid: ${rel||"missing path"}`,changed:[...changed]};
+    declared.set(rel,kind);
+  }
+  const actual=[...changed].filter(rel=>rel===policy.state||rel===policy.rate||rel.startsWith(`${policy.cache}/`)).sort();
+  if(JSON.stringify(actual)!==JSON.stringify([...declared.keys()].sort())) return {ok:false,error:"OpenCode bridge infrastructure-write manifest does not match observed runtime changes",changed:[...changed]};
+  return {ok:true,changed:[...changed].filter(rel=>!declared.has(rel))};
+}
 const norm = (value) => String(value || "").replaceAll("\\", "/");
 const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -84,6 +134,7 @@ export function isProtectedPath(relative) {
     p === "build/STAGE_STATUS.md" ||
     p.startsWith("build/tools/") ||
     p.startsWith("build/config/") ||
+    p.startsWith("build/runtime/") ||
     p.startsWith("production/") ||
     ["AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md"].includes(p)
   );
@@ -953,17 +1004,10 @@ export class AutopilotSupervisor {
         continue;
       }
       const task = taskFor(step, stage, job, dir, model);
-      task.inputEvidence = (step.inputs || []).map((rel) => {
-        const file = path.join(
-          this.root,
-          String(rel).replaceAll("EP###", job.episode),
-        );
-        return {
-          path: norm(path.relative(this.root, file)),
-          sha256: fs.existsSync(file) ? sha(file) : null,
-          exists: fs.existsSync(file),
-        };
-      });
+      const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
+      task.inputEvidence=inputEnvelope.evidence;
+      task.requiresFileAccess=inputEnvelope.requiresFileAccess;
+      task.embeddedInputBytes=inputEnvelope.embeddedBytes;
       const currentStageRunId = process.env.STAGE_RUN_ID,
         isolateParentHeartbeat = validStageRunId(currentStageRunId),
         controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
@@ -982,6 +1026,9 @@ export class AutopilotSupervisor {
       if (!sidecars.ok) return {ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed};
       changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
       if (isolateParentHeartbeat) changed = removeVerifiedCurrentStageHeartbeat({root:this.root,runId:currentStageRunId,before:controlBefore,after:controlAfter,changed});
+      const infrastructure=removeVerifiedWorkerInfrastructure({root:this.root,result,before:beforeObserved,after:afterObserved,changed});
+      if(!infrastructure.ok) return {ok:false,classification:"engineering-repair-required",error:infrastructure.error,changedFiles:changed};
+      changed=infrastructure.changed;
       const allowed = new Set(task.allowedArtifacts.map(norm));
       const forbidden = changed.filter((file) => !allowed.has(norm(file)));
       if (forbidden.length) {
@@ -1223,7 +1270,17 @@ export class AutopilotSupervisor {
       if (counters.retries >= policy.retryLimit)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
       let result;
-      if (
+      const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
+        staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
+          fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
+      if (staleRecovery?.packageScript && staleEvidenceReady) {
+        const staleStep={id:`${before.id}-stale-recovery`,kind:staleRecovery.kind || "deterministic-validator",packageScript:staleRecovery.packageScript,args:staleRecovery.args || []},
+          args=staleStep.args.map(value=>String(value).replaceAll("EP###",job.episode)),
+          validation=this.executor.runPackage({root:this.root,episode:job.episode,stage:before,step:staleStep,script:staleStep.packageScript,args,env:{}});
+        result = !validation?.ok && validation?.classification === "episode-repairable" && (before.persistentSupervisor?.workflow || before.outerSupervisor?.workflow)
+          ? this.executeWorkflow(before,job,dir,policy)
+          : validation;
+      } else if (
         before.persistentSupervisor?.workflow ||
         before.outerSupervisor?.workflow
       )

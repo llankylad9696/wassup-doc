@@ -178,6 +178,14 @@
         "scripts/EP###/pronunciations.json"
       ],
       "next": "S07",
+      "staleRecovery": {
+        "kind": "deterministic-validator",
+        "packageScript": "script:validate",
+        "args": [
+          "EP###"
+        ],
+        "requiresExistingEvidence": true
+      },
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
         "classification": "persistent-supervisor-owned-stage",

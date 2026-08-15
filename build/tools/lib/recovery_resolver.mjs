@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
-import { hashPath } from "./stage_journal.mjs";
+import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -32,11 +32,12 @@ const journalNames = (stage) =>
   Array.isArray(stage.journalNames) && stage.journalNames.length
     ? stage.journalNames.filter(Boolean)
     : namesFor(stage);
-const eventFor = (stage, journal, episode) =>
-  (journal.history || [])
-    .filter((x) => x.episode === episode && journalNames(stage).includes(x.stage))
+const eventFor = (stage, journal, episode) => {
+  const names=journalNames(stage), indexed=names.map(name=>indexedTerminalEvent(journal,episode,name)).filter(Boolean);
+  return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)),...indexed]
     .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
     .at(-1) || null;
+};
 
 function censusValidator(root, episode, evidence) {
   const file = path.join(root, evidence[0]);

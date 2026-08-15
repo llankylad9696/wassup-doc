@@ -2,12 +2,17 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { createReviewPacket, runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 
 const args=process.argv.slice(2), value=n=>{const i=args.indexOf(n);return i<0?null:args[i+1]}, taskFile=value("--task"), output=value("--output");
 if(!taskFile||!output) throw new Error("episode_worker_bridge requires --task and --output");
 const task=JSON.parse(fs.readFileSync(taskFile,"utf8"));
+const root=process.cwd(), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
+const digest=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const runtimeSnapshot=()=>{const out=new Map(),add=file=>{if(fs.existsSync(file)&&fs.statSync(file).isFile())out.set(path.relative(root,file).replaceAll("\\","/"),digest(file));},walk=dir=>{if(!fs.existsSync(dir))return;for(const ent of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,ent.name);if(ent.isDirectory())walk(file);else if(ent.isFile())add(file);}};add(path.join(root,workerPolicy.stateFile));add(path.join(root,workerPolicy.rateLimitStateFile));walk(path.join(root,workerPolicy.cacheRoot));return out;};
+const infrastructureBefore=runtimeSnapshot();
 const prompt=`You are a bounded episode-artifact worker. Return ONLY JSON with this exact shape: {"runId":string,"episode":string,"stage":string,"workflowStep":string,"inputEvidence":array,"artifacts":[{"path":string,"content":string}]}. Produce complete contents for every declared artifact path. Use only the supplied authoritative inputs and evidence. Never return paths outside allowedArtifacts, commands, patches, gate changes, or filesystem instructions. If evidence is insufficient, return {"refusal":"..."}.\nTASK:\n${JSON.stringify(task)}`;
 const workerTask={taskId:task.runId,role:task.kind,risk:/review|qa|triage/i.test(task.kind+task.workflowStep)?"high":"normal",modality:"text",dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],preferredFamilies:["deepseek","mimo"],outputSchema:{type:"object",required:["runId","episode","stage","workflowStep","inputEvidence","artifacts"]},promptVersion:"episode-artifact-v1",inputHashes:Object.fromEntries((task.inputEvidence||[]).map(x=>[x.path,x.sha256]))};
 // Review packets are transport-only evidence copies.  Keeping them under the job directory made
@@ -20,4 +25,6 @@ try {
   if(r.ok){const proposal=r.results?.[0]?.value; result={ok:true,proposal,model:r.results?.[0]?.model||null};}
   else result={ok:false,status:r.status,error:r.error||r.reason,nextEligibleAt:r.nextEligibleAt||null,classification:r.status==="deferred-rate-limit"?"provider-deferred":"nonretryable"};
 } catch(error){ result={ok:false,error:String(error.message||error),classification:"nonretryable"}; }
+const infrastructureAfter=runtimeSnapshot(), infrastructureWrites=[...new Set([...infrastructureBefore.keys(),...infrastructureAfter.keys()])].filter(rel=>infrastructureBefore.get(rel)!==infrastructureAfter.get(rel)).sort().map(rel=>({path:rel,beforeSha256:infrastructureBefore.get(rel)||null,afterSha256:infrastructureAfter.get(rel)||null}));
+result.infrastructureWrites=infrastructureWrites;
 fs.mkdirSync(path.dirname(output),{recursive:true}); fs.writeFileSync(output,`${JSON.stringify(result,null,2)}\n`);

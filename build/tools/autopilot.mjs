@@ -60,7 +60,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
 };
 }
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
-  if (task.model?.adapter === "opencode-go" && task.webSearch !== "live") {
+  if (task.model?.adapter === "opencode-go" && task.webSearch !== "live" && task.requiresFileAccess !== true) {
     const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
     const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
     fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
@@ -74,7 +74,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
       bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`OpenCode worker bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`OpenCode worker bridge exited ${child.status} without a result sidecar`};
       fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);
     }
-    const result={ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"opencode-go-direct",stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`OpenCode worker bridge failed: ${child.error.message}`:bridge.error,proposal:bridge.proposal||null,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
+    const result={ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"opencode-go-direct",stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`OpenCode worker bridge failed: ${child.error.message}`:bridge.error,proposal:bridge.proposal||null,infrastructureWrites:bridge.infrastructureWrites||[],taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
     // Sidecar provenance is literal: persist the exact result object returned
     // to the supervisor, not the bridge's intermediate response.
     fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);

@@ -68,7 +68,41 @@ export function episodeFrom(root,explicit="") {
 }
 
 function initial(root) {
-  return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},history:[]};
+  return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},terminalIndex:{},history:[]};
+}
+
+const terminalEvents=new Set(["completed","failed","interrupted","parked","superseded"]);
+function indexTerminal(journal,event) {
+  if (!terminalEvents.has(event?.event) || !event?.stage) return;
+  const episode=String(event.episode || "__GLOBAL__").toUpperCase();
+  journal.terminalIndex ||= {};
+  journal.terminalIndex[episode] ||= {};
+  const prior=journal.terminalIndex[episode][event.stage];
+  if (!prior || String(prior.updatedAt || "").localeCompare(String(event.updatedAt || "")) <= 0)
+    journal.terminalIndex[episode][event.stage]=event;
+}
+
+function backfillTerminalIndex(journal) {
+  journal.terminalIndex ||= {};
+  for (const [episode,bucket] of Object.entries(journal.terminalIndex)) {
+    if (!bucket || typeof bucket!=="object" || Array.isArray(bucket)) throw new Error(`stage journal terminalIndex.${episode} is malformed`);
+    for (const stage of Object.keys(bucket)) indexedTerminalEvent(journal,episode,stage);
+  }
+  for (const event of journal.history || []) indexTerminal(journal,event);
+}
+
+export function indexedTerminalEvent(journal,episode,stage) {
+  const episodeKey=String(episode || "__GLOBAL__").toUpperCase(), index=journal?.terminalIndex;
+  if (index == null) return null; // legacy journals are migrated by their next terminal write
+  if (typeof index!=="object" || Array.isArray(index)) throw new Error("stage journal terminalIndex is malformed");
+  const bucket=index[episodeKey];
+  if (bucket == null) return null;
+  if (typeof bucket!=="object" || Array.isArray(bucket)) throw new Error(`stage journal terminalIndex.${episodeKey} is malformed`);
+  const event=bucket[stage];
+  if (event == null) return null;
+  if (typeof event!=="object" || Array.isArray(event) || event.stage!==stage || String(event.episode || "__GLOBAL__").toUpperCase()!==episodeKey || !terminalEvents.has(event.event) || !Number.isFinite(Date.parse(event.updatedAt || "")))
+    throw new Error(`stage journal terminalIndex entry is invalid for ${episodeKey}/${stage}`);
+  return event;
 }
 
 export function renderStageStatus(journal,{nowMs=Date.now(),isRunAlive=isAlive}={}) {
@@ -112,7 +146,10 @@ function mutate(root,fn) {
   try {
     let journal=initial(root);
     if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
-    if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
+    if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history)||journal.terminalIndex!=null&&(typeof journal.terminalIndex!=="object"||Array.isArray(journal.terminalIndex)))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
+    // Upgrade every still-retained legacy terminal event before the rolling diagnostic history
+    // is trimmed again. Already-evicted proof is recovered only by map-declared validators.
+    backfillTerminalIndex(journal);
     journal=fn(journal) || journal;
     journal.updatedAt=now(); journal.episode=episodeFrom(root,journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
@@ -134,7 +171,8 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       // superseding one with a fresh rerun is the intended recovery path, not a stale/dead-run
       // recovery. Clear it plainly rather than fabricating an "interrupted" event that never happened.
       if (active.status === "parked") {
-        journal.history.push({...active,event:"superseded",supersededAt:now()});
+        const superseded={...active,event:"superseded",supersededAt:now(),updatedAt:now()};
+        journal.history.push(superseded); indexTerminal(journal,superseded);
         delete journal.active[activeRunId];
         continue;
       }
@@ -143,6 +181,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       if (age <= STALE_MS && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
       const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:pidDead ? `recorded pid ${active.pid} is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout` : "stale heartbeat recovered by an idempotent rerun"};
       journal.history.push({...interrupted,event:"interrupted"});
+      indexTerminal(journal,{...interrupted,event:"interrupted"});
       journal.lastFailure = interrupted;
       delete journal.active[activeRunId];
     }
@@ -154,7 +193,9 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   const update=(status,payload={})=>mutate(root,journal=>{
     const current=journal.active?.[runId] || base;
     const event={...current,...payload,status,updatedAt:now()};
-    journal.history.push({...event,event:status});
+    const historyEvent={...event,event:status};
+    journal.history.push(historyEvent);
+    indexTerminal(journal,historyEvent);
     if (status === "completed") { event.completedAt=event.updatedAt; journal.lastCompleted=event; delete journal.active[runId]; }
     else if (status === "failed" || status === "interrupted") { event.failedAt=event.updatedAt; journal.lastFailure=event; delete journal.active[runId]; }
     else journal.active[runId]=event;
@@ -205,10 +246,11 @@ export function readStageJournal(root=process.cwd()) {
 // flushes a complete, parseable, current-episode JSON file just before dying) would satisfy every
 // existing check while its OWN journal record still reads STALE/INTERRUPTED. This closes that gap
 // by giving downstream checks a direct, named signal instead of relying on it as a side effect.
-export function stageTrustworthy(stage,{root=process.cwd()}={}) {
+export function stageTrustworthy(stage,{root=process.cwd(),episode=episodeFrom(root)}={}) {
+  episode=episode ? String(episode).toUpperCase() : null;
   const journal=readStageJournal(root);
   for (const active of Object.values(journal.active || {})) {
-    if (active.stage !== stage || active.status === "parked") continue;
+    if (active.stage !== stage || active.status === "parked" || episode && active.episode !== episode) continue;
     const age=Date.now()-Date.parse(active.updatedAt || active.startedAt || 0);
     if (age > STALE_MS || !isAlive(active.pid)) return {ok:false,reason:`stage "${stage}" has a STALE/INTERRUPTED active run ${active.runId} in build/stage_journal.json -- its output cannot be trusted until the idempotent stage is rerun (see build/STAGE_STATUS.md)`};
     // A FRESH, still-running run used to fall straight through to the history check below, where
@@ -218,7 +260,12 @@ export function stageTrustworthy(stage,{root=process.cwd()}={}) {
     // about its own stage (STAGE_RUN_ID), which is a self-check, not a concurrent producer.
     if (active.runId !== String(process.env.STAGE_RUN_ID || "")) return {ok:false,reason:`stage "${stage}" has run ${active.runId} still IN PROGRESS (heartbeat ${active.updatedAt}) -- wait for it to complete; its output is not final yet`};
   }
-  const events=(journal.history || []).filter(e=>e.stage===stage).sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
+  const indexed=[];
+  for(const [episodeKey,bucket] of Object.entries(journal.terminalIndex || {})) {
+    if(!bucket||typeof bucket!=="object"||Array.isArray(bucket)) throw new Error(`stage journal terminalIndex.${episodeKey} is malformed`);
+    if((!episode || episodeKey===episode) && Object.prototype.hasOwnProperty.call(bucket,stage)) indexed.push(indexedTerminalEvent(journal,episodeKey,stage));
+  }
+  const events=[...(journal.history || []).filter(e=>e.stage===stage&&(!episode||e.episode===episode)),...indexed].sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
   const last=events[events.length-1];
   if (last && (last.event==="failed" || last.event==="interrupted")) return {ok:false,reason:`most recent recorded run of stage "${stage}" ended ${last.event} at ${last.updatedAt} (run ${last.runId}) with no newer completed run -- rerun the idempotent stage before trusting its output`};
   return {ok:true,reason:null};
