@@ -117,6 +117,14 @@ that emits that code).
 Token/quota discipline is standing policy: caveman mode always on; when context usage nears
 ~15% remaining, compact aggressively — keep only the storyboard/data.mjs state, current phase,
 and unresolved issues (all durable state must already live in files, never only in chat).
+
+**MODEL-COST ESCALATION BOUNDARY (2026-08-15, user-directed):** deterministic code and the
+cheapest capable workers own routine production and monitoring. Sol is not a routine worker and
+must never monitor, poll, review ordinary batches, or silently receive an escalation. Sol may be
+used only for a named architecture/security/irreversible decision after the user is told the exact
+model/reasoning level and explicitly pauses the run for that escalation. If the active agent cannot
+switch models itself, it pauses and reports the required switch. This survives account/session
+changes and is pinned with the worker-orchestration policy and regression test.
 Long operations (renders, installs, whisper) ALWAYS run in background. Offload parallel
 research/builds to subagents. Never re-read large files already encoded into data.mjs.
 

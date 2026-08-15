@@ -8,6 +8,8 @@ import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
+const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
+assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:["gpt-5.6-sol"],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"Sol must be an explicit user-paused escalation, never an automatic worker or monitor");
 const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);
 
 // Direct OpenCode Go discovery must use the existing API key and intersect live availability with

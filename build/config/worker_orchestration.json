@@ -29,7 +29,14 @@
     "bulkCheapMaxCombinedUsdPerMillion": 1.0,
     "strongerCheapMaxCombinedUsdPerMillion": 5,
     "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
-    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1}
+    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1},
+    "humanEscalation": {
+      "automatic": false,
+      "models": ["gpt-5.6-sol"],
+      "requireUserPause": true,
+      "monitoringForbidden": true,
+      "reasonRequired": true
+    }
   },
   "taskTypes": {
     "deterministic": {"deterministicFirst": true, "parallel": false},

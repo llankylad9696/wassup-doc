@@ -14,6 +14,21 @@ master docs — nothing in this suite is agent-specific: every tool and gate is 
 script, all state lives in files. Set env `PRODUCTION_AGENT=codex` (or your agent name) so
 state.mjs attributes your entries; default is `claude`.
 
+## Model-cost and escalation boundary (hard project rule)
+
+Routine production and monitoring must use deterministic project code first, then the cheapest
+capable configured worker. Bulk text work routes through the OpenCode Go cheap families; high-volume
+visual narrowing uses the configured Gemma lane; stronger multimodal models are reserved for the
+independent judgments that require them. The project must never silently escalate to Sol.
+
+Sol is an explicit human-paused escalation only: it may be selected for a named architecture,
+security, or irreversible cross-system decision, but it must never monitor a job, poll a stage,
+run routine fixes, review ordinary batches, or remain selected after that bounded decision.
+If the current agent cannot change the model or a task would require Sol, it MUST pause and tell
+the user the exact model/reasoning level and the reason before continuing. This rule survives
+account changes and new sessions; `build/config/worker_orchestration.json` and its regression
+test are the machine-readable enforcement point.
+
 To start or resume work ("resume from where you were", "continue the rest of the job"),
 read IN ORDER — this is the cross-agent resume path; a session in one CLI can die mid-episode
 and a session in the other CLI continues from here:
