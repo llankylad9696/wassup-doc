@@ -657,18 +657,20 @@ async function youtube(query, {limit, mediaType, env, item}) {
   // a longer source (e.g. splicing multiple segments out of one longer ad/review), it is not a
   // universal hard 180s wall, just the honest default.
   const maxDurationSec = Number(item?.youtubeMaxDurationSec || youtubeMaxSourceDurationSec());
-  // The ranking stage can consume at most twelve detailed rows. The old limit*3 expression asked
+  // The discovery stage needs enough fully described options for comparative review, not every
+  // result a broad search can expose. The old limit*3 expression asked
   // yt-dlp for 120 results when a gap-expanded itemLimit was 40, then discarded at least 108 of
-  // them before detail ranking. Over-fetch only enough to survive duration/face preference loss.
-  const detailCapacity = Math.min(Math.max(limit * 2, 2), 12);
-  const searchCount = Math.min(Math.max(detailCapacity * 2, 15), 30);
+  // them before detail ranking. Four enriched candidates per query is above the comparison floor;
+  // over-fetch only enough to survive duration/face preference loss.
+  const detailCapacity = Math.min(Math.max(limit * 2, 2), 4);
+  const searchCount = 15;
   const flat = await ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
   // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
   // wrong proxy. The real disqualifier the user wants is ASPECT RATIO (no vertical), not duration or
   // the Shorts surface itself -- checked below once width/height are available from full per-video
   // extraction (flat-playlist rows don't carry them).
-  const durationEligible = flat.filter(row => Number(row.duration || 0) > 0 && Number(row.duration) <= maxDurationSec).slice(0, Math.min(limit * 2, 20));
+  const durationEligible = flat.filter(row => Number(row.duration || 0) > 0 && Number(row.duration) <= maxDurationSec).slice(0, Math.min(detailCapacity * 2, 8));
   if (durationEligible.length === 0) return providerResult([],{totalAvailable:flat.length,responseShape:"ytsearchN flat-playlist, none under maximumSourceDurationSec"});
 
   // Thumbnail face pre-check: cheap, before any full extraction or download. FIX (2026-07-29,

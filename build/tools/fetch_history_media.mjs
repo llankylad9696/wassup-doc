@@ -225,8 +225,8 @@ async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
 const QUERY_GLOBAL_CONCURRENCY = 10;
 const QUERY_WINDOW_ITEMS = 8;
 const QUERY_DEFAULT_PROVIDER_CONCURRENCY = 2;
-const QUERY_PROVIDER_CONCURRENCY = Object.freeze({youtube: 1, unsplash: 1});
-const QUERY_PROVIDER_CIRCUIT_MS = 5 * 60 * 1000;
+const QUERY_PROVIDER_CONCURRENCY = Object.freeze({youtube: 2, unsplash: 1});
+const QUERY_PROVIDER_CIRCUIT_MS = 30 * 60 * 1000;
 // Keep these in step with provider_clients.mjs's normalized provider cache (v3) and the local
 // candidate ranking key (v7).  They are part of the in-memory semantic key so a future adapter or
 // ranking change cannot reuse a result produced under different query semantics.
