@@ -43,6 +43,31 @@ function workerInfrastructurePolicy(root) {
     return {state:norm(policy.stateFile),rate:norm(policy.rateLimitStateFile),cache:norm(policy.cacheRoot).replace(/\/$/,"")};
   } catch { return null; }
 }
+
+// Provider-retryable package exits do not carry a structured child result
+// (the child has already terminated), so derive a bounded retry point from the
+// durable provider observations before the supervisor records the block.  A
+// conservative short fallback is preferable to a 15-second hammer loop when a
+// provider failed without publishing a reset time.
+export function nextProviderEligibleAt(root, {explicitAt = null, provider = null, nowMs = Date.now()} = {}) {
+  const explicit = Date.parse(String(explicitAt || ""));
+  if (Number.isFinite(explicit) && explicit > nowMs) return new Date(explicit).toISOString();
+  try {
+    const policy = workerInfrastructurePolicy(root),
+      file = path.join(root, policy?.rate || "build/runtime/provider_rate_limit_state.json"),
+      state = safeRuntimeDocument(file, "rate") ? json(file) : null,
+      wanted = String(provider || "").toLowerCase(),
+      candidates = Object.values(state?.observations || {})
+        .filter(row => {
+          const at = Date.parse(String(row?.eligibleAt || "")),
+            rowProvider = String(row?.provider || "").toLowerCase();
+          return Number.isFinite(at) && at > nowMs && (!wanted || rowProvider === wanted);
+        })
+        .map(row => Date.parse(row.eligibleAt));
+    if (candidates.length) return new Date(Math.min(...candidates)).toISOString();
+  } catch { /* fall through to the bounded safety delay */ }
+  return new Date(nowMs + 60_000).toISOString();
+}
 function safeRuntimeDocument(file,kind) {
   try {
     const value=json(file), serialized=JSON.stringify(value);
@@ -1480,8 +1505,26 @@ export class AutopilotSupervisor {
             ? "blocked-infrastructure"
             : statusForFailure(classification);
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+        const nextEligibleAt = providerRetry
+          ? nextProviderEligibleAt(this.root, {
+            explicitAt: result.nextEligibleAt,
+            provider: result.provider,
+            nowMs: this.now(),
+          })
+          : null;
         this.persist(dir, job, {
-          status,
+          status: providerRetry ? "claimed" : status,
+          ...(providerRetry
+            ? {
+              deferredWorker: {
+                status: "deferred-rate-limit",
+                nextEligibleAt,
+                provider: result.provider || null,
+                reason: result.reason || "provider retryable failure",
+                recordedAt: this.timestamp(),
+              },
+            }
+            : {deferredWorker: null}),
           counters: { ...(job.state?.counters || {}), [before.id]: next },
           failure: {
             classification,
@@ -1490,9 +1533,19 @@ export class AutopilotSupervisor {
             recordedAt: this.timestamp(),
             engineContract: authority.manifest?.commit
               ? {commit: authority.manifest.commit, gatePinnedAt: authority.manifest.pinnedAt || null}
-              : null,
+            : null,
           },
         });
+        if (providerRetry) {
+          return {
+            status: "deferred-rate-limit",
+            nextStage: before.id,
+            nextEligibleAt,
+            provider: result.provider || null,
+            reason: result.reason || "provider retryable failure",
+            stagesProgressed: job.state?.stagesProgressed || [],
+          };
+        }
         if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
           const release = this.releaseLease(dir, classification);
           if (release) {
