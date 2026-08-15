@@ -398,12 +398,13 @@ function persistedProviderCooldown(root, provider, model) {
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
 }
 
-// MODEL FALLBACK (2026-07-28, user-directed from their AI Studio free-tier dashboard):
-// gemini-3.6-flash alone is RPD=20/RPM=5 -- nowhere near enough for a real triage/review volume.
-// Iterate model-major, key-minor: exhaust every key on the most capable model before dropping to
-// the next model in build/config/llm_routing.json's geminiModelFallback[] (all live-probed for
-// real callability + vision response on 2026-07-28 -- the API's model catalog lists several dead
-// ones, e.g. gemini-2.5-flash 404s "no longer available to new users" despite being listed).
+// MODEL FALLBACK (2026-08-15, capacity-first):
+// The Lite models carry the high-volume free-tier budget (500 RPD/15 RPM) while flagship Flash
+// models carry only 20 RPD/5 RPM. The routing file therefore orders Lite before flagship models;
+// task-specific flagship routes still get first choice when explicitly configured (audio review
+// and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
+// the small flagship pool before reaching the models sized for the workload. Iterate model-major,
+// key-minor and never bypass the persisted bucket/cooldown checks.
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);

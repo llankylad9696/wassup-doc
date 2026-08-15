@@ -104,12 +104,11 @@ export const REVIEW_CONCURRENCY = 48;
 // identically. Confirmed live on the EP900 fixture -- a 429 storm at 48 lanes on inline video, with
 // the request budget nowhere near exhausted.
 //
-// 6 is a wall-clock/safety compromise, not a measured provider limit (there is no published free-tier
-// TPM to compute against -- see this file's header). It is deliberately conservative because the
-// failure mode is asymmetric: too low costs minutes, too high costs a poisoned batch of 429s that
-// must be re-reviewed and re-paid. Raise it only against a real run showing sustained media review
-// with no 429s at the current value, never on the request-budget reasoning above.
-export const MEDIA_REVIEW_CONCURRENCY = 6;
+// 12 is a bounded workhorse pool for the high-RPD Lite route. The shared reservation ledger remains
+// the actual RPM/TPM/RPD ceiling: a lane that cannot reserve a real slot fails/defer-classifies
+// instead of waiting behind an artificial serial queue. Keep this below the 15-RPM Lite headroom
+// per configured bucket while allowing the 19-key pool to make useful progress concurrently.
+export const MEDIA_REVIEW_CONCURRENCY = 12;
 export async function runWithConcurrency(items, worker, limit = REVIEW_CONCURRENCY) {
   let cursor = 0;
   const results = new Array(items.length);

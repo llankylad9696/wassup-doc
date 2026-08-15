@@ -283,6 +283,9 @@ for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
 }
 const perEpisodeCeiling=Number(llmRouting.ceilings?.perEpisodeUsd);
 assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json ceilings.perEpisodeUsd must exist and be > 0, or LLM spend has no backstop");
+const geminiFallback=Array.isArray(llmRouting.geminiModelFallback)?llmRouting.geminiModelFallback:[];
+assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-3\.1-flash-lite$/.test(String(geminiFallback[1]||"")),"Gemini fallback must start with the high-RPD Lite models; low-RPD flagship models are reserved for explicit quality routes");
+assert.equal(llmRouting.tasks?.["media-review"]?.model,"gemini-3.5-flash-lite","high-volume media-review must start on the high-RPD Lite route");
 const llmClientSrc=read("build/tools/lib/llm_client.mjs");
 const capabilityRefreshSrc=read("build/tools/refresh_capabilities.mjs");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
