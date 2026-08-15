@@ -7,10 +7,13 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,packageFailure,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,snapshotFiles,statusForFailure,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
-import {createAutopilotExecutor,createReasoningAdapter} from "./autopilot.mjs";
+import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
+assert.equal(watchDelayFor({status:"progressed"},{nowMs:0}),0,"watcher chains immediately after canonical progress");
+assert.equal(watchDelayFor({status:"blocked-infrastructure",nextEligibleAt:"1970-01-01T00:00:05.000Z"},{nowMs:0}),5000,"watcher honors a concrete provider eligibility time");
+assert.equal(watchDelayFor({status:"idle"},{nowMs:0}),15000,"idle watcher retains the bounded polling interval");
 const write=(relative,value="{}")=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model",allowHeavyEscalation:false}});
 write("build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});write("production/EXECUTION_MAP.json",{stages:[]});
@@ -26,6 +29,8 @@ add("job-one");assert.equal(primary.run().status,"progressed","2 valid job is cl
 assert.equal(runs[0].model.tier,"cheap","6 normal reasoning uses cheap tier");assert.throws(()=>resolveReasoningModel(root,{costPolicy:"build/config/llm_routing.json",reasoning:{tier:"heavy",codexModel:"terra"}}),/above-ceiling/,"7 heavy default is refused");
 assert.equal(isProtectedPath("build/tools/autopilot_supervisor.mjs"),true,"8 protected control plane recognized");assert.equal(isProtectedPath("build/allowed.json"),false,"9 episode artifact is not control-plane source");
 const before=snapshotFiles(root);write("build/allowed.json","changed");const after=snapshotFiles(root);assert.deepEqual(changedFiles(before,after),["build/allowed.json"],"10 supervisor-side snapshot observes changed files");
+{const pruneRoot=fs.mkdtempSync(path.join(os.tmpdir(),"snapshot-prune-")),nested=path.join(pruneRoot,"external-repair"),deps=path.join(pruneRoot,"feature","node_modules");fs.mkdirSync(path.join(nested,".git"),{recursive:true});fs.mkdirSync(deps,{recursive:true});fs.writeFileSync(path.join(nested,"large.bin"),"separate repository");fs.writeFileSync(path.join(deps,"large.bin"),"dependency cache");const snap=snapshotFiles(pruneRoot);assert.equal(snap.has("external-repair/large.bin"),false,"snapshot prunes a pre-existing nested Git ownership boundary");assert.equal(snap.has("feature/node_modules/large.bin"),false,"snapshot prunes node_modules at every directory depth");fs.rmSync(pruneRoot,{recursive:true,force:true});}
+{write("build/same-size.txt","AAAA");const first=snapshotFiles(root),file=path.join(root,"build/same-size.txt"),mtime=fs.statSync(file).mtime;fs.writeFileSync(file,"BBBB");fs.utimesSync(file,mtime,mtime);const second=snapshotFiles(root);assert.deepEqual(changedFiles(first,second),["build/same-size.txt"],"snapshot cache detects same-size writes even when mtime is restored");}
 add("job-two");assert.equal(primary.run().status,"repair-required","11 completion refuses without S30 binding");
 write("production/inbox/bad/job.json",{jobId:"bad",inputs:{audio:"missing",script:"missing"}});assert.throws(()=>validateManifest(root,path.join(root,"production/inbox","bad")),/missing/,"12 invalid manifest fails closed");
 assert(!fs.existsSync(path.join(root,"production/inbox","job-one")),"13 inbox claim is atomic rename");

@@ -139,21 +139,49 @@ export function isProtectedPath(relative) {
     ["AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md"].includes(p)
   );
 }
+const snapshotHashCache=new Map(), snapshotNestedRepositories=new Map();
+const statSignature=stat=>[stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].map(String).join(":");
+function stableSnapshotDigest(file,cacheKey) {
+  for(let attempt=0;attempt<3;attempt++) {
+    const before=fs.statSync(file,{bigint:true}),signature=statSignature(before),cached=snapshotHashCache.get(cacheKey);
+    if(cached?.signature===signature)return cached.digest;
+    const digest=sha(file),afterSignature=statSignature(fs.statSync(file,{bigint:true}));
+    if(signature===afterSignature){snapshotHashCache.set(cacheKey,{signature,digest});return digest;}
+  }
+  throw new Error(`workspace file changed continuously during reasoning snapshot: ${file}`);
+}
 // Snapshot every mutable control-plane directory too. Heartbeats happen before the "before"
 // snapshot, so synchronous supervisor writes cannot be mistaken for a reasoning mutation.
 export function snapshotFiles(root) {
   const out = new Map(),
-    skip = new Set([".git", "node_modules"]);
+    skipNames = new Set([".git", "node_modules"]),
+    skipRoots = new Set([".npm-cache"]),
+    rootKey=path.resolve(root),
+    knownNested=snapshotNestedRepositories.get(rootKey) || new Set(),
+    firstSnapshot=!snapshotNestedRepositories.has(rootKey),
+    seenCacheKeys=new Set();
   const walk = (dir) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, ent.name),
         rel = norm(path.relative(root, full));
-      if (skip.has(rel)) continue;
-      if (ent.isDirectory()) walk(full);
-      else if (ent.isFile()) out.set(rel, sha(full));
+      if (skipNames.has(ent.name) || skipRoots.has(rel)) continue;
+      if (ent.isDirectory()) {
+        // A pre-existing nested Git worktree is a separate ownership boundary, not part of this
+        // project's reasoning mutation scope. Remember only repositories observed in the first
+        // baseline: a worker-created directory containing `.git` is still traversed and detected.
+        if (knownNested.has(rel)) continue;
+        if (firstSnapshot && fs.existsSync(path.join(full,".git"))) { knownNested.add(rel); continue; }
+        walk(full);
+      }
+      else if (ent.isFile()) {
+        const cacheKey=`${rootKey}\0${rel}`,digest=stableSnapshotDigest(full,cacheKey);
+        seenCacheKeys.add(cacheKey);out.set(rel,digest);
+      }
     }
   };
   walk(root);
+  snapshotNestedRepositories.set(rootKey,knownNested);
+  for(const cacheKey of snapshotHashCache.keys())if(cacheKey.startsWith(`${rootKey}\0`)&&!seenCacheKeys.has(cacheKey))snapshotHashCache.delete(cacheKey);
   return out;
 }
 export function changedFiles(before, after) {

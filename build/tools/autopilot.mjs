@@ -114,6 +114,11 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
   }
 }
+export function watchDelayFor(result,{nowMs=Date.now()}={}) {
+  if(result?.status==="progressed")return 0;
+  const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");
+  return Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-nowMs)):15000;
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]};
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
@@ -121,6 +126,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   let initialResult; do { initialResult=supervisor.run({dryRun,relinquishOnEngineNotReady:watch}); console.log(JSON.stringify(initialResult)); if(!watch||["idle","blocked-infrastructure","repair-required","failed-nonretryable","relinquished"].includes(initialResult.status))break; } while(false);
-  if(watch&&!["relinquished","repair-required","failed-nonretryable"].includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false,relinquishOnEngineNotReady:true});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(["relinquished","repair-required","failed-nonretryable"].includes(result?.status))return;const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");const wait=Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-Date.now())):15000;schedule(wait);},delay); schedule(); }
+  if(watch&&!["relinquished","repair-required","failed-nonretryable"].includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false,relinquishOnEngineNotReady:true});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(["relinquished","repair-required","failed-nonretryable"].includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }

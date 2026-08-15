@@ -107,6 +107,9 @@ export const GATE_FILES_HARDCODED = [
   // edit here would relax an evidence requirement everywhere at once without touching the reviewer.
   "build/tools/lib/action_intent.mjs",
   "build/tools/lib/review.mjs",
+  // Executable review breadth/frontier policy controls how many independent observations are
+  // required before selection. It is correctness policy, not ordinary producer configuration.
+  "build/config/media_review_policy.json",
   // Decides when a reviewer's answer is unusable and when it is merely misshapen. Loosening this
   // would let coerced or invented verdicts reach selections.json as though the model had spoken.
   "build/tools/lib/review_schema.mjs",
