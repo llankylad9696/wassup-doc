@@ -28,6 +28,7 @@ const selectedDir = path.join(ROOT, "assets", "audio", "music");
 const attestationFile=path.join(reviewDir,"review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
 if(!runId)throw new Error("music production requires a machine-issued stage run");
 fs.mkdirSync(reviewDir, {recursive: true});
+const generatedCues = (plan.cues || []).filter(item => item.mode === "suno-generated");
 
 function cuePrompt(cue) {
   const motif = `${cue.motifId} in continuity group ${cue.continuityGroup}`;
@@ -68,11 +69,14 @@ function validateSelection(selection, cue, candidates) {
 if (!applying) {
   const requested = Number(value("--candidates-per-cue") || policy.policy.minimumGeneratedCandidatesPerCue);
   if (!Number.isInteger(requested) || requested < policy.policy.minimumGeneratedCandidatesPerCue || requested > policy.policy.maximumGeneratedCandidatesPerCue) throw new Error(`--candidates-per-cue must be ${policy.policy.minimumGeneratedCandidatesPerCue}-${policy.policy.maximumGeneratedCandidatesPerCue}`);
-  const client = createAi33Client(ROOT);
+  // Owned music and intentional silence are complete production decisions, not a reason to open
+  // a paid generation client. Still write the empty, plan-bound candidate manifest so the normal
+  // independent-review/attestation workflow remains uniform and recovery-safe.
+  const client = generatedCues.length ? createAi33Client(ROOT) : null;
   fs.mkdirSync(candidatesDir, {recursive: true});
   for(const stale of [selectionsFile,attestationFile])fs.rmSync(stale,{force:true});
   const manifest = {schemaVersion: 2, episode: plan.episode, planFile: path.relative(ROOT, planFile), planSha256: sha256File(planFile), producerAgent:agent,producerRunId:runId,generatedAt: timestamp(), candidates: []};
-  for (const cue of plan.cues.filter(item => item.mode === "suno-generated")) {
+  for (const cue of generatedCues) {
     const prompt = cuePrompt(cue);
     const cueCandidates = [];
     for (let index = 1; index <= requested; index++) {

@@ -8,6 +8,9 @@ import {readAndValidateMusicPlan, validateMusicPlan} from "./validate_music_plan
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "music-plan-"));
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "music_scoring_policy.json"), path.join(root, "build", "config", "music_scoring_policy.json"));
+const generatorSource=fs.readFileSync(path.join(process.cwd(),"build","tools","generate_music_ai33.mjs"),"utf8");
+assert.match(generatorSource,/const client = generatedCues\.length \? createAi33Client\(ROOT\) : null/,
+  "owned/silence-only music plans must not initialize the paid AI33 generation client");
 const plan = {
   episode: "EP742",
   skillsInvoked: ["media-use", "premium-video-production"],
