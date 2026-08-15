@@ -18,6 +18,8 @@
 // process, internal concurrency, one journal entry.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -41,6 +43,13 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
 
 const ROOT = process.cwd();
+const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
+  fileURLToPath(import.meta.url),
+  path.join(ROOT,"build","tools","lib","review.mjs"),
+  path.join(ROOT,"build","tools","lib","review_schema.mjs"),
+  path.join(ROOT,"build","config","llm_routing.json"),
+].map(file=>[path.relative(ROOT,file),sha256File(file)]))).digest("hex");
 const FRAMING = channelFraming(ROOT);
 const argv = process.argv.slice(2);
 const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
@@ -347,8 +356,17 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
 async function reviewCandidate(name, record, candidate) {
-  const contentSha256 = candidate.reviewEvidence?.artifactSha256 || null;
-  const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, record });
+  const built = buildReview(record, candidate);
+  if (built.error) return { ok: false, candidate, error: built.error };
+  const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
+  // Ledger trust is the exact question actually asked: real attached bytes (raw video/audio when
+  // eligible, otherwise the strip/preview), exact channel-resolved prompt, MIME type, routing/model
+  // policy, parser and scoring contract. Provider/id remain provenance, never a substitute for the
+  // reviewed payload. This is what makes exact reuse portable across projects without replaying one
+  // channel's tone/audience judgement into another.
+  const contentSha256=sha256File(resolvedArtifact);
+  const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256:REVIEW_CONTRACT_SHA256})).digest("hex");
+  const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
   // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
   // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
   // above) kept getting served forever, even after that bug was fixed and the specific bad entry was
@@ -368,9 +386,8 @@ async function reviewCandidate(name, record, candidate) {
     const from = Number(ledgerHit?.verdict?.selection?.actionVisibleFrom), until = Number(ledgerHit?.verdict?.selection?.actionVisibleUntil);
     // An absent window is correct on a contextual beat and disqualifying on an action-required one.
     if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) return !actionRequiredFor(record);
-    // Allocation coverage is NOT part of intentSignature (mediaType+mustShow+mustAvoid only), so the
-    // same candidate's cached window from a beat needing a SHORTER slot must not be blindly reused for
-    // a beat needing a longer one -- re-check it here too (2026-07-31, same class of fix).
+    // Defense in depth: prompt identity already binds the beat context, but still reject a malformed
+    // historical window before it reaches the current selection artifact.
     const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
     if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
     return true;
@@ -389,9 +406,6 @@ async function reviewCandidate(name, record, candidate) {
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };
   }
 
-  const built = buildReview(record, candidate);
-  if (built.error) return { ok: false, candidate, error: built.error };
-  const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
   const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
@@ -515,7 +529,7 @@ async function reviewCandidate(name, record, candidate) {
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
   // never blocks or fails this review if the write itself has trouble.
   recordLedgerVerdict(ROOT, {
-    provider: candidate.provider, providerId: candidate.providerId, contentSha256, record,
+    provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256, mediaType:candidate.mediaType,
     verdict: { selection, weighted, passesFloor, passesTolerance }, episodeId: EP || null,
     authoredBy: result.authoredBy || null,
   });
