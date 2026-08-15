@@ -212,7 +212,7 @@ export function checkAvailability(root, model, keyIndex, limits, keyCount = unde
 /** Rebind old per-index rows to the current hashed key/project buckets once, preserving history. */
 export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
   if (!Array.isArray(bucketIds) || !bucketIds.length) return false;
-  const probe = readUsageUnlocked(root, usageFile(root));
+  const probe = readUsage(root);
   const needsBinding = (models || []).some(model => bucketIds.some((_, keyIndex) => Array.isArray(probe.combos[comboKey(model, keyIndex, null)]) && probe.combos[comboKey(model, keyIndex, null)].length));
   if (!needsBinding) return false;
   return mutateUsage(root, doc => {
