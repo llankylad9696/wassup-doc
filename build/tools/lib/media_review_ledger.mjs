@@ -7,8 +7,8 @@
 //
 // SQLite is metadata-only: no media bytes, previews, base64, credentials, or signed download URLs
 // enter this database. The legacy JSON is imported transactionally and then left untouched for
-// rollback/audit. Only rows carrying the current top-level reviewer attribution are reusable;
-// historical rows with only nested attribution remain searchable history, never evidence.
+// rollback/audit. Legacy rows lack the exact prompt+payload identity required across channels, so
+// every imported row is historical-only; fresh exact reviews heal useful entries into schema 2.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -23,7 +23,7 @@ try {
 }
 
 const RUBRIC_VERSION = 4;
-const DB_SCHEMA_VERSION = 1;
+const DB_SCHEMA_VERSION = 2;
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const connections = new Map();
 let sqliteUnavailableReported = false;
@@ -95,12 +95,8 @@ export function ledgerPath(root = process.cwd()) {
   return path.join(base, "WassupDoc", "media-knowledge", "ledger.sqlite3");
 }
 
-function createSchema(db) {
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = NORMAL;
-    PRAGMA foreign_keys = ON;
-    PRAGMA busy_timeout = 5000;
+function schemaSql() {
+  return `
     CREATE TABLE IF NOT EXISTS reviews (
       ledger_key TEXT PRIMARY KEY,
       provider TEXT NOT NULL,
@@ -125,15 +121,42 @@ function createSchema(db) {
       source_path TEXT NOT NULL,
       source_rows INTEGER NOT NULL,
       eligible_rows INTEGER NOT NULL,
+      rejected_rows INTEGER NOT NULL DEFAULT 0,
       imported_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS metadata (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
-    );
-    PRAGMA user_version = ${DB_SCHEMA_VERSION};
+    );`;
+}
+
+function createSchema(db) {
+  // Read before any write-capable pragma. An older checkout must not reset or otherwise touch a
+  // newer shared store merely by opening it.
+  let version=Number(db.prepare("PRAGMA user_version").get()?.user_version||0);
+  if(version>DB_SCHEMA_VERSION)throw new Error(`media knowledge schema ${version} is newer than this engine supports (${DB_SCHEMA_VERSION}); database was left unchanged`);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
   `);
-  const version = Number(db.prepare("PRAGMA user_version").get()?.user_version || 0);
+  if(version===0){
+    immediateTransaction(db,()=>{db.exec(schemaSql());db.exec(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);});
+    version=DB_SCHEMA_VERSION;
+  }else if(version===1){
+    immediateTransaction(db,()=>{
+      const columns=new Set(db.prepare("PRAGMA table_info(imports)").all().map(column=>column.name));
+      if(!columns.has("rejected_rows"))db.exec("ALTER TABLE imports ADD COLUMN rejected_rows INTEGER NOT NULL DEFAULT 0");
+      // The v1 preview briefly made context-poor legacy rows reusable. Schema 2 permanently
+      // demotes them before any lookup can occur.
+      db.exec("UPDATE reviews SET review_eligible = 0 WHERE legacy = 1");
+      db.exec(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
+    });
+    version=DB_SCHEMA_VERSION;
+  }else{
+    db.exec(schemaSql());
+  }
   if (version !== DB_SCHEMA_VERSION) throw new Error(`unsupported media knowledge schema ${version}; expected ${DB_SCHEMA_VERSION}`);
 }
 
@@ -186,8 +209,6 @@ function importLegacy(db, root) {
   if (!fs.existsSync(source)) return;
   const bytes = fs.readFileSync(source);
   const sourceSha = sha256(bytes);
-  if (db.prepare("SELECT 1 AS present FROM imports WHERE source_sha256 = ?").get(sourceSha)?.present) return;
-
   const doc = parseJson(bytes.toString("utf8"));
   if (!doc || typeof doc !== "object" || !doc.entries || typeof doc.entries !== "object") return;
   const entries = Object.entries(doc.entries);
@@ -199,25 +220,31 @@ function importLegacy(db, root) {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   const recordImport = db.prepare(`
-    INSERT INTO imports (source_sha256, source_path, source_rows, eligible_rows, imported_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO imports (source_sha256, source_path, source_rows, eligible_rows, rejected_rows, imported_at)
+    VALUES (?, ?, ?, 0, ?, ?)
   `);
   const now = new Date().toISOString();
-  let eligible = 0;
   immediateTransaction(db, () => {
+    // Two projects can first-open the same shared DB simultaneously. Recheck under the write lock;
+    // only the winner imports and the loser observes its receipt without a UNIQUE failure.
+    if(db.prepare("SELECT 1 AS present FROM imports WHERE source_sha256 = ?").get(sourceSha)?.present)return;
+    let rejected=0;
     for (const [key, entry] of entries) {
-      const reusable = Boolean(entry?.authoredBy?.model);
-      if (reusable) eligible += 1;
+      const provider=String(entry?.provider||""),providerId=entry?.providerId==null?null:String(entry.providerId),contentSha256=entry?.contentSha256||null,signature=entry?.signature||"";
+      const structurallyValid=/^[a-f0-9]{64}$/i.test(key)&&/^[a-f0-9]{64}$/i.test(signature)&&(!contentSha256||/^[a-f0-9]{64}$/i.test(contentSha256))&&provider&&Boolean(providerId||contentSha256);
+      const bothIdentity=contentSha256?`id:${provider}:${providerId||""}|sha:${contentSha256}`:`id:${provider}:${providerId}`;
+      const originalIdentity=providerId?`id:${provider}:${providerId}`:`sha:${contentSha256}`;
+      const keyValid=structurallyValid&&(sha256(`${bothIdentity}|${signature}`)===key||sha256(`${originalIdentity}|${signature}`)===key);
+      if(!keyValid){rejected+=1;continue;}
       insert.run(
-        key, String(entry?.provider || "unknown"), entry?.providerId == null ? null : String(entry.providerId),
-        entry?.contentSha256 || null, entry?.signature || "legacy-unknown", entry?.mediaType || null,
+        key, provider, providerId, contentSha256, signature, entry?.mediaType || null,
         JSON.stringify(entry?.verdict ?? null), entry?.authoredBy ? JSON.stringify(entry.authoredBy) : null,
-        reusable ? 1 : 0, entry?.firstRecordedAt || now, entry?.lastRecordedAt || now,
+        0, entry?.firstRecordedAt || now, entry?.lastRecordedAt || now,
         JSON.stringify(Array.isArray(entry?.episodeIds) ? entry.episodeIds : []), Number(entry?.reuseCount || 0),
         entry?.lastReusedAt || null,
       );
     }
-    recordImport.run(sourceSha, path.resolve(source), entries.length, eligible, now);
+    recordImport.run(sourceSha,path.resolve(source),entries.length,rejected,now);
   });
 }
 
@@ -231,9 +258,10 @@ function openLedger(root) {
   }
   const file = ledgerPath(root);
   if (connections.has(file)) return connections.get(file);
+  let db=null;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const db = new DatabaseSync(file);
+    db = new DatabaseSync(file);
     retryBusy(() => {
       createSchema(db);
       importLegacy(db, root);
@@ -241,6 +269,7 @@ function openLedger(root) {
     connections.set(file, db);
     return db;
   } catch (error) {
+    try{db?.close();}catch{/* preserve the original open/schema failure */}
     // Corruption/unavailable storage is a cache miss, never permission to delete or replace the DB.
     // Fresh independent review remains the safe fallback.
     console.warn(`MEDIA KNOWLEDGE LEDGER DEGRADED: ${error.message}; falling through to fresh review`);
@@ -256,7 +285,7 @@ function rowToEntry(row) {
     provider: row.provider,
     providerId: row.provider_id,
     contentSha256: row.content_sha256,
-    signature: row.signature,
+    reviewInputSha256: row.signature,
     mediaType: row.media_type,
     verdict: parseJson(row.verdict_json),
     authoredBy,
@@ -270,33 +299,24 @@ function rowToEntry(row) {
   };
 }
 
-export function lookupLedgerVerdict(root, { provider, providerId, contentSha256, record }) {
-  if (!provider || (!providerId && !contentSha256)) return null;
+export function lookupLedgerVerdict(root, { provider, providerId, contentSha256, reviewInputSha256 }) {
+  if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256||"")) || !/^[a-f0-9]{64}$/i.test(String(reviewInputSha256||""))) return null;
   const db = openLedger(root);
   if (!db) return null;
   try {
-    const signature = intentSignature(record);
-    const key = ledgerKey({ provider, providerId, contentSha256, signature });
+    const key = ledgerKey({ provider, providerId, contentSha256, signature:reviewInputSha256 });
     const statement = db.prepare("SELECT * FROM reviews WHERE ledger_key = ? AND review_eligible = 1");
-    const current = rowToEntry(statement.get(key));
-    if (current) return current;
-
-    // Compatibility for attributable v4 JSON rows. The caller still rechecks action-window,
-    // allocation-duration, relevance and rights invariants before using this answer.
-    const legacySignature = legacyIntentSignature(record);
-    const legacyKey = ledgerKey({ provider, providerId, contentSha256, signature: legacySignature });
-    return rowToEntry(statement.get(legacyKey));
+    return rowToEntry(statement.get(key));
   } catch {
     return null;
   }
 }
 
-export function recordLedgerVerdict(root, { provider, providerId, contentSha256, record, verdict, episodeId, authoredBy }) {
-  if (!provider || (!providerId && !contentSha256)) return;
+export function recordLedgerVerdict(root, { provider, providerId, contentSha256, reviewInputSha256, mediaType, verdict, episodeId, authoredBy }) {
+  if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256||"")) || !/^[a-f0-9]{64}$/i.test(String(reviewInputSha256||""))) return;
   const db = openLedger(root);
   if (!db) return;
-  const signature = intentSignature(record);
-  const key = ledgerKey({ provider, providerId, contentSha256, signature });
+  const key = ledgerKey({ provider, providerId, contentSha256, signature:reviewInputSha256 });
   const now = new Date().toISOString();
   try {
     immediateTransaction(db, () => {
@@ -317,7 +337,7 @@ export function recordLedgerVerdict(root, { provider, providerId, contentSha256,
           episode_ids_json=excluded.episode_ids_json
       `).run(
         key, String(provider), providerId == null ? null : String(providerId), contentSha256 || null,
-        signature, record?.mediaType || null, JSON.stringify(verdict ?? null),
+        reviewInputSha256, mediaType || null, JSON.stringify(verdict ?? null),
         effectiveAuthoredBy ? JSON.stringify(effectiveAuthoredBy) : null, effectiveAuthoredBy?.model ? 1 : 0,
         prior?.first_recorded_at || now, now, JSON.stringify(episodes), Number(prior?.reuse_count || 0),
       );
@@ -350,6 +370,7 @@ export function ledgerStats(root = process.cwd()) {
            SUM(reuse_count) AS reuses
     FROM reviews
   `).get();
+  const imports=db.prepare("SELECT COUNT(*) AS sources, COALESCE(SUM(rejected_rows),0) AS rejected FROM imports").get();
   return {
     available: true,
     path: ledgerPath(root),
@@ -358,5 +379,7 @@ export function ledgerStats(root = process.cwd()) {
     historicalOnly: Number(rows.total || 0) - Number(rows.eligible || 0),
     legacy: Number(rows.legacy || 0),
     reuses: Number(rows.reuses || 0),
+    importSources:Number(imports.sources||0),
+    rejectedLegacyRows:Number(imports.rejected||0),
   };
 }

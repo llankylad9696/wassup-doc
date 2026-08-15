@@ -16,6 +16,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
 import assert from "node:assert/strict";
 import {
@@ -42,6 +43,7 @@ const check = (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 const card = (over = {}) => ({ semantic: 8, action: 8, tone: 8, audienceFit: 8, editability: 8, quality: 8, ...over });
+const ledgerInput = record => ({reviewInputSha256:intentSignature(record),mediaType:record?.mediaType||null});
 
 console.log("RIGHTS CLASSIFICATION");
 
@@ -323,7 +325,7 @@ check("ledger: same id, different bytes is a different verdict", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-identity-"));
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: ["a competitor logo"] };
-  const base = { provider: "fixture-local", providerId: "tuna-label", record };
+  const base = { provider: "fixture-local", providerId: "tuna-label", ...ledgerInput(record) };
   const verdict = { selection: { note: "judged against the placeholder" } };
 
   const authoredBy = { provider: "google", model: "gemma-4-31b-it" };
@@ -337,7 +339,7 @@ check("ledger: a cached verdict carries the model that produced it", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-authored-"));
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
-  const base = { provider: "fixture-local", providerId: "tuna-tin", contentSha256: "d".repeat(64), record };
+  const base = { provider: "fixture-local", providerId: "tuna-tin", contentSha256: "d".repeat(64), ...ledgerInput(record) };
   const authoredBy = { provider: "google", model: "gemma-4-31b-it" };
 
   recordLedgerVerdict(root, { ...base, verdict: { selection: {} }, episodeId: "ledger-authored-test", authoredBy });
@@ -349,7 +351,7 @@ check("ledger: an unattributable verdict is a miss, not cheap evidence", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-unattributed-"));
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
-  const base = { provider: "fixture-local", providerId: "sugar-spoons", contentSha256: "e".repeat(64), record };
+  const base = { provider: "fixture-local", providerId: "sugar-spoons", contentSha256: "e".repeat(64), ...ledgerInput(record) };
 
   // Exactly the shape of every entry written before authorship was recorded.
   recordLedgerVerdict(root, { ...base, verdict: { selection: {} }, episodeId: "ledger-unattributed-test" });
@@ -362,8 +364,8 @@ check("ledger: different ids sharing bytes stay distinguishable", () => {
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
   const sha = "c".repeat(64);
-  recordLedgerVerdict(root, { provider: "fixture-local", providerId: "first", contentSha256: sha, record, verdict: { selection: {} }, episodeId: "ledger-identity-test" });
-  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "second", contentSha256: sha, record }), null,
+  recordLedgerVerdict(root, { provider: "fixture-local", providerId: "first", contentSha256: sha, ...ledgerInput(record), verdict: { selection: {} }, episodeId: "ledger-identity-test" });
+  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "second", contentSha256: sha, ...ledgerInput(record) }), null,
     "adding the content hash must not collapse two distinct candidates that happen to share bytes");
 });
 
@@ -377,16 +379,26 @@ check("ledger: action and allocation-duration context invalidate a verdict", () 
   };
   const base = { provider: "pexels", providerId: "clip-1", contentSha256: "f".repeat(64) };
   const authoredBy = { provider: "google", model: "gemini-review" };
-  recordLedgerVerdict(root, { ...base, record: baseRecord, verdict: { selection: {} }, episodeId: "context-a", authoredBy });
-  assert.ok(lookupLedgerVerdict(root, { ...base, record: baseRecord }));
-  assert.equal(lookupLedgerVerdict(root, { ...base, record: { ...baseRecord, actionRequirement: { mode: "contextual" } } }), null,
+  recordLedgerVerdict(root, { ...base, ...ledgerInput(baseRecord), verdict: { selection: {} }, episodeId: "context-a", authoredBy });
+  assert.ok(lookupLedgerVerdict(root, { ...base, ...ledgerInput(baseRecord) }));
+  assert.equal(lookupLedgerVerdict(root, { ...base, ...ledgerInput({ ...baseRecord, actionRequirement: { mode: "contextual" } }) }), null,
     "an action-required judgement cannot be replayed onto a contextual beat");
-  assert.equal(lookupLedgerVerdict(root, { ...base, record: { ...baseRecord, timelineEndSec: 6 } }), null,
+  assert.equal(lookupLedgerVerdict(root, { ...base, ...ledgerInput({ ...baseRecord, timelineEndSec: 6 }) }), null,
     "a judgement for a shorter allocation cannot become evidence for a longer one");
   assert.notEqual(intentSignature(baseRecord), intentSignature({ ...baseRecord, timelineEndSec: 6 }));
 });
 
-check("ledger: legacy import preserves history but only top-level-attributed rows are reusable", () => {
+check("ledger: exact media with a different channel prompt is a cache miss",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-channel-context-"));
+  const base={provider:"pexels",providerId:"shared-clip",contentSha256:"9".repeat(64),mediaType:"video"};
+  const groceryPrompt=crypto.createHash("sha256").update("Grocery Verdict senior audience, neutral investigative tone").digest("hex");
+  const technologyPrompt=crypto.createHash("sha256").update("Technology channel expert audience, analytical systems tone").digest("hex");
+  recordLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt,verdict:{selection:{}},episodeId:"channel-a",authoredBy:{provider:"google",model:"gemini-review"}});
+  assert.ok(lookupLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt}));
+  assert.equal(lookupLedgerVerdict(root,{...base,reviewInputSha256:technologyPrompt}),null,"a verdict crossed channel-specific prompt identity");
+});
+
+check("ledger: legacy import preserves valid history but never promotes it to reusable evidence", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-migration-"));
   const history = path.join(root, "assets", "history");
   fs.mkdirSync(history, { recursive: true });
@@ -397,16 +409,20 @@ check("ledger: legacy import preserves history but only top-level-attributed row
   const keyFor = (id, sha) => crypto.createHash("sha256").update(`id:fixture-local:${id}|sha:${sha}|${signature}`).digest("hex");
   const eligibleSha = "1".repeat(64), historicalSha = "2".repeat(64);
   const eligibleKey = keyFor("eligible", eligibleSha), historicalKey = keyFor("historical", historicalSha);
+  const craftedKey="f".repeat(64);
   fs.writeFileSync(path.join(history, "media_review_ledger.json"), `${JSON.stringify({ schemaVersion: 1, entries: {
     [eligibleKey]: { provider: "fixture-local", providerId: "eligible", contentSha256: eligibleSha, signature, mediaType: "image", verdict: { selection: {} }, authoredBy: { provider: "google", model: "gemini-review" }, episodeIds: ["fixture-a"], reuseCount: 2 },
     [historicalKey]: { provider: "fixture-local", providerId: "historical", contentSha256: historicalSha, signature, mediaType: "image", verdict: { selection: { authoredBy: { provider: "google", model: "nested-only" } } }, episodeIds: ["fixture-b"], reuseCount: 3 },
+    [craftedKey]: { provider: "fixture-local", providerId: "crafted", contentSha256: "3".repeat(64), signature, mediaType: "image", verdict: { selection: { verifiedContent: "poison" } }, authoredBy: { provider: "google", model: "forged" } },
   } }, null, 2)}\n`);
   const first = ledgerStats(root), second = ledgerStats(root);
   assert.deepEqual({ total: first.total, eligible: first.eligible, historicalOnly: first.historicalOnly, legacy: first.legacy },
-    { total: 2, eligible: 1, historicalOnly: 1, legacy: 2 });
+    { total: 2, eligible: 0, historicalOnly: 2, legacy: 2 });
   assert.equal(second.total, 2, "reopening/importing the same source must be idempotent");
-  assert.ok(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "eligible", contentSha256: eligibleSha, record }));
-  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "historical", contentSha256: historicalSha, record }), null,
+  assert.equal(first.rejectedLegacyRows,1,"a crafted key/payload mismatch must be receipt-counted but never imported");
+  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "eligible", contentSha256: eligibleSha, ...ledgerInput(record) }),null,
+    "even top-level-attributed legacy rows lack exact cross-channel prompt/payload identity");
+  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "historical", contentSha256: historicalSha, ...ledgerInput(record) }), null,
     "nested reviewer identity cannot be promoted into reusable evidence during migration");
   assert.ok(fs.existsSync(ledgerPath(root)));
   assert.ok(fs.existsSync(path.join(history, "media_review_ledger.json")), "migration must leave rollback JSON untouched");
@@ -420,7 +436,7 @@ check("ledger: one global metadata store is readable across project roots", () =
   process.env.WASSUP_DOC_DATA_DIR = shared;
   try {
     const record = { mediaType: "image", mustShow: ["the exact same label"], mustAvoid: [] };
-    const value = { provider: "wikimedia", providerId: "asset-42", contentSha256: "3".repeat(64), record };
+    const value = { provider: "wikimedia", providerId: "asset-42", contentSha256: "3".repeat(64), ...ledgerInput(record) };
     recordLedgerVerdict(projectA, { ...value, verdict: { selection: { verifiedContent: "the exact same label is visible" } }, episodeId: "project-a", authoredBy: { provider: "google", model: "gemini-review" } });
     assert.ok(lookupLedgerVerdict(projectB, value), "project B did not see project A's exact reviewed-byte verdict");
     assert.equal(ledgerPath(projectA), ledgerPath(projectB));
@@ -439,11 +455,27 @@ check("ledger: corrupt storage is preserved and treated as a miss", () => {
   fs.writeFileSync(dbFile, "not a sqlite database");
   const before = fs.readFileSync(dbFile);
   try {
-    assert.equal(lookupLedgerVerdict(project, { provider: "pexels", providerId: "x", contentSha256: "4".repeat(64), record: { mediaType: "image" } }), null);
+    assert.equal(lookupLedgerVerdict(project, { provider: "pexels", providerId: "x", contentSha256: "4".repeat(64), ...ledgerInput({mediaType:"image"}) }), null);
     assert.deepEqual(fs.readFileSync(dbFile), before, "corrupt DB was deleted or rewritten instead of preserved for diagnosis");
   } finally {
     if (prior == null) delete process.env.WASSUP_DOC_DATA_DIR; else process.env.WASSUP_DOC_DATA_DIR = prior;
   }
+});
+
+check("ledger: a newer shared schema is refused without downgrade or mutation",()=>{
+  const shared=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-newer-schema-"));
+  const project=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-newer-project-"));
+  const prior=process.env.WASSUP_DOC_DATA_DIR;process.env.WASSUP_DOC_DATA_DIR=shared;
+  const dbFile=ledgerPath(project);fs.mkdirSync(path.dirname(dbFile),{recursive:true});
+  const db=new DatabaseSync(dbFile);db.exec("CREATE TABLE future_marker(value TEXT); INSERT INTO future_marker VALUES ('preserve-me'); PRAGMA user_version = 3;");db.close();
+  const before=fs.readFileSync(dbFile);
+  try{
+    assert.equal(ledgerStats(project).available,false);
+    assert.deepEqual(fs.readFileSync(dbFile),before,"older engine mutated a newer shared database while refusing it");
+    const checkDb=new DatabaseSync(dbFile,{readOnly:true});
+    assert.equal(checkDb.prepare("PRAGMA user_version").get().user_version,3);
+    assert.equal(checkDb.prepare("SELECT value FROM future_marker").get().value,"preserve-me");checkDb.close();
+  }finally{if(prior==null)delete process.env.WASSUP_DOC_DATA_DIR;else process.env.WASSUP_DOC_DATA_DIR=prior;}
 });
 
 // THE ACTION WINDOW BELONGS TO THE BEAT, NOT TO THE FILE TYPE (2026-08-07).
@@ -609,7 +641,8 @@ await checkAsync("ledger: concurrent project workers lose no verdict writes", as
           provider: "fixture-concurrent",
           providerId: \`worker-\${worker}-row-\${row}\`,
           contentSha256: String(worker).padStart(2, "0") + String(row).padStart(2, "0") + "a".repeat(60),
-          record: { mediaType: "image", mustShow: [\`worker \${worker} row \${row}\`], mustAvoid: [] },
+          reviewInputSha256: "b".repeat(64),
+          mediaType: "image",
           verdict: { selection: { verifiedContent: \`worker \${worker} row \${row}\` } },
           episodeId: \`project-\${worker}\`,
           authoredBy: { provider: "fixture", model: "concurrent-reviewer" },
@@ -640,6 +673,25 @@ await checkAsync("ledger: concurrent project workers lose no verdict writes", as
   } finally {
     if (prior == null) delete process.env.WASSUP_DOC_DATA_DIR; else process.env.WASSUP_DOC_DATA_DIR = prior;
   }
+});
+
+await checkAsync("ledger: concurrent first-open imports one legacy source exactly once",async()=>{
+  const shared=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-import-concurrent-"));
+  const project=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-import-project-"));
+  const history=path.join(project,"assets","history");fs.mkdirSync(history,{recursive:true});
+  const provider="fixture-local",providerId="legacy-one",contentSha256="7".repeat(64),signature="8".repeat(64);
+  const legacyKey=crypto.createHash("sha256").update(`id:${provider}:${providerId}|${signature}`).digest("hex");
+  fs.writeFileSync(path.join(history,"media_review_ledger.json"),`${JSON.stringify({schemaVersion:1,entries:{[legacyKey]:{provider,providerId,contentSha256,signature,mediaType:"image",verdict:{selection:{}},authoredBy:{provider:"google",model:"legacy"}}}})}\n`);
+  const moduleUrl=pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)),"lib","media_review_ledger.mjs")).href;
+  const children=Array.from({length:8},(_,worker)=>new Promise((resolve,reject)=>{
+    const source=`import {ledgerStats} from ${JSON.stringify(moduleUrl)};const stats=ledgerStats(${JSON.stringify(project)});if(!stats.available||stats.total!==1||stats.importSources!==1)throw new Error(JSON.stringify(stats));`;
+    const child=spawn(process.execPath,["--input-type=module","--eval",source],{cwd:process.cwd(),env:{...process.env,WASSUP_DOC_DATA_DIR:shared},stdio:["ignore","ignore","pipe"]});
+    let stderr="";child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr+=chunk;});child.on("error",reject);child.on("close",code=>code===0&&!stderr.trim()?resolve():reject(new Error(`import worker ${worker} exited ${code}: ${stderr}`)));
+  }));
+  await Promise.all(children);
+  const prior=process.env.WASSUP_DOC_DATA_DIR;process.env.WASSUP_DOC_DATA_DIR=shared;
+  try{const stats=ledgerStats(project);assert.deepEqual({total:stats.total,eligible:stats.eligible,importSources:stats.importSources},{total:1,eligible:0,importSources:1});}
+  finally{if(prior==null)delete process.env.WASSUP_DOC_DATA_DIR;else process.env.WASSUP_DOC_DATA_DIR=prior;}
 });
 
 await checkAsync("a well-formed verdict is accepted on the first attempt", async () => {
