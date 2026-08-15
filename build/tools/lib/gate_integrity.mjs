@@ -74,6 +74,11 @@ export const GATE_FILES_HARDCODED = [
   "build/config/maintenance_policy.json",
   "build/tools/lib/maintenance.mjs",
   "build/tools/test_maintenance.mjs",
+  // External media executables are runtime bytes, but their source, version, checksum and
+  // bootstrap authority are protected. A provider cannot silently replace the executable.
+  "build/config/media_toolchain.json",
+  "build/tools/lib/media_toolchain.mjs",
+  "build/tools/test_media_toolchain.mjs",
   "build/config/provider_rate_limits.json",
   "build/tools/lib/provider_rate_limits.mjs",
   "build/tools/test_provider_rate_limits.mjs",

@@ -67,15 +67,15 @@ function bundledBinary(name){
       ];
   return candidates.filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
 }
-const ffmpegPath=bundledBinary("ffmpeg"),ffprobePath=bundledBinary("ffprobe");
-const binaryDirectories=[ffmpegPath,ffprobePath].filter(Boolean).map(file=>path.dirname(file));
+const ffmpegPath=bundledBinary("ffmpeg"),ffprobePath=bundledBinary("ffprobe"),ytDlpPath=[process.env.YT_DLP_PATH,path.join(process.cwd(),"build","runtime","bin",process.platform==="win32"?"yt-dlp.exe":"yt-dlp")].filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
+const binaryDirectories=[ffmpegPath,ffprobePath,ytDlpPath].filter(Boolean).map(file=>path.dirname(file));
 // Windows preserves environment-variable casing from the parent process. npm can expose both
 // PATH and Path with different values, so choosing only the first one can drop Git (and other
 // required executables) from an atomic stage's child process.
 const inheritedPathValues=[process.env.PATH,process.env.Path,process.env.path].filter(Boolean);
 const inheritedPathDirectories=inheritedPathValues.flatMap(value=>String(value).split(path.delimiter).filter(Boolean));
 const childPath=[...new Set([...binaryDirectories,...inheritedPathDirectories])].join(path.delimiter);
-const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:"",PIPELINE_STAGE_OWNER_PID:String(process.pid)};
+const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,YT_DLP_PATH:ytDlpPath||process.env.YT_DLP_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:"",PIPELINE_STAGE_OWNER_PID:String(process.pid)};
 for(const key of Object.keys(childEnv))if(key.toLowerCase()==="path")delete childEnv[key];
 childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
 // 2026-07-17 user directive: no OS-level popups for routine stage events (msg.exe toast removed).

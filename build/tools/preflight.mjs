@@ -13,6 +13,7 @@ import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {checkFreshness} from "./refresh_capabilities.mjs";
 import {checkStampFreshness} from "./lib/freshness.mjs";
 import {ensureMaintenance} from "./lib/maintenance.mjs";
+import {ensureYtDlp} from "./lib/media_toolchain.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
@@ -51,10 +52,13 @@ const bundledFfmpeg = path.join(ROOT, "node_modules", "ffmpeg-static", `ffmpeg${
 const bundledFfprobe = path.join(ROOT, "node_modules", "ffprobe-static", "bin", process.platform, process.arch, `ffprobe${EXE}`);
 const ffmpegReady = run("ffmpeg", ["-version"]).status === 0 || (fs.existsSync(bundledFfmpeg) && runDirect(bundledFfmpeg, ["-version"]).status === 0);
 const ffprobeReady = run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0);
+let ytDlp=null,ytDlpError=null;
+try{ytDlp=await ensureYtDlp(ROOT);}catch(error){ytDlpError=error;}
 
 // 1. Node >= 22 + ffmpeg present
 check("node >= 22", parseInt(process.versions.node) >= 22, `v${process.versions.node}`);
 check("ffmpeg available (PATH or bundled)", ffmpegReady, ffmpegReady && run("ffmpeg", ["-version"]).status !== 0 ? bundledFfmpeg : "");
+check("yt-dlp pinned+available",Boolean(ytDlp?.ok),ytDlpError?.message||`${ytDlp?.version||""}${ytDlp?.provisioned?" (provisioned)":""}`);
 
 // 2. hyperframes local install matches package.json pin
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));

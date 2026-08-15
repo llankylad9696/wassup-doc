@@ -161,6 +161,7 @@ assert(/assets\\\/\(\?:illus\|generated\)/.test(layoutAudit)&&/generatedFiles/.t
 const stageRunner=read("build/tools/stage_runner.mjs"),stageJournal=read("build/tools/lib/stage_journal.mjs"),sync=read("build/tools/sync_suite.mjs");
 assert(/15000/.test(stageRunner)&&/heartbeat/.test(stageRunner),"15-second atomic stage heartbeat disappeared");
 assert(/FFMPEG_PATH/.test(stageRunner)&&/FFPROBE_PATH/.test(stageRunner)&&/node_modules["']?,["']ffmpeg-static/.test(stageRunner),"atomic stages no longer inject project-pinned media binaries");
+assert(/YT_DLP_PATH/.test(stageRunner)&&/build["']?,["']runtime["']?,["']bin/.test(stageRunner),"atomic stages no longer inject the checksum-pinned project-local yt-dlp runtime");
 for(const field of ["agent","command","evidence","next","updatedAt"])assert(stageJournal.includes(field),`cross-agent stage checkpoint lost ${field}`);
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
