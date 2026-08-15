@@ -986,9 +986,15 @@
         "workflow": [
           {
             "id": "independent-semantic-review",
-            "kind": "independent-review",
+            "kind": "independent-review-draft",
             "owner": "outer-supervisor",
-            "artifact": "build/semantic_qa_pass.json"
+            "artifact": "build/semantic_qa_pass.json",
+            "inputs": [
+              "build/semantic_qa/EP###/review_sheet.json",
+              "build/storyboard/final.json"
+            ],
+            "packageScript": "audit:semantic:llm",
+            "args": ["EP###"]
           },
           {
             "id": "verify-semantic-review",
