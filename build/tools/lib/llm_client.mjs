@@ -299,6 +299,7 @@ const exhaustedGeminiCombos = new Set();
 // the provider's retry window (or a conservative one-minute floor) instead of making one failed
 // review spend up to 19 additional requests.
 const exhaustedGeminiModels = new Map();
+const exhaustedGeminiProviderUntil = { value: 0 };
 function modelCooldownActive(model) {
   const until = exhaustedGeminiModels.get(model) || 0;
   if (until > Date.now()) return true;
@@ -397,6 +398,24 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const generationConfig = { maxOutputTokens: maxTokens || 2000 };
   if (jsonMode) generationConfig.responseMimeType = "application/json";
   const body = { contents: [{ parts }], generationConfig };
+
+  // Project-wide circuit breaker: once two distinct Gemini models have independently returned
+  // quota responses, rotating through every remaining key/model only creates more rejected calls.
+  // Defer the whole batch for one minute; a single model outage still permits healthy peers.
+  if (exhaustedGeminiProviderUntil.value > Date.now()) {
+    const error = new Error("llm_client: Gemini project quota is cooling down after multiple model rate-limit observations");
+    error.status = 429;
+    throw error;
+  }
+  const persistedRateLimitedModels = new Set(matchingObservations(loadLimitState(root), {provider:"gemini", scope:"project-model-endpoint"})
+    .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
+  if (persistedRateLimitedModels.size >= 2) {
+    exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
+    const error = new Error(`llm_client: ${persistedRateLimitedModels.size} Gemini models are rate-limited; deferring project traffic`);
+    error.status = 429;
+    error.retryAfterMs = 60_000;
+    throw error;
+  }
 
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
@@ -499,6 +518,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
+        const distinctLimited = new Set(matchingObservations(loadLimitState(root), {provider:"gemini", scope:"project-model-endpoint"})
+          .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
+        if (distinctLimited.size >= 2) exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
       }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
