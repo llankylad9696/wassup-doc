@@ -563,8 +563,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
 // not know what it costs" must not look the same to the budget check.
 export function resolveModelRate(root, provider, model) {
   let pricing;
-  try { pricing = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "provider_capabilities.json"), "utf8")); }
-  catch { pricing = null; }
+  for (const file of [path.join(root, "build", "runtime", "maintenance", "llm_capabilities.json"), path.join(root, "build", "config", "provider_capabilities.json")]) {
+    try { pricing = JSON.parse(fs.readFileSync(file, "utf8")); if (pricing?.models?.[provider]?.[model]) break; }
+    catch { pricing = null; }
+  }
   const rate = pricing?.models?.[provider]?.[model]?.pricing;
   const fallback = {
     deepseek: {

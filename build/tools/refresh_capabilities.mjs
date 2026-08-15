@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // WEEKLY LLM CAPABILITY REFRESH (2026-07-27, D5). Probes every model actually named in
-// build/config/llm_routing.json with a real 1-token call and writes build/config/provider_capabilities.json.
+// build/config/llm_routing.json with a real 1-token call and writes runtime-only capability evidence.
 // FAILS CLOSED: listing a model in a provider's /models endpoint does not prove it is usable --
 // gemini-2.5-flash was confirmed live this session to 404 ("no longer available to new users")
 // despite appearing in the list -- so this always issues a real generate call, never trusts
@@ -21,7 +21,9 @@ import { requestJson } from "./lib/http.mjs";
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
-const OUT_FILE = path.join(ROOT, "build", "config", "provider_capabilities.json");
+// Live timestamps/usability are maintenance evidence, not protected policy. Keep the checked-in
+// provider_capabilities.json immutable so a routine refresh cannot create gate drift.
+const OUT_FILE = path.join(ROOT, "build", "runtime", "maintenance", "llm_capabilities.json");
 const MAX_AGE_WARN_DAYS = 7;
 const MAX_AGE_FAIL_DAYS = 30;
 

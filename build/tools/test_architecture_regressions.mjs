@@ -292,6 +292,8 @@ assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/comp
 assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test(read("build/config/llm_routing.json")),"Alibaba calls must use bounded persisted provider cooldowns and explicit rate limits");
 assert(!Object.entries(llmRouting.tasks||{}).some(([name,spec])=>spec.provider==="alibaba"&&(spec.requiresVision||spec.requiresAudio)),"Alibaba must remain text-only until multimodal transport is independently probed");
 assert(/probeAlibaba/.test(capabilityRefreshSrc)&&/ALIBABA_KEY/.test(capabilityRefreshSrc)&&/compatible-mode\/v1/.test(capabilityRefreshSrc),"capability refresh must live-probe routed Alibaba models through the configured compatible endpoint");
+assert(/path\.join\(ROOT,\s*["']build["'],\s*["']runtime["'],\s*["']maintenance["'],\s*["']llm_capabilities\.json/.test(capabilityRefreshSrc),"live LLM capability refresh must write runtime evidence, never mutate protected provider policy");
+assert(/"build",\s*"runtime",\s*"maintenance",\s*"llm_capabilities\.json/.test(llmClientSrc),"LLM cost resolution must consume fresh runtime capability evidence before static policy");
 // These assertions were verified live to actually fire (not just written and trusted) against:
 // {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
