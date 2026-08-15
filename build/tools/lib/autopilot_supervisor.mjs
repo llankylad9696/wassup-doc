@@ -544,6 +544,19 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "media:review:llm exit: exit 1";
   if (knownS15SpendLedgerFailure && authority.pinnedBy === "user") {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    // A review exit can be terminalized after the approved engine has already
+    // produced new deterministic materialization progress (the adaptive
+    // frontier is intentionally a separate stage). Permit exactly one normal
+    // retry for that post-S14 boundary; the durable recovery fingerprint still
+    // prevents a second attempt under the same authority. Older failures and
+    // any retry-bearing S15 state continue to require a newer engine contract.
+    const sameAuthorityPostS14 = failure.engineContract?.commit === authority.commit &&
+      state.lastProgressStage === "S14" &&
+      (state.counters?.S15?.retries || 0) === 0 &&
+      !state.terminalRecovery &&
+      Number.isFinite(terminalFailureAt) && terminalFailureAt > authority.pinnedAt;
+    if (sameAuthorityPostS14)
+      return {eligible: true, reason: "bounded S15 post-materialization retry", failureFingerprint};
     if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "reapproval predates terminal failure"};
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
