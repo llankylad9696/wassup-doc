@@ -94,7 +94,13 @@ function withFileLock(file, fn) {
   while (!acquired) {
     try { fs.mkdirSync(lock); acquired = true; }
     catch (error) {
-      if (error?.code !== "EEXIST") throw error;
+      // Windows can report EPERM/EACCES rather than EEXIST when another process has just
+      // created the directory or is releasing it. Treat those codes as contention only when
+      // the lock path actually exists; a genuine permission failure on a missing path must still
+      // surface immediately instead of being converted into a misleading quota timeout.
+      const contended = error?.code === "EEXIST" ||
+        ((error?.code === "EPERM" || error?.code === "EACCES") && fs.existsSync(lock));
+      if (!contended) throw error;
       try {
         if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) fs.rmSync(lock, { recursive: true, force: true });
       } catch { /* a concurrent owner may be releasing it */ }

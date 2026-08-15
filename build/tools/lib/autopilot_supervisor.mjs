@@ -605,10 +605,10 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "reasoning changed files outside its declared writable artifact scope";
   if (knownS11PacketScopeFailure && authority.pinnedBy === "user")
     return {eligible: true, reason: "bounded S11 isolated review-packet recovery", failureFingerprint};
-  const knownS15SpendLedgerFailure = failure.stage === "S15" &&
+  const knownS15ReviewFailure = failure.stage === "S15" &&
     failure.classification === "nonretryable" &&
-    failure.message === "media:review:llm exit: exit 1";
-  if (knownS15SpendLedgerFailure && authority.pinnedBy === "user") {
+    (failure.message === "media:review:llm exit: exit 1" || failure.message === "media:review:llm exit: exit 3");
+  if (knownS15ReviewFailure && authority.pinnedBy === "user") {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     // A committed AUTO producer repair may be self-repinned after the protected user gate but
     // before this terminal failure is observed.  Treat that logged, exact-HEAD auto approval as
@@ -635,7 +635,7 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "reapproval predates terminal failure"};
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
-    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : "bounded S15 spend-ledger recovery", failureFingerprint};
+    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : (failure.message.endsWith("exit 3") ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
   }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
