@@ -128,6 +128,10 @@ async function beginRequest(url, options = {}, timeoutMs = 20000) {
       const body = redactSensitiveText(rawBody.slice(0, 500));
       const error = new Error(`${response.status} ${response.statusText} for ${safeUrl(url)}${body ? `: ${body}` : ""}`);
       error.status = response.status;
+      // Preserve a bounded, secret-redacted provider body for the caller's structured classifier.
+      // Without this, Gemini quota metrics (RPD/TPM/RPM) were discarded and every 429 looked alike,
+      // making the scheduler rotate across valid keys even when one shared model window was full.
+      error.responseBody = body;
       if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody);
       throw error;
     }

@@ -11,7 +11,7 @@ import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
-import {loadLimitState, matchingObservations, recordLimitObservation} from "./provider_rate_limits.mjs";
+import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation} from "./provider_rate_limits.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -570,6 +570,15 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
       const permanentCredentialFailure = error.status === 401 ||
         (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
+      let providerObservation = null;
+      if ((error.status === 429 || error.status === 403) && error.responseBody) {
+        try {
+          providerObservation = observeProviderResponse({
+            provider: "gemini", body: JSON.parse(error.responseBody), model,
+            endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
+          });
+        } catch { /* the bounded transport message remains the fallback classification */ }
+      }
       if (permanentCredentialFailure) {
         recordLimitObservation(root, {
           provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
@@ -579,14 +588,15 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         });
       }
       if (error.status === 429 || error.status === 403) {
-        const providerWait = Number(error.retryAfterMs || 0);
+        const providerWait = Number(providerObservation?.retryAfterMs || error.retryAfterMs || 0);
         const cooldownMs = Math.max(60_000, providerWait);
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");
         recordLimitObservation(root, {
           provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
-          classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
+          classification: permanentCredentialFailure ? "permission-blocked" : (providerObservation?.classification || "rate-limited"),
+          dimensions: providerObservation?.dimensions || [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
         recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs);
