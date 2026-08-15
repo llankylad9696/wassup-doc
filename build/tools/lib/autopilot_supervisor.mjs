@@ -634,7 +634,9 @@ export function terminalRepairEligibility(job, authority) {
     const sameAuthorityPostS14 = failure.engineContract?.commit === authority.commit &&
       state.lastProgressStage === "S14" &&
       (state.counters?.S15?.retries || 0) === 0 &&
-      !state.terminalRecovery &&
+      (!state.terminalRecovery ||
+        (typeof state.terminalRecovery.failureFingerprint === "string" &&
+          state.terminalRecovery.failureFingerprint !== failureFingerprint)) &&
       Number.isFinite(terminalFailureAt) && terminalFailureAt > authority.pinnedAt;
     if (sameAuthorityPostS14)
       return {eligible: true, reason: "bounded S15 post-materialization retry", failureFingerprint};
