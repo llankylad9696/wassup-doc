@@ -150,18 +150,57 @@ export function classifyLlmError(error) {
   return "unknown";
 }
 
-function appendSpendLedger(root, entry) {
-  const file = path.join(root, "build", "analytics", "llm_spend.json");
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  withSpendLedgerLock(root, () => {
+const spendLedgerCache = new Map();
+
+function spendLedgerFiles(root) {
+  const dir = path.join(root, "build", "analytics");
+  return { dir, legacy: path.join(dir, "llm_spend.json"), journal: path.join(dir, "llm_spend.jsonl") };
+}
+
+function statIdentity(file) {
+  try { const stat = fs.statSync(file); return `${stat.size}:${stat.mtimeMs}`; }
+  catch (error) { if (error.code === "ENOENT") return "missing"; throw error; }
+}
+
+function readSpendEntriesLocked(root) {
+  const {legacy, journal} = spendLedgerFiles(root);
+  const legacyIdentity = statIdentity(legacy), journalIdentity = statIdentity(journal);
+  const cached = spendLedgerCache.get(root);
+  if (cached?.legacyIdentity === legacyIdentity && cached?.journalIdentity === journalIdentity)
+    return cached.entries;
+
+  let legacyEntries = [];
+  if (legacyIdentity !== "missing") {
     let doc;
-    try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
-    catch { doc = { schemaVersion: 1, entries: [] }; }
-    if (!Array.isArray(doc.entries)) doc.entries = [];
-    doc.entries.push(entry);
-    const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
-    fs.renameSync(temp, file);
+    try { doc = JSON.parse(fs.readFileSync(legacy, "utf8")); }
+    catch (error) { throw new Error(`llm_client: legacy spend ledger is malformed; refusing to undercount: ${error.message}`); }
+    if (!Array.isArray(doc.entries)) throw new Error("llm_client: legacy spend ledger has no entries[]; refusing to undercount");
+    legacyEntries = doc.entries;
+  }
+
+  let journalEntries = [];
+  if (journalIdentity !== "missing") {
+    const text = fs.readFileSync(journal, "utf8");
+    if (text && !text.endsWith("\n")) throw new Error("llm_client: spend journal has a partial trailing record; refusing to undercount");
+    journalEntries = text.split(/\r?\n/).filter(Boolean).map((line, index) => {
+      try { return JSON.parse(line); }
+      catch (error) { throw new Error(`llm_client: malformed spend journal row ${index + 1}; refusing to undercount: ${error.message}`); }
+    });
+  }
+  const entries = [...legacyEntries, ...journalEntries];
+  spendLedgerCache.set(root, {legacyIdentity, journalIdentity, entries});
+  return entries;
+}
+
+// The historical JSON document remains read-only. New calls use an append-only journal so a large
+// review stage performs O(1) durable writes instead of reparsing and replacing megabytes per call.
+// The existing directory lock keeps appends and budget reads cross-process consistent.
+export function appendSpendLedger(root, entry) {
+  const {dir, journal} = spendLedgerFiles(root);
+  fs.mkdirSync(dir, { recursive: true });
+  withSpendLedgerLock(root, () => {
+    fs.appendFileSync(journal, `${JSON.stringify(entry)}\n`, "utf8");
+    spendLedgerCache.delete(root);
   });
 }
 
@@ -170,12 +209,8 @@ function appendSpendLedger(root, entry) {
  *  have no rate for them. Entries written before 2026-08-07 carry no `priced` field at all; those
  *  are legacy-unknown rather than known-unpriced and are not counted here, so historical records do
  *  not generate a warning nobody can act on. */
-function episodeSpendTotal(root, episode) {
-  const file = path.join(root, "build", "analytics", "llm_spend.json");
-  let doc;
-  try { doc = JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch { return { total: 0, unpricedCalls: 0, unpricedModels: [] }; }
-  const mine = (doc.entries || []).filter(e => e.episode === episode);
+export function episodeSpendTotal(root, episode) {
+  const mine = withSpendLedgerLock(root, () => readSpendEntriesLocked(root)).filter(e => e.episode === episode);
   const unpriced = mine.filter(e => e.priced === false);
   return {
     total: mine.reduce((sum, e) => sum + Number(e.costUsd || 0), 0),

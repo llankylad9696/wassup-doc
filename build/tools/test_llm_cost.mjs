@@ -12,7 +12,10 @@
 // costUsd 0; only `priced` tells them apart, so these checks are what stop a later simplification
 // from collapsing the two back together on the grounds that the numbers look identical.
 import assert from "node:assert/strict";
-import { cacheFile, classifyLlmError, estimateCost, mediaFingerprintOf, resolveModelRate } from "./lib/llm_client.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { appendSpendLedger, cacheFile, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, resolveModelRate } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -68,6 +71,29 @@ check("cachedTokens exceeding promptTokens cannot produce a negative cost", () =
   const { costUsd } = estimateCost(ROOT, "deepseek", "deepseek-v4-flash",
     { promptTokens: 100, completionTokens: 0, cachedTokens: 500 });
   assert.ok(costUsd >= 0, `a malformed usage record must not credit the ledger, got ${costUsd}`);
+});
+
+check("append-only spend journal preserves legacy history without rewriting it", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-spend-"));
+  const dir = path.join(root, "build", "analytics"), legacy = path.join(dir, "llm_spend.json");
+  fs.mkdirSync(dir, {recursive: true});
+  const before = `${JSON.stringify({schemaVersion: 1, entries: [{episode: "EPX", costUsd: 1, priced: true, provider: "p", model: "m"}]}, null, 2)}\n`;
+  fs.writeFileSync(legacy, before);
+  appendSpendLedger(root, {episode: "EPX", costUsd: 2, priced: true, provider: "p", model: "m"});
+  appendSpendLedger(root, {episode: "OTHER", costUsd: 9, priced: true, provider: "p", model: "m"});
+  assert.equal(fs.readFileSync(legacy, "utf8"), before, "legacy JSON must be read-only after cutover");
+  assert.equal(episodeSpendTotal(root, "EPX").total, 3);
+  assert.equal(fs.readFileSync(path.join(dir, "llm_spend.jsonl"), "utf8").trim().split(/\r?\n/).length, 2);
+  fs.rmSync(root, {recursive: true, force: true});
+});
+
+check("malformed append-only spend evidence fails closed", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-spend-bad-"));
+  const dir = path.join(root, "build", "analytics");
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, "llm_spend.jsonl"), "{not-json}\n");
+  assert.throws(() => episodeSpendTotal(root, "EPX"), /refusing to undercount/);
+  fs.rmSync(root, {recursive: true, force: true});
 });
 
 // The taxonomy is written into the ledger and grouped on, so these strings are an interface.

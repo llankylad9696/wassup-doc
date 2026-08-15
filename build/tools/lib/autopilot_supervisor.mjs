@@ -539,6 +539,17 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "reasoning changed files outside its declared writable artifact scope";
   if (knownS11PacketScopeFailure && authority.pinnedBy === "user")
     return {eligible: true, reason: "bounded S11 isolated review-packet recovery", failureFingerprint};
+  const knownS15SpendLedgerFailure = failure.stage === "S15" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "media:review:llm exit: exit 1";
+  if (knownS15SpendLedgerFailure && authority.pinnedBy === "user") {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates terminal failure"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 spend-ledger recovery", failureFingerprint};
+  }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
     return {eligible: false, reason: "reapproval predates terminal failure"};
