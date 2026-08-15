@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable} from "./llm_rate_tracker.mjs";
+import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, recordLimitObservation} from "./provider_rate_limits.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -291,6 +291,22 @@ function geminiKeys(env) {
   return keys;
 }
 
+// Gemini credentials may be provisioned in separate projects.  Use one hashed bucket per key by
+// default, while allowing an operator to declare keys that share a project quota bucket with
+// GEMINI_API_KEY_QUOTA_GROUP / GEMINI_API_KEY_2_QUOTA_GROUP (or GEMINI_QUOTA_GROUP[_N]).  The group
+// value is hashed before it reaches the shared ledger; no project id or key is logged.
+function geminiQuotaBuckets(env) {
+  const names = Object.keys(env)
+    .filter((name) => /^GEMINI_API_KEY(_\d+)?$/.test(name))
+    .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1));
+  return names.map((name, index) => {
+    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+    const explicit = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
+    const key = credential(env, name);
+    return key ? quotaBucketId(explicit || key || `key-${index}`) : null;
+  }).filter(Boolean);
+}
+
 // STICKY EXHAUSTION (2026-07-28): a free-tier key/model combo that's out of daily quota returns
 // 429/403 on EVERY call, not just the first. Without memory of that, each of the ~190 candidate-
 // triage calls in one process re-ran requestJson's full 5x/up-to-60s backoff against the dead
@@ -300,16 +316,11 @@ function geminiKeys(env) {
 // rotatable status THIS process run and skip them outright; only untried pairs get requestJson's
 // real retry budget. Keyed by "model::keyIndex" since RPD/RPM ceilings are per-model, not shared.
 const exhaustedGeminiCombos = new Set();
-// Gemini keys in one project share the model quota. A 429 on one key is therefore evidence that
-// rotating to the other keys for the same model is counterproductive. Hold the whole model out for
-// the provider's retry window (or a conservative one-minute floor) instead of making one failed
-// review spend up to 19 additional requests.
 const exhaustedGeminiModels = new Map();
-const exhaustedGeminiProviderUntil = { value: 0 };
-function modelCooldownActive(model) {
-  const until = exhaustedGeminiModels.get(model) || 0;
+function modelCooldownActive(model, bucket = "legacy") {
+  const until = exhaustedGeminiModels.get(`${bucket}:${model}`) || 0;
   if (until > Date.now()) return true;
-  exhaustedGeminiModels.delete(model);
+  exhaustedGeminiModels.delete(`${bucket}:${model}`);
   return false;
 }
 
@@ -334,14 +345,15 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
     error.status = 429;
     throw error;
   }
-  const available = checkAvailability(root, model, 0, limits);
+  const bucket = quotaBucketId(key);
+  const available = checkAvailability(root, model, 0, limits, undefined, bucket);
   if (!available.available) {
     const error = new Error(`Alibaba ${model} rate budget unavailable until ${available.retryAfterAt || "later"}`);
     error.status = 429;
     error.retryAfterMs = available.retryAfterMs;
     throw error;
   }
-  const reserved = reserveIfAvailable(root, model, 0, limits, maxTokens || 2000);
+  const reserved = reserveIfAvailable(root, model, 0, limits, maxTokens || 2000, bucket);
   if (!reserved) throw new Error(`Alibaba ${model} could not reserve its bounded rate budget`);
   let json;
   try {
@@ -350,7 +362,7 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify(body),
     }, 90000);
-    await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0));
+    await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0), bucket);
   } catch (error) {
     if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
       const retryAfterMs = Number(error.retryAfterMs || 60_000);
@@ -373,9 +385,9 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
     requestId: json.id || json.request_id || "",
   };
 }
-function persistedModelCooldown(root, model) {
+function persistedModelCooldown(root, model, bucket = null) {
   const state = loadLimitState(root);
-  return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model})
+  return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model, scopeIdHash:bucket || undefined})
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
 }
 function persistedProviderCooldown(root, provider, model) {
@@ -392,6 +404,10 @@ function persistedProviderCooldown(root, provider, model) {
 // ones, e.g. gemini-2.5-flash 404s "no longer available to new users" despite being listed).
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
   const keys = geminiKeys(env);
+  const buckets = geminiQuotaBuckets(env);
+  // Existing per-checkout usage rows are rebound to the current key/project identities under a
+  // lock. This is idempotent and lets the first post-upgrade run retain already-spent quota.
+  bindLegacyKeyBuckets(root, models, buckets);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
@@ -405,24 +421,6 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   if (jsonMode) generationConfig.responseMimeType = "application/json";
   const body = { contents: [{ parts }], generationConfig };
 
-  // Project-wide circuit breaker: once two distinct Gemini models have independently returned
-  // quota responses, rotating through every remaining key/model only creates more rejected calls.
-  // Defer the whole batch for one minute; a single model outage still permits healthy peers.
-  if (exhaustedGeminiProviderUntil.value > Date.now()) {
-    const error = new Error("llm_client: Gemini project quota is cooling down after multiple model rate-limit observations");
-    error.status = 429;
-    throw error;
-  }
-  const persistedRateLimitedModels = new Set(matchingObservations(loadLimitState(root), {provider:"gemini", scope:"project-model-endpoint"})
-    .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
-  if (persistedRateLimitedModels.size >= 2) {
-    exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
-    const error = new Error(`llm_client: ${persistedRateLimitedModels.size} Gemini models are rate-limited; deferring project traffic`);
-    error.status = 429;
-    error.retryAfterMs = 60_000;
-    throw error;
-  }
-
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
   // FAIL CLOSED ON KNOWN-EXHAUSTED COMBOS (2026-07-30, user-directed: "if it already knows keys have
@@ -434,7 +432,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model) && !persistedModelCooldown(root, c.model));
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -444,7 +442,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // most capable model" (existing behavior, unchanged) still wins overall, and recency only breaks
   // ties between keys on the same model -- exactly the "spread across keys, don't queue" ask
   // without contradicting the earlier model-priority instruction.
-  const recency = keyRecencyTable(root, keys.length, models);
+  const recency = keyRecencyTable(root, keys.length, models, buckets);
   combos = combos.slice().sort((a, b) => recency[a.keyIndex] - recency[b.keyIndex]);
   const modelRank = new Map(models.map((m, i) => [m, i]));
   combos.sort((a, b) => modelRank.get(a.model) - modelRank.get(b.model));
@@ -459,9 +457,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // hammering keys already known to be over quota, which is the exact pattern Google's abuse
   // detection flags. Fail closed instead: if nothing is predicted available, throw without any
   // network call rather than guessing the ledger is wrong.
-  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model]).available);
+  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], keys.length, buckets[c.keyIndex]).available);
   if (!predictedAvailable.length) {
-    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
     const cooldownMs = Math.max(60_000, waitMs || 0);
     const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
     // Persist the aggregate prediction, not just the in-memory refusal. A new
@@ -489,7 +487,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   for (let n = 0; n < attemptOrder.length; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
-    if (modelCooldownActive(model) || persistedModelCooldown(root, model)) continue;
+    if (modelCooldownActive(model, buckets[keyIndex]) || persistedModelCooldown(root, model, buckets[keyIndex])) continue;
     const isLastCombo = n === attemptOrder.length - 1;
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
@@ -498,7 +496,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // charges ~258-1290 tokens/image depending on resolution; 1500 is a deliberately generous
     // upper bound so the reservation errs toward under-booking capacity, not toward overshoot).
     const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens);
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens, buckets[keyIndex]);
     if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
     try {
@@ -509,14 +507,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
-      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
+      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0), buckets[keyIndex]);
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
-      await recordCall(root, model, keyIndex, 0);
+      await recordCall(root, model, keyIndex, 0, buckets[keyIndex]);
       if (reserved) releaseReservation(reserved);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
@@ -531,24 +529,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         const providerWait = Number(error.retryAfterMs || 0);
         const cooldownMs = Math.max(60_000, providerWait);
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
-        exhaustedGeminiModels.set(model, Date.parse(eligibleAt));
+        exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
         recordLimitObservation(root, {
-          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
           classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
-        const distinctLimited = new Set(matchingObservations(loadLimitState(root), {provider:"gemini", scope:"project-model-endpoint"})
-          .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
-        if (distinctLimited.size >= 2) {
-          exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
-          // Do not rotate through the remaining keys after the project-level outage is proven.
-          // Those calls cannot improve the result and only consume more rejected RPM/RPD.
-          const breaker = new Error("llm_client: Gemini project quota is cooling down after multiple model rate-limit observations");
-          breaker.status = 429;
-          breaker.retryAfterMs = 60_000;
-          breaker.attempts = attempts;
-          throw breaker;
-        }
       }
       // A provider-side 503 is transient capacity/unavailability, not a key-auth defect.  Keep
       // it out of the persisted model cooldown too; otherwise each subsequent task in a large
@@ -558,7 +544,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         const cooldownMs = Math.max(60_000, Number(error.retryAfterMs || 0));
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         recordLimitObservation(root, {
-          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
           classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
           eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
           confidence: "observed", retryable: true,
@@ -571,7 +557,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
   }
   if (!modelUsed && !lastError) {
-    const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+    const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
     const error = new Error(`llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request (earliest known availability in ${Math.ceil(retryAfterMs / 1000)}s)`);
     error.retryAfterMs = retryAfterMs;
     error.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
@@ -579,7 +565,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (lastError) {
     if (predictedAvailable.length === 0) {
-      const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+      const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
       lastError.retryAfterMs = retryAfterMs;
       lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
     }

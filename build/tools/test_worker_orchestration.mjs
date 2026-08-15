@@ -6,7 +6,7 @@ import path from "node:path";
 import { createReviewPacket, discoverOpenCodeGo, modelClass, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
-import { recordCall, checkAvailability, reserveIfAvailable, releaseReservation } from "./lib/llm_rate_tracker.mjs";
+import { recordCall, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
@@ -57,4 +57,16 @@ const reservationRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-reservation-"));
 const handles=[]; for(let i=0;i<4;i++){const h=reserveIfAvailable(reservationRoot,"gemini-test",i,quotaLimits,100); assert(h,"aggregate reservation should admit four calls"); handles.push(h);}
 assert.equal(reserveIfAvailable(reservationRoot,"gemini-test",4,quotaLimits,100),false,"fifth in-flight call must be rejected project-wide");
 handles.forEach(releaseReservation);
+// Explicit hashed project buckets allow genuinely separate Gemini projects to use their own
+// ceilings, while callers that omit a bucket retain the conservative legacy aggregate behavior.
+const projectA=quotaBucketId("project-a"), projectB=quotaBucketId("project-b"), bucketRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-buckets-"));
+for(let i=0;i<4;i++) await recordCall(bucketRoot,"gemini-test",i,100,projectA);
+assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectA).available,false,"one project bucket respects its own RPM/RPD ceiling");
+assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectB).available,true,"an independent project bucket is not throttled by a sibling project");
+const boundRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-bind-")); await recordCall(boundRoot,"gemini-test",0,100);
+assert.equal(bindLegacyKeyBuckets(boundRoot,["gemini-test"],[projectA]),true,"legacy rows migrate to the current hashed key bucket");
+assert.equal(checkAvailability(boundRoot,"gemini-test",0,{rpm:1,rpd:1,tpm:1000},1,projectA).available,false,"migrated spend remains quota-visible");
+const monthLimits={rpm:10,rpd:10,tpm:1000,monthly:1}; const monthRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-month-")); await recordCall(monthRoot,"gemini-test",0,10,projectA);
+assert.equal(checkAvailability(monthRoot,"gemini-test",0,monthLimits,1,projectA).available,false,"optional monthly ceilings are enforced when supplied");
+fs.rmSync(bucketRoot,{recursive:true,force:true}); fs.rmSync(boundRoot,{recursive:true,force:true}); fs.rmSync(monthRoot,{recursive:true,force:true});
 console.log("test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");

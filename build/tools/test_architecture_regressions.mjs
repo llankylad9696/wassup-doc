@@ -288,7 +288,7 @@ const capabilityRefreshSrc=read("build/tools/refresh_capabilities.mjs");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/persistedModelCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared provider-limit state");
-assert(/exhaustedGeminiProviderUntil/.test(llmClientSrc)&&/distinctLimited\.size\s*>=\s*2/.test(llmClientSrc),"multiple Gemini model quota failures must trip a project-wide defer circuit instead of rotating every key");
+assert(/quotaBucketId/.test(llmClientSrc)&&/bindLegacyKeyBuckets/.test(llmClientSrc),"Gemini quota accounting must bind usage to explicit shared-project or independent-key buckets");
 assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/compatible-mode\/v1/.test(llmClientSrc),"Alibaba Qwen text adapter must use the local key and OpenAI-compatible endpoint");
 assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test(read("build/config/llm_routing.json")),"Alibaba calls must use bounded persisted provider cooldowns and explicit rate limits");
 assert(!Object.entries(llmRouting.tasks||{}).some(([name,spec])=>spec.provider==="alibaba"&&(spec.requiresVision||spec.requiresAudio)),"Alibaba must remain text-only until multimodal transport is independently probed");

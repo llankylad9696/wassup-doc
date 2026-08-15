@@ -501,6 +501,11 @@ export function packageFailure(result, packageScript, step) {
   return {
     classification,
     error: `${packageScript}${result?.status === null && error ? " launch failed" : " exit"}${code}: ${detail}`,
+    // Exit 75 is the canonical provider-deferred result for media review. Preserve the
+    // distinction through the package boundary so the supervisor can wait without consuming
+    // the finite engineering retry budget.
+    providerDeferred: classification === "provider-retryable" && result?.status === 75,
+    exitCode: result?.status ?? null,
     launcher: error
       ? {
           code: error.code || null,
@@ -1391,9 +1396,12 @@ export class AutopilotSupervisor {
       if (dryRun) return { status: "planned", stage: before.id };
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
+        priorProviderDefer = job.state?.failure?.classification === "provider-retryable" && job.state?.deferredWorker?.status === "deferred-rate-limit",
         counters = retryIdentity && storedCounters?.retryIdentity !== retryIdentity
           ? { retries: 0, noProgress: 0, retryIdentity }
-          : storedCounters || { retries: 0, noProgress: 0 };
+          : priorProviderDefer
+            ? { ...(storedCounters || {}), retries: 0, ...(retryIdentity ? { retryIdentity } : {}) }
+            : storedCounters || { retries: 0, noProgress: 0 };
       if (counters.retries >= policy.retryLimit)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
       let result;
@@ -1472,12 +1480,19 @@ export class AutopilotSupervisor {
               : "unowned-boundary",
         };
       }
-      if (result?.status === "deferred-rate-limit") {
+      const providerDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
+      if (providerDeferred) {
+        const deferredAt = result.nextEligibleAt || nextProviderEligibleAt(this.root, {
+          explicitAt: result.nextEligibleAt,
+          provider: result.provider,
+          nowMs: this.now(),
+        });
         this.persist(dir, job, {
           status: "claimed",
+          counters: { ...(job.state?.counters || {}), [before.id]: { ...counters, retries: 0 } },
           deferredWorker: {
             status: "deferred-rate-limit",
-            nextEligibleAt: result.nextEligibleAt || null,
+            nextEligibleAt: deferredAt || null,
             provider: result.provider || null,
             reason: result.reason || "provider rate limit",
             recordedAt: this.timestamp(),
@@ -1486,7 +1501,7 @@ export class AutopilotSupervisor {
         return {
           status: "deferred-rate-limit",
           nextStage: before.id,
-          nextEligibleAt: result.nextEligibleAt || null,
+          nextEligibleAt: deferredAt || null,
           provider: result.provider || null,
           reason: result.reason || "provider rate limit",
           stagesProgressed: job.state?.stagesProgressed || [],
