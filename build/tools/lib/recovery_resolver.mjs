@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
+import { computeBatchHash } from "./batch_hash.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 
@@ -215,6 +216,44 @@ function bindingsMatch(root, event) {
   return { ok: true, reason: "journal evidence hashes match" };
 }
 
+function validateDownstreamCandidateEnrichment(root, episode, stage, identityStage) {
+  try {
+    const candidateRel = evidenceFor(stage, episode)[0], shortlistRel = evidenceFor(identityStage, episode)[0];
+    if (!candidateRel || !shortlistRel) return { ok: false, reason: "candidate enrichment checkpoint evidence is incomplete" };
+    const candidateFile = path.join(root, candidateRel), shortlistFile = path.join(root, shortlistRel);
+    if (!fs.existsSync(candidateFile) || !fs.existsSync(shortlistFile)) return { ok: false, reason: "candidate sheet or shortlist is missing" };
+    const sheet = json(candidateFile), shortlist = json(shortlistFile);
+    if (sheet.schemaVersion !== 2 || String(sheet.episode || "").toUpperCase() !== episode || String(shortlist.episode || "").toUpperCase() !== episode || shortlist.producedBy !== "author_media_shortlist.mjs")
+      return { ok: false, reason: "candidate sheet or shortlist identity is invalid" };
+    if (!validHash(sheet.batchHash) || sheet.batchHash !== computeBatchHash(sheet) || shortlist.batchHash !== sheet.batchHash)
+      return { ok: false, reason: "candidate immutable batch or shortlist binding is stale" };
+    const planFile = path.resolve(root, String(sheet.plan || ""));
+    if (!normal(path.relative(root, planFile)) || normal(path.relative(root, planFile)).startsWith("../") || !fs.existsSync(planFile) || sheet.planSha256 !== sha(planFile))
+      return { ok: false, reason: "candidate plan binding is stale or outside the project" };
+    const entries = Object.entries(shortlist.items || {});
+    if (!entries.length) return { ok: false, reason: "shortlist has no items" };
+    for (const [name, ids] of entries) {
+      const record = sheet.items?.[name];
+      if (!record || !Array.isArray(ids) || !ids.length) return { ok: false, reason: `shortlist entry ${name} is invalid` };
+      for (const id of ids) {
+        const candidate = (record.candidates || []).find(item => item.id === id);
+        if (!candidate) return { ok: false, reason: `shortlist candidate ${name}/${id} is absent from the immutable batch` };
+        if (candidate.reviewEvidence) {
+          const proof = candidate.reviewEvidence, artifactRel = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+          const artifact = artifactRel ? path.resolve(root, artifactRel) : null;
+          if (proof.batchHash !== sheet.batchHash || proof.candidateId !== id || !validHash(proof.artifactSha256) || !artifact || normal(path.relative(root, artifact)).startsWith("../") || !fs.existsSync(artifact) || sha(artifact) !== proof.artifactSha256)
+            return { ok: false, reason: `review artifact proof ${name}/${id} is stale or invalid` };
+        } else if (typeof candidate.reviewSkipped !== "string" || !candidate.reviewSkipped.trim()) {
+          return { ok: false, reason: `shortlist candidate ${name}/${id} has no terminal materialization outcome` };
+        }
+      }
+    }
+    return { ok: true, reason: "immutable candidate batch and current S13-S14 enrichment chain validate" };
+  } catch (error) {
+    return { ok: false, reason: `candidate enrichment validation failed: ${error.message}` };
+  }
+}
+
 export function decideResumeAction(row, stage) {
   const safe = stage?.unattended?.safe === true,
     retry = stage?.recovery?.retrySafe === true,
@@ -375,6 +414,30 @@ export function resolveRecovery({
     if(chain.length&&chain.every(item=>item?.state===RecoveryState.COMPLETED_VALID&&item?.event?.event==="completed")&&ordered){
       row.state=RecoveryState.COMPLETED_VALID;
       row.reason=`volatile checkpoint restored from recorded proof and current ${checkpoint.consumedThrough} chain; current stamp is later or absent`;
+    }
+  }
+  // S14 deliberately enriches candidates.json with hash-bound review artifacts and explicit
+  // materialization rejections. That changes the raw S12 file hash without changing the immutable
+  // candidate batch. Recover only this exact map-declared checkpoint and only when the current
+  // journal-bound S13/S14 chain proves every shortlisted candidate reached a terminal outcome.
+  for(const stage of map.stages||[]){
+    const checkpoint=stage.recoveryCheckpoint;
+    if(checkpoint?.kind!=="downstream-candidate-enrichment"||!checkpoint.identityStage||!checkpoint.consumedThrough)continue;
+    const row=rows.find(item=>item.id===stage.id);
+    if(row?.state!==RecoveryState.COMPLETED_STALE||row.event?.event!=="completed")continue;
+    const expected=evidenceFor(stage,episode),recorded=Array.isArray(row.event.evidence)?row.event.evidence:[];
+    const hasRecordedProof=expected.length>0&&expected.every(file=>recorded.some(item=>normal(item?.path)===file&&item?.exists===true&&validHash(item?.sha256)));
+    if(!hasRecordedProof)continue;
+    const from=(map.stages||[]).findIndex(item=>item.id===stage.id),identityIndex=(map.stages||[]).findIndex(item=>item.id===checkpoint.identityStage),through=(map.stages||[]).findIndex(item=>item.id===checkpoint.consumedThrough);
+    if(from<0||identityIndex<=from||through<identityIndex)continue;
+    const identityStage=(map.stages||[])[identityIndex],chain=(map.stages||[]).slice(from+1,through+1).filter(item=>item.recoveryExcluded!==true).map(item=>rows.find(candidate=>candidate.id===item.id));
+    const times=[row,...chain].map(item=>Date.parse(item?.event?.updatedAt||""));
+    const ordered=times.every((value,index)=>Number.isFinite(value)&&(index===0||value>=times[index-1]));
+    const validation=validateDownstreamCandidateEnrichment(root,episode,stage,identityStage);
+    if(chain.length&&chain.every(item=>item?.state===RecoveryState.COMPLETED_VALID&&item?.event?.event==="completed")&&ordered&&validation.ok){
+      row.state=RecoveryState.COMPLETED_VALID;
+      row.reason=`downstream candidate enrichment restored from immutable batch and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
+      row.validator=validation;
     }
   }
   for (const row of rows)

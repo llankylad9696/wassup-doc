@@ -385,6 +385,11 @@
       "requires": ["S11", "S08:fresh"],
       "evidence": ["assets/history/_review/candidates.json"],
       "progress": "assets/history/_review/candidate_progress.json",
+      "recoveryCheckpoint": {
+        "kind": "downstream-candidate-enrichment",
+        "identityStage": "S13",
+        "consumedThrough": "S14"
+      },
       "next": "S13",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",

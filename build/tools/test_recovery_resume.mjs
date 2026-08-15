@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController} from "./lib/recovery_resolver.mjs";
 import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 const ROOT=process.cwd();
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-")),ep="EP742",journal={active:{},history:[]};
@@ -49,6 +50,29 @@ const excludedWrite=(p,x="{}")=>{const f=path.join(excludedRoot,p);fs.mkdirSync(
 excludedWrite("dependent.json");excludedJournal.history.push({stage:"dependent",event:"completed",episode:ep,updatedAt:"2027-01-15T00:00:00.000Z",evidence:[{path:"dependent.json",exists:true,sha256:excludedHash("dependent.json")}]});let excludedRecovery=resolveRecovery({root:excludedRoot,episode:ep,map:excludedMap,journal:excludedJournal});assert.equal(excludedRecovery.stages[0].state,RecoveryState.COMPLETED_VALID,"excluded prerequisite does not poison valid dependent");assert.equal(excludedRecovery.lastValidCompleted.id,"S02","recovery advances through dependent with excluded prerequisite");assert.equal(excludedRecovery.firstRequired,null,"recovery advances beyond dependent");
 const missingPrereqMap={stages:[stage("S01","missing",["missing.json"]),stage("S02","dependent",["dependent.json"],{requires:["S01"]})]};const missingPrereqRecovery=resolveRecovery({root:excludedRoot,episode:ep,map:missingPrereqMap,journal:excludedJournal});assert.equal(missingPrereqRecovery.stages[0].state,RecoveryState.NOT_STARTED,"normal missing prerequisite remains not started");assert.equal(missingPrereqRecovery.stages[1].state,RecoveryState.COMPLETED_STALE,"normal missing prerequisite invalidates dependent");assert.equal(missingPrereqRecovery.firstRequired.id,"S01","recovery stops at missing normal prerequisite");
 fs.rmSync(excludedRoot,{recursive:true,force:true});
+
+// S14 owns review-materialization annotations inside candidates.json, but it must not make the
+// immutable S12 candidate batch look stale. The exception is exact and downstream-proven: current
+// S13/S14 hashes, chronology, immutable batch identity, shortlist membership, and artifact outcomes.
+{const enrichRoot=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-candidate-enrichment-")),planFile="plan.json",candidateFile="candidates.json",shortlistFile="shortlist.json",terminalFile="review-terminal.json",artifactFile="artifact.jpg";
+ const put=(p,value)=>{const f=path.join(enrichRoot,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof value==="string"?value:`${JSON.stringify(value,null,2)}\n`);};
+ const fixtureHash=p=>crypto.createHash("sha256").update(fs.readFileSync(path.join(enrichRoot,p))).digest("hex");
+ put(planFile,"plan");put(artifactFile,"pixels");put(terminalFile,"done");
+ const base={schemaVersion:2,episode:ep,producerAgent:"fixture",producerRunId:"s12-run",plan:planFile,planSha256:crypto.createHash("sha256").update("plan").digest("hex"),items:{beat:{beatId:"beat",allocationId:"allocation",mediaType:"image",candidates:[{id:"provider:item",provider:"provider",providerId:"item",mediaType:"image",recordUrl:"https://example.test/item",rightsStatus:"usable"}]}}};base.batchHash=computeBatchHash(base);put(candidateFile,base);const originalCandidateHash=fixtureHash(candidateFile);
+ const shortlist={batchHash:base.batchHash,episode:ep,producedBy:"author_media_shortlist.mjs",items:{beat:["provider:item"]}};put(shortlistFile,shortlist);
+ const enriched=structuredClone(base),candidate=enriched.items.beat.candidates[0];candidate.localPreview=artifactFile;candidate.reviewEvidence={batchHash:base.batchHash,candidateId:candidate.id,artifactSha256:crypto.createHash("sha256").update("pixels").digest("hex")};put(candidateFile,enriched);
+ const enrichMap={stages:[stage("S12","candidates",[candidateFile],{recoveryCheckpoint:{kind:"downstream-candidate-enrichment",identityStage:"S13",consumedThrough:"S14"}}),stage("S13","shortlist",[shortlistFile],{requires:["S12"]}),stage("S14","artifacts",[terminalFile],{requires:["S13"]})]};
+ const proof=p=>({path:p,exists:true,sha256:fixtureHash(p)}),enrichJournal={active:{},history:[{stage:"candidates",event:"completed",episode:ep,updatedAt:"2027-01-01T00:00:00.000Z",evidence:[{path:candidateFile,exists:true,sha256:originalCandidateHash}]},{stage:"shortlist",event:"completed",episode:ep,updatedAt:"2027-01-02T00:00:00.000Z",evidence:[proof(shortlistFile)]},{stage:"artifacts",event:"completed",episode:ep,updatedAt:"2027-01-03T00:00:00.000Z",evidence:[proof(terminalFile)]}]};
+ const resolve=()=>resolveRecovery({root:enrichRoot,episode:ep,map:enrichMap,journal:enrichJournal});
+ assert.equal(resolve().firstRequired,null,"valid S14 candidate enrichment preserves the completed S12-S14 frontier");
+ const reset=()=>{put(candidateFile,enriched);put(shortlistFile,shortlist);put(artifactFile,"pixels");enrichJournal.history[0].evidence=[{path:candidateFile,exists:true,sha256:originalCandidateHash}];enrichJournal.history[1].updatedAt="2027-01-02T00:00:00.000Z";enrichJournal.history[1].evidence=[proof(shortlistFile)];if(enrichJournal.history.length<3)enrichJournal.history.push({stage:"artifacts",event:"completed",episode:ep,updatedAt:"2027-01-03T00:00:00.000Z",evidence:[proof(terminalFile)]});};
+ const changed=structuredClone(enriched);changed.items.beat.candidates[0].providerId="changed";changed.batchHash=computeBatchHash(changed);put(candidateFile,changed);assert.equal(resolve().firstRequired.id,"S12","an immutable candidate mutation cannot use the enrichment checkpoint");reset();
+ const unknown={...shortlist,items:{beat:["provider:unknown"]}};put(shortlistFile,unknown);enrichJournal.history[1].evidence=[proof(shortlistFile)];assert.equal(resolve().firstRequired.id,"S12","a journal-bound shortlist containing an unknown candidate fails closed");reset();
+ put(artifactFile,"tampered");assert.equal(resolve().firstRequired.id,"S12","changed review artifact bytes invalidate the enrichment checkpoint");reset();
+ enrichJournal.history[0].evidence=[];assert.equal(resolve().firstRequired.id,"S12","missing S12 producer proof cannot be recovered from downstream artifacts");reset();
+ enrichJournal.history.pop();assert.equal(resolve().firstRequired.id,"S12","missing S14 completion cannot recover S12");reset();
+ enrichJournal.history[1].updatedAt="2026-12-31T00:00:00.000Z";assert.equal(resolve().firstRequired.id,"S12","timestamp-inverted S12-S14 proof fails closed");
+ fs.rmSync(enrichRoot,{recursive:true,force:true});}
 
 // Provider-preflight stage identities are intentionally disjoint. Legacy ambiguous S08/S12
 // refresh events cannot satisfy or fail the new S08 route, and the refresh child can never
@@ -105,6 +129,7 @@ assert.deepEqual(s08.persistentSupervisor.workflow.map(step=>[step.id,step.kind,
 assert.deepEqual(s12.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-media-provider-preflight","provider-preflight","media:preflight:s12-refresh"],["source-candidates-resumable","remote-producer","history:candidates"]],"S12 refreshes through a distinct child identity before canonical candidates");
 assert.equal(s12.stageRunnerName,"history-candidates","S12 refresh identity is never an aggregate S12 recovery alias");
 assert.equal(s12.retryIdentity,"history-candidates-with-s12-preflight-refresh","S12 retry budget is bound to its refreshed workflow identity");
+assert.deepEqual(s12.recoveryCheckpoint,{kind:"downstream-candidate-enrichment",identityStage:"S13",consumedThrough:"S14"},"S12 byte drift is recoverable only from the exact immutable S13-S14 enrichment chain");
 assert.deepEqual(s13.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["produce-media-shortlist","deterministic-producer","media:shortlist"]],"S13 uses the canonical deterministic feasibility-aware shortlister instead of routing a 37MB candidate batch through a file-capable LLM");
 assert.deepEqual(s14.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-final-candidate-preflight","provider-preflight","media:preflight:s14-refresh"],["materialize-review-artifacts","remote-producer","history:strips"]],"S14 rebinds preflight to the final candidate bytes before materialization");
 assert.equal(s14.stageRunnerName,"history-review-artifacts","S14 preflight refresh cannot complete aggregate review-artifact materialization");
