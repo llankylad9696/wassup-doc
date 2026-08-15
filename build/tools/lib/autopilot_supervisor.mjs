@@ -6,6 +6,7 @@ import path from "node:path";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
+import { inspectGateIntegrity } from "./gate_integrity.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -500,6 +501,37 @@ export function statusForFailure(classification) {
   return "failed-nonretryable";
 }
 
+// Resolve the terminal-recovery authority without confusing an AUTO-tier
+// self-repin with a new protected engine approval.  The user-approved commit
+// remains the authority used for failure fingerprints; an AUTO commit may only
+// advance HEAD when the protected baseline is still exact and gate_integrity
+// recorded that precise HEAD in the manifest's auto-approval ledger.
+export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
+  if (!manifest?.reapproval || !manifest.commit)
+    return {ok: false, reason: "gate baseline is not a user reapproval", manifest, head};
+  const pinnedAt = Date.parse(manifest.pinnedAt || 0);
+  if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
+  if (manifest.commit === head)
+    return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, reason: manifest.reason || "", manifest, head};
+  if (!gate || gate.driftedHardcoded?.length || gate.driftedAuto?.length || gate.ok !== true)
+    return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
+  const autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
+    .slice().reverse().find(entry => entry?.commit === head && Array.isArray(entry.files) && entry.files.length > 0);
+  if (!autoApproval)
+    return {ok: false, reason: "current AUTO commit has no recorded self-repin", manifest, head};
+  return {
+    ok: true,
+    commit: manifest.commit,
+    pinnedAt,
+    pinnedBy: manifest.pinnedBy,
+    reason: manifest.reason || "",
+    manifest,
+    head,
+    autoRepinnedCommit: head,
+    autoApprovalAt: autoApproval.at || null,
+  };
+}
+
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {
   const file = path.join(root, "build", "gate_manifest.json");
   if (!fs.existsSync(file)) return {ok: false, reason: "missing gate manifest"};
@@ -509,11 +541,10 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
     const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"});
     return result.status === 0 ? result.stdout.trim() : null;
   })();
-  if (!manifest.reapproval || !manifest.commit || manifest.commit !== head)
-    return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
-  const pinnedAt = Date.parse(manifest.pinnedAt || 0);
-  if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
-  return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, reason: manifest.reason || "", manifest, head};
+  if (manifest.commit === head) return resolveTerminalRepairAuthority({manifest, head});
+  let gate;
+  try { gate = inspectGateIntegrity(root); } catch { gate = null; }
+  return resolveTerminalRepairAuthority({manifest, head, gate});
 }
 
 export function terminalRepairEligibility(job, authority) {
