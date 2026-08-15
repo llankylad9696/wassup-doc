@@ -12,8 +12,8 @@
   the episode/current plan/current prior batch/live route set, refreshes the canonical preflight
   immediately before S12, and permits this exact historical S12 failure one recovery only after
   a newer user-approved engine commit. Protected regression suites pass.
-- **Current stop:** create the dedicated repair commit, then the user must reapprove the changed
-  HARDCODED baseline. No agent may run that reapproval. After reapproval, resume only through
+- **Current stop:** the dedicated repair is committed at `f92f628`; the user must now reapprove
+  the changed HARDCODED baseline. No agent may run that reapproval. After reapproval, resume only through
   `npm.cmd run autopilot -- --watch`; never hand-edit the job, cursor, journal or preflight stamp.
 - `build/episode_cursor.json` and `build/STAGE_STATUS.md` remain stale derived EP900/old-process
   views. The EP002 job plus its episode-bound S09-S11 attestations are the live evidence until the
