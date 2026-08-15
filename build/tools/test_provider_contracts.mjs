@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import path from "node:path";
+import http from "node:http";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
+import {requestJson} from "./lib/http.mjs";
 import {supportedProviderIds} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
 
@@ -75,7 +77,36 @@ export function testProviderContracts(root = process.cwd()) {
   return {contracts:registry.providers.length,adapters:adapters.size,coverageCases:coverage.cases};
 }
 
+export async function testJsonBodyDeadlineRegression() {
+  const server=http.createServer((_request,response)=>{
+    response.writeHead(200,{"content-type":"application/json"});
+    response.flushHeaders();
+    // Deliberately never finish the body. The request deadline must abort this state instead of
+    // leaving candidate generation alive forever behind a healthy stage-runner heartbeat.
+  });
+  await new Promise((resolve,reject)=>{
+    server.once("error",reject);
+    server.listen(0,"127.0.0.1",resolve);
+  });
+  const address=server.address(), started=Date.now();
+  let failure=null;
+  try {
+    await requestJson(`http://127.0.0.1:${address.port}/stalled-json`,{},80,1);
+  } catch (error) {
+    failure=error;
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve=>server.close(resolve));
+  }
+  const elapsed=Date.now()-started;
+  assert(failure,"a JSON response that stalls after headers must fail its request deadline");
+  assert(failure.name==="AbortError"||/abort/i.test(String(failure.message)),`stalled JSON body must fail as an abort, got ${failure.name}: ${failure.message}`);
+  assert(elapsed<1000,`stalled JSON body exceeded its bounded deadline (${elapsed}ms)`);
+  return {cases:1};
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = testProviderContracts();
-  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, and ${result.coverageCases} coverage regressions verified.`);
+  const transport=await testJsonBodyDeadlineRegression();
+  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, and ${transport.cases} transport regression verified.`);
 }

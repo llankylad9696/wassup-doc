@@ -103,7 +103,7 @@ function kindAllowed(actual, expected) {
   return actual === expected;
 }
 
-export async function request(url, options = {}, timeoutMs = 20000) {
+async function beginRequest(url, options = {}, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -117,21 +117,32 @@ export async function request(url, options = {}, timeoutMs = 20000) {
       if (response.status === 429) error.retryAfterMs = parseRetryAfterMs(response) || parseGoogleRetryDelayMs(rawBody);
       throw error;
     }
-    return response;
-  } finally {
+    // Keep the abort deadline alive for callers that must consume a bounded response body.
+    // requestJson() does that below. request() preserves its historical headers-only deadline
+    // because streaming downloads apply their own inter-chunk idle timer.
+    return {response, clearDeadline:() => clearTimeout(timer)};
+  } catch (error) {
     clearTimeout(timer);
+    throw error;
   }
+}
+
+export async function request(url, options = {}, timeoutMs = 20000) {
+  const lease = await beginRequest(url, options, timeoutMs);
+  lease.clearDeadline();
+  return lease.response;
 }
 
 export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttemptsOverride = 0) {
   let lastError;
   const hardMaxAttempts = 5; // upper bound; the 403-rate-limit path uses this, others cap lower below
   for (let attempt = 1; attempt <= hardMaxAttempts; attempt++) {
+    let lease;
     try {
-      const response = await request(url, options, timeoutMs);
-      const body = await response.text();
+      lease = await beginRequest(url, options, timeoutMs);
+      const body = await lease.response.text();
       try { return JSON.parse(body); }
-      catch { throw new Error(`Non-JSON response from ${safeUrl(url)} (content-type ${response.headers.get("content-type") || "missing"}): ${redactSensitiveText(body.slice(0, 160)).replace(/\s+/g, " ")}`); }
+      catch { throw new Error(`Non-JSON response from ${safeUrl(url)} (content-type ${lease.response.headers.get("content-type") || "missing"}): ${redactSensitiveText(body.slice(0, 160)).replace(/\s+/g, " ")}`); }
     } catch (error) {
       lastError = error;
       const message = String(error?.message || error);
@@ -161,6 +172,8 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
       if (!transient || attempt === maxAttempts) break;
       const backoffMs = rateLimited ? Math.max(error?.retryAfterMs || 0, Math.min(attempt * 15000, 60000)) : Math.max(error?.retryAfterMs || 0, attempt * 1200);
       await new Promise(resolve => setTimeout(resolve, backoffMs));
+    } finally {
+      lease?.clearDeadline();
     }
   }
   throw lastError;
