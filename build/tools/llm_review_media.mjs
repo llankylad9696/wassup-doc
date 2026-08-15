@@ -794,6 +794,14 @@ const flush = () => {
   fs.renameSync(temp, SELECTIONS);
 };
 
+const geminiCapacityCooling = () => {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+    const active = Object.values(state?.observations || {}).filter((row) => row?.provider === "gemini" && row?.scope === "project-model-endpoint" && row?.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
+    return active.some((row) => row.model === "*") || new Set(active.map((row) => row.model)).size >= 2;
+  } catch { return false; }
+};
+
 const run = async () => {
   if (!ALL) {
     const result = await reviewItem(NAME);
@@ -1053,7 +1061,7 @@ const run = async () => {
     }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
-    if (rateLimitBlocked && failures.length && failures.every((f) => f.errorClass === "rate-limit-predicted" || f.errorClass === "rate-limit")) process.exit(75);
+    if (failures.length && failures.every((f) => !f.results?.length) && (rateLimitBlocked || geminiCapacityCooling())) process.exit(75);
     process.exit(1);
   }
 
