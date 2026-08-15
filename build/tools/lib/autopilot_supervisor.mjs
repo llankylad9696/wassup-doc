@@ -57,13 +57,20 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
       file = path.join(root, policy?.rate || "build/runtime/provider_rate_limit_state.json"),
       state = safeRuntimeDocument(file, "rate") ? json(file) : null,
       wanted = String(provider || "").toLowerCase(),
-      candidates = Object.values(state?.observations || {})
+      rows = Object.values(state?.observations || {})
         .filter(row => {
           const at = Date.parse(String(row?.eligibleAt || "")),
             rowProvider = String(row?.provider || "").toLowerCase();
           return Number.isFinite(at) && at > nowMs && (!wanted || rowProvider === wanted);
-        })
-        .map(row => Date.parse(row.eligibleAt));
+        }),
+      // An unscoped wildcard/shared-scope observation is an aggregate provider/model breaker.
+      // It must outrank the earliest individual key reset: choosing the minimum bucket time would
+      // wake the supervisor while the aggregate breaker is still active and recreate a synchronized
+      // 429 wave.  Exact per-key observations remain the fallback when no aggregate exists.
+      aggregate = rows.filter(row => !row?.scopeIdHash &&
+        (row?.model === "*" || row?.classification === "shared-scope-rate-limited"));
+    if (aggregate.length) return new Date(Math.max(...aggregate.map(row => Date.parse(row.eligibleAt)))).toISOString();
+    const candidates = rows.map(row => Date.parse(row.eligibleAt));
     if (candidates.length) return new Date(Math.min(...candidates)).toISOString();
   } catch { /* fall through to the bounded safety delay */ }
   return new Date(nowMs + 60_000).toISOString();

@@ -17,6 +17,12 @@ assert.equal(watchDelayFor({status:"idle"},{nowMs:0}),15000,"idle watcher retain
 const write=(relative,value="{}")=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model",allowHeavyEscalation:false}});
 write("build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});write("production/EXECUTION_MAP.json",{stages:[]});
+write("build/runtime/provider_rate_limit_state.json",{schemaVersion:1,observations:{
+  exact:{provider:"gemini",scope:"project-model-endpoint",model:"gemma-4-31b-it",scopeIdHash:"bucket:a",eligibleAt:"2026-08-15T21:06:49.000Z"},
+  shared:{provider:"gemini",scope:"project-model-endpoint",model:"gemma-4-31b-it",classification:"shared-scope-rate-limited",eligibleAt:"2026-08-15T21:08:00.000Z"},
+  aggregate:{provider:"gemini",scope:"project-model-endpoint",model:"*",classification:"rate-limit-predicted",eligibleAt:"2026-08-15T21:14:00.000Z"},
+},reservations:{}});
+assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:14:00.000Z","aggregate provider cooldown outranks an earlier individual key reset");
 const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
 const producer={id:"S19",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"},{id:"review",kind:"independent-review",artifact:"build/review.json"},{id:"apply",kind:"deterministic-verifier",packageScript:"fixture:apply",args:["EP###"]}]}};
 let current=producer,packages=[],runs=[];
