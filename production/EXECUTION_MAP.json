@@ -442,6 +442,12 @@
         "reason": "Review-strip materialization is resumable by its batch hash but is not generic recovery-safe.",
         "workflow": [
           {
+            "id": "refresh-final-candidate-preflight",
+            "kind": "provider-preflight",
+            "packageScript": "media:preflight:s14-refresh",
+            "args": []
+          },
+          {
             "id": "materialize-review-artifacts",
             "kind": "remote-producer",
             "packageScript": "history:strips",
