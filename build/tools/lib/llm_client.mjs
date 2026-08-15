@@ -526,7 +526,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         });
         const distinctLimited = new Set(matchingObservations(loadLimitState(root), {provider:"gemini", scope:"project-model-endpoint"})
           .filter(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now()).map(row => row.model));
-        if (distinctLimited.size >= 2) exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
+        if (distinctLimited.size >= 2) {
+          exhaustedGeminiProviderUntil.value = Date.now() + 60_000;
+          // Do not rotate through the remaining keys after the project-level outage is proven.
+          // Those calls cannot improve the result and only consume more rejected RPM/RPD.
+          const breaker = new Error("llm_client: Gemini project quota is cooling down after multiple model rate-limit observations");
+          breaker.status = 429;
+          breaker.retryAfterMs = 60_000;
+          breaker.attempts = attempts;
+          throw breaker;
+        }
       }
       // A provider-side 503 is transient capacity/unavailability, not a key-auth defect.  Keep
       // it out of the persisted model cooldown too; otherwise each subsequent task in a large
