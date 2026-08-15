@@ -459,7 +459,12 @@ function persistedGeminiCooldownMs(root, models = []) {
   try {
     return Object.values(loadLimitState(root)?.observations || {})
       .filter(row => row?.provider === "gemini" && row?.scope === "project-model-endpoint" && wanted.has(row?.model))
-      .reduce((wait, row) => Math.max(wait, Math.max(0, Date.parse(row?.eligibleAt || "") - now)), 0);
+      .reduce((wait, row) => {
+        const eligibleWait = Math.max(0, Date.parse(row?.eligibleAt || "") - now);
+        const level = Math.max(0, Math.min(4, Number(row?.cooldownLevel) || 0));
+        const backoffWait = Math.min(15 * 60_000, Math.max(0, Number(row?.retryAfterMs) || 0) * (2 ** level));
+        return Math.max(wait, eligibleWait, backoffWait);
+      }, 0);
   } catch { return 0; }
 }
 
