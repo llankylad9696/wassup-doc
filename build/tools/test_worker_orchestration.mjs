@@ -6,7 +6,7 @@ import path from "node:path";
 import { createReviewPacket, discoverOpenCodeGo, modelClass, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
-import { recordCall, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
+import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
@@ -63,6 +63,8 @@ const projectA=quotaBucketId("project-a"), projectB=quotaBucketId("project-b"), 
 for(let i=0;i<4;i++) await recordCall(bucketRoot,"gemini-test",i,100,projectA);
 assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectA).available,false,"one project bucket respects its own RPM/RPD ceiling");
 assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectB).available,true,"an independent project bucket is not throttled by a sibling project");
+recordCooldown(bucketRoot,"gemini-test",projectB,Date.now()+60_000,"rate-limited");
+assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectB).available,false,"provider Retry-After is shared across processes through the bucket ledger");
 const boundRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-bind-")); await recordCall(boundRoot,"gemini-test",0,100);
 assert.equal(bindLegacyKeyBuckets(boundRoot,["gemini-test"],[projectA]),true,"legacy rows migrate to the current hashed key bucket");
 assert.equal(checkAvailability(boundRoot,"gemini-test",0,{rpm:1,rpd:1,tpm:1000},1,projectA).available,false,"migrated spend remains quota-visible");

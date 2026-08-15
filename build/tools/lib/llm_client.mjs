@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
+import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, recordLimitObservation} from "./provider_rate_limits.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -366,7 +366,9 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
   } catch (error) {
     if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
       const retryAfterMs = Number(error.retryAfterMs || 60_000);
-      recordLimitObservation(root, {provider:"alibaba", model, endpoint:"chat-completions", scope:"project-model-endpoint", observedAt:new Date().toISOString(), eligibleAt:new Date(Date.now()+Math.min(retryAfterMs, 15*60_000)).toISOString(), retryAfterMs:Math.min(retryAfterMs, 15*60_000), status:Number(error.status||429)});
+      const eligibleAt = new Date(Date.now() + Math.min(retryAfterMs, 15 * 60_000)).toISOString();
+      recordCooldown(root, model, bucket, eligibleAt, "rate-limited");
+      recordLimitObservation(root, {provider:"alibaba", model, endpoint:"chat-completions", scope:"project-model-endpoint", observedAt:new Date().toISOString(), eligibleAt, retryAfterMs:Math.min(retryAfterMs, 15*60_000), status:Number(error.status||429)});
     }
     throw error;
   } finally { releaseReservation(reserved); }
@@ -432,7 +434,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model, buckets[c.keyIndex]));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -487,7 +489,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   for (let n = 0; n < attemptOrder.length; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
-    if (modelCooldownActive(model, buckets[keyIndex]) || persistedModelCooldown(root, model, buckets[keyIndex])) continue;
+    if (modelCooldownActive(model, buckets[keyIndex])) continue;
     const isLastCombo = n === attemptOrder.length - 1;
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
@@ -530,6 +532,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         const cooldownMs = Math.max(60_000, providerWait);
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
+        recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");
         recordLimitObservation(root, {
           provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
           classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
@@ -543,6 +546,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (error.status === 503) {
         const cooldownMs = Math.max(60_000, Number(error.retryAfterMs || 0));
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
+        recordCooldown(root, model, buckets[keyIndex], eligibleAt, "temporarily-unavailable");
         recordLimitObservation(root, {
           provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
           classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,

@@ -42,6 +42,7 @@ function normalizeDoc(raw) {
     schemaVersion: Math.max(2, Number(doc.schemaVersion) || 0),
     combos: doc.combos && typeof doc.combos === "object" ? doc.combos : {},
     reservations: doc.reservations && typeof doc.reservations === "object" ? doc.reservations : {},
+    cooldowns: doc.cooldowns && typeof doc.cooldowns === "object" ? doc.cooldowns : {},
   };
 }
 
@@ -149,6 +150,9 @@ function rowsFor(doc, model, bucketId, now) {
 
 function availabilityDoc(doc, model, limits, bucketId, now = Date.now()) {
   if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 };
+  const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
+  const cooldownAt = finiteTime(cooldown?.eligibleAt);
+  if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
   const rows = rowsFor(doc, model, bucketId, now);
   const all = rows;
   const inWindow = (windowMs, row) => row.reservation ? row.expiresAt > now : row.t >= now - windowMs;
@@ -186,6 +190,18 @@ export function recordCall(root, model, keyIndex, tokens = 0, bucketId = null) {
     entries.push({ t: Date.now(), tokens: Number(tokens) || 0 });
     doc.combos[key] = entries;
   }));
+}
+
+/** Persist a provider-supplied Retry-After/circuit-breaker deadline in the shared bucket ledger. */
+export function recordCooldown(root, model, bucketId, eligibleAt, classification = "rate-limited") {
+  const at = typeof eligibleAt === "string" ? Date.parse(eligibleAt) : Number(eligibleAt);
+  if (!Number.isFinite(at) || at <= Date.now()) return false;
+  mutateUsage(root, doc => {
+    const key = `${bucketId || "legacy"}::${model}`;
+    const prior = finiteTime(doc.cooldowns?.[key]?.eligibleAt);
+    if (at >= prior) doc.cooldowns[key] = { eligibleAt: at, classification, recordedAt: Date.now() };
+  });
+  return true;
 }
 
 /** Check a bucket without reserving it. Omitted bucketId retains legacy aggregate semantics. */
