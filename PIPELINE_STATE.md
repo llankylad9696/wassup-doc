@@ -2,31 +2,29 @@
 
 ## Current position
 
-- **Authoritative 2026-08-15 position:** EP002 is the live Phase 3.5 canary. Its persistent job
-  has valid S09-S11 evidence; all recorded supervisor, lease, preflight and candidate worker PIDs
-  are dead. EP900 state below is historical and must not be used as the live cursor.
-- Root cause: the schema-v3 media preflight could stamp PASS when all 17 relevant live probes
-  failed because mutual provider redundancy made every provider individually non-essential.
-  S12 then consumed no viable route and the terminal job could not claim the later refresh.
-- A bounded protected repair now fails closed on collective coverage, binds schema-v4 stamps to
-  the episode/current plan/current prior batch/live route set, refreshes the canonical preflight
-  immediately before S12, and permits this exact historical S12 failure one recovery only after
-  a newer user-approved engine commit. The supervisor also refreshes the derived cursor before
-  and after every executable boundary without repeating a completed producer. Protected regression
-  suites pass.
-- User reapproved the first repair at `e974002` on 2026-08-15T08:07:34Z. The live canary then
-  correctly refused a false PASS when its sandboxed provider probes had no collective coverage.
-  An unsandboxed Wikimedia probe returned HTTP 200, proving that total outage was the restricted
-  task network rather than the user's machine.
-- That run exposed a second protected defect: S08 and the S12 refresh shared the journal identity
-  `media-provider-preflight`, so S12 failures were charged to S08 and rewound the cursor. The
-  watcher was stopped before further work. The repair now gives S08/S12 immutable distinct routes,
-  excludes the legacy ambiguous alias, and binds retry counters to the protected workflow identity.
-- **Current stop:** commit this second repair, then the user must reapprove the changed HARDCODED
-  baseline. No agent may run that reapproval. After reapproval, resume with real network authority only through
-  `npm.cmd run autopilot -- --watch`; never hand-edit the job, cursor, journal or preflight stamp.
-- `build/episode_cursor.json` now identifies EP002/S08; the EP002 job plus its episode-bound S09-S11
-  attestations remain the live evidence until the new S08 route passes and recovery advances to S12.
+- **Authoritative 2026-08-15 position:** EP002 is the live Phase 3.5 canary at S15 independent
+  media review. S12-S14 are complete and current: 194 selected beats produced 582 shortlisted
+  assignments, 546 hash-valid review artifacts and 36 explicit materialization rejections. EP900
+  state below is historical and must not be used as the live cursor.
+- The persistent job is `failed-nonretryable` at S15 (`media:review:llm exit: exit 1`). The proven
+  defect was a Windows rename failure while the LLM client rewrote the complete 3.2 MB spend JSON
+  after every call. Commit `47d02bc` replaces that O(n^2) path with a locked append-only JSONL
+  journal and adds one exact, newer-user-approved S15 recovery. It was user-approved at
+  2026-08-15T15:43:01Z.
+- AUTO commit `f2c6e71` sends contextual video beats through their current hash-bound six-frame
+  strips and reserves native video for action-required beats. On EP002 this reduces projected S15
+  inline payload from about 601 MB to 208 MB (65.5%) without weakening temporal evidence.
+- Protected commit `f146e7b` routes S27 through the real multimodal frame reviewer rather than a
+  generic artifact author. Commit `210a392` prevents owned/silence-only music plans from opening
+  the paid AI33 generation client. All focused architecture, blueprint, supervisor, review, music,
+  audio-timeline and zero-touch tests pass. Local `main` and `origin/main` are synchronized.
+- **Current authority boundaries:** the user must reapprove the protected HEAD containing
+  `f146e7b`/`210a392`; an agent may not run that command. The execution safety layer also requires
+  explicit user authorization before EP002 review media is transmitted to configured Gemini/Gemma
+  APIs and metadata is written to the shared LocalAppData review ledger.
+- **Next exact action after both approvals:** run the persistent autopilot canary with real network
+  and shared-ledger authority, bounded to S15 (`--stop-before S16 --max-stages 1`), then continue
+  through S16-S30. Never hand-edit the job, cursor, journal, lease or preflight stamp.
 - Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
   the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
   resuming in a different agent session; it references the doctrine files rather than restating

@@ -1,20 +1,18 @@
 # CURRENT CROSS-AGENT HANDOFF
 
-> **AUTHORITATIVE 2026-08-15 OVERRIDE:** EP002 is the live Phase 3.5 canary, not EP900. The
-> canonical job has valid S09-S11 evidence. All recorded worker/lease/supervisor PIDs are dead.
-> The first protected repair requires
-> collective live-provider coverage, schema-v4 episode/plan/batch bindings, canonical preflight
-> refresh immediately before S12, and one bounded recovery of this exact historical failure under
-> a newer user-approved engine commit. Autopilot now also synchronizes the derived cursor before
-> and after every executable boundary without repeating completed work. The provider repair is
-> committed at `f92f628` and was user-approved at `e974002`. Its live run correctly failed closed,
-> then exposed a second defect: S08 and S12 refresh shared a journal identity. The watcher was
-> stopped; distinct S08/S12 routes, explicit journal aliases, and workflow-bound retry budgets are
-> now implemented and tested. Unsandboxed Wikimedia connectivity is HTTP 200, so the next run must
-> use real network authority. Stop for user-only gate
-> reapproval, then resume through `npm.cmd run autopilot -- --watch`. Never hand-edit the job,
-> cursor, journal, or stamp. The older volatile POSITION/BLOCKER/NEXT sections below are retained
-> as history and are superseded by this override.
+> **AUTHORITATIVE 2026-08-15 OVERRIDE:** EP002 is the live Phase 3.5 canary at S15, not EP900.
+> S12-S14 are current (194 beats, 582 shortlist assignments, 546 valid review artifacts, 36
+> explicit rejections). The canonical job is terminal at S15 after a proven Windows whole-file
+> spend-ledger rename failure. `47d02bc` replaced per-call 3.2 MB JSON rewrites with a locked
+> append-only journal and was user-approved at 2026-08-15T15:43:01Z. `f2c6e71` reduces EP002's
+> projected S15 media payload by 65.5% while retaining native video for action-required beats.
+> `f146e7b` fixes S27 to invoke the real multimodal frame reviewer; `210a392` prevents owned/silence
+> music plans from initializing paid generation. GitHub is synchronized through the current HEAD.
+> Two boundaries remain: user-only protected reapproval for the newer HEAD, and explicit user
+> authorization to transmit selected EP002 review media to configured Gemini/Gemma APIs and store
+> review metadata in the shared LocalAppData ledger. After both, resume the bounded S15 autopilot
+> canary, then continue S16-S30. Never hand-edit job, cursor, journal, lease or stamp. Older sections
+> below are retained as history and are superseded by this override.
 
 Single copy-paste block for resuming work in a *different* agent session — a fresh Claude Code
 session, a Codex/Sol session, or a manual ChatGPT conversation when the Codex quota is exhausted.
