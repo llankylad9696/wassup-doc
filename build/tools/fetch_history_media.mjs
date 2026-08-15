@@ -226,6 +226,7 @@ const QUERY_GLOBAL_CONCURRENCY = 10;
 const QUERY_WINDOW_ITEMS = 8;
 const QUERY_DEFAULT_PROVIDER_CONCURRENCY = 2;
 const QUERY_PROVIDER_CONCURRENCY = Object.freeze({youtube: 1, unsplash: 1});
+const QUERY_PROVIDER_CIRCUIT_MS = 5 * 60 * 1000;
 // Keep these in step with provider_clients.mjs's normalized provider cache (v3) and the local
 // candidate ranking key (v7).  They are part of the in-memory semantic key so a future adapter or
 // ranking change cannot reuse a result produced under different query semantics.
@@ -250,10 +251,14 @@ function querySemanticKey(job) {
 function validQueryResult(result) {
   return result && Array.isArray(result.candidates) && Number.isFinite(Number(result.totalAvailable));
 }
+function providerWideFailure(error) {
+  return /provider request deadline exhausted|yt-dlp exceeded|\b429\b|rate limit|fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket|terminated|^5\d\d\b/i.test(String(error?.message || error));
+}
 async function runCandidateQueryScheduler(jobs, caches = {}) {
   const results = new Array(jobs.length);
   const successful = caches.successful || new Map();
   const inFlight = caches.inFlight || new Map();
+  const providerCircuits = caches.providerCircuits || new Map();
   const queues = new Map();
   const providerOrder = [];
   for (let index = 0; index < jobs.length; index += 1) {
@@ -266,7 +271,24 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
   const providerCap = providerId => QUERY_PROVIDER_CONCURRENCY[providerId] || QUERY_DEFAULT_PROVIDER_CONCURRENCY;
   let active = 0, remaining = jobs.length, nextProvider = 0;
   return new Promise(resolve => {
+    const circuitError = providerId => {
+      const circuit = providerCircuits.get(providerId);
+      if (!circuit) return null;
+      if (Date.now() >= circuit.until) { providerCircuits.delete(providerId); return null; }
+      return new Error(`provider ${providerId} deferred until ${new Date(circuit.until).toISOString()} after infrastructure failure: ${circuit.message}`);
+    };
+    const drainCircuitQueue = providerId => {
+      const error = circuitError(providerId);
+      if (!error) return;
+      const queue = queues.get(providerId) || [];
+      while (queue.length) {
+        const skipped = queue.shift();
+        results[skipped.index] = {ok:false, error};
+        remaining -= 1;
+      }
+    };
     const pump = () => {
+      for (const providerId of providerOrder) drainCircuitQueue(providerId);
       while (active < QUERY_GLOBAL_CONCURRENCY && remaining > 0) {
         let selectedProvider = null, selectedIndex = -1;
         for (let offset = 0; offset < providerOrder.length; offset += 1) {
@@ -301,7 +323,15 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
           inFlight.set(key, work);
           work.finally(() => inFlight.delete(key)).catch(() => {});
         }
-        work.then(value => { results[job.index] = {ok: true, value}; }, error => { results[job.index] = {ok: false, error}; })
+        work.then(value => { results[job.index] = {ok: true, value}; }, error => {
+          results[job.index] = {ok: false, error};
+          if (providerWideFailure(error) && !providerCircuits.has(selectedProvider)) {
+            const until = Date.now() + QUERY_PROVIDER_CIRCUIT_MS;
+            providerCircuits.set(selectedProvider, {until, message:String(error?.message || error).slice(0, 500)});
+            log(`provider ${selectedProvider}: circuit open until ${new Date(until).toISOString()} after ${String(error?.message || error).slice(0, 240)}`);
+            drainCircuitQueue(selectedProvider);
+          }
+        })
           .finally(() => {
             active -= 1;
             activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) - 1);
@@ -521,7 +551,7 @@ async function buildCandidates() {
   let hardFailures = 0, reusedCount = 0;
   const reusedNames = new Set();
   const pendingEntries = [];
-  const queryCaches = {successful: new Map(), inFlight: new Map()};
+  const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map()};
   const flushCandidateWindow = async () => {
     if (!pendingEntries.length) return;
     const entries = pendingEntries.splice(0);

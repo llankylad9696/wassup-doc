@@ -657,7 +657,11 @@ async function youtube(query, {limit, mediaType, env, item}) {
   // a longer source (e.g. splicing multiple segments out of one longer ad/review), it is not a
   // universal hard 180s wall, just the honest default.
   const maxDurationSec = Number(item?.youtubeMaxDurationSec || youtubeMaxSourceDurationSec());
-  const searchCount = Math.max(limit * 3, 15); // over-fetch, most will be filtered by duration/face
+  // The ranking stage can consume at most twelve detailed rows. The old limit*3 expression asked
+  // yt-dlp for 120 results when a gap-expanded itemLimit was 40, then discarded at least 108 of
+  // them before detail ranking. Over-fetch only enough to survive duration/face preference loss.
+  const detailCapacity = Math.min(Math.max(limit * 2, 2), 12);
+  const searchCount = Math.min(Math.max(detailCapacity * 2, 15), 30);
   const flat = await ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
   // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
@@ -697,7 +701,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
     };
     const faceFreeRows = durationEligible.filter(row => !hasThumbnailFace(row));
     const faceThumbnailRows = durationEligible.filter(row => hasThumbnailFace(row));
-    const detailSlots = Math.min(limit * 2, 12);
+    const detailSlots = detailCapacity;
     const candidateRows = faceFreeRows.length >= detailSlots ? faceFreeRows : [...faceFreeRows, ...faceThumbnailRows];
 
     // Full per-video extraction (upload date, subscriber count) for face-free rows first, then
