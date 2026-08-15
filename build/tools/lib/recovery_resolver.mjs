@@ -354,6 +354,29 @@ export function resolveRecovery({
       validator,
     });
   }
+  // Some evidence is deliberately volatile after it has served its ordered purpose. S08's
+  // provider stamp is refreshed again immediately before S12, so that canonical refresh changes
+  // the file hash without invalidating the already completed S09-S11 plan/library chain. Recover
+  // only an explicit map-declared checkpoint, only from a real hash-bearing completion, and only
+  // when every intervening stage is intrinsically current and completed in chronological order.
+  for(const stage of map.stages||[]){
+    const checkpoint=stage.recoveryCheckpoint;
+    if(checkpoint?.kind!=="consumed-volatile"||!checkpoint.consumedThrough)continue;
+    const row=rows.find(item=>item.id===stage.id);
+    if(row?.state!==RecoveryState.COMPLETED_STALE||row.event?.event!=="completed")continue;
+    const expected=evidenceFor(stage,episode),recorded=Array.isArray(row.event.evidence)?row.event.evidence:[];
+    const hasRecordedProof=expected.length>0&&expected.every(file=>recorded.some(item=>normal(item?.path)===file&&item?.exists===true&&/^[a-f0-9]{64}$/i.test(String(item?.sha256||""))));
+    if(!hasRecordedProof)continue;
+    const from=(map.stages||[]).findIndex(item=>item.id===stage.id),through=(map.stages||[]).findIndex(item=>item.id===checkpoint.consumedThrough);
+    if(from<0||through<=from)continue;
+    const chain=(map.stages||[]).slice(from+1,through+1).filter(item=>item.recoveryExcluded!==true).map(item=>rows.find(candidate=>candidate.id===item.id));
+    const times=chain.map(item=>Date.parse(item?.event?.updatedAt||""));
+    const ordered=times.every((value,index)=>Number.isFinite(value)&&(index===0||value>=times[index-1]));
+    if(chain.length&&chain.every(item=>item?.state===RecoveryState.COMPLETED_VALID&&item?.event?.event==="completed")&&ordered){
+      row.state=RecoveryState.COMPLETED_VALID;
+      row.reason=`volatile checkpoint restored from recorded proof and current ${checkpoint.consumedThrough} chain; current stamp is later or absent`;
+    }
+  }
   for (const row of rows)
     if (row.state === RecoveryState.COMPLETED_VALID) {
       const stage = (map.stages || []).find((x) => x.id === row.id);
