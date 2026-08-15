@@ -35,7 +35,7 @@ export const parseStageRunnerMetadata = script => {
 };
 const stageRunnerIdentity = script => parseStageRunnerMetadata(script)?.stage || null;
 const canonicalEvidence = s => s.id === "S17"
-  ? ["assets/illus/ai_manifest.json", "assets/illus/_review/generated_review_attestation.json"]
+  ? ["assets/generated/generated_image_manifest.json", "assets/generated/_review/generated_review_attestation.json"]
   : s.evidence || [];
 
 let map, pkg;
@@ -68,10 +68,11 @@ if (map && pkg) {
       }
     }
     if (s.id === "S17") {
-      if (JSON.stringify(canonicalEvidence(s)) !== JSON.stringify(["assets/illus/ai_manifest.json", "assets/illus/_review/generated_review_attestation.json"])) add("S17_EVIDENCE", "error", s.id, "evidence", "S17 canonical evidence changed", ["production/EXECUTION_MAP.json"]);
+      if (JSON.stringify(canonicalEvidence(s)) !== JSON.stringify(["assets/generated/generated_image_manifest.json", "assets/generated/_review/generated_review_attestation.json"])) add("S17_EVIDENCE", "error", s.id, "evidence", "S17 canonical evidence changed", ["production/EXECUTION_MAP.json"]);
       const text = `${scripts["image:generate:residuals"] || ""} ${scripts["image:generate:ai33"] || ""} ${exists("build/tools/run_generated_residuals.mjs") ? read("build/tools/run_generated_residuals.mjs") : ""}`;
       if (!scripts["image:generate:residuals"]?.includes("run_generated_residuals") || !text.includes("generate_image_codex.mjs") || !text.includes("generationRoute: \"codex-in-house\"") || /generationRoute\s*:\s*["'](?:ai33|pollinations-api)/i.test(text)) add("S17_GENERATION_ROUTE", "blocker", s.id, "generation", "automatic terminal residual generation is not Codex-only", ["package.json", "run_generated_residuals.mjs", "build/tools/run_generated_residuals.mjs"]);
-      if (!s.independentReview || !s.persistentSupervisor.workflow.some(x => /review/i.test(x.kind) && x.packageScript === "image:review")) add("S17_REVIEW_CHAIN", "error", s.id, "review", "generated media registration and independent review are not mandatory", ["production/EXECUTION_MAP.json"]);
+      const flow=s.persistentSupervisor.workflow;
+      if (!s.independentReview || !flow.some(x=>x.packageScript==="media:generated-register") || !flow.some(x=>x.packageScript==="image:review:llm") || !flow.some(x => /review/i.test(x.kind) && x.packageScript === "image:review")) add("S17_REVIEW_CHAIN", "error", s.id, "review", "generated media registration, multimodal review, and independent verification are not mandatory", ["production/EXECUTION_MAP.json"]);
     }
     if (s.id === "S06") {
       const workflow = s.persistentSupervisor?.workflow || [], ids = workflow.map(x => x.id);

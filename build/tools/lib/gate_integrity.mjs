@@ -465,6 +465,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/resolve_review_gaps.mjs",
   "build/tools/llm_review_frames.mjs",
   "build/tools/llm_review_audio.mjs",
+  "build/tools/llm_review_generated_media.mjs",
   "build/tools/llm_triage_candidates.mjs",
   "build/tools/llm_draft_storyboard.mjs",
   "build/tools/llm_draft_text.mjs",

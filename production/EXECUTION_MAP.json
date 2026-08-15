@@ -516,8 +516,8 @@
       "script": "media:generated-review",
       "requires": ["S16", "terminal-attested-misses"],
       "evidence": [
-        "assets/illus/ai_manifest.json",
-        "assets/illus/_review/generated_review_attestation.json"
+        "assets/generated/generated_image_manifest.json",
+        "assets/generated/_review/generated_review_attestation.json"
       ],
       "next": "S18",
       "optional": true,
@@ -552,14 +552,16 @@
             "args": ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"]
           },
           {
+            "id": "bind-generated-residuals-to-plan",
+            "kind": "deterministic-producer-if-needed",
+            "packageScript": "media:generated-register",
+            "args": []
+          },
+          {
             "id": "draft-independent-generated-review",
             "kind": "independent-review-draft-if-needed",
-            "artifact": "assets/generated/_review/generated_review.json",
-            "inputs": [
-              "assets/generated/generated_image_manifest.json",
-              "build/generated_residual_plan.json",
-              "assets/history/history_manifest.json"
-            ]
+            "packageScript": "image:review:llm",
+            "args": ["--out", "assets/generated/_review/generated_review.json"]
           },
           {
             "id": "verify-independent-generated-review",
