@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // GEMINI KEY/MODEL STATUS REPORT (2026-07-30, user-directed: "track each and every single api key
 // that we use to ensure it stays within limits"). Read-only, observational -- reads the same
-// persisted usage ledger (build/analytics/llm_gemini_usage.json) llm_rate_tracker.mjs already
-// writes on every real call, and the same per-model RPM/RPD ceilings llm_routing.json already
+// shared LocalAppData usage ledger that llm_rate_tracker.mjs writes on every real call, and the same
+// per-model RPM/RPD ceilings llm_routing.json already
 // carries. Prints, per (model, key) combo: current RPM window count, current RPD window count,
 // how close each is to its ceiling, and how long since that key was last used on any model (the
 // cooldown signal llm_client.mjs's combo ordering now uses). Never writes anything, never gates
@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEnv, credential } from "./lib/env.mjs";
-import { RPM_WINDOW_MS, RPD_WINDOW_MS } from "./lib/llm_rate_tracker.mjs";
+import { RPM_WINDOW_MS, RPD_WINDOW_MS, quotaBucketId, quotaUsagePath } from "./lib/llm_rate_tracker.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("gemini_key_status.mjs");
 
@@ -25,12 +25,23 @@ const keyNames = Object.keys(env)
   .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1))
   .filter((name) => credential(env, name));
 
-const usageFile = path.join(ROOT, "build", "analytics", "llm_gemini_usage.json");
+const usageFile = quotaUsagePath(ROOT);
 const usage = fs.existsSync(usageFile) ? JSON.parse(fs.readFileSync(usageFile, "utf8")) : { combos: {} };
 const now = Date.now();
 
+const bucketFor = (name) => {
+  const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+  const explicit = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
+  return quotaBucketId(explicit || credential(env, name));
+};
+
 function entriesFor(model, keyIndex) {
-  return (usage.combos[`${model}::${keyIndex}`] || []).map((e) => (typeof e === "number" ? e : e.t));
+  const bucket = bucketFor(keyNames[keyIndex]);
+  const entries = [
+    ...(usage.combos[`${model}::${keyIndex}`] || []),
+    ...(usage.combos[`${model}::${keyIndex}::${bucket}`] || []),
+  ];
+  return entries.map((e) => (typeof e === "number" ? e : e.t));
 }
 function fmtAge(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return "never used";

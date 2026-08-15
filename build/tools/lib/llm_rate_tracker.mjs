@@ -28,6 +28,9 @@ const usageFile = root => {
   return path.join(dataRoot, "WassupDoc", "quota", "llm_gemini_usage.json");
 };
 
+/** Public read-only path for diagnostics that must inspect the same shared ledger as scheduling. */
+export function quotaUsagePath(root = process.cwd()) { return usageFile(root); }
+
 /** Stable, non-secret identity for a project/key quota bucket. */
 export function quotaBucketId(value) { return `bucket:${sha(value).slice(0, 24)}`; }
 
