@@ -18,7 +18,7 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_storyboard.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { chunkWithOverlap } from "./lib/llm_limits.mjs";
+import { chunkWithOverlap, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -124,16 +124,25 @@ const run = async () => {
   const allFindings = [];
   let authoredBySample = null;
 
-  for (let i = 0; i < chunks.length; i += 1) {
+  // Chunk reviews are independent text judgements. Four lanes keep the provider busy without
+  // turning merge order into completion order: results are reduced below by canonical chunk index.
+  // runLlmTask's exact task/model/prompt cache makes an interrupted retry pay only for unfinished
+  // chunks, while the synthesis still waits for complete, gap-free beat coverage.
+  const chunkResults=await runWithConcurrency(chunks,async (chunk,i)=>{
     const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: chunkPrompt(chunks[i], i, chunks.length), jsonMode: true, episode: rev.episode });
-    if (result.fallback) { console.error(`llm_draft_storyboard: chunk ${i + 1}/${chunks.length}: ${result.reason} -- falling back to Claude/manual review`); process.exit(3); }
+    if(result.fallback){const error=new Error(`chunk ${i+1}/${chunks.length}: ${result.reason} -- falling back to Claude/manual review`);error.exitCode=3;throw error;}
     let parsed;
     try { parsed = JSON.parse(result.text); }
-    catch (error) { console.error(`llm_draft_storyboard: chunk ${i + 1}/${chunks.length}: model did not return valid JSON: ${error.message}\n${result.text.slice(0, 400)}`); process.exit(1); }
+    catch(error){throw new Error(`chunk ${i+1}/${chunks.length}: model did not return valid JSON: ${error.message}\n${result.text.slice(0,400)}`);}
+    console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
+    return {parsed,authoredBy:result.authoredBy};
+  },Math.min(4,chunks.length));
+
+  for(let i=0;i<chunkResults.length;i+=1){
+    const {parsed,authoredBy}=chunkResults[i];
     for (const v of parsed.beatVerdicts || []) if (!beatVerdictsById.has(v.beatId)) beatVerdictsById.set(v.beatId, v); // overlap: first chunk's verdict wins for a beat seen twice
     for (const f of parsed.findings || []) allFindings.push({ ...f, id: `c${i + 1}-${f.id}` }); // prefix with chunk index: the model numbers findings independently per chunk (F1, F2, ...), so raw ids collide across chunks once merged
-    authoredBySample = result.authoredBy;
-    console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
+    authoredBySample=authoredBySample||authoredBy;
   }
 
   const missingVerdicts = beatSummaries.filter((b) => !beatVerdictsById.has(b.id)).map((b) => b.id);
@@ -171,4 +180,4 @@ const run = async () => {
   console.log(`llm_draft_storyboard: wrote ${path.relative(ROOT, OUT)} (verdict=${draft.verdict}, ${draft.findings.length} finding(s), ${chunks.length} chunk(s)). This is a DRAFT -- run as a separate stage:\n  npm run storyboard:cycle -- --submit-review ${path.relative(ROOT, OUT)}`);
 };
 
-run().catch((error) => { console.error(`llm_draft_storyboard: ${error.message}`); process.exit(1); });
+run().catch((error) => { console.error(`llm_draft_storyboard: ${error.message}`); process.exit(error.exitCode||1); });
