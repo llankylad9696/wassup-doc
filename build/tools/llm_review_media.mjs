@@ -268,15 +268,20 @@ function buildReview(record, candidate) {
   // media itself, regardless of candidate.mediaType. Declaring "video/mp4" or "audio/mpeg" while
   // sending those image bytes is what caused Gemini's server-side 500s (it isn't a client-side
   // validation failure, so it surfaces as an opaque "Internal error"). localReviewMedia (2026-07-28
-  // fix) is the actual downloaded video/audio file fetch_history_media.mjs already keeps on disk --
-  // prefer it when present and within the inline size cap (the plan's native-video win: 528 tokens
-  // for a 2.7MB clip, strictly better evidence than a static contact sheet), falling back to the
-  // strip/waveform image otherwise so review coverage never depends on file size.
+  // fix) is the actual downloaded video/audio file fetch_history_media.mjs already keeps on disk.
+  // Use native media when temporal evidence is genuinely required; otherwise the current strip is
+  // the smaller sufficient payload. Fall back to the strip/waveform when native media is unavailable
+  // or over the inline cap so review coverage never depends on file size.
   const isVideo = candidate.mediaType === "video";
   const isAudio = candidate.mediaType === "audio";
+  // Only a beat that asserts a temporal action needs native video. Context/category beats are
+  // judged from the already hash-bound six-frame strip: it contains the visual evidence this
+  // rubric asks for, avoids resending the same multi-megabyte source for every allocation alias,
+  // and remains eligible for the high-quota image-review route. Native audio still needs audio.
+  const needsNativeMedia = isAudio || (isVideo && actionRequiredFor(record));
   let resolvedArtifact = null, mimeType = null;
   const realMediaPath = candidate.localReviewMedia && path.resolve(ROOT, candidate.localReviewMedia);
-  if ((isVideo || isAudio) && realMediaPath && fs.existsSync(realMediaPath) && fs.statSync(realMediaPath).size <= GEMINI_MAX_INLINE_MEDIA_BYTES) {
+  if (needsNativeMedia && realMediaPath && fs.existsSync(realMediaPath) && fs.statSync(realMediaPath).size <= GEMINI_MAX_INLINE_MEDIA_BYTES) {
     resolvedArtifact = realMediaPath;
     mimeType = mimeFromExt(realMediaPath) || (isVideo ? "video/mp4" : "audio/mpeg");
   } else {
