@@ -336,6 +336,7 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
   // Persist one unscoped observation so sibling processes stop rotating through the same outage.
   if (buckets.size < 3) return false;
   const at = Math.max(Date.parse(eligibleAt) || now + 60_000, now + 60_000);
+  exhaustedGeminiModels.set(`shared:${model}`, at);
   recordLimitObservation(root, {
     provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
     classification: "shared-scope-rate-limited", dimensions: [], retryAfterMs: Math.max(60_000, Number(retryAfterMs || 0)),
@@ -356,9 +357,10 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
 const exhaustedGeminiCombos = new Set();
 const exhaustedGeminiModels = new Map();
 function modelCooldownActive(model, bucket = "legacy") {
-  const until = exhaustedGeminiModels.get(`${bucket}:${model}`) || 0;
+  const until = Math.max(exhaustedGeminiModels.get(`${bucket}:${model}`) || 0, exhaustedGeminiModels.get(`shared:${model}`) || 0);
   if (until > Date.now()) return true;
   exhaustedGeminiModels.delete(`${bucket}:${model}`);
+  exhaustedGeminiModels.delete(`shared:${model}`);
   return false;
 }
 
@@ -535,6 +537,17 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
     if (modelCooldownActive(model, buckets[keyIndex])) continue;
+    // Concurrent callers may have built their attempt order before a sibling observed a
+    // provider-wide outage. Re-check the persisted unscoped model cooldown before every network
+    // attempt so those already-running calls stop at the circuit boundary instead of continuing
+    // to rotate through every credential after the shared signal is known.
+    if (persistedModelCooldown(root, model)) {
+      const error = new Error(`llm_client: Gemini model ${model} is provider-deferred after a shared quota signal`);
+      error.status = 429;
+      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets));
+      error.attempts = attempts;
+      throw error;
+    }
     const isLastCombo = n === attemptOrder.length - 1;
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
