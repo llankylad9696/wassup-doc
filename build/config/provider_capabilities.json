@@ -48,6 +48,16 @@
         },
         "pricingKnown": true
       }
+    },
+    "alibaba": {
+      "qwen3.7-plus": {
+        "usable": true,
+        "checkedAt": "2026-08-15T00:00:00.000Z",
+        "capabilities": {"text": true, "vision": false, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0.4, "inputCacheHit": 0.1, "output": 1.6},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true}
+      }
     }
   }
 }

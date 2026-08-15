@@ -29,7 +29,7 @@ function resolveTask(root, taskName) {
   const routing = readRoutingConfig(root);
   const spec = routing.tasks[taskName];
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
-  if (!["deepseek", "gemini"].includes(spec.provider)) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
+  if (!["deepseek", "gemini", "alibaba"].includes(spec.provider)) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
   if (!spec.model) throw new Error(`llm_client: task "${taskName}" has no model configured`);
   return { routing, spec };
 }
@@ -305,9 +305,75 @@ function modelCooldownActive(model) {
   exhaustedGeminiModels.delete(model);
   return false;
 }
+
+// Alibaba Model Studio OpenAI-compatible adapter. Text-only by design: multimodal work remains
+// on the separately-probed Gemini/Gemma routes until artifact transport and modality support are
+// independently verified. ALIBABA_BASE_URL is optional so the checked-in route is portable across
+// workspaces; the key is read only from the local .env and is never written to logs or ledgers.
+async function callAlibaba({ root, env, model, systemText, userText, jsonMode, maxTokens, thinking, limits }) {
+  const key = credential(env, "ALIBABA_KEY");
+  if (!key) throw new Error("llm_client: ALIBABA_KEY is missing or PENDING in .env");
+  if (String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() !== "true" && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
+    throw new Error("llm_client: Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true (recommended) or explicitly ALIBABA_ALLOW_BILLING=true");
+  const base = String(env.ALIBABA_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
+  const messages = [];
+  if (systemText) messages.push({ role: "system", content: systemText });
+  messages.push({ role: "user", content: userText });
+  const body = { model, messages, max_tokens: maxTokens || 2000 };
+  if (thinking !== undefined) body.enable_thinking = !!thinking;
+  if (jsonMode) body.response_format = { type: "json_object" };
+  if (persistedProviderCooldown(root, "alibaba", model)) {
+    const error = new Error(`Alibaba ${model} is cooling down after a persisted quota response`);
+    error.status = 429;
+    throw error;
+  }
+  const available = checkAvailability(root, model, 0, limits);
+  if (!available.available) {
+    const error = new Error(`Alibaba ${model} rate budget unavailable until ${available.retryAfterAt || "later"}`);
+    error.status = 429;
+    error.retryAfterMs = available.retryAfterMs;
+    throw error;
+  }
+  const reserved = reserveIfAvailable(root, model, 0, limits, maxTokens || 2000);
+  if (!reserved) throw new Error(`Alibaba ${model} could not reserve its bounded rate budget`);
+  let json;
+  try {
+    json = await requestJson(`${base}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }, 90000);
+    await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0));
+  } catch (error) {
+    if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
+      const retryAfterMs = Number(error.retryAfterMs || 60_000);
+      recordLimitObservation(root, {provider:"alibaba", model, endpoint:"chat-completions", scope:"project-model-endpoint", observedAt:new Date().toISOString(), eligibleAt:new Date(Date.now()+Math.min(retryAfterMs, 15*60_000)).toISOString(), retryAfterMs:Math.min(retryAfterMs, 15*60_000), status:Number(error.status||429)});
+    }
+    throw error;
+  } finally { releaseReservation(reserved); }
+  const choice = json.choices?.[0];
+  const text = choice?.message?.content ?? "";
+  const usage = json.usage || {};
+  return {
+    text,
+    finishReason: choice?.finish_reason || "",
+    usage: {
+      promptTokens: usage.prompt_tokens || usage.input_tokens || 0,
+      completionTokens: usage.completion_tokens || usage.output_tokens || 0,
+      cachedTokens: usage.prompt_cache_hit_tokens || usage.input_cached_tokens || 0,
+      totalTokens: usage.total_tokens || 0,
+    },
+    requestId: json.id || json.request_id || "",
+  };
+}
 function persistedModelCooldown(root, model) {
   const state = loadLimitState(root);
   return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model})
+    .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
+}
+function persistedProviderCooldown(root, provider, model) {
+  const state = loadLimitState(root);
+  return matchingObservations(state, {provider, scope:"project-model-endpoint", model})
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
 }
 
@@ -505,6 +571,9 @@ export function resolveModelRate(root, provider, model) {
       "deepseek-v4-flash": { inputCacheMiss: 0.14, inputCacheHit: 0.0028, output: 0.28 },
       "deepseek-v4-pro": { inputCacheMiss: 0.435, inputCacheHit: 0.003625, output: 0.87 },
     },
+    alibaba: {
+      "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
+    },
     gemini: {
       "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 }, // free tier
       "gemini-3.5-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
@@ -580,6 +649,14 @@ export async function runLlmTask(root, taskName, input = {}) {
     if (spec.provider === "deepseek") {
       result = await callDeepseek({
         env, model: spec.model,
+        systemText: input.systemText, userText: input.userText,
+        jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
+      });
+    } else if (spec.provider === "alibaba") {
+      if (spec.requiresVision || spec.requiresAudio || (Array.isArray(input.media) && input.media.length))
+        throw new Error(`llm_client: Alibaba route "${taskName}" is text-only and cannot receive media`);
+      result = await callAlibaba({
+        root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
         systemText: input.systemText, userText: input.userText,
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });

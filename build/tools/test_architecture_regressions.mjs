@@ -268,7 +268,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 // broken input (a fake requiresVision-but-deepseek task, a fake mayAccept:true triage task, a
 // zeroed ceiling) before being trusted here, per the plan's own verification requirement.
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
-const KNOWN_PROVIDERS=new Set(["deepseek","gemini"]);
+const KNOWN_PROVIDERS=new Set(["deepseek","gemini","alibaba"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
@@ -277,6 +277,7 @@ for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   if(spec.requiresVision||spec.requiresAudio){
     assert(multimodalModels.has(spec.model),`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but "${spec.model}" is not in multimodalModels[]`);
     assert.notEqual(spec.provider,"deepseek",`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but is routed to text-only DeepSeek`);
+    assert.notEqual(spec.provider,"alibaba",`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but is routed to text-only Alibaba`);
   }
   if(NARROWING_TASKS.has(taskName))assert.equal(spec.mayAccept,false,`llm_routing.json narrowing task "${taskName}" must never have mayAccept:true -- narrowing tasks may only shortlist, never select`);
 }
@@ -286,6 +287,9 @@ const llmClientSrc=read("build/tools/lib/llm_client.mjs");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/persistedModelCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared provider-limit state");
+assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/compatible-mode\/v1/.test(llmClientSrc),"Alibaba Qwen text adapter must use the local key and OpenAI-compatible endpoint");
+assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test(read("build/config/llm_routing.json")),"Alibaba calls must use bounded persisted provider cooldowns and explicit rate limits");
+assert(!Object.entries(llmRouting.tasks||{}).some(([name,spec])=>spec.provider==="alibaba"&&(spec.requiresVision||spec.requiresAudio)),"Alibaba must remain text-only until multimodal transport is independently probed");
 // These assertions were verified live to actually fire (not just written and trusted) against:
 // {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
