@@ -421,6 +421,7 @@ function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:tru
 export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
+  if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
   if (

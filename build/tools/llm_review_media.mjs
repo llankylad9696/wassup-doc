@@ -600,7 +600,7 @@ async function scoreBeat(name, onlyIds = null) {
       return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is deterministically ineligible for this beat${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${ineligibleBy ? ` -- ineligible: ${ineligibleBy}` : ""}`, costUsd: totalCostUsd };
     }
     const first = results[0];
-    return { ok: false, name, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
+    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
   }
   return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
 }
@@ -810,6 +810,7 @@ const run = async () => {
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
   const failures = [];
+  let rateLimitBlocked = false;
   let totalCostUsd = 0;
   // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
   // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
@@ -837,6 +838,7 @@ const run = async () => {
     if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
+      if (result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
       recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
       // remediation, same class as resolve_review_gaps.mjs's scrub): a needsResourcing failure means
@@ -1051,6 +1053,7 @@ const run = async () => {
     }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
+    if (rateLimitBlocked && failures.length && failures.every((f) => f.errorClass === "rate-limit-predicted" || f.errorClass === "rate-limit")) process.exit(75);
     process.exit(1);
   }
 
