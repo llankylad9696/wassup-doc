@@ -268,8 +268,11 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
 // --- Gemini adapter ---------------------------------------------------------------------------
 // Vision + audio + native video. Auth is x-goog-api-key header, NOT Authorization: Bearer (401 --
 // verified live 2026-07-26). media is an optional array of {mimeType, base64} inline parts.
-// Key rotation (2026-07-28, user-provided second key): Gemini's free tier is quota-limited
-// per key. Collect every GEMINI_API_KEY / GEMINI_API_KEY_2 / GEMINI_API_KEY_3 ... present and
+// Key rotation (2026-07-28, user-provided second key): Gemini's free-tier quota is project-scoped,
+// not key-scoped. This checkout treats each configured key as its own quota unit only when the
+// operator has provisioned one project per key (the current production setup); explicit
+// *_QUOTA_GROUP values merge keys that share a project. Collect every GEMINI_API_KEY /
+// GEMINI_API_KEY_2 / GEMINI_API_KEY_3 ... present and
 // non-PENDING, and on a 429 (rate) or 403 (quota-exhausted) response from one key, retry the
 // same request against the next before giving up -- keeps a stage moving instead of hard-
 // failing an episode run just because the first key's daily allowance ran out mid-run.
@@ -322,7 +325,8 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
   const state = loadLimitState(root);
   const recent = Object.values(state?.observations || {}).filter(row =>
     row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
-    row?.model === model && row?.scopeIdHash && row?.classification === "rate-limited" &&
+    row?.model === model && row?.scopeIdHash &&
+    ["rate-limited", "quota-window-exhausted", "shared-scope-rate-limited"].includes(row?.classification) &&
     Date.parse(row.observedAt || "") >= now - 30_000 && Date.parse(row.eligibleAt || "") > now,
   );
   const buckets = new Set(recent.map(row => row.scopeIdHash));
@@ -599,7 +603,17 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           dimensions: providerObservation?.dimensions || [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
-        recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs);
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs);
+        // Once three independent buckets reject the same model inside one short window, stop
+        // rotating this request through every remaining credential. Continuing would turn one
+        // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.
+        // The persisted shared-scope observation makes subsequent calls fail closed until the
+        // provider window is eligible again; isolated single-key failures still rotate normally.
+        if (sharedScope) {
+          error.sharedScope = true;
+          error.attempts = attempts;
+          throw error;
+        }
       }
       // A provider-side 503 is transient capacity/unavailability, not a key-auth defect.  Keep
       // it out of the persisted model cooldown too; otherwise each subsequent task in a large
