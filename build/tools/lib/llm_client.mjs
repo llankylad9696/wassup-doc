@@ -212,7 +212,13 @@ export function appendSpendLedger(root, entry) {
  *  not generate a warning nobody can act on. */
 export function episodeSpendTotal(root, episode) {
   const mine = withSpendLedgerLock(root, () => readSpendEntriesLocked(root)).filter(e => e.episode === episode);
-  const unpriced = mine.filter(e => e.priced === false);
+  // A failed reservation/rate-limit prediction can be ledgered as priced:false before a
+  // provider accepts any body.  Such receipts have no token usage and therefore do not create
+  // an unknown-cost lower bound; counting them made every later call repeat a misleading warning.
+  // Keep genuinely unpriced receipts with observed usage visible to the budget guard.
+  const unpriced = mine.filter(e => e.priced === false && (
+    Number(e.promptTokens || 0) + Number(e.completionTokens || 0) + Number(e.cachedTokens || 0) > 0
+  ));
   return {
     total: mine.reduce((sum, e) => sum + Number(e.costUsd || 0), 0),
     unpricedCalls: unpriced.length,
