@@ -611,6 +611,7 @@ async function klipy(query,{limit,mediaType,env}){
 let resolvedYtDlp = null;
 function resolveYtDlp() {
   if (resolvedYtDlp) return resolvedYtDlp;
+  if(process.env.YT_DLP_PATH&&fs.existsSync(process.env.YT_DLP_PATH))return resolvedYtDlp={cmd:process.env.YT_DLP_PATH,pre:[]};
   const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
   resolvedYtDlp = bare.status === 0 ? {cmd:"yt-dlp", pre:[]} : {cmd:"python", pre:["-m", "yt_dlp"]};
   return resolvedYtDlp;

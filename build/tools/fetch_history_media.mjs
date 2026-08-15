@@ -62,6 +62,7 @@ async function materializeSource(url, dest, opts = {}) {
 // downloads it. Same fallback resolution as study_competitor.mjs / provider_clients.mjs's youtube
 // adapter (yt-dlp may only be reachable via `python -m yt_dlp` on this machine).
 function resolveYtDlpBin() {
+  if(process.env.YT_DLP_PATH&&fs.existsSync(process.env.YT_DLP_PATH))return {cmd:process.env.YT_DLP_PATH,pre:[]};
   const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
   if (bare.status === 0) return {cmd:"yt-dlp", pre:[]};
   return {cmd:"python", pre:["-m", "yt_dlp"]};
