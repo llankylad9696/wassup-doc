@@ -126,8 +126,26 @@ export function renderStageStatus(journal,{nowMs=Date.now(),isRunAlive=isAlive}=
 }
 
 function renderStatus(root,journal) {
-  const file=path.join(root,"build","STAGE_STATUS.md"),tmp=`${file}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(tmp,renderStageStatus(journal)); fs.renameSync(tmp,file);
+  const file=path.join(root,"build","STAGE_STATUS.md"),tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(tmp,renderStageStatus(journal)); replaceWithRetry(tmp,file);
+}
+
+// Windows can briefly refuse an otherwise-valid atomic rename while an
+// antivirus/indexer or a concurrent reader has the destination open. Keep
+// the journal mutation fail-closed, but absorb only this transient collision
+// inside a short bounded window; never fall back to a non-atomic write.
+function replaceWithRetry(tmp,file) {
+  let last=null;
+  for (let attempt=0; attempt<5; attempt++) {
+    try { fs.renameSync(tmp,file); return; }
+    catch (error) {
+      last=error;
+      if (!['EPERM','EACCES','EBUSY'].includes(error?.code) || attempt===4) break;
+      sleep(25 * (attempt + 1));
+    }
+  }
+  try { fs.rmSync(tmp,{force:true}); } catch {}
+  throw last;
 }
 
 function mutate(root,fn) {
@@ -153,7 +171,7 @@ function mutate(root,fn) {
     journal=fn(journal) || journal;
     journal.updatedAt=now(); journal.episode=episodeFrom(root,journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
-    const tmp=`${file}.${process.pid}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); fs.renameSync(tmp,file);
+    const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); replaceWithRetry(tmp,file);
     renderStatus(root,journal);
     return journal;
   } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(lock,{force:true}); }
