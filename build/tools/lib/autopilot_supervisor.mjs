@@ -1215,10 +1215,11 @@ export class AutopilotSupervisor {
       if (staleStartupFailure)
         this.persist(dir, job, { failure: null, startupFailure: null });
       if (dryRun) return { status: "planned", stage: before.id };
-      const counters = job.state?.counters?.[before.id] || {
-        retries: 0,
-        noProgress: 0,
-      };
+      const storedCounters = job.state?.counters?.[before.id] || null,
+        retryIdentity = before.retryIdentity || null,
+        counters = retryIdentity && storedCounters?.retryIdentity !== retryIdentity
+          ? { retries: 0, noProgress: 0, retryIdentity }
+          : storedCounters || { retries: 0, noProgress: 0 };
       if (counters.retries >= policy.retryLimit)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
       let result;
@@ -1322,6 +1323,7 @@ export class AutopilotSupervisor {
           next = {
             retries: providerRetry ? counters.retries + 1 : counters.retries,
             noProgress: counters.noProgress,
+            ...(retryIdentity ? { retryIdentity } : {}),
           },
           status = providerRetry
             ? "blocked-infrastructure"
@@ -1358,6 +1360,7 @@ export class AutopilotSupervisor {
       const next = {
         retries: 0,
         noProgress: advanced ? 0 : counters.noProgress + 1,
+        ...(retryIdentity ? { retryIdentity } : {}),
       };
       if (next.noProgress >= policy.noProgressLimit) {
         this.persist(dir, job, {

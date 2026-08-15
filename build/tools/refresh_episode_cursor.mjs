@@ -30,7 +30,7 @@ const doc = {
   stage: { id: current?.id || null, name: stage?.name || null, status: current?.state || "COMPLETED", exactCommand: commandFor(stage, episode), nextStageId: stage?.next || null },
   recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState },
   itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
-  acquisitionBudget: { planIsGapFree: recovery.lastValidCompleted?.id === "S18", autonomousRecovery: map.recovery || {} },
+  acquisitionBudget: { planIsGapFree: recovery.stages?.find(row => row.id === "S18")?.state === "COMPLETED_VALID", autonomousRecovery: map.recovery || {} },
   contextFiles: { startup: map.resumeReadOrder || [], requiredNow: stage?.evidence || [] },
   nextAction: current ? `${current.id}: ${current.reason}` : "Episode has no incomplete canonical stage.",
 };

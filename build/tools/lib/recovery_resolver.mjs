@@ -25,9 +25,16 @@ const normal = (value) => String(value || "").replaceAll("\\", "/");
 const evidenceFor = (stage, episode) =>
   (stage.evidence || []).map((x) => normal(x).replaceAll("EP###", episode));
 const namesFor = (stage) => [stage.stageRunnerName, stage.name].filter(Boolean);
+// A stage may have a deliberately route-scoped journal identity.  Prefer that
+// explicit set when present, while retaining the historical runner/name aliases
+// for every stage that has not opted into collision-safe routing.
+const journalNames = (stage) =>
+  Array.isArray(stage.journalNames) && stage.journalNames.length
+    ? stage.journalNames.filter(Boolean)
+    : namesFor(stage);
 const eventFor = (stage, journal, episode) =>
   (journal.history || [])
-    .filter((x) => x.episode === episode && namesFor(stage).includes(x.stage))
+    .filter((x) => x.episode === episode && journalNames(stage).includes(x.stage))
     .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
     .at(-1) || null;
 
@@ -275,7 +282,7 @@ export function resolveRecovery({
     if (stage.recoveryExcluded === true) continue;
     const event = eventFor(stage, journal, episode),
       active = Object.values(journal.active || {}).find(
-        (x) => x.episode === episode && namesFor(stage).includes(x.stage),
+        (x) => x.episode === episode && journalNames(stage).includes(x.stage),
       );
     let state = RecoveryState.NOT_STARTED,
       reason = "no valid producer completion",

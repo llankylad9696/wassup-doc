@@ -257,7 +257,10 @@
     {
       "id": "S08",
       "name": "media-provider-preflight",
-      "script": "media:preflight",
+      "stageRunnerName": "media-provider-preflight-s08",
+      "journalNames": ["media-provider-preflight-s08"],
+      "retryIdentity": "media-provider-preflight-s08",
+      "script": "media:preflight:s08",
       "requires": ["S07"],
       "evidence": ["build/media_preflight_pass.json"],
       "next": "S09",
@@ -270,7 +273,7 @@
           {
             "id": "probe-media-providers",
             "kind": "provider-preflight",
-            "packageScript": "media:preflight",
+            "packageScript": "media:preflight:s08",
             "args": []
           }
         ]
@@ -364,6 +367,7 @@
       "id": "S12",
       "name": "candidates",
       "stageRunnerName": "history-candidates",
+      "retryIdentity": "history-candidates-with-s12-preflight-refresh",
       "script": "history:candidates",
       "requires": ["S11", "S08:fresh"],
       "evidence": ["assets/history/_review/candidates.json"],
@@ -377,7 +381,7 @@
           {
             "id": "refresh-media-provider-preflight",
             "kind": "provider-preflight",
-            "packageScript": "media:preflight",
+            "packageScript": "media:preflight:s12-refresh",
             "args": []
           },
           {

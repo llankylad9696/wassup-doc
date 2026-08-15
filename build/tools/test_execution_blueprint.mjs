@@ -108,7 +108,9 @@ if (cursor) {
       finally { rmSync(fixture,{recursive:true,force:true}); }
     }
   }
-  if (!cursor.acquisitionBudget?.planIsGapFree) fail.push("current plan is not gap-free");
+  if (typeof cursor.acquisitionBudget?.planIsGapFree !== "boolean") fail.push("current plan gap-free projection is not boolean");
+  const cursorStageNumber=Number(String(cursor.stage?.id||"").replace(/^S/,""));
+  if (Number.isFinite(cursorStageNumber)&&cursorStageNumber>=19&&!cursor.acquisitionBudget.planIsGapFree) fail.push("post-census cursor does not preserve the gap-free acquisition proof");
   if (!cursor.acquisitionBudget?.autonomousRecovery) fail.push("coverage recovery policy missing");
 }
 if (!continueHere.includes("build/episode_cursor.json")) fail.push("front door does not require cursor");

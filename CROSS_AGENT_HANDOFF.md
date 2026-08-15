@@ -1,14 +1,17 @@
 # CURRENT CROSS-AGENT HANDOFF
 
 > **AUTHORITATIVE 2026-08-15 OVERRIDE:** EP002 is the live Phase 3.5 canary, not EP900. The
-> canonical job completed S11 and stopped terminally at S12 after consuming a stale provider
-> preflight. All recorded worker/lease/supervisor PIDs are dead. A protected repair now requires
+> canonical job has valid S09-S11 evidence. All recorded worker/lease/supervisor PIDs are dead.
+> The first protected repair requires
 > collective live-provider coverage, schema-v4 episode/plan/batch bindings, canonical preflight
 > refresh immediately before S12, and one bounded recovery of this exact historical failure under
 > a newer user-approved engine commit. Autopilot now also synchronizes the derived cursor before
 > and after every executable boundary without repeating completed work. The provider repair is
-> committed at `f92f628`. Focused provider, recovery, supervisor, blueprint,
-> architecture, zero-touch and Phase 3.5 tests pass. Stop for user-only gate
+> committed at `f92f628` and was user-approved at `e974002`. Its live run correctly failed closed,
+> then exposed a second defect: S08 and S12 refresh shared a journal identity. The watcher was
+> stopped; distinct S08/S12 routes, explicit journal aliases, and workflow-bound retry budgets are
+> now implemented and tested. Unsandboxed Wikimedia connectivity is HTTP 200, so the next run must
+> use real network authority. Stop for user-only gate
 > reapproval, then resume through `npm.cmd run autopilot -- --watch`. Never hand-edit the job,
 > cursor, journal, or stamp. The older volatile POSITION/BLOCKER/NEXT sections below are retained
 > as history and are superseded by this override.
