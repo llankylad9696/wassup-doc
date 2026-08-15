@@ -292,6 +292,7 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
             mediaType: job.searchMediaType,
             env,
             item: job.item,
+            requestDeadlineMs: 90_000,
           }).then(result => {
             if (!validQueryResult(result)) throw new Error("adapter returned an invalid normalized result envelope");
             successful.set(key, result);

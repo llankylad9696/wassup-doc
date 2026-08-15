@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import {spawnSync} from "node:child_process";
-import {asUrl, requestJson, download} from "./http.mjs";
+import {spawn, spawnSync} from "node:child_process";
+import {asUrl, requestJson, download, withRequestPolicy} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {checkFaces} from "./face_check.mjs";
@@ -608,21 +608,49 @@ async function klipy(query,{limit,mediaType,env}){
 // yt-dlp is a pip package, not always on PATH as a standalone binary (confirmed on this
 // machine: available only via `python -m yt_dlp`). Same fallback resolution study_competitor.mjs
 // already uses.
+let resolvedYtDlp = null;
 function resolveYtDlp() {
+  if (resolvedYtDlp) return resolvedYtDlp;
   const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
-  if (bare.status === 0) return {cmd:"yt-dlp", pre:[]};
-  return {cmd:"python", pre:["-m", "yt_dlp"]};
+  resolvedYtDlp = bare.status === 0 ? {cmd:"yt-dlp", pre:[]} : {cmd:"python", pre:["-m", "yt_dlp"]};
+  return resolvedYtDlp;
 }
 
-function ytDlpJson(args) {
+function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
   const {cmd, pre} = resolveYtDlp();
-  const result = spawnSync(cmd, [...pre, ...args, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", maxBuffer:64e6});
-  if (result.status !== 0) throw new Error(`yt-dlp failed (status=${result.status}): ${result.stderr || result.error?.message || "unknown error"}`);
-  return result.stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, [...pre, ...args, "--no-warnings"], {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
+    let stdout = "", stderr = "", settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error); else resolve(value);
+    };
+    const append = (current, chunk) => {
+      const next = current + chunk.toString("utf8");
+      if (Buffer.byteLength(next) > 64e6) throw new Error("yt-dlp output exceeded 64MB");
+      return next;
+    };
+    child.stdout.on("data", chunk => { try { stdout = append(stdout, chunk); } catch (error) { child.kill(); finish(error); } });
+    child.stderr.on("data", chunk => { try { stderr = append(stderr, chunk); } catch (error) { child.kill(); finish(error); } });
+    child.on("error", error => finish(error));
+    child.on("close", status => {
+      if (status !== 0) return finish(new Error(`yt-dlp failed (status=${status}): ${stderr || "unknown error"}`));
+      try { finish(null, stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))); }
+      catch (error) { finish(error); }
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      finish(new Error(`yt-dlp exceeded its ${timeoutMs}ms provider-query deadline`));
+    }, timeoutMs);
+  });
 }
 
 async function youtube(query, {limit, mediaType, env, item}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
+  const queryDeadlineAt = Date.now() + 90_000;
+  const remainingMs = () => Math.max(1_000, queryDeadlineAt - Date.now());
   // Default tightened 300s -> 180s (2026-07-29, user-directed): matches the user's own demonstrated
   // manual workflow (search "<subject> review", filter to under 3 minutes, then hand-pick usable
   // segments) -- per-item youtubeMaxDurationSec can still widen this for a beat that genuinely needs
@@ -630,7 +658,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
   // universal hard 180s wall, just the honest default.
   const maxDurationSec = Number(item?.youtubeMaxDurationSec || youtubeMaxSourceDurationSec());
   const searchCount = Math.max(limit * 3, 15); // over-fetch, most will be filtered by duration/face
-  const flat = ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"]);
+  const flat = await ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
   // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
   // wrong proxy. The real disqualifier the user wants is ASPECT RATIO (no vertical), not duration or
@@ -674,13 +702,13 @@ async function youtube(query, {limit, mediaType, env, item}) {
 
     // Full per-video extraction (upload date, subscriber count) for face-free rows first, then
     // face-thumbnail rows only as needed to fill the remaining slots.
-    const detailed = [];
-    for (const row of candidateRows.slice(0, detailSlots)) {
-      try {
-        const [full] = ytDlpJson([row.url || `https://www.youtube.com/watch?v=${row.id}`, "--dump-json", "--skip-download"]);
-        detailed.push(full);
-      } catch { /* video removed/unavailable between search and detail fetch -- skip */ }
-    }
+    // Resolve every shortlisted video in one asynchronous yt-dlp process. The previous adapter
+    // launched up to twelve synchronous child processes per query, freezing the Node event loop
+    // and preventing all nine other scheduler lanes from making observable progress.
+    const detailUrls = candidateRows.slice(0, detailSlots).map(row => row.url || `https://www.youtube.com/watch?v=${row.id}`);
+    const detailed = detailUrls.length
+      ? await ytDlpJson(["--dump-json", "--skip-download", "--ignore-errors", ...detailUrls], {timeoutMs:remainingMs()})
+      : [];
 
     // Preference ranking only (not a hard filter, none of these disqualify a candidate on their
     // own). Order (2026-07-29, user-directed, channel-size re-ranked up from last): (1) landscape/
@@ -724,7 +752,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
       rightsStatus: "review-required",
       attribution: `Source: ${video.channel || video.uploader || "YouTube"}`,
     }));
-    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"ytsearchN flat-playlist -> duration filter -> thumbnail face-check -> per-video dump-json"});
+    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"ytsearchN flat-playlist -> duration filter -> thumbnail face-check -> batched dump-json"});
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }
@@ -871,7 +899,7 @@ export async function searchProvider(providerId, query, options) {
   const cacheFile = providerCacheFile(providerId, query, options);
   const cached = readProviderCache(cacheFile);
   if (cached) return cached;
-  const result = await client(query, options);
+  const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0)}, () => client(query, options));
   writeProviderCache(cacheFile, result);
   return result;
 }

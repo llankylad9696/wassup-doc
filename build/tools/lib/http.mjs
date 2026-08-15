@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import dns from "node:dns";
+import {AsyncLocalStorage} from "node:async_hooks";
 import {Agent, setGlobalDispatcher} from "undici";
 
 // Some media hosts publish an unreachable IPv6 edge from Windows networks.
@@ -28,8 +29,21 @@ const SECRET_QUERY_KEYS = /^(?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?
 // default. Set once per process via setDefaultUserAgent(); request() merges it into every
 // outgoing call unless the caller already supplied its own "user-agent" header.
 let defaultUserAgent = "";
+const requestPolicyStorage = new AsyncLocalStorage();
 export function setDefaultUserAgent(value) {
   defaultUserAgent = String(value || "");
+}
+
+// A provider search can fan out into several JSON requests. Bind one absolute deadline to the
+// whole adapter job so per-attempt timeouts plus Retry-After sleeps cannot quietly turn one query
+// into several minutes of scheduler head-of-line blocking. Callers that do not opt in retain the
+// historical retry policy.
+export function withRequestPolicy(policy, task) {
+  const parent = requestPolicyStorage.getStore() || {};
+  const totalDeadlineMs = Number(policy?.totalDeadlineMs || 0);
+  const requestedDeadline = totalDeadlineMs > 0 ? Date.now() + totalDeadlineMs : Infinity;
+  const deadlineAt = Math.min(Number(parent.deadlineAt || Infinity), requestedDeadline);
+  return requestPolicyStorage.run({...parent, ...policy, deadlineAt}, task);
 }
 
 function parseRetryAfterMs(response) {
@@ -135,11 +149,17 @@ export async function request(url, options = {}, timeoutMs = 20000) {
 
 export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttemptsOverride = 0) {
   let lastError;
+  const policy = requestPolicyStorage.getStore() || {};
+  const deadlineAt = Number(policy.deadlineAt || Infinity);
+  const configuredBudgetMs = Number(policy.totalDeadlineMs || 0);
+  let deadlineExhausted = false;
   const hardMaxAttempts = 5; // upper bound; the 403-rate-limit path uses this, others cap lower below
   for (let attempt = 1; attempt <= hardMaxAttempts; attempt++) {
     let lease;
     try {
-      lease = await beginRequest(url, options, timeoutMs);
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) { deadlineExhausted = true; break; }
+      lease = await beginRequest(url, options, Math.max(1, Math.min(timeoutMs, remainingMs)));
       const body = await lease.response.text();
       try { return JSON.parse(body); }
       catch { throw new Error(`Non-JSON response from ${safeUrl(url)} (content-type ${lease.response.headers.get("content-type") || "missing"}): ${redactSensitiveText(body.slice(0, 160)).replace(/\s+/g, " ")}`); }
@@ -171,10 +191,16 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
       const maxAttempts = maxAttemptsOverride > 0 ? maxAttemptsOverride : (rateLimited ? 5 : 3);
       if (!transient || attempt === maxAttempts) break;
       const backoffMs = rateLimited ? Math.max(error?.retryAfterMs || 0, Math.min(attempt * 15000, 60000)) : Math.max(error?.retryAfterMs || 0, attempt * 1200);
+      if (Date.now() + backoffMs >= deadlineAt) { deadlineExhausted = true; break; }
       await new Promise(resolve => setTimeout(resolve, backoffMs));
     } finally {
       lease?.clearDeadline();
     }
+  }
+  if (deadlineExhausted && Number.isFinite(deadlineAt)) {
+    const error = new Error(`provider request deadline exhausted after ${configuredBudgetMs}ms: ${lastError?.message || "no response"}`);
+    error.cause = lastError;
+    throw error;
   }
   throw lastError;
 }
