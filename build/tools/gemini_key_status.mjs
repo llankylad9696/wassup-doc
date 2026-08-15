@@ -25,6 +25,8 @@ const keyNames = Object.keys(env)
   .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1))
   .filter((name) => credential(env, name));
 
+const standardKeyNames = keyNames.filter((name) => credential(env, name).startsWith("AIza"));
+
 const usageFile = quotaUsagePath(ROOT);
 const usage = fs.existsSync(usageFile) ? JSON.parse(fs.readFileSync(usageFile, "utf8")) : { combos: {} };
 const now = Date.now();
@@ -52,6 +54,7 @@ function fmtAge(ms) {
 }
 
 console.log(`Gemini key/model status -- ${keyNames.length} configured keys, ${models.length} rate-limited models\n`);
+if (standardKeyNames.length) console.warn(`WARNING: ${standardKeyNames.length} configured Gemini key(s) use the legacy standard-key format (${standardKeyNames.join(", ")}); Google documentation says standard keys will be rejected in September 2026. Migrate them to restricted authorization keys before then.`);
 
 let mostRecentPerKey = new Array(keyNames.length).fill(0);
 for (const model of models) {
