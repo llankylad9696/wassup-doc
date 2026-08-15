@@ -269,7 +269,7 @@
         "workflow": [
           {
             "id": "probe-media-providers",
-            "kind": "remote-producer",
+            "kind": "provider-preflight",
             "packageScript": "media:preflight",
             "args": []
           }
@@ -374,6 +374,12 @@
         "classification": "persistent-supervisor-owned-stage",
         "reason": "Network sourcing uses its existing candidate-progress resume ledger and is not generic recovery-safe.",
         "workflow": [
+          {
+            "id": "refresh-media-provider-preflight",
+            "kind": "provider-preflight",
+            "packageScript": "media:preflight",
+            "args": []
+          },
           {
             "id": "source-candidates-resumable",
             "kind": "remote-producer",

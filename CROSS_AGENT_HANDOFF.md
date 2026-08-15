@@ -1,5 +1,16 @@
 # CURRENT CROSS-AGENT HANDOFF
 
+> **AUTHORITATIVE 2026-08-15 OVERRIDE:** EP002 is the live Phase 3.5 canary, not EP900. The
+> canonical job completed S11 and stopped terminally at S12 after consuming a stale provider
+> preflight. All recorded worker/lease/supervisor PIDs are dead. A protected repair now requires
+> collective live-provider coverage, schema-v4 episode/plan/batch bindings, canonical preflight
+> refresh immediately before S12, and one bounded recovery of this exact historical failure under
+> a newer user-approved engine commit. Focused provider, recovery, supervisor, blueprint,
+> architecture, zero-touch and Phase 3.5 tests pass. Commit the repair, stop for user-only gate
+> reapproval, then resume through `npm.cmd run autopilot -- --watch`. Never hand-edit the job,
+> cursor, journal, or stamp. The older volatile POSITION/BLOCKER/NEXT sections below are retained
+> as history and are superseded by this override.
+
 Single copy-paste block for resuming work in a *different* agent session — a fresh Claude Code
 session, a Codex/Sol session, or a manual ChatGPT conversation when the Codex quota is exhausted.
 

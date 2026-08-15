@@ -41,7 +41,7 @@ function readJsonSafe(file) {
  * @returns {{essential:Set<string>, reasons:Map<string,string[]>}} reasons maps a non-essential
  *   provider id it was ASKED about to the item names that made it safe to drop, for diagnostics.
  */
-export function computeEssentialProviders({ registry, plan, priorCandidates }) {
+export function computeEssentialProviders({ registry, plan, priorCandidates, planSha256 = null }) {
   const requiredIds = new Set(registry.providers.filter(p => p.enabled === true && p.required === true).map(p => p.id));
 
   // No plan yet at all: no coverage data exists to reason from. Fail closed -- every required
@@ -51,7 +51,11 @@ export function computeEssentialProviders({ registry, plan, priorCandidates }) {
   }
 
   const priorItems = priorCandidates?.items || {};
-  const priorMatchesPlan = priorCandidates && plan.planSha256 && priorCandidates.planSha256 === plan.planSha256;
+  // Candidate batches bind to the raw plan-file hash, while an in-memory plan normally has no
+  // planSha256 field.  The caller that owns the plan file supplies that hash; the object field is
+  // retained for pure callers/tests that already carry it.
+  const currentPlanSha256 = planSha256 || plan.planSha256 || null;
+  const priorMatchesPlan = Boolean(priorCandidates && currentPlanSha256 && priorCandidates.planSha256 === currentPlanSha256);
 
   const essential = new Set();
   const blockedBy = new Map(); // providerId -> [itemName, ...] that still need it
@@ -65,6 +69,18 @@ export function computeEssentialProviders({ registry, plan, priorCandidates }) {
 
     const floor = minimumComparisons(item);
     const priorRecord = priorMatchesPlan ? priorItems[item.name] : null;
+
+    // A current immutable batch that already clears the review-comparison floor covers this item
+    // even if every route is presently offline.  Do not reclassify a sufficient on-disk batch as
+    // provider-dependent merely because all of its candidates came from the provider currently
+    // being considered.
+    if ((priorRecord?.candidates || []).length >= floor) {
+      for (const provider of itemProviders) {
+        if (!safeBecause.has(provider.id)) safeBecause.set(provider.id, []);
+        safeBecause.get(provider.id).push(`${item.name}: already-fetched (${priorRecord.candidates.length}/${floor} current-plan candidates)`);
+      }
+      continue;
+    }
 
     for (const provider of itemProviders) {
       // Proxy 1: already-fetched. Count this item's EXISTING candidates from providers other than
@@ -99,6 +115,57 @@ export function computeEssentialProviders({ registry, plan, priorCandidates }) {
   }
 
   return { essential, reasons: safeBecause, blockedBy };
+}
+
+/**
+ * Determine whether every selected API-backed item remains sourceable after the live probes.
+ *
+ * Essentiality is intentionally per-provider: it can identify a route whose loss is individually
+ * fatal.  It cannot prove a coverage SET is live, because two redundant routes can both be down.
+ * This companion check evaluates the set after probes complete.  It is pure so callers can test
+ * the exact all-routes-down and current-batch cases without performing network I/O.
+ */
+export function assessProviderCoverage({ registry, plan, priorCandidates, planSha256 = null, liveProviderIds = new Set() }) {
+  const live = new Set(liveProviderIds || []);
+  const requiredIds = new Set(registry.providers.filter(provider => provider.enabled === true && provider.required === true).map(provider => provider.id));
+  const currentPlanSha256 = planSha256 || plan?.planSha256 || null;
+  const priorMatchesPlan = Boolean(priorCandidates && currentPlanSha256 && priorCandidates.planSha256 === currentPlanSha256);
+  const priorItems = priorMatchesPlan ? priorCandidates.items || {} : {};
+  const covered = [], uncovered = [];
+
+  for (const item of plan?.items || []) {
+    if ((item.outcome || "selected") !== "selected") continue;
+    const providers = relevantProviders(item, registry).filter(provider => requiredIds.has(provider.id));
+    if (!providers.length) continue; // designed/owned/generated-only items do not need a live API route.
+    const floor = minimumComparisons(item);
+    const priorCount = (priorItems[item.name]?.candidates || []).length;
+    if (priorCount >= floor) {
+      covered.push({ name: item.name, source: "current-prior-candidates", floor, priorCount });
+      continue;
+    }
+    const liveRelevant = providers.map(provider => provider.id).filter(id => live.has(id));
+    if (liveRelevant.length) {
+      covered.push({ name: item.name, source: "live-provider", providers: liveRelevant, floor, priorCount });
+      continue;
+    }
+    uncovered.push({ name: item.name, floor, priorCount, providers: providers.map(provider => provider.id) });
+  }
+  return { ok: uncovered.length === 0, covered, uncovered, priorMatchesPlan };
+}
+
+// This is intentionally plain JSON rather than an opaque token: both the producer and the
+// consumer recompute it from their current inputs, so a stamp cannot claim collective coverage
+// for a different episode, plan, prior batch, or live-provider set.
+export function coverageStampBinding({ episode, planSha256 = null, priorCandidatesSha256 = null, coverage, liveProviderIds = new Set() }) {
+  return {
+    episode: episode || null,
+    planSha256: planSha256 || null,
+    priorCandidatesSha256: priorCandidatesSha256 || null,
+    liveProviderIds: [...new Set(liveProviderIds || [])].sort(),
+    selectedItemCount: (coverage?.covered?.length || 0) + (coverage?.uncovered?.length || 0),
+    coveredItemCount: coverage?.covered?.length || 0,
+    uncoveredItemCount: coverage?.uncovered?.length || 0,
+  };
 }
 
 const STAMP = (root) => path.join(root, "build", "media_preflight_pass.json");

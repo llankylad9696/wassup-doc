@@ -342,6 +342,7 @@ export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
   if (step?.kind === "startup-mode") return "engine-not-ready";
+  if (step?.kind === "provider-preflight") return "provider-retryable";
   if (
     /(validator|verifier|deterministic-review-verifier)/i.test(
       String(step?.kind || ""),
@@ -480,6 +481,11 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
   if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
     return {eligible: false, reason: "requires a newer committed engineering contract"};
+  const knownS12StalePreflightFailure = failure.stage === "S12" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "history:candidates exit: exit 1";
+  if (knownS12StalePreflightFailure)
+    return {eligible: true, reason: "bounded S12 stale-preflight recovery", failureFingerprint};
   const knownS09MediaPlanFailure = failure.stage === "S09" &&
     failure.message === "media:plan:author exit: exit 1";
   if (knownS09MediaPlanFailure)

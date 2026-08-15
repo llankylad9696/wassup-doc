@@ -6,7 +6,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
-import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
@@ -31,7 +31,6 @@ const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const shaOfJson=value=>value===null?null:crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 // DYNAMIC ESSENTIALITY (2026-07-28, see lib/provider_essentiality.mjs header for the full rationale):
 // a required provider only has to live-probe PASS if it is actually load-bearing for the current
 // plan's remaining coverage -- computed fresh every run from the plan + any already-fetched
@@ -39,8 +38,9 @@ const shaOfJson=value=>value===null?null:crypto.createHash("sha256").update(JSON
 // absence is exactly the fail-closed bootstrap case the essentiality function handles itself.
 const plan=readJsonSafe(PLAN);
 const priorCandidates=readJsonSafe(PRIOR_CANDIDATES);
-const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates});
-const planSha256=shaOfJson(plan), priorCandidatesSha256=shaOfJson(priorCandidates);
+const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
+const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates,planSha256:planFileSha256});
+const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
 if(!keysOnly){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
   // all required providers LIVE on every single invocation, even seconds after a clean PASS --
@@ -56,13 +56,18 @@ if(!keysOnly){
       existing=JSON.parse(fs.readFileSync(STAMP,"utf8"));
       const essentialIdsNow=[...essentialIds].sort();
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
-      reuse = existing.schemaVersion===3 && existing.status==="PASS"
+      const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
+      const stampedCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
+      const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds});
+      reuse = existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
         && existing.planSha256===planSha256 && existing.priorCandidatesSha256===priorCandidatesSha256
         && Date.now()<Date.parse(existing.expiresAt)
         && JSON.stringify(essentialIdsNow)===JSON.stringify(stampedEssentialIds)
         && (existing.providers||[]).every(p=>p.liveProbe===true&&p.status==="pass")
-        && essentialIdsNow.every(id=>(existing.providers||[]).some(p=>p.id===id));
+        && essentialIdsNow.every(id=>(existing.providers||[]).some(p=>p.id===id)) && existing.coverageVerified===true
+        && JSON.stringify(existing.coverage)===JSON.stringify(stampedBinding)
+        && stampedCoverage.ok;
     }
   }catch{reuse=false;}
   if(reuse){
@@ -174,7 +179,13 @@ for(const {provider,missing,probe} of probed){
     console.log(`DEGRADED ${provider.name.padEnd(27)} ${probe.error} -- not currently essential (other providers cover every plan item that would use it); excluded from this run, continuing`);
   }
 }
-if(failures){console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures} essential provider route(s) failed live authentication/shape validation with no other coverage for the item(s) that need them. No stale pass stamp remains.`);process.exitCode=1;}
+const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
+const coverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds});
+if(failures||!coverage.ok){
+  const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
+  console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures} individually essential provider route(s) failed and ${coverage.uncovered.length} selected item(s) have no current candidate floor or live relevant provider${uncovered?`: ${uncovered}`:""}. No stale pass stamp remains.`);
+  process.exitCode=1;
+}
 else if(keysOnly)console.log(`\nMEDIA SOURCE KEY DIAGNOSTIC PASS: ${enabled.length}/${enabled.length} configured. This did not create a production stamp.`);
 else{
   // 2026-07-20: TTL was 30 minutes -- far shorter than a real media-sourcing session (preflight
@@ -184,7 +195,7 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:3,status:"PASS",at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded};
+  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
   // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
   // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the
   // next run that the OS happens to hand the same pid dies on an unhandled EEXIST from "wx" --

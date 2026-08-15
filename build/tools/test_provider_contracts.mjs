@@ -3,6 +3,37 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {supportedProviderIds} from "./lib/provider_clients.mjs";
+import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+
+function assert(condition, message) { if (!condition) throw new Error(message); }
+
+export function testProviderCoverageRegression() {
+  const registry={providers:[
+    {id:"provider-a",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]},
+    {id:"provider-b",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]},
+  ]};
+  const item={name:"coverage-shot",mediaType:"image",tier:"open-media-api",outcome:"selected"};
+  const plan={items:[item]}, planSha256="current-plan";
+  const currentBatch={planSha256,items:{"coverage-shot":{candidates:[
+    {id:"1"},{id:"2"},{id:"3"},{id:"4"},
+  ]}}};
+  const staleBatch={...currentBatch,planSha256:"stale-plan"};
+  const assess=args=>assessProviderCoverage({registry,plan,planSha256,...args});
+
+  assert(!assess({priorCandidates:null,liveProviderIds:new Set()}).ok,
+    "all offline relevant providers without current candidates must fail coverage");
+  assert(assess({priorCandidates:null,liveProviderIds:new Set(["provider-a"])}).ok,
+    "one live relevant provider must cover an item for fresh sourcing");
+  assert(assess({priorCandidates:currentBatch,liveProviderIds:new Set()}).ok,
+    "a current-plan candidate batch at the comparison floor must cover an offline item");
+  assert(!assess({priorCandidates:staleBatch,liveProviderIds:new Set()}).ok,
+    "stale-plan candidates must not cover an offline item");
+  const onlineCoverage=assess({priorCandidates:null,liveProviderIds:new Set(["provider-a"])});
+  const binding=coverageStampBinding({episode:"EP###",planSha256,priorCandidatesSha256:null,coverage:onlineCoverage,liveProviderIds:new Set(["provider-a"])});
+  assert(JSON.stringify(binding)===JSON.stringify({episode:"EP###",planSha256,priorCandidatesSha256:null,liveProviderIds:["provider-a"],selectedItemCount:1,coveredItemCount:1,uncoveredItemCount:0}),
+    "coverage binding must bind the episode, current plan, prior batch, live route set, and collective result");
+  return {cases:5};
+}
 
 export function testProviderContracts(root = process.cwd()) {
   const registry = readJson(path.join(root,"build","config","provider_registry.json"));
@@ -40,10 +71,11 @@ export function testProviderContracts(root = process.cwd()) {
   if (JSON.stringify(contracts.normalizedEnvelope) !== JSON.stringify(["candidates","totalAvailable","next","responseShape"])) errors.push("normalized provider envelope contract changed or is incomplete");
 
   if (errors.length) throw new Error(`PROVIDER CONTRACT TEST FAIL:\n- ${errors.join("\n- ")}`);
-  return {contracts:registry.providers.length,adapters:adapters.size};
+  const coverage=testProviderCoverageRegression();
+  return {contracts:registry.providers.length,adapters:adapters.size,coverageCases:coverage.cases};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = testProviderContracts();
-  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts and ${result.adapters} executable search adapters verified.`);
+  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, and ${result.coverageCases} coverage regressions verified.`);
 }

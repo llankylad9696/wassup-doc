@@ -1,24 +1,21 @@
 # Next step
 
-Current phase: clean EP001 intake boundary.
+Current phase: EP002 Phase 3.5 canary, completed through S11 and stopped at S12.
 
-Completed:
+The S12 failure exposed a protected-engine defect: provider preflight could report PASS while
+every relevant provider was offline. The bounded schema-v4 collective-coverage and S12 recovery
+repair is implemented and regression-tested. It must be committed and then explicitly reapproved
+by the user before any gated production command can run.
 
-- Grocery Verdict channel reset, brand, audience, format, API, and KPI system.
-- Direct local analysis of all five downloaded reference videos.
-- Measured cadence, caption, transition, SFX, media-treatment, and credited-excerpt rules.
-- EP-only production contract and user-guarded assembly/acceptance/reset.
-- Adversarial gate hardening with 139 tracked files and zero security findings.
-- Architecture/provider regression passes and project-pinned dependencies.
+Required sequence:
 
-Required next action:
+1. Commit only the intentional protected repair and its regression tests/state reconciliation.
+2. User runs the exact `--reapprove-gates` command supplied in the handoff from an interactive
+   terminal with `PRODUCTION_AGENT=user`.
+3. Resume with `npm.cmd run autopilot -- --watch` and monitor the canonical EP002 job, journal,
+   provider preflight, and candidate progress through the next real boundary.
 
-1. User runs the explicit HARDCODED gate reapproval in an interactive terminal.
-2. User supplies the final EP001 MP3 and script and selects `codex-only`,
-   `claude-only`, or `claude+codex`.
-3. The agent stages intake and runs preflight, AssemblyAI timing, media-first sourcing,
-   storyboard lock, spot render, full audit, and the guarded user assembly handoff.
+Do not manually edit `job.json`, `episode_cursor.json`, `stage_journal.json`, or the preflight
+stamp. Do not rerun the unchanged failed S12 command outside the supervisor.
 
-Owner: User for reapproval/mode/input, then Codex or Claude autonomously.
-
-No episode media, production mode, storyboard, render, or final is currently claimed.
+Owner: Codex for the commit; user for gate reapproval; persistent supervisor afterward.

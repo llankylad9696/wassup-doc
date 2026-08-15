@@ -55,6 +55,9 @@ const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stage
 const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
 assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");
 assert.equal(s09Workflow[0].kind,"deterministic-producer","S09 must not use generic reasoning to author the deterministic media plan");
+const s08=productionMap.stages.find(row=>row.id==="S08"),s12=productionMap.stages.find(row=>row.id==="S12");
+assert.deepEqual(s08.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["probe-media-providers","provider-preflight","media:preflight"]],"S08 has canonical provider-preflight ownership");
+assert.deepEqual(s12.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-media-provider-preflight","provider-preflight","media:preflight"],["source-candidates-resumable","remote-producer","history:candidates"]],"S12 refreshes the reusable S08 stamp before source candidates without changing the recovery frontier");
 assert.equal(s09Workflow[0].artifact,"build/media_plan.json","S09 producer owns the canonical media-plan artifact");
 assert.match(fs.readFileSync(path.join(ROOT,"build","tools","author_grocery_media_plan.mjs"),"utf8"),/episodeFrom\(ROOT,\s*process\.argv/,"S09 producer resolves the explicit episode through episodeFrom");
 assert.match(fs.readFileSync(path.join(ROOT,"build","tools","validate_media_plan.mjs"),"utf8"),/plan\.episode|episode/,"S09 validator remains episode-bound");

@@ -67,10 +67,12 @@ const controllerPackage=path.join(controllerRoot,"package.json");
 const makeAuditFailure = () => { const p=JSON.parse(fs.readFileSync(controllerPackage)); p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ",""); fs.writeFileSync(controllerPackage,JSON.stringify(p,null,2)); };
 const fakePath=path.join(controllerRoot,"fake-codex.cmd"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
 const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,`@echo off\necho call>>"${fakeLog}"\nif /I "%FAKE_ACTION%"=="modify" echo changed>>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nif /I "%FAKE_ACTION%"=="create" echo created>"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"\nif /I "%FAKE_ACTION%"=="delete" del /Q "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nexit /b ${exit}\n`);
+const systemPowershellModules=path.join(process.env.SystemRoot||"C:\\Windows","System32","WindowsPowerShell","v1.0","Modules");
+const powershellEnv=env=>({...env,PSModulePath:[systemPowershellModules,env.PSModulePath].filter(Boolean).join(path.delimiter)});
 const runController = ({action="none",exit=0,max=1,dry=false,repair=false}={}) => {
   writeFake({exit}); if(fs.existsSync(fakeLog)) fs.rmSync(fakeLog); if(repair) makeAuditFailure();
   const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action,CONTROLLER_PACKAGE:controllerPackage};
-  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],{cwd:controllerRoot,encoding:"utf8",env});
+  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],{cwd:controllerRoot,encoding:"utf8",env:powershellEnv(env)});
 };
 const callCount=()=>fs.existsSync(fakeLog)?fs.readFileSync(fakeLog,"utf8").trim().split(/\r?\n/).filter(Boolean).length:0;
 const dryController=runController({dry:true}); assert.equal(dryController.status,0,`DryRun must pass: ${dryController.stdout}\n${dryController.stderr}`); assert.equal(callCount(),0,"DryRun must invoke fake Codex zero times");
