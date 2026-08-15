@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -24,6 +25,8 @@ const QA_DIR = path.join(ROOT, "build", "semantic_qa", EP);
 const SHEET = path.join(QA_DIR, "review_sheet.json");
 const PASS = path.join(ROOT, "build", "semantic_qa_pass.json");
 const ROUTING = path.join(ROOT, "build", "config", "llm_routing.json");
+const REVIEWER_SOURCE = fileURLToPath(import.meta.url);
+const VERIFIER_SOURCE = path.join(ROOT,"build","tools","audit_semantic_frames.mjs");
 if (!fs.existsSync(SHEET)) { console.error(`missing ${path.relative(ROOT, SHEET)} -- run audit_semantic_frames.mjs ${EP} first`); process.exit(1); }
 const sheet = JSON.parse(fs.readFileSync(SHEET, "utf8"));
 if (sheet.episode !== EP) { console.error(`review sheet is for ${sheet.episode}, not ${EP}`); process.exit(1); }
@@ -66,21 +69,31 @@ const run = async () => {
   const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
   const reviewSheetSha256 = sha256(fs.readFileSync(SHEET));
   const routingSha256 = sha256(fs.readFileSync(ROUTING));
+  const reviewerSourceSha256=sha256(fs.readFileSync(REVIEWER_SOURCE));
+  const verifierSourceSha256=sha256(fs.readFileSync(VERIFIER_SOURCE));
   const inputHashFor = frame => sha256(JSON.stringify({
-    schemaVersion:1,
+    schemaVersion:2,
     task:"semantic-frame-review",
     routingSha256,
-    reviewSheetSha256,
+    reviewerSourceSha256,
+    verifierSourceSha256,
+    episode:EP,
+    reviewSheetSchemaVersion:sheet.schemaVersion,
+    beat:frame.beat,
     frame:frame.frame,
     frameSha256:frame.frameSha256,
+    window:frame.window,
+    chapter:frame.chapter,
     prompt:promptFor(frame),
   }));
   const verdicts = new Array((sheet.frames || []).length);
   let prior=null;
   try { prior=JSON.parse(fs.readFileSync(PASS,"utf8")); } catch { /* no resumable evidence */ }
-  const priorByBeat=prior?.episode===EP&&prior?.reviewSheetSha256===reviewSheetSha256&&prior?.reviewerRunId&&prior.reviewerRunId!==sheet.producerRunId
-    ? new Map((Array.isArray(prior.verdicts)?prior.verdicts:[]).map(verdict=>[verdict.beat,verdict]))
-    : new Map();
+  const priorRows=prior?.episode===EP&&prior?.reviewerRunId&&prior.reviewerRunId!==sheet.producerRunId&&Array.isArray(prior.verdicts)?prior.verdicts:[];
+  const priorCounts=new Map();
+  for(const verdict of priorRows)priorCounts.set(verdict.beat,(priorCounts.get(verdict.beat)||0)+1);
+  const priorByBeat=new Map(priorRows.filter(verdict=>priorCounts.get(verdict.beat)===1).map(verdict=>[verdict.beat,verdict]));
+  if([...priorCounts.values()].some(count=>count!==1))console.warn("llm_review_frames: duplicate prior beat verdicts are ambiguous and will be reviewed again");
   for(let index=0;index<(sheet.frames||[]).length;index++){
     const frame=sheet.frames[index],cached=priorByBeat.get(frame.beat),reviewInputSha256=inputHashFor(frame);
     if(cached?.frame===frame.frame&&cached?.frameSha256===frame.frameSha256&&cached?.reviewInputSha256===reviewInputSha256&&["PASS","FAIL"].includes(cached?.verdict)&&cached?.authoredBy?.model){
