@@ -462,8 +462,21 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model]).available);
   if (!predictedAvailable.length) {
     const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
-    const waitMsg = waitMs > 0 ? `earliest known availability in ${Math.ceil(waitMs / 1000)}s` : "no combo has a known availability time";
-    throw new Error(`llm_client: every Gemini model/key combo (${combos.length}) is predicted over its rate limit -- refusing to hammer already-exhausted keys (${waitMsg})`);
+    const cooldownMs = Math.max(60_000, waitMs || 0);
+    const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
+    // Persist the aggregate prediction, not just the in-memory refusal. A new
+    // worker/process must observe the same project cooldown and remain quiet
+    // until the rolling window has a real eligible slot again.
+    recordLimitObservation(root, {
+      provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
+      classification: "rate-limit-predicted", dimensions: [], retryAfterMs: cooldownMs,
+      eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-predicted-capacity",
+      confidence: "predicted", retryable: true,
+    });
+    const error = new Error(`llm_client: every Gemini model/key combo (${combos.length}) is predicted over its rate limit -- refusing to hammer already-exhausted keys (earliest known availability in ${Math.ceil(cooldownMs / 1000)}s)`);
+    error.status = 429;
+    error.retryAfterMs = cooldownMs;
+    throw error;
   }
   const attemptOrder = predictedAvailable;
 
