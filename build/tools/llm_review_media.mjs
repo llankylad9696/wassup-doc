@@ -49,7 +49,25 @@ const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
   sharedScope: recentGeminiSharedScopeSignal(ROOT),
 });
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+// A source can be assigned to many beats (and a strip can be revisited after a resumable
+// checkpoint).  Re-reading and hashing the same immutable artifact for every allocation made
+// the local, ledger-backed path look like a fresh review.  Keep a bounded per-process cache keyed
+// by path + size + mtime: a changed artifact naturally gets a new key, while repeated aliases pay
+// the cryptographic read only once.  This is an optimization only; the cache is never persisted
+// and the current file is still hashed before the first lookup or model submission.
+const FILE_HASH_CACHE_LIMIT = 2048;
+const fileHashCache = new Map();
+const sha256File = (file) => {
+  const absolute = path.resolve(file);
+  const stat = fs.statSync(absolute);
+  const key = `${absolute}\0${stat.size}\0${stat.mtimeMs}`;
+  const cached = fileHashCache.get(key);
+  if (cached) return cached;
+  const digest = crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex");
+  fileHashCache.set(key, digest);
+  if (fileHashCache.size > FILE_HASH_CACHE_LIMIT) fileHashCache.delete(fileHashCache.keys().next().value);
+  return digest;
+};
 const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
   fileURLToPath(import.meta.url),
   path.join(ROOT,"build","tools","lib","review.mjs"),
