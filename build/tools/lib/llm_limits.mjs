@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 // SHARED LLM PROVIDER LIMITS (2026-07-27). Every task tool that sends media or long/many-item
 // input to DeepSeek or Gemini needs to stay within the SAME provider ceilings -- inline media size,
 // beat/item batch size, output-length tolerance. Before this file, each tool hardcoded its own copy
@@ -104,18 +107,16 @@ export const REVIEW_CONCURRENCY = 48;
 // identically. Confirmed live on the EP900 fixture -- a 429 storm at 48 lanes on inline video, with
 // the request budget nowhere near exhausted.
 //
-// ADAPTIVE MEDIA LANES (2026-08-15). A fixed 12 is a safe floor, not a key-pool size. It leaves a
-// genuinely independent 19-key pool underutilized, while simply setting 48 recreates the old
-// multimodal burst problem on a one-key or shared-project checkout. Derive a bounded in-flight cap
-// from the configured Gemini credential count: two lanes per credential, with a 12-lane floor for
-// small pools and a 48-lane hard ceiling. This controls work already ready to run; it is NOT quota
-// authority. Every lane still has to reserve its exact model+bucket RPM/TPM/RPD slot in
-// llm_rate_tracker.mjs before a network request, and a full bucket is deferred rather than queued
-// behind a fake sleep. Explicit quota-group aliases are counted by the caller as one credential
-// when they intentionally share a project.
+// ADAPTIVE MEDIA LANES (2026-08-15). A fixed 12 is a safe floor, not a key-pool size. The first
+// key-count experiment proved that credential count alone is not quota authority: 19 configured
+// credentials produced a synchronized 429 wave, which is consistent with a shared project/model
+// boundary. Start with the configured pool when no shared-scope evidence exists, but immediately
+// cap future batches after a recent cross-key outage. The cap is deliberately a scheduler backstop;
+// llm_rate_tracker remains the authoritative RPM/TPM/RPD reservation gate.
 export const MEDIA_REVIEW_MIN_CONCURRENCY = 12;
 export const MEDIA_REVIEW_MAX_CONCURRENCY = 48;
 export const MEDIA_REVIEW_LANES_PER_CREDENTIAL = 2;
+export const MEDIA_REVIEW_SHARED_SCOPE_MAX_CONCURRENCY = 6;
 
 /** Count distinct non-empty Gemini quota units without exposing their values. */
 export function configuredGeminiKeyCount(env = {}) {
@@ -132,12 +133,32 @@ export function configuredGeminiKeyCount(env = {}) {
   return identities.size;
 }
 
+/** Detect recent cross-key Gemini throttling without exposing keys or treating one failed key as a
+ * project outage. The runtime observation is deliberately short-lived so a healthy pool can ramp
+ * back up after the provider window clears. */
+export function recentGeminiSharedScopeSignal(root, lookbackMs = 10 * 60 * 1000) {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+    const now = Date.now();
+    const rows = Object.values(state?.observations || {}).filter(row =>
+      row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
+      ["rate-limited", "shared-scope-rate-limited", "rate-limit-predicted"].includes(row?.classification) &&
+      Date.parse(row?.observedAt || "") >= now - lookbackMs,
+    );
+    const models = new Set(rows.filter(row => row.model && row.model !== "*").map(row => row.model));
+    const buckets = new Set(rows.filter(row => row.scopeIdHash).map(row => row.scopeIdHash));
+    return rows.some(row => row.model === "*" || row.classification === "shared-scope-rate-limited") ||
+      (models.size >= 2 && buckets.size >= 3);
+  } catch { return false; }
+}
+
 /** Return the adaptive media/audio review cap without touching persistent quota state. */
-export function mediaReviewConcurrency({ keyCount = 0, min = MEDIA_REVIEW_MIN_CONCURRENCY, max = MEDIA_REVIEW_MAX_CONCURRENCY } = {}) {
+export function mediaReviewConcurrency({ keyCount = 0, min = MEDIA_REVIEW_MIN_CONCURRENCY, max = MEDIA_REVIEW_MAX_CONCURRENCY, sharedScope = false, sharedMax = MEDIA_REVIEW_SHARED_SCOPE_MAX_CONCURRENCY } = {}) {
   const keys = Math.max(1, Math.floor(Number(keyCount) || 0));
   const floor = Math.max(1, Math.floor(Number(min) || MEDIA_REVIEW_MIN_CONCURRENCY));
   const ceiling = Math.max(floor, Math.floor(Number(max) || MEDIA_REVIEW_MAX_CONCURRENCY));
-  return Math.min(ceiling, Math.max(floor, keys * MEDIA_REVIEW_LANES_PER_CREDENTIAL));
+  const computed = Math.min(ceiling, Math.max(floor, keys * MEDIA_REVIEW_LANES_PER_CREDENTIAL));
+  return sharedScope ? Math.min(computed, Math.max(1, Math.floor(Number(sharedMax) || MEDIA_REVIEW_SHARED_SCOPE_MAX_CONCURRENCY))) : computed;
 }
 
 // Compatibility alias for smaller tools that have not yet adopted adaptive resolution.

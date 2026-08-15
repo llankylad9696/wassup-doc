@@ -307,6 +307,40 @@ function geminiQuotaBuckets(env) {
   }).filter(Boolean);
 }
 
+// A credential that returns a permanent auth/permission failure is not a quota casualty. Keep
+// that distinction in the shared provider-limit state so every concurrent episode stops selecting
+// the same dead key on its next process, while transient 429/503 responses remain retryable.
+function blockedGeminiBuckets(root) {
+  const state = loadLimitState(root);
+  return new Set(Object.values(state?.observations || {})
+    .filter(row => row?.provider === "gemini" && row?.scopeIdHash && row?.classification === "credential-blocked")
+    .map(row => row.scopeIdHash));
+}
+
+function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs) {
+  const now = Date.now();
+  const state = loadLimitState(root);
+  const recent = Object.values(state?.observations || {}).filter(row =>
+    row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
+    row?.model === model && row?.scopeIdHash && row?.classification === "rate-limited" &&
+    Date.parse(row.observedAt || "") >= now - 30_000 && Date.parse(row.eligibleAt || "") > now,
+  );
+  const buckets = new Set(recent.map(row => row.scopeIdHash));
+  buckets.add(bucket);
+  // Three independent credential buckets failing the same model in one short window is strong
+  // evidence that the provider is enforcing a project/model boundary, not that three keys died.
+  // Persist one unscoped observation so sibling processes stop rotating through the same outage.
+  if (buckets.size < 3) return false;
+  const at = Math.max(Date.parse(eligibleAt) || now + 60_000, now + 60_000);
+  recordLimitObservation(root, {
+    provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+    classification: "shared-scope-rate-limited", dimensions: [], retryAfterMs: Math.max(60_000, Number(retryAfterMs || 0)),
+    eligibleAt: new Date(at).toISOString(), observedAt: new Date(now).toISOString(),
+    source: "llm-client-shared-scope-inference", confidence: "observed", retryable: true,
+  });
+  return true;
+}
+
 // STICKY EXHAUSTION (2026-07-28): a free-tier key/model combo that's out of daily quota returns
 // 429/403 on EVERY call, not just the first. Without memory of that, each of the ~190 candidate-
 // triage calls in one process re-ran requestJson's full 5x/up-to-60s backoff against the dead
@@ -408,6 +442,7 @@ function persistedProviderCooldown(root, provider, model) {
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);
+  const blockedBuckets = blockedGeminiBuckets(root);
   // Existing per-checkout usage rows are rebound to the current key/project identities under a
   // lock. This is idempotent and lets the first post-upgrade run retain already-spent quota.
   bindLegacyKeyBuckets(root, models, buckets);
@@ -425,7 +460,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const body = { contents: [{ parts }], generationConfig };
 
   const allCombos = [];
-  for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) allCombos.push({ model, keyIndex });
+  for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+    if (blockedBuckets.has(buckets[keyIndex])) continue;
+    allCombos.push({ model, keyIndex });
+  }
+  if (!allCombos.length) throw new Error("llm_client: every configured Gemini credential is permanently blocked; provision a working key before retrying");
   // FAIL CLOSED ON KNOWN-EXHAUSTED COMBOS (2026-07-30, user-directed: "if it already knows keys have
   // reached limit it should stop trying them otherwise this shows as attempted abuse"). Previously,
   // once every combo was marked exhausted (either by this in-process 429/403 memory, or by the
@@ -435,7 +474,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model, buckets[c.keyIndex]));
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) &&
+    !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -528,6 +568,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
       const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
+      const permanentCredentialFailure = error.status === 401 ||
+        (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
+      if (permanentCredentialFailure) {
+        recordLimitObservation(root, {
+          provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
+          scopeIdHash: buckets[keyIndex], classification: "credential-blocked", dimensions: [],
+          observedAt: new Date().toISOString(), source: "llm-client-auth-classification",
+          confidence: "observed", retryable: false,
+        });
+      }
       if (error.status === 429 || error.status === 403) {
         const providerWait = Number(error.retryAfterMs || 0);
         const cooldownMs = Math.max(60_000, providerWait);
@@ -539,6 +589,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
+        recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs);
       }
       // A provider-side 503 is transient capacity/unavailability, not a key-auth defect.  Keep
       // it out of the persisted model cooldown too; otherwise each subsequent task in a large

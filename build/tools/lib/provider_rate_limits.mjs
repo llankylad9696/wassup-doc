@@ -113,7 +113,34 @@ export function observeProviderResponse(input={}) { const provider=String(input.
 export function fallbackEligibility(attempt, nowMs=Date.now(), policy=DEFAULT_FALLBACK, random=Math.random) { policy={...DEFAULT_FALLBACK,...policy,baseMs:policy.baseMs??policy.fallbackBackoffBaseMs,maxMs:policy.maxMs??policy.fallbackBackoffMaxMs,maxAttempts:policy.maxAttempts??policy.fallbackMaxAttempts}; const p=Math.max(1,Number(attempt)||1); if(p>Number(policy.maxAttempts)) return {eligibleAt:null,source:"fallback-backoff-exhausted",providerResetAt:null,attempt:p,terminal:true,status:"retry-budget-exhausted"}; const raw=Math.min(policy.maxMs,policy.baseMs*2**(p-1)), jitter=raw*Number(policy.jitterRatio||0)*((random()*2)-1); return {eligibleAt:new Date(nowMs+Math.max(0,raw+jitter)).toISOString(),source:"fallback-backoff",providerResetAt:null,attempt:p,terminal:false}; }
 export function loadLimitState(root, file="build/runtime/provider_rate_limit_state.json") { try{return JSON.parse(fs.readFileSync(path.join(root,file),"utf8"));}catch{return {schemaVersion:1,observations:{},reservations:{}};} }
 export function saveLimitState(root,state,file="build/runtime/provider_rate_limit_state.json") { const target=path.join(root,file); fs.mkdirSync(path.dirname(target),{recursive:true}); const safe=sanitizeSerialized(state); const tmp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,JSON.stringify(safe,null,2)+"\n"); fs.renameSync(tmp,target); return safe; }
-export function recordLimitObservation(root, observation, options={}) { const state=loadLimitState(root,options.file); const key=canonicalScopeKey(observation); state.observations[key]=sanitizeSerialized({...observation}); saveLimitState(root,state,options.file); return observation; }
+const stateSleep = ms => { const signal = new Int32Array(new SharedArrayBuffer(4)); Atomics.wait(signal, 0, 0, ms); };
+function withStateLock(target, fn) {
+  const lock = `${target}.lock`;
+  fs.mkdirSync(path.dirname(target), {recursive:true});
+  const started = Date.now();
+  for (;;) {
+    try { fs.mkdirSync(lock); break; }
+    catch (error) {
+      const contended = error?.code === "EEXIST" || ((error?.code === "EPERM" || error?.code === "EACCES") && fs.existsSync(lock));
+      if (!contended) throw error;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 60_000) fs.rmSync(lock, {recursive:true,force:true}); } catch {}
+      if (Date.now() - started >= 15_000) throw new Error(`provider rate-limit state lock timed out: ${target}`);
+      stateSleep(15);
+    }
+  }
+  try { return fn(); } finally { try { fs.rmSync(lock, {recursive:true,force:true}); } catch {} }
+}
+export function recordLimitObservation(root, observation, options={}) {
+  const file = options.file || "build/runtime/provider_rate_limit_state.json";
+  const target = path.join(root, file);
+  return withStateLock(target, () => {
+    const state=loadLimitState(root,file);
+    const key=canonicalScopeKey(observation);
+    state.observations[key]=sanitizeSerialized({...observation});
+    saveLimitState(root,state,file);
+    return observation;
+  });
+}
 export function reserveQuota(state, {reservationId=crypto.randomUUID(),scopeKey,kind,amount=1,nowMs=Date.now(),ttlMs=60000}={}) { state.reservations ||= {}; const active=Object.values(state.reservations).filter(x=>x.expiresAt>nowMs&&x.scopeKey===scopeKey&&x.kind===kind); const limit=state.observations?.[scopeKey]?.dimensions?.find(x=>x.kind===kind)?.remaining; if(limit!=null && active.reduce((n,x)=>n+x.amount,0)+amount>limit) return null; state.reservations[reservationId]={reservationId,scopeKey,kind,amount,expiresAt:nowMs+ttlMs}; return state.reservations[reservationId]; }
 export function releaseQuota(state,reservationId){if(state.reservations) delete state.reservations[reservationId]; return state;}
 export function reapExpiredReservations(state,nowMs=Date.now()){for(const [id,r] of Object.entries(state.reservations||{}))if(r.expiresAt<=nowMs)delete state.reservations[id];return state;}

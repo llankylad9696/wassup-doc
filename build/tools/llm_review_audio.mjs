@@ -22,10 +22,13 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
-import { configuredGeminiKeyCount, mediaReviewConcurrency, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { configuredGeminiKeyCount, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
-const MEDIA_REVIEW_LANES = mediaReviewConcurrency({ keyCount: configuredGeminiKeyCount(loadEnv(ROOT)) });
+const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
+  keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
+  sharedScope: recentGeminiSharedScopeSignal(ROOT),
+});
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
 const TYPE = arg("--type");
