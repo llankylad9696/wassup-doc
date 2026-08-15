@@ -1176,6 +1176,29 @@ export class AutopilotSupervisor {
           ? { status: "completed", episode: job.episode }
           : { status: "repair-required" };
       if (before.engineGate) return { status: "repair-required" };
+      // The cursor is a derived recovery projection, but it is the cross-agent resume pointer.
+      // Synchronize it on both sides of every executable boundary so an interrupted live run
+      // cannot continue advertising an unrelated episode's stage. The package route keeps this write
+      // under the canonical stage-runner authority; injected test executors may omit the hook.
+      if (!dryRun && typeof this.executor.refreshCursor === "function") {
+        const cursorBefore = this.executor.refreshCursor({
+          root: this.root,
+          episode: job.episode,
+          boundary: before,
+        });
+        if (!cursorBefore?.ok) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            failure: {
+              classification: cursorBefore?.classification || "engine-not-ready",
+              stage: before.id,
+              message: cursorBefore?.error || "episode cursor refresh failed before boundary execution",
+              recordedAt: this.timestamp(),
+            },
+          });
+          return { status: "repair-required", reason: "cursor-refresh-before-boundary" };
+        }
+      }
       if (stopBefore && before.id === stopBefore)
         return { status: "stopped", stage: before.id, reason: "stop-before" };
       // A prior startup/preflight failure can outlive the successful startup that followed it
@@ -1347,6 +1370,29 @@ export class AutopilotSupervisor {
           },
         });
         return { status: "repair-required", reason: "no-progress-limit" };
+      }
+      if (advanced && typeof this.executor.refreshCursor === "function") {
+        const cursorAfter = this.executor.refreshCursor({
+          root: this.root,
+          episode: job.episode,
+          boundary: after,
+        });
+        if (!cursorAfter?.ok) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            unownedBoundary: null,
+            counters: { ...(job.state?.counters || {}), [before.id]: next },
+            failure: {
+              classification: cursorAfter?.classification || "engine-not-ready",
+              stage: after?.id || before.id,
+              completedStage: before.id,
+              message: cursorAfter?.error || "episode cursor refresh failed after boundary execution",
+              recordedAt: this.timestamp(),
+            },
+            lastProgressStage: before.id,
+          });
+          return { status: "repair-required", reason: "cursor-refresh-after-boundary", stage: before.id };
+        }
       }
       this.persist(dir, job, {
         status: "claimed",

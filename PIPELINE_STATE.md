@@ -11,7 +11,9 @@
 - A bounded protected repair now fails closed on collective coverage, binds schema-v4 stamps to
   the episode/current plan/current prior batch/live route set, refreshes the canonical preflight
   immediately before S12, and permits this exact historical S12 failure one recovery only after
-  a newer user-approved engine commit. Protected regression suites pass.
+  a newer user-approved engine commit. The supervisor also refreshes the derived cursor before
+  and after every executable boundary without repeating a completed producer. Protected regression
+  suites pass.
 - **Current stop:** the dedicated repair is committed at `f92f628`; the user must now reapprove
   the changed HARDCODED baseline. No agent may run that reapproval. After reapproval, resume only through
   `npm.cmd run autopilot -- --watch`; never hand-edit the job, cursor, journal or preflight stamp.

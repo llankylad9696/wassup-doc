@@ -55,6 +55,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
     const failure=outcome.result?packageFailure(outcome.result,outcome.invocation?.packageScript||outcome.stage?.script,outcome.stage):null;
     return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
   },
+  refreshCursor: ({episode}) => runPackage("cursor:refresh",[episode],{kind:"deterministic-validator"}),
   runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
 };
 }

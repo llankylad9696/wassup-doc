@@ -5,7 +5,9 @@
 > preflight. All recorded worker/lease/supervisor PIDs are dead. A protected repair now requires
 > collective live-provider coverage, schema-v4 episode/plan/batch bindings, canonical preflight
 > refresh immediately before S12, and one bounded recovery of this exact historical failure under
-> a newer user-approved engine commit. The repair is committed at `f92f628`. Focused provider, recovery, supervisor, blueprint,
+> a newer user-approved engine commit. Autopilot now also synchronizes the derived cursor before
+> and after every executable boundary without repeating completed work. The provider repair is
+> committed at `f92f628`. Focused provider, recovery, supervisor, blueprint,
 > architecture, zero-touch and Phase 3.5 tests pass. Stop for user-only gate
 > reapproval, then resume through `npm.cmd run autopilot -- --watch`. Never hand-edit the job,
 > cursor, journal, or stamp. The older volatile POSITION/BLOCKER/NEXT sections below are retained
