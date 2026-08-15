@@ -41,6 +41,9 @@ const PRICING = {
   gemini: {
     "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
   },
+  alibaba: {
+    "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
+  },
 };
 
 async function probeDeepseek(model) {
@@ -70,6 +73,22 @@ async function probeGemini(model) {
   return true;
 }
 
+async function probeAlibaba(model) {
+  const key = credential(env, "ALIBABA_KEY");
+  if (!key) throw new Error("ALIBABA_KEY is missing or PENDING in .env");
+  if (String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() !== "true" && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
+    throw new Error("Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true or explicitly ALIBABA_ALLOW_BILLING=true");
+  const base = String(env.ALIBABA_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
+  const json = await requestJson(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply with just: OK" }], max_tokens: 5 }),
+  }, 30000);
+  const text = json.choices?.[0]?.message?.content || "";
+  if (!text) throw new Error("empty response");
+  return true;
+}
+
 export const run = async () => {
   const results = {};
   const failures = [];
@@ -78,6 +97,7 @@ export const run = async () => {
     try {
       if (provider === "deepseek") await probeDeepseek(model);
       else if (provider === "gemini") await probeGemini(model);
+      else if (provider === "alibaba") await probeAlibaba(model);
       else throw new Error(`unknown provider ${provider}`);
       results[key] = { provider, model, usable: true, checkedAt: new Date().toISOString() };
       console.log(`  OK ${key}`);
