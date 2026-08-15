@@ -90,14 +90,14 @@ const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
 if (!NAME && !ALL) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all) [--episode EPxxx]"); process.exit(2); }
 
-// Qwen media egress is episode-scoped. The runtime authorization is written only after an explicit
-// user authorization and is never inferred from the presence of ALIBABA_KEY; future episodes stay on
-// the established Gemini/Gemma route until they receive their own authorization record.
+// Qwen media egress is explicitly authorized either for a bounded episode list or for the shared
+// free-quota pool. The runtime authorization is written only after an explicit user authorization
+// and is never inferred from the presence of ALIBABA_KEY.
 const QWEN_AUTHORIZATION_FILE = path.join(ROOT, "build", "runtime", "qwen_media_authorization.json");
 const qwenMediaAuthorized = (episode) => {
   try {
     const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
-    return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && Array.isArray(doc.episodes) && doc.episodes.includes(episode);
+    return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));
   } catch { return false; }
 };
 const REVIEW_TASK_NAME = qwenMediaAuthorized(EP) ? "media-review-qwen" : "media-review";

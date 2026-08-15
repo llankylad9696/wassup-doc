@@ -425,7 +425,9 @@ function qwenMediaEpisodeAuthorized(root, episode) {
   try {
     const file = path.join(root, "build", "runtime", "qwen_media_authorization.json");
     const doc = JSON.parse(fs.readFileSync(file, "utf8"));
-    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && doc.model === "qwen3.5-omni-flash" && doc.freeQuotaOnly === true && Array.isArray(doc.episodes) && doc.episodes.includes(episode);
+    const shared = doc?.scope === "shared";
+    const episodeBound = Array.isArray(doc?.episodes) && doc.episodes.includes(episode);
+    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && doc.model === "qwen3.5-omni-flash" && doc.freeQuotaOnly === true && (shared || episodeBound);
   } catch { return false; }
 }
 
@@ -936,7 +938,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       });
     } else if (spec.provider === "alibaba") {
       if (taskName === "media-review-qwen" && !qwenMediaEpisodeAuthorized(root, episode))
-        throw new Error("llm_client: Qwen media review is not authorized for this episode; add an explicit free-quota runtime authorization first");
+        throw new Error("llm_client: Qwen media review is not authorized for this episode or shared free-quota scope");
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
         systemText: input.systemText, userText: input.userText,
