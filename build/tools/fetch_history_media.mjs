@@ -22,6 +22,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
+import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 
 // Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
 // Everywhere the pipeline would otherwise fetch a URL, route through this so a verified reuse
@@ -935,31 +936,31 @@ function linkOrCopyAtomic(source,dest) {
   fs.rmSync(dest,{force:true});fs.renameSync(tmp,dest);
 }
 async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=selected.mediaType}) {
-  const sourceKey=materializeSourceIdentity(selected), objectDir=path.join(mediaDir,".objects",batchHash), indexFile=path.join(objectDir,`${sourceKey}.json`);
+  const sourceKey=materializeSourceIdentity(selected),namespace=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey}),{objectDir,indexFile}=namespace;
   fs.mkdirSync(objectDir,{recursive:true});
   const reusable=async()=>{
     try {
       const index=readJson(indexFile),file=path.resolve(objectDir,index.file||"");
       if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||sha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
-      return {file,objectDir,sourceKey,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
+      return {file,objectDir,sourceKey,batchHash,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
     } catch { return null; }
   };
   const cached=await reusable();if(cached)return cached;
   const reviewUrl=reviewUrlOf(selected),ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
-  const temp=path.join(objectDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
+  const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
   try {
     const transfer=selected.provider==="youtube"
       ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
       : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
     if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
-    const mediaSha256=sha256File(temp),file=path.join(objectDir,`${sourceKey}-${mediaSha256}${ext}`);
+    const mediaSha256=sha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
     if(fs.existsSync(file)){
       if(sha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
-      else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
+      else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
     }
     fs.renameSync(temp,file);
     writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
-    return {file,objectDir,sourceKey,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
+    return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
   } catch(error) { fs.rmSync(temp,{force:true});throw error; }
 }
 // Raw source objects are shared by every alias in a current shortlist batch. Cache the costly
@@ -968,7 +969,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
 // editorial verdict. Each alias still receives its own path and candidate-local evidence below.
 async function reviewArtifactObject(selected,shared) {
   const artifactType=selected.mediaType==="video"?"strip":selected.mediaType==="audio"?"waveform":"preview";
-  const metadataFile=path.join(shared.objectDir,`${shared.sourceKey}-${shared.mediaSha256}.review.json`);
+  const artifactPaths=mediaObjectCachePaths({root:ROOT,batchHash:shared.batchHash,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,artifactType,ext:artifactType==="strip"?".jpg":".png",pid:process.pid,nonce:crypto.randomUUID()}),metadataFile=artifactPaths.reviewMetadataFile;
   let prior=null;
   try {
     const value=readJson(metadataFile);
@@ -994,8 +995,8 @@ async function reviewArtifactObject(selected,shared) {
     return {file:shared.file,artifactSha256,artifactType,faceCheck};
   }
   const ext=artifactType==="strip"?".jpg":".png";
-  const temp=path.join(shared.objectDir,`.${shared.sourceKey}-${shared.mediaSha256}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
-  const file=path.join(shared.objectDir,`${shared.sourceKey}-${shared.mediaSha256}.${artifactType}${ext}`);
+  const temp=artifactPaths.reviewTemporaryFile;
+  const file=artifactPaths.reviewFile;
   try {
     if(artifactType==="strip")makeStrip(shared.file,temp);else makeWaveform(shared.file,temp);
     if(!(await verifyMaterializedKind(temp,"image")))throw new Error(`canonical ${artifactType} failed image verification`);
