@@ -34,12 +34,9 @@ const DEFAULT_CUT_PACING = {
   coldOpenFloorSec: 1.2,   // fastest observed reference cold-open median; nothing may cut faster
   staticHoldMaxSec: 8.7,   // "no held static shot exceeds ~8.7s anywhere in any reference video"
 };
-// Fixed per-episode transition-accent budget (gen.mjs, 2026-07-21 redesign): 2 chapter-stinger-
-// class firings (radial blur + light leak, each capped at 1) + 4 item-class firings (glitch +
-// whip pan via ACCENT_ITEM_PICKS, capped at 2 each) = 6 total, regardless of episode length —
-// matches BRAND_SYSTEM.md's qualitative "a handful of times per episode total" ceiling without
-// claiming a false numeric precision the capped-at-10 TwelveLabs search-hit counts can't support.
-const DEFAULT_ACCENT_BUDGET = { radialblur: 1, lightleak: 1, glitch: 2, whippan: 2, total: 6 };
+// Fixed default budget: only the two policy-approved structural chapter accents are emitted.
+// Item-index-driven glitch/whip accents are forbidden, not merely given a larger allowance.
+const DEFAULT_ACCENT_BUDGET = { radialblur: 1, lightleak: 1, total: 2 };
 
 const PROFILE = path.join(ROOT, "build", "config", "render_signature_profile.json");
 function loadProfile() {
@@ -140,20 +137,14 @@ if (!fs.existsSync(compiledPath)) {
 // place in the suite where scanning generated HTML directly is the correct source, not a
 // fallback.
 if (fs.existsSync(chaptersDir)) {
-  const counts = { radialblur: 0, lightleak: 0, glitch: 0, whippan: 0 };
+  const counts = { radialblur: 0, lightleak: 0 };
   const chapterDirs = fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")));
   if (!chapterDirs.length) fail(`chaptersDir "${chaptersDir}" exists but contains no chapter subdirectory with index.html -- cannot count rendered transition-accent firings`);
   for (const ch of chapterDirs) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
     counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
     counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;
-    // glitch fires 6 tweens per call (gen.mjs's accentGlitch steps: [[0,0,0],[0.03,1,-6],...,
-    // [0.18,0,0]]) -- the FIRST step [0,0,0] is NOT unique: the LAST step [0.18,0,0] emits the
-    // identical string {opacity:0,x:0,duration:0.001}, so matching on it double-counted every
-    // real call (confirmed live: 2 real accentGlitch() calls -> 4 regex matches). The second step
-    // {opacity:1,x:-6,...} is the one truly-unique-per-burst keyframe -- match that instead.
-    counts.glitch += (html.match(/tl\.to\('#accent-glitch',\{opacity:1,x:-6,duration:0\.001\}/g) || []).length;
-    counts.whippan += (html.match(/tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/g) || []).length;
+    if(/accent-glitch|tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/.test(html))fail(`${ch}: rendered a forbidden glitch/whip transition accent`);
   }
   const total = counts.radialblur + counts.lightleak + counts.glitch + counts.whippan;
   for (const [kind, cap] of Object.entries(ACCENT_BUDGET)) {
@@ -163,7 +154,7 @@ if (fs.existsSync(chaptersDir)) {
   if (total > ACCENT_BUDGET.total) {
     fail(`${total} total transition-accent firings across the episode exceeds the fixed budget of ${ACCENT_BUDGET.total} — production/BRAND_SYSTEM.md's "a handful of times per episode total, never a default/constant cut idiom"`);
   }
-  console.log(`  transition accents: radial-blur ${counts.radialblur}/${ACCENT_BUDGET.radialblur}, light-leak ${counts.lightleak}/${ACCENT_BUDGET.lightleak}, glitch ${counts.glitch}/${ACCENT_BUDGET.glitch}, whip-pan ${counts.whippan}/${ACCENT_BUDGET.whippan}, total ${total}/${ACCENT_BUDGET.total}`);
+  console.log(`  transition accents: radial-blur ${counts.radialblur}/${ACCENT_BUDGET.radialblur}, light-leak ${counts.lightleak}/${ACCENT_BUDGET.lightleak}, total ${total}/${ACCENT_BUDGET.total}`);
 } else {
   fail(`chaptersDir "${chaptersDir}" does not exist — cannot count rendered transition-accent firings`);
 }

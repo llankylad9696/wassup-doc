@@ -568,10 +568,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .grain{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0.035;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
 
-/* ===== competitor-confirmed transition-accent palette (2026-07-20, TwelveLabs Pegasus
-   analysis of all 5 reference channels; see production/BRAND_SYSTEM.md "Competitor-derived
-   contract"). Exactly four idioms, each fired sparingly by their JS emitters below (accentRadialBlur/
-   accentLightLeak/accentGlitch/accentWhipPan) -- never as a default. CSS "filter" cannot be a
+/* ===== policy-approved transition-accent palette. Exactly two idioms, each fired sparingly by
+   their JS emitters below (accentRadialBlur/accentLightLeak) -- never as a default. CSS "filter" cannot be a
    GSAP tween target (hyperframes-core determinism allowlist: opacity/x/y/scale/rotation/color/
    backgroundColor/borderRadius only) so every accent here is a STATIC pre-blurred/pre-graded
    layer whose only animated property is opacity or a transform alias. */
@@ -580,8 +578,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
   filter:blur(18px);} /* filter is set once, statically -- only opacity/scale are ever tweened */
 .accent-lightleak{position:absolute;inset:0;z-index:58;pointer-events:none;opacity:0;mix-blend-mode:screen;
   background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,197,61,0.55) 52%,rgba(255,255,255,0.85) 58%,rgba(255,197,61,0.45) 64%,rgba(255,255,255,0) 80%);}
-.accent-glitch{position:absolute;inset:0;z-index:59;pointer-events:none;opacity:0;mix-blend-mode:screen;
-  background:linear-gradient(90deg,rgba(255,0,60,0.35) 0%,rgba(255,0,60,0) 3%,rgba(0,220,255,0) 97%,rgba(0,220,255,0.35) 100%);}
 
 .numc{position:absolute;left:192px;top:108px;}
 .numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--white);
@@ -779,30 +775,16 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
 
 // ADAPTIVE TRANSITION-ACCENT FREQUENCY BUDGET (2026-07-21 fix, see production/BRAND_SYSTEM.md's
-// "Competitor-derived contract": exactly 4 idioms, "used sparingly, a handful of times per
+// "Competitor-derived contract": approved accents are used sparingly at structural changes.
 // episode total"). Previously radial-blur fired on EVERY non-intro/non-safe-picks chapter head --
 // 6 firings for EP001's 8 chapters alone, none of them a real scene-type shift beyond the first --
-// and glitch/whip-pan scaled UNBOUNDED with item count (it.n % 3), so a 20-item episode would get
-// ~13 item-level firings. Combined this was already well past "a handful" before counting
-// anything else, and got worse the more items an episode has -- the opposite of adaptive.
-// Redesigned to be genuinely episode-size-adaptive, not proportional to chapter/item count:
+// Item-count-driven glitch/whip scheduling was removed: FORMAT_DNA explicitly forbids those
+// automatic accents, and an index is not editorial evidence. The remaining schedule is genuinely
+// episode-size-adaptive, not proportional to chapter/item count:
 //   - radial blur fires only at the one genuine scene-type shift this format structurally has:
 //     the first chapter after the intro that actually contains item content (cold-open -> product
 //     review). Same-section item-to-item chapter boundaries no longer fire it.
-//   - glitch/whip-pan are capped at exactly 2 occurrences each (4 total) regardless of item count,
-//     spread evenly across the ranked list. Safe-picks items (n>=100) are excluded from this pool
-//     -- that section already gets its own light-leak chapter accent, and stacking both would
-//     compound rather than stay sparse.
 const FIRST_ITEMS_CHAPTER_ID = CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !/safe.?picks/i.test(c.id))?.id;
-function pickEvenSpread(arr, count) {
-  if (arr.length <= count) return arr.map(it => it.n);
-  const out = [];
-  for (let i = 0; i < count; i++) out.push(arr[Math.round(i * (arr.length - 1) / (count - 1))].n);
-  return out;
-}
-const ACCENT_ITEM_PICKS = pickEvenSpread(ITEMS.filter(it => it.n < 100).sort((a, b) => a.n - b.n), 4);
-const GLITCH_ITEM_NS = new Set(ACCENT_ITEM_PICKS.filter((_, i) => i % 2 === 0));
-const WHIPPAN_ITEM_NS = new Set(ACCENT_ITEM_PICKS.filter((_, i) => i % 2 === 1));
 
 export function buildChapter(ch){
   const { id, start, end } = ch;
@@ -1623,17 +1605,8 @@ export function buildChapter(ch){
     const out=Q(h.e+h.d-0.4);
     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.4,ease:'power2.in'},${out.toFixed(4)});`);
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
-    // Item-takeover cut = the "brand/number reveal" moment competitors reserve glitch for.
-    // GLITCH_ITEM_NS/WHIPPAN_ITEM_NS (module scope, see the frequency-budget block above) fix
-    // the total at 2 occurrences each regardless of item count, evenly spread across the ranked
-    // list -- not a flat 1-in-3 modulo, which scaled unbounded with item count.
-    if (GLITCH_ITEM_NS.has(it.n)) accentGlitch(tlines, h.e);
     tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
-    // Whip pan -- a disjoint pick from glitch by construction (ACCENT_ITEM_PICKS alternates
-    // index parity between the two sets) -- "between two related consecutive shots" reads
-    // naturally as a fast product-image snap into the cut.
-    if (WHIPPAN_ITEM_NS.has(it.n)) accentWhipPan(tlines, `${h.csel} [data-el="img"]`, A(h.e+0.2));
     tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
     // Chapter-opening items land their card entry essentially at chapter-relative t=0, which
     // puts h.e+0.1 inside the mandatory [0,0.95] stinger keep-out (SFX_CLIPS validation hard-
@@ -2177,7 +2150,6 @@ export function buildChapter(ch){
     <div class="stinger" id="stinger"></div>
     <div class="accent-radialblur" id="accent-radialblur"></div>
     <div class="accent-lightleak" id="accent-lightleak"></div>
-    <div class="accent-glitch" id="accent-glitch"></div>
     <div class="grain"></div>
     ${hosts.join("\n    ")}
     ${voice}
@@ -2248,10 +2220,9 @@ function sfx(tlines, absRel, name, prio){
   SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
 }
 
-// ===== transition-accent emitters (2026-07-20, competitor-confirmed 4-idiom palette --
+// ===== transition-accent emitters (policy-approved structural palette --
 // see production/BRAND_SYSTEM.md "Competitor-derived contract"). Each is a short, fixed-
-// duration, deterministic burst on its own dedicated overlay layer (or, for whip-pan, a
-// brief x-punch on the incoming content element itself) -- no filter tweening, allowlist-
+// duration, deterministic burst on its own dedicated overlay layer -- no filter tweening, allowlist-
 // compliant only (opacity/x/scale). Callers gate frequency; these emitters never self-limit.
 
 // radial blur: scene-type shift (e.g. a chapter stinger head) -- ~0.35s soft zoom-flash.
@@ -2266,23 +2237,6 @@ function accentLightLeak(tlines, absRel){
   const t = Q(absRel);
   tlines.push(`tl.fromTo('#accent-lightleak',{opacity:0,x:-260},{opacity:0.9,x:0,duration:0.3,ease:'power1.out'},${t.toFixed(4)});`);
   tlines.push(`tl.to('#accent-lightleak',{opacity:0,x:260,duration:0.23,ease:'power1.in'},${(t+0.3).toFixed(4)});`);
-}
-
-// glitch: brand/number-reveal moment only -- ~0.18s fixed-offset jitter burst (deterministic,
-// no Math.random -- HyperFrames determinism rule).
-function accentGlitch(tlines, absRel){
-  const t = Q(absRel);
-  const steps = [[0,0,0],[0.03,1,-6],[0.06,0.2,8],[0.09,0.9,-3],[0.12,0.15,4],[0.18,0,0]];
-  for (const [dt, op, x] of steps) {
-    tlines.push(`tl.to('#accent-glitch',{opacity:${op},x:${x},duration:0.001},${(t+dt).toFixed(4)});`);
-  }
-}
-
-// whip pan: between two related consecutive shots -- ~0.22s fast x-punch on the INCOMING
-// element itself (no dedicated overlay; this accent rides the content's own entrance).
-function accentWhipPan(tlines, sel, absRel){
-  const t = Q(absRel);
-  tlines.push(`tl.fromTo('${sel}',{x:-140},{x:0,duration:0.22,ease:'power4.out'},${t.toFixed(4)});`);
 }
 
 // ---- run ----
