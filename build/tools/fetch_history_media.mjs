@@ -522,7 +522,18 @@ async function buildCandidates() {
   const gapsFile = path.join(REVIEW, "shortlist_gaps.json");
   const gapNames = (() => {
     if (!fs.existsSync(gapsFile)) return new Set();
-    try { return new Set((readJson(gapsFile).gaps || []).map(g => g.name)); } catch { return new Set(); }
+    try {
+      const value = readJson(gapsFile);
+      // A widening request is meaningful only for the exact candidate batch whose shortlisting or
+      // review exposed the gap.  The legacy file is intentionally durable so a failed S12 retry can
+      // consume it, but that also means an older-episode/batch request can survive into a new episode.
+      // Treating that stale hint as current forces fresh provider jobs even when the current batch is
+      // completely reusable; a current-batch-only preflight then (correctly) refuses those network
+      // calls.  Bind the hint to the immutable prior batch before it is allowed to invalidate reuse.
+      if (!priorSheet?.batchHash || value.batchHash !== priorSheet.batchHash) return new Set();
+      if (value.episode && value.episode !== plan.episode) return new Set();
+      return new Set((value.gaps || []).map(g => g.name).filter(Boolean));
+    } catch { return new Set(); }
   })();
   const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
