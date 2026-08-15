@@ -11,6 +11,7 @@ import path from "node:path";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable} from "./llm_rate_tracker.mjs";
+import {loadLimitState, matchingObservations, recordLimitObservation} from "./provider_rate_limits.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -304,6 +305,11 @@ function modelCooldownActive(model) {
   exhaustedGeminiModels.delete(model);
   return false;
 }
+function persistedModelCooldown(root, model) {
+  const state = loadLimitState(root);
+  return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model})
+    .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
+}
 
 // MODEL FALLBACK (2026-07-28, user-directed from their AI Studio free-tier dashboard):
 // gemini-3.6-flash alone is RPD=20/RPM=5 -- nowhere near enough for a real triage/review volume.
@@ -337,7 +343,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model));
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model) && !persistedModelCooldown(root, c.model));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -379,7 +385,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   for (let n = 0; n < attemptOrder.length; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
-    if (modelCooldownActive(model)) continue;
+    if (modelCooldownActive(model) || persistedModelCooldown(root, model)) continue;
     const isLastCombo = n === attemptOrder.length - 1;
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
@@ -419,7 +425,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
       if (error.status === 429 || error.status === 403) {
         const providerWait = Number(error.retryAfterMs || 0);
-        exhaustedGeminiModels.set(model, Date.now() + Math.max(60_000, providerWait));
+        const cooldownMs = Math.max(60_000, providerWait);
+        const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
+        exhaustedGeminiModels.set(model, Date.parse(eligibleAt));
+        recordLimitObservation(root, {
+          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+          classification: "rate-limited", dimensions: [], retryAfterMs: cooldownMs, eligibleAt,
+          observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
+        });
       }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.

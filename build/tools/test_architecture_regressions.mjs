@@ -285,6 +285,7 @@ assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json
 const llmClientSrc=read("build/tools/lib/llm_client.mjs");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
+assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/persistedModelCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared provider-limit state");
 // These assertions were verified live to actually fire (not just written and trusted) against:
 // {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
