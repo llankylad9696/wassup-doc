@@ -827,6 +827,9 @@ const run = async () => {
   // Every beat that produced real scored rows, whether or not it yielded a pick. An expansion round
   // adds to these; a beat that failed on merit is exactly the kind one more judgement can rescue.
   const beatState = new Map();
+  // Media reviews carry large inline payloads and share the provider's TPM/RPM budget.  Use the
+  // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
+  // the aggregate breaker can observe the first rate-limit responses.
   await runWithConcurrency(names, async (name) => {
     const result = await scoreBeat(name);
     totalCostUsd += result.costUsd || 0;
@@ -995,7 +998,7 @@ const run = async () => {
     reviewPair,
     onRound: announce,
     mode: "positive",
-  });
+  }, MEDIA_REVIEW_CONCURRENCY);
   // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
   // assignment over the beats that genuinely have something to schedule.
   const { graph, schedulable, frontier } = resolved;
