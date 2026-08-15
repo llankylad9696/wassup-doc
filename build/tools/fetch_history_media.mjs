@@ -1337,38 +1337,54 @@ async function applySelections() {
   fs.mkdirSync(staging,{recursive:true});
   const committed = [];
   let unsplashCallCount = 0;
-  try {
-    for (const job of prepared) {
-      const staged = path.join(staging,path.basename(job.dest));
+  let unsplashLastCallAt = 0;
+  const applySourceDir = path.join(staging,".sources");
+  const applySourcePromises = new Map();
+  fs.mkdirSync(applySourceDir,{recursive:true});
+
+  // A selected provider asset may serve several allocations. Download/refresh/track its raw bytes
+  // once inside this transaction, then give every allocation its own staged copy and transform.
+  // The cache dies with the staging directory: cross-run reuse would need provider version/ETag
+  // proof and must never be inferred from a durable provider ID alone.
+  const applySourceFor = job => {
+    const sourceKey=materializeSourceIdentity(job.selected);
+    if(applySourcePromises.has(sourceKey))return applySourcePromises.get(sourceKey);
+    const promise=(async()=>{
       if(job.selected.provider==="unsplash"){
         if(!job.selected.downloadLocation)throw new Error(`${job.item.name}: Unsplash selection lacks mandatory download_location`);
         const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing during selection apply");
-        // A batch can carry dozens of Unsplash selections, each needing one download-trigger call
-        // to api.unsplash.com -- firing them back-to-back risks bursting the demo-tier hourly quota
-        // (50 req/hr) even when the total for this run is well under 50, if any earlier search
-        // traffic already spent part of the same rolling hour. A small fixed spacing keeps every
-        // run's own Unsplash traffic self-throttled instead of relying solely on 429/403 retry.
-        if(unsplashCallCount>0)await new Promise(resolve=>setTimeout(resolve,1500));
-        unsplashCallCount++;
+        const spacing=Math.max(0,1500-(Date.now()-unsplashLastCallAt));
+        if(unsplashCallCount>0&&spacing>0)await new Promise(resolve=>setTimeout(resolve,spacing));
+        unsplashCallCount++;unsplashLastCallAt=Date.now();
         const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
-      // PIXABAY SIGNED-URL EXPIRY (2026-08-02): candidates.json's downloadUrl is a time-limited signed
-      // link captured at search time -- a batch that sits between --candidates and --apply-selections
-      // (real for this pipeline: shortlist/strips/review/history:review all happen in between) can
-      // outlive it, and Pixabay returns "400 This URL is invalid or has expired." We cannot refresh it
-      // in candidates.json itself (that would change the file's bytes and re-trigger the exact
-      // shortlist/selections/misses wipe this incident just recovered from) -- so always fetch a fresh
-      // signed URL for a pixabay pick right before download and use it for this transfer only; on any
-      // refresh-call failure, fall through with the original URL and let the real error surface below.
-      let downloadUrl = job.selected.downloadUrl;
-      if (job.selected.provider === "pixabay") {
-        try { downloadUrl = await refreshPixabayUrl(job.selected.providerId, job.selected.mediaType, env); }
-        catch { /* refresh failed -- fall through with the original URL */ }
+      let downloadUrl=job.selected.downloadUrl;
+      if(job.selected.provider==="pixabay"){
+        try { downloadUrl=await refreshPixabayUrl(job.selected.providerId,job.selected.mediaType,env); }
+        catch { /* refresh failed -- the original URL will surface the real transfer error */ }
       }
-      const transfer = job.selected.provider === "youtube"
-        ? await materializeYoutubeSource(downloadUrl, staged, {maxDurationSec:300})
-        : await materializeSource(downloadUrl, staged, {maxBytes:1_200_000_000, timeoutMs:240000, expectedKind:job.selected.mediaType});
+      const ext=extnameOf(downloadUrl)||(job.selected.mediaType==="video"?".mp4":job.selected.mediaType==="audio"?".mp3":".bin");
+      const temp=path.join(applySourceDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}${ext}.tmp`);
+      const file=path.join(applySourceDir,`${sourceKey}${ext}`);
+      try {
+        const transfer=job.selected.provider==="youtube"
+          ? await materializeYoutubeSource(downloadUrl,temp,{maxDurationSec:300})
+          : await materializeSource(downloadUrl,temp,{maxBytes:1_200_000_000,timeoutMs:240000,expectedKind:job.selected.mediaType});
+        if(!(await verifyMaterializedKind(temp,transfer.detectedKind||job.selected.mediaType)))throw new Error(`${job.item.name}: downloaded source failed ${transfer.detectedKind||job.selected.mediaType} verification`);
+        fs.renameSync(temp,file);
+        return {file,transfer,sourceKey,mediaSha256:sha256File(file)};
+      } catch(error) { fs.rmSync(temp,{force:true});throw error; }
+    })();
+    applySourcePromises.set(sourceKey,promise);
+    return promise;
+  };
+
+  const applyOne=async job=>{
+      const staged = path.join(staging,path.basename(job.dest));
+      const source=await applySourceFor(job);
+      linkOrCopyAtomic(source.file,staged);
+      const transfer=source.transfer;
       if (transfer.detectedKind === "document" && !/\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.[^.]+$/, ".pdf");
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
@@ -1426,8 +1442,13 @@ async function applySelections() {
         }
       }
       if(!job.staged)job.staged = staged;
-      job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia};
-    }
+      job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia,sourceIdentity:source.sourceKey,sourceMediaSha256:source.mediaSha256};
+  };
+
+  try {
+    const applyResults=await runProviderFairBounded(prepared,applyOne,{globalConcurrency:4,providerOf:job=>job.selected.provider});
+    const applyFailures=applyResults.map((result,index)=>result?.ok?null:`${prepared[index].item.name}: ${result?.error?.message||"apply failed"}`).filter(Boolean);
+    if(applyFailures.length)throw new Error(`selection apply failed for ${applyFailures.length} allocation(s): ${applyFailures.join(" | ")}`);
 
     for (const job of prepared) {
       const backup = `${job.dest}.pre-apply-${process.pid}`;
