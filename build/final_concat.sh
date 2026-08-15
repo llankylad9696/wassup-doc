@@ -53,56 +53,9 @@ ffmpeg -y -f concat -safe 0 -i "$CHAPTERS/concat.txt" \
 echo "=== Checking concat duration ==="
 ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP_CONCAT"
 
-echo "=== Mixing BGM underneath (sidechain-ducked, master §3.6) ==="
-# Locked channel mix: no environment override can silently change the approved master.
-BGM_IDLE="0.12"
-DUCK_THRESH="0.02"
-DUCK_RATIO="10"
+echo "=== Mixing reviewed timed music underneath (sidechain-ducked, master §3.6) ==="
 DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP_CONCAT")
-BGM_DIR="$ROOT/assets/bgm"
-# RIGOROUS BGM SELECTION (2026-07-13, user-directed, all projects): pure random shuffle was the
-# LEAST rigorous asset decision in the whole pipeline — every other asset type now requires an
-# explicit, reasoned pick (fetch_stock/fetch_archive/fetch_openmedia candidates review,
-# fetch_sfx --pick+--reason). BGM should be a deliberate storyboard-time mood/pacing decision,
-# not a coin flip at concat time. The locked storyboard selection is the only legal source.
-SB_FINAL="$(dirname "$0")/storyboard/final.json"
-[ -f "$SB_FINAL" ] || { echo "HARD STOP: locked storyboard final is missing; no BGM fallback exists"; exit 1; }
-BGM_DEFERRED=$(node -e '
-  const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
-  const s=f.bgmSelection||{};
-  process.stdout.write(s.deferred===true ? "1" : "0");
-' "$SB_FINAL")
-if [ "$BGM_DEFERRED" = "1" ]; then
-  # DEFERRED BGM (2026-08-03, user-directed standing default): score generation was unavailable
-  # at storyboard-lock time. Ship the concat with narration/SFX only; BGM is mixed in later as its
-  # own separate post-final step (never silently skipped without a record of why).
-  echo "BGM: deferred at storyboard lock (score generation unavailable) -- shipping this concat without BGM; add it later as a separate post-final mix step"
-  cp "$TMP_CONCAT" "$TMP_FINAL"
-else
-BGM_FROM_SB=$(node -e '
-  const f=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
-  const s=f.bgmSelection||{};
-  if(typeof s.file!=="string"||s.file.length<5||typeof s.reason!=="string"||s.reason.length<40||Number(s.candidatesConsidered)<3) process.exit(2);
-  process.stdout.write(s.file);
-' "$SB_FINAL") || { echo "HARD STOP: storyboard bgmSelection lacks file, substantive reason, or >=3 compared candidates"; exit 1; }
-[ "$BGM_FROM_SB" = "$(basename "$BGM_FROM_SB")" ] || { echo "HARD STOP: storyboard BGM must be a basename inside assets/bgm"; exit 1; }
-BGM="$BGM_DIR/$BGM_FROM_SB"
-[ -s "$BGM" ] || { echo "HARD STOP: storyboard-selected BGM is missing or empty: $BGM_FROM_SB"; exit 1; }
-echo "BGM (storyboard-selected): $BGM_FROM_SB"
-echo "BGM track: $BGM"
-
-ffmpeg -y -i "$TMP_CONCAT" \
-  -stream_loop -1 -i "$BGM" \
-  -filter_complex \
-  "[0:a]asplit=2[vo][sc]; \
-   [1:a]volume=${BGM_IDLE},afade=t=in:st=0:d=3,afade=t=out:st=$(awk "BEGIN{print $DUR - 4}"):d=4[bgmpre]; \
-   [bgmpre][sc]sidechaincompress=threshold=${DUCK_THRESH}:ratio=${DUCK_RATIO}:attack=180:release=650:makeup=1[bgmduck]; \
-   [vo][bgmduck]amix=inputs=2:duration=first:normalize=0[mixed]; \
-   [mixed]loudnorm=I=-16:TP=-1.5:LRA=11[out]" \
-  -map 0:v -map "[out]" \
-  -c:v copy -c:a aac -b:a 192k \
-  "$TMP_FINAL"
-fi
+node build/tools/mix_final_audio.mjs --episode "$EPISODE_ID" --input "$TMP_CONCAT" --output "$TMP_FINAL" --duration "$DUR" --manifest assets/audio/music/music_manifest.json
 
 echo "=== Final ==="
 node build/tools/verify_final_media.mjs "$EPISODE_ID" --candidate

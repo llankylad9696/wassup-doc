@@ -173,6 +173,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/sourcing_policy.mjs",
   "build/tools/lib/provider_essentiality.mjs",
   "build/tools/lib/render_fingerprint.mjs",
+  "build/tools/lib/audio_timeline.mjs",
   "build/tools/lib/episode_mode.mjs",
   "build/tools/state.mjs",
   "build/tools/final_acceptance.mjs",
@@ -191,12 +192,14 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/reset_episode.mjs",
   "build/tools/prepare_concat.mjs",
   "build/tools/verify_final_media.mjs",
+  "build/tools/mix_final_audio.mjs",
   "build/final_concat.sh",
   "build/tools/media_census.mjs",
   "build/tools/storyboard_cycle.mjs",
   "build/tools/compile_storyboard.mjs",
   "build/tools/validate_media_plan.mjs",
   "build/tools/validate_music_plan.mjs",
+  "build/tools/validate_sfx_plan.mjs",
   "build/tools/validate_script_package.mjs",
   "build/tools/verify_library_review.mjs",
   "build/tools/verify_generated_media.mjs",
@@ -272,6 +275,7 @@ export const GATE_FILES_HARDCODED = [
   // regression proof; otherwise a future change could weaken the control-plane
   // contract while its production routes still appear intact.
   "build/tools/test_music_plan.mjs",
+  "build/tools/test_audio_timeline.mjs",
   "build/tools/test_grocery_sourcing.mjs",
   "build/tools/test_execution_blueprint.mjs",
   // Pins the canonical-transcript contract (2026-08-07), including the repo-wide scan that stops

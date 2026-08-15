@@ -112,7 +112,7 @@ if (!applying) {
       continue;
     }
     if (cue.mode === "owned-library") {
-      manifest.cues.push({id: cue.id, mode: cue.mode, file: cue.file, rightsEvidence: cue.rightsEvidence, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, mix, status: "selected-owned"});
+      manifest.cues.push({id: cue.id, mode: cue.mode, file: cue.file, fileSha256: sha256File(path.resolve(ROOT,cue.file)), rightsEvidence: cue.rightsEvidence, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, mix, status: "selected-owned"});
       continue;
     }
     const group = candidateManifest.candidates.find(item => item.cueId === cue.id);
@@ -121,7 +121,7 @@ if (!applying) {
     const extension = path.extname(pick.file) || ".mp3";
     const destination = path.join(selectedDir, `${safeName(cue.id)}${extension}`);
     fs.copyFileSync(path.resolve(ROOT, pick.file), destination);
-    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), sourceCandidate: pick.candidateId, provider: pick.provider, taskId: pick.taskId, prompt: pick.prompt, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
+    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), fileSha256: sha256File(destination), sourceCandidate: pick.candidateId, provider: pick.provider, taskId: pick.taskId, prompt: pick.prompt, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
     console.log(`MUSIC SELECTED ${cue.id}: ${pick.candidateId}`);
   }
   writeJson(path.join(selectedDir, "music_manifest.json"), manifest);

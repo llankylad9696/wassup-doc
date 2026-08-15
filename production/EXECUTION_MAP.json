@@ -605,7 +605,8 @@
       "requires": ["S18", "music:validate", "music", "music:review"],
       "evidence": [
         "build/music_plan.json",
-        "assets/audio/music/_review/review_attestation.json"
+        "assets/audio/music/_review/review_attestation.json",
+        "assets/audio/music/music_manifest.json"
       ],
       "next": "S20",
       "independentReview": true,
@@ -619,6 +620,15 @@
             "kind": "author",
             "owner": "outer-supervisor",
             "artifact": "build/music_plan.json",
+            "inputs": [
+              "scripts/EP###/script.md",
+              "scripts/EP###/beats.json",
+              "videos/EP###/build/transcript/audio.json",
+              "build/storyboard/media_census.json",
+              "build/intelligence/channel_profile.json",
+              "production/FORMAT_DNA.json",
+              "build/config/music_scoring_policy.json"
+            ],
             "constraints": [
               "transcript-script-structure",
               "FORMAT_DNA",
@@ -666,6 +676,7 @@
       "script": "sfx:review",
       "requires": ["S18"],
       "evidence": [
+        "build/sfx_generation_plan.json",
         "assets/audio/sfx/generated_sfx_manifest.json",
         "assets/audio/sfx/generated_sfx_review_attestation.json"
       ],
@@ -674,27 +685,37 @@
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
-        "reason": "The generated-SFX branch needs an episode-specific creative cue plan and a separately attested review; the sourced-SFX route remains available when it satisfies the cue need.",
+        "reason": "The episode SFX plan must truthfully choose zero generated cues or independently review every last-resort generated cue; exact timing and bytes are then consumed by final assembly.",
         "workflow": [
           {
-            "id": "source-sfx-candidates",
-            "kind": "producer",
-            "packageScript": "sfx",
-            "args": []
-          },
-          {
             "id": "author-generated-sfx-plan-if-needed",
-            "kind": "author-if-generated",
+            "kind": "author",
             "owner": "outer-supervisor",
             "artifact": "build/sfx_generation_plan.json",
+            "inputs": [
+              "scripts/EP###/beats.json",
+              "videos/EP###/build/transcript/audio.json",
+              "build/storyboard/media_census.json",
+              "assets/history/_review/review_attestation.json",
+              "production/OWNED_SFX_LIBRARY.json",
+              "build/music_plan.json"
+            ],
             "constraints": [
               "beat-and-transition-intents",
-              "last-resort-miss-evidence"
+              "last-resort-miss-evidence",
+              "exact-startSec-and-volume-for-every-generated-cue",
+              "empty-cues-is-the-canonical-zero-generation-path"
             ]
           },
           {
+            "id": "validate-generated-sfx-plan",
+            "kind": "deterministic-validator",
+            "packageScript": "sfx:validate",
+            "args": ["build/sfx_generation_plan.json"]
+          },
+          {
             "id": "generate-sfx-if-needed",
-            "kind": "producer-if-generated",
+            "kind": "producer",
             "packageScript": "sfx:generate",
             "args": ["--plan", "build/sfx_generation_plan.json"]
           },
@@ -949,6 +970,7 @@
         "build/run_summary_identity.json",
         "build/run_summary_route.json",
         "build/final_media_pass.json",
+        "build/audio_mix_EP###.json",
         "build/semantic_qa_pass.json",
         "build/visual_qa_pass.json",
         "build/youtube_meta_pass.json",

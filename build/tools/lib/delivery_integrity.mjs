@@ -69,21 +69,29 @@ function validateVisual(root, episode, semanticSha) {
   for(const item of visual.renderHashes||[])if(!item.file||!item.sha256||!fs.existsSync(fullPath(root,item.file))||sha256File(root,item.file)!==item.sha256)throw new Error(`visual QA render is stale: ${item.file||"unknown"}`);
   if(!(visual.renderHashes||[]).length)throw new Error("visual QA has no current render fingerprints"); return visual;
 }
+function validateFinalMediaPass(root,episode){
+  const media=readJson(root,DELIVERY_FILES.media),final=String(media.final||"").replaceAll("\\","/");
+  if(media.episode!==episode||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current final MP4");
+  const mix={path:media.audio?.mixAttestation,sha256:media.audio?.mixAttestationSha256},music={path:media.audio?.musicManifest,sha256:media.audio?.musicManifestSha256},sfx={path:media.audio?.sfxManifest,sha256:media.audio?.sfxManifestSha256};assertBinding(root,mix,"audio mix attestation");assertBinding(root,music,"music manifest");assertBinding(root,sfx,"SFX manifest");
+  const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
+  for(const row of attestation.files||[])assertBinding(root,row,`audio source ${row.cueId||"unknown"}`);
+  return {media,final,attestation,mix,music,sfx};
+}
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
-  const media=readJson(root,DELIVERY_FILES.media),final=String(media.final||"").replaceAll("\\","/");if(media.episode!==episode||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current final MP4");
+  const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
   const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const meta=readJson(root,DELIVERY_FILES.metadata);
   if(meta.episode!==episode||meta.finalSha256!==media.finalSha256||!meta.transcriptSha256||!meta.youtubeSha256||!meta.srtSha256)throw new Error("metadata package is failed, incomplete, or not bound to current final");
-  return {routed,media,semantic,visual,meta,final};
+  return {routed,media,semantic,visual,meta,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
 }
 export function validateFinalization(root, episode) {
   const verify=readJson(root,DELIVERY_FILES.verification);if(verify.episode!==episode||verify.status!=="delivery-verified"||!verify.assemblyRunId)throw new Error("delivery verification is not valid for this episode");
   for(const [label,value] of Object.entries({route:verify.route,runSummary:verify.runSummary,runSummaryIdentity:verify.runSummaryIdentity,finalMediaPass:verify.finalMediaPass,semanticQa:verify.semanticQa,semanticReviewSheet:verify.semanticQa?.reviewSheet,visualQa:verify.visualQa,metadata:verify.metadata,final:verify.final,executionMap:verify.executionMap}))assertBinding(root,value,label);
-  return verify;
+  validateFinalMediaPass(root,episode);return verify;
 }
 export function validateClose(root, episode) {
   const complete=readJson(root,DELIVERY_FILES.complete);if(complete.episode!==episode||complete.status!=="production-delivery-complete"||!complete.assemblyRunId)throw new Error("delivery completion is not current for this episode");
   for(const [label,value] of Object.entries({deliveryVerification:complete.deliveryVerification,route:complete.route,runSummary:complete.runSummary,runSummaryIdentity:complete.runSummaryIdentity,finalMediaPass:complete.finalMediaPass,semanticQa:complete.semanticQa,semanticReviewSheet:complete.semanticQa?.reviewSheet,visualQa:complete.visualQa,metadata:complete.metadata,final:complete.final,executionMap:complete.executionMap}))assertBinding(root,value,label);
-  return complete;
+  validateFinalMediaPass(root,episode);return complete;
 }

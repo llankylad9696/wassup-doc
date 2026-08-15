@@ -28,8 +28,8 @@
 // bespoke treatment) — distinct from source:"archive" generic keyword fills, so gen.mjs/the
 // composition author can give it the deliberate, minimal-overlay treatment real footage deserves
 // rather than the standard b-roll-tint pattern.
-//   bgmSelection: { file: "<assets/bgm(_brand)/track.mp3 basename>", reason, candidatesConsidered }
-//     — a deliberate mood/pacing pick, not the old random-shuffle-at-concat-time default.
+//   musicTimeline: { manifest: "assets/audio/music/music_manifest.json", sha256, cueIds }
+//     — the reviewed timed score authority; assembly consumes this exact manifest, including silence.
 // MULTI-INTERVAL SOURCE REUSE (2026-07-13, user-directed): a long-form single source (e.g. a
 // 30-min archival video of an arrest) can legitimately supply footage to MORE THAN ONE beat, at
 // DIFFERENT non-overlapping intervals — this is opportunistic full-utilization, not the default.
@@ -88,6 +88,7 @@ import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
+import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -213,31 +214,13 @@ function validateBeats(doc, stage) {
     else if (!q.found && !hasSubstance(q.note)) errs.push(`footageResearch.specificQueries[${i}] "${q.query || "?"}": found:false needs a substantive note (what was tried / why nothing fit), not just the flag`);
   });
 
-  // RIGOROUS ASSET SELECTION, universal (2026-07-13, user-directed) — the same standard PASS 0
-  // set for footage now applies to every asset type, not just archive footage: a one-pass blind
-  // fetch/default-pick is not allowed anywhere. BGM specifically used to be pure random shuffle
-  // at concat time (final_concat.sh) — the least rigorous choice in the whole pipeline. It is now
-  // a deliberate storyboard-time decision, hard-gated the same way as nicheConfirmation.
-  const bgm = doc.bgmSelection;
-  // DEFERRED BGM (2026-08-03, user-directed standing default): when the score-generation route
-  // (Suno/AI33) is genuinely unavailable (rate-limited, down), BGM is not a lock blocker — skip it
-  // now and mix it in as its own step after final_concat, later. This is an explicit, honest
-  // "no music yet" state, never a fake selection to force the gate to pass.
-  if (bgm && bgm.deferred === true) {
-    if (!hasSubstance(bgm.reason, 30)) die(`${stage}: bgmSelection.deferred requires a substantive reason (why generation was unavailable, and that it will be mixed in post-concat later) — not a placeholder`);
-  } else {
-    if (!bgm || !bgm.file || !bgm.reason) die(`${stage}: no bgmSelection {file, reason, candidatesConsidered} — pick deliberately from assets/bgm/ and record why, or set {deferred:true, reason} to skip BGM for now and add it after final_concat. final_concat.sh has no random or environment fallback.`);
-    if (!(Number.isInteger(bgm.candidatesConsidered) && bgm.candidatesConsidered >= 3)) die(`${stage}: bgmSelection.candidatesConsidered must be an integer >=3 — a single un-compared track cannot lock`);
-    // PRESENCE-IS-NOT-CORRECTNESS: `reason` truthy ("x" passes) proved nothing about whether the
-    // pick was actually deliberate — require a real explanation of the mood/pacing fit.
-    if (!hasSubstance(bgm.reason)) die(`${stage}: bgmSelection.reason is missing or too thin ("${bgm.reason || ""}") — explain why "${bgm.file}" fits this episode's mood/pacing, not a placeholder`);
-    // BASENAME-ONLY (2026-07-13, real EP021 defect): final_concat.sh joins bgm.file onto its own
-    // BGM_DIR ("assets/bgm/" + bgm.file) — a file value that ALREADY includes the "assets/bgm/"
-    // prefix produces a doubled, nonexistent path ("assets/bgm/assets/bgm/track.mp3") and CONCAT
-    // hard-fails. This is exactly the kind of authoring mistake a schema check should make
-    // impossible rather than relying on the agent to remember the convention correctly every time.
-    if (/[\\/]/.test(bgm.file)) die(`${stage}: bgmSelection.file "${bgm.file}" must be a bare filename (e.g. "kitchen_glow.mp3"), not a path — final_concat.sh joins it onto assets/bgm/ itself; including the directory prefix produces a doubled, nonexistent path and hard-fails CONCAT.`);
-  }
+  // The reviewed S19 timeline is the sole score authority. Storyboard locks its exact bytes; final
+  // assembly validates and consumes the same manifest, so a single legacy BGM fallback cannot
+  // silently replace timed cues, intentional silence, or per-cue envelopes.
+  const music=doc.musicTimeline;
+  if(!music||typeof music.manifest!=="string"||music.manifest!=="assets/audio/music/music_manifest.json"||!/^[a-f0-9]{64}$/i.test(String(music.sha256||""))||!Array.isArray(music.cueIds)||!music.cueIds.length)die(`${stage}: musicTimeline must bind the reviewed assets/audio/music/music_manifest.json with sha256 and cueIds[]`);
+  let timeline;try{timeline=validateMusicTimeline({root:ROOT,episode:doc.episode,manifestFile:music.manifest,expectedDuration:Number(doc.durationSec)});}catch(error){die(`${stage}: ${error.message}`);}
+  if(timeline.manifestSha256!==music.sha256||JSON.stringify(timeline.cues.map(cue=>cue.id))!==JSON.stringify(music.cueIds))die(`${stage}: musicTimeline does not describe this episode's current reviewed cue set`);
 
   const beats = doc.beats || [];
   if (beats.length < 5) die(`${stage}: only ${beats.length} beats — a full episode plan has every scene`);

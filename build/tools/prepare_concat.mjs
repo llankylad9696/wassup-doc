@@ -16,7 +16,7 @@ const {CHAPTERS}=await import(new URL(`../data.mjs?t=${Date.now()}`,import.meta.
 if(!Array.isArray(CHAPTERS)||!CHAPTERS.length)throw new Error("build/data.mjs has no ordered CHAPTERS array");
 const chaptersRoot=path.join(ROOT,"videos",EP,"chapters"),listFile=path.join(chaptersRoot,"concat.txt");
 const manifestFile=path.join(ROOT,"build",`concat_manifest_${EP}.json`),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const probe=file=>JSON.parse(execFileSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",file],{encoding:"utf8",shell:false}));
+const probe=file=>JSON.parse(execFileSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",file],{encoding:"utf8",shell:false}));
 const entries=[];
 for(const chapter of CHAPTERS){
   // chapter.id is interpolated straight into paths under chaptersRoot. data.mjs is repo-controlled,

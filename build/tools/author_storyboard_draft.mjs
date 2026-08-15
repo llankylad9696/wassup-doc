@@ -23,7 +23,7 @@
 //   node build/tools/author_storyboard_draft.mjs --out build/storyboard/draft_storyboard.json
 //     [--census build/storyboard/media_census.json] [--plan build/media_plan.json]
 //     [--manifest assets/history/history_manifest.json]
-//     [--music-selections assets/audio/music/_review/selections.json]
+//     [--music-manifest assets/audio/music/music_manifest.json]
 //     [--style-profile listicle_senior]
 //
 // Output is the raw storyboard object (episode/styleProfile/.../beats[]) -- NOT wrapped in a
@@ -32,6 +32,7 @@
 // copy the same object verbatim to build/storyboard/final.json for the last/clean revision.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
@@ -47,7 +48,7 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const censusPath = path.resolve(ROOT, value("--census", "build/storyboard/media_census.json"));
 const planPath = path.resolve(ROOT, value("--plan", "build/media_plan.json"));
 const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/history_manifest.json"));
-const musicSelPath = path.resolve(ROOT, value("--music-selections", "assets/audio/music/_review/selections.json"));
+const musicManifestPath = path.resolve(ROOT, value("--music-manifest", "assets/audio/music/music_manifest.json"));
 const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence.json");
 const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
@@ -79,7 +80,9 @@ const stylePath = path.resolve(ROOT, "build", "style_profiles", `${styleProfileI
 if (!fs.existsSync(stylePath)) throw new Error(`author_storyboard_draft: style profile "${styleProfileId}" resolved from ${styleProfileOverride ? "--style-profile" : "channel_profile.json profile_mix"} but build/style_profiles/${styleProfileId}.json does not exist`);
 const style = readJson(stylePath);
 console.error(`author_storyboard_draft: style profile "${styleProfileId}" (${styleProfileOverride ? "explicit --style-profile override" : `channel_profile.json profile_mix dominant, confidence ${channelProfile.confidence}`})`);
-const musicSelections = fs.existsSync(musicSelPath) ? readJson(musicSelPath) : null;
+if(!fs.existsSync(musicManifestPath))throw new Error(`author_storyboard_draft: reviewed music manifest is missing: ${path.relative(ROOT,musicManifestPath)}`);
+const musicManifest=readJson(musicManifestPath),musicManifestSha256=crypto.createHash("sha256").update(fs.readFileSync(musicManifestPath)).digest("hex");
+if(musicManifest.schemaVersion!==2||musicManifest.episode!==census.episode||!Array.isArray(musicManifest.cues)||!musicManifest.cues.length)throw new Error("author_storyboard_draft: reviewed music manifest is legacy, empty, or belongs to another episode");
 
 const manifestByName = new Map((manifest.assets || []).map((a) => [a.name, a]));
 const manifestByBasename = new Map((manifest.assets || []).map((a) => [path.basename(String(a.file || "")), a]));
@@ -341,10 +344,6 @@ const beatDecisions = beats.map((b) => ({
 
 for (const b of beats) { delete b._pacing; delete b._productionClass; }
 
-const bgmFiles = fs.existsSync(path.join(ROOT, "assets", "bgm")) ? fs.readdirSync(path.join(ROOT, "assets", "bgm")).filter((f) => /\.mp3$/i.test(f)) : [];
-const musicPick = musicSelections?.selections ? Object.values(musicSelections.selections)[0] : null;
-const bgmFile = bgmFiles.find((f) => f.includes(census.episode?.toLowerCase?.() || "")) || bgmFiles[0];
-
 // EDITORIAL LAYER (2026-08-09, Phase 3.0 slice B). This tool assembles what is transcription and
 // leaves what is judgment to the author -- editorialScenes[] is entirely judgment (card copy,
 // placement, chapter grouping), so it is never generated here. Three states stay separate:
@@ -458,11 +457,11 @@ const storyboard = {
     specificQueries: [],
     note: `Specific-footage research was performed exhaustively at the S08-S17 sourcing stage (media_census.mjs), not re-run here: every allocation's media_plan.json item carries its own searchPasses[] (literal-subject/named-entity/date-era/location/primary-source-artifact/archival-audiovisual/contextual-substitute) and every documented miss is recorded in assets/history/_review/library_miss_*.json. This storyboard stage binds those already-verified results rather than re-searching.`,
   },
-  bgmSelection: bgmFile ? {
-    file: bgmFile,
-    reason: musicPick?.reason || "Selected as the locked episode BGM per S18 music review.",
-    candidatesConsidered: Array.isArray(musicPick?.rejected) ? musicPick.rejected.length + 1 : 4,
-  } : undefined,
+  musicTimeline: {
+    manifest: path.relative(ROOT,musicManifestPath).replaceAll("\\","/"),
+    sha256: musicManifestSha256,
+    cueIds: musicManifest.cues.map(cue=>cue.id),
+  },
   pacingPlan: { beatDecisions },
   beats,
 };

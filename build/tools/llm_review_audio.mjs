@@ -17,6 +17,7 @@
 //   node build/tools/llm_review_audio.mjs --type sfx --manifest <generated_sfx_manifest.json> --out <review.json>
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -140,7 +141,8 @@ const runSfx = async () => {
   const manifest = read(manifestFile);
   const cueList = manifest.cues || [];
   const cues = new Array(cueList.length);
-  const flush = () => fs.writeFileSync(outFile, `${JSON.stringify({ cues: cues.filter(Boolean) }, null, 2)}\n`);
+  const manifestSha256=crypto.createHash("sha256").update(fs.readFileSync(manifestFile)).digest("hex");
+  const flush = () => fs.writeFileSync(outFile, `${JSON.stringify({producerRunId:manifest.producerRunId,manifestSha256,cues: cues.filter(Boolean) }, null, 2)}\n`);
 
   await runWithConcurrency(cueList, async (cue, i) => {
     const audioFile = path.resolve(ROOT, cue.file);
