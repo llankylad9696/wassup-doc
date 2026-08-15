@@ -44,6 +44,12 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
+// Gate reapproval is maintenance/change-control, not the S02 production-mode producer.  The
+// public npm route stays user-compatible, but its journal identity must never complete or fail
+// an episode stage merely because it shares the same package entry point.
+const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
+  ? "production-gate-reapproval"
+  : stage;
 function bundledBinary(name){
   const arch=process.arch==="ia32"?"ia32":"x64";
   const candidates=name==="ffmpeg"
@@ -79,7 +85,7 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 // An approved stage may launch a tightly bound helper (for example preflight's media-provider
 // probe). The helper receives the same unforgeable token and this owner PID; stage_context
 // accepts only that exact descendant relationship, never a copied run ID by itself.
-const tracker=beginStage(stage,{next,command:childArgv,details:{internalTokenHash,approvedScript,allowDescendants:true}});
+const tracker=beginStage(journalStage,{next,command:childArgv,details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});

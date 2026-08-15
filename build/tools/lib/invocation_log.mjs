@@ -47,7 +47,14 @@ export function logInvocation({tool,args,exitCode,outputSummary}){
 
 export function autoLogInvocation(tool,args){
   globalThis.__invocationStartedAt=new Date().toISOString();let logged=false,summary="";
+  const finish=({tool:finalTool=tool,args:finalArgs=args,exitCode=process.exitCode??0,outputSummary=summary}={})=>{
+    if(logged)return false;
+    logInvocation({tool:finalTool,args:finalArgs,exitCode,outputSummary});
+    logged=true;
+    return true;
+  };
   process.on("uncaughtExceptionMonitor",error=>{summary=`uncaught: ${error?.message||error}`;});
   process.on("unhandledRejection",reason=>{summary=`unhandled rejection: ${reason?.message||reason}`;process.exitCode=1;});
-  process.on("exit",code=>{if(logged)return;logged=true;try{logInvocation({tool,args,exitCode:code,outputSummary:summary});}catch(error){console.error(`(invocation_log) HARD FAIL: ${error.message}`);process.exitCode=1;}});
+  process.on("exit",code=>{if(logged)return;try{finish({exitCode:code,outputSummary:summary});}catch(error){console.error(`(invocation_log) HARD FAIL: ${error.message}`);process.exitCode=1;}});
+  return finish;
 }

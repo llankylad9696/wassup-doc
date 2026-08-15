@@ -108,6 +108,7 @@
       "script": "mode",
       "requires": ["S01"],
       "evidence": ["build/production_mode.json", "production/SUPERVISOR_POLICY.json"],
+      "journalExcludeArgs": ["--reapprove-gates"],
       "recoveryValidator": "production-mode-startup-v1",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S03"

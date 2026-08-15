@@ -21,11 +21,11 @@
 //      mid-episode is detected by pipeline.contract.mjs's declaredAt-vs-first-artifact check.)
 import fs from "node:fs";
 import path from "node:path";
-import { autoLogInvocation, logInvocation } from "./lib/invocation_log.mjs";
+import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { pinGateManifest, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 
 const ROOT = process.cwd();
-autoLogInvocation("production_mode.mjs", process.argv.slice(2));
+const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
 const argv = process.argv.slice(2);
 const get = (f, d) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : d; };
 const MODES = ["claude-only", "codex-only", "claude+codex"];
@@ -46,12 +46,12 @@ if (argv.includes("--reapprove-gates")) {
   const agent = String(process.env.PRODUCTION_AGENT || "").toLowerCase();
   if (agent !== "user" || process.stdin.isTTY !== true || process.stdout.isTTY !== true) {
     console.error("REFUSED: gate re-approval is user-terminal-only and requires an interactive terminal with PRODUCTION_AGENT=user.");
-    logInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 1,
+    finishInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 1,
       outputSummary: `REFUSED non-user gate re-approval attempt by agent-env "${agent}" — reason: ${reason}` });
     process.exit(1);
   }
   const doc = pinGateManifest({ reason, reapprove: true });
-  logInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 0,
+  finishInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 0,
     outputSummary: `GATE BASELINE RE-PINNED by agent-env "${agent}" — reason: ${reason}` });
   console.log(`✔ gate baseline re-pinned (${Object.keys(doc.files).length} files) at ${doc.pinnedAt}`);
   console.log(`  attribution: PRODUCTION_AGENT="${agent}" — logged to build/tool_invocation_log.json.`);

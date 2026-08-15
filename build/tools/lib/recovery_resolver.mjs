@@ -32,9 +32,15 @@ const journalNames = (stage) =>
   Array.isArray(stage.journalNames) && stage.journalNames.length
     ? stage.journalNames.filter(Boolean)
     : namesFor(stage);
+const journalEventEligible=(stage,event)=>{
+  const excluded=Array.isArray(stage.journalExcludeArgs)?stage.journalExcludeArgs.filter(Boolean):[];
+  if(!excluded.length)return true;
+  const command=Array.isArray(event?.command)?event.command.map(String):[];
+  return !excluded.some(value=>command.includes(String(value)));
+};
 const eventFor = (stage, journal, episode) => {
-  const names=journalNames(stage), indexed=names.map(name=>indexedTerminalEvent(journal,episode,name)).filter(Boolean);
-  return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)),...indexed]
+  const names=journalNames(stage), indexed=names.map(name=>indexedTerminalEvent(journal,episode,name)).filter(event=>event&&journalEventEligible(stage,event));
+  return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)&&journalEventEligible(stage,x)),...indexed]
     .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
     .at(-1) || null;
 };
@@ -283,7 +289,7 @@ export function resolveRecovery({
     if (stage.recoveryExcluded === true) continue;
     const event = eventFor(stage, journal, episode),
       active = Object.values(journal.active || {}).find(
-        (x) => x.episode === episode && journalNames(stage).includes(x.stage),
+        (x) => x.episode === episode && journalNames(stage).includes(x.stage) && journalEventEligible(stage,x),
       );
     let state = RecoveryState.NOT_STARTED,
       reason = "no valid producer completion",
