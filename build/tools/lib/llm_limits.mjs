@@ -117,6 +117,12 @@ export const MEDIA_REVIEW_MIN_CONCURRENCY = 12;
 export const MEDIA_REVIEW_MAX_CONCURRENCY = 48;
 export const MEDIA_REVIEW_LANES_PER_CREDENTIAL = 2;
 export const MEDIA_REVIEW_SHARED_SCOPE_MAX_CONCURRENCY = 6;
+// Keep a cross-process warm-up brake after a synchronized provider throttle.  A one-minute
+// Retry-After only protects the current calls; immediately rebuilding a 38-lane pool after that
+// minute recreates the same burst before the provider's rolling minute/TPM window has recovered.
+// The breaker still ramps back to the configured key-derived capacity once this observation window
+// is quiet, so healthy pools are not permanently underfilled.
+export const MEDIA_REVIEW_SHARED_SCOPE_LOOKBACK_MS = 30 * 60 * 1000;
 
 /** Count distinct non-empty Gemini quota units without exposing their values. */
 export function configuredGeminiKeyCount(env = {}) {
@@ -136,7 +142,7 @@ export function configuredGeminiKeyCount(env = {}) {
 /** Detect recent cross-key Gemini throttling without exposing keys or treating one failed key as a
  * project outage. The runtime observation is deliberately short-lived so a healthy pool can ramp
  * back up after the provider window clears. */
-export function recentGeminiSharedScopeSignal(root, lookbackMs = 10 * 60 * 1000) {
+export function recentGeminiSharedScopeSignal(root, lookbackMs = MEDIA_REVIEW_SHARED_SCOPE_LOOKBACK_MS) {
   try {
     const state = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
     const now = Date.now();

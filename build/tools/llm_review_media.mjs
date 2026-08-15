@@ -871,11 +871,12 @@ const run = async () => {
         const pool = passing.length ? passing : tolerating;
         const winner = pool.slice().sort((a, b) => b.weighted - a.weighted || String(a.candidate.id).localeCompare(String(b.candidate.id)))[0];
         if (!winner) return { ok: false, name: NAME, error: `single-item review produced no selectable verdict for "${NAME}"` };
+        const assembled = assembleSelection(scored, winner.candidate.id, passing.length ? "strict" : "tolerant");
         return {
           ok: true,
           name: NAME,
-          pickId: winner.candidate.id,
-          selection: assembleSelection(scored, winner.candidate.id, passing.length ? "strict" : "tolerant"),
+          pickId: assembled.pickId,
+          selection: assembled.selection,
           candidateVerdicts: scored.candidateVerdicts,
           costUsd: scored.costUsd || 0,
           cacheHit: scored.cacheHit,
