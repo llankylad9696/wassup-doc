@@ -855,15 +855,42 @@ const geminiCapacityCooling = () => {
 
 const run = async () => {
   if (!ALL) {
-    const result = await reviewItem(NAME);
+    // The single-item diagnostic route must use the same scorer as --all.  The old
+    // reviewItem() helper was removed when scoring and global assignment were split, but this
+    // branch kept calling it; every --name invocation therefore failed before touching the ledger.
+    // Score the beat, choose its strongest strict/tolerant result deterministically, and assemble
+    // the exact same evidence-carrying selection that the --all reducer would produce.
+    const scored = await scoreBeat(NAME);
+    const result = scored.ok
+      ? (() => {
+        const passing = scored.scored.filter((row) => row.passesFloor);
+        const tolerating = scored.scored.filter((row) => !row.passesFloor && row.passesTolerance);
+        const pool = passing.length ? passing : tolerating;
+        const winner = pool.slice().sort((a, b) => b.weighted - a.weighted || String(a.candidate.id).localeCompare(String(b.candidate.id)))[0];
+        if (!winner) return { ok: false, name: NAME, error: `single-item review produced no selectable verdict for "${NAME}"` };
+        return {
+          ok: true,
+          name: NAME,
+          pickId: winner.candidate.id,
+          selection: assembleSelection(scored, winner.candidate.id, passing.length ? "strict" : "tolerant"),
+          candidateVerdicts: scored.candidateVerdicts,
+          costUsd: scored.costUsd || 0,
+          cacheHit: scored.cacheHit,
+        };
+      })()
+      : scored;
     // FIX (2026-07-30): this used to exit with NO message at all on failure -- confirmed live,
     // debugging a genuine collision fix took far longer than it should have because `--name X`
     // failing gave zero indication of why, unlike --all's per-item failure log. Surface the same
     // reason --all already prints before exiting.
     if (!result.ok) { console.error(`llm_review_media: ${NAME}: ${result.error || result.fallback || "no reason recorded"}`); process.exit(result.fallback ? 3 : 1); }
     selectionDoc.items[NAME] = result.selection;
+    if (result.candidateVerdicts?.length) {
+      selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
+      selectionDoc.candidateVerdicts[NAME] = result.candidateVerdicts;
+    }
     flush();
-    console.log(`llm_review_media: wrote selections.items["${NAME}"] (pick ${result.pickId}, cost $${result.costUsd.toFixed(6)}, cache=${result.cacheHit}). Run npm run history:review separately to independently verify this evidence.`);
+    console.log(`llm_review_media: wrote selections.items["${NAME}"] (pick ${result.pickId}, cost $${Number(result.costUsd || 0).toFixed(6)}, cache=${result.cacheHit}). Run npm run history:review separately to independently verify this evidence.`);
     return;
   }
 
