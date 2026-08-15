@@ -124,7 +124,15 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
     if(result===false||result?.ok===false)throw new Error("provider live verification failed");
     atomic(path.join(root,d.providerDocs.statusFile),{schemaVersion:1,verifiedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.providerDocs.sourceFile)),method:"registered-provider-live-contract-probe"});actions.push({domain:"providerDocs",action:"refreshed"});
   }
-  if(!initial.llmCapabilities.fresh){await refreshLlm({root,dryRun:false});atomic(path.join(root,d.llmCapabilities.statusFile),{schemaVersion:1,checkedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.llmCapabilities.sourceFile)),method:"routed-model-live-probe"});actions.push({domain:"llmCapabilities",action:"refreshed"});}
+  if(!initial.llmCapabilities.fresh){
+    await refreshLlm({root,dryRun:false});
+    // refresh_capabilities writes the full model/pricing/deferred document. Preserve that payload
+    // and only stamp maintenance metadata; replacing it with a tiny status object discarded the
+    // live rates and made every subsequent spend entry look unpriced.
+    const capabilityFile=path.join(root,d.llmCapabilities.statusFile), current=readJson(capabilityFile,{})||{};
+    atomic(capabilityFile,{...current,schemaVersion:1,checkedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.llmCapabilities.sourceFile)),method:"routed-model-live-probe"});
+    actions.push({domain:"llmCapabilities",action:"refreshed",status:current.status||"PASS",deferred:current.deferred||[]});
+  }
   if(!initial.openCodeGo.fresh){const catalog=await refreshWorkers({root});if(catalog.authoritative!==true||catalog.stale===true)throw new Error(`OpenCode Go catalog refresh failed: ${catalog.refreshError||"not authoritative"}`);actions.push({domain:"openCodeGo",action:"refreshed",models:(catalog.models||[]).length});}
   if(!initial.providerLimits.fresh){const catalog=await refreshLimits({root,now});if(catalog.stale===true)throw new Error(`provider-limit catalog refresh failed: ${catalog.refreshError||"stale"}`);actions.push({domain:"providerLimits",action:"refreshed"});}
   const gateAfter=inspectGate(root);if(!gateAfter.ok)throw new Error(`maintenance changed protected control-plane bytes: ${gateAfter.reason||"gate drift"}`);

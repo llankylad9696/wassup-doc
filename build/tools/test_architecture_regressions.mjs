@@ -295,6 +295,7 @@ assert(/probeAlibaba/.test(capabilityRefreshSrc)&&/ALIBABA_KEY/.test(capabilityR
 assert(/path\.join\(ROOT,\s*["']build["'],\s*["']runtime["'],\s*["']maintenance["'],\s*["']llm_capabilities\.json/.test(capabilityRefreshSrc),"live LLM capability refresh must write runtime evidence, never mutate protected provider policy");
 assert(/"build",\s*"runtime",\s*"maintenance",\s*"llm_capabilities\.json/.test(llmClientSrc),"LLM cost resolution must consume fresh runtime capability evidence before static policy");
 assert(/deferred:\s*failures/.test(capabilityRefreshSrc)&&/status:\s*failures\.length\s*\?\s*["']DEGRADED["']/.test(capabilityRefreshSrc),"unavailable routed models must be recorded as deferred capability rather than aborting startup maintenance");
+assert(/const capabilityFile=path\.join\(root,d\.llmCapabilities\.statusFile\)/.test(maintenanceSource)&&/\.\.\.current/.test(maintenanceSource),"maintenance must preserve the full runtime LLM capability payload when stamping freshness");
 // These assertions were verified live to actually fire (not just written and trusted) against:
 // {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
