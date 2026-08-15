@@ -145,15 +145,17 @@ const isRateLimitFailure = (value) => {
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
-// A PRIOR RUN'S VERDICTS ARE NOT THIS RUN'S FRONTIER (2026-08-08). selections.json is read back in
-// so an interrupted run can resume, but candidateVerdicts is the record of what the CURRENT run
-// activated and judged -- it is what semanticPassGraph builds the edit from. Carrying a previous
-// pass's rows forward would let candidates this run never activated decide the video anyway: the
-// fixture ledger already holds verdicts for every reservoir candidate, so a full pass would honour
-// the initial budget in remote calls while quietly restoring the old 6-7-wide decision surface for
-// free. Every beat this run scores rewrites its own entry below; clearing first means a beat that
-// is NOT scored this pass cannot contribute stale edges either.
-if (ALL) selectionDoc.candidateVerdicts = {};
+// RESUMABLE FRONTIER CHECKPOINT (2026-08-15). An interrupted --all run must not throw away the
+// beat verdicts it already flushed: doing so re-hashes/re-reads the entire batch and can retransmit
+// uncached media on every restart. Preserve rows only when the immutable batch, producer run, and
+// review contract are identical; any changed plan, producer, prompt/rubric, or schema deliberately
+// starts a fresh frontier. The final verifier still checks every row and selection.
+const resumableFrontier = ALL &&
+  selectionDoc.batchHash === sheet.batchHash &&
+  selectionDoc.candidateProducerRunId === PRODUCER_RUN_ID &&
+  selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256 &&
+  selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
+if (ALL && !resumableFrontier) selectionDoc.candidateVerdicts = {};
 
 // Cross-allocation collision awareness (2026-07-29): genuinely comparing every candidate surfaced a
 // new problem -- several beats' honestly-best real candidate is the SAME asset (overlapping stock
@@ -822,6 +824,7 @@ const flush = () => {
   selectionDoc.reviewerRole = "independent-media-critic";
   selectionDoc.reviewerRunId = REVIEWER_RUN_ID;
   selectionDoc.candidateProducerRunId = PRODUCER_RUN_ID;
+  selectionDoc.reviewContractSha256 = REVIEW_CONTRACT_SHA256;
   // Sorted so the file is stable across runs that hit the same models in a different order.
   selectionDoc.reviewerModels = [...reviewerModels].sort();
   // Windows can briefly hold either the just-written temp file or the destination open while
