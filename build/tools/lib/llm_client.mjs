@@ -842,8 +842,17 @@ export async function runLlmTask(root, taskName, input = {}) {
       const models = callHasAudio
         ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
         : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
+      // MEDIA REVIEW IS A LITE/GEMMA-ONLY CONTRACT (2026-08-15). Regular Flash models have the
+      // smallest free-tier RPM/RPD budgets and are reserved for explicit audio/semantic tasks.
+      // Letting a high-volume media-review outage fall through to those models converts one
+      // multimodal incident into exhaustion of the scarce quality-sensitive pool. Audio/video
+      // media therefore uses only the two Flash-Lite routes; image/strip media uses Gemma first,
+      // then the same Lite routes. Other tasks retain their own configured fallback chains.
+      const mediaReviewModels = taskName === "media-review"
+        ? models.filter((model) => gemmaOrder.includes(model) || /gemini-.*flash-lite$/i.test(model))
+        : models;
       result = await callGemini({
-        root, env, models,
+        root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
       });
