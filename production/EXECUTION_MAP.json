@@ -477,6 +477,11 @@
         "owner": "persistent-supervisor",
         "classification": "persistent-supervisor-owned-stage",
         "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
+        "materializationRecovery": {
+          "stageId": "S14",
+          "requestFile": "assets/history/_review/frontier_expansion.json",
+          "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."
+        },
         "workflow": [
           {
             "id": "draft-independent-media-review",

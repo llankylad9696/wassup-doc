@@ -93,8 +93,13 @@ function writeCache(file, result) {
 // Verified live 2026-07-26: a real Gemini media-review response came back as "```json\n{...}\n```".
 function stripJsonFence(text) {
   const trimmed = String(text || "").trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenced ? fenced[1] : trimmed;
+  // Qwen's structured-output endpoint can append a closing markdown fence even when it omits the
+  // opening fence (observed in a live multimodal probe). Remove either side independently, then let
+  // JSON.parse remain the authority; never coerce prose into an object.
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
 }
 
 // LOCKED READ-MODIFY-WRITE (2026-08-05): this ledger is a shared budget-ceiling record read by
@@ -380,44 +385,144 @@ function modelCooldownActive(model, bucket = "legacy") {
   return false;
 }
 
-// Alibaba Model Studio OpenAI-compatible adapter. Text-only by design: multimodal work remains
-// on the separately-probed Gemini/Gemma routes until artifact transport and modality support are
-// independently verified. ALIBABA_BASE_URL is optional so the checked-in route is portable across
-// workspaces; the key is read only from the local .env and is never written to logs or ledgers.
-async function callAlibaba({ root, env, model, systemText, userText, jsonMode, maxTokens, thinking, limits }) {
+// Alibaba Model Studio OpenAI-compatible adapter. Qwen3.5-Omni-Flash is independently probed for
+// local image input and supports the same image/audio/video content shapes documented by Model
+// Studio. Keep the transport deliberately narrow: one local attachment per review, a hard 10 MB
+// Base64 ceiling, and no paid fallback when media is attached. ALIBABA_BASE_URL is optional so the
+// checked-in route is portable across workspaces; the key is read only from the local .env and is
+// never written to logs or ledgers.
+export const ALIBABA_MAX_INLINE_MEDIA_BYTES = 10 * 1024 * 1024;
+
+function alibabaAudioFormat(mimeType = "") {
+  const ext = String(mimeType).toLowerCase().split("/")[1]?.split(";")[0] || "";
+  return ({mpeg: "mp3", mpeg3: "mp3", "x-wav": "wav", wave: "wav", "3gpp": "3gp"})[ext] || ext || "wav";
+}
+
+/** Convert the internal {mimeType,base64} attachment contract to Qwen's documented content
+ * blocks. Exported so the no-network adapter regressions can pin the exact wire shape and size
+ * guard without ever reading a credential or calling the provider. */
+export function alibabaMediaContent(media = []) {
+  if (!Array.isArray(media) || media.length === 0) return [];
+  if (media.length > 1) throw new Error("Alibaba Qwen media review accepts one attachment per request");
+  return media.map((item, index) => {
+    const mimeType = String(item?.mimeType || "").toLowerCase();
+    const base64 = String(item?.base64 || "");
+    if (!base64 || !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mimeType))
+      throw new Error(`Alibaba Qwen attachment ${index + 1} is missing a valid MIME type or Base64 payload`);
+    const bytes = Buffer.byteLength(base64, "base64");
+    if (!Number.isFinite(bytes) || bytes <= 0) throw new Error(`Alibaba Qwen attachment ${index + 1} is empty or not valid Base64`);
+    if (bytes >= ALIBABA_MAX_INLINE_MEDIA_BYTES)
+      throw new Error(`Alibaba Qwen attachment ${index + 1} exceeds the documented 10 MB Base64 limit`);
+    if (mimeType.startsWith("image/")) return { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } };
+    if (mimeType.startsWith("audio/")) return { type: "input_audio", input_audio: { data: `data:;base64,${base64}`, format: alibabaAudioFormat(mimeType) } };
+    if (mimeType.startsWith("video/")) return { type: "video_url", video_url: { url: `data:${mimeType};base64,${base64}` } };
+    throw new Error(`Alibaba Qwen does not support attachment MIME type ${mimeType}`);
+  });
+}
+
+function qwenMediaEpisodeAuthorized(root, episode) {
+  if (!episode) return false;
+  try {
+    const file = path.join(root, "build", "runtime", "qwen_media_authorization.json");
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && doc.model === "qwen3.5-omni-flash" && doc.freeQuotaOnly === true && Array.isArray(doc.episodes) && doc.episodes.includes(episode);
+  } catch { return false; }
+}
+
+export function parseAlibabaStream(text) {
+  const chunks = String(text || "").split(/\r?\n/)
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .filter((line) => line && line !== "[DONE]")
+    .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+    .filter(Boolean);
+  const lastChoice = chunks.findLast((chunk) => chunk.choices?.[0])?.choices?.[0] || {};
+  return {
+    text: chunks.map((chunk) => chunk.choices?.[0]?.delta?.content || "").join(""),
+    finishReason: lastChoice.finish_reason || "",
+    usage: chunks.find((chunk) => chunk.usage)?.usage || {},
+    requestId: chunks.find((chunk) => chunk.id)?.id || "",
+    error: chunks.find((chunk) => chunk.error)?.error || null,
+  };
+}
+
+async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
+  const response = await request(url, options, timeoutMs);
+  let timer;
+  try {
+    const text = await Promise.race([
+      response.text(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          response.body?.cancel();
+          reject(Object.assign(new Error(`Alibaba streaming response exceeded ${timeoutMs}ms`), {status: 504}));
+        }, timeoutMs);
+      }),
+    ]);
+    const parsed = parseAlibabaStream(text);
+    if (parsed.error) throw Object.assign(new Error(parsed.error.message || "Alibaba streaming response failed"), {status: Number(parsed.error.code || 500), responseBody: JSON.stringify(parsed.error)});
+    return parsed;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, maxTokens, thinking, limits }) {
   const key = credential(env, "ALIBABA_KEY");
   if (!key) throw new Error("llm_client: ALIBABA_KEY is missing or PENDING in .env");
-  if (String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() !== "true" && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
+  const freeQuotaOnly = String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() === "true";
+  if (!freeQuotaOnly && media.length) throw new Error("llm_client: Alibaba multimodal review requires ALIBABA_FREE_QUOTA_ONLY=true; paid fallback is disabled");
+  if (!freeQuotaOnly && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
     throw new Error("llm_client: Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true (recommended) or explicitly ALIBABA_ALLOW_BILLING=true");
   const base = String(env.ALIBABA_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
   const messages = [];
   if (systemText) messages.push({ role: "system", content: systemText });
-  messages.push({ role: "user", content: userText });
+  const attachments = alibabaMediaContent(media);
+  messages.push({ role: "user", content: attachments.length ? [{ type: "text", text: userText }, ...attachments] : userText });
+  const hasAudio = attachments.some((item) => item.type === "input_audio");
   const body = { model, messages, max_tokens: maxTokens || 2000 };
-  if (thinking !== undefined) body.enable_thinking = !!thinking;
+  // Qwen3.5-Omni-Flash must run in non-thinking mode per the current Model Studio contract.
+  body.enable_thinking = thinking === undefined ? false : !!thinking;
   if (jsonMode) body.response_format = { type: "json_object" };
+  if (hasAudio) { body.stream = true; body.stream_options = { include_usage: true }; }
   if (persistedProviderCooldown(root, "alibaba", model)) {
     const error = new Error(`Alibaba ${model} is cooling down after a persisted quota response`);
     error.status = 429;
     throw error;
   }
   const bucket = quotaBucketId(key);
-  const available = checkAvailability(root, model, 0, limits, undefined, bucket);
-  if (!available.available) {
-    const error = new Error(`Alibaba ${model} rate budget unavailable until ${available.retryAfterAt || "later"}`);
+  const estimatedTokens = (maxTokens || 2000) + attachments.length * 2048;
+  let reserved = null, lastAvailability = null;
+  // A bounded reservation wait turns quota headroom into useful queueing without hammering a
+  // saturated bucket. It is deliberately short and finite: the supervisor's persisted cooldown
+  // remains the authority for a provider-wide outage, while this covers ordinary in-process RPM/TPM
+  // windows when several review lanes arrive at the same boundary together.
+  for (let attempt = 0; attempt < 3 && !reserved; attempt++) {
+    lastAvailability = checkAvailability(root, model, 0, limits, undefined, bucket);
+    if (lastAvailability.available) {
+      reserved = reserveIfAvailable(root, model, 0, limits, estimatedTokens, bucket);
+      if (reserved) break;
+    }
+    if (attempt >= 2) break;
+    const waitMs = Math.min(120_000, Math.max(250, Number(lastAvailability.retryAfterMs || 1000)));
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+  if (!reserved) {
+    const error = new Error(`Alibaba ${model} rate budget unavailable until ${lastAvailability?.retryAfterAt || "later"}`);
     error.status = 429;
-    error.retryAfterMs = available.retryAfterMs;
+    error.retryAfterMs = Number(lastAvailability?.retryAfterMs || 60_000);
     throw error;
   }
-  const reserved = reserveIfAvailable(root, model, 0, limits, maxTokens || 2000, bucket);
-  if (!reserved) throw new Error(`Alibaba ${model} could not reserve its bounded rate budget`);
   let json;
   try {
-    json = await requestJson(`${base}/chat/completions`, {
+    const requestOptions = {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify(body),
-    }, 90000);
+    };
+    json = hasAudio
+      ? await requestAlibabaStream(`${base}/chat/completions`, requestOptions, 120000)
+      : await requestJson(`${base}/chat/completions`, requestOptions, 90000);
     await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0), bucket);
   } catch (error) {
     if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
@@ -429,10 +534,11 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
     throw error;
   } finally { releaseReservation(reserved); }
   const choice = json.choices?.[0];
-  const text = choice?.message?.content ?? "";
+  const text = json.text ?? choice?.message?.content ?? "";
   const usage = json.usage || {};
   return {
     text,
+    modelUsed: model,
     finishReason: choice?.finish_reason || "",
     usage: {
       promptTokens: usage.prompt_tokens || usage.input_tokens || 0,
@@ -441,6 +547,7 @@ async function callAlibaba({ root, env, model, systemText, userText, jsonMode, m
       totalTokens: usage.total_tokens || 0,
     },
     requestId: json.id || json.request_id || "",
+    attempts: 1,
   };
 }
 function persistedModelCooldown(root, model, bucket = null) {
@@ -828,12 +935,12 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
-      if (spec.requiresVision || spec.requiresAudio || (Array.isArray(input.media) && input.media.length))
-        throw new Error(`llm_client: Alibaba route "${taskName}" is text-only and cannot receive media`);
+      if (taskName === "media-review-qwen" && !qwenMediaEpisodeAuthorized(root, episode))
+        throw new Error("llm_client: Qwen media review is not authorized for this episode; add an explicit free-quota runtime authorization first");
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
         systemText: input.systemText, userText: input.userText,
-        jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
+        media: input.media, jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list

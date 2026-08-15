@@ -7,6 +7,7 @@ import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity } from "./gate_integrity.mjs";
+import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -19,6 +20,32 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+/** A failed S15 review may have produced a current conflict-directed frontier request whose
+ * missing artifacts are the only reason the stage cannot finish. This helper is intentionally
+ * map-declared and hash/episode/pair bound: an old request, foreign episode, malformed pair, or
+ * unrelated semantic failure must never trigger an automatic S14 download. */
+export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null} = {}) {
+  const meta = stage?.persistentSupervisor?.materializationRecovery;
+  if (!meta?.stageId || !meta.requestFile) return null;
+  const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", episode));
+  if (!fs.existsSync(requestFile) || !fs.statSync(requestFile).isFile()) return null;
+  let requestSha256;
+  try { requestSha256 = sha(requestFile); } catch { return null; }
+  if (!requestSha256 || (beforeSha256 && requestSha256 === beforeSha256)) return null;
+  const candidatesFile = path.join(root, "assets/history/_review/candidates.json");
+  try {
+    const request = readJson(requestFile), candidates = readJson(candidatesFile);
+    const classified = classifyExpansionRequest({request, batchHash: candidates.batchHash, episode});
+    if (classified.state !== EXPANSION_REQUEST_STATE.CURRENT || !request.pairs.length) return null;
+    if (!candidates.items || typeof candidates.items !== "object") return null;
+    for (const pair of request.pairs) {
+      const allocation = candidates.items[pair?.name];
+      if (!allocation || !Array.isArray(allocation.candidates) || !allocation.candidates.some(candidate => candidate?.id === pair?.candidateId)) return null;
+    }
+    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId};
+  } catch { return null; }
+}
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
@@ -1403,6 +1430,13 @@ export class AutopilotSupervisor {
       if (staleStartupFailure)
         this.persist(dir, job, { failure: null, startupFailure: null });
       if (dryRun) return { status: "planned", stage: before.id };
+      const materializationMeta = before.persistentSupervisor?.materializationRecovery || null;
+      const materializationRequestFile = materializationMeta?.requestFile
+        ? path.join(this.root, String(materializationMeta.requestFile).replaceAll("EP###", job.episode))
+        : null;
+      const materializationRequestBeforeSha = materializationRequestFile && fs.existsSync(materializationRequestFile)
+        ? (() => { try { return sha(materializationRequestFile); } catch { return null; } })()
+        : null;
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
         priorProviderDefer = job.state?.failure?.classification === "provider-retryable" && job.state?.deferredWorker?.status === "deferred-rate-limit",
@@ -1489,7 +1523,78 @@ export class AutopilotSupervisor {
               : "unowned-boundary",
         };
       }
-      const providerDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
+      const initialProviderDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
+      if (!result?.ok && !initialProviderDeferred && materializationMeta) {
+        const recovery = materializationRecoveryEligibility({
+          root: this.root,
+          episode: job.episode,
+          stage: before,
+          beforeSha256: materializationRequestBeforeSha,
+        });
+        const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
+        if (recovery && recoveryStage) {
+          const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
+          const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75;
+          if (recoveryDeferred) {
+            const deferredAt = materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {
+              explicitAt: materialized.nextEligibleAt,
+              provider: materialized.provider,
+              nowMs: this.now(),
+            });
+            this.persist(dir, job, {
+              status: "claimed",
+              counters: { ...(job.state?.counters || {}), [recoveryStage.id]: { ...(job.state?.counters?.[recoveryStage.id] || {}), retries: 0, retryIdentity: recoveryStage.retryIdentity || null } },
+              deferredWorker: {
+                status: "deferred-rate-limit",
+                nextEligibleAt: deferredAt || null,
+                provider: materialized.provider || null,
+                reason: materialized.reason || "provider rate limit during materialization recovery",
+                recordedAt: this.timestamp(),
+              },
+              failure: null,
+              lastProgressStage: before.id,
+            });
+            return {
+              status: "deferred-rate-limit",
+              nextStage: recoveryStage.id,
+              nextEligibleAt: deferredAt || null,
+              provider: materialized.provider || null,
+              reason: materialized.reason || "provider rate limit during materialization recovery",
+              stagesProgressed: job.state?.stagesProgressed || [],
+            };
+          }
+          if (materialized?.ok) {
+            if (typeof this.executor.refreshCursor === "function") {
+              const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
+              if (!cursorAfterRecovery?.ok) {
+                this.persist(dir, job, {
+                  status: "repair-required",
+                  failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: recoveryStage.id, message: cursorAfterRecovery?.error || "cursor-refresh-after-materialization-recovery failed", recordedAt: this.timestamp()},
+                });
+                return {status: "repair-required", reason: "cursor-refresh-after-materialization-recovery"};
+              }
+            }
+            this.persist(dir, job, {
+              status: "claimed",
+              counters: { ...(job.state?.counters || {}), [before.id]: {...counters, retries: 0}, [recoveryStage.id]: {...(job.state?.counters?.[recoveryStage.id] || {}), retries: 0, noProgress: 0, retryIdentity: recoveryStage.retryIdentity || null} },
+              failure: null,
+              deferredWorker: null,
+              lastProgressStage: recoveryStage.id,
+              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, completedAt: this.timestamp()},
+            });
+            return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
+          }
+          const recoveryClassification = materialized?.classification || "nonretryable";
+          this.persist(dir, job, {
+            status: statusForFailure(recoveryClassification),
+            deferredWorker: null,
+            counters: { ...(job.state?.counters || {}), [recoveryStage.id]: {...(job.state?.counters?.[recoveryStage.id] || {}), retries: (job.state?.counters?.[recoveryStage.id]?.retries || 0) + 1, retryIdentity: recoveryStage.retryIdentity || null} },
+            failure: {classification: recoveryClassification, stage: recoveryStage.id, message: materialized?.error || "materialization recovery failed", recordedAt: this.timestamp()},
+          });
+          return {status: statusForFailure(recoveryClassification), stage: recoveryStage.id, reason: "materialization-recovery-failed"};
+        }
+      }
+      const providerDeferred = initialProviderDeferred;
       if (providerDeferred) {
         const deferredAt = result.nextEligibleAt || nextProviderEligibleAt(this.root, {
           explicitAt: result.nextEligibleAt,

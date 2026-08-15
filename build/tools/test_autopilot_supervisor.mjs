@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,nextProviderEligibleAt,packageFailure,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -23,6 +23,18 @@ write("build/runtime/provider_rate_limit_state.json",{schemaVersion:1,observatio
   aggregate:{provider:"gemini",scope:"project-model-endpoint",model:"*",classification:"rate-limit-predicted",eligibleAt:"2026-08-15T21:14:00.000Z"},
 },reservations:{}});
 assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:14:00.000Z","aggregate provider cooldown outranks an earlier individual key reset");
+{
+  const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"materialization-recovery-")), requestPath="assets/history/_review/frontier_expansion.json", stage={persistentSupervisor:{materializationRecovery:{stageId:"S14",requestFile:requestPath}}}, candidateId="library:fixture-source", batchHash="batch-fixture";
+  const put=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value));};
+  put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{candidates:[{id:candidateId}]}}});
+  put(requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}]});
+  const currentSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(recoveryRoot,requestPath))).digest("hex");
+  assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old"})?.stageId,"S14","a newly written current frontier request selects only the declared S14 recovery stage");
+  assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"an unchanged frontier request cannot retrigger materialization after an unrelated S15 failure");
+  put(requestPath,{schemaVersion:1,episode:"EP999",batchHash,pairs:[{name:"beat_one",candidateId}]});
+  assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"a foreign-episode request is inert");
+  fs.rmSync(recoveryRoot,{recursive:true,force:true});
+}
 const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
 const producer={id:"S19",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"},{id:"review",kind:"independent-review",artifact:"build/review.json"},{id:"apply",kind:"deterministic-verifier",packageScript:"fixture:apply",args:["EP###"]}]}};
 let current=producer,packages=[],runs=[];

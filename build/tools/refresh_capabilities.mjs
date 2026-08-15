@@ -45,6 +45,10 @@ const PRICING = {
   },
   alibaba: {
     "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
+    // Qwen3.5-Omni-Flash is routed only with ALIBABA_FREE_QUOTA_ONLY=true in production; the
+    // runtime ledger therefore records this approved free-tier route at zero rather than inventing
+    // a billable price that could trip the episode ceiling while free quota remains available.
+    "qwen3.5-omni-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
   },
 };
 
@@ -84,7 +88,7 @@ async function probeAlibaba(model) {
   const json = await requestJson(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply with just: OK" }], max_tokens: 5 }),
+    body: JSON.stringify({ model, enable_thinking: false, messages: [{ role: "user", content: "Reply with just: OK" }], max_tokens: 5 }),
   }, 30000);
   const text = json.choices?.[0]?.message?.content || "";
   if (!text) throw new Error("empty response");

@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appendSpendLedger, cacheFile, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, resolveModelRate } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaMediaContent, appendSpendLedger, cacheFile, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -44,6 +44,25 @@ check("a free tier is PRICED at zero, which is a different fact from unpriced", 
   // budget check loses the ability to distinguish a genuinely free call from an unmeasured one.
   const { priced } = resolveModelRate(ROOT, "gemini", "gemini-3.6-flash");
   assert.equal(priced, true, "an explicit zero rate is knowledge, not absence of knowledge");
+});
+
+check("Qwen image/audio/video attachments use the documented OpenAI-compatible blocks", () => {
+  const base64 = Buffer.from("media").toString("base64");
+  assert.deepEqual(alibabaMediaContent([{mimeType: "image/jpeg", base64}])[0], {type: "image_url", image_url: {url: `data:image/jpeg;base64,${base64}`}});
+  assert.deepEqual(alibabaMediaContent([{mimeType: "audio/mpeg", base64}])[0], {type: "input_audio", input_audio: {data: `data:;base64,${base64}`, format: "mp3"}});
+  assert.deepEqual(alibabaMediaContent([{mimeType: "video/mp4", base64}])[0], {type: "video_url", video_url: {url: `data:video/mp4;base64,${base64}`}});
+});
+
+check("Qwen rejects oversize or multi-attachment Base64 payloads before network", () => {
+  const tooLarge = Buffer.alloc(ALIBABA_MAX_INLINE_MEDIA_BYTES).toString("base64");
+  assert.throws(() => alibabaMediaContent([{mimeType: "image/jpeg", base64: tooLarge}]), /10 MB Base64 limit/);
+  assert.throws(() => alibabaMediaContent([{mimeType: "image/jpeg", base64: "YQ=="}, {mimeType: "image/jpeg", base64: "Yg=="}]), /one attachment/);
+});
+
+check("Qwen streaming deltas merge content and usage without exposing provider secrets", () => {
+  const stream = 'data: {"id":"req-1","choices":[{"delta":{"content":"{\\"ok\\":true}"}}]}\n\n' +
+    'data: {"id":"req-1","choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"total_tokens":7}}\n\n';
+  assert.deepEqual(parseAlibabaStream(stream), {text: '{"ok":true}', finishReason: "stop", usage: {total_tokens: 7}, requestId: "req-1", error: null});
 });
 
 check("estimateCost returns a real number for a priced model", () => {

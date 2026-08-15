@@ -44,10 +44,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
 
 const ROOT = process.cwd();
-const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
-  keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
-  sharedScope: recentGeminiSharedScopeSignal(ROOT),
-});
+const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // A source can be assigned to many beats (and a strip can be revisited after a resumable
 // checkpoint).  Re-reading and hashing the same immutable artifact for every allocation made
@@ -92,6 +89,25 @@ const ALL = argv.includes("--all");
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
 if (!NAME && !ALL) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all) [--episode EPxxx]"); process.exit(2); }
+
+// Qwen media egress is episode-scoped. The runtime authorization is written only after an explicit
+// user authorization and is never inferred from the presence of ALIBABA_KEY; future episodes stay on
+// the established Gemini/Gemma route until they receive their own authorization record.
+const QWEN_AUTHORIZATION_FILE = path.join(ROOT, "build", "runtime", "qwen_media_authorization.json");
+const qwenMediaAuthorized = (episode) => {
+  try {
+    const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
+    return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && Array.isArray(doc.episodes) && doc.episodes.includes(episode);
+  } catch { return false; }
+};
+const REVIEW_TASK_NAME = qwenMediaAuthorized(EP) ? "media-review-qwen" : "media-review";
+const MEDIA_TASK = ROUTING.tasks?.[REVIEW_TASK_NAME] || {};
+const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
+  ? Math.max(1, Math.min(12, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 12))
+  : mediaReviewConcurrency({
+      keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
+      sharedScope: recentGeminiSharedScopeSignal(ROOT),
+    });
 
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
@@ -453,7 +469,7 @@ async function reviewCandidate(name, record, candidate) {
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = await runLlmTask(ROOT, "media-review", { userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
+    const result = await runLlmTask(ROOT, REVIEW_TASK_NAME, { userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });

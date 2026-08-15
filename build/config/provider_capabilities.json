@@ -57,6 +57,14 @@
         "pricing": {"inputCacheMiss": 0.4, "inputCacheHit": 0.1, "output": 1.6},
         "pricingKnown": true,
         "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true}
+      },
+      "qwen3.5-omni-flash": {
+        "usable": true,
+        "checkedAt": "2026-08-15T00:00:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": true, "video": true},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image and audio transport probes 2026-08-15"}
       }
     }
   }
