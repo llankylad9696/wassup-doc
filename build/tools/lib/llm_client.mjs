@@ -527,6 +527,10 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
       : await requestJson(`${base}/chat/completions`, requestOptions, 90000);
     await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0), bucket);
   } catch (error) {
+    // A rejected request still consumes provider request quota (and may consume a partial token
+    // budget). Record the failed attempt before releasing the reservation so sibling episodes do
+    // not immediately retry the same exhausted free-tier bucket as if nothing happened.
+    await recordCall(root, model, 0, 0, bucket);
     if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
       const retryAfterMs = Number(error.retryAfterMs || 60_000);
       const eligibleAt = new Date(Date.now() + Math.min(retryAfterMs, 15 * 60_000)).toISOString();
