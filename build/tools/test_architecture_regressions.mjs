@@ -282,6 +282,9 @@ for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
 }
 const perEpisodeCeiling=Number(llmRouting.ceilings?.perEpisodeUsd);
 assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json ceilings.perEpisodeUsd must exist and be > 0, or LLM spend has no backstop");
+const llmClientSrc=read("build/tools/lib/llm_client.mjs");
+assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
+assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 // These assertions were verified live to actually fire (not just written and trusted) against:
 // {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected

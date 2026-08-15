@@ -293,6 +293,17 @@ function geminiKeys(env) {
 // rotatable status THIS process run and skip them outright; only untried pairs get requestJson's
 // real retry budget. Keyed by "model::keyIndex" since RPD/RPM ceilings are per-model, not shared.
 const exhaustedGeminiCombos = new Set();
+// Gemini keys in one project share the model quota. A 429 on one key is therefore evidence that
+// rotating to the other keys for the same model is counterproductive. Hold the whole model out for
+// the provider's retry window (or a conservative one-minute floor) instead of making one failed
+// review spend up to 19 additional requests.
+const exhaustedGeminiModels = new Map();
+function modelCooldownActive(model) {
+  const until = exhaustedGeminiModels.get(model) || 0;
+  if (until > Date.now()) return true;
+  exhaustedGeminiModels.delete(model);
+  return false;
+}
 
 // MODEL FALLBACK (2026-07-28, user-directed from their AI Studio free-tier dashboard):
 // gemini-3.6-flash alone is RPD=20/RPM=5 -- nowhere near enough for a real triage/review volume.
@@ -326,7 +337,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // timestamps, so it already self-corrects as the window ages past midnight-style resets -- there is
   // no "quota may have reset" case it misses that justifies blindly re-hitting a known-exhausted key.
   // If nothing is predicted available, fail the call immediately with no network request instead.
-  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`));
+  let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) && !modelCooldownActive(c.model));
 
   // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
   // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
@@ -368,6 +379,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   for (let n = 0; n < attemptOrder.length; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
+    if (modelCooldownActive(model)) continue;
     const isLastCombo = n === attemptOrder.length - 1;
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
@@ -387,14 +399,14 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
-      recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
+      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0));
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
-      recordCall(root, model, keyIndex, 0);
+      await recordCall(root, model, keyIndex, 0);
       if (reserved) releaseReservation(reserved);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
@@ -405,6 +417,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
       const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
+      if (error.status === 429 || error.status === 403) {
+        const providerWait = Number(error.retryAfterMs || 0);
+        exhaustedGeminiModels.set(model, Date.now() + Math.max(60_000, providerWait));
+      }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
       if (!rotatable || isLastCombo) { error.attempts = attempts; throw error; }
