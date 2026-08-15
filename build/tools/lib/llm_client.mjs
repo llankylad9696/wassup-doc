@@ -784,7 +784,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
       outcome: "error", errorClass: classifyLlmError(error),
     });
-    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, text: "", usage: {}, costUsd: 0 };
+    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass: classifyLlmError(error), retryable: Boolean(error?.retryable || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0 };
     if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
     return out;
   }

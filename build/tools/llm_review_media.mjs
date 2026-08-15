@@ -420,7 +420,7 @@ async function reviewCandidate(name, record, candidate) {
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
-  if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback };
+  if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback, errorClass: attempted.errorClass, retryable: attempted.retryable };
   if (!attempted.ok) return { ok: false, candidate, errorClass: attempted.errorClass, retryable: attempted.retryable, error: attempted.error };
   const parsed = attempted.parsed;
   // The reply that actually parsed -- cost, cache state, and authorship below must describe the

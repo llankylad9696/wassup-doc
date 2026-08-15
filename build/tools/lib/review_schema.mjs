@@ -48,7 +48,7 @@ export async function parseVerdictWithRetry(attempt, maxRetries = REVIEW_SCHEMA_
       : "";
     const result = await attempt(retryNote, index);
     attempts += 1;
-    if (result?.fallback) return { ok: false, fallback: result.reason, attempts };
+    if (result?.fallback) return { ok: false, fallback: result.reason, errorClass: result.errorClass, retryable: result.retryable, attempts };
     let value;
     try { value = JSON.parse(result?.text); }
     catch (error) { schemaError = describeSchemaFailure(undefined, error); continue; }
