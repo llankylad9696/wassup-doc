@@ -8,8 +8,9 @@
 > projected S15 media payload by 65.5% while retaining native video for action-required beats.
 > `f146e7b` fixes S27 to invoke the real multimodal frame reviewer; `210a392` prevents owned/silence
 > music plans from initializing paid generation. Commit `8f0edc6` additionally enforces project/model-wide
-> Gemini RPM/TPM/RPD budgets across rotating keys and has been pushed to GitHub. Its protected
-> gate reapproval is pending. Two boundaries remain: user-only protected reapproval for the newer HEAD, and explicit user
+> Gemini RPM/TPM/RPD budgets across rotating keys and has been pushed to GitHub. Commit `4ad1a6f`
+> additionally places provider capability/pricing policy under gate integrity. Protected gate
+> reapproval is pending. Two boundaries remain: user-only protected reapproval for the newer HEAD, and explicit user
 > authorization to transmit selected EP002 review media to configured Gemini/Gemma APIs and store
 > review metadata in the shared LocalAppData ledger. After both, resume the bounded S15 autopilot
 > canary, then continue S16-S30. Never hand-edit job, cursor, journal, lease or stamp. Older sections
