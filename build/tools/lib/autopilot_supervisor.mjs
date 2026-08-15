@@ -521,7 +521,11 @@ export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
     return {ok: false, reason: "current AUTO commit has no recorded self-repin", manifest, head};
   return {
     ok: true,
-    commit: manifest.commit,
+    // AUTO self-repin is a new, committed engine identity for terminal-repair
+    // fingerprints.  The protected user-approved baseline remains separately
+    // exposed so callers can prove that no HARDCODED drift was accepted.
+    commit: head,
+    protectedCommit: manifest.commit,
     pinnedAt,
     pinnedBy: manifest.pinnedBy,
     reason: manifest.reason || "",

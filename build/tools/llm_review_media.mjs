@@ -107,6 +107,17 @@ if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this
 // so the configured model and the deciding one are frequently different.
 const reviewerModels = new Set();
 
+// Preserve provider transport classification through beat aggregation. A
+// rate-limited call is not a semantic miss: if every newly activated candidate
+// is blocked, the stage must return 75 so the supervisor persists a defer time
+// instead of terminalizing a graph that was never actually judged.
+const isRateLimitFailure = (value) => {
+  const cls = String(value?.errorClass || "").toLowerCase();
+  if (cls === "rate-limit" || cls === "rate-limit-predicted") return true;
+  const text = `${value?.error || ""} ${value?.fallback || ""}`.toLowerCase();
+  return /\b429\b|rate[ -]?limit|quota.?exhaust/.test(text);
+};
+
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
@@ -599,8 +610,9 @@ async function scoreBeat(name, onlyIds = null) {
       // and must feed the same auto-widen.
       return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is deterministically ineligible for this beat${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${ineligibleBy ? ` -- ineligible: ${ineligibleBy}` : ""}`, costUsd: totalCostUsd };
     }
-    const first = results[0];
-    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, costUsd: totalCostUsd };
+    const first = results.find((r) => r?.errorClass || r?.error || r?.fallback) || results[0];
+    const rateLimitBlocked = results.some(isRateLimitFailure);
+    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, costUsd: totalCostUsd };
   }
   return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
 }
@@ -846,7 +858,7 @@ const run = async () => {
     if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
-      if (result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
+      if (result.rateLimitBlocked || result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
       recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
       // remediation, same class as resolve_review_gaps.mjs's scrub): a needsResourcing failure means
@@ -958,7 +970,8 @@ const run = async () => {
     const addition = await scoreBeat(exposure.beat, [exposure.candidateId]);
     totalCostUsd += addition.costUsd || 0;
     const prior = beatState.get(exposure.beat);
-    if (!addition.results?.length) { console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || "no reason recorded"})`); return; }
+    if (addition.rateLimitBlocked || addition.errorClass === "rate-limit-predicted" || addition.errorClass === "rate-limit") rateLimitBlocked = true;
+    if (!addition.results?.length) { console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || addition.fallback || "no reason recorded"})`); return; }
     // Merge, never replace: the prior rows are already-purchased evidence, and re-deriving the beat
     // from the new row alone would both discard them and re-ask the tolerant-tier question against a
     // pool of one.
