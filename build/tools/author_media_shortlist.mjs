@@ -171,11 +171,13 @@ function main() {
   // Proven live: the exact-token fix moved the ranked top three on 8 of 26 beats. Refreshing here,
   // in the stage that consumes the score, is what makes the guarantee automatic instead of
   // depending on an operator running materialization first.
+  // S13 owns shortlist.json, not the S12 candidate sheet. Persisting these derived fields here
+  // changes candidates.json's file hash after S12 completed, which correctly makes the recovery
+  // resolver mark S12 stale and causes an unnecessary candidate-stage replay. Derive on the
+  // in-memory copy only; S12 persists the current derivation whenever it genuinely produces a
+  // candidate batch, while S13 remains a pure downstream consumer.
   const freshness = ensureFreshRelevance(sheet);
-  if (freshness.refreshed) {
-    fs.writeFileSync(CANDIDATES, `${JSON.stringify(sheet, null, 2)}\n`);
-    console.log(`relevance derivation ${freshness.version}: refreshed ${freshness.changed} changed score(s) before ranking (batchHash unaffected -- relevance is derived)`);
-  }
+  if (freshness.refreshed) console.log(`relevance derivation ${freshness.version}: refreshed ${freshness.changed} in-memory score(s) before ranking (S12 candidates.json left unchanged)`);
   const beats = eligibility(sheet);
   const { feasible, assignment, blockers } = findAssignment(beats);
 

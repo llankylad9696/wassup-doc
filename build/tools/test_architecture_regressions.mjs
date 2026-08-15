@@ -196,6 +196,9 @@ assert.deepEqual(s15Draft?.args,["--all","--episode","EP###"],"S15 media-review 
 assert(!JSON.stringify(s15Draft?.inputs||[]).includes("visible_review_bundle"),"S15 must not require the removed generic visible-review bundle");
 assert(/preflight\.schemaVersion!==4/.test(censusGate)&&/preflight\.episode!==plan\.episode/.test(censusGate)&&/preflight\.coverageVerified!==true/.test(censusGate)&&/preflightAt>candidatesGeneratedAt/.test(censusGate)&&/candidatesGeneratedAt>preflightExpiry/.test(censusGate)&&/coverageMode===\"current-batch\"/.test(censusGate)&&/assessProviderCoverage/.test(censusGate)&&/computeBatchHash/.test(censusGate),"media census must bind schema-v4 preflight identity, acquisition-time ordering, and exact current-batch coverage");
 assert(!/Date\.now\(\)>=preflightExpiry/.test(censusGate),"media census must not reject an acquisition-valid batch solely because the preflight TTL elapsed afterward");
+const shortlistProducer=fs.readFileSync(path.join(ROOT,"build","tools","author_media_shortlist.mjs"),"utf8");
+assert(/ensureFreshRelevance\(sheet\)/.test(shortlistProducer),"S13 shortlist must rank with the current relevance derivation");
+assert(!/writeFileSync\(CANDIDATES/.test(shortlistProducer),"S13 shortlist must never rewrite the S12-owned candidates.json input");
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
 for(const [name,command] of Object.entries(scripts)){
