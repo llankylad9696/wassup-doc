@@ -217,6 +217,104 @@ async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
   return results;
 }
 
+// Candidate search is a shared, cross-item workload.  The old loop gave every item its own
+// SEARCH_CONCURRENCY pool, so identical queries in neighboring beats raced before the provider
+// cache could be written and a large plan could create thousands of in-flight calls.  Keep the
+// total deliberately below the 12-lane machine budget, cap each provider independently, and
+// rotate providers so one large provider queue cannot starve the others.
+const QUERY_GLOBAL_CONCURRENCY = 10;
+const QUERY_WINDOW_ITEMS = 8;
+const QUERY_DEFAULT_PROVIDER_CONCURRENCY = 2;
+const QUERY_PROVIDER_CONCURRENCY = Object.freeze({youtube: 1, unsplash: 1});
+// Keep these in step with provider_clients.mjs's normalized provider cache (v3) and the local
+// candidate ranking key (v7).  They are part of the in-memory semantic key so a future adapter or
+// ranking change cannot reuse a result produced under different query semantics.
+const QUERY_ADAPTER_VERSION = 3;
+const QUERY_RANKING_VERSION = 7;
+const normalizeQueryForCache = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+const normalizeDomainForCache = value => String(value || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+function querySemanticKey(job) {
+  const item = job.item || {};
+  return JSON.stringify({
+    provider: job.provider.id,
+    query: normalizeQueryForCache(job.query),
+    mediaType: job.searchMediaType || item.mediaType || "",
+    limit: Number(job.itemLimit || 0),
+    orientation: item.orientation || "landscape",
+    youtubeMaxDuration: Number(item.youtubeMaxDurationSec || 0),
+    domain: normalizeDomainForCache(item.domain),
+    adapterVersion: QUERY_ADAPTER_VERSION,
+    rankingVersion: QUERY_RANKING_VERSION,
+  });
+}
+function validQueryResult(result) {
+  return result && Array.isArray(result.candidates) && Number.isFinite(Number(result.totalAvailable));
+}
+async function runCandidateQueryScheduler(jobs, caches = {}) {
+  const results = new Array(jobs.length);
+  const successful = caches.successful || new Map();
+  const inFlight = caches.inFlight || new Map();
+  const queues = new Map();
+  const providerOrder = [];
+  for (let index = 0; index < jobs.length; index += 1) {
+    const job = {...jobs[index], index};
+    const providerId = job.provider.id;
+    if (!queues.has(providerId)) { queues.set(providerId, []); providerOrder.push(providerId); }
+    queues.get(providerId).push(job);
+  }
+  const activeByProvider = new Map(providerOrder.map(providerId => [providerId, 0]));
+  const providerCap = providerId => QUERY_PROVIDER_CONCURRENCY[providerId] || QUERY_DEFAULT_PROVIDER_CONCURRENCY;
+  let active = 0, remaining = jobs.length, nextProvider = 0;
+  return new Promise(resolve => {
+    const pump = () => {
+      while (active < QUERY_GLOBAL_CONCURRENCY && remaining > 0) {
+        let selectedProvider = null, selectedIndex = -1;
+        for (let offset = 0; offset < providerOrder.length; offset += 1) {
+          const index = (nextProvider + offset) % providerOrder.length;
+          const providerId = providerOrder[index];
+          if (queues.get(providerId).length && activeByProvider.get(providerId) < providerCap(providerId)) {
+            selectedProvider = providerId;
+            selectedIndex = index;
+            break;
+          }
+        }
+        if (selectedProvider == null) break;
+        nextProvider = (selectedIndex + 1) % providerOrder.length;
+        const job = queues.get(selectedProvider).shift();
+        remaining -= 1;
+        active += 1;
+        activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) + 1);
+        const key = querySemanticKey(job);
+        let work = successful.has(key) ? Promise.resolve(successful.get(key)) : inFlight.get(key);
+        if (!work) {
+          work = searchProvider(job.provider.id, job.query, {
+            limit: job.itemLimit,
+            mediaType: job.searchMediaType,
+            env,
+            item: job.item,
+          }).then(result => {
+            if (!validQueryResult(result)) throw new Error("adapter returned an invalid normalized result envelope");
+            successful.set(key, result);
+            return result;
+          });
+          inFlight.set(key, work);
+          work.finally(() => inFlight.delete(key)).catch(() => {});
+        }
+        work.then(value => { results[job.index] = {ok: true, value}; }, error => { results[job.index] = {ok: false, error}; })
+          .finally(() => {
+            active -= 1;
+            activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) - 1);
+            if (!remaining && !active) resolve(results);
+            else pump();
+          });
+      }
+      if (!remaining && !active) resolve(results);
+    };
+    if (!jobs.length) resolve(results);
+    else pump();
+  });
+}
+
 function assertBatch(sheet) {
   const actual = computeBatchHash(sheet);
   if (!sheet.batchHash || sheet.batchHash !== actual) throw new Error(`Candidate batch changed or is old-format (${sheet.batchHash || "missing"} != ${actual}). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.`);
@@ -421,182 +519,213 @@ async function buildCandidates() {
   writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
   let hardFailures = 0, reusedCount = 0;
   const reusedNames = new Set();
+  const pendingEntries = [];
+  const queryCaches = {successful: new Map(), inFlight: new Map()};
+  const flushCandidateWindow = async () => {
+    if (!pendingEntries.length) return;
+    const entries = pendingEntries.splice(0);
+    const freshEntries = entries.filter(entry => entry.kind === "fresh");
+    const queryJobs = freshEntries.flatMap(entry => entry.jobs);
+    const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
+    let resultCursor = 0;
+    for (const entry of freshEntries) {
+      entry.results = queryResults.slice(resultCursor, resultCursor + entry.jobs.length);
+      resultCursor += entry.jobs.length;
+    }
+    // Query results for later entries may already be cached, but commits/checkpoints remain in
+    // original plan order and stop at the earliest hard failure.
+    for (const entry of entries) {
+      const {item, currentSourcingKey} = entry;
+      if (entry.kind === "reuse") {
+        sheet.items[item.name] = {
+          ...entry.priorRecord,
+          __sourcingKey: currentSourcingKey,
+          actionRequirement: item.actionRequirement,
+          candidates: (entry.priorRecord.candidates || []).map(candidate =>
+            candidate.provider === "library" && !(Number(candidate.width) > 0)
+              ? {...candidate, ...refreshLibraryGeometry(candidate)}
+              : candidate),
+        };
+        reusedNames.add(item.name);
+        reusedCount++;
+        continue;
+      }
+      const {record, jobs, results, outcome} = entry;
+      for (let index = 0; index < jobs.length; index += 1) {
+        const {provider, query, queryPass, queryRole} = jobs[index];
+        const attempt = results[index];
+        if (attempt.ok) {
+          const result = attempt.value;
+          record.providersAttempted.push({
+            provider: provider.id, query, queryPass, queryRole,
+            returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
+            next: result.next || null, responseShape: result.responseShape, status: "ok",
+          });
+          record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass, queryRole})));
+        } else {
+          const failure = {
+            item: item.name, provider: provider.id, query, queryPass, queryRole,
+            required: provider.required, error: attempt.error?.message || String(attempt.error),
+          };
+          record.providersAttempted.push({...failure, status: "error"});
+          sheet.providerFailures.push(failure);
+        }
+      }
+      const seen = new Set();
+      const uniqueCandidates = record.candidates.filter(candidate => {
+        const key = candidate.downloadUrl || candidate.recordUrl || candidate.id;
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      uniqueCandidates.sort((a, b) =>
+        Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)) ||
+        Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) ||
+        Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
+      );
+      record.candidates = balancedCandidates(uniqueCandidates, 80)
+        .map((candidate, index) => ({...candidate, reviewIndex: index}));
+      const minimumComparisons = sharedMinimumComparisons(item);
+      const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
+      if (belowFloor) {
+        error(item.name + ": only " + record.candidates.length + " unique candidate(s); at least " +
+          minimumComparisons + " are required for this " + item.tier +
+          " comparative selection. Record a reviewed miss and descend exactly one fallback rung.");
+      }
+      const entryFailures = entry.localHardFailures + (belowFloor ? 1 : 0);
+      if (!belowFloor) record.__sourcingKey = currentSourcingKey;
+      sheet.items[item.name] = record;
+      hardFailures += entryFailures;
+      persistCheckpoint(item.name, hardFailures);
+      writeJson(progressFile, {
+        schemaVersion: 1, status: "running-not-usable", episode: plan.episode, producerRunId,
+        planSha256: sheet.planSha256, totalItems: sourceItems.length,
+        completedItems: Object.keys(sheet.items).length, lastCompletedItem: item.name,
+        failuresSoFar: hardFailures, updatedAt: timestamp(),
+      });
+      log(item.name + ": " + record.candidates.length + " candidate(s) from " +
+        new Set(record.candidates.map(candidate => candidate.provider)).size + " provider(s)");
+      if (entryFailures) {
+        writeJson(path.join(REVIEW, "candidate_failure.json"), {
+          schemaVersion: 1, episode: plan.episode, plan: path.relative(ROOT, planFile),
+          planSha256: sheet.planSha256, producerAgent, producerRunId,
+          providerFailures: sheet.providerFailures,
+          itemDiagnostics: Object.fromEntries(Object.entries(sheet.items).map(([name, value]) => [
+            name, {providersAttempted: value.providersAttempted, unavailableProviders: value.unavailableProviders, candidateCount: value.candidates.length},
+          ])),
+          failedAt: timestamp(),
+        });
+        writeJson(progressFile, {
+          schemaVersion: 1, status: "failed-not-usable", episode: plan.episode, producerRunId,
+          planSha256: sheet.planSha256, totalItems: sourceItems.length,
+          completedItems: Object.keys(sheet.items).length, failures: hardFailures,
+          failureEvidence: path.relative(ROOT, path.join(REVIEW, "candidate_failure.json")),
+          failedAt: timestamp(),
+        });
+        throw new Error(item.name + " cannot supply the required comparative review set. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.");
+      }
+    }
+  };
   for (const item of sourceItems) {
     // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
-    const currentSourcingKey=sourcingKeyOf(item);
-    // A reused record must still satisfy the comparative floor it is about to skip (2026-08-07).
-    // The floor below runs only on the fresh-search path, and a record that FAILED it is still
-    // written to the checkpoint with its __sourcingKey before the throw -- so the rerun matched
-    // the key, reused the under-floor pool and passed an item that had just been refused. The
-    // checkpoint comment assumes the corrected rerun edits the plan, which changes the key; that
-    // holds when the fix is a plan fix, and not when the shortage is resolved on the provider side
-    // (more assets now available for the same query). Then the key is identical and the stale thin
-    // pool is accepted. Re-checking at the point of REUSE closes it for any under-floor record
-    // whatever its origin, including ones checkpointed by earlier versions of this tool.
-    // Reuse needs POSITIVE evidence that the candidate universe is unchanged. If a local provider
-    // cannot report its corpus state, two equally-unknown runs would otherwise produce identical
-    // keys and match each other -- reuse justified by nothing but a repeated failure to look.
+    const currentSourcingKey = sourcingKeyOf(item);
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
     if (priorRecord && corpusUnknown)
-      log(`${item.name}: a local provider could not report its corpus state -- re-searching rather than reusing on unverified sameness`);
-    const reusableRecord = priorRecord && !corpusUnknown
-      && (priorRecord.outcome !== "selected"
-        || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
+      log(item.name + ": a local provider could not report its corpus state -- re-searching rather than reusing on unverified sameness");
+    const reusableRecord = priorRecord && !corpusUnknown &&
+      (priorRecord.outcome !== "selected" || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
     if (priorRecord && !reusableRecord && !corpusUnknown)
-      log(`${item.name}: prior record held only ${(priorRecord.candidates||[]).length} candidate(s), below the comparative floor -- re-searching instead of reusing it`);
-    if (reusableRecord && (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey,currentSourcingKey)) && !gapNames.has(item.name)) {
-      // REVIEW INTENT IS NOT IN THE SOURCING KEY, SO REUSE MUST RE-APPLY IT (2026-08-07).
-      // actionRequirement governs what the reviewer demands OF a clip, not which clips are worth
-      // fetching, so keying on it would force a full re-fetch for nothing. The cost of leaving it out
-      // is exactly here: a reused record is the PRIOR batch verbatim, so without this the prior
-      // batch's decision silently governs this batch's review. Confirmed live -- 14 reused fixture
-      // records carried no decision at all, and the reviewer fail-closed every one of them to
-      // action-required. Any future field the reviewer reads but sourcing does not key on belongs
-      // in this refresh too.
-      // Library geometry is the same class of field: it describes the bytes, not the search, so a
-      // record whose sourcing key is unchanged can still be carrying the nulls that libraryCandidate
-      // used to emit. Re-measuring on reuse is what stops the deterministic gates staying blind to a
-      // reused beat forever, since its key will never change on its own.
-      sheet.items[item.name] = {
-        ...priorRecord,
-        __sourcingKey: currentSourcingKey,
-        actionRequirement: item.actionRequirement,
-        candidates: (priorRecord.candidates || []).map((candidate) =>
-          candidate.provider === "library" && !(Number(candidate.width) > 0)
-            ? { ...candidate, ...refreshLibraryGeometry(candidate) }
-            : candidate),
-      };
-      reusedNames.add(item.name);
-      reusedCount++;
+      log(item.name + ": prior record held only " + (priorRecord.candidates || []).length +
+        " candidate(s), below the comparative floor -- re-searching instead of reusing it");
+    if (reusableRecord &&
+        (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey, currentSourcingKey)) &&
+        !gapNames.has(item.name)) {
+      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
+      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
       continue;
     }
-    const searchPasses=normalizeSearchPasses(item),queries=flattenedQueries(item),searchErrors=validateSearchPasses(item,item.name||"media item");
-    if(!item.name||!item.beatId||!item.allocationId||!Number.isInteger(Number(item.rung))||Number(item.rung)<1||!API_TIERS.has(item.tier)||!Array.isArray(item.fallbackLadder)||item.fallbackLadder[Number(item.rung)-1]!==item.tier||!item.mediaType||!item.lane||!item.productionClass||!Number.isFinite(item.timelineStartSec)||!Number.isFinite(item.timelineEndSec)||item.timelineEndSec<=item.timelineStartSec||String(item.narrativeContext||"").trim().length<40||String(item.visualIntent||item.intendedUse||"").trim().length<30||!Array.isArray(item.mustShow)||!item.mustShow.length||item.mustShow.some(value=>String(value).trim().length<8)||!Array.isArray(item.mustAvoid)||!item.mustAvoid.length||item.mustAvoid.some(value=>String(value).trim().length<8)||searchErrors.length)throw new Error(`${item.name||"media item"}: schema-v3 API rung search contract failed: ${searchErrors.join("; ")}`);
-    item.queryFamilies=queries;
-    const primaryProviders = relevantProviders(item);
-    // MEDIA-TYPE FALLBACK (2026-07-31, user-directed): a gap item (already widened once for its
-    // own mediaType and still short) also pools providers for the fallback ladder's mediaTypes --
-    // see mediaTypeFallbackLadder's header for why this only fires for already-widened gaps, never
-    // as a substitute for real on-topic sourcing at the authored mediaType.
-    const fallbackProviderEntries = gapNames.has(item.name)
-      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fbType =>
-          relevantProviders({...item, mediaType: fbType})
-            .filter(p => !primaryProviders.some(existing => existing.id === p.id))
-            .map(p => ({provider: p, fallbackMediaType: fbType})))
-      : [];
-    const providers = [...primaryProviders.map(provider => ({provider, fallbackMediaType: null})), ...fallbackProviderEntries];
-    const outcome = item.outcome || "selected";
-    if (!["selected","documented-miss"].includes(outcome)) throw new Error(`${item.name}: outcome must be selected or documented-miss`);
-    const record = {beatId:item.beatId, allocationId:item.allocationId, rung:Number(item.rung),tier:item.tier,lane:item.lane,productionClass:item.productionClass,sourcingProfile:item.sourcingProfile||"contextual-default",evidenceIntent:item.evidenceIntent||null,timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,fallbackLadder:item.fallbackLadder,excludedTierRationales:item.excludedTierRationales||{},outcome, fallbackTerminal:item.fallbackTerminal || null, intendedUse:item.intendedUse, narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,mustShow:item.mustShow,mustAvoid:item.mustAvoid,mediaType:item.mediaType, // TYPED ACTION INTENT MUST REACH THE REVIEWER (2026-08-07). The plan decides per beat whether a
-    // visible action is mandatory; the reviewer fails CLOSED on an absent decision, treating it as
-    // action-required. Dropping the field here therefore did not lose a requirement, it silently
-    // imposed the strictest one on every video beat -- 13 of 26 fixture beats were refused for "narration
-    // asserts a visible action" when every one of them had been classified contextual.
-    actionRequirement:item.actionRequirement,
-    // THE RESOLUTION FLOOR MUST TRAVEL WITH THE BEAT (2026-08-08). An authored per-item minWidth
-    // was consulted for the first time inside --apply-selections, after download -- so candidate
-    // generation, shortlisting, review and global assignment all decided without ever holding the
-    // requirement that would later invalidate their choice. Carrying it on the record is what lets
-    // lib/candidate_eligibility.mjs exclude an undersized candidate before anything is paid for.
-    // null means "no authored override, class default applies" -- resolved by one shared function,
-    // never re-derived locally.
-    minWidth: item.minWidth ?? null,
-    searchPasses,queries,youtubeQueries:item.youtubeQueries||[],brandName:item.brandName||undefined, expectedProviders:providers.map(({provider}) => provider.id), providersAttempted:[], unavailableProviders:[], candidates:[]};
-    // Offer previously-verified library reuse candidates alongside fresh provider results.
-    // This never skips review -- it only skips redundant search/strip work for a subject the
-    // library already has a genuinely reviewed answer for.
-    const libraryTags = [...new Set([...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse)])];
-    for (const entry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType})) {
-      record.candidates.push(libraryCandidate(entry));
+    const searchPasses = normalizeSearchPasses(item);
+    const queries = flattenedQueries(item);
+    const searchErrors = validateSearchPasses(item, item.name || "media item");
+    if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
+        Number(item.rung) < 1 || !API_TIERS.has(item.tier) || !Array.isArray(item.fallbackLadder) ||
+        item.fallbackLadder[Number(item.rung) - 1] !== item.tier || !item.mediaType || !item.lane ||
+        !item.productionClass || !Number.isFinite(item.timelineStartSec) ||
+        !Number.isFinite(item.timelineEndSec) || item.timelineEndSec <= item.timelineStartSec ||
+        String(item.narrativeContext || "").trim().length < 40 ||
+        String(item.visualIntent || item.intendedUse || "").trim().length < 30 ||
+        !Array.isArray(item.mustShow) || !item.mustShow.length ||
+        item.mustShow.some(value => String(value).trim().length < 8) ||
+        !Array.isArray(item.mustAvoid) || !item.mustAvoid.length ||
+        item.mustAvoid.some(value => String(value).trim().length < 8) || searchErrors.length) {
+      throw new Error((item.name || "media item") + ": schema-v3 API rung search contract failed: " + searchErrors.join("; "));
     }
-    // beatId is "<section>_shot###" (author_grocery_media_plan.mjs) -- the section prefix IS the
-    // entity fetch_entity_inventory.mjs pooled under. image/video is the only mediaType split the
-    // inventory tracks; a document/logo/brand-logo item has no matching pool and simply gets none,
-    // same as before this change.
+    item.queryFamilies = queries;
+    const primaryProviders = relevantProviders(item);
+    const fallbackProviderEntries = gapNames.has(item.name)
+      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
+          relevantProviders({...item, mediaType: fallbackMediaType})
+            .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
+            .map(provider => ({provider, fallbackMediaType})))
+      : [];
+    const providers = [
+      ...primaryProviders.map(provider => ({provider, fallbackMediaType: null})),
+      ...fallbackProviderEntries,
+    ];
+    const outcome = item.outcome || "selected";
+    if (!["selected", "documented-miss"].includes(outcome))
+      throw new Error(item.name + ": outcome must be selected or documented-miss");
+    const record = {
+      beatId: item.beatId, allocationId: item.allocationId, rung: Number(item.rung), tier: item.tier,
+      lane: item.lane, productionClass: item.productionClass,
+      sourcingProfile: item.sourcingProfile || "contextual-default",
+      evidenceIntent: item.evidenceIntent || null, timelineStartSec: item.timelineStartSec,
+      timelineEndSec: item.timelineEndSec, fallbackLadder: item.fallbackLadder,
+      excludedTierRationales: item.excludedTierRationales || {}, outcome,
+      fallbackTerminal: item.fallbackTerminal || null, intendedUse: item.intendedUse,
+      narrativeContext: item.narrativeContext, visualIntent: item.visualIntent || item.intendedUse,
+      mustShow: item.mustShow, mustAvoid: item.mustAvoid, mediaType: item.mediaType,
+      actionRequirement: item.actionRequirement, minWidth: item.minWidth ?? null,
+      searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
+      brandName: item.brandName || undefined,
+      expectedProviders: providers.map(({provider}) => provider.id),
+      providersAttempted: [], unavailableProviders: [], candidates: [],
+    };
+    const libraryTags = [...new Set([
+      ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
+    ])];
+    for (const libraryEntry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType}))
+      record.candidates.push(libraryCandidate(libraryEntry));
     const entitySection = String(item.beatId || "").split("_shot")[0];
     const entityPool = entityInventory[entitySection]?.candidates?.[item.mediaType];
-    if (Array.isArray(entityPool) && entityPool.length) {
-      for (const row of entityPool) record.candidates.push({ ...row, queryPass: 0, queryRole: `entity-pool-${row.rung || "literal-subject"}` });
-    }
-    const jobs=[];
+    if (Array.isArray(entityPool) && entityPool.length)
+      for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
+    const jobs = [];
+    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
+    let localHardFailures = 0;
     for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
-        record.unavailableProviders.push({provider:provider.id, reason:`missing ${provider.keys.filter(key => !credential(env,key)).join(",")}`});
-        hardFailures++;
+        record.unavailableProviders.push({
+          provider: provider.id,
+          reason: "missing " + provider.keys.filter(key => !credential(env, key)).join(","),
+        });
+        localHardFailures++;
         continue;
       }
-      for (const {query,queryPass,queryRole} of providerQueryJobs(provider,record,searchPasses)) {
-        jobs.push({provider,query,queryPass:fallbackMediaType ? `${queryPass}-mediatype-fallback-${fallbackMediaType}` : queryPass,queryRole,searchMediaType:fallbackMediaType || item.mediaType});
+      for (const {query, queryPass, queryRole} of providerQueryJobs(provider,record,searchPasses)) {
+        jobs.push({
+          provider, query,
+          queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
+          queryRole, searchMediaType: fallbackMediaType || item.mediaType, item, itemLimit,
+        });
       }
     }
-    // Gap items get a deeper pool per provider (not different queries -- the query is already
-    // beat-specific, see providerQueryJobs above) so a genuinely distinct, unclaimed candidate has
-    // more room to surface even when the top-ranked results overlap with another beat's claim.
-    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
-    const results=await runBounded(jobs,async ({provider,query,queryPass,queryRole,searchMediaType})=>({provider,query,queryPass,queryRole,result:await searchProvider(provider.id,query,{limit:itemLimit,mediaType:searchMediaType,env,item})}));
-    for(let index=0;index<jobs.length;index++){
-      const {provider,query,queryPass,queryRole}=jobs[index],attempt=results[index];
-      if(attempt.ok){
-        try {
-          const result = attempt.value.result;
-          if (!result || !Array.isArray(result.candidates) || !Number.isFinite(Number(result.totalAvailable))) throw new Error(`adapter returned an invalid normalized result envelope`);
-          record.providersAttempted.push({provider:provider.id, query,queryPass,queryRole, returnedCount:result.candidates.length, totalAvailable:result.totalAvailable, next:result.next || null, responseShape:result.responseShape, status:"ok"});
-          record.candidates.push(...result.candidates.map(candidate=>({...candidate,queryPass,queryRole})));
-        } catch (error) {
-          const failure = {item:item.name, provider:provider.id, query,queryPass,queryRole, required:provider.required, error:error.message};
-          record.providersAttempted.push({...failure, status:"error"});
-          sheet.providerFailures.push(failure);
-          // A single provider outage is recorded as unavailable evidence, not a
-          // batch-fatal error, when the unified suite still returns enough
-          // comparative candidates from other providers.  The item-level
-          // minimum below remains the hard correctness gate.
-        }
-      }else{
-        const failure={item:item.name,provider:provider.id,query,queryPass,queryRole,required:provider.required,error:attempt.error?.message||String(attempt.error)};
-        record.providersAttempted.push({...failure,status:"error"});sheet.providerFailures.push(failure);
-      }
-    }
-    const seen = new Set();
-    const uniqueCandidates = record.candidates.filter(entry => {
-      const key = entry.downloadUrl || entry.recordUrl || entry.id;
-      if (!key || seen.has(key)) return false;
-      seen.add(key); return true;
-    });
-    // Rank topical evidence before provider diversity. Provider/query-role round-robin remains,
-    // but a one-word overlap cannot front-run a candidate matching most of the concrete query.
-    uniqueCandidates.sort((a, b) =>
-      Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)) ||
-      Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) ||
-      Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
-    );
-    record.candidates = balancedCandidates(uniqueCandidates,80).map((entry,index) => ({...entry, reviewIndex:index}));
-    // Exact-domain logo routes normally yield one current identity from each of the two
-    // configured brand providers. Requiring four variants made a fully exhausted, genuinely
-    // comparative two-provider result impossible to select, even though validateSelection
-    // correctly requires every available alternative to be rejected. Other media classes retain
-    // the broader four-candidate floor.
-    const minimumComparisons=sharedMinimumComparisons(item);
-    const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
-    if (belowFloor) { error(`${item.name}: only ${record.candidates.length} unique candidate(s); at least ${minimumComparisons} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`); hardFailures++; }
-    // Only a record that cleared its floor is stamped reusable. The reuse path re-checks the floor
-    // anyway; withholding the key means a known-bad record is never even offered as a reuse
-    // candidate, so the two guards fail closed independently.
-    if (!belowFloor) record.__sourcingKey = currentSourcingKey;
-    sheet.items[item.name] = record;
-    persistCheckpoint(item.name,hardFailures);
-    writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
-    log(`${item.name}: ${record.candidates.length} candidate(s) from ${new Set(record.candidates.map(x=>x.provider)).size} provider(s)`);
-    // A terminal comparison shortage makes this immutable batch unusable. Stop immediately
-    // instead of spending minutes/hours on later items that would be discarded at the end.
-    // The checkpoint above is deliberately non-reviewable but is reused on the corrected rerun.
-    if(hardFailures){
-      writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,value])=>[name,{providersAttempted:value.providersAttempted,unavailableProviders:value.unavailableProviders,candidateCount:value.candidates.length}])),failedAt:timestamp()});
-      writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
-      throw new Error(`${item.name} cannot supply the required comparative review set. Progress through this item is checkpointed; fix its fallback outcome/plan and rerun.`);
-    }
+    pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures});
+    if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
+  await flushCandidateWindow();
   if (hardFailures) {
     writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,record])=>[name,{providersAttempted:record.providersAttempted,unavailableProviders:record.unavailableProviders,candidateCount:record.candidates.length}])),failedAt:timestamp()});
     writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
