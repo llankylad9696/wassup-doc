@@ -6,11 +6,11 @@
   media review. S12-S14 are complete and current: 194 selected beats produced 582 shortlisted
   assignments, 546 hash-valid review artifacts and 36 explicit materialization rejections. EP900
   state below is historical and must not be used as the live cursor.
-- The persistent job is `failed-nonretryable` at S15 (`media:review:llm exit: exit 1`). The proven
-  defect was a Windows rename failure while the LLM client rewrote the complete 3.2 MB spend JSON
-  after every call. Commit `47d02bc` replaces that O(n^2) path with a locked append-only JSONL
-  journal and adds one exact, newer-user-approved S15 recovery. It was user-approved at
-  2026-08-15T15:43:01Z.
+- The persistent job is at the S15 boundary after an interrupted `media:review:llm` canary. The
+  earlier Windows spend-ledger rename defect was repaired in `47d02bc`; the later aggregate Gemini
+  quota fix is commit `8f0edc6`. That commit correctly treats RPM/TPM/RPD as project/model-wide
+  across rotating keys and refuses unreserved fallback requests. Its protected gate reapproval is
+  still pending; do not launch S15 until the user reapproves `8f0edc6`.
 - AUTO commit `f2c6e71` sends contextual video beats through their current hash-bound six-frame
   strips and reserves native video for action-required beats. On EP002 this reduces projected S15
   inline payload from about 601 MB to 208 MB (65.5%) without weakening temporal evidence.
@@ -19,7 +19,7 @@
   the paid AI33 generation client. All focused architecture, blueprint, supervisor, review, music,
   audio-timeline and zero-touch tests pass. Local `main` and `origin/main` are synchronized.
 - **Current authority boundaries:** the user must reapprove the protected HEAD containing
-  `f146e7b`/`210a392`; an agent may not run that command. The execution safety layer also requires
+  `8f0edc6` (alongside the already-approved prior repairs); an agent may not run that command. The execution safety layer also requires
   explicit user authorization before EP002 review media is transmitted to configured Gemini/Gemma
   APIs and metadata is written to the shared LocalAppData review ledger.
 - **Next exact action after both approvals:** run the persistent autopilot canary with real network
