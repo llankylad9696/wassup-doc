@@ -68,4 +68,8 @@ assets/TH_Converted.mp3
 build/preflight_pass.json
 build/media_preflight_pass.json
 
+# Atomic ledger-write leftovers are superseded snapshots. The canonical ledger is retained;
+# crash-orphaned temp copies must never add tens of megabytes to source control.
+assets/history/media_review_ledger.json.*.tmp
+
 build/_review_*
