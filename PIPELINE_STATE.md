@@ -9,9 +9,10 @@
 - The persistent job is at the S15 boundary after an interrupted `media:review:llm` canary. The
   earlier Windows spend-ledger rename defect was repaired in `47d02bc`; the later aggregate Gemini
   quota fix is commit `8f0edc6`; `4ad1a6f` then put provider capability/pricing policy under gate
-  integrity. These changes correctly treat RPM/TPM/RPD as project/model-wide across rotating keys,
-  refuse unreserved fallback requests, and prevent silent capability/cost-policy drift. Protected
-  gate reapproval is still pending; do not launch S15 until the user reapproves this HEAD.
+  integrity; `6783fe0` adds a model-level 429/403 circuit breaker and persists usage before releasing
+  reservations. The approved canary exposed 353 fallback attempts with zero selections, so it was
+  stopped safely. Protected gate reapproval is now pending for this newer HEAD; do not relaunch S15
+  until the user reapproves it.
 - AUTO commit `f2c6e71` sends contextual video beats through their current hash-bound six-frame
   strips and reserves native video for action-required beats. On EP002 this reduces projected S15
   inline payload from about 601 MB to 208 MB (65.5%) without weakening temporal evidence.
