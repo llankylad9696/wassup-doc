@@ -7,8 +7,14 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
+import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
+{
+  const full="a".repeat(64),paths=mediaObjectCachePaths({root:ROOT,batchHash:full,sourceKey:"b".repeat(64),mediaSha256:"c".repeat(64),artifactType:"strip",ext:".mp4",pid:12345,nonce:"12345678-1234-4234-8234-123456789abc"});
+  for(const [name,value] of Object.entries(paths))assert(value.length<240,`Windows-safe media cache ${name} exceeds 239 characters: ${value.length}`);
+  assert(paths.objectDir.includes(path.join("build","runtime","media-cache","review")),"transient source objects must use the compact runtime cache, not long episode evidence paths");
+}
 assert.equal(GATE_FILES.length,new Set(GATE_FILES).size,"gate manifest list contains duplicates");
 for(const relative of GATE_FILES)assert(fs.existsSync(path.join(ROOT,relative)),`gate manifest target missing: ${relative}`);
 

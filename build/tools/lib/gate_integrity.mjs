@@ -432,6 +432,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/register_generated_media.mjs",
   "build/tools/cutout.mjs",
   "build/tools/lib/provider_clients.mjs",
+  "build/tools/lib/media_object_paths.mjs",
   "build/tools/lib/face_check.mjs",
   "build/tools/lib/detect_faces.py",
   "build/tools/snap_timestamps.mjs",
