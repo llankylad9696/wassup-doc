@@ -13,7 +13,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import {lookupLedgerVerdict, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
 import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
@@ -364,6 +367,85 @@ check("ledger: different ids sharing bytes stay distinguishable", () => {
     "adding the content hash must not collapse two distinct candidates that happen to share bytes");
 });
 
+check("ledger: action and allocation-duration context invalidate a verdict", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-context-"));
+  fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
+  const baseRecord = {
+    mediaType: "video", mustShow: ["hands slicing bread"], mustAvoid: ["a different product"],
+    actionRequirement: { mode: "required" }, timelineStartSec: 0, timelineEndSec: 4,
+    productionClass: "context-action", intendedUse: "show the narrated slicing action",
+  };
+  const base = { provider: "pexels", providerId: "clip-1", contentSha256: "f".repeat(64) };
+  const authoredBy = { provider: "google", model: "gemini-review" };
+  recordLedgerVerdict(root, { ...base, record: baseRecord, verdict: { selection: {} }, episodeId: "context-a", authoredBy });
+  assert.ok(lookupLedgerVerdict(root, { ...base, record: baseRecord }));
+  assert.equal(lookupLedgerVerdict(root, { ...base, record: { ...baseRecord, actionRequirement: { mode: "contextual" } } }), null,
+    "an action-required judgement cannot be replayed onto a contextual beat");
+  assert.equal(lookupLedgerVerdict(root, { ...base, record: { ...baseRecord, timelineEndSec: 6 } }), null,
+    "a judgement for a shorter allocation cannot become evidence for a longer one");
+  assert.notEqual(intentSignature(baseRecord), intentSignature({ ...baseRecord, timelineEndSec: 6 }));
+});
+
+check("ledger: legacy import preserves history but only top-level-attributed rows are reusable", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-migration-"));
+  const history = path.join(root, "assets", "history");
+  fs.mkdirSync(history, { recursive: true });
+  const record = { mediaType: "image", mustShow: ["a readable package"], mustAvoid: [] };
+  const signature = crypto.createHash("sha256").update(JSON.stringify({
+    rubricVersion: 4, mediaType: "image", mustShow: ["a readable package"], mustAvoid: [],
+  })).digest("hex");
+  const keyFor = (id, sha) => crypto.createHash("sha256").update(`id:fixture-local:${id}|sha:${sha}|${signature}`).digest("hex");
+  const eligibleSha = "1".repeat(64), historicalSha = "2".repeat(64);
+  const eligibleKey = keyFor("eligible", eligibleSha), historicalKey = keyFor("historical", historicalSha);
+  fs.writeFileSync(path.join(history, "media_review_ledger.json"), `${JSON.stringify({ schemaVersion: 1, entries: {
+    [eligibleKey]: { provider: "fixture-local", providerId: "eligible", contentSha256: eligibleSha, signature, mediaType: "image", verdict: { selection: {} }, authoredBy: { provider: "google", model: "gemini-review" }, episodeIds: ["fixture-a"], reuseCount: 2 },
+    [historicalKey]: { provider: "fixture-local", providerId: "historical", contentSha256: historicalSha, signature, mediaType: "image", verdict: { selection: { authoredBy: { provider: "google", model: "nested-only" } } }, episodeIds: ["fixture-b"], reuseCount: 3 },
+  } }, null, 2)}\n`);
+  const first = ledgerStats(root), second = ledgerStats(root);
+  assert.deepEqual({ total: first.total, eligible: first.eligible, historicalOnly: first.historicalOnly, legacy: first.legacy },
+    { total: 2, eligible: 1, historicalOnly: 1, legacy: 2 });
+  assert.equal(second.total, 2, "reopening/importing the same source must be idempotent");
+  assert.ok(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "eligible", contentSha256: eligibleSha, record }));
+  assert.equal(lookupLedgerVerdict(root, { provider: "fixture-local", providerId: "historical", contentSha256: historicalSha, record }), null,
+    "nested reviewer identity cannot be promoted into reusable evidence during migration");
+  assert.ok(fs.existsSync(ledgerPath(root)));
+  assert.ok(fs.existsSync(path.join(history, "media_review_ledger.json")), "migration must leave rollback JSON untouched");
+});
+
+check("ledger: one global metadata store is readable across project roots", () => {
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-global-"));
+  const projectA = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-project-a-"));
+  const projectB = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-project-b-"));
+  const prior = process.env.WASSUP_DOC_DATA_DIR;
+  process.env.WASSUP_DOC_DATA_DIR = shared;
+  try {
+    const record = { mediaType: "image", mustShow: ["the exact same label"], mustAvoid: [] };
+    const value = { provider: "wikimedia", providerId: "asset-42", contentSha256: "3".repeat(64), record };
+    recordLedgerVerdict(projectA, { ...value, verdict: { selection: { verifiedContent: "the exact same label is visible" } }, episodeId: "project-a", authoredBy: { provider: "google", model: "gemini-review" } });
+    assert.ok(lookupLedgerVerdict(projectB, value), "project B did not see project A's exact reviewed-byte verdict");
+    assert.equal(ledgerPath(projectA), ledgerPath(projectB));
+  } finally {
+    if (prior == null) delete process.env.WASSUP_DOC_DATA_DIR; else process.env.WASSUP_DOC_DATA_DIR = prior;
+  }
+});
+
+check("ledger: corrupt storage is preserved and treated as a miss", () => {
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-corrupt-"));
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-corrupt-project-"));
+  const prior = process.env.WASSUP_DOC_DATA_DIR;
+  process.env.WASSUP_DOC_DATA_DIR = shared;
+  const dbFile = ledgerPath(project);
+  fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+  fs.writeFileSync(dbFile, "not a sqlite database");
+  const before = fs.readFileSync(dbFile);
+  try {
+    assert.equal(lookupLedgerVerdict(project, { provider: "pexels", providerId: "x", contentSha256: "4".repeat(64), record: { mediaType: "image" } }), null);
+    assert.deepEqual(fs.readFileSync(dbFile), before, "corrupt DB was deleted or rewritten instead of preserved for diagnosis");
+  } finally {
+    if (prior == null) delete process.env.WASSUP_DOC_DATA_DIR; else process.env.WASSUP_DOC_DATA_DIR = prior;
+  }
+});
+
 // THE ACTION WINDOW BELONGS TO THE BEAT, NOT TO THE FILE TYPE (2026-08-07).
 //
 // validateSelection required a valid actionVisibleFrom/actionVisibleUntil from every video, which
@@ -511,6 +593,54 @@ const checkAsync = async (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}
        ${error.message}`); }
 };
+
+await checkAsync("ledger: concurrent project workers lose no verdict writes", async () => {
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-concurrent-"));
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-concurrent-project-"));
+  const moduleUrl = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "lib", "media_review_ledger.mjs")).href;
+  const workerCount = 8;
+  const rowsPerWorker = 20;
+  const children = Array.from({ length: workerCount }, (_, worker) => new Promise((resolve, reject) => {
+    const source = `
+      import { recordLedgerVerdict } from ${JSON.stringify(moduleUrl)};
+      const worker = ${worker};
+      for (let row = 0; row < ${rowsPerWorker}; row += 1) {
+        recordLedgerVerdict(${JSON.stringify(project)}, {
+          provider: "fixture-concurrent",
+          providerId: \`worker-\${worker}-row-\${row}\`,
+          contentSha256: String(worker).padStart(2, "0") + String(row).padStart(2, "0") + "a".repeat(60),
+          record: { mediaType: "image", mustShow: [\`worker \${worker} row \${row}\`], mustAvoid: [] },
+          verdict: { selection: { verifiedContent: \`worker \${worker} row \${row}\` } },
+          episodeId: \`project-\${worker}\`,
+          authoredBy: { provider: "fixture", model: "concurrent-reviewer" },
+        });
+      }
+    `;
+    const child = spawn(process.execPath, ["--input-type=module", "--eval", source], {
+      cwd: process.cwd(),
+      env: { ...process.env, WASSUP_DOC_DATA_DIR: shared },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", (code) => code === 0 && !stderr.trim()
+      ? resolve()
+      : reject(new Error(`ledger worker ${worker} exited ${code}: ${stderr || "unexpected diagnostic"}`)));
+  }));
+  await Promise.all(children);
+
+  const prior = process.env.WASSUP_DOC_DATA_DIR;
+  process.env.WASSUP_DOC_DATA_DIR = shared;
+  try {
+    const stats = ledgerStats(project);
+    assert.equal(stats.total, workerCount * rowsPerWorker);
+    assert.equal(stats.eligible, workerCount * rowsPerWorker);
+  } finally {
+    if (prior == null) delete process.env.WASSUP_DOC_DATA_DIR; else process.env.WASSUP_DOC_DATA_DIR = prior;
+  }
+});
 
 await checkAsync("a well-formed verdict is accepted on the first attempt", async () => {
   const caller = replies(JSON.stringify({ scorecard: { semantic: 9 } }));
