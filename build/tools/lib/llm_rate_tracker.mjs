@@ -32,13 +32,13 @@ function readUsage(root) {
   const file = FILE(root);
   try {
     const mtimeMs = fs.statSync(file).mtimeMs;
-    if (cache && cache.mtimeMs === mtimeMs) return cache.doc;
+    if (cache && cache.file === file && cache.mtimeMs === mtimeMs) return cache.doc;
     const doc = JSON.parse(fs.readFileSync(file, "utf8"));
     const normalized = doc && typeof doc === "object" && doc.combos ? doc : { schemaVersion: 1, combos: {} };
-    cache = { doc: normalized, mtimeMs };
+    cache = { file, doc: normalized, mtimeMs };
     return normalized;
   } catch {
-    if (!cache) cache = { doc: { schemaVersion: 1, combos: {} }, mtimeMs: -1 };
+    if (!cache || cache.file !== file) cache = { file, doc: { schemaVersion: 1, combos: {} }, mtimeMs: -1 };
     return cache.doc;
   }
 }
@@ -59,7 +59,7 @@ function writeUsage(root, doc) {
   // Prime the cache with the doc we just wrote, keyed by the real post-rename mtime, so the very
   // next readUsage in this process (recordCall's own callers often check availability again right
   // after recording) doesn't need a redundant stat+parse round-trip for content we already have.
-  try { cache = { doc, mtimeMs: fs.statSync(file).mtimeMs }; } catch { /* best-effort priming only */ }
+  try { cache = { file, doc, mtimeMs: fs.statSync(file).mtimeMs }; } catch { /* best-effort priming only */ }
 }
 
 // IN-PROCESS SERIALIZATION (P1b, 2026-08-05): recordCall's readUsage-then-writeUsage is a
@@ -97,12 +97,39 @@ export function recordCall(root, model, keyIndex, tokens = 0) {
  * @returns {{available:boolean, retryAfterMs:number}} retryAfterMs is 0 when available, otherwise
  *   the shortest wait (from now) until whichever window (RPM/RPD/TPM) frees first.
  */
-export function checkAvailability(root, model, keyIndex, limits) {
-  if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 }; // unknown model -- don't block on data we don't have
+function modelPersistedEntries(root, model, now) {
   const doc = readUsage(root);
+  const prefix = `${model}::`;
+  const entries = [];
+  for (const [key, rawEntries] of Object.entries(doc.combos || {})) {
+    if (!key.startsWith(prefix)) continue;
+    for (const e of rawEntries || []) {
+      const normalized = typeof e === "number" ? { t: e, tokens: 0 } : e;
+      if (normalized && Number(normalized.t) >= now - RPD_WINDOW_MS) entries.push(normalized);
+    }
+  }
+  return entries;
+}
+
+function modelInFlightEntries(model, now) {
+  const prefix = `${model}::`;
+  const entries = [];
+  for (const [key, rawEntries] of inFlight.entries()) {
+    if (!key.startsWith(prefix)) continue;
+    const kept = (rawEntries || []).filter((e) => now - e.t < RPD_WINDOW_MS);
+    inFlight.set(key, kept);
+    entries.push(...kept);
+  }
+  return entries;
+}
+
+export function checkAvailability(root, model, keyIndex, limits, keyCount = undefined) {
+  if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 }; // unknown model -- don't block on data we don't have
   const now = Date.now();
-  // Older entries recorded before TPM tracking existed are bare numbers -- normalize both shapes.
-  const raw = (doc.combos[comboKey(model, keyIndex)] || []).map((e) => (typeof e === "number" ? { t: e, tokens: 0 } : e));
+  // Dashboard quotas are project/model-wide: API keys rotate credentials, but do not multiply the
+  // model's RPM/TPM/RPD bucket. Aggregate every key for this model rather than treating each combo
+  // as an independent allowance (the old behavior caused a real 429 storm with 19 keys).
+  const raw = modelPersistedEntries(root, model, now);
   const withinDay = raw.filter((e) => e.t >= now - RPD_WINDOW_MS);
   const withinMinute = withinDay.filter((e) => e.t >= now - RPM_WINDOW_MS);
 
@@ -173,8 +200,9 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
   if (!limits || !limits.rpm || !limits.rpd) return true; // unknown model -- don't block on data we don't have
   const key = comboKey(model, keyIndex);
   const now = Date.now();
-  const persisted = (readUsage(root).combos[key] || []).map((e) => (typeof e === "number" ? { t: e, tokens: 0 } : e)).filter((e) => e.t >= now - RPD_WINDOW_MS);
-  const reserved = inFlightEntries(key, now);
+  const persisted = modelPersistedEntries(root, model, now);
+  const reserved = modelInFlightEntries(model, now);
+  const ownReservations = inFlightEntries(key, now);
   const dayCount = persisted.length + reserved.length;
   if (dayCount >= limits.rpd) return false;
   const minuteCount = persisted.filter((e) => e.t >= now - RPM_WINDOW_MS).length + reserved.filter((e) => e.t >= now - RPM_WINDOW_MS).length;
@@ -185,8 +213,8 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
     if (tokensThisMinute + estimatedTokens > limits.tpm) return false;
   }
   const id = ++reservationSeq;
-  reserved.push({ t: now, tokens: estimatedTokens, id });
-  inFlight.set(key, reserved);
+  ownReservations.push({ t: now, tokens: estimatedTokens, id });
+  inFlight.set(key, ownReservations);
   return { key, id };
 }
 /** Release an in-process reservation once the real call has resolved (recordCall persists the
@@ -254,7 +282,7 @@ export function earliestAvailableAt(root, models, keyCount, geminiModelLimits) {
   for (const model of models) {
     const limits = geminiModelLimits?.[model];
     for (let keyIndex = 0; keyIndex < keyCount; keyIndex++) {
-      const { retryAfterMs } = checkAvailability(root, model, keyIndex, limits);
+      const { retryAfterMs } = checkAvailability(root, model, keyIndex, limits, keyCount);
       if (retryAfterMs < best) best = retryAfterMs;
     }
   }

@@ -377,7 +377,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // upper bound so the reservation errs toward under-booking capacity, not toward overshoot).
     const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
     const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens);
-    if (!reserved && !isLastCombo) continue; // another concurrent call already claimed this combo's remaining room; try the next one without spending a request
+    if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
     try {
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -410,6 +410,13 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (!rotatable || isLastCombo) { error.attempts = attempts; throw error; }
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
+  }
+  if (!modelUsed && !lastError) {
+    const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits);
+    const error = new Error(`llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request (earliest known availability in ${Math.ceil(retryAfterMs / 1000)}s)`);
+    error.retryAfterMs = retryAfterMs;
+    error.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
+    throw error;
   }
   if (lastError) {
     if (predictedAvailable.length === 0) {

@@ -6,6 +6,7 @@ import path from "node:path";
 import { createReviewPacket, discoverOpenCodeGo, modelClass, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
+import { recordCall, checkAvailability, reserveIfAvailable, releaseReservation } from "./lib/llm_rate_tracker.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
@@ -44,4 +45,16 @@ const failed=task("failed"); let failedCalls=0; await runModelTask({root,task:fa
 fs.writeFileSync(path.join(root,"source.txt"),"review only"); const packet=createReviewPacket({root,task:task("packet"),sourceFiles:["source.txt"]}); assert(fs.existsSync(packet.taskFile)); assert(!fs.existsSync(path.join(packet.dir,"source.txt")),"cheap reviewer must not receive live-repo path"); assert(fs.existsSync(path.join(packet.dir,"source","source.txt")));
 const missingPacketRoot=path.join(root,"production","jobs","missing-parent","review-packets"),nestedPacket=createReviewPacket({root,task:task("nested-packet"),packetRoot:missingPacketRoot}); assert(fs.existsSync(nestedPacket.taskFile),"review packet creates a missing job-local parent directory");
 let active=0,maxActive=0,order=[]; const dag=await runWorkerDag({policy:JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"))),resourceClass:"cheap-llm-text",tasks:[{taskId:"a",dependencies:[]},{taskId:"b",dependencies:[]},{taskId:"c",dependencies:["a","b"]}],runTask:async t=>{active++;maxActive=Math.max(maxActive,active);await new Promise(x=>setTimeout(x,5));order.push(t.taskId);active--;return t.taskId},reduce:entries=>{assert.deepEqual(entries.map(x=>x[0]),["a","b","c"]);assert(order.indexOf("c")>order.indexOf("a")&&order.indexOf("c")>order.indexOf("b"));}}); assert(dag.reducerCalled); assert(maxActive<=2); assert(maxActive>=2,"independent DAG tasks should overlap");
+
+// Gemini quotas are project/model-wide, not multiplied by API-key rotation. Four calls spread
+// across four keys must consume the single model RPM/RPD bucket, and reservations must enforce the
+// same aggregate ceiling before any network request is launched.
+const quotaRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-quota-")); fs.mkdirSync(path.join(quotaRoot,"build/analytics"),{recursive:true});
+const quotaLimits={rpm:4,rpd:4,tpm:1000};
+for(let i=0;i<4;i++) await recordCall(quotaRoot,"gemini-test",i,100);
+assert.equal(checkAvailability(quotaRoot,"gemini-test",0,quotaLimits,4).available,false,"rotating keys must not multiply project RPM/RPD");
+const reservationRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-reservation-")); fs.mkdirSync(path.join(reservationRoot,"build/analytics"),{recursive:true});
+const handles=[]; for(let i=0;i<4;i++){const h=reserveIfAvailable(reservationRoot,"gemini-test",i,quotaLimits,100); assert(h,"aggregate reservation should admit four calls"); handles.push(h);}
+assert.equal(reserveIfAvailable(reservationRoot,"gemini-test",4,quotaLimits,100),false,"fifth in-flight call must be rejected project-wide");
+handles.forEach(releaseReservation);
 console.log("test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");
