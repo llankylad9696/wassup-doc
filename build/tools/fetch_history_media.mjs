@@ -873,8 +873,15 @@ function extractVideoSegments(source, segments, dest) {
 }
 
 const sha256Text=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
-function stableRecordUrl(value) {
-  try { const url=new URL(String(value||"")); url.search="";url.hash="";return url.toString(); }
+function stableSourceUrl(value) {
+  try {
+    const url=new URL(String(value||""));url.hash="";
+    // Query parameters may select real bytes (width/crop/format/quality), so preserve them by
+    // default. Remove only recognized expiring authorization fields; a false miss is cheap, while
+    // a false alias could apply/review the wrong rendition.
+    for(const key of [...url.searchParams.keys()])if(/^(?:x-amz-|signature$|sig$|token$|access_token$|download_token$|expires$|expiration$|policy$|key-pair-id$|googleaccessid$)/i.test(key))url.searchParams.delete(key);
+    url.searchParams.sort();return url.toString();
+  }
   catch { return String(value||""); }
 }
 function reviewUrlOf(selected) {
@@ -883,8 +890,8 @@ function reviewUrlOf(selected) {
   const imageLike=selected.mediaType==="image"||selected.mediaType==="document";
   return String((imageLike?selected.previewUrl||selected.downloadUrl:selected.downloadUrl||selected.previewUrl)||"");
 }
-function localCandidateSource(selected) {
-  const url=reviewUrlOf(selected);
+function localCandidateSource(selected,sourceUrl=reviewUrlOf(selected)) {
+  const url=sourceUrl;
   if(!url)return null;
   const candidatePath=url.startsWith("file:")?new URL(url).pathname.replace(/^\/([A-Za-z]:)/,"$1"):url;
   if(/^https?:/i.test(candidatePath))return null;
@@ -895,11 +902,11 @@ function localCandidateSource(selected) {
 // resulting object name is content-addressed after transfer; the request key only deduplicates
 // an immutable provider record/rendition within this candidate batch. Query strings are excluded
 // because Pixabay-style signed URLs are intentionally transient.
-function materializeSourceIdentity(selected) {
-  const local=localCandidateSource(selected);
+function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
+  const local=localCandidateSource(selected,sourceUrl);
   return sha256Text(JSON.stringify({
     v:1,provider:String(selected.provider||""),providerId:String(selected.providerId||""),mediaType:String(selected.mediaType||""),
-    recordUrl:stableRecordUrl(selected.recordUrl||selected.downloadLocation||reviewUrlOf(selected)),
+    recordUrl:stableSourceUrl(selected.recordUrl||selected.downloadLocation||sourceUrl),sourceUrl:stableSourceUrl(sourceUrl),
     rendition:{width:Number(selected.width||0),height:Number(selected.height||0),duration:Number(selected.duration||0)},
     local:local?{realpath:local,sha256:sha256File(local)}:null,
   }));
@@ -937,7 +944,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
   };
   const cached=await reusable();if(cached)return cached;
   const reviewUrl=reviewUrlOf(selected),ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
-  const temp=path.join(objectDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}${ext}.tmp`);
+  const temp=path.join(objectDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
   try {
     const transfer=selected.provider==="youtube"
       ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
@@ -1347,7 +1354,7 @@ async function applySelections() {
   // The cache dies with the staging directory: cross-run reuse would need provider version/ETag
   // proof and must never be inferred from a durable provider ID alone.
   const applySourceFor = job => {
-    const sourceKey=materializeSourceIdentity(job.selected);
+    const sourceKey=materializeSourceIdentity(job.selected,job.selected.downloadUrl||reviewUrlOf(job.selected));
     if(applySourcePromises.has(sourceKey))return applySourcePromises.get(sourceKey);
     const promise=(async()=>{
       if(job.selected.provider==="unsplash"){
@@ -1365,7 +1372,7 @@ async function applySelections() {
         catch { /* refresh failed -- the original URL will surface the real transfer error */ }
       }
       const ext=extnameOf(downloadUrl)||(job.selected.mediaType==="video"?".mp4":job.selected.mediaType==="audio"?".mp3":".bin");
-      const temp=path.join(applySourceDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}${ext}.tmp`);
+      const temp=path.join(applySourceDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
       const file=path.join(applySourceDir,`${sourceKey}${ext}`);
       try {
         const transfer=job.selected.provider==="youtube"
@@ -1445,6 +1452,13 @@ async function applySelections() {
       job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia,sourceIdentity:source.sourceKey,sourceMediaSha256:source.mediaSha256};
   };
 
+  const terminalAttestationFile=path.join(REVIEW,"terminal_miss_attestation.json");
+  const evidenceSnapshots=new Map([manifestFile,terminalAttestationFile].map(file=>[file,fs.existsSync(file)?fs.readFileSync(file):null]));
+  const restoreEvidenceSnapshot=(file,bytes)=>{
+    if(bytes===null){fs.rmSync(file,{force:true});return;}
+    const temp=`${file}.${process.pid}.${crypto.randomUUID()}.restore.tmp`;fs.writeFileSync(temp,bytes);fs.rmSync(file,{force:true});fs.renameSync(temp,file);
+  };
+
   try {
     const applyResults=await runProviderFairBounded(prepared,applyOne,{globalConcurrency:4,providerOf:job=>job.selected.provider});
     const applyFailures=applyResults.map((result,index)=>result?.ok?null:`${prepared[index].item.name}: ${result?.error?.message||"apply failed"}`).filter(Boolean);
@@ -1478,8 +1492,7 @@ async function applySelections() {
     // generation after the owning producer has made a current, machine-readable attestation.
     const terminalMisses=sourceItems.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
     const terminalAttestation={schemaVersion:1,episode:plan.episode,terminalMisses,bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||"")};
-    writeJson(path.join(REVIEW,"terminal_miss_attestation.json"),terminalAttestation);
-    for (const item of committed) if (fs.existsSync(item.backup)) fs.rmSync(item.backup,{force:true});
+    writeJson(terminalAttestationFile,terminalAttestation);
     for (const job of prepared) {
       log(`SELECTED ${job.item.name} <- ${job.selected.id}`);
       // Remember a genuinely applied, independently-reviewed selection for future reuse -- both
@@ -1491,11 +1504,15 @@ async function applySelections() {
         log(`(media library) registration skipped for ${job.item.name}: ${error.message}`);
       }
     }
+    // Evidence and all non-throwing registrations are complete. Backups are no longer rollback
+    // authority; remove them best-effort so cleanup itself can never invalidate a committed batch.
+    for(const item of committed)try{if(fs.existsSync(item.backup))fs.rmSync(item.backup,{force:true});}catch{/* harmless stale backup */}
   } catch (error) {
     for (const item of committed.reverse()) {
       if (fs.existsSync(item.dest)) fs.rmSync(item.dest,{force:true});
       if (fs.existsSync(item.backup)) fs.renameSync(item.backup,item.dest);
     }
+    for(const [file,bytes] of evidenceSnapshots)restoreEvidenceSnapshot(file,bytes);
     throw error;
   } finally {
     fs.rmSync(staging,{recursive:true,force:true});
