@@ -1074,7 +1074,20 @@ const run = async () => {
     }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
-    if (failures.length && failures.every((f) => !f.results?.length) && (rateLimitBlocked || geminiCapacityCooling())) process.exit(75);
+    // A graph can add deterministic needs-resourcing rows after the actual
+    // provider calls have failed.  Those synthetic rows do not carry the
+    // transport classification, so relying only on `rateLimitBlocked` from
+    // the first pass can incorrectly turn an all-rate-limited run into a
+    // terminal semantic failure.  Keep this fail-closed: defer only when no
+    // usable verdict was produced and every original signal is either an
+    // explicit rate-limit result or contains the provider's bounded-rate
+    // error text.  Mixed semantic/provider failures still remain a real
+    // review failure.
+    const rateLimitOnlyFailures = failures.length > 0 &&
+      failures.every((f) => !f.results?.length) &&
+      failures.every((f) => f.rateLimitBlocked || isRateLimitFailure(f) ||
+        /\b429\b|rate[ -]?limit|quota.?exhaust/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
+    if (rateLimitOnlyFailures || rateLimitBlocked || geminiCapacityCooling()) process.exit(75);
     process.exit(1);
   }
 
