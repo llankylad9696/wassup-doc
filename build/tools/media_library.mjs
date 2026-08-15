@@ -48,6 +48,7 @@ export const CANONICAL_ROOT = process.cwd();
 export const LIBRARY_ROOT = path.join(CANONICAL_ROOT, "build", "media_library");
 export const MEDIA_DIR = path.join(LIBRARY_ROOT, "media");
 export const INDEX_FILE = path.join(LIBRARY_ROOT, "index.json");
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // Same generic-word exclusion idea as provider_clients.mjs's relevanceTerms(): anchor matching
 // on real subject nouns, not framing/scene words that are shared by every query.
@@ -70,9 +71,23 @@ function readJsonSafe(file, fallback) {
 
 function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
+  // apply-selections can register many assets in one process. A process-only temp path was
+  // reused for every index flush, allowing Defender/indexers to collide with the next rename on
+  // Windows. Use a per-call name and absorb only a short bounded window of transient rename
+  // errors; never fall back to a direct write that could truncate the shared ledger.
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { fs.renameSync(temp, file); return; }
+    catch (error) {
+      lastError = error;
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
+      sleep(25 * (attempt + 1));
+    }
+  }
+  try { fs.rmSync(temp, { force: true }); } catch {}
+  throw lastError;
 }
 
 export function loadIndex() {

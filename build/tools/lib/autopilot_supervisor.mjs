@@ -605,6 +605,14 @@ export function terminalRepairEligibility(job, authority) {
     failure.message === "media:review:llm exit: exit 1";
   if (knownS15SpendLedgerFailure && authority.pinnedBy === "user") {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    // A committed AUTO producer repair may be self-repinned after the protected user gate but
+    // before this terminal failure is observed.  Treat that logged, exact-HEAD auto approval as
+    // newer recovery authority for this known S15 writer failure; the protected baseline remains
+    // unchanged and the one-shot failure fingerprint still prevents repeat attempts.  Do not
+    // generalize this to arbitrary failures or to an unrecorded/older AUTO approval.
+    const autoApprovalAt = Date.parse(authority.autoApprovalAt || 0);
+    const autoRepairAfterFailure = authority.autoRepinnedCommit === authority.commit &&
+      Number.isFinite(autoApprovalAt) && Number.isFinite(terminalFailureAt) && autoApprovalAt > terminalFailureAt;
     // A review exit can be terminalized after the approved engine has already
     // produced new deterministic materialization progress (the adaptive
     // frontier is intentionally a separate stage). Permit exactly one normal
@@ -618,11 +626,11 @@ export function terminalRepairEligibility(job, authority) {
       Number.isFinite(terminalFailureAt) && terminalFailureAt > authority.pinnedAt;
     if (sameAuthorityPostS14)
       return {eligible: true, reason: "bounded S15 post-materialization retry", failureFingerprint};
-    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+    if (!Number.isFinite(terminalFailureAt) || (authority.pinnedAt <= terminalFailureAt && !autoRepairAfterFailure))
       return {eligible: false, reason: "reapproval predates terminal failure"};
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
-    return {eligible: true, reason: "bounded S15 spend-ledger recovery", failureFingerprint};
+    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : "bounded S15 spend-ledger recovery", failureFingerprint};
   }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
