@@ -21,6 +21,7 @@ import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
+import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 
 // Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
 // Everywhere the pipeline would otherwise fetch a URL, route through this so a verified reuse
@@ -597,7 +598,7 @@ async function buildCandidates() {
       return JSON.stringify(prior)===JSON.stringify(current);
     } catch { return false; }
   };
-  for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
+  for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json","frontier_expansion.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
   const persistCheckpoint=(lastCompletedItem,failuresSoFar)=>writeJson(checkpointFile,{...sheet,status:"interrupted-not-usable",completedItems:Object.keys(sheet.items).length,totalItems:sourceItems.length,lastCompletedItem,failuresSoFar,updatedAt:timestamp()});
@@ -1099,18 +1100,11 @@ async function materializeStrips() {
   const expansionFile = path.join(REVIEW, "frontier_expansion.json");
   if (fs.existsSync(expansionFile)) {
     const request = readJson(expansionFile);
-    // EPISODE IDENTITY IS CHECKED BEFORE BATCH IDENTITY (2026-08-08), and refused rather than
-    // ignored. A stale batchHash is this episode's own superseded request, so skipping it is right.
-    // A blank or foreign episode is a different claim entirely: the artifact cannot be attributed,
-    // and honouring it would materialize one episode's media inside another's review batch. batchHash
-    // would not catch that on its own -- two episodes can share a fixture plan and hash alike.
-    const requestEpisode = String(request.episode || "").toUpperCase();
-    const batchEpisode = String(sheet.episode || "").toUpperCase();
-    if (!requestEpisode || (batchEpisode && requestEpisode !== batchEpisode)) {
-      throw new Error(`frontier_expansion.json names episode "${request.episode ?? ""}" but this candidate batch belongs to "${sheet.episode ?? ""}" -- an expansion request that cannot be attributed to this episode must never materialize media for it. Delete ${path.relative(ROOT, expansionFile)} and re-run the review stage to regenerate it.`);
-    }
-    if (request.batchHash !== batchHash) {
+    const expansion=classifyExpansionRequest({request,batchHash,episode:sheet.episode});
+    if (expansion.state === EXPANSION_REQUEST_STATE.STALE) {
       log(`IGNORING ${expansionFile}: batchHash ${request.batchHash} is not the current ${batchHash} -- a stale expansion request must never materialize media for a batch it was not computed against.`);
+    } else if(expansion.state===EXPANSION_REQUEST_STATE.INVALID_CURRENT){
+      throw new Error(`frontier_expansion.json is invalid for current episode ${sheet.episode}: ${expansion.reason} -- re-run the independent review stage to regenerate it`);
     } else {
       let added = 0;
       for (const pair of request.pairs || []) {
