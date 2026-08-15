@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {spawn} from "node:child_process";
+import {spawn, spawnSync} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -90,7 +90,18 @@ childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalTok
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});
 const heartbeat=setInterval(()=>tracker.heartbeat("child process still running"),15000);
-const stop=signal=>{ try { child.kill(signal); } catch {} tracker.interrupt(`received ${signal}`); };
+// On Windows, killing the stage wrapper's immediate Node child does not reliably terminate the
+// nested stage_runner/reviewer descendants that child spawned.  That left a supposedly stopped
+// production stage continuing to spend provider quota and mutate checkpoints after Ctrl+C.  The
+// taskkill tree is scoped to this wrapper's own PID; Unix keeps the existing signal path.
+const stop=signal=>{
+  try {
+    if (process.platform === "win32" && child.pid) {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    } else child.kill(signal);
+  } catch {}
+  tracker.interrupt(`received ${signal}`);
+};
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
 let settled=false;
 child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
