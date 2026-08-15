@@ -43,6 +43,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
 
 const ROOT = process.cwd();
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
   fileURLToPath(import.meta.url),
@@ -800,10 +801,25 @@ const flush = () => {
   selectionDoc.candidateProducerRunId = PRODUCER_RUN_ID;
   // Sorted so the file is stable across runs that hit the same models in a different order.
   selectionDoc.reviewerModels = [...reviewerModels].sort();
-  const temp = `${SELECTIONS}.${process.pid}.tmp`;
+  // Windows can briefly hold either the just-written temp file or the destination open while
+  // Defender/indexers inspect it.  A process-only temp name also collided with a prior flush in
+  // this same --all run, which made the next atomic rename fail with EPERM.  Keep every flush
+  // independently named and retry only the bounded, known-transient rename errors; never fall
+  // back to a direct/truncated write.
+  const temp = `${SELECTIONS}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(SELECTIONS), { recursive: true });
   fs.writeFileSync(temp, `${JSON.stringify(selectionDoc, null, 2)}\n`);
-  fs.renameSync(temp, SELECTIONS);
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { fs.renameSync(temp, SELECTIONS); return; }
+    catch (error) {
+      lastError = error;
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
+      sleep(25 * (attempt + 1));
+    }
+  }
+  try { fs.rmSync(temp, { force: true }); } catch {}
+  throw lastError;
 };
 
 const geminiCapacityCooling = () => {
