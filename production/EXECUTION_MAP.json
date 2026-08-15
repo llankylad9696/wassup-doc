@@ -752,7 +752,9 @@
       "requires": ["S18", "S19", "S20"],
       "evidence": ["build/storyboard", "build/storyboard_cycle_lock.json"],
       "next": "S22",
-      "minimumRevisions": 3,
+      "minimumRevisions": 1,
+      "maximumRevisions": 3,
+      "convergenceRule": "Lock after the first clean independent review; a failed review requires one changed, finding-resolving revision, with at most three reviewed revisions total.",
       "independentReview": true,
       "requiredSkills": ["hyperframes-core", "hyperframes-creative"],
       "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op.",
@@ -762,10 +764,40 @@
         "reason": "Creative revisions and independent critique are submitted as distinct stage runs; recovery must not invent either authored input.",
         "workflow": [
           {
+            "id": "prepare-storyboard-scaffold",
+            "kind": "deterministic-producer",
+            "packageScript": "storyboard:scaffold",
+            "args": [],
+            "artifacts": [
+              "build/storyboard/outer_supervisor_scaffold.json",
+              "build/storyboard/outer_supervisor_editorial_scaffold.json"
+            ]
+          },
+          {
             "id": "author-storyboard-revision",
             "kind": "author",
             "owner": "outer-supervisor",
-            "artifact": "build/storyboard/outer_supervisor_revision.json"
+            "artifact": "build/storyboard/outer_supervisor_revision.json",
+            "inputs": [
+              "build/storyboard/outer_supervisor_scaffold.json",
+              "build/storyboard/outer_supervisor_editorial_scaffold.json",
+              "build/storyboard/outer_supervisor_revision.json",
+              "build/storyboard/outer_supervisor_review.json",
+              "build/storyboard/media_census.json",
+              "build/media_plan.json",
+              "assets/history/history_manifest.json",
+              "assets/audio/music/music_manifest.json",
+              "assets/audio/sfx/generated_sfx_manifest.json",
+              "scripts/EP###/beats.json",
+              "videos/EP###/build/transcript/audio.json",
+              "build/intelligence/channel_profile.json",
+              "production/CHANNEL_PROFILE.md",
+              "production/AUDIENCE_STYLE.md",
+              "production/BRAND_SYSTEM.md",
+              "production/FORMAT_DNA.json",
+              "build/config/storyboard_intelligence.json"
+            ],
+            "instruction": "Write the exact storyboard_cycle revision-input envelope: revisionSummary, resolvesFindingIds, required skillsInvoked, and storyboard. Start from the deterministic scaffold. On repair, change only decisions required by every finding in the prior review; preserve all census media/timing bindings and never invent sources. Complete the editorial scaffold with channel-appropriate sourced copy. If the prior review is clean, do not rewrite the artifact because the cycle must lock."
           },
           {
             "id": "submit-storyboard-revision",

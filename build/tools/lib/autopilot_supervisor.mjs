@@ -325,6 +325,7 @@ export function taskFor(step, stage, job, jobDir, model) {
     artifactContract: {
       schemaRequired: true,
       paths: artifacts,
+      instruction: typeof step.instruction === "string" ? step.instruction : null,
       authoritativeInputs: (step.inputs || []).map((x) =>
         String(x).replaceAll("EP###", job.episode),
       ),

@@ -21,7 +21,8 @@ the same file-based state.
 7. Visual review — compare at most five real candidates per selected allocation.
 8. Apply — materialize only independently attested picks.
 9. Census — prove coverage, uniqueness, rights, exact-product coverage, and duration.
-10. Storyboard — three distinct revision/review stages, then lock and compile.
+10. Storyboard — independently review the first complete revision; lock it when clean,
+    otherwise resolve findings through at most three reviewed revisions, then compile.
 11. Compose — HyperFrames rank cards, evidence cards, product scenes, comparisons,
     sentence captions, music, transitions, and SFX.
 12. Audit — structural, semantic, sequence, text, layout, provenance, security, and

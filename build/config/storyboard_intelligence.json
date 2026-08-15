@@ -2,8 +2,10 @@
   "schemaVersion": 1,
   "workflow": {
     "mediaCensusBeforeDraft": true,
-    "minimumDistinctRevisions": 3,
-    "minimumIndependentReviews": 3,
+    "minimumDistinctRevisions": 1,
+    "maximumDistinctRevisions": 3,
+    "minimumIndependentReviews": 1,
+    "maximumIndependentReviews": 3,
     "finalReviewMustBeClean": true,
     "fallbackRequiresRecordedSearchMisses": true,
     "requiredRevisionSkills": ["hyperframes-core", "hyperframes-creative"],

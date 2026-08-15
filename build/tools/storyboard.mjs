@@ -98,7 +98,7 @@ const die = (m) => { console.error("✘ storyboard: " + m); process.exit(1); };
 const load = (f) => { const p = path.join(SB, f); if (!fs.existsSync(p)) die(`missing ${path.relative(ROOT, p)}`); return JSON.parse(fs.readFileSync(p, "utf8")); };
 const fullSha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 function verifyCycleLock(){
-  const file=path.join(ROOT,"build","storyboard_cycle_lock.json");if(!fs.existsSync(file))die("missing storyboard_cycle_lock.json — media census plus three distinct revisions and independent reviews are mandatory before lock");
+  const file=path.join(ROOT,"build","storyboard_cycle_lock.json");if(!fs.existsSync(file))die("missing storyboard_cycle_lock.json — media census plus a clean independently reviewed revision are mandatory before lock");
   let lock;try{lock=JSON.parse(fs.readFileSync(file,"utf8"));}catch{die("storyboard_cycle_lock.json unreadable");}
   for(const binding of [...(lock.revisions||[]),...(lock.reviews||[])]){const target=path.resolve(ROOT,binding.file);if(!fs.existsSync(target)||fullSha(target)!==binding.fileSha256)die(`storyboard cycle evidence changed: ${binding.file}`);}
   for(const [relative,expected] of [[lock.censusFile,lock.censusFileSha256],[lock.policyFile,lock.policyFileSha256],[lock.finalFile,lock.finalFileSha256]]){const target=path.resolve(ROOT,relative||"");if(!relative||!fs.existsSync(target)||fullSha(target)!==expected)die(`storyboard cycle binding changed or missing: ${relative||"unknown"}`);}
@@ -798,7 +798,7 @@ if (["validate","lock","verify"].includes(cmd)) {
   if(lock.schemaVersion!==2||lock.episode!==final.episode||lock.finalSha256!==fullSha(finalFile)||lock.cycleSha256!==fullSha(cycleFile)||lock.censusSha256!==fullSha(censusFile)||lock.policySha256!==fullSha(policyFile))die("storyboard lock is stale or not bound to the current cycle/census/policy/final files");const expected=(process.env.EPISODE_ID||"").toUpperCase();if(expected&&expected!==lock.episode.toUpperCase())die(`storyboard lock is for ${lock.episode}, not ${expected}`);console.log(`✓ storyboard lock intact (${lock.episode}, ${lock.beats} beats)`);process.exit(0);
 }
 if (cmd === "review") {
-  die("single-review storyboard flow is retired; use npm run storyboard:cycle for at least three immutable revisions and independent reviews");
+  die("legacy mutable review flow is retired; use npm run storyboard:cycle until an immutable revision receives a clean independent review");
 }
 // 2026-07-20 dead-code removal: this used to continue with a second `else if (cmd === "lock")` /
 // `else if (cmd === "verify")` dispatch (a legacy schemaVersion-1 lock flow, independent critic
