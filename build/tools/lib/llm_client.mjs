@@ -335,11 +335,27 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
   // evidence that the provider is enforcing a project/model boundary, not that three keys died.
   // Persist one unscoped observation so sibling processes stop rotating through the same outage.
   if (buckets.size < 3) return false;
-  const at = Math.max(Date.parse(eligibleAt) || now + 60_000, now + 60_000);
+  // A one-minute Retry-After is only the provider's next admission hint.  If another shared wave
+  // arrives immediately after that hint, retrying every minute recreates the same synchronized
+  // burst across every episode.  Keep a tiny persisted strike counter on the wildcard observation
+  // and exponentially back off repeated waves (60s, 2m, 4m, 8m, capped at 15m).  Calls within the
+  // same wave share the current strike; only a later wave increments it.
+  const prior = Object.values(state?.observations || {}).find(row =>
+    row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
+    row?.model === model && !row?.scopeIdHash && row?.classification === "shared-scope-rate-limited",
+  );
+  const priorAt = Date.parse(prior?.observedAt || "");
+  const priorLevel = Math.max(0, Math.min(4, Number(prior?.cooldownLevel) || 0));
+  const level = priorAt && now - priorAt > 10_000 && now - priorAt < 30 * 60_000
+    ? Math.min(4, priorLevel + 1)
+    : Math.max(1, priorLevel);
+  const baseMs = Math.max(60_000, Number(retryAfterMs || 0));
+  const cooldownMs = Math.min(15 * 60_000, baseMs * (2 ** Math.max(0, level - 1)));
+  const at = Math.max(Date.parse(eligibleAt) || now + 60_000, now + cooldownMs);
   exhaustedGeminiModels.set(`shared:${model}`, at);
   recordLimitObservation(root, {
     provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
-    classification: "shared-scope-rate-limited", dimensions: [], retryAfterMs: Math.max(60_000, Number(retryAfterMs || 0)),
+    classification: "shared-scope-rate-limited", dimensions: [], retryAfterMs: cooldownMs, cooldownLevel: level,
     eligibleAt: new Date(at).toISOString(), observedAt: new Date(now).toISOString(),
     source: "llm-client-shared-scope-inference", confidence: "observed", retryable: true,
   });
@@ -437,6 +453,15 @@ function persistedProviderCooldown(root, provider, model) {
   return matchingObservations(state, {provider, scope:"project-model-endpoint", model})
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
 }
+function persistedGeminiCooldownMs(root, models = []) {
+  const wanted = new Set(["*", ...(models || [])]);
+  const now = Date.now();
+  try {
+    return Object.values(loadLimitState(root)?.observations || {})
+      .filter(row => row?.provider === "gemini" && row?.scope === "project-model-endpoint" && wanted.has(row?.model))
+      .reduce((wait, row) => Math.max(wait, Math.max(0, Date.parse(row?.eligibleAt || "") - now)), 0);
+  } catch { return 0; }
+}
 
 // MODEL FALLBACK (2026-08-15, capacity-first):
 // The Lite models carry the high-volume free-tier budget (500 RPD/15 RPM) while flagship Flash
@@ -509,7 +534,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], keys.length, buckets[c.keyIndex]).available);
   if (!predictedAvailable.length) {
     const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
-    const cooldownMs = Math.max(60_000, waitMs || 0);
+    const cooldownMs = Math.max(60_000, waitMs || 0, persistedGeminiCooldownMs(root, models));
     const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
     // Persist the aggregate prediction, not just the in-memory refusal. A new
     // worker/process must observe the same project cooldown and remain quiet
@@ -544,7 +569,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     if (persistedModelCooldown(root, model)) {
       const error = new Error(`llm_client: Gemini model ${model} is provider-deferred after a shared quota signal`);
       error.status = 429;
-      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets));
+      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, [model]));
       error.attempts = attempts;
       throw error;
     }
@@ -650,7 +675,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
   }
   if (!modelUsed && !lastError) {
-    const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
+    const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, models));
     const error = new Error(`llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request (earliest known availability in ${Math.ceil(retryAfterMs / 1000)}s)`);
     error.retryAfterMs = retryAfterMs;
     error.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
@@ -658,7 +683,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (lastError) {
     if (predictedAvailable.length === 0) {
-      const retryAfterMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
+      const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, models));
       lastError.retryAfterMs = retryAfterMs;
       lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
     }
