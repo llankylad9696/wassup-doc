@@ -301,6 +301,11 @@ function relevantProvidersReal(item) {
   const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
   return sharedRelevantProviders(item, registry)
     .filter(provider => !degradedProviderIds.has(provider.id))
+    // The fixture adapter is registered so reserved synthetic episodes can exercise the real
+    // pipeline, but it is not a production provider. Leaving it in a real episode made its
+    // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
+    // record and added guaranteed-failing search jobs for every image/video allocation.
+    .filter(provider => provider.id !== FIXTURE_PROVIDER_ID)
     .filter(provider => provider.id !== "brandfetch" || hasValidDomain);
 }
 
@@ -396,6 +401,19 @@ async function buildCandidates() {
     // re-search it genuinely requires. Same rule applied to the batch hash in lib/batch_hash.mjs.
     ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
     timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // Compatibility for records written while the synthetic-only fixture adapter leaked into real
+  // provider selection. Its corpus never supplied a real-episode candidate (the adapter refuses
+  // non-fixture episodes), so removing that one obsolete fingerprint is lossless. Every other key
+  // field must remain byte-identical; no general stale-key waiver is introduced.
+  const matchesFixtureLeakKey=(priorKey,currentKey)=>{
+    if(FIXTURE_RUN||!priorKey)return false;
+    try {
+      const prior=JSON.parse(priorKey),current=JSON.parse(currentKey),marks=prior.corpusFingerprint;
+      if(!marks||Object.keys(marks).length!==1||!Object.prototype.hasOwnProperty.call(marks,FIXTURE_PROVIDER_ID)||current.corpusFingerprint!==null)return false;
+      delete prior.corpusFingerprint;delete current.corpusFingerprint;
+      return JSON.stringify(prior)===JSON.stringify(current);
+    } catch { return false; }
+  };
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
@@ -405,6 +423,7 @@ async function buildCandidates() {
   const reusedNames = new Set();
   for (const item of sourceItems) {
     const priorRecord = priorSheet?.items?.[item.name] || priorCheckpoint?.items?.[item.name];
+    const currentSourcingKey=sourcingKeyOf(item);
     // A reused record must still satisfy the comparative floor it is about to skip (2026-08-07).
     // The floor below runs only on the fresh-search path, and a record that FAILED it is still
     // written to the checkpoint with its __sourcingKey before the throw -- so the rerun matched
@@ -423,9 +442,9 @@ async function buildCandidates() {
     const reusableRecord = priorRecord && !corpusUnknown
       && (priorRecord.outcome !== "selected"
         || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
-    if (priorRecord && !reusableRecord)
+    if (priorRecord && !reusableRecord && !corpusUnknown)
       log(`${item.name}: prior record held only ${(priorRecord.candidates||[]).length} candidate(s), below the comparative floor -- re-searching instead of reusing it`);
-    if (reusableRecord && priorRecord.__sourcingKey === sourcingKeyOf(item) && !gapNames.has(item.name)) {
+    if (reusableRecord && (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey,currentSourcingKey)) && !gapNames.has(item.name)) {
       // REVIEW INTENT IS NOT IN THE SOURCING KEY, SO REUSE MUST RE-APPLY IT (2026-08-07).
       // actionRequirement governs what the reviewer demands OF a clip, not which clips are worth
       // fetching, so keying on it would force a full re-fetch for nothing. The cost of leaving it out
@@ -440,6 +459,7 @@ async function buildCandidates() {
       // reused beat forever, since its key will never change on its own.
       sheet.items[item.name] = {
         ...priorRecord,
+        __sourcingKey: currentSourcingKey,
         actionRequirement: item.actionRequirement,
         candidates: (priorRecord.candidates || []).map((candidate) =>
           candidate.provider === "library" && !(Number(candidate.width) > 0)
@@ -561,7 +581,7 @@ async function buildCandidates() {
     // Only a record that cleared its floor is stamped reusable. The reuse path re-checks the floor
     // anyway; withholding the key means a known-bad record is never even offered as a reuse
     // candidate, so the two guards fail closed independently.
-    if (!belowFloor) record.__sourcingKey = sourcingKeyOf(item);
+    if (!belowFloor) record.__sourcingKey = currentSourcingKey;
     sheet.items[item.name] = record;
     persistCheckpoint(item.name,hardFailures);
     writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,lastCompletedItem:item.name,failuresSoFar:hardFailures,updatedAt:timestamp()});
