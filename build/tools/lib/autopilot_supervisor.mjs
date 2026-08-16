@@ -752,7 +752,7 @@ export function terminalRepairEligibility(job, authority) {
   if (!hasProtectedApprovalAuthority(authority))
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
   if (knownS12ProviderPreflightFailure) {
-    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+    if (failure.engineContract?.commit === authority.commit)
       return {eligible: false, reason: "S12 provider-preflight recovery requires a newer committed engine contract"};
     return {eligible: true, reason: "bounded S12 provider-preflight recovery", failureFingerprint};
   }
