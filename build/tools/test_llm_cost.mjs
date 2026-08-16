@@ -128,6 +128,7 @@ check("errors classify by status code before message text", () => {
 
 check("errors with no status fall back to message shape", () => {
   assert.equal(classifyLlmError({ message: "llm_client: every Gemini model/key combo (42) is predicted over its rate limit" }), "rate-limit-predicted");
+  assert.equal(classifyLlmError({ message: "llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request" }), "rate-limit-predicted");
   assert.equal(classifyLlmError({ message: "connect ETIMEDOUT 1.2.3.4:443" }), "network");
   assert.equal(classifyLlmError({ message: "response truncated before any content (finish_reason=length)" }), "truncated");
   assert.equal(classifyLlmError({}), "unknown");

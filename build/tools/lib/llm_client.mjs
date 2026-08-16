@@ -158,7 +158,7 @@ export function classifyLlmError(error) {
   if (status >= 500) return "provider-error";
   if (status === 400) return "bad-request";
   const message = String(error?.message || "");
-  if (/predicted over its rate limit/i.test(message)) return "rate-limit-predicted";
+  if (/predicted over its rate limit|aggregate reservations were claimed|refusing an unreserved request/i.test(message)) return "rate-limit-predicted";
   if (/timed? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(message)) return "network";
   if (/truncat|finish_reason=length/i.test(message)) return "truncated";
   if (status) return `http-${status}`;
@@ -814,9 +814,23 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (!modelUsed && !lastError) {
     const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, models));
+    const eligibleAt = new Date(Date.now() + retryAfterMs).toISOString();
+    // Reservation exhaustion is provider capacity, not an unknown semantic or transport error.
+    // Without a durable observation, a large media batch can launch every lane again immediately,
+    // producing hundreds of unpriced `unknown` failures and terminalizing S15 instead of deferring
+    // until the next honest quota window.  Record the aggregate cooldown exactly as we do for a
+    // provider 429, but without claiming that a network request was sent.
+    recordLimitObservation(root, {
+      provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
+      classification: "rate-limit-predicted", dimensions: [], retryAfterMs, eligibleAt,
+      observedAt: new Date().toISOString(), source: "llm-client-reservation-capacity",
+      confidence: "predicted", retryable: true,
+    });
     const error = new Error(`llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request (earliest known availability in ${Math.ceil(retryAfterMs / 1000)}s)`);
+    error.status = 429;
+    error.retryable = true;
     error.retryAfterMs = retryAfterMs;
-    error.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
+    error.retryAfterAt = eligibleAt;
     throw error;
   }
   if (lastError) {
