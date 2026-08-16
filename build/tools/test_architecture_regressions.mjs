@@ -214,6 +214,7 @@ const shortlistProducer=fs.readFileSync(path.join(ROOT,"build","tools","author_m
 assert(/computeBatchHash\(sheet\)/.test(shortlistProducer),"S13 must verify the immutable S12 batch before acting as its recovery identity witness");
 assert(/ensureFreshRelevance\(sheet\)/.test(shortlistProducer),"S13 shortlist must rank with the current relevance derivation");
 assert(!/writeFileSync\(CANDIDATES/.test(shortlistProducer),"S13 shortlist must never rewrite the S12-owned candidates.json input");
+assert(/rankedForShortlist/.test(shortlistProducer)&&/priorExposure\s*>=\s*MAX_ASSET_REUSE/.test(shortlistProducer),"S13 must defer saturated assets behind under-exposed semantic alternatives so S15 is not fed repeated dead ends");
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
 for(const [name,command] of Object.entries(scripts)){

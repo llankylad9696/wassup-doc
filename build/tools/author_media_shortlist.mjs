@@ -13,9 +13,10 @@
 // assignment; it chooses which candidates are worth a review call, per beat, deterministically, and
 // records why. The later optimiser can replace the selection policy without changing this contract.
 //
-// SEMANTIC RELEVANCE STAYS PRIMARY. Diversity breaks ties and spreads exposure; it must never
-// promote an irrelevant candidate over a relevant one merely because it is unseen. An irrelevant
-// candidate that reaches the reviewer wastes a call and, worse, can win a beat by default.
+// SEMANTIC RELEVANCE STAYS PRIMARY within the usable exposure budget. A candidate that has already
+// reached MAX_ASSET_REUSE is not a useful review alternative for another beat, so saturated assets
+// are deferred behind under-exposed semantic matches. This preserves relevance while preventing
+// the same library asset from consuming every shortlist slot and forcing repeated S15 recovery.
 import fs from "node:fs";
 import path from "node:path";
 import { requireStageContext } from "./lib/stage_context.mjs";
@@ -110,6 +111,16 @@ function shortlistFor(beats, backbone) {
       || a.priorExposure - b.priorExposure
       || String(a.candidate.id).localeCompare(String(b.candidate.id)));
 
+    // Keep relevance primary among usable alternatives, but do not spend review slots on an
+    // asset that can no longer participate in the downstream whole-video assignment. The
+    // feasible backbone remains explicitly reserved below, so this only changes the comparative
+    // alternatives shown to the independent reviewer.
+    const rankedForShortlist = [...ranked].sort((a, b) =>
+      Number(a.priorExposure >= MAX_ASSET_REUSE) - Number(b.priorExposure >= MAX_ASSET_REUSE)
+      || b.relevance - a.relevance
+      || a.priorExposure - b.priorExposure
+      || String(a.candidate.id).localeCompare(String(b.candidate.id)));
+
     // FEASIBLE BACKBONE (2026-08-07). Choosing the top N independently per beat is structurally
     // unable to respect MAX_ASSET_REUSE and MIN_REUSE_GAP, because those are WHOLE-VIDEO
     // constraints, and it failed in exactly that way: a globally feasible assignment provably
@@ -131,12 +142,12 @@ function shortlistFor(beats, backbone) {
     const backboneCandidate = backbone.get(beat.order);
     const backboneEntry = backboneCandidate ? ranked.find((r) => r.candidate.id === backboneCandidate.id) : null;
     // Strongest first, holding one slot back so the backbone never displaces the best candidate.
-    for (const entry of ranked) {
+    for (const entry of rankedForShortlist) {
       if (chosen.length >= CANDIDATES_PER_BEAT - (backboneEntry ? 1 : 0)) break;
       add(entry, "strongest");
     }
     add(backboneEntry, "feasible-backbone");
-    for (const entry of ranked) {
+    for (const entry of rankedForShortlist) {
       if (chosen.length >= CANDIDATES_PER_BEAT) break;
       add(entry, "alternative");
     }
