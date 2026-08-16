@@ -118,7 +118,11 @@ const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
   // Qwen3.5-Omni-Plus has a documented 60 RPM ceiling in this workspace. Keep a bounded
   // 24-lane pool: the shared TPM reservation remains the hard limiter, while this avoids the
   // old 12-lane cap becoming the throughput bottleneck for independently authorized episodes.
-  ? Math.max(1, Math.min(24, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 12))
+  // The free-quota dashboard exposes token allowance, not a guaranteed burst
+  // RPM. Keep Qwen media review conservative until the shared rate ledger has a
+  // provider-observed window; a 4-lane pool prevents synchronized 429 waves
+  // while retaining useful parallelism across independent beats.
+  ? Math.max(1, Math.min(4, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 4))
   : mediaReviewConcurrency({
       keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
       sharedScope: recentGeminiSharedScopeSignal(ROOT),
@@ -173,11 +177,10 @@ const isRateLimitFailure = (value) => {
   return /\b429\b|rate[ -]?limit|quota.?exhaust/.test(text);
 };
 
-// Qwen is the authorized shared free reviewer for this run, but a temporary Qwen
-// quota window must not idle the whole review graph while an approved free Gemini /
-// Gemma route still has capacity. Hand off only an explicit rate-limit result;
-// auth, transport, lock, malformed-request, and unknown failures remain fail-closed
-// so an infrastructure defect is never hidden as a successful provider rotation.
+// Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
+// cooldown, not permission to spend another provider's quota; propagate it to
+// the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
+// and unknown failures remain fail-closed.
 async function runMediaReviewTask(input) {
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
@@ -193,10 +196,13 @@ async function runMediaReviewTask(input) {
   }
   const primary = await runLlmTask(ROOT, REVIEW_TASK_NAME, input);
   if (REVIEW_TASK_NAME !== "media-review-qwen" || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
-  const fallback = await runLlmTask(ROOT, "media-review", input);
-  if (!fallback?.fallback) return { ...fallback, qwenDeferred: true };
-  if (isRateLimitFailure(fallback)) return { ...fallback, qwenDeferred: true, qwenRateLimit: true };
-  return { ...fallback, qwenDeferred: true, qwenRateLimit: false };
+  return {
+    ...primary,
+    qwenDeferred: true,
+    qwenRateLimit: true,
+    provider: "alibaba",
+    nextEligibleAt: primary.nextEligibleAt || new Date(Date.now() + 60_000).toISOString(),
+  };
 }
 
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
