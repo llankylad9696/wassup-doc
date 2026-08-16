@@ -515,10 +515,12 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   const bucket = quotaBucketId(key);
   const estimatedTokens = (maxTokens || 2000) + attachments.length * 2048;
   let reserved = null, lastAvailability = null;
-  // A bounded reservation wait turns quota headroom into useful queueing without hammering a
-  // saturated bucket. It is deliberately short and finite: the supervisor's persisted cooldown
-  // remains the authority for a provider-wide outage, while this covers ordinary in-process RPM/TPM
-  // windows when several review lanes arrive at the same boundary together.
+  // A bounded reservation wait turns immediate headroom into useful queueing without parking a
+  // review lane for minutes. Provider cooldowns remain persisted and authoritative; this short
+  // local wait only covers ordinary in-process RPM/TPM contention. If the next eligible window is
+  // longer than the handoff budget, return a classified rate-limit so the caller can rotate to a
+  // different authorized model/provider rather than holding a worker slot idle.
+  const LOCAL_RESERVATION_HANDOFF_MS = 15_000;
   for (let attempt = 0; attempt < 3 && !reserved; attempt++) {
     lastAvailability = checkAvailability(root, model, 0, limits, undefined, bucket);
     if (lastAvailability.available) {
@@ -526,7 +528,8 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
       if (reserved) break;
     }
     if (attempt >= 2) break;
-    const waitMs = Math.min(120_000, Math.max(250, Number(lastAvailability.retryAfterMs || 1000)));
+    const waitMs = Math.min(LOCAL_RESERVATION_HANDOFF_MS, Math.max(250, Number(lastAvailability.retryAfterMs || 1000)));
+    if (Number(lastAvailability.retryAfterMs || 0) > LOCAL_RESERVATION_HANDOFF_MS) break;
     await new Promise(resolve => setTimeout(resolve, waitMs));
   }
   if (!reserved) {
