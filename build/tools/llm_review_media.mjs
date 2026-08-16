@@ -108,7 +108,10 @@ const qwenMediaAuthorized = (episode) => {
 const REVIEW_TASK_NAME = qwenMediaAuthorized(EP) ? "media-review-qwen" : "media-review";
 const MEDIA_TASK = ROUTING.tasks?.[REVIEW_TASK_NAME] || {};
 const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
-  ? Math.max(1, Math.min(12, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 12))
+  // Qwen3.5-Omni-Plus has a documented 60 RPM ceiling in this workspace. Keep a bounded
+  // 24-lane pool: the shared TPM reservation remains the hard limiter, while this avoids the
+  // old 12-lane cap becoming the throughput bottleneck for independently authorized episodes.
+  ? Math.max(1, Math.min(24, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 12))
   : mediaReviewConcurrency({
       keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
       sharedScope: recentGeminiSharedScopeSignal(ROOT),

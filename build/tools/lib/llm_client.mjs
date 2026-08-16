@@ -404,7 +404,7 @@ function modelCooldownActive(model, bucket = "legacy") {
   return false;
 }
 
-// Alibaba Model Studio OpenAI-compatible adapter. Qwen3.5-Omni-Flash is independently probed for
+// Alibaba Model Studio OpenAI-compatible adapter. Qwen3.5-Omni-Plus is independently probed for
 // local image input and supports the same image/audio/video content shapes documented by Model
 // Studio. Keep the transport deliberately narrow: one local attachment per review, a hard 10 MB
 // Base64 ceiling, and no paid fallback when media is attached. ALIBABA_BASE_URL is optional so the
@@ -439,14 +439,15 @@ export function alibabaMediaContent(media = []) {
   });
 }
 
-function qwenMediaEpisodeAuthorized(root, episode) {
+function qwenMediaEpisodeAuthorized(root, episode, model = "") {
   if (!episode) return false;
   try {
     const file = path.join(root, "build", "runtime", "qwen_media_authorization.json");
     const doc = JSON.parse(fs.readFileSync(file, "utf8"));
     const shared = doc?.scope === "shared";
     const episodeBound = Array.isArray(doc?.episodes) && doc.episodes.includes(episode);
-    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && doc.model === "qwen3.5-omni-flash" && doc.freeQuotaOnly === true && (shared || episodeBound);
+    const allowedModels = Array.isArray(doc?.models) && doc.models.length ? doc.models : [doc?.model];
+    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && allowedModels.includes(model) && doc.freeQuotaOnly === true && (shared || episodeBound);
   } catch { return false; }
 }
 
@@ -489,20 +490,20 @@ async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
 }
 
 async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, maxTokens, thinking, limits }) {
-  const key = credential(env, "ALIBABA_KEY");
-  if (!key) throw new Error("llm_client: ALIBABA_KEY is missing or PENDING in .env");
+  const key = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY");
+  if (!key) throw new Error("llm_client: ALIBABA_KEY or ALIBABA_DASHSCOPE_API_KEY is missing or PENDING in .env");
   const freeQuotaOnly = String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() === "true";
   if (!freeQuotaOnly && media.length) throw new Error("llm_client: Alibaba multimodal review requires ALIBABA_FREE_QUOTA_ONLY=true; paid fallback is disabled");
   if (!freeQuotaOnly && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
     throw new Error("llm_client: Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true (recommended) or explicitly ALIBABA_ALLOW_BILLING=true");
-  const base = String(env.ALIBABA_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
+  const base = String(env.ALIBABA_BASE_URL || env.ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
   const messages = [];
   if (systemText) messages.push({ role: "system", content: systemText });
   const attachments = alibabaMediaContent(media);
   messages.push({ role: "user", content: attachments.length ? [{ type: "text", text: userText }, ...attachments] : userText });
   const hasAudio = attachments.some((item) => item.type === "input_audio");
   const body = { model, messages, max_tokens: maxTokens || 2000 };
-  // Qwen3.5-Omni-Flash must run in non-thinking mode per the current Model Studio contract.
+  // Qwen3.5-Omni-Plus must run in non-thinking mode per the current Model Studio contract.
   body.enable_thinking = thinking === undefined ? false : !!thinking;
   if (jsonMode) body.response_format = { type: "json_object" };
   if (hasAudio) { body.stream = true; body.stream_options = { include_usage: true }; }
@@ -975,7 +976,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
-      if (taskName === "media-review-qwen" && !qwenMediaEpisodeAuthorized(root, episode))
+      if (taskName === "media-review-qwen" && !qwenMediaEpisodeAuthorized(root, episode, spec.model))
         throw new Error("llm_client: Qwen media review is not authorized for this episode or shared free-quota scope");
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],

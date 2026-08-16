@@ -277,7 +277,7 @@ for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   if(spec.requiresVision||spec.requiresAudio){
     assert(multimodalModels.has(spec.model),`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but "${spec.model}" is not in multimodalModels[]`);
     assert.notEqual(spec.provider,"deepseek",`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but is routed to text-only DeepSeek`);
-    if (spec.provider === "alibaba") assert.equal(spec.model, "qwen3.5-omni-flash", `llm_routing.json task "${taskName}" may use Alibaba media only through the live-probed Qwen3.5 Omni route`);
+    if (spec.provider === "alibaba") assert.equal(spec.model, taskName === "media-review-qwen" ? "qwen3.5-omni-plus" : "qwen3.7-plus", `llm_routing.json task "${taskName}" may use Alibaba only through an approved route`);
   }
   if(NARROWING_TASKS.has(taskName))assert.equal(spec.mayAccept,false,`llm_routing.json narrowing task "${taskName}" must never have mayAccept:true -- narrowing tasks may only shortlist, never select`);
 }
@@ -287,7 +287,7 @@ const geminiFallback=Array.isArray(llmRouting.geminiModelFallback)?llmRouting.ge
 assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-3\.1-flash-lite$/.test(String(geminiFallback[1]||"")),"Gemini fallback must start with the high-RPD Lite models; low-RPD flagship models are reserved for explicit quality routes");
 assert.equal(llmRouting.tasks?.["media-review"]?.provider,"gemini","default media-review remains on the established free Gemini/Gemma route for episodes without Qwen authorization");
 assert.equal(llmRouting.tasks?.["media-review-qwen"]?.provider,"alibaba","Qwen media review must be an explicit opt-in task");
-assert.equal(llmRouting.tasks?.["media-review-qwen"]?.model,"qwen3.5-omni-flash","the opt-in task must use the live-probed Qwen3.5 Omni Flash route");
+assert.equal(llmRouting.tasks?.["media-review-qwen"]?.model,"qwen3.5-omni-plus","the opt-in task must use the high-quota Qwen3.5 Omni Plus route");
 for(const taskName of ["narration-review","owned-library-review","music-review","sfx-review"]){assert.equal(llmRouting.tasks?.[taskName]?.model,"gemini-3.5-flash-lite",`${taskName} must start on the high-RPD Lite route; regular Flash is emergency fallback only`);}
 assert.equal(llmRouting.tasks?.["semantic-frame-review"]?.model,"gemma-4-31b-it","semantic frame audit must start on the high-quota Gemma vision route");
 const llmLimitsSrc=read("build/tools/lib/llm_limits.mjs"),mediaReviewSrc=read("build/tools/llm_review_media.mjs"),audioReviewSrc=read("build/tools/llm_review_audio.mjs");
@@ -300,12 +300,13 @@ assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(ll
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/recordCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared quota state");
 assert(/quotaBucketId/.test(llmClientSrc)&&/bindLegacyKeyBuckets/.test(llmClientSrc),"Gemini quota accounting must bind usage to explicit shared-project or independent-key buckets");
-assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/compatible-mode\/v1/.test(llmClientSrc),"Alibaba Qwen text adapter must use the local key and OpenAI-compatible endpoint");
+assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/ALIBABA_DASHSCOPE_API_KEY/.test(llmClientSrc)&&/compatible-mode\/v1/.test(llmClientSrc),"Alibaba Qwen text adapter must accept local key aliases and use the OpenAI-compatible endpoint");
 assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test(read("build/config/llm_routing.json")),"Alibaba calls must use bounded persisted provider cooldowns and explicit rate limits");
 assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresVision,true,"Qwen media review must require vision");
 assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresAudio,true,"Qwen media review must require audio for native audio beats");
-assert(llmRouting.multimodalModels?.includes("qwen3.5-omni-flash"),"the live-probed Qwen model must be allow-listed as multimodal");
+assert(llmRouting.multimodalModels?.includes("qwen3.5-omni-plus"),"the high-quota Qwen model must be allow-listed as multimodal");
 assert(/alibabaMediaContent/.test(llmClientSrc)&&/ALIBABA_MAX_INLINE_MEDIA_BYTES/.test(llmClientSrc),"Alibaba multimodal transport must bind media content and enforce its inline size ceiling");
+assert(/ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL/.test(llmClientSrc),"Alibaba transport must honor the configured DashScope OpenAI-compatible endpoint");
 assert(/ALIBABA_FREE_QUOTA_ONLY/.test(llmClientSrc)&&/paid fallback is disabled/.test(llmClientSrc),"Qwen media review must fail closed on paid fallback");
 assert(/qwenMediaEpisodeAuthorized/.test(llmClientSrc)&&/qwen_media_authorization/.test(llmClientSrc)&&/scope === \"shared\"/.test(llmClientSrc),"the Qwen adapter must enforce explicit shared or episode-scoped runtime authorization itself");
 assert(/qwen_media_authorization/.test(mediaReviewSrc)&&/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/scope === \"shared\"/.test(mediaReviewSrc),"Qwen media egress must be explicitly authorized and opt-in, not inferred from a key's presence");
