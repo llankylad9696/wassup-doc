@@ -139,9 +139,9 @@ export function configuredGeminiKeyCount(env = {}) {
   return identities.size;
 }
 
-/** Detect recent cross-key Gemini throttling without exposing keys or treating one failed key as a
- * project outage. The runtime observation is deliberately short-lived so a healthy pool can ramp
- * back up after the provider window clears. */
+/** Detect recent explicitly-declared shared-scope Gemini throttling without exposing keys or
+ * treating independent project failures as a project outage. The runtime observation is
+ * deliberately short-lived so a healthy pool can ramp back up after the provider window clears. */
 export function recentGeminiSharedScopeSignal(root, lookbackMs = MEDIA_REVIEW_SHARED_SCOPE_LOOKBACK_MS) {
   try {
     const state = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
@@ -149,12 +149,13 @@ export function recentGeminiSharedScopeSignal(root, lookbackMs = MEDIA_REVIEW_SH
     const rows = Object.values(state?.observations || {}).filter(row =>
       row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
       ["rate-limited", "shared-scope-rate-limited", "rate-limit-predicted"].includes(row?.classification) &&
-      Date.parse(row?.observedAt || "") >= now - lookbackMs,
+      Date.parse(row?.observedAt || "") >= now - lookbackMs &&
+      Date.parse(row?.eligibleAt || "") > now,
     );
-    const models = new Set(rows.filter(row => row.model && row.model !== "*").map(row => row.model));
-    const buckets = new Set(rows.filter(row => row.scopeIdHash).map(row => row.scopeIdHash));
-    return rows.some(row => row.model === "*" || row.classification === "shared-scope-rate-limited") ||
-      (models.size >= 2 && buckets.size >= 3);
+    // Independent per-key failures are not evidence of a shared project boundary. A wildcard
+    // observation is written only by the explicitly enabled shared-scope circuit breaker;
+    // otherwise this scheduler must preserve the configured per-key lane capacity.
+    return rows.some(row => row.model === "*" || row.classification === "shared-scope-rate-limited");
   } catch { return false; }
 }
 

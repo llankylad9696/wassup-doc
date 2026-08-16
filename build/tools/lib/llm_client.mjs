@@ -315,6 +315,15 @@ function geminiQuotaBuckets(env) {
   }).filter(Boolean);
 }
 
+// Separate Gemini credentials are independent quota buckets by default. A synchronized
+// three-key 429 wave is not proof that the projects share a quota pool: it can also be a
+// burst against each project's own RPM/TPM window. Shared-scope circuit breaking therefore
+// requires an explicit operator declaration, keeping the normal multi-project setup from
+// writing a wildcard cooldown that idles every otherwise-available key.
+export function geminiSharedQuotaInferenceEnabled(env = {}) {
+  return /^(?:1|true|yes|on)$/i.test(String(env.GEMINI_INFER_SHARED_QUOTA || "").trim());
+}
+
 // A credential that returns a permanent auth/permission failure is not a quota casualty. Keep
 // that distinction in the shared provider-limit state so every concurrent episode stops selecting
 // the same dead key on its next process, while transient 429/503 responses remain retryable.
@@ -325,7 +334,8 @@ function blockedGeminiBuckets(root) {
     .map(row => row.scopeIdHash));
 }
 
-function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs) {
+function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false) {
+  if (!allowInference) return false;
   const now = Date.now();
   const state = loadLimitState(root);
   const recent = Object.values(state?.observations || {}).filter(row =>
@@ -591,6 +601,7 @@ function persistedGeminiCooldownMs(root, models = []) {
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);
+  const allowSharedQuotaInference = geminiSharedQuotaInferenceEnabled(env);
   const blockedBuckets = blockedGeminiBuckets(root);
   // Existing per-checkout usage rows are rebound to the current key/project identities under a
   // lock. This is idempotent and lets the first post-upgrade run retain already-spent quota.
@@ -759,7 +770,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           dimensions: providerObservation?.dimensions || [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
-        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs);
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference);
         // Once three independent buckets reject the same model inside one short window, stop
         // rotating this request through every remaining credential. Continuing would turn one
         // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.
