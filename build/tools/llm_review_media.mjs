@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { runLlmTask } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
@@ -172,6 +172,18 @@ const isRateLimitFailure = (value) => {
 // auth, transport, lock, malformed-request, and unknown failures remain fail-closed
 // so an infrastructure defect is never hidden as a successful provider rotation.
 async function runMediaReviewTask(input) {
+  // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
+  // larger while still being valid for the established Gemini route (20 MB). Route only that
+  // deterministic capability mismatch to the approved default reviewer; do not truncate or
+  // replace the evidence with a weaker strip.
+  const qwenPayloadTooLarge = REVIEW_TASK_NAME === "media-review-qwen" && (input.media || []).some((item) => {
+    const base64 = String(item?.base64 || "");
+    return base64 && Buffer.byteLength(base64, "base64") >= ALIBABA_MAX_INLINE_MEDIA_BYTES;
+  });
+  if (qwenPayloadTooLarge) {
+    const fallback = await runLlmTask(ROOT, "media-review", input);
+    return { ...fallback, qwenDeferred: true, qwenPayloadUnsupported: true };
+  }
   const primary = await runLlmTask(ROOT, REVIEW_TASK_NAME, input);
   if (REVIEW_TASK_NAME !== "media-review-qwen" || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   const fallback = await runLlmTask(ROOT, "media-review", input);

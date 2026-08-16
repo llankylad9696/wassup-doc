@@ -45,10 +45,10 @@ const PRICING = {
   },
   alibaba: {
     "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
-    // Qwen3.5-Omni-Flash is routed only with ALIBABA_FREE_QUOTA_ONLY=true in production; the
+    // Qwen3.5-Omni-Plus is routed only with ALIBABA_FREE_QUOTA_ONLY=true in production; the
     // runtime ledger therefore records this approved free-tier route at zero rather than inventing
     // a billable price that could trip the episode ceiling while free quota remains available.
-    "qwen3.5-omni-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    "qwen3.5-omni-plus": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
   },
 };
 
@@ -80,11 +80,11 @@ async function probeGemini(model) {
 }
 
 async function probeAlibaba(model) {
-  const key = credential(env, "ALIBABA_KEY");
-  if (!key) throw new Error("ALIBABA_KEY is missing or PENDING in .env");
+  const key = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY");
+  if (!key) throw new Error("ALIBABA_KEY or ALIBABA_DASHSCOPE_API_KEY is missing or PENDING in .env");
   if (String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() !== "true" && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
     throw new Error("Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true or explicitly ALIBABA_ALLOW_BILLING=true");
-  const base = String(env.ALIBABA_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
+  const base = String(env.ALIBABA_BASE_URL || env.ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
   const json = await requestJson(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
