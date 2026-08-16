@@ -320,6 +320,24 @@ const HISTORY_MANIFEST = path.join(ROOT, "assets", "history", "history_manifest.
 // generic b-roll, not a defect.
 const claimedCandidateIds = new Map();
 const claimedContentShas = new Map();
+// Review-frontier diversification needs a conservative bridge from already-opened bytes to
+// unactivated candidate rows.  Candidate ids are provenance, not a substitute for content hash;
+// this map is only used to avoid a known collision and is discarded on any conflicting observation.
+const knownContentByCandidateId = new Map();
+const conflictingContentIds = new Set();
+const rememberContentIdentity = (id, hash) => {
+  const key = String(id || ""), value = String(hash || "");
+  if (!key || !/^[0-9a-f]{64}$/i.test(value) || conflictingContentIds.has(key)) return;
+  const prior = knownContentByCandidateId.get(key);
+  if (prior && prior !== value) { knownContentByCandidateId.delete(key); conflictingContentIds.add(key); return; }
+  knownContentByCandidateId.set(key, value);
+};
+for (const verdicts of Object.values(selectionDoc.candidateVerdicts || {})) {
+  for (const verdict of Array.isArray(verdicts) ? verdicts : []) rememberContentIdentity(verdict?.id, verdict?.contentHash);
+}
+for (const record of Object.values(sheet.items || {})) {
+  for (const candidate of Array.isArray(record?.candidates) ? record.candidates : []) rememberContentIdentity(candidate?.id, candidate?.reviewEvidence?.artifactSha256);
+}
 // REUSE SPACING (2026-07-31, user-directed): owners are now {name, position} so collides()/claim()
 // can enforce MIN_REUSE_GAP alongside MAX_ASSET_REUSE -- position is this beat's index in
 // candidates.json's authored order (the same order author_stock_shortlist.mjs and
@@ -1169,7 +1187,14 @@ const run = async () => {
       if (reason) ineligible.set(c.id, reason);
     }
     return classifyCandidates({
-      pool,
+      pool: pool.map((candidate) => ({
+        ...candidate,
+        // S14 already binds materialized bytes even before this frontier activates the pair. A
+        // previously reviewed alias can provide the same hash as well. Provider ids/titles are
+        // intentionally not used as content proof.
+        contentIdentity: candidate.reviewEvidence?.artifactSha256 || knownContentByCandidateId.get(candidate.id) ||
+          (/^library:[0-9a-f]{8,64}$/i.test(String(candidate.id || "")) ? candidate.id : null),
+      })),
       verdicts: selectionDoc.candidateVerdicts?.[name] || [],
       ineligible,
       isMaterialized: hasArtifact,

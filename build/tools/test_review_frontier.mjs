@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import {
   classifyCandidates, planExpansion, resolveByExpansion,
+  contentIdentityContested,
   CANDIDATE_STATE, FRONTIER_STATUS,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
   classifyExpansionRequest, EXPANSION_REQUEST_STATE,
@@ -148,6 +149,43 @@ check("a tolerant-tier verdict counts as reviewed and passing", () => {
     verdicts: [{ id: "ok", contentHash: "sha256:t", weighted: 60, passesFloor: false, passesTolerance: true }],
   });
   assert.equal(state.state, CANDIDATE_STATE.REVIEWED_PASS);
+});
+
+check("known content identity is carried into the frontier state", () => {
+  const [state] = classifyCandidates({
+    pool: [{ id: "fresh", relevanceScore: 10, contentIdentity: "sha256:known" }],
+    isMaterialized: () => true,
+  });
+  assert.equal(state.contentIdentity, "sha256:known");
+});
+
+check("library hash-prefix identity matches a blocked full artifact hash", () => {
+  assert.equal(contentIdentityContested("library:abcdef0123456789", [{ contentHash: "abcdef0123456789".padEnd(64, "0") }]), true);
+  assert.equal(contentIdentityContested("library:abcdef0123456789", [{ contentHash: "0123456789abcdef".repeat(4) }]), false);
+});
+
+check("frontier prefers a known-distinct candidate over a higher-ranked blocked alias", () => {
+  const plan = planExpansion({
+    bindingBeats: [{ beat: "b1", deadEndCount: 1, contestedHashes: [{ contentHash: "sha256:blocked" }] }],
+    pools: new Map([["b1", [
+      { id: "blocked", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 100, contentIdentity: "sha256:blocked" },
+      { id: "distinct", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 40, contentIdentity: "sha256:distinct" },
+    ]]]),
+    reviewedCounts: new Map([["b1", 3]]),
+  });
+  assert.equal(plan.exposures[0].candidateId, "distinct");
+});
+
+check("frontier retains relevance order when every known option is contested", () => {
+  const plan = planExpansion({
+    bindingBeats: [{ beat: "b1", deadEndCount: 1, contestedHashes: [{ contentHash: "sha256:blocked" }] }],
+    pools: new Map([["b1", [
+      { id: "blocked", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 100, contentIdentity: "sha256:blocked" },
+      { id: "unknown", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 40 },
+    ]]]),
+    reviewedCounts: new Map([["b1", 3]]),
+  });
+  assert.equal(plan.exposures[0].candidateId, "unknown");
 });
 
 // ---------------------------------------------------------------- solver conflict evidence

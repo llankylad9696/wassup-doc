@@ -135,12 +135,13 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
         state: passed ? CANDIDATE_STATE.REVIEWED_PASS : CANDIDATE_STATE.REVIEWED_FAIL,
         relevance,
         contentHash: verdict.contentHash || null,
+        contentIdentity: verdict.contentHash || c.contentIdentity || null,
         weighted: verdict.weighted ?? null,
       };
     }
     const reason = ineligible.get(c.id);
     if (reason) {
-      return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, ineligibleReason: reason };
+      return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, contentIdentity: c.contentIdentity || null, ineligibleReason: reason };
     }
     const materialized = isMaterialized(c);
     return {
@@ -148,9 +149,33 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
       state: materialized ? CANDIDATE_STATE.UNREVIEWED_ELIGIBLE : CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE,
       relevance,
       contentHash: null,
+      // A materialized candidate can carry an artifact hash before it has been activated by the
+      // review frontier.  Keeping that identity here lets conflict-directed expansion avoid
+      // buying a fourth opinion on bytes the global solver already proved unusable.
+      contentIdentity: c.contentIdentity || null,
       materializationRequired: !materialized,
     };
   });
+}
+
+/** Return whether an unreviewed candidate is already represented by a solver-blocked identity.
+ *
+ * Exact hashes are the normal path.  The library's stable id is derived from the first 16 hex
+ * characters of the immutable file hash, so a materialized library alias can be compared safely
+ * against the full artifact hash without treating a provider id or title as proof of equality.
+ * Unknown identities deliberately return false: the planner must still be able to buy a candidate
+ * whose bytes have not been opened yet.
+ */
+export function contentIdentityContested(contentIdentity, contestedHashes = []) {
+  const identity = String(contentIdentity || "");
+  if (!identity) return false;
+  const contested = (contestedHashes || []).map((entry) => String(entry?.contentHash ?? (entry || ""))).filter(Boolean);
+  if (contested.includes(identity)) return true;
+  if (identity.startsWith("library:")) {
+    const prefix = identity.slice("library:".length).toLowerCase();
+    if (/^[0-9a-f]{8,64}$/.test(prefix)) return contested.some((hash) => /^[0-9a-f]{64}$/i.test(hash) && hash.toLowerCase().startsWith(prefix));
+  }
+  return false;
 }
 
 /** Choose the smallest useful set of new candidate/beat pairs to review.
@@ -180,7 +205,7 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
   for (const binding of bindingBeats) {
     const name = binding.beat;
     const reviewed = reviewedCounts.get(name) ?? 0;
-    const contested = new Set((binding.contestedHashes || []).map((h) => h.contentHash));
+    const contested = (binding.contestedHashes || []).map((h) => h.contentHash).filter(Boolean);
     const unreviewed = (pools.get(name) || []).filter((c) => BUYABLE_STATES.has(c.state));
     if (!unreviewed.length) continue;
     if (reviewed >= MAX_REVIEWED_PER_BEAT) { suppressedByPerBeatCap += unreviewed.length; continue; }
@@ -189,10 +214,19 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
     suppressedByRelevance += unreviewed.length - usable.length;
     if (!usable.length) continue;
 
+    // CONFLICT-DIRECTED DIVERSIFICATION (2026-08-16). The old planner sorted only by lexical
+    // relevance, so a library alias whose artifact hash was already blocked by MAX_ASSET_REUSE /
+    // MIN_REUSE_GAP was repeatedly bought before genuinely distinct candidates. This is wasted
+    // model spend and cannot change the assignment. Prefer a known-distinct identity; if every
+    // candidate is contested or unknown, retain the old relevance order. Unknown bytes stay
+    // buyable because absence of identity is not evidence of a collision.
+    const distinct = usable.filter((candidate) => !contentIdentityContested(candidate.contentIdentity, contested));
+    const ranked = distinct.length ? distinct : usable;
+
     // ONE PER BEAT PER ROUND. The point is the smallest frontier that could relieve the conflict --
     // the graph is recomputed after every round, so a second candidate for a beat already unblocked
     // by its first is money spent on a contradiction that no longer exists.
-    const pick = [...usable].sort((a, b) => b.relevance - a.relevance || String(a.id).localeCompare(String(b.id)))[0];
+    const pick = [...ranked].sort((a, b) => b.relevance - a.relevance || String(a.id).localeCompare(String(b.id)))[0];
     exposures.push({
       beat: name,
       candidateId: pick.id,
