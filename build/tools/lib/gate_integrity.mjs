@@ -639,7 +639,10 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     reason: reason || null,
     commit,
     files: live,
-    autoApprovals: [],
+    // Re-pinning a protected baseline must not erase earlier AUTO-tier attestations;
+    // terminal recovery may rely on the exact newer AUTO commit and its timestamp,
+    // and the audit trail must remain append-only across delegated/user approvals.
+    autoApprovals: Array.isArray(prior?.autoApprovals) ? prior.autoApprovals : [],
     delegatedApprovals: [...(prior?.delegatedApprovals||[]),...(delegatedRecord?[delegatedRecord]:[])],
   };
   writeManifestAtomic(doc);
