@@ -1359,7 +1359,10 @@ export class AutopilotSupervisor {
             authorityCommit: authority.commit,
             authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
             failureRecordedAt: previous.recordedAt,
-            failureEngineCommit: previous.engineContract.commit,
+            // The first legacy S12 terminal record predates durable engine-contract
+            // provenance. Preserve that absence explicitly instead of dereferencing
+            // a missing object while creating the one-shot recovery receipt.
+            failureEngineCommit: previous.engineContract?.commit || null,
             failureFingerprint: eligibility.failureFingerprint,
           },
         });
