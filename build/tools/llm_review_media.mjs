@@ -99,7 +99,14 @@ const qwenMediaAuthorized = (episode) => {
   // persisted historical authorization must not silently reactivate an
   // exhausted provider on a later episode or checkout; production defaults to
   // the healthy Gemini/Gemma route unless the operator opts in for one run.
-  if (!/^(1|true|yes)$/i.test(String(process.env.WASSUP_DOC_ENABLE_QWEN_MEDIA || ""))) return false;
+  // The canonical supervisor launches package children with a minimal inherited
+  // environment; project-scoped feature flags therefore live in .env as well as
+  // process.env. Resolve both sources here so a configured free-quota Qwen lane
+  // is not silently disabled just because the parent shell did not export the
+  // flag. Explicit process.env still wins for emergency disable/override.
+  const env = loadEnv(ROOT);
+  const enabled = process.env.WASSUP_DOC_ENABLE_QWEN_MEDIA ?? env.WASSUP_DOC_ENABLE_QWEN_MEDIA;
+  if (!/^(1|true|yes)$/i.test(String(enabled || ""))) return false;
   try {
     const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
     return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));
