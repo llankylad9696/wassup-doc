@@ -49,6 +49,12 @@ const PRICING = {
     // runtime ledger therefore records this approved free-tier route at zero rather than inventing
     // a billable price that could trip the episode ceiling while free quota remains available.
     "qwen3.5-omni-plus": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    // The VL capacity lanes are covered by the same explicit Alibaba free-quota authorization.
+    // Keep them priced at zero in runtime telemetry while the free grant is available; quota
+    // enforcement remains the separate shared RPM/TPM/monthly reservation system.
+    "qwen3-vl-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    "qwen3-vl-plus": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    "qwen3-vl-32b-instruct": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
   },
 };
 
