@@ -58,7 +58,10 @@ async function probeDeepseek(model) {
   const json = await requestJson(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply with just: OK" }], thinking: { type: "disabled" }, max_tokens: 5 }),
+    // Alibaba Model Studio rejects max_tokens below 10.  Five was enough for a tiny probe on
+    // other OpenAI-compatible providers but made a healthy Omni/VL route look unavailable during
+    // startup maintenance, which then polluted the shared capability evidence with a false defer.
+    body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply with just: OK" }], thinking: { type: "disabled" }, max_tokens: 16 }),
   }, 30000);
   const text = json.choices?.[0]?.message?.content || "";
   if (!text) throw new Error("empty response");
@@ -88,7 +91,7 @@ async function probeAlibaba(model) {
   const json = await requestJson(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, enable_thinking: false, messages: [{ role: "user", content: "Reply with just: OK" }], max_tokens: 5 }),
+    body: JSON.stringify({ model, enable_thinking: false, messages: [{ role: "user", content: "Reply with just: OK" }], max_tokens: 16 }),
   }, 30000);
   const text = json.choices?.[0]?.message?.content || "";
   if (!text) throw new Error("empty response");
