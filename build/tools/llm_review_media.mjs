@@ -191,7 +191,7 @@ async function runMediaReviewTask(input) {
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const taskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
-    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus"] : ["media-review-qwen"]);
+    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b"] : ["media-review-qwen"]);
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
