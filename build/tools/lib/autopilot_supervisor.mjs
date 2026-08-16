@@ -728,11 +728,17 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
   if (authority.pinnedBy !== "user")
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
-  if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
-    return {eligible: false, reason: "requires a newer committed engineering contract"};
   const knownS12StalePreflightFailure = failure.stage === "S12" &&
     failure.classification === "nonretryable" &&
     failure.message === "history:candidates exit: exit 1";
+  // The first S12 terminal record predates durable engine-contract provenance.  It is
+  // still recoverable, but only as this exact known failure shape, under a newer
+  // user-pinned authority and with the normal one-shot fingerprint guard above.
+  // Do not generalize missing provenance to other stages or messages.
+  if (knownS12StalePreflightFailure && !failure.engineContract?.commit)
+    return {eligible: true, reason: "bounded S12 legacy stale-preflight recovery", failureFingerprint};
+  if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+    return {eligible: false, reason: "requires a newer committed engineering contract"};
   if (knownS12StalePreflightFailure)
     return {eligible: true, reason: "bounded S12 stale-preflight recovery", failureFingerprint};
   const knownS14FinalBatchPreflightFailure = failure.stage === "S14" &&
