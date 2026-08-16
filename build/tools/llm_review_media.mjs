@@ -158,6 +158,20 @@ const isRateLimitFailure = (value) => {
   return /\b429\b|rate[ -]?limit|quota.?exhaust/.test(text);
 };
 
+// Qwen is the authorized shared free reviewer for this run, but a temporary Qwen
+// quota window must not idle the whole review graph while an approved free Gemini /
+// Gemma route still has capacity. Hand off only an explicit rate-limit result;
+// auth, transport, lock, malformed-request, and unknown failures remain fail-closed
+// so an infrastructure defect is never hidden as a successful provider rotation.
+async function runMediaReviewTask(input) {
+  const primary = await runLlmTask(ROOT, REVIEW_TASK_NAME, input);
+  if (REVIEW_TASK_NAME !== "media-review-qwen" || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
+  const fallback = await runLlmTask(ROOT, "media-review", input);
+  if (!fallback?.fallback) return { ...fallback, qwenDeferred: true };
+  if (isRateLimitFailure(fallback)) return { ...fallback, qwenDeferred: true, qwenRateLimit: true };
+  return { ...fallback, qwenDeferred: true, qwenRateLimit: false };
+}
+
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
@@ -469,7 +483,7 @@ async function reviewCandidate(name, record, candidate) {
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = await runLlmTask(ROOT, REVIEW_TASK_NAME, { userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
+    const result = await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
