@@ -120,14 +120,11 @@ const QWEN_MEDIA_ENABLED = qwenMediaAuthorized(EP);
 const REVIEW_TASK_NAME = QWEN_MEDIA_ENABLED ? "media-review-qwen" : "media-review";
 const MEDIA_TASK = ROUTING.tasks?.[REVIEW_TASK_NAME] || {};
 const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
-  // Qwen3.5-Omni-Plus has a documented 60 RPM ceiling in this workspace. Keep a bounded
-  // 24-lane pool: the shared TPM reservation remains the hard limiter, while this avoids the
-  // old 12-lane cap becoming the throughput bottleneck for independently authorized episodes.
-  // The free-quota dashboard exposes token allowance, not a guaranteed burst
-  // RPM. Keep Qwen media review conservative until the shared rate ledger has a
-  // provider-observed window; a 4-lane pool prevents synchronized 429 waves
-  // while retaining useful parallelism across independent beats.
-  ? Math.max(1, Math.min(4, Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 4))
+  // Keep concurrency bounded by the model's RPM policy while allowing the verified high-quota
+  // Qwen VL lanes to use their available headroom. The shared TPM reservation and cooldown ledger
+  // remain the hard limits; eight lanes is the ceiling so parallel episodes cannot create a burst
+  // larger than the provider window. Lower-RPM lanes retain a floor of four for useful overlap.
+  ? Math.max(1, Math.min(8, Math.max(4, Math.floor((Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 24) / 6))))
   : mediaReviewConcurrency({
       keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
       sharedScope: recentGeminiSharedScopeSignal(ROOT),
