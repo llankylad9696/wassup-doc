@@ -1022,6 +1022,34 @@ const flush = () => {
   throw lastError;
 };
 
+// Preserve review-quality misses even when the global assignment fails closed.  The old path
+// only wrote shortlist_gaps.json after a feasible assignment, so an honest semantic-pass-graph
+// refusal discarded the very signal fetch_history_media.mjs needs to widen the affected searches.
+// Bind the hint to this exact candidate batch/episode; stale cross-episode hints must never force
+// fresh provider work on a reusable batch.
+const persistResourcingGaps = (failures = []) => {
+  const gaps = failures
+    .filter((failure) => failure?.needsResourcing && failure?.name)
+    .map((failure) => ({ name: failure.name, source: "review-quality", reason: String(failure.error || "review quality gap") }));
+  if (!gaps.length) return;
+  const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
+  let existing = null;
+  try { existing = JSON.parse(fs.readFileSync(gapsFile, "utf8")); } catch { /* start a current-batch hint */ }
+  const current = existing && existing.batchHash === sheet.batchHash && (!existing.episode || existing.episode === sheet.episode)
+    ? existing
+    : { batchHash: sheet.batchHash, episode: sheet.episode, gaps: [] };
+  const byName = new Map((current.gaps || []).map((gap) => [gap.name, gap]));
+  for (const gap of gaps) byName.set(gap.name, gap);
+  fs.writeFileSync(gapsFile, `${JSON.stringify({
+    ...current,
+    batchHash: sheet.batchHash,
+    episode: sheet.episode,
+    generatedAt: new Date().toISOString(),
+    gaps: [...byName.values()],
+  }, null, 2)}\n`);
+  console.error(`llm_review_media: recorded ${gaps.length} review-quality gap(s) for the current batch; the next history:candidates run will auto-widen only those beats.`);
+};
+
 const geminiCapacityCooling = () => {
   try {
     const state = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
@@ -1325,6 +1353,7 @@ const run = async () => {
     }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
+    persistResourcingGaps(failures);
     // A graph can add deterministic needs-resourcing rows after the actual
     // provider calls have failed.  Those synthetic rows do not carry the
     // transport classification, so relying only on `rateLimitBlocked` from
@@ -1373,16 +1402,7 @@ const run = async () => {
   // with no automatic path to more/different candidates. Merge review-time gaps in alongside
   // shortlist-time ones so the next `history:candidates` run picks up BOTH kinds automatically, no
   // human diagnosis required. Additive: never overwrites an existing gap entry for the same name.
-  const resourcingGaps = failures.filter((f) => f.needsResourcing).map((f) => ({ name: f.name, source: "review-quality", reason: f.error }));
-  if (resourcingGaps.length) {
-    const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
-    let existing = { gaps: [] };
-    try { existing = JSON.parse(fs.readFileSync(gapsFile, "utf8")); } catch { /* no prior gaps file, start fresh */ }
-    const byName = new Map((existing.gaps || []).map((g) => [g.name, g]));
-    for (const gap of resourcingGaps) byName.set(gap.name, gap); // review-quality gap wins if this name already had a collision gap -- both point at "needs a broader/different search"
-    fs.writeFileSync(gapsFile, `${JSON.stringify({ ...existing, generatedAt: new Date().toISOString(), gaps: [...byName.values()] }, null, 2)}\n`);
-    console.error(`llm_review_media: recorded ${resourcingGaps.length} review-quality gap(s) in shortlist_gaps.json -- run history:candidates to auto-widen search for them, no manual diagnosis needed.`);
-  }
+  persistResourcingGaps(failures);
   if (failures.length) {
     console.error(`llm_review_media: ${failures.length} item(s) did not get a review this pass -- re-run --all to retry (already-reviewed items are unaffected, this only fills gaps):`);
     for (const f of failures) console.error(`  ${f.name}: ${f.error || f.fallback}`);
