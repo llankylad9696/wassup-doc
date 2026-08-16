@@ -273,8 +273,8 @@ async function runMediaReviewTask(input) {
   }
   if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only
-  // after every authorized Qwen lane has produced a bounded rate-limit result and only when the
-  // operator has explicitly enabled this free-tier bridge.  Unknown/auth/schema failures still
+  // after every authorized Qwen lane has produced a bounded rate-limit result.  The bridge defaults
+  // on for the configured free-tier lanes and can be disabled with its env flag. Unknown/auth/schema failures still
   // return fail-closed; a Gemini rate-limit result is surfaced as the same provider defer.
   if (FREE_GEMINI_MEDIA_FALLBACK) {
     const gemini = await runLlmTask(ROOT, "media-review", input);
