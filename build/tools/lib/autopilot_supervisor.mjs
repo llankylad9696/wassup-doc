@@ -46,6 +46,36 @@ export function materializationRecoveryEligibility({root, episode, stage, before
     return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId};
   } catch { return null; }
 }
+
+/** A failed independent review may record review-quality gaps after the adaptive materialization
+ * frontier is exhausted.  Those gaps are a request to buy a *new candidate pool*, not another
+ * copy of the same strips.  Keep the recovery map-declared, current-batch/episode bound, and
+ * strictly one widening cycle per candidate batch so a bad model verdict cannot turn into an
+ * unbounded provider-search loop. */
+export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null} = {}) {
+  const meta = stage?.persistentSupervisor?.qualityGapRecovery;
+  if (!Array.isArray(meta?.stageIds) || !meta.stageIds.length || !meta.gapFile) return null;
+  const gapFile = path.join(root, String(meta.gapFile).replaceAll("EP###", episode));
+  if (!fs.existsSync(gapFile) || !fs.statSync(gapFile).isFile()) return null;
+  let gapSha256;
+  try { gapSha256 = sha(gapFile); } catch { return null; }
+  if (!gapSha256 || (beforeSha256 && gapSha256 === beforeSha256)) return null;
+  try {
+    const gapsDoc = readJson(gapFile);
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const gapEpisode = String(gapsDoc.episode || "").toUpperCase();
+    if (!gapEpisode || gapEpisode !== String(episode || "").toUpperCase()) return null;
+    if (!gapsDoc.batchHash || gapsDoc.batchHash !== candidates.batchHash) return null;
+    if (!candidates.items || typeof candidates.items !== "object") return null;
+    const gaps = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
+      .filter(gap => gap && gap.source === "review-quality" && typeof gap.name === "string" && candidates.items[gap.name])
+      .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || "")}))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!gaps.length || (alreadyRecovered?.batchHash === gapsDoc.batchHash && Array.isArray(alreadyRecovered.completedStageIds) && alreadyRecovered.completedStageIds.length >= meta.stageIds.length)) return null;
+    const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds]};
+  } catch { return null; }
+}
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
@@ -1442,6 +1472,13 @@ export class AutopilotSupervisor {
       const materializationRequestBeforeSha = materializationRequestFile && fs.existsSync(materializationRequestFile)
         ? (() => { try { return sha(materializationRequestFile); } catch { return null; } })()
         : null;
+      const qualityGapMeta = before.persistentSupervisor?.qualityGapRecovery || null;
+      const qualityGapFile = qualityGapMeta?.gapFile
+        ? path.join(this.root, String(qualityGapMeta.gapFile).replaceAll("EP###", job.episode))
+        : null;
+      const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
+        ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
+        : null;
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
         priorProviderDefer = job.state?.failure?.classification === "provider-retryable" && job.state?.deferredWorker?.status === "deferred-rate-limit",
@@ -1601,6 +1638,80 @@ export class AutopilotSupervisor {
             failure: {classification: recoveryClassification, stage: recoveryStage.id, message: materialized?.error || "materialization recovery failed", recordedAt: this.timestamp()},
           });
           return {status: statusForFailure(recoveryClassification), stage: recoveryStage.id, reason: "materialization-recovery-failed"};
+        }
+      }
+      // A semantic review can fail after the bounded frontier has exhausted its current pool.
+      // In that case the durable review-quality gap is a request for one canonical S12->S13->S14
+      // widening cycle, not another S14-only retry.  Keep provider-deferred reviews on cooldown;
+      // the route is only safe when the reviewer actually produced a current, quality-bound gap.
+      if (!result?.ok && !initialProviderDeferred && qualityGapMeta) {
+        const qualityRecovery = qualityGapRecoveryEligibility({
+          root: this.root,
+          episode: job.episode,
+          stage: before,
+          beforeSha256: qualityGapBeforeSha,
+          alreadyRecovered: job.state?.qualityGapRecovery || null,
+        });
+        if (qualityRecovery) {
+          const completed = new Set(
+            job.state?.qualityGapRecovery?.batchHash === qualityRecovery.batchHash
+              ? (job.state.qualityGapRecovery.completedStageIds || [])
+              : [],
+          );
+          let lastRecoveryStage = null;
+          for (const stageId of qualityRecovery.stageIds) {
+            if (completed.has(stageId)) continue;
+            const recoveryStage = map.stages?.find(candidate => candidate.id === stageId);
+            if (!recoveryStage) {
+              this.persist(dir, job, {
+                status: "repair-required",
+                failure: {classification: "engine-not-ready", stage: before.id, message: `quality-gap recovery stage ${stageId} is missing from EXECUTION_MAP`, recordedAt: this.timestamp()},
+              });
+              return {status: "repair-required", reason: "quality-gap-recovery-map-missing"};
+            }
+            const widened = this.executeWorkflow(recoveryStage, job, dir, policy);
+            const widenedDeferred = widened?.status === "deferred-rate-limit" || widened?.providerDeferred === true || widened?.result?.status === 75;
+            if (widenedDeferred) {
+              const deferredAt = widened.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: widened.nextEligibleAt, provider: widened.provider, nowMs: this.now()});
+              this.persist(dir, job, {
+                status: "claimed",
+                deferredWorker: {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: widened.provider || null, reason: widened.reason || "provider rate limit during quality-gap recovery", recordedAt: this.timestamp()},
+                failure: null,
+                qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], deferredStage: recoveryStage.id},
+              });
+              return {status: "deferred-rate-limit", nextStage: recoveryStage.id, nextEligibleAt: deferredAt || null, provider: widened.provider || null, reason: widened.reason || "provider rate limit during quality-gap recovery"};
+            }
+            if (!widened?.ok) {
+              const classification = widened?.classification || "nonretryable";
+              this.persist(dir, job, {
+                status: statusForFailure(classification),
+                deferredWorker: null,
+                failure: {classification, stage: recoveryStage.id, message: widened?.error || "quality-gap recovery failed", recordedAt: this.timestamp()},
+                qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], failedStage: recoveryStage.id},
+              });
+              return {status: statusForFailure(classification), stage: recoveryStage.id, reason: "quality-gap-recovery-failed"};
+            }
+            completed.add(stageId);
+            lastRecoveryStage = recoveryStage;
+            this.persist(dir, job, {
+              status: "claimed",
+              failure: null,
+              deferredWorker: null,
+              lastProgressStage: recoveryStage.id,
+              qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed]},
+            });
+            if (typeof this.executor.refreshCursor === "function") {
+              const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
+              if (!cursorAfterRecovery?.ok) {
+                this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: recoveryStage.id, message: cursorAfterRecovery?.error || "cursor-refresh-after-quality-gap-recovery failed", recordedAt: this.timestamp()}});
+                return {status: "repair-required", reason: "cursor-refresh-after-quality-gap-recovery"};
+              }
+            }
+          }
+          if (lastRecoveryStage || completed.size === qualityRecovery.stageIds.length) {
+            this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: lastRecoveryStage?.id || job.state?.lastProgressStage, qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], completedAt: this.timestamp()}});
+            return {status: "progressed", stage: lastRecoveryStage?.id || before.id, nextStage: before.id, qualityGapRecovery: true, widenedGaps: qualityRecovery.gaps.length};
+          }
         }
       }
       const providerDeferred = initialProviderDeferred;

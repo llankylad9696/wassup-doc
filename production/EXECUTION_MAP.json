@@ -482,6 +482,12 @@
           "requestFile": "assets/history/_review/frontier_expansion.json",
           "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."
         },
+        "qualityGapRecovery": {
+          "stageIds": ["S12", "S13", "S14"],
+          "gapFile": "assets/history/_review/shortlist_gaps.json",
+          "source": "review-quality",
+          "reason": "A current semantic-quality gap gets one bounded canonical candidate-widening cycle before S15 is retried; the same candidate batch never triggers a second search loop."
+        },
         "workflow": [
           {
             "id": "draft-independent-media-review",
