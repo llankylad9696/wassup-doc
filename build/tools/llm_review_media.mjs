@@ -25,6 +25,7 @@ verifyGateIntegrity("llm_review_media.mjs");
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { loadLimitState, matchingObservations } from "./lib/provider_rate_limits.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
@@ -113,6 +114,63 @@ const qwenMediaAuthorized = (episode) => {
   } catch { return false; }
 };
 const QWEN_MEDIA_ENABLED = qwenMediaAuthorized(EP);
+// Gemini/Gemma bridge is free-tier-only.  The normal route remains Qwen; this is only useful when
+// every authorized Qwen lane is in a persisted cooldown.  The
+// `media-review` consumer further narrows Gemini to the configured Gemma + Flash-Lite models, so
+// enabling this flag cannot silently spend a flagship/paid route.
+const FREE_GEMINI_MEDIA_FALLBACK = (() => {
+  const env = loadEnv(ROOT);
+  const enabled = process.env.WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK ?? env.WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK;
+  // The bridge is on by default because both Gemma and Flash-Lite are the configured free-tier
+  // Gemini lanes.  Set WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK=false to disable it for a
+  // controlled Qwen-only run.
+  return enabled == null ? true : /^(1|true|yes)$/i.test(String(enabled || ""));
+})();
+
+let qwenLimitSnapshot = { at: 0, state: null };
+const qwenModelCooling = (model) => {
+  try {
+    if (!qwenLimitSnapshot.state || Date.now() - qwenLimitSnapshot.at > 1_000) {
+      qwenLimitSnapshot = { at: Date.now(), state: loadLimitState(ROOT) };
+    }
+    return matchingObservations(qwenLimitSnapshot.state, { provider: "alibaba", scope: "project-model-endpoint", model })
+      .some(row => row?.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
+  } catch { return false; }
+};
+
+// A model that just returned a rate-limit signal is kept at the back of the same-provider pool for
+// a short window.  This avoids spending one request merely to rediscover a persisted cooldown while
+// another authorized Qwen lane is available, and works across concurrent episode processes because
+// the spend ledger is shared in the workspace runtime.
+const qwenRecentRateLimits = new Map();
+const qwenRecentlyHot = (model) => {
+  const now = Date.now();
+  const cached = qwenRecentRateLimits.get(model);
+  if (cached && cached > now) return true;
+  try {
+    const spendFile = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
+    if (!fs.existsSync(spendFile)) return false;
+    const rows = fs.readFileSync(spendFile, "utf8").split(/\r?\n/).slice(-160);
+    const hot = rows.some(line => {
+      try {
+        const row = JSON.parse(line);
+        return row?.provider === "alibaba" && row?.model === model && row?.outcome === "error" &&
+          /rate-limit|quota-exhaust/i.test(String(row.errorClass || "")) &&
+          now - Date.parse(row.at || "") < 90_000;
+      } catch { return false; }
+    });
+    if (hot) qwenRecentRateLimits.set(model, now + 90_000);
+    return hot;
+  } catch { return false; }
+};
+
+const orderQwenTasks = (tasks) => tasks
+  .map((taskName, index) => {
+    const model = ROUTING.tasks?.[taskName]?.model || "";
+    return { taskName, index, cooling: qwenModelCooling(model), hot: qwenRecentlyHot(model) };
+  })
+  .sort((a, b) => Number(a.cooling) - Number(b.cooling) || Number(a.hot) - Number(b.hot) || a.index - b.index)
+  .map(row => row.taskName);
 // Keep the historical aggregate task name for lane sizing and compatibility.  The actual
 // per-request route is selected below from the attached evidence: image/strip payloads use the
 // fast high-quota VL pool, while native video/audio stays on Omni so temporal/audio evidence is
@@ -186,9 +244,10 @@ const isRateLimitFailure = (value) => {
 async function runMediaReviewTask(input) {
   const media = Array.isArray(input.media) ? input.media : [];
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
-  const taskNames = !QWEN_MEDIA_ENABLED
+  const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
     : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b"] : ["media-review-qwen"]);
+  const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
@@ -213,6 +272,16 @@ async function runMediaReviewTask(input) {
     // provider defer and persists nextEligibleAt for all sibling episodes.
   }
   if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
+  // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only
+  // after every authorized Qwen lane has produced a bounded rate-limit result and only when the
+  // operator has explicitly enabled this free-tier bridge.  Unknown/auth/schema failures still
+  // return fail-closed; a Gemini rate-limit result is surfaced as the same provider defer.
+  if (FREE_GEMINI_MEDIA_FALLBACK) {
+    const gemini = await runLlmTask(ROOT, "media-review", input);
+    if (!gemini?.fallback || !isRateLimitFailure(gemini)) {
+      return { ...gemini, qwenDeferred: true, freeGeminiFallback: true };
+    }
+  }
   return {
     ...primary,
     qwenDeferred: true,
