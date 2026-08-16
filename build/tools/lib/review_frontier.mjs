@@ -70,6 +70,7 @@ export function classifyExpansionRequest({request,batchHash,episode}){
 // any one beat go, and how much may a single run spend in total.
 import fs from "node:fs";
 import path from "node:path";
+import { MAX_ASSET_REUSE } from "./review.mjs";
 
 // Owned by build/config/media_review_policy.json so every review-cost input sits in one policy file
 // rather than as literals spread through reviewer code. Env vars still override for diagnosis.
@@ -136,12 +137,13 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
         relevance,
         contentHash: verdict.contentHash || null,
         contentIdentity: verdict.contentHash || c.contentIdentity || null,
+        planningIdentity: c.planningIdentity || c.id || null,
         weighted: verdict.weighted ?? null,
       };
     }
     const reason = ineligible.get(c.id);
     if (reason) {
-      return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, contentIdentity: c.contentIdentity || null, ineligibleReason: reason };
+      return { id: c.id, state: CANDIDATE_STATE.DETERMINISTICALLY_INELIGIBLE, relevance, contentHash: null, contentIdentity: c.contentIdentity || null, planningIdentity: c.planningIdentity || c.id || null, ineligibleReason: reason };
     }
     const materialized = isMaterialized(c);
     return {
@@ -153,6 +155,10 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
       // review frontier.  Keeping that identity here lets conflict-directed expansion avoid
       // buying a fourth opinion on bytes the global solver already proved unusable.
       contentIdentity: c.contentIdentity || null,
+      // Candidate ids are only a within-batch diversification hint, never final content proof.
+      // They prevent one shared unmaterialized alias from being exposed for every binding beat in
+      // the same round while the real artifact hash is still unknown.
+      planningIdentity: c.planningIdentity || c.id || null,
       materializationRequired: !materialized,
     };
   });
@@ -178,6 +184,8 @@ export function contentIdentityContested(contentIdentity, contestedHashes = []) 
   return false;
 }
 
+const planningKeys = (candidate) => [...new Set([candidate?.contentIdentity, candidate?.planningIdentity].map((v) => String(v || "")).filter(Boolean))];
+
 /** Choose the smallest useful set of new candidate/beat pairs to review.
  *
  *  `bindingBeats` comes from the solver's own dead-end record, not from a demand estimate: widening
@@ -199,6 +207,7 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
   }
 
   const exposures = [];
+  const plannedIdentityUses = new Map();
   let suppressedByRelevance = 0;
   let suppressedByPerBeatCap = 0;
 
@@ -221,12 +230,20 @@ export function planExpansion({ bindingBeats = [], pools = new Map(), reviewedCo
     // candidate is contested or unknown, retain the old relevance order. Unknown bytes stay
     // buyable because absence of identity is not evidence of a collision.
     const distinct = usable.filter((candidate) => !contentIdentityContested(candidate.contentIdentity, contested));
-    const ranked = distinct.length ? distinct : usable;
+    const identityPool = distinct.length ? distinct : usable;
+    // DIVERSIFY WITHIN THE ROUND (2026-08-16). Under-reviewed beats have no solver conflict hash
+    // yet, so a relevance-only pass can expose the same library alias for every beat in the batch.
+    // Prefer an identity that has not already been planned up to the reuse cap; this is only a
+    // review-budget ordering hint. The final content-hash assignment remains authoritative.
+    const belowRoundCap = identityPool.filter((candidate) => planningKeys(candidate).every((key) => (plannedIdentityUses.get(key) || 0) < MAX_ASSET_REUSE));
+    const ranked = belowRoundCap.length ? belowRoundCap : identityPool;
 
     // ONE PER BEAT PER ROUND. The point is the smallest frontier that could relieve the conflict --
     // the graph is recomputed after every round, so a second candidate for a beat already unblocked
     // by its first is money spent on a contradiction that no longer exists.
-    const pick = [...ranked].sort((a, b) => b.relevance - a.relevance || String(a.id).localeCompare(String(b.id)))[0];
+    const plannedUse = (candidate) => Math.max(0, ...planningKeys(candidate).map((key) => plannedIdentityUses.get(key) || 0));
+    const pick = [...ranked].sort((a, b) => plannedUse(a) - plannedUse(b) || b.relevance - a.relevance || String(a.id).localeCompare(String(b.id)))[0];
+    for (const key of planningKeys(pick)) plannedIdentityUses.set(key, (plannedIdentityUses.get(key) || 0) + 1);
     exposures.push({
       beat: name,
       candidateId: pick.id,

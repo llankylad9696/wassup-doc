@@ -188,6 +188,27 @@ check("frontier retains relevance order when every known option is contested", (
   assert.equal(plan.exposures[0].candidateId, "unknown");
 });
 
+check("one review round diversifies shared aliases across binding beats", () => {
+  const plan = planExpansion({
+    bindingBeats: [
+      { beat: "b1", deadEndCount: 0, contestedHashes: [] },
+      { beat: "b2", deadEndCount: 0, contestedHashes: [] },
+    ],
+    pools: new Map([
+      ["b1", [
+        { id: "shared", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 100, contentIdentity: "sha256:shared" },
+        { id: "b1-alt", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 40, contentIdentity: "sha256:b1" },
+      ]],
+      ["b2", [
+        { id: "shared", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 100, contentIdentity: "sha256:shared" },
+        { id: "b2-alt", state: CANDIDATE_STATE.UNREVIEWED_ELIGIBLE, relevance: 40, contentIdentity: "sha256:b2" },
+      ]],
+    ]),
+    reviewedCounts: new Map([["b1", 0], ["b2", 0]]),
+  });
+  assert.deepEqual(plan.exposures.map((e) => e.candidateId), ["shared", "b2-alt"]);
+});
+
 // ---------------------------------------------------------------- solver conflict evidence
 
 check("only the beat that could place nothing is named binding", () => {
