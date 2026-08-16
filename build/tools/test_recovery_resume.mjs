@@ -127,6 +127,7 @@ assert.deepEqual(s08.recoveryCheckpoint,{kind:"consumed-volatile",consumedThroug
 assert.equal(s08.retryIdentity,"media-provider-preflight-s08","S08 retry budget is bound to the distinct protected route");
 assert.deepEqual(s08.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["probe-media-providers","provider-preflight","media:preflight:s08"]],"S08 has its own canonical provider-preflight identity");
 assert.deepEqual(s12.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-media-provider-preflight","provider-preflight","media:preflight:s12-refresh"],["source-candidates-resumable","remote-producer","history:candidates"]],"S12 refreshes through a distinct child identity before canonical candidates");
+assert.match(JSON.parse(fs.readFileSync(path.join(process.cwd(),"package.json"),"utf8")).scripts["media:preflight:s12-refresh"],/preflight_media_sources\.mjs --acquisition-refresh/,"S12 refresh forces a live acquisition window before fresh candidate queries");
 assert.equal(s12.stageRunnerName,"history-candidates","S12 refresh identity is never an aggregate S12 recovery alias");
 assert.equal(s12.retryIdentity,"history-candidates-with-s12-preflight-refresh","S12 retry budget is bound to its refreshed workflow identity");
 assert.deepEqual(s12.recoveryCheckpoint,{kind:"downstream-candidate-enrichment",identityStage:"S13",consumedThrough:"S14"},"S12 byte drift is recoverable only from the exact immutable S13-S14 enrichment chain");

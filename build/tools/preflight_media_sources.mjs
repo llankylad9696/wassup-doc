@@ -27,7 +27,8 @@ try{fs.rmSync(RESULT,{force:true});}catch{}
 const writeResult=doc=>{try{fs.writeFileSync(RESULT,`${JSON.stringify(doc,null,2)}\n`);}catch{}};
 
 const keysOnly=process.argv.includes("--keys-only");
-if(process.argv.slice(2).some(arg=>arg!=="--keys-only"))throw new Error("Usage: npm run media:preflight [-- --keys-only]");
+const acquisitionRefresh=process.argv.includes("--acquisition-refresh");
+if(process.argv.slice(2).some(arg=>!['--keys-only','--acquisition-refresh'].includes(arg)))throw new Error("Usage: npm run media:preflight [-- --keys-only|--acquisition-refresh]");
 for(const file of [REGISTRY,CONTRACTS,DOCS_AUDIT])if(!fs.existsSync(file))throw new Error(`Required provider contract missing: ${file}`);
 const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
 const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
@@ -42,7 +43,12 @@ const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest
 const plan=readJsonSafe(PLAN);
 const priorCandidates=readJsonSafe(PRIOR_CANDIDATES);
 const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
-const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates,planSha256:planFileSha256});
+// S12's bounded quality-gap widening is intentionally different from a normal resume: the
+// existing candidate batch is known to be semantically insufficient for named beats, so it may
+// not make the provider probe look unnecessary.  The package route is protected and supplies
+// this explicit mode; ordinary preflight keeps the zero-network current-batch fast path.
+const coveragePriorCandidates=acquisitionRefresh?null:priorCandidates;
+const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
 const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
 if(!keysOnly){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
@@ -60,12 +66,12 @@ if(!keysOnly){
       const essentialIdsNow=[...essentialIds].sort();
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
-      const stampedCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
+      const stampedCoverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
       const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds});
-      const stampedCurrentCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
+      const stampedCurrentCoverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
       const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set()});
-      const currentBatchReuse=existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
-      reuse = existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
+      const currentBatchReuse=!acquisitionRefresh&&existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
+      reuse = !acquisitionRefresh && existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
         && existing.planSha256===planSha256 && existing.priorCandidatesSha256===priorCandidatesSha256
         && Date.now()<Date.parse(existing.expiresAt)
@@ -160,13 +166,13 @@ for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))
 // it is sufficient evidence for census without pretending any provider was live-probed.  This
 // mode is deliberately narrow: exact file hash, exact plan binding, schema-valid coverage, and
 // zero live-provider claims.  Stale or under-floor candidates fall through to ordinary probes.
-const currentBatchCoverage=priorCandidates&&priorCandidates.schemaVersion===2&&priorCandidatesSha256===sha(PRIOR_CANDIDATES)&&priorCandidates.planSha256===planSha256
-  ? assessProviderCoverage({registry,plan,priorCandidates,planSha256,liveProviderIds:new Set()}) : null;
-const exactCurrentBatch=Boolean(!keysOnly&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&currentBatchCoverage?.ok&&priorCandidatesSha256===sha(PRIOR_CANDIDATES));
+const currentBatchCoverage=coveragePriorCandidates&&coveragePriorCandidates.schemaVersion===2&&priorCandidatesSha256===sha(PRIOR_CANDIDATES)&&coveragePriorCandidates.planSha256===planSha256
+  ? assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds:new Set()}) : null;
+const exactCurrentBatch=Boolean(!acquisitionRefresh&&!keysOnly&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&currentBatchCoverage?.ok&&priorCandidatesSha256===sha(PRIOR_CANDIDATES));
 if(exactCurrentBatch){
   const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()})};
+  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()})};
   const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: exact current candidate batch covers every selected item; skipped ${skipped.length} live probes and stamped covered-by-current-batch evidence.`);
   process.exit(0);
@@ -206,7 +212,7 @@ for(const {provider,missing,probe} of probed){
   }
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
-const coverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256:planFileSha256,liveProviderIds});
+const coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
   writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});
@@ -222,7 +228,7 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
+  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",coverageBasis:acquisitionRefresh?"live-providers-only":"current-plan-candidates-or-live",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
   writeResult({schemaVersion:1,status:"PASS",episode:EPISODE,at:payload.at,providers:results.map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe}))});
   // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
   // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the

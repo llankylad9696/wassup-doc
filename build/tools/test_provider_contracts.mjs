@@ -114,6 +114,11 @@ export async function testProviderProbeDeadlineRegression(root = process.cwd()) 
     "exact current-batch preflight must validate the immutable candidate batch before skipping probes");
   assert(/registry\.providers\.filter\(p=>p\.enabled===true&&p\.required===true\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
     "disabled providers, including informational AI33, must remain excluded from required probes");
+  assert(preflightSource.includes("const acquisitionRefresh=process.argv.includes(\"--acquisition-refresh\")") && preflightSource.includes("coverageBasis:acquisitionRefresh?\"live-providers-only\""),
+    "S12 widening must force live-only coverage instead of reusing the semantically exhausted batch");
+  const fetchSource = readFileSync(path.join(root, "build", "tools", "fetch_history_media.mjs"), "utf8");
+  assert(fetchSource.includes("preflight.coverageBasis===\"live-providers-only\"?null:priorCandidates") && fetchSource.includes("preflight.degraded.every"),
+    "candidate acquisition must bind to live-only coverage when widening and permit only explicitly degraded nonessential routes");
   const server = http.createServer((_request, response) => {
     response.writeHead(429, {"content-type":"application/json", "retry-after":"60"});
     response.end(JSON.stringify({error:"rate limited"}));
