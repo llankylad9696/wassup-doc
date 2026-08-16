@@ -976,7 +976,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
-      if (taskName === "media-review-qwen" && !qwenMediaEpisodeAuthorized(root, episode, spec.model))
+      if (/^media-review-qwen(?:-|$)/.test(taskName) && !qwenMediaEpisodeAuthorized(root, episode, spec.model))
         throw new Error("llm_client: Qwen media review is not authorized for this episode or shared free-quota scope");
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],

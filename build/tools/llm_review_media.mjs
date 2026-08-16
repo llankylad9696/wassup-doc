@@ -112,7 +112,12 @@ const qwenMediaAuthorized = (episode) => {
     return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));
   } catch { return false; }
 };
-const REVIEW_TASK_NAME = qwenMediaAuthorized(EP) ? "media-review-qwen" : "media-review";
+const QWEN_MEDIA_ENABLED = qwenMediaAuthorized(EP);
+// Keep the historical aggregate task name for lane sizing and compatibility.  The actual
+// per-request route is selected below from the attached evidence: image/strip payloads use the
+// fast high-quota VL pool, while native video/audio stays on Omni so temporal/audio evidence is
+// never silently downgraded to an image-only judgement.
+const REVIEW_TASK_NAME = QWEN_MEDIA_ENABLED ? "media-review-qwen" : "media-review";
 const MEDIA_TASK = ROUTING.tasks?.[REVIEW_TASK_NAME] || {};
 const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
   // Qwen3.5-Omni-Plus has a documented 60 RPM ceiling in this workspace. Keep a bounded
@@ -182,11 +187,17 @@ const isRateLimitFailure = (value) => {
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
 // and unknown failures remain fail-closed.
 async function runMediaReviewTask(input) {
+  const media = Array.isArray(input.media) ? input.media : [];
+  const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
+  const taskNames = !QWEN_MEDIA_ENABLED
+    ? ["media-review"]
+    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus"] : ["media-review-qwen"]);
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
-  // replace the evidence with a weaker strip.
-  const qwenPayloadTooLarge = REVIEW_TASK_NAME === "media-review-qwen" && (input.media || []).some((item) => {
+  // replace the evidence with a weaker strip. This is not a rate-limit fallback: the Qwen route
+  // remains free-quota-only for every request that fits its transport contract.
+  const qwenPayloadTooLarge = QWEN_MEDIA_ENABLED && media.some((item) => {
     const base64 = String(item?.base64 || "");
     return base64 && Buffer.byteLength(base64, "base64") >= ALIBABA_MAX_INLINE_MEDIA_BYTES;
   });
@@ -194,8 +205,17 @@ async function runMediaReviewTask(input) {
     const fallback = await runLlmTask(ROOT, "media-review", input);
     return { ...fallback, qwenDeferred: true, qwenPayloadUnsupported: true };
   }
-  const primary = await runLlmTask(ROOT, REVIEW_TASK_NAME, input);
-  if (REVIEW_TASK_NAME !== "media-review-qwen" || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
+  let primary = null;
+  for (let index = 0; index < taskNames.length; index += 1) {
+    const taskName = taskNames[index];
+    primary = await runLlmTask(ROOT, taskName, input);
+    if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
+    // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
+    // only within the explicitly authorized Alibaba free-quota pool; never spend Gemini quota as
+    // a rate-limit fallback. If both siblings are unavailable, the supervisor gets a bounded
+    // provider defer and persists nextEligibleAt for all sibling episodes.
+  }
+  if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   return {
     ...primary,
     qwenDeferred: true,
