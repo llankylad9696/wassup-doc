@@ -1210,9 +1210,14 @@ const run = async () => {
     // A shared LocalAppData quota lock is infrastructure, not semantic review failure. On Windows
     // a sandboxed/parallel writer can surface the lock mkdir as EPERM; defer the whole pass so the
     // supervisor can retry under the real owner rather than terminalizing an empty review batch.
+    const quotaLockFailure = (f) => /(?:EPERM|EACCES).*llm_gemini_usage\.json\.lock|llm quota state lock timed out/i.test(`${f?.error || ""} ${f?.fallback || ""}`);
+    const materializationGap = (f) => /no materialized review artifact|run history:strips first/i.test(String(f?.error || ""));
+    // A locked shared quota ledger can coexist with stale shortlist rows that simply have no
+    // strip. Those rows are deterministic local gaps, not semantic/provider verdicts; they must
+    // not turn an otherwise retryable quota-lock outage into a terminal S15 failure.
     const quotaLockOnlyFailures = failures.length > 0 &&
-      failures.every((f) => !f.results?.length) &&
-      failures.every((f) => /(?:EPERM|EACCES).*llm_gemini_usage\.json\.lock|llm quota state lock timed out/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
+      failures.some(quotaLockFailure) &&
+      failures.every((f) => !f.results?.length && (quotaLockFailure(f) || materializationGap(f)));
     if (rateLimitOnlyFailures || quotaLockOnlyFailures || rateLimitBlocked || geminiCapacityCooling()) process.exit(75);
     process.exit(1);
   }
