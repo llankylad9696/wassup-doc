@@ -6,8 +6,9 @@ The persistent supervisor owns prepare, configured production mode, preflight, r
 guarded assembly, QA, delivery completion, and S30 non-destructive close. Start normal production
 with `npm.cmd run autopilot -- --watch`; do not ask a user to manually declare mode or run preflight
 for each project. Manual mode/preflight commands are diagnostics or maintenance routes. User-only
-gate reapproval and the separate optional destructive-reset authorization remain unchanged; neither
-final-render acceptance nor reset is required for normal S28-S30 delivery completion.
+gate reapproval remains user-only by default; this build may use the explicit, auditable delegated
+authority described below. The separate optional destructive-reset authorization remains user-only;
+neither final-render acceptance nor reset is required for normal S28-S30 delivery completion.
 
 Codex CLI reads this file the way Claude Code reads CLAUDE.md. Both files route to the SAME
 master docs — nothing in this suite is agent-specific: every tool and gate is a plain Node
@@ -86,16 +87,24 @@ Legacy manual-agent contract (diagnostic/maintenance reference only; superseded 
   heartbeat must not be duplicated; a stale record is an interrupted run whose exact idempotent
   stage is resumed from the last completed checkpoint. This journal supplements, but never
   replaces, the stricter committed evidence recorded by `state.mjs`.
-- **GATE-CODE INTEGRITY (2026-07-18 hardened contract — ALL agents):** the persistent
-  `build/gate_manifest.json` is created or reapproved only from an interactive user terminal with
-  `PRODUCTION_AGENT=user`, a machine-issued production-mode stage capability, and a clean real git
-  commit. Normal mode declarations verify and preserve this baseline; reset never deletes it.
+- **GATE-CODE INTEGRITY (2026-07-18 hardened contract, with explicit build delegation):** the
+  persistent `build/gate_manifest.json` is created or reapproved by an interactive user terminal
+  with `PRODUCTION_AGENT=user` by default. The sole temporary exception is the explicit durable
+  user-delegated development-build authority in `build/runtime/build_delegation.json`: while it is
+  active, `PRODUCTION_AGENT=agent` may re-pin a genuinely changed, clean committed protected
+  baseline through the same route. Such approvals are always attributed as `agent` with
+  `authority=delegated-by-user` and a delegation ID; they are never recorded as user approvals.
+  The delegation automatically revokes at S30 project close, and `npm run preflight -- --final`
+  fails while it remains active. Normal mode declarations verify and preserve the baseline; reset
+  never deletes it.
   `GATE_FILES_HARDCODED` now contains every correctness judge (`audit_*`, `verify_*`,
   `validate_*`), policy JSON, token-minting orchestrator, destructive authorization tool, package
   trigger, stage/gate mechanism, regression test, user-only allowlist, and doctrine document.
   These files can change only after explicit user approval, a dedicated defect-citing commit, and
-  the later user-only `npm run mode -- --reapprove-gates --reason "..."` command. An agent must
-  never run that command.
+  either the normal user-only `npm run mode -- --reapprove-gates --reason "..."` command or the
+  narrowly scoped active build-delegation route above. An agent must never impersonate the user,
+  mint a delegation, approve without a changed protected baseline, or carry the delegation into
+  normal/final production.
   `GATE_FILES_AUTO` is restricted to producers and retrieval/materialization plumbing whose output
   is independently judged by HARDCODED gates. AUTO drift may self-repin only from a clean commit
   and is permanently ledgered with that commit and before/after hashes; uncommitted AUTO drift

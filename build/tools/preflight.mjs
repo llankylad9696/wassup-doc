@@ -14,11 +14,17 @@ import {checkFreshness} from "./refresh_capabilities.mjs";
 import {checkStampFreshness} from "./lib/freshness.mjs";
 import {ensureMaintenance} from "./lib/maintenance.mjs";
 import {ensureYtDlp} from "./lib/media_toolchain.mjs";
+import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); return ok; };
+const finalProduction = process.argv.includes("--final");
+if (finalProduction) {
+  try { assertNoActiveBuildDelegation(ROOT, "final production preflight"); check("build delegation revoked before final production", true, "no temporary build authority remains active"); }
+  catch (error) { check("build delegation revoked before final production", false, error.message); }
+}
 let maintenanceError = null;
 try { await ensureMaintenance({ root: ROOT }); }
 catch (error) { maintenanceError = error; }

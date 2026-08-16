@@ -1,0 +1,165 @@
+// Explicit, time-bounded build authority delegated by the user.
+// This is not a gate bypass: the protected baseline still hashes every judge and every
+// delegated repin is committed, attributed, and recorded separately from user approval.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const STATE_RELATIVE = "build/runtime/build_delegation.json";
+const stateFile = root => path.join(root || process.cwd(), STATE_RELATIVE);
+const lockFile = root => `${stateFile(root)}.lock`;
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sha = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
+const isoNow = () => new Date().toISOString();
+
+function atomicWrite(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+}
+
+function withLock(root, fn) {
+  const lock = lockFile(root);
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const deadline = Date.now() + 15_000;
+  while (true) {
+    try { fs.mkdirSync(lock); break; }
+    catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      if (Date.now() > deadline) throw new Error("build delegation state lock timed out");
+      sleep(20);
+    }
+  }
+  try { return fn(); }
+  finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch {} }
+}
+
+function validateState(raw) {
+  if (!raw || typeof raw !== "object") throw new Error("build delegation state is malformed");
+  if (raw.schemaVersion !== 1) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
+  if (!raw.delegationId || raw.authorizedBy !== "user" || raw.authority !== "delegated-by-user")
+    throw new Error("build delegation state lacks explicit user delegation provenance");
+  if (!["active", "revoked", "expired"].includes(raw.status)) throw new Error("build delegation state has an invalid status");
+  if (!Array.isArray(raw.approvals)) throw new Error("build delegation approvals must be an array");
+  return raw;
+}
+
+function readRaw(root) {
+  const file = stateFile(root);
+  if (!fs.existsSync(file)) return null;
+  return validateState(JSON.parse(fs.readFileSync(file, "utf8")));
+}
+
+function activeState(root) {
+  const state = readRaw(root);
+  if (!state || state.status !== "active") return null;
+  if (state.expiresAt && Date.parse(state.expiresAt) <= Date.now()) return null;
+  return state;
+}
+
+export function buildDelegationPath(root = process.cwd()) { return stateFile(root); }
+export function readBuildDelegation(root = process.cwd()) { return readRaw(root); }
+export function isBuildDelegationActive(root = process.cwd()) { return Boolean(activeState(root)); }
+
+export function requireActiveBuildDelegation(root = process.cwd(), actor = process.env.PRODUCTION_AGENT || "") {
+  if (String(actor).toLowerCase() !== "agent") throw new Error("delegated gate authority requires PRODUCTION_AGENT=agent");
+  const state = activeState(root);
+  if (!state) throw new Error("no active user-delegated build authority");
+  return state;
+}
+
+export function activateBuildDelegation({
+  root = process.cwd(),
+  actor = process.env.PRODUCTION_AGENT || "",
+  authorizedBy = "user",
+  reason,
+  episode = null,
+  expiresAt = null,
+  completionArtifact = "build/project_close.json",
+} = {}) {
+  if (String(actor).toLowerCase() !== "agent") throw new Error("activation must be performed by the delegated agent, never as user");
+  if (authorizedBy !== "user") throw new Error("build delegation requires explicit user authorization");
+  if (String(reason || "").trim().length < 20) throw new Error("build delegation reason must be substantive (>=20 chars)");
+  return withLock(root, () => {
+    const prior = readRaw(root);
+    if (prior?.status === "active") throw new Error(`build delegation ${prior.delegationId} is already active`);
+    const now = isoNow();
+    const state = {
+      schemaVersion: 1,
+      status: "active",
+      authority: "delegated-by-user",
+      authorizedBy,
+      delegationId: `build-${crypto.randomUUID()}`,
+      authorizedAt: now,
+      activatedAt: now,
+      expiresAt,
+      reason: String(reason).trim(),
+      scope: { kind: "video-agent-development-build", episode: episode ? String(episode).toUpperCase() : null },
+      completion: { trigger: "project-close", artifact: completionArtifact, episode: episode ? String(episode).toUpperCase() : null },
+      approvals: [],
+      revokedAt: null,
+      revokedBy: null,
+      revokeReason: null,
+    };
+    atomicWrite(stateFile(root), state);
+    return state;
+  });
+}
+
+export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
+  return withLock(root, () => {
+    const state = readRaw(root);
+    if (!state || state.status !== "active") throw new Error("cannot log approval without an active build delegation");
+    if (approval.actor !== "agent" || approval.authority !== "delegated-by-user" || approval.delegationId !== state.delegationId)
+      throw new Error("delegated approval provenance is invalid");
+    if (!approval.commit || !/^[0-9a-f]{40}$/i.test(approval.commit)) throw new Error("delegated approval requires a full commit hash");
+    if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
+      throw new Error("delegated approval must name changed protected state");
+    if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
+    const record = {
+      approvalId: `approval-${crypto.randomUUID()}`,
+      actor: "agent",
+      authority: "delegated-by-user",
+      delegationId: state.delegationId,
+      commit: approval.commit,
+      reason: String(approval.reason || state.reason).trim(),
+      timestamp: approval.timestamp || isoNow(),
+      affectedProtectedState: approval.affectedProtectedState,
+      validationEvidence: approval.validationEvidence || null,
+      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence || null }),
+    };
+    state.approvals.push(record);
+    atomicWrite(stateFile(root), state);
+    return record;
+  });
+}
+
+export function revokeBuildDelegation({ root = process.cwd(), actor = "system", reason = "build completion", evidence = null } = {}) {
+  return withLock(root, () => {
+    const state = readRaw(root);
+    if (!state || state.status !== "active") return state;
+    state.status = "revoked";
+    state.revokedAt = isoNow();
+    state.revokedBy = actor;
+    state.revokeReason = reason;
+    state.revokeEvidence = evidence;
+    atomicWrite(stateFile(root), state);
+    return state;
+  });
+}
+
+export function assertNoActiveBuildDelegation(root = process.cwd(), operation = "final production") {
+  const state = activeState(root);
+  if (state) throw new Error(`${operation} refused while build delegation ${state.delegationId} is active; complete/revoke the development build first`);
+  return true;
+}
+
+export function autoRevokeOnBuildCompletion({ root = process.cwd(), episode, evidence = null, actor = "system" } = {}) {
+  const state = activeState(root);
+  if (!state) return null;
+  const expected = state.completion || {};
+  if (expected.episode && String(expected.episode).toUpperCase() !== String(episode || "").toUpperCase()) return null;
+  return revokeBuildDelegation({ root, actor, reason: `development build completion at ${String(episode || "episode").toUpperCase()} project close`, evidence });
+}
+

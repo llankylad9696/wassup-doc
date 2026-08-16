@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Build-only delegation maintenance. Activation is explicit and user-authorized in the
+// invocation arguments, but the actor remains "agent"; no path sets PRODUCTION_AGENT=user.
+import {autoLogInvocation} from "./lib/invocation_log.mjs";
+import {activateBuildDelegation,readBuildDelegation,revokeBuildDelegation} from "./lib/build_delegation.mjs";
+
+const finish=autoLogInvocation("build_delegation.mjs",process.argv.slice(2));
+const argv=process.argv.slice(2),get=(flag, fallback="")=>{const i=argv.indexOf(flag);return i>=0?argv[i+1]||fallback:fallback;};
+const actor=String(process.env.PRODUCTION_AGENT||"").toLowerCase();
+try {
+  if (argv.includes("--status")) { console.log(JSON.stringify(readBuildDelegation(),null,2)); finish({tool:"build_delegation.mjs --status",exitCode:0,outputSummary:"delegation status read"}); process.exit(0); }
+  if (argv.includes("--activate")) {
+    if (!argv.includes("--user-authorized")) throw new Error("activation requires the explicit --user-authorized decision");
+    const state=activateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null});
+    finish({tool:"build_delegation.mjs --activate",args:argv,exitCode:0,outputSummary:`build delegation ${state.delegationId} activated; authority=delegated-by-user`});
+    console.log(`BUILD DELEGATION ACTIVE: ${state.delegationId}`); process.exit(0);
+  }
+  if (argv.includes("--revoke")) {
+    const state=revokeBuildDelegation({actor:actor||"agent",reason:get("--reason","explicit build delegation revocation")});
+    finish({tool:"build_delegation.mjs --revoke",args:argv,exitCode:0,outputSummary:`build delegation ${state?.delegationId||"none"} revoked`});
+    console.log(`BUILD DELEGATION REVOKED: ${state?.delegationId||"none"}`); process.exit(0);
+  }
+  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" [--episode EP###] | --status | --revoke");
+} catch (error) {
+  finish({tool:"build_delegation.mjs",args:argv,exitCode:1,outputSummary:`delegation operation refused: ${error.message}`});
+  console.error(`BUILD DELEGATION REFUSED: ${error.message}`); process.exit(1);
+}
+

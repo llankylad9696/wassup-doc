@@ -1380,16 +1380,19 @@ Agent-editable gates are not gates. Two consequences, both now enforced in code:
    (audit_prose.mjs) reads the ACTUAL visible text (HTML text nodes + SVG `<text>` + data.mjs
    copy fields) and hard-fails meta-vocabulary, production voice, and verbatim final.json/
    review.json metadata on screen.
-2. **The gate CODE is integrity-pinned.** The persistent baseline is created or reapproved only
-   by an interactive user terminal with `PRODUCTION_AGENT=user`, a machine-issued mode-stage
-   capability, and clean committed gate files. Normal mode declarations verify and preserve the
-   baseline; episode reset never deletes it. Correctness judges, policies, authorization tools,
-   orchestrators, triggers, tests, and doctrine are HARDCODED. Their only remediation is the
-   USER reapproving with `npm run mode -- --reapprove-gates --reason "<substantive>"`.
-   **An agent running that command is a HARD CONDUCT VIOLATION.** AUTO is restricted to committed
-   producers/retrievers whose outputs are independently checked by HARDCODED judges; uncommitted
-   AUTO drift fails closed and committed repins remain ledgered. There is no pre-mode production
-   skip and no mode-change repin path.
+2. **The gate CODE is integrity-pinned.** The persistent baseline is created or reapproved by an
+   interactive user terminal with `PRODUCTION_AGENT=user` by default, using a machine-issued
+   mode-stage capability and clean committed gate files. For this development build only, the
+   user may explicitly activate `build/runtime/build_delegation.json`; while that durable state is
+   active, the coding agent may use `PRODUCTION_AGENT=agent` to perform the same committed,
+   changed-baseline re-pin. Every such record is attributed as `agent` with
+   `authority=delegated-by-user` and a delegation ID, never as user. S30 project close revokes
+   the state automatically, and `npm run preflight -- --final` refuses while it remains active.
+   Normal mode declarations verify and preserve the baseline; episode reset never deletes it.
+   Correctness judges, policies, authorization tools, orchestrators, triggers, tests, and doctrine
+   are HARDCODED. AUTO is restricted to committed producers/retrievers whose outputs are
+   independently checked by HARDCODED judges; uncommitted AUTO drift fails closed and committed
+   repins remain ledgered. There is no pre-mode production skip and no mode-change repin path.
 
 **Gate edits and git.** All three projects are git repositories (2026-07-14). Every gate edit
 MUST be its own commit whose message cites the DEFECT that motivated it (the false positive

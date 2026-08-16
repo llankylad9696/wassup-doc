@@ -41,8 +41,8 @@ function mutate(fn){
 
 export function verifyInvocationLedger(file=LOG_PATH()){const log=JSON.parse(fs.readFileSync(file,"utf8")),state=validateChain(log);if(state.legacy)throw new Error("tool invocation ledger has not been sealed into the mandatory hash chain");return {entries:log.length,chainStart:state.start,lastHash:state.lastHash};}
 
-export function logInvocation({tool,args,exitCode,outputSummary}){
-  mutate((log,state)=>{const entry=seal({tool,args_summary:redact(Array.isArray(args)?args.join(" "):args).slice(0,300),startedAt:globalThis.__invocationStartedAt||new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:typeof exitCode==="number"?exitCode:(process.exitCode??0),outputSummary:redact(outputSummary).slice(0,500),prevHash:state.lastHash});log.push(entry);return log;});
+export function logInvocation({tool,args,exitCode,outputSummary,metadata=null}){
+  mutate((log,state)=>{const entry=seal({tool,args_summary:redact(Array.isArray(args)?args.join(" "):args).slice(0,300),startedAt:globalThis.__invocationStartedAt||new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:typeof exitCode==="number"?exitCode:(process.exitCode??0),outputSummary:redact(outputSummary).slice(0,500),...(metadata&&typeof metadata==="object"?{metadata}:{}),prevHash:state.lastHash});log.push(entry);return log;});
 }
 
 export function autoLogInvocation(tool,args){

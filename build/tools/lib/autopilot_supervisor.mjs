@@ -595,18 +595,16 @@ export function statusForFailure(classification) {
   return "failed-nonretryable";
 }
 
-// Resolve the terminal-recovery authority without confusing an AUTO-tier
-// self-repin with a new protected engine approval.  The user-approved commit
-// remains the authority used for failure fingerprints; an AUTO commit may only
-// advance HEAD when the protected baseline is still exact and gate_integrity
-// recorded that precise HEAD in the manifest's auto-approval ledger.
+// Resolve the terminal-recovery authority without confusing an AUTO-tier self-repin with a new
+// protected engine approval. A normal user approval and an explicitly delegated build approval
+// are both real protected identities; AUTO still cannot become a protected approval.
 export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
   if (!manifest?.reapproval || !manifest.commit)
     return {ok: false, reason: "gate baseline is not a user reapproval", manifest, head};
   const pinnedAt = Date.parse(manifest.pinnedAt || 0);
   if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
   if (manifest.commit === head)
-    return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, reason: manifest.reason || "", manifest, head};
+    return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null), delegationId: manifest.delegationId || null, reason: manifest.reason || "", manifest, head};
   if (!gate || gate.driftedHardcoded?.length || gate.driftedAuto?.length || gate.ok !== true)
     return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
   const autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
@@ -622,12 +620,19 @@ export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
     protectedCommit: manifest.commit,
     pinnedAt,
     pinnedBy: manifest.pinnedBy,
+    authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null),
+    delegationId: manifest.delegationId || null,
     reason: manifest.reason || "",
     manifest,
     head,
     autoRepinnedCommit: head,
     autoApprovalAt: autoApproval.at || null,
   };
+}
+
+function hasProtectedApprovalAuthority(authority) {
+  return authority?.pinnedBy === "user" ||
+    (authority?.pinnedBy === "agent" && authority?.authority === "delegated-by-user" && authority?.delegationId);
 }
 
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {
@@ -657,17 +662,17 @@ export function terminalRepairEligibility(job, authority) {
   const knownS05TranscriptionFailure = failure.stage === "S05" &&
     failure.classification === "nonretryable" &&
     failure.message === "transcribe exit: exit 1";
-  if (knownS05TranscriptionFailure && authority.pinnedBy === "user")
+  if (knownS05TranscriptionFailure && hasProtectedApprovalAuthority(authority))
     return {eligible: true, reason: "bounded S05 transcription retry", failureFingerprint};
   const knownS11BridgeLaunchFailure = failure.stage === "S11" &&
     failure.classification === "nonretryable" &&
     failure.message === "OpenCode worker bridge exited 1 without a result sidecar";
-  if (knownS11BridgeLaunchFailure && authority.pinnedBy === "user")
+  if (knownS11BridgeLaunchFailure && hasProtectedApprovalAuthority(authority))
     return {eligible: true, reason: "bounded S11 OpenCode bridge recovery", failureFingerprint};
   const knownS11PacketScopeFailure = failure.stage === "S11" &&
     failure.classification === "engineering-repair-required" &&
     failure.message === "reasoning changed files outside its declared writable artifact scope";
-  if (knownS11PacketScopeFailure && authority.pinnedBy === "user")
+  if (knownS11PacketScopeFailure && hasProtectedApprovalAuthority(authority))
     return {eligible: true, reason: "bounded S11 isolated review-packet recovery", failureFingerprint};
   const knownS15ReviewFailure = failure.stage === "S15" &&
     failure.classification === "nonretryable" &&
@@ -677,7 +682,7 @@ export function terminalRepairEligibility(job, authority) {
       // Treat only this exact S15 review boundary as the known interrupted
       // transport case; arbitrary non-zero exits remain fail-closed.
       failure.message === "media:review:llm exit: exit 4294967295");
-  if (knownS15ReviewFailure && authority.pinnedBy === "user") {
+  if (knownS15ReviewFailure && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     // A committed AUTO producer repair may be self-repinned after the protected user gate but
     // before this terminal failure is observed.  Treat that logged, exact-HEAD auto approval as
@@ -726,7 +731,7 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: false, reason: "terminal recovery already attempted"};
   if (historicalDefect008)
     return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
-  if (authority.pinnedBy !== "user")
+  if (!hasProtectedApprovalAuthority(authority))
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
   const knownS12StalePreflightFailure = failure.stage === "S12" &&
     failure.classification === "nonretryable" &&

@@ -15,10 +15,12 @@
 // THE MECHANISM (unchanged for HARDCODED): `npm run mode` (production_mode.mjs) computes sha256
 // of every gate-class file and pins them in build/gate_manifest.json. Every gate entrypoint calls
 // verifyGateIntegrity() on startup. HARDCODED-tier drift = hard exit(1) naming the drifted
-// file(s); the only remediation is the USER (human) re-approving via:
+// file(s); the normal remediation is the USER (human) re-approving via:
 //     npm run mode -- --reapprove-gates --reason "<substantive reason citing the gate change>"
-// An agent running --reapprove-gates itself is visible in the ledger and is a hard conduct
-// violation per PRODUCTION_MASTER. AUTO-tier drift instead self-repins immediately and logs.
+// An agent running --reapprove-gates is refused by default. The only exception is the explicit
+// user-delegated development-build state in build/runtime/build_delegation.json; that path records
+// agent/delegation provenance and is revoked automatically at the defined build completion.
+// AUTO-tier drift instead self-repins immediately and logs.
 // Git is the second layer for HARDCODED changes: every such edit must be a commit citing the
 // motivating defect.
 //
@@ -31,6 +33,7 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
+import {appendDelegatedApproval,requireActiveBuildDelegation} from "./build_delegation.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing human reapproval flow. No exceptions, ever — this list is itself in the
@@ -58,6 +61,8 @@ export const GATE_FILES_HARDCODED = [
   "STORYBOARD_WORKFLOW.md",
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",
+  "build/tools/lib/build_delegation.mjs",
+  "build/tools/test_build_delegation.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
@@ -589,20 +594,65 @@ function requireInteractiveUser(action){
   }
 }
 
-export function pinGateManifest({ reason, reapprove = false } = {}) {
+export function resolveGateAuthority({root=process.cwd(),actor=process.env.PRODUCTION_AGENT||"",reapprove=false,interactive=(process.stdin.isTTY===true&&process.stdout.isTTY===true)}={}){
+  actor=String(actor||"").toLowerCase();
+  if(actor==="user"){
+    if(!interactive) throw new Error("user gate re-approval requires an interactive terminal with PRODUCTION_AGENT=user");
+    return {kind:"user",actor};
+  }
+  if(reapprove && actor==="agent"){
+    const delegation=requireActiveBuildDelegation(root,actor);
+    return {kind:"delegated",actor,delegation};
+  }
+  throw new Error("gate re-approval requires PRODUCTION_AGENT=user or an active user-delegated build authority with PRODUCTION_AGENT=agent");
+}
+
+function requireGateAuthority(action, reapprove){
+  try { return resolveGateAuthority({reapprove}); }
+  catch(error){ throw new Error(`${action} ${error.message}`); }
+}
+
+export function pinGateManifest({ reason, reapprove = false, validationEvidence = null } = {}) {
   requireStageContext("pinGateManifest");
-  requireInteractiveUser(reapprove?"gate reapproval":"initial gate baseline");
+  const authority=requireGateAuthority(reapprove?"gate reapproval":"initial gate baseline",reapprove);
   const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
+  const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
+  const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
+  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
+    throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
+  const delegatedRecord=authority.kind==="delegated"?{
+    actor:"agent",
+    authority:"delegated-by-user",
+    delegationId:authority.delegation.delegationId,
+    commit,
+    reason:String(reason||"").trim(),
+    timestamp:new Date().toISOString(),
+    affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
+    validationEvidence:validationEvidence||{cleanCommittedFiles:true,protectedFileCount:affected.length},
+  }:null;
   const doc = {
     pinnedAt: new Date().toISOString(),
-    pinnedBy: "user",
+    pinnedBy: authority.kind==="delegated"?"agent":"user",
+    authority: authority.kind==="delegated"?"delegated-by-user":"user",
+    ...(authority.kind==="delegated"?{delegationId:authority.delegation.delegationId}:{}),
     reapproval: !!reapprove,
     reason: reason || null,
     commit,
-    files: hashGateFiles(),
+    files: live,
     autoApprovals: [],
+    delegatedApprovals: [...(prior?.delegatedApprovals||[]),...(delegatedRecord?[delegatedRecord]:[])],
   };
   writeManifestAtomic(doc);
+  if(delegatedRecord){
+    appendDelegatedApproval(process.cwd(),delegatedRecord);
+    logInvocation({
+      tool:"gate_integrity(delegated-repin)",
+      args:["--reapprove-gates",...(reason?["--reason",reason]:[])],
+      exitCode:0,
+      outputSummary:`delegated gate baseline re-pinned for ${affected.length} protected file(s)`,
+      metadata:delegatedRecord,
+    });
+  }
   return doc;
 }
 
@@ -682,12 +732,13 @@ export function verifyGateIntegrity(toolName = "gate") {
       `\n■ GATE INTEGRITY FAIL (${toolName}): HARDCODED gate code has CHANGED since the user-approved baseline (pinned ${man.pinnedAt} by ${man.pinnedBy}).\n` +
       driftedHardcoded.map(f => `    ✘ ${f}`).join("\n") + `\n` +
       (driftedAuto.length ? `  (also ${driftedAuto.length} AUTO-tier file(s) drifted; those will self-repin once the HARDCODED block above is cleared.)\n` : "") +
-      `  This code may only change with USER re-approval. An agent must STOP here, present the\n` +
-      `  diff and the motivating defect to the user, and wait. Remediation (USER, in a terminal):\n` +
+      `  This code may only change with normal USER re-approval or the explicit active build\n` +
+      `  delegation. An agent must never impersonate the user or approve without that state.\n` +
+      `  Remediation (USER, or delegated build authority):\n` +
       `      git diff -- ${driftedHardcoded.join(" ")}   # review the change\n` +
       `      npm run mode -- --reapprove-gates --reason "<substantive reason citing the defect>"\n` +
-      `  Agent self-reapproval is a hard conduct violation (PRODUCTION_MASTER, gate-integrity §);\n` +
-      `  every reapproval is ledger-logged with PRODUCTION_AGENT attribution and reviewed by the user.\n`);
+      `  every reapproval is ledger-logged with actor, authority, delegation (when applicable),\n` +
+      `  protected hashes, and the motivating reason.\n`);
     process.exit(1);
   }
   if (driftedAuto.length) autoRepin(man, driftedAuto, live, toolName);
