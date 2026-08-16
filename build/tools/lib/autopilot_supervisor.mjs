@@ -1524,7 +1524,11 @@ export class AutopilotSupervisor {
         };
       }
       const initialProviderDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
-      if (!result?.ok && !initialProviderDeferred && materializationMeta) {
+      // A provider-deferred review may still have emitted a current, hash-bound
+      // frontier_expansion request. Materialize that request before waiting on
+      // the review provider; otherwise the next retry repeats S15 against the
+      // same missing artifacts and the declared S14 recovery is stranded.
+      if (!result?.ok && materializationMeta) {
         const recovery = materializationRecoveryEligibility({
           root: this.root,
           episode: job.episode,
