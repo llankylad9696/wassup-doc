@@ -120,6 +120,8 @@ check("errors classify by status code before message text", () => {
   assert.equal(classifyLlmError({ status: 429 }), "rate-limit");
   assert.equal(classifyLlmError({ status: 401 }), "auth");
   assert.equal(classifyLlmError({ status: 403 }), "auth");
+  assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"insufficient_quota"}}' }), "rate-limit");
+  assert.equal(classifyLlmError({ status: 403, message: "Free quota exhausted; paid access is disabled" }), "rate-limit");
   assert.equal(classifyLlmError({ status: 503 }), "provider-unavailable");
   assert.equal(classifyLlmError({ status: 400 }), "bad-request");
 });

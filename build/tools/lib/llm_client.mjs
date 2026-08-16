@@ -144,6 +144,15 @@ function withSpendLedgerLock(root, fn) {
 export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   if (status === 429) return "rate-limit";
+  // Alibaba Model Studio's free tier reports exhausted quota as HTTP 403
+  // (`insufficient_quota` / `Free quota exhausted`), not 429.  This is a
+  // quota-window result, not a dead credential: Qwen's approved free-only
+  // route must hand it to the bounded free Gemini/Gemma fallback instead of
+  // terminalizing the review as authentication failure.  Keep unrelated 403
+  // permission/auth responses in the auth class.
+  if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|rate[ -]?limit/i.test(
+    `${error?.message || ""} ${error?.responseBody || ""}`
+  )) return "rate-limit";
   if (status === 401 || status === 403) return "auth";
   if (status === 503 || status === 502 || status === 504) return "provider-unavailable";
   if (status >= 500) return "provider-error";
