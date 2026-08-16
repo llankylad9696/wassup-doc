@@ -714,7 +714,18 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : ((failure.message.endsWith("exit 3") || failure.message.endsWith("exit 4294967295")) ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
   }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
-  if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+  // As with the bounded S15 transport recovery above, a committed AUTO producer
+  // repair may be auto-attested after this terminal S12 failure was recorded. The
+  // protected baseline's pinnedAt is intentionally older; the newer exact-HEAD
+  // auto approval is the recovery authority, but only for this known S12 shape.
+  const knownS12StalePreflightFailure = failure.stage === "S12" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "history:candidates exit: exit 1";
+  const autoApprovalAt = Date.parse(authority.autoApprovalAt || 0);
+  const autoRepairAfterFailure = knownS12StalePreflightFailure &&
+    authority.autoRepinnedCommit === authority.commit &&
+    Number.isFinite(autoApprovalAt) && Number.isFinite(terminalFailureAt) && autoApprovalAt > terminalFailureAt;
+  if (!Number.isFinite(terminalFailureAt) || (authority.pinnedAt <= terminalFailureAt && !autoRepairAfterFailure))
     return {eligible: false, reason: "reapproval predates terminal failure"};
   const historicalDefect008 = failure.stage === "S05" &&
     failure.classification === "nonretryable" && failure.message === "transcribe exit: exit 1" &&
@@ -733,9 +744,6 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
   if (!hasProtectedApprovalAuthority(authority))
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
-  const knownS12StalePreflightFailure = failure.stage === "S12" &&
-    failure.classification === "nonretryable" &&
-    failure.message === "history:candidates exit: exit 1";
   // The first S12 terminal record predates durable engine-contract provenance.  It is
   // still recoverable, but only as this exact known failure shape, under a newer
   // user-pinned authority and with the normal one-shot fingerprint guard above.
@@ -745,7 +753,7 @@ export function terminalRepairEligibility(job, authority) {
   if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
     return {eligible: false, reason: "requires a newer committed engineering contract"};
   if (knownS12StalePreflightFailure)
-    return {eligible: true, reason: "bounded S12 stale-preflight recovery", failureFingerprint};
+    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S12 AUTO producer recovery" : "bounded S12 stale-preflight recovery", failureFingerprint};
   const knownS14FinalBatchPreflightFailure = failure.stage === "S14" &&
     failure.classification === "nonretryable" &&
     failure.message === "history:strips exit: exit 1";
