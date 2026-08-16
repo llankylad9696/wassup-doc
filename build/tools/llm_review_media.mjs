@@ -432,7 +432,14 @@ function reviewableCandidates(name, onlyIds = null) {
   const ineligibleReason = new Map();
   for (const c of shortlisted) { if (hasArtifact(c)) { const reason = disqualify(record, c); if (reason) ineligibleReason.set(c.id, reason); } }
   const ineligible = shortlisted.filter((c) => hasArtifact(c) && ineligibleReason.has(c.id));
-  const candidates = shortlisted.filter((c) => hasArtifact(c) && !ineligibleReason.has(c.id));
+  // A strip/preview on disk is not, by itself, a reviewed identity.  A stale or partially
+  // materialized candidate can still have a visible strip while its S14 reviewEvidence is null
+  // (for example yt-dlp may have left a thumbnail after a 403).  Letting that row reach the model
+  // creates a verdict with contentHash=null; the global selector must then fail closed because it
+  // cannot enforce reuse/gap constraints on unknown bytes.  Exclude it before scoring and surface it
+  // as a deterministic materialization/review skip so the frontier can widen or retry the source.
+  const unbound = shortlisted.filter((c) => !c.reviewEvidence?.artifactSha256);
+  const candidates = shortlisted.filter((c) => hasArtifact(c) && !ineligibleReason.has(c.id) && c.reviewEvidence?.artifactSha256);
   // SKIPPED-AT-STRIPS EVIDENCE (2026-07-31): a shortlisted candidate can legitimately never get a
   // materialized artifact -- history:strips already rejected it for a real, recorded reason
   // (record.reviewSkipped: presenter face-check fail, oversized download, dead link, etc.) and never
@@ -442,7 +449,7 @@ function reviewableCandidates(name, onlyIds = null) {
   // genuinely rejected them, just for a pre-download reason instead of a post-scoring one. Surface
   // them the same way preclaimed (reuse-collision) candidates already are: real, not fabricated,
   // costs nothing extra to report since the reason already exists on disk.
-  const skipped = shortlisted.filter((c) => !hasArtifact(c) && c.reviewSkipped);
+  const skipped = shortlisted.filter((c) => (!hasArtifact(c) && c.reviewSkipped) || unbound.includes(c));
   if (!candidates.length && !skipped.length && !ineligible.length) return { error: `no materialized review artifact found for "${name}" -- run history:strips first` };
   return { record, candidates, skipped, ineligible, ineligibleReason };
 }
@@ -777,7 +784,7 @@ async function scoreBeat(name, onlyIds = null) {
   if (!scored0.length) {
     if (!reviewable.length && (preclaimedCount || skipped.length || ineligible.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
-      const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped})`).join(", ");
+      const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped || "missing hash-bound review evidence"})`).join(", ");
       const ineligibleBy = ineligible.map((c) => `${c.id} (${ineligibleReason.get(c.id)})`).join(", ");
       // needsResourcing:true -- same autonomy fix as the post-scoring collision path below: a
       // shortlist that's entirely pre-claimed, pre-skipped, or wrong-media-type before a single
