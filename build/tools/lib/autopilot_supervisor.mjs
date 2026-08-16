@@ -721,6 +721,13 @@ export function terminalRepairEligibility(job, authority) {
   const knownS12StalePreflightFailure = failure.stage === "S12" &&
     failure.classification === "nonretryable" &&
     failure.message === "history:candidates exit: exit 1";
+  // Older supervisors could persist a provider-preflight failure from the quality-gap widening
+  // workflow as failed-nonretryable before the deferred-worker branch saw its classification.
+  // Keep the recovery predicate exact and require a newer committed authority; unrelated
+  // provider failures remain fail-closed.
+  const knownS12ProviderPreflightFailure = failure.stage === "S12" &&
+    failure.classification === "provider-retryable" &&
+    failure.message === "media:preflight:s12-refresh exit: exit 1";
   const autoApprovalAt = Date.parse(authority.autoApprovalAt || 0);
   const autoRepairAfterFailure = knownS12StalePreflightFailure &&
     authority.autoRepinnedCommit === authority.commit &&
@@ -744,6 +751,11 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: "historical Defect 008 compatibility", failureFingerprint};
   if (!hasProtectedApprovalAuthority(authority))
     return {eligible: false, reason: "requires explicit current user reapproval authority"};
+  if (knownS12ProviderPreflightFailure) {
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "S12 provider-preflight recovery requires a newer committed engine contract"};
+    return {eligible: true, reason: "bounded S12 provider-preflight recovery", failureFingerprint};
+  }
   // The first S12 terminal record predates durable engine-contract provenance.  It is
   // still recoverable, but only as this exact known failure shape, under a newer
   // user-pinned authority and with the normal one-shot fingerprint guard above.
@@ -1602,7 +1614,7 @@ export class AutopilotSupervisor {
         const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
         if (recovery && recoveryStage) {
           const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
-          const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75;
+          const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75 || materialized?.classification === "provider-retryable";
           if (recoveryDeferred) {
             const deferredAt = materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {
               explicitAt: materialized.nextEligibleAt,
@@ -1692,7 +1704,7 @@ export class AutopilotSupervisor {
               return {status: "repair-required", reason: "quality-gap-recovery-map-missing"};
             }
             const widened = this.executeWorkflow(recoveryStage, job, dir, policy);
-            const widenedDeferred = widened?.status === "deferred-rate-limit" || widened?.providerDeferred === true || widened?.result?.status === 75;
+            const widenedDeferred = widened?.status === "deferred-rate-limit" || widened?.providerDeferred === true || widened?.result?.status === 75 || widened?.classification === "provider-retryable";
             if (widenedDeferred) {
               const deferredAt = widened.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: widened.nextEligibleAt, provider: widened.provider, nowMs: this.now()});
               this.persist(dir, job, {
