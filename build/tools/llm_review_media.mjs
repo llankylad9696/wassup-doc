@@ -95,6 +95,11 @@ if (!NAME && !ALL) { console.error("usage: llm_review_media.mjs (--name <candida
 // and is never inferred from the presence of ALIBABA_KEY.
 const QWEN_AUTHORIZATION_FILE = path.join(ROOT, "build", "runtime", "qwen_media_authorization.json");
 const qwenMediaAuthorized = (episode) => {
+  // Alibaba is retained as a dormant, explicitly re-enableable adapter.  A
+  // persisted historical authorization must not silently reactivate an
+  // exhausted provider on a later episode or checkout; production defaults to
+  // the healthy Gemini/Gemma route unless the operator opts in for one run.
+  if (!/^(1|true|yes)$/i.test(String(process.env.WASSUP_DOC_ENABLE_QWEN_MEDIA || ""))) return false;
   try {
     const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
     return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));

@@ -641,7 +641,12 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: "bounded S11 isolated review-packet recovery", failureFingerprint};
   const knownS15ReviewFailure = failure.stage === "S15" &&
     failure.classification === "nonretryable" &&
-    (failure.message === "media:review:llm exit: exit 1" || failure.message === "media:review:llm exit: exit 3");
+    (failure.message === "media:review:llm exit: exit 1" ||
+      failure.message === "media:review:llm exit: exit 3" ||
+      // Windows reports a force-terminated Node child as unsigned 0xFFFFFFFF.
+      // Treat only this exact S15 review boundary as the known interrupted
+      // transport case; arbitrary non-zero exits remain fail-closed.
+      failure.message === "media:review:llm exit: exit 4294967295");
   if (knownS15ReviewFailure && authority.pinnedBy === "user") {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     // A committed AUTO producer repair may be self-repinned after the protected user gate but
@@ -671,7 +676,7 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "reapproval predates terminal failure"};
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
-    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : (failure.message.endsWith("exit 3") ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
+    return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : ((failure.message.endsWith("exit 3") || failure.message.endsWith("exit 4294967295")) ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
   }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
