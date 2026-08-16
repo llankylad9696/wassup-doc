@@ -396,6 +396,28 @@ function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterM
 // real retry budget. Keyed by "model::keyIndex" since RPD/RPM ceilings are per-model, not shared.
 const exhaustedGeminiCombos = new Set();
 const exhaustedGeminiModels = new Map();
+
+// A single review request must not walk the entire credential pool when a model is in a
+// provider-wide burst window.  The old model-major order tried all 19 keys for Gemma-31B before
+// it even considered Gemma-26B, and concurrent media-review calls repeated that walk.  That is
+// both slow and needlessly noisy when the keys are genuinely separate projects.  Cap attempts per
+// model, then let the normal model fallback chain and later calls rotate through the remaining
+// credentials using the recency/cooldown ordering above.  This is a scheduling cap, not a quota
+// assumption: an individual key remains eligible on a later request once its persisted reservation
+// and cooldown permit it.
+export const GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP = 4;
+export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP) {
+  const cap = Math.max(1, Number(maxPerModel) || GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP);
+  const counts = new Map();
+  return (Array.isArray(attemptOrder) ? attemptOrder : []).filter((combo) => {
+    const model = String(combo?.model || "");
+    const count = counts.get(model) || 0;
+    if (!model || count >= cap) return false;
+    counts.set(model, count + 1);
+    return true;
+  });
+}
+
 function modelCooldownActive(model, bucket = "legacy") {
   const until = Math.max(exhaustedGeminiModels.get(`${bucket}:${model}`) || 0, exhaustedGeminiModels.get(`shared:${model}`) || 0);
   if (until > Date.now()) return true;
@@ -692,7 +714,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     error.retryAfterMs = cooldownMs;
     throw error;
   }
-  const attemptOrder = predictedAvailable;
+  const attemptOrder = capGeminiAttemptOrder(predictedAvailable);
 
   // attempts counts combos actually TRIED, not combos considered -- a combo skipped because another
   // concurrent call claimed its remaining room never reached the network, so counting it would

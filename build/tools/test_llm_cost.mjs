@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaMediaContent, appendSpendLedger, cacheFile, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -137,6 +137,21 @@ check("errors with no status fall back to message shape", () => {
 check("classification never throws on a non-error value", () => {
   // Called from a catch block, where the thrown thing is not guaranteed to be an Error.
   for (const value of [null, undefined, "boom", 7, {}]) assert.equal(typeof classifyLlmError(value), "string");
+});
+
+check("Gemini key rotation is capped per model before sibling models are tried", () => {
+  const order = [
+    { model: "gemma-4-31b-it", keyIndex: 0 },
+    { model: "gemma-4-31b-it", keyIndex: 1 },
+    { model: "gemma-4-31b-it", keyIndex: 2 },
+    { model: "gemma-4-31b-it", keyIndex: 3 },
+    { model: "gemma-4-31b-it", keyIndex: 4 },
+    { model: "gemma-4-26b-a4b-it", keyIndex: 0 },
+    { model: "gemma-4-26b-a4b-it", keyIndex: 1 },
+  ];
+  assert.deepEqual(capGeminiAttemptOrder(order, 4), [
+    order[0], order[1], order[2], order[3], order[5], order[6],
+  ]);
 });
 
 // ---- VISION CACHE IDENTITY ----------------------------------------------------------------------
