@@ -475,6 +475,13 @@ function relevantProvidersReal(item) {
   const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
   return sharedRelevantProviders(item, registry)
     .filter(provider => !degradedProviderIds.has(provider.id))
+    // A live acquisition stamp is the consumer's network allow-list. Optional routes that were
+    // not part of that stamp (for example an unavailable local yt-dlp lane) are simply omitted
+    // when the remaining live providers can cover the plan; they must not create unauthorized
+    // query jobs and turn an otherwise valid partial-provider run into a hard failure. The
+    // current-batch/no-network path deliberately keeps the full set so its flush guard still
+    // fails closed if a stale gap tries to trigger fresh work without a live acquisition stamp.
+    .filter(provider => !acquisitionPreflight || acquisitionProviderIds.has(provider.id))
     // The fixture adapter is registered so reserved synthetic episodes can exercise the real
     // pipeline, but it is not a production provider. Leaving it in a real episode made its
     // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
