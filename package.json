@@ -152,9 +152,11 @@
     "test:lexical": "node build/tools/test_lexical_relevance.mjs"
   },
   "devDependencies": {
+    "@oxlint/plugins": "^1.78.0",
     "ffmpeg-static": "5.3.0",
     "ffprobe-static": "3.1.0",
     "hyperframes": "0.7.55",
+    "oxlint": "^1.78.0",
     "sharp": "0.35.3",
     "undici": "^8.8.0"
   },
