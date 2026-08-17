@@ -33,6 +33,7 @@ import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
+import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
 // lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
 // than failing. Resolved once at load: it cannot change mid-run, and a missing profile must stop the
@@ -613,7 +614,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 }
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
-async function reviewCandidate(name, record, candidate) {
+async function reviewCandidate(name, record, candidate, precomputed = null) {
   const built = buildReview(record, candidate);
   if (built.error) return { ok: false, candidate, error: built.error };
   const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
@@ -668,7 +669,7 @@ async function reviewCandidate(name, record, candidate) {
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
-  const attempted = await parseVerdictWithRetry(async (retryNote) => {
+  const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
     const result = await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
@@ -794,6 +795,48 @@ async function reviewCandidate(name, record, candidate) {
   return { ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit };
 }
 
+// BOUNDED COMPARATIVE IMAGE FUNNEL (2026-08-17). This is deliberately a thin transport
+// optimization around reviewCandidate's existing normalizer: every returned row still passes the
+// exact same typed-action, rights, score-floor, and ledger-write code below. It is disabled for any
+// ledger hit (including a stale hit whose current normalizer may reject it), native video/audio,
+// duplicate IDs, oversized payloads, or any batch parse/transport failure. The caller then uses the
+// unchanged one-candidate path, so this helper can never weaken independent review evidence.
+async function comparativeAttempts(name, record, candidates) {
+  if (!Array.isArray(candidates) || candidates.length < 2 || candidates.length > comparativeMediaReviewLimits.maxCandidates) return null;
+  const prepared = [];
+  for (const candidate of candidates) {
+    const built = buildReview(record, candidate);
+    if (built.error || !/^image\//i.test(String(built.mimeType || ""))) return null;
+    const contentSha256 = sha256File(built.resolvedArtifact);
+    const reviewInputSha256 = crypto.createHash("sha256").update(JSON.stringify({
+      schemaVersion: 1, task: "media-review", contentSha256, mimeType: built.mimeType,
+      prompt: built.prompt, reviewContractSha256: REVIEW_CONTRACT_SHA256,
+    })).digest("hex");
+    // A ledger hit is intentionally a conservative batch veto. Reproducing every cache validity
+    // invariant here would create a second authority; reviewCandidate remains the sole cache judge.
+    if (lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 })) return null;
+    prepared.push({ candidate, built, base64: fs.readFileSync(built.resolvedArtifact).toString("base64") });
+  }
+  const batch = buildComparativeBatch(prepared.map(row => ({ candidate: row.candidate, mimeType: row.built.mimeType, base64: row.base64, prompt: row.built.prompt })));
+  if (!batch) return null;
+  const attempted = await parseVerdictWithRetry(async (retryNote) => {
+    const result = await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP });
+    if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
+    return result;
+  });
+  if (!attempted.ok) return null;
+  const parsed = parseComparativeResponse(attempted.parsed, batch.candidateIds);
+  if (!parsed.ok) return null;
+  const result = attempted.result;
+  return new Map(parsed.verdicts.map((row, index) => [row.candidateId, {
+    ok: true,
+    parsed: row.verdict,
+    // The provider charged one request, so attribute its cost once rather than multiplying it by
+    // the number of candidate rows. All rows retain the same author identity for attestation.
+    result: { ...result, costUsd: index === 0 ? result.costUsd : 0, cacheHit: result.cacheHit || "comparative" },
+  }]));
+}
+
 // Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
 // clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
 // rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
@@ -835,6 +878,9 @@ async function scoreBeat(name, onlyIds = null) {
 
   const results = [];
   let totalCostUsd = 0;
+  // Comparative batching is attempted once per beat, before the bounded per-candidate loop. A
+  // null result is not an error: it means the conservative single-candidate path should run.
+  const comparative = await comparativeAttempts(name, record, reviewable);
   for (const candidate of reviewable) {
     // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
     // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing
@@ -869,7 +915,7 @@ async function scoreBeat(name, onlyIds = null) {
           cacheHit: "frontier-checkpoint",
         }
       : null;
-    const result = checkpoint || await reviewCandidate(name, record, candidate);
+    const result = checkpoint || await reviewCandidate(name, record, candidate, comparative?.get(candidate.id) || null);
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
