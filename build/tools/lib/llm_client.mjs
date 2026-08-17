@@ -545,7 +545,14 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   if (jsonMode) body.response_format = { type: "json_object" };
   // Model Studio requires streamed responses for Omni video as well as audio. A non-streaming
   // video request is rejected even though the input content shape is otherwise valid.
-  if (requiresStreaming) { body.stream = true; body.stream_options = { include_usage: true }; }
+  if (requiresStreaming) {
+    body.stream = true;
+    body.stream_options = { include_usage: true };
+    // Qwen-Omni accepts text-only or text+audio output.  State the cheaper text-only
+    // contract explicitly for review; relying on the server default has produced opaque
+    // symbolic-code failures on some workspace deployments.
+    body.modalities = ["text"];
+  }
   if (persistedProviderCooldown(root, "alibaba", model)) {
     const error = new Error(`Alibaba ${model} is cooling down after a persisted quota response`);
     error.status = 429;
