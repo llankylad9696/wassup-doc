@@ -12,7 +12,7 @@ import {fileURLToPath} from "node:url";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
-import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation} from "./provider_rate_limits.mjs";
+import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -647,11 +647,19 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
     // budget). Record the failed attempt before releasing the reservation so sibling episodes do
     // not immediately retry the same exhausted free-tier bucket as if nothing happened.
     await recordCall(root, model, 0, 0, bucket);
-    if (Number(error?.status || 0) === 429 || Number(error?.status || 0) === 403) {
-      const retryAfterMs = Number(error.retryAfterMs || 60_000);
-      const eligibleAt = new Date(Date.now() + Math.min(retryAfterMs, 15 * 60_000)).toISOString();
+    const status = Number(error?.status || 0);
+    const errorClass = classifyLlmError(error);
+    // Alibaba's free tier uses 403 for exhausted quota, while unrelated 403 auth/permission
+    // failures must remain fail-closed and must never be converted into a retryable cooldown.
+    if (status === 429 || (status === 403 && errorClass === "rate-limit")) {
+      const retryAfterMs = Number(error.retryAfterMs || 0);
+      const eligibleAt = new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
       recordCooldown(root, model, bucket, eligibleAt, "rate-limited");
-      recordLimitObservation(root, {provider:"alibaba", model, endpoint:"chat-completions", scope:"project-model-endpoint", observedAt:new Date().toISOString(), eligibleAt, retryAfterMs:Math.min(retryAfterMs, 15*60_000), status:Number(error.status||429)});
+      recordProviderBackoff(root, {
+        provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
+        endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
+        eligibleAt, retryAfterMs, status, classification: "rate-limited", source: "llm-client-alibaba",
+      });
     }
     throw error;
   } finally { releaseReservation(reserved); }
@@ -678,9 +686,10 @@ function persistedModelCooldown(root, model, bucket = null) {
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
 }
 function persistedProviderCooldown(root, provider, model) {
-  const state = loadLimitState(root);
-  return matchingObservations(state, {provider, scope:"project-model-endpoint", model})
-    .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
+  const backoff = providerBackoffSnapshot(root, {
+    provider, model, endpoint: "chat-completions", modelPrefix: provider === "alibaba" && /^qwen3/i.test(model) ? "qwen3" : "",
+  });
+  return backoff.modelCooling || (provider === "alibaba" && /^qwen3/i.test(model) && backoff.providerCooling);
 }
 function persistedGeminiCooldownMs(root, models = []) {
   const wanted = new Set(["*", ...(models || [])]);

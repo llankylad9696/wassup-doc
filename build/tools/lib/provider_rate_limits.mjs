@@ -29,6 +29,129 @@ export function scopeMatches(observation, request = {}) {
 export function matchingObservations(state, request = {}) {
   return Object.values(state?.observations || {}).filter(row => scopeMatches(row, request));
 }
+
+// Shared provider/model admission backoff.  Providers frequently return a short Retry-After for
+// a window that is actually shared by several models.  Keeping this decision beside the durable
+// observation ledger lets concurrent workers agree on one bounded cooldown instead of each
+// rediscovering the same 403/429 on a sibling model.  The exact model strike and the provider
+// strike are both persisted in the observation row; no runtime/process-local timer is authority.
+export const PROVIDER_BACKOFF_POLICY = Object.freeze({
+  baseMs: 90_000,
+  maxMs: 15 * 60_000,
+  observationWindowMs: 90_000,
+  strikeWindowMs: 30 * 60_000,
+  providerStrikeThreshold: 2,
+});
+const BACKOFF_CLASSES = new Set(["rate-limited", "quota-window-exhausted", "shared-scope-rate-limited", "rate-limit"]);
+const backoffDate = value => { const at = Date.parse(value || ""); return Number.isFinite(at) ? at : 0; };
+const isBackoffObservation = row => BACKOFF_CLASSES.has(String(row?.classification || "").toLowerCase()) ||
+  [429, 403].includes(Number(row?.status || 0));
+
+function backoffRows(state, {provider, endpoint = "*"} = {}) {
+  return Object.values(state?.observations || {}).filter(row =>
+    String(row?.provider || "").toLowerCase() === String(provider || "").toLowerCase() &&
+    (endpoint === "*" || !row?.endpoint || row.endpoint === endpoint) && isBackoffObservation(row));
+}
+
+function effectiveBackoffMs(row, policy) {
+  const level = Math.max(0, Math.min(4, Number(row?.cooldownLevel) || 0));
+  const hinted = Math.max(0, Number(row?.retryAfterMs) || 0);
+  return Math.min(policy.maxMs, Math.max(policy.baseMs, hinted) * (2 ** Math.max(0, level - 1)));
+}
+
+export function providerBackoffSnapshot(root, options = {}) {
+  const policy = {...PROVIDER_BACKOFF_POLICY, ...(options.policy || {})};
+  const nowMs = options.nowMs ?? Date.now();
+  const provider = String(options.provider || "generic").toLowerCase();
+  const model = String(options.model || "");
+  const endpoint = options.endpoint || "*";
+  const modelPrefix = String(options.modelPrefix || "");
+  const state = options.state || loadLimitState(root, options.file || "build/runtime/provider_rate_limit_state.json");
+  const rows = backoffRows(state, {provider, endpoint});
+  const modelRows = rows.filter(row => row.model === model || row.model === "*");
+  const modelEligible = modelRows.map(row => Math.max(backoffDate(row.eligibleAt), backoffDate(row.observedAt) + effectiveBackoffMs(row, policy)))
+    .filter(at => at > nowMs);
+  const wildcard = rows.filter(row => row.model === "*");
+  const providerEligible = wildcard.map(row => Math.max(backoffDate(row.eligibleAt), backoffDate(row.observedAt) + effectiveBackoffMs(row, policy)))
+    .filter(at => at > nowMs);
+  const recentModels = new Set(rows
+    .filter(row => row.model && row.model !== "*" && (!modelPrefix || String(row.model).startsWith(modelPrefix)) &&
+      nowMs - backoffDate(row.observedAt) >= 0 && nowMs - backoffDate(row.observedAt) <= policy.observationWindowMs)
+    .map(row => String(row.model)));
+  const providerClustered = Boolean(modelPrefix) && recentModels.size >= Number(policy.providerStrikeThreshold || 2);
+  const providerAt = Math.max(...providerEligible, ...(providerClustered ? [nowMs + policy.baseMs] : [0]));
+  const modelAt = Math.max(...modelEligible, 0);
+  const next = Math.max(modelAt, providerAt, 0);
+  return {
+    modelCooling: modelAt > nowMs,
+    providerCooling: providerAt > nowMs,
+    modelEligibleAt: modelAt ? new Date(modelAt).toISOString() : null,
+    providerEligibleAt: providerAt ? new Date(providerAt).toISOString() : null,
+    nextEligibleAt: next ? new Date(next).toISOString() : null,
+    modelStrike: modelRows.reduce((max, row) => Math.max(max, Number(row.cooldownLevel) || 0), 0),
+    providerStrike: wildcard.reduce((max, row) => Math.max(max, Number(row.cooldownLevel) || 0), 0),
+    distinctRecentModels: [...recentModels].sort(),
+  };
+}
+
+// Record one provider response and, after the configured number of staggered sibling-model
+// failures, materialize a wildcard provider observation.  The lock makes the read/merge/write
+// atomic across episode workers; a malformed or unrelated 403 is never admitted by callers.
+export function recordProviderBackoff(root, options = {}) {
+  const policy = {...PROVIDER_BACKOFF_POLICY, ...(options.policy || {})};
+  const file = options.file || "build/runtime/provider_rate_limit_state.json";
+  const target = path.join(root, file);
+  return withStateLock(target, () => {
+    const state = loadLimitState(root, file);
+    state.observations ||= {};
+    const nowMs = options.nowMs ?? Date.now();
+    const observedAt = options.observedAt || new Date(nowMs).toISOString();
+    const provider = String(options.provider || "generic").toLowerCase();
+    const model = String(options.model || "");
+    const endpoint = options.endpoint || "*";
+    const scope = options.scope || "project-model-endpoint";
+    const priorKey = canonicalScopeKey({provider, scope, scopeIdHash: options.scopeIdHash, model, endpoint});
+    const prior = state.observations?.[priorKey];
+    const priorAt = backoffDate(prior?.observedAt);
+    const level = priorAt && nowMs - priorAt > 0 && nowMs - priorAt < policy.strikeWindowMs
+      ? Math.min(4, Math.max(1, Number(prior?.cooldownLevel) || 1) + 1) : 1;
+    const retryAfterMs = Math.max(0, Number(options.retryAfterMs) || 0);
+    const modelMs = Math.min(policy.maxMs, Math.max(policy.baseMs, retryAfterMs) * (2 ** Math.max(0, level - 1)));
+    const modelEligibleAt = Math.max(backoffDate(options.eligibleAt), nowMs + modelMs);
+    state.observations[priorKey] = sanitizeSerialized({
+      provider, model, endpoint, scope, scopeIdHash: options.scopeIdHash || null, observedAt,
+      classification: options.classification || "rate-limited", retryAfterMs: modelMs,
+      status: Number(options.status || 0) || null, cooldownLevel: level,
+      eligibleAt: new Date(modelEligibleAt).toISOString(), source: options.source || "provider-backoff",
+      confidence: options.confidence || "observed", retryable: true,
+    });
+
+    const rows = backoffRows(state, {provider, endpoint});
+    const recentModels = new Set(rows.filter(row => row.model && row.model !== "*" &&
+      (!options.modelPrefix || String(row.model).startsWith(String(options.modelPrefix))) &&
+      nowMs - backoffDate(row.observedAt) >= 0 && nowMs - backoffDate(row.observedAt) <= policy.observationWindowMs)
+      .map(row => String(row.model)));
+    recentModels.add(model);
+    let providerEligibleAt = null;
+    if (options.modelPrefix && recentModels.size >= Number(policy.providerStrikeThreshold || 2)) {
+      const wildcardKey = canonicalScopeKey({provider, scope, scopeIdHash: options.scopeIdHash, model: "*", endpoint});
+      const priorProvider = state.observations[wildcardKey];
+      const providerAt = backoffDate(priorProvider?.observedAt);
+      const providerLevel = providerAt && nowMs - providerAt > 0 && nowMs - providerAt < policy.strikeWindowMs
+        ? Math.min(4, Math.max(1, Number(priorProvider?.cooldownLevel) || 1) + 1) : 1;
+      const providerMs = Math.min(policy.maxMs, Math.max(policy.baseMs, retryAfterMs) * (2 ** Math.max(0, providerLevel - 1)));
+      providerEligibleAt = Math.max(modelEligibleAt, nowMs + providerMs);
+      state.observations[wildcardKey] = sanitizeSerialized({
+        provider, model: "*", endpoint, scope, scopeIdHash: options.scopeIdHash || null,
+        observedAt, classification: "shared-scope-rate-limited", retryAfterMs: providerMs,
+        cooldownLevel: providerLevel, eligibleAt: new Date(providerEligibleAt).toISOString(),
+        source: options.source || "provider-backoff", confidence: options.confidence || "observed", retryable: true,
+      });
+    }
+    saveLimitState(root, state, file);
+    return {modelEligibleAt: new Date(modelEligibleAt).toISOString(), providerEligibleAt: providerEligibleAt && new Date(providerEligibleAt).toISOString(), distinctRecentModels: [...recentModels].sort()};
+  });
+}
 export function parseDurationMs(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, value * 1000);

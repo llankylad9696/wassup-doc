@@ -25,7 +25,7 @@ verifyGateIntegrity("llm_review_media.mjs");
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
-import { loadLimitState, matchingObservations } from "./lib/provider_rate_limits.mjs";
+import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
@@ -128,73 +128,15 @@ const FREE_GEMINI_MEDIA_FALLBACK = (() => {
   return enabled == null ? true : /^(1|true|yes)$/i.test(String(enabled || ""));
 })();
 
-let qwenLimitSnapshot = { at: 0, state: null };
-const qwenModelCooling = (model) => {
-  try {
-    if (!qwenLimitSnapshot.state || Date.now() - qwenLimitSnapshot.at > 1_000) {
-      qwenLimitSnapshot = { at: Date.now(), state: loadLimitState(ROOT) };
-    }
-    return matchingObservations(qwenLimitSnapshot.state, { provider: "alibaba", scope: "project-model-endpoint", model })
-      .some(row => row?.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
-  } catch { return false; }
-};
-
-// A model that just returned a rate-limit signal is kept at the back of the same-provider pool for
-// a short window.  This avoids spending one request merely to rediscover a persisted cooldown while
-// another authorized Qwen lane is available, and works across concurrent episode processes because
-// the spend ledger is shared in the workspace runtime.
-const qwenRecentRateLimits = new Map();
-const qwenRecentlyHot = (model) => {
-  const now = Date.now();
-  const cached = qwenRecentRateLimits.get(model);
-  if (cached && cached > now) return true;
-  try {
-    const spendFile = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
-    if (!fs.existsSync(spendFile)) return false;
-    const rows = fs.readFileSync(spendFile, "utf8").split(/\r?\n/).slice(-160);
-    const hot = rows.some(line => {
-      try {
-        const row = JSON.parse(line);
-        return row?.provider === "alibaba" && row?.model === model && row?.outcome === "error" &&
-          // Any recent transport/provider failure makes this lane temporarily hot. A failed
-          // reservation, permission response, or malformed provider envelope is not repaired by
-          // probing the same model for every remaining candidate; sibling lanes get first chance.
-          now - Date.parse(row.at || "") < 90_000;
-      } catch { return false; }
-    });
-    if (hot) qwenRecentRateLimits.set(model, now + 90_000);
-    return hot;
-  } catch { return false; }
-};
-
-// The Alibaba-compatible workspace can enforce a shared endpoint/request window even when the
-// dashboard displays per-model free allowances. Once two distinct Qwen visual lanes have returned
-// rate-limit signals in the same short window, probing sibling models is predictable waste. Read
-// the append-only spend tail so concurrent episodes converge on one provider-wide defer without
-// making a model-specific quota claim or mutating the authoritative request ledger here.
-const qwenProviderHot = () => {
-  const now = Date.now();
-  try {
-    const state = qwenLimitSnapshot.state || loadLimitState(ROOT);
-    const persistedModels = new Set();
-    for (const row of matchingObservations(state, { provider: "alibaba", scope: "project-model-endpoint" })) {
-      if (String(row?.model || "").startsWith("qwen3") && row?.eligibleAt && Date.parse(row.eligibleAt) > now &&
-          now - Date.parse(row.observedAt || row.recordedAt || "") < 10 * 60_000) persistedModels.add(String(row.model));
-    }
-    if (persistedModels.size >= 2) return true;
-    const spendFile = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
-    if (!fs.existsSync(spendFile)) return false;
-    const models = new Set();
-    for (const line of fs.readFileSync(spendFile, "utf8").split(/\r?\n/).slice(-240)) {
-      try {
-        const row = JSON.parse(line);
-        if (row?.provider === "alibaba" && row?.outcome === "error" && row?.errorClass === "rate-limit" &&
-            now - Date.parse(row.at || "") < 30_000 && String(row.model || "").startsWith("qwen3")) models.add(String(row.model));
-      } catch { /* ignore malformed diagnostics; the spend ledger is not control authority */ }
-    }
-    return models.size >= 2;
-  } catch { return false; }
-};
+// Qwen model/provider cooldowns come from the locked, shared provider observation ledger. This
+// keeps the visual lane from probing a sibling after a staggered 403/429 wave, while allowing
+// recovery as soon as the bounded model/provider eligibility time has elapsed.
+const qwenBackoff = (model = "*") => providerBackoffSnapshot(ROOT, {
+  provider: "alibaba", model, endpoint: "chat-completions", modelPrefix: "qwen3",
+});
+const qwenModelCooling = (model) => qwenBackoff(model).modelCooling;
+const qwenRecentlyHot = (model) => qwenBackoff(model).modelCooling;
+const qwenProviderHot = () => qwenBackoff("*").providerCooling;
 
 const orderQwenTasks = (tasks) => tasks
   .map((taskName, index) => {
@@ -318,15 +260,9 @@ async function runMediaReviewTask(input) {
   const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.cooling && !row.hot).map((row) => row.taskName);
   const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 &&
     (qwenRunnableTaskNames.length === 0 || qwenProviderHot());
-  const qwenNextEligibleAt = qwenPoolDeferred ? (() => {
-    try {
-      const state = qwenLimitSnapshot.state || loadLimitState(ROOT);
-      const dates = qwenLaneState.flatMap(({ model }) => matchingObservations(state, {
-        provider: "alibaba", scope: "project-model-endpoint", model,
-      }).map((row) => row?.eligibleAt).filter((value) => value && Date.parse(value) > Date.now()));
-      return dates.sort()[0] || new Date(Date.now() + 60_000).toISOString();
-    } catch { return new Date(Date.now() + 60_000).toISOString(); }
-  })() : null;
+  const qwenNextEligibleAt = qwenPoolDeferred
+    ? (qwenBackoff("*").nextEligibleAt || new Date(Date.now() + 90_000).toISOString())
+    : null;
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
@@ -353,10 +289,6 @@ async function runMediaReviewTask(input) {
     if (primary?.errorClass === "quota-state-unavailable") {
       quotaStateBlocked = primary;
       return primary;
-    }
-    if (primary?.fallback && primary?.errorClass) {
-      const model = ROUTING.tasks?.[taskName]?.model || "";
-      if (model) qwenRecentRateLimits.set(model, Date.now() + 90_000);
     }
     if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
     // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
