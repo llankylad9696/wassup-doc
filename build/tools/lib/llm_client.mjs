@@ -150,7 +150,7 @@ export function classifyLlmError(error) {
   // route must hand it to the bounded free Gemini/Gemma fallback instead of
   // terminalizing the review as authentication failure.  Keep unrelated 403
   // permission/auth responses in the auth class.
-  if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|rate[ -]?limit/i.test(
+  if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|allocationquota\.free.?tier.?only|free.?tier.?only|rate[ -]?limit/i.test(
     `${error?.message || ""} ${error?.responseBody || ""}`
   )) return "rate-limit";
   if (status === 401 || status === 403) return "auth";
@@ -511,7 +511,14 @@ async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
       }),
     ]);
     const parsed = parseAlibabaStream(text);
-    if (parsed.error) throw Object.assign(new Error(parsed.error.message || "Alibaba streaming response failed"), {status: Number(parsed.error.code || 500), responseBody: JSON.stringify(parsed.error)});
+    if (parsed.error) {
+      const code = String(parsed.error.code || parsed.error.status || parsed.error.http_status || "");
+      const numericStatus = Number(code);
+      const status = Number.isFinite(numericStatus) && numericStatus > 0
+        ? numericStatus
+        : /allocationquota|free.?tier|quota/i.test(`${code} ${parsed.error.message || ""}`) ? 403 : 500;
+      throw Object.assign(new Error(parsed.error.message || `Alibaba streaming response failed (${code || "unknown"})`), {status, responseBody: JSON.stringify(parsed.error)});
+    }
     return parsed;
   } finally {
     if (timer) clearTimeout(timer);
