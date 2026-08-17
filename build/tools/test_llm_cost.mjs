@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
+import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -183,6 +184,24 @@ check("high-volume media review can use a one-key-per-model attempt budget", () 
     { model: "gemma-4-26b-a4b-it", keyIndex: 1 },
   ];
   assert.deepEqual(capGeminiAttemptOrder(order, 1), [order[0], order[2]], "media review must not walk every key after a 429");
+});
+
+check("ledger reuse telemetry batches without changing verdict eligibility", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-ledger-reuse-"));
+  const contentSha256 = "a".repeat(64), reviewInputSha256 = "b".repeat(64);
+  recordLedgerVerdict(root, {
+    provider: "fixture", providerId: "asset-1", contentSha256, reviewInputSha256,
+    mediaType: "image", verdict: { passesFloor: true }, episodeId: "EPX",
+    authoredBy: { model: "fixture-reviewer" },
+  });
+  const hit = lookupLedgerVerdict(root, { provider: "fixture", providerId: "asset-1", contentSha256, reviewInputSha256 });
+  assert.ok(hit?.ledgerKey, "the exact verdict must remain reusable before telemetry flush");
+  for (let index = 0; index < 64; index += 1) markLedgerReused(root, hit.ledgerKey);
+  flushLedgerReuse(root);
+  assert.equal(ledgerStats(root).reuses, 64, "batched counters must preserve every reuse event");
+  assert.ok(lookupLedgerVerdict(root, { provider: "fixture", providerId: "asset-1", contentSha256, reviewInputSha256 }), "telemetry batching must not change lookup eligibility");
+  closeLedger(root);
+  fs.rmSync(root, { recursive: true, force: true });
 });
 
 // ---- VISION CACHE IDENTITY ----------------------------------------------------------------------

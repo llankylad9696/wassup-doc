@@ -26,6 +26,9 @@ const RUBRIC_VERSION = 4;
 const DB_SCHEMA_VERSION = 2;
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const connections = new Map();
+const pendingReuse = new Map();
+const pendingReuseTotals = new Map();
+const REUSE_FLUSH_THRESHOLD = 64;
 let sqliteUnavailableReported = false;
 
 function sha256(value) {
@@ -351,18 +354,76 @@ export function markLedgerReused(root, ledgerKeyValue) {
   if (!ledgerKeyValue) return;
   const db = openLedger(root);
   if (!db) return;
+  const file = ledgerPath(root);
+  let entries = pendingReuse.get(file);
+  if (!entries) {
+    entries = new Map();
+    pendingReuse.set(file, entries);
+  }
+  const prior = entries.get(ledgerKeyValue);
+  entries.set(ledgerKeyValue, {
+    count: Number(prior?.count || 0) + 1,
+    lastReusedAt: new Date().toISOString(),
+  });
+  pendingReuseTotals.set(file, Number(pendingReuseTotals.get(file) || 0) + 1);
+  if (pendingReuseTotals.get(file) >= REUSE_FLUSH_THRESHOLD) flushPendingReuse(file);
+}
+
+function flushPendingReuse(file) {
+  const entries = pendingReuse.get(file);
+  const db = connections.get(file);
+  if (!entries?.size || !db) return;
+  pendingReuse.delete(file);
+  pendingReuseTotals.delete(file);
   try {
-    db.prepare(`
-      UPDATE reviews
-      SET reuse_count = reuse_count + 1, last_reused_at = ?
-      WHERE ledger_key = ? AND review_eligible = 1
-    `).run(new Date().toISOString(), ledgerKeyValue);
-  } catch { /* a missed counter never changes the verdict */ }
+    immediateTransaction(db, () => {
+      const update = db.prepare(`
+        UPDATE reviews
+        SET reuse_count = reuse_count + ?, last_reused_at = ?
+        WHERE ledger_key = ? AND review_eligible = 1
+      `);
+      for (const [ledgerKeyValue, entry] of entries) {
+        update.run(entry.count, entry.lastReusedAt, ledgerKeyValue);
+      }
+    });
+  } catch {
+    const retained = pendingReuse.get(file) || new Map();
+    for (const [ledgerKeyValue, entry] of entries) {
+      const prior = retained.get(ledgerKeyValue);
+      retained.set(ledgerKeyValue, {
+        count: Number(prior?.count || 0) + entry.count,
+        lastReusedAt: prior?.lastReusedAt || entry.lastReusedAt,
+      });
+    }
+    pendingReuse.set(file, retained);
+    let total = 0;
+    for (const entry of retained.values()) total += entry.count;
+    pendingReuseTotals.set(file, total);
+  }
+}
+
+export function flushLedgerReuse(root = process.cwd()) {
+  const file = ledgerPath(root);
+  if (!connections.has(file)) openLedger(root);
+  flushPendingReuse(file);
+}
+
+export function closeLedger(root = process.cwd()) {
+  const file = ledgerPath(root);
+  flushPendingReuse(file);
+  const db = connections.get(file);
+  if (db) {
+    try { db.close(); } catch { /* preserve the caller's cleanup path */ }
+    connections.delete(file);
+  }
+  pendingReuse.delete(file);
+  pendingReuseTotals.delete(file);
 }
 
 export function ledgerStats(root = process.cwd()) {
   const db = openLedger(root);
   if (!db) return { available: false, path: ledgerPath(root) };
+  flushLedgerReuse(root);
   const rows = db.prepare(`
     SELECT COUNT(*) AS total,
            SUM(CASE WHEN review_eligible = 1 THEN 1 ELSE 0 END) AS eligible,
