@@ -228,10 +228,72 @@ const qwenRunFailureStreak = new Map();
 const reviewMetrics = {
   startedAt: Date.now(),
   reviewTaskCalls: 0,
+  logicalReviewTasks: 0,
+  providerDispatches: 0,
   comparativeBatches: 0,
   ledgerHits: 0,
   qwenRunCircuits: [],
+  allocations: [],
 };
+
+const classifyGapReason = (value = "") => {
+  const text = String(value || "").toLowerCase();
+  if (/right|license|credit|copyright/.test(text)) return "rights_failure";
+  if (/action|motion|timeline|usable window/.test(text)) return "action_missing";
+  if (/duration|short|length/.test(text)) return "insufficient_duration";
+  if (/time|period|era|date/.test(text)) return "wrong_time_period";
+  if (/location|place|geograph|factory exterior/.test(text)) return "location_missing";
+  if (/named|specific|entity|subject/.test(text)) return "subject_specificity";
+  if (/reuse|oversubscribed|conflict|reuse cap|spacing|too close/.test(text)) return "reuse_conflict";
+  if (/resolution|quality|blur|pixel|defect/.test(text)) return "poor_resolution";
+  if (/generic|stock|illustrative/.test(text)) return "generic_subject";
+  return "other";
+};
+
+function gapTaxonomy() {
+  const result = {};
+  try {
+    const file = path.join(REVIEW_DIR, "shortlist_gaps.json");
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const gap of Array.isArray(doc?.gaps) ? doc.gaps : []) {
+      const key = classifyGapReason(gap?.reason || gap?.deficiency || gap?.error);
+      result[key] = (result[key] || 0) + 1;
+    }
+  } catch { /* diagnostic only */ }
+  return result;
+}
+
+function spendMetrics() {
+  const result = { rows: 0, providerRequestAttempts: 0, successfulProviderRequests: 0,
+    rateLimitedAttempts: 0, zeroTokenAttempts: 0, transportFailures: 0, byModel: {} };
+  try {
+    const file = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
+    const start = new Date(reviewMetrics.startedAt).toISOString();
+    const rows = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map((line) => {
+      try { return JSON.parse(line); } catch { return null; }
+    }).filter((row) => row && row.episode === EP && String(row.at || "") >= start);
+    result.rows = rows.length;
+    for (const row of rows) {
+      const attempts = Math.max(1, Number(row.attempts || 1));
+      result.providerRequestAttempts += attempts;
+      if (row.outcome === "ok") result.successfulProviderRequests += 1;
+      const errorClass = String(row.errorClass || "").toLowerCase();
+      if (/rate-limit|quota/.test(errorClass)) result.rateLimitedAttempts += attempts;
+      if (Number(row.promptTokens || 0) + Number(row.completionTokens || 0) === 0) result.zeroTokenAttempts += attempts;
+      if (row.outcome === "error" && !/rate-limit|quota/.test(errorClass)) result.transportFailures += attempts;
+      const key = `${row.provider || "unknown"}/${row.model || "unknown"}`;
+      result.byModel[key] = (result.byModel[key] || 0) + 1;
+    }
+  } catch { /* diagnostic only */ }
+  return result;
+}
+
+function allocationSummary() {
+  const rows = reviewMetrics.allocations.slice().sort((a, b) => b.wallMs - a.wallMs);
+  const values = rows.map((row) => row.wallMs).sort((a, b) => a - b);
+  const percentile = (p) => values.length ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))] : 0;
+  return { count: rows.length, p50WallMs: percentile(0.5), p95WallMs: percentile(0.95), slowest: rows.slice(0, 10) };
+}
 
 function noteQwenNativeFailure(taskName, model, result) {
   const errorClass = String(result?.errorClass || "").toLowerCase();
@@ -259,6 +321,7 @@ function writeReviewMetrics(status = "exit") {
   try {
     const verdicts = selectionDoc?.candidateVerdicts || {};
     const candidateVerdictRows = Object.values(verdicts).reduce((sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0), 0);
+    const spend = spendMetrics();
     const dir = path.join(ROOT, "build", "analytics");
     fs.mkdirSync(dir, { recursive: true });
     fs.appendFileSync(path.join(dir, "media_review_metrics.jsonl"), `${JSON.stringify({
@@ -271,9 +334,20 @@ function writeReviewMetrics(status = "exit") {
       selectedBeats: Object.keys(sheet?.items || {}).length,
       candidateVerdictRows,
       reviewTaskCalls: reviewMetrics.reviewTaskCalls,
+      logicalReviewTasks: reviewMetrics.logicalReviewTasks,
+      providerDispatches: reviewMetrics.providerDispatches,
+      providerRequestRows: spend.rows,
+      providerRequestAttempts: spend.providerRequestAttempts,
+      successfulProviderRequests: spend.successfulProviderRequests,
+      rateLimitedAttempts: spend.rateLimitedAttempts,
+      zeroTokenAttempts: spend.zeroTokenAttempts,
+      transportFailures: spend.transportFailures,
+      providerModelDistribution: spend.byModel,
       comparativeBatches: reviewMetrics.comparativeBatches,
       ledgerHits: reviewMetrics.ledgerHits,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,
+      gapTaxonomy: gapTaxonomy(),
+      allocationSummary: allocationSummary(),
       reviewerModels: [...reviewerModels],
     })}\n`, { encoding: "utf8" });
   } catch { /* metrics are diagnostic only; never change review authority */ }
@@ -299,6 +373,7 @@ const isRateLimitFailure = (value) => {
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
 // and unknown failures remain fail-closed.
 async function runMediaReviewTask(input) {
+  reviewMetrics.logicalReviewTasks += 1;
   if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
   const media = Array.isArray(input.media) ? input.media : [];
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
@@ -350,6 +425,7 @@ async function runMediaReviewTask(input) {
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
     const taskName = dispatchTaskNames[index];
     reviewMetrics.reviewTaskCalls += 1;
+    reviewMetrics.providerDispatches += 1;
     primary = await runLlmTask(ROOT, taskName, input);
     const model = ROUTING.tasks?.[taskName]?.model || "";
     if (QWEN_MEDIA_ENABLED && nativeMedia) {
@@ -367,6 +443,7 @@ async function runMediaReviewTask(input) {
     if (QWEN_MEDIA_ENABLED && nativeMedia && primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") {
       if (FREE_GEMINI_MEDIA_FALLBACK) {
         reviewMetrics.reviewTaskCalls += 1;
+        reviewMetrics.providerDispatches += 1;
         const gemini = await runLlmTask(ROOT, "media-review", input);
         if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
       }
@@ -385,6 +462,7 @@ async function runMediaReviewTask(input) {
   // return fail-closed; a Gemini rate-limit result is surfaced as the same provider defer.
   if (FREE_GEMINI_MEDIA_FALLBACK) {
     reviewMetrics.reviewTaskCalls += 1;
+    reviewMetrics.providerDispatches += 1;
     const gemini = await runLlmTask(ROOT, "media-review", input);
     if (!gemini?.fallback || !isRateLimitFailure(gemini)) {
       return { ...gemini, qwenDeferred: true, freeGeminiFallback: true };
@@ -914,7 +992,7 @@ async function comparativeAttempts(name, record, candidates) {
 // Review EVERY materialized shortlisted candidate for a beat and pick the best-scoring one that
 // clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
 // rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
-async function scoreBeat(name, onlyIds = null) {
+async function scoreBeatInternal(name, onlyIds = null) {
   const resolved = reviewableCandidates(name, onlyIds);
   if (resolved.error) return { ok: false, name, error: resolved.error };
   const { record, candidates, skipped, ineligible, ineligibleReason } = resolved;
@@ -1010,6 +1088,34 @@ async function scoreBeat(name, onlyIds = null) {
     return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, costUsd: totalCostUsd };
   }
   return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
+}
+
+// Diagnostic wrapper only: keep per-allocation timing and work counters separate from the
+// review authority. This makes tail latency actionable without changing scheduling, scoring,
+// or retry semantics. A failed allocation is recorded just like a successful one.
+async function scoreBeat(name, onlyIds = null) {
+  const startedAt = Date.now();
+  const beforeTasks = reviewMetrics.logicalReviewTasks;
+  const beforeDispatches = reviewMetrics.providerDispatches;
+  const beforeLedgerHits = reviewMetrics.ledgerHits;
+  let result;
+  try {
+    result = await scoreBeatInternal(name, onlyIds);
+    return result;
+  } finally {
+    const gap = result?.error || result?.assignment?.status || "";
+    reviewMetrics.allocations.push({
+      name,
+      wallMs: Date.now() - startedAt,
+      logicalReviewTasks: reviewMetrics.logicalReviewTasks - beforeTasks,
+      providerDispatches: reviewMetrics.providerDispatches - beforeDispatches,
+      ledgerHits: reviewMetrics.ledgerHits - beforeLedgerHits,
+      candidateCount: Array.isArray(result?.results) ? result.results.length : undefined,
+      status: result?.ok ? "ok" : (result?.fallback ? "provider-deferred" : "failed"),
+      gapClass: classifyGapReason(gap),
+      recovery: Array.isArray(onlyIds) ? "targeted-frontier" : "initial-budget",
+    });
+  }
 }
 
 // TURN A SET OF SCORED ROWS INTO A BEAT VERDICT. Shared by the initial review pass and by every
