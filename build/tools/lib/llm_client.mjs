@@ -390,15 +390,22 @@ function blockedGeminiBuckets(root) {
     .map(row => row.scopeIdHash));
 }
 
+export const GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS = 2 * 60_000;
 function recordSharedGeminiCooldown(root, model, bucket, eligibleAt, retryAfterMs, allowInference = false) {
   if (!allowInference) return false;
   const now = Date.now();
+  // Media review calls are deliberately bounded to one key attempt, so a 38-lane
+  // batch can spread an otherwise synchronized provider wave over more than 30s.
+  // A 30s inference window therefore missed the very outage it was meant to stop and
+  // allowed every credential to receive a 429 before the wildcard breaker appeared.
+  // Widen only the observation window; this does not assert that projects share quota,
+  // it merely defers a model when three distinct buckets reject it in one bounded wave.
   const state = loadLimitState(root);
   const recent = Object.values(state?.observations || {}).filter(row =>
     row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
     row?.model === model && row?.scopeIdHash &&
     ["rate-limited", "quota-window-exhausted", "shared-scope-rate-limited"].includes(row?.classification) &&
-    Date.parse(row.observedAt || "") >= now - 30_000 && Date.parse(row.eligibleAt || "") > now,
+    Date.parse(row.observedAt || "") >= now - GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS && Date.parse(row.eligibleAt || "") > now,
   );
   const buckets = new Set(recent.map(row => row.scopeIdHash));
   buckets.add(bucket);
