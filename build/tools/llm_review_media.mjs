@@ -167,6 +167,28 @@ const qwenRecentlyHot = (model) => {
   } catch { return false; }
 };
 
+// The Alibaba-compatible workspace can enforce a shared endpoint/request window even when the
+// dashboard displays per-model free allowances. Once two distinct Qwen visual lanes have returned
+// rate-limit signals in the same short window, probing sibling models is predictable waste. Read
+// the append-only spend tail so concurrent episodes converge on one provider-wide defer without
+// making a model-specific quota claim or mutating the authoritative request ledger here.
+const qwenProviderHot = () => {
+  const now = Date.now();
+  try {
+    const spendFile = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
+    if (!fs.existsSync(spendFile)) return false;
+    const models = new Set();
+    for (const line of fs.readFileSync(spendFile, "utf8").split(/\r?\n/).slice(-240)) {
+      try {
+        const row = JSON.parse(line);
+        if (row?.provider === "alibaba" && row?.outcome === "error" && row?.errorClass === "rate-limit" &&
+            now - Date.parse(row.at || "") < 30_000 && String(row.model || "").startsWith("qwen3")) models.add(String(row.model));
+      } catch { /* ignore malformed diagnostics; the spend ledger is not control authority */ }
+    }
+    return models.size >= 2;
+  } catch { return false; }
+};
+
 const orderQwenTasks = (tasks) => tasks
   .map((taskName, index) => {
     const model = ROUTING.tasks?.[taskName]?.model || "";
@@ -287,7 +309,8 @@ async function runMediaReviewTask(input) {
     return { taskName, model, cooling: qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
   }) : [];
   const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.cooling && !row.hot).map((row) => row.taskName);
-  const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 && qwenRunnableTaskNames.length === 0;
+  const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 &&
+    (qwenRunnableTaskNames.length === 0 || qwenProviderHot());
   const qwenNextEligibleAt = qwenPoolDeferred ? (() => {
     try {
       const state = qwenLimitSnapshot.state || loadLimitState(ROOT);
