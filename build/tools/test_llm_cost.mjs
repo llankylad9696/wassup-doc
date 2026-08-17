@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -51,6 +51,9 @@ check("Qwen image/audio/video attachments use the documented OpenAI-compatible b
   assert.deepEqual(alibabaMediaContent([{mimeType: "image/jpeg", base64}])[0], {type: "image_url", image_url: {url: `data:image/jpeg;base64,${base64}`}});
   assert.deepEqual(alibabaMediaContent([{mimeType: "audio/mpeg", base64}])[0], {type: "input_audio", input_audio: {data: `data:;base64,${base64}`, format: "mp3"}});
   assert.deepEqual(alibabaMediaContent([{mimeType: "video/mp4", base64}])[0], {type: "video_url", video_url: {url: `data:video/mp4;base64,${base64}`}});
+  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "video/mp4", base64}])), true, "Qwen Omni video requests must use streaming");
+  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "audio/mpeg", base64}])), true, "Qwen Omni audio requests must use streaming");
+  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "image/jpeg", base64}])), false, "image-only Qwen requests may remain non-streaming");
 });
 
 check("Qwen rejects oversize or multi-attachment Base64 payloads before network", () => {

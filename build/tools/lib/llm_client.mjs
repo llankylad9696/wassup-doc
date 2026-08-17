@@ -461,6 +461,13 @@ export function alibabaMediaContent(media = []) {
   });
 }
 
+/** Qwen Omni's OpenAI-compatible video endpoint requires a streamed response even when
+ * the input contains video but no audio. Keep this as a pure adapter contract so tests can
+ * pin the wire requirement without credentials or network access. */
+export function alibabaContentRequiresStreaming(content = []) {
+  return Array.isArray(content) && content.some((item) => item?.type === "input_audio" || item?.type === "video_url");
+}
+
 function qwenMediaEpisodeAuthorized(root, episode, model = "") {
   if (!episode) return false;
   try {
@@ -524,11 +531,14 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   const attachments = alibabaMediaContent(media);
   messages.push({ role: "user", content: attachments.length ? [{ type: "text", text: userText }, ...attachments] : userText });
   const hasAudio = attachments.some((item) => item.type === "input_audio");
+  const requiresStreaming = alibabaContentRequiresStreaming(attachments);
   const body = { model, messages, max_tokens: maxTokens || 2000 };
   // Qwen3.5-Omni-Plus must run in non-thinking mode per the current Model Studio contract.
   body.enable_thinking = thinking === undefined ? false : !!thinking;
   if (jsonMode) body.response_format = { type: "json_object" };
-  if (hasAudio) { body.stream = true; body.stream_options = { include_usage: true }; }
+  // Model Studio requires streamed responses for Omni video as well as audio. A non-streaming
+  // video request is rejected even though the input content shape is otherwise valid.
+  if (requiresStreaming) { body.stream = true; body.stream_options = { include_usage: true }; }
   if (persistedProviderCooldown(root, "alibaba", model)) {
     const error = new Error(`Alibaba ${model} is cooling down after a persisted quota response`);
     error.status = 429;
@@ -567,7 +577,7 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify(body),
     };
-    json = hasAudio
+    json = requiresStreaming
       ? await requestAlibabaStream(`${base}/chat/completions`, requestOptions, 120000)
       : await requestJson(`${base}/chat/completions`, requestOptions, 90000);
     await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0), bucket);
