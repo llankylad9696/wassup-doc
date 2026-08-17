@@ -6,7 +6,7 @@ import path from "node:path";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
-import { inspectGateIntegrity } from "./gate_integrity.mjs";
+import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 
 const iso = () => new Date().toISOString();
@@ -625,7 +625,27 @@ export function statusForFailure(classification) {
 // Resolve the terminal-recovery authority without confusing an AUTO-tier self-repin with a new
 // protected engine approval. A normal user approval and an explicitly delegated build approval
 // are both real protected identities; AUTO still cannot become a protected approval.
-export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
+function committedAutoCaptureProof(root, manifest, head, gate) {
+  // A protected re-pin can race an AUTO commit: the user/delegated pin records the
+  // already-edited AUTO hash, then the producer commit lands immediately afterwards.
+  // In that narrow case there is no later self-repin entry, although the current clean
+  // HEAD is still exactly the hash-pinned AUTO content. Prove only that shape; never infer
+  // authority from an arbitrary newer HEAD or from uncommitted files.
+  if (!root || !manifest?.commit || !head || manifest.commit === head || gate?.ok !== true) return null;
+  const changedResult = spawnSync("git", ["diff", "--name-only", `${manifest.commit}..${head}`], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (changedResult.status !== 0) return null;
+  const changed = String(changedResult.stdout || "").split(/\r?\n/).map(x => x.trim().replaceAll("\\", "/")).filter(Boolean);
+  const autoFiles = new Set(GATE_FILES_AUTO);
+  if (!changed.length || changed.some(file => !autoFiles.has(file))) return null;
+  const statusResult = spawnSync("git", ["status", "--porcelain=v1", "--untracked-files=no", "--", ...changed], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (statusResult.status !== 0 || String(statusResult.stdout || "").trim()) return null;
+  const commitResult = spawnSync("git", ["show", "-s", "--format=%cI", head], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  const committedAt = String(commitResult.stdout || "").trim();
+  if (commitResult.status !== 0 || !Number.isFinite(Date.parse(committedAt)) || Date.parse(committedAt) <= Date.parse(manifest.pinnedAt || 0)) return null;
+  return {at: committedAt, files: changed.map(file => ({file, committed: true, hashCapturedBy: manifest.commit}))};
+}
+
+export function resolveTerminalRepairAuthority({root = null, manifest, head, gate} = {}) {
   if (!manifest?.reapproval || !manifest.commit)
     return {ok: false, reason: "gate baseline is not a user reapproval", manifest, head};
   const pinnedAt = Date.parse(manifest.pinnedAt || 0);
@@ -634,10 +654,12 @@ export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
     return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null), delegationId: manifest.delegationId || null, reason: manifest.reason || "", manifest, head};
   if (!gate || gate.driftedHardcoded?.length || gate.driftedAuto?.length || gate.ok !== true)
     return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
-  const autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
+  let autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
     .slice().reverse().find(entry => entry?.commit === head && Array.isArray(entry.files) && entry.files.length > 0);
-  if (!autoApproval)
+  const captureProof = !autoApproval ? committedAutoCaptureProof(root, manifest, head, gate) : null;
+  if (!autoApproval && !captureProof)
     return {ok: false, reason: "current AUTO commit has no recorded self-repin", manifest, head};
+  if (!autoApproval) autoApproval = captureProof;
   return {
     ok: true,
     // AUTO self-repin is a new, committed engine identity for terminal-repair
@@ -654,6 +676,7 @@ export function resolveTerminalRepairAuthority({manifest, head, gate} = {}) {
     head,
     autoRepinnedCommit: head,
     autoApprovalAt: autoApproval.at || null,
+    autoApprovalCompatibility: captureProof ? "protected-pin-captured-auto-hash-before-commit" : null,
   };
 }
 
@@ -671,10 +694,10 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
     const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"});
     return result.status === 0 ? result.stdout.trim() : null;
   })();
-  if (manifest.commit === head) return resolveTerminalRepairAuthority({manifest, head});
+  if (manifest.commit === head) return resolveTerminalRepairAuthority({root, manifest, head});
   let gate;
   try { gate = inspectGateIntegrity(root); } catch { gate = null; }
-  return resolveTerminalRepairAuthority({manifest, head, gate});
+  return resolveTerminalRepairAuthority({root, manifest, head, gate});
 }
 
 export function terminalRepairEligibility(job, authority) {
