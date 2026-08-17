@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
@@ -15,6 +16,8 @@ import {loadLimitState, matchingObservations, observeProviderResponse, recordLim
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
+const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+let cacheWriteCount = 0;
 
 function readRoutingConfig(root) {
   const file = path.join(root, "build", "config", "llm_routing.json");
@@ -66,7 +69,17 @@ export function mediaFingerprintOf(media) {
 export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "") {
   const key = JSON.stringify({ task, model, promptText, mediaFingerprint, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
-  return path.join(root, "build", "task_cache", "llm", `${task}-${hash}.json`);
+  // Production checkouts share exact LLM responses through LocalAppData so a repeated prompt+
+  // media payload in another episode/channel/project does not spend another free-tier call. Test
+  // and fixture roots remain isolated and never touch the user's shared store.
+  const resolvedRoot = path.resolve(root);
+  const productionRoot = resolvedRoot === path.resolve(process.cwd()) || resolvedRoot === MODULE_ROOT;
+  const configured = String(process.env.WASSUP_DOC_DATA_DIR || "").trim();
+  const localBase = String(process.env.LOCALAPPDATA || process.env.APPDATA || "").trim() || path.join(process.env.USERPROFILE || process.env.HOME || ".", "AppData", "Local");
+  const base = productionRoot
+    ? path.resolve(configured || path.join(localBase, "WassupDoc"), "llm-cache")
+    : path.join(root, "build", "task_cache", "llm");
+  return path.join(base, `${task}-${hash}.json`);
 }
 
 function readCache(file) {
@@ -85,6 +98,19 @@ function writeCache(file, result) {
   const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify({ schemaVersion: CACHE_SCHEMA_VERSION, cachedAt: new Date().toISOString(), result })}\n`);
   fs.renameSync(temp, file);
+  // Keep the shared cache bounded without putting a directory scan on every model call. Expired
+  // entries are never used, and the periodic sweep only removes files older than the same TTL;
+  // it cannot invalidate a still-fresh exact response or touch project artifacts.
+  cacheWriteCount += 1;
+  if (cacheWriteCount % 100 !== 0) return;
+  try {
+    const dir = path.dirname(file), cutoff = Date.now() - CACHE_TTL_MS;
+    for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+      if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+      const candidate = path.join(dir, entry.name);
+      try { if (fs.statSync(candidate).mtimeMs < cutoff) fs.rmSync(candidate, {force: true}); } catch { /* another process may be rotating it */ }
+    }
+  } catch { /* cache cleanup is advisory; a cache miss remains safe */ }
 }
 
 // Gemini (unlike DeepSeek) has no native response_format:json_object -- it frequently wraps JSON in
