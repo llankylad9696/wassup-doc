@@ -56,6 +56,50 @@ function criticalPathMs(events) {
 
 const increment = (map, key) => { const name = String(key || "unknown"); map[name] = (map[name] || 0) + 1; };
 
+function metricValue(event, keys) {
+  for (const key of keys) {
+    const direct = typeof event?.[key] === "boolean" ? null : finite(event?.[key]);
+    if (direct !== null && direct >= 0) return direct;
+    const funnel = typeof event?.funnel?.[key] === "boolean" ? null : finite(event?.funnel?.[key]);
+    if (funnel !== null && funnel >= 0) return funnel;
+  }
+  return 0;
+}
+
+function booleanMetric(event, keys) {
+  return keys.some(key => event?.[key] === true || event?.funnel?.[key] === true);
+}
+
+/** Aggregate already-redacted S15 narrowing summaries without changing review authority. */
+function summarizeReviewFunnel(events) {
+  const totals = {
+    candidatesBefore: 0, candidatesAfter: 0, exactLedgerHits: 0,
+    reviewCallsAvoided: 0, providerDeferred: 0, cacheReuse: 0,
+    reviewCalls: 0, resolvedAllocations: 0,
+  };
+  for (const event of events) {
+    totals.candidatesBefore += metricValue(event, ["candidatesBefore"]);
+    totals.candidatesAfter += metricValue(event, ["candidatesAfter"]);
+    totals.exactLedgerHits += metricValue(event, ["exactLedgerHits", "ledgerHits"]);
+    totals.reviewCallsAvoided += metricValue(event, ["reviewCallsAvoided", "callsAvoided"]);
+    totals.providerDeferred += metricValue(event, ["providerDeferred", "providerDeferredCount"]);
+    totals.cacheReuse += metricValue(event, ["cacheReuse", "cacheReuseCount"]);
+    totals.reviewCalls += metricValue(event, ["reviewCalls", "reviewCallCount"]);
+    totals.resolvedAllocations += metricValue(event, ["resolvedAllocations", "allocationsResolved"]);
+    if (booleanMetric(event, ["reviewCallAvoided", "reviewAvoided"])) totals.reviewCallsAvoided++;
+    if (booleanMetric(event, ["providerDeferred", "deferredRateLimit"])) totals.providerDeferred++;
+    if (booleanMetric(event, ["cacheReuse", "reusedFromCache"])) totals.cacheReuse++;
+    if (booleanMetric(event, ["reviewCall", "reviewed"])) totals.reviewCalls++;
+    if (booleanMetric(event, ["allocationResolved", "resolved"])) totals.resolvedAllocations++;
+  }
+  return {
+    ...totals,
+    candidatesRemoved: Math.max(0, totals.candidatesBefore - totals.candidatesAfter),
+    callsPerResolvedAllocation: totals.resolvedAllocations
+      ? totals.reviewCalls / totals.resolvedAllocations : null,
+  };
+}
+
 /**
  * Summarize redacted telemetry events. Event fields are intentionally loose so
  * this can consume stage, provider, and model-worker summaries without wiring
@@ -91,6 +135,6 @@ export function summarizePerformanceMetrics(events = []) {
     cache,
     retries: {total: retries.reduce((sum, value) => sum + value, 0), eventsWithRetry: retries.filter(value => value > 0).length},
     resultClasses,
+    reviewFunnel: summarizeReviewFunnel(events),
   };
 }
-
