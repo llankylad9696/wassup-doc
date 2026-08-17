@@ -740,6 +740,17 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
     return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : ((failure.message.endsWith("exit 3") || failure.message.endsWith("exit 4294967295")) ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
   }
+  const knownS15QualityExhaustion = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    /^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\);/.test(String(failure.message || ""));
+  if (knownS15QualityExhaustion && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates terminal review-quality failure"};
+    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "S15 review-quality recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 review-quality recovery", failureFingerprint};
+  }
   const knownS14InterruptedMaterialization = failure.stage === "S14" &&
     failure.classification === "nonretryable" &&
     failure.message === "history:strips exit: exit 4294967295";
@@ -1520,6 +1531,47 @@ export class AutopilotSupervisor {
           ? { status: "completed", episode: job.episode }
           : { status: "repair-required" };
       if (before.engineGate) return { status: "repair-required" };
+      // A terminal review-quality stop has already consumed the ordinary widening budget. A newer
+      // protected recovery contract may authorize one final deterministic shortlist/materialization
+      // refresh before the single S15 retry. This never edits job state by hand: the terminal claim
+      // above records the authority, and the map declares exactly which downstream stages may run.
+      const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
+      const terminalRecovery = job.state?.terminalRecovery;
+      const terminalRecoveryProgress = job.state?.terminalRecoveryProgress || {};
+      if (!dryRun && terminalRecoveryMeta?.reason && terminalRecovery?.reason === terminalRecoveryMeta.reason &&
+          !terminalRecoveryProgress.completedAt) {
+        const completed = new Set(terminalRecoveryProgress.completedStageIds || []);
+        for (const stageId of terminalRecoveryMeta.stageIds || []) {
+          if (completed.has(stageId)) continue;
+          const recoveryStage = map.stages?.find(candidate => candidate.id === stageId);
+          if (!recoveryStage) {
+            this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: before.id, message: `terminal recovery stage ${stageId} is missing from EXECUTION_MAP`, recordedAt: this.timestamp()}});
+            return {status: "repair-required", reason: "terminal-review-quality-recovery-map-missing"};
+          }
+          const refreshed = this.executeWorkflow(recoveryStage, job, dir, policy);
+          const deferred = refreshed?.status === "deferred-rate-limit" || refreshed?.providerDeferred === true || refreshed?.result?.status === 75 || refreshed?.classification === "provider-retryable";
+          if (deferred) {
+            const deferredAt = refreshed.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: refreshed.nextEligibleAt, provider: refreshed.provider, nowMs: this.now()});
+            this.persist(dir, job, {status: "claimed", deferredWorker: {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: refreshed.provider || null, reason: refreshed.reason || "provider rate limit during terminal review-quality recovery", recordedAt: this.timestamp()}, terminalRecoveryProgress: {...terminalRecoveryProgress, completedStageIds: [...completed], deferredStage: recoveryStage.id}, failure: null});
+            return {status: "deferred-rate-limit", nextStage: recoveryStage.id, nextEligibleAt: deferredAt || null, provider: refreshed.provider || null};
+          }
+          if (!refreshed?.ok) {
+            this.persist(dir, job, {status: statusForFailure(refreshed?.classification || "nonretryable"), deferredWorker: null, failure: {classification: refreshed?.classification || "nonretryable", stage: recoveryStage.id, message: refreshed?.error || "terminal review-quality recovery failed", recordedAt: this.timestamp()}, terminalRecoveryProgress: {...terminalRecoveryProgress, completedStageIds: [...completed], failedStage: recoveryStage.id}});
+            return {status: statusForFailure(refreshed?.classification || "nonretryable"), stage: recoveryStage.id, reason: "terminal-review-quality-recovery-failed"};
+          }
+          completed.add(stageId);
+          this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage.id, terminalRecoveryProgress: {...terminalRecoveryProgress, completedStageIds: [...completed]}});
+          if (typeof this.executor.refreshCursor === "function") {
+            const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
+            if (!cursorAfterRecovery?.ok) {
+              this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: recoveryStage.id, message: cursorAfterRecovery?.error || "cursor refresh failed after terminal review-quality recovery", recordedAt: this.timestamp()}});
+              return {status: "repair-required", reason: "cursor-refresh-after-terminal-review-quality-recovery"};
+            }
+          }
+        }
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: terminalRecoveryMeta.stageIds?.at(-1) || job.state?.lastProgressStage, terminalRecoveryProgress: {...terminalRecoveryProgress, completedStageIds: [...completed], completedAt: this.timestamp()}});
+        return {status: "progressed", nextStage: before.id, terminalReviewQualityRecovery: true};
+      }
       // The cursor is a derived recovery projection, but it is the cross-agent resume pointer.
       // Synchronize it on both sides of every executable boundary so an interrupted live run
       // cannot continue advertising an unrelated episode's stage. The package route keeps this write
