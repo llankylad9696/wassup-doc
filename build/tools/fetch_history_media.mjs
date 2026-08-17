@@ -1051,7 +1051,7 @@ async function materializeStrips() {
       fs.rmSync(stripProgressFile,{force:true});
     }
   }
-  const persistStripCandidate = (name, selected) => {
+  const recordStripCandidate = (name, selected) => {
     const key = `${name}\u0000${selected.id}`;
     stripProgress.entries[key] = {
       localReviewMedia: selected.localReviewMedia || null,
@@ -1065,6 +1065,9 @@ async function materializeStrips() {
     stripProgress.completedCandidates = Object.keys(stripProgress.entries).length;
     stripProgress.lastCompletedCandidate = {name,id:selected.id};
     stripProgress.updatedAt = timestamp();
+  };
+  const persistStripCandidate = (name, selected) => {
+    recordStripCandidate(name, selected);
     writeJson(stripProgressFile, stripProgress);
   };
   // 2026-07-18: if selections.json already exists (the normal order this project uses: author
@@ -1155,14 +1158,40 @@ async function materializeStrips() {
     const source = localCandidateSource(selected);
     return source ? sha256File(source) : null;
   };
-  const sourceGroups=new Map();
+  // CACHE-FIRST SCHEDULING (2026-08-17): the previous implementation checked this exact
+  // condition only inside materializeOne(), after opening/verifying the shared source object and
+  // canonical strip for its source group. On an unchanged 582-entry shortlist that still walked
+  // every unique source (and often re-hashed/ffprobed it) before discovering every alias was
+  // already valid. Resolve the same evidence predicate before grouping so an unchanged resume
+  // schedules zero provider/source work; only genuinely new or invalid pairs enter the bounded
+  // materialization pool. This is an optimization only: the predicate remains repeated inside
+  // materializeOne() to close races where another worker writes the evidence between planning and
+  // execution.
+  const cachedReviewArtifactIsCurrent = (selected, id) => {
+    const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
+    if (selected.reviewEvidence?.batchHash !== batchHash || selected.reviewEvidence?.candidateId !== id || !existingArtifactRel) return false;
+    const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
+    const local = localCandidateSource(selected);
+    const sourceUnchanged = !local || (selected.reviewEvidence.sourceSha256 && sha256File(local) === selected.reviewEvidence.sourceSha256);
+    return Boolean(sourceUnchanged && fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256);
+  };
+  const sourceGroups=new Map(), pendingMaterializeJobs=[];
+  let cachedAliases=0;
   for(const job of materializeJobs){
     const selected=job.record.candidates.find(candidate=>candidate.id===job.id);
     if(!selected)throw new Error(`${job.name}: candidate ${job.id} not found`);
+    if (cachedReviewArtifactIsCurrent(selected, job.id)) {
+      recordStripCandidate(job.name, selected);
+      cachedAliases++;
+      continue;
+    }
+    pendingMaterializeJobs.push(job);
     const sourceKey=materializeSourceIdentity(selected);
     if(!sourceGroups.has(sourceKey))sourceGroups.set(sourceKey,{sourceKey,provider:selected.provider,selected,jobs:[]});
     sourceGroups.get(sourceKey).jobs.push(job);
   }
+  if (cachedAliases) log(`REVIEW CACHE: reused ${cachedAliases} current-batch alias(es) without source/object/ffmpeg work`);
+  writeJson(stripProgressFile, stripProgress);
   const materializeOne=async ({ name, id, record }, shared, canonical) => {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
@@ -1173,16 +1202,10 @@ async function materializeStrips() {
       // already fully reviewed -- real wasted time (ffmpeg + sha256 over the whole shortlist) on
       // every partial fix-and-retry cycle, the exact pattern this session hit repeatedly for a
       // handful of items out of ~250. A cached, still-valid entry needs zero work here.
-      const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
-      if (selected.reviewEvidence?.batchHash === batchHash && selected.reviewEvidence?.candidateId === id && existingArtifactRel) {
-        const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
-        const local=localCandidateSource(selected);
-        const sourceUnchanged = !local || (selected.reviewEvidence.sourceSha256 && sha256File(local) === selected.reviewEvidence.sourceSha256);
-        if (sourceUnchanged && fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256) {
-          log(`REVIEW CACHED ${name} ${id}`);
-          persistStripCandidate(name, selected);
-          return;
-        }
+      if (cachedReviewArtifactIsCurrent(selected, id)) {
+        log(`REVIEW CACHED ${name} ${id}`);
+        persistStripCandidate(name, selected);
+        return;
       }
       const stem = `${safeName(name)}_${safeName(id)}`;
       try {
