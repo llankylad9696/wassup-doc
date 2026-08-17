@@ -169,6 +169,10 @@ function withSpendLedgerLock(root, fn) {
 // count, not a regex over free text.
 export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
+  const message = String(error?.message || "");
+  // A restricted worker token can be denied creation of the shared quota lock directory. This is
+  // an infrastructure failure, not a provider response and not a reason to retry every item.
+  if (/EPERM|EACCES/i.test(message) && /llm_(?:gemini_)?usage\.json\.lock|quota/i.test(message)) return "quota-state-unavailable";
   if (status === 429) return "rate-limit";
   // Alibaba Model Studio's free tier reports exhausted quota as HTTP 403
   // (`insufficient_quota` / `Free quota exhausted`), not 429.  This is a
@@ -183,7 +187,6 @@ export function classifyLlmError(error) {
   if (status === 503 || status === 502 || status === 504) return "provider-unavailable";
   if (status >= 500) return "provider-error";
   if (status === 400) return "bad-request";
-  const message = String(error?.message || "");
   if (/predicted over its rate limit|aggregate reservations were claimed|refusing an unreserved request/i.test(message)) return "rate-limit-predicted";
   if (/timed? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(message)) return "network";
   if (/truncat|finish_reason=length/i.test(message)) return "truncated";
@@ -192,6 +195,7 @@ export function classifyLlmError(error) {
 }
 
 const spendLedgerCache = new Map();
+const spendWarningSeen = new Set();
 
 function spendLedgerFiles(root) {
   const dir = path.join(root, "build", "analytics");
@@ -256,11 +260,28 @@ export function episodeSpendTotal(root, episode) {
   // provider accepts any body.  Such receipts have no token usage and therefore do not create
   // an unknown-cost lower bound; counting them made every later call repeat a misleading warning.
   // Keep genuinely unpriced receipts with observed usage visible to the budget guard.
-  const unpriced = mine.filter(e => e.priced === false && (
-    Number(e.promptTokens || 0) + Number(e.completionTokens || 0) + Number(e.cachedTokens || 0) > 0
-  ));
+  let total = 0;
+  const unpriced = [];
+  for (const entry of mine) {
+    const usage = {
+      promptTokens: Number(entry.promptTokens || 0),
+      completionTokens: Number(entry.completionTokens || 0),
+      cachedTokens: Number(entry.cachedTokens || 0),
+    };
+    const hasUsage = usage.promptTokens + usage.completionTokens + usage.cachedTokens > 0;
+    // Re-resolve historical rows against the current immutable pricing table. This removes stale
+    // warnings after a model is added to provider_capabilities.json without rewriting the ledger.
+    const repriced = hasUsage && entry.priced !== true
+      ? estimateCost(root, entry.provider, entry.model, usage)
+      : { costUsd: Number(entry.costUsd || 0), priced: entry.priced === true };
+    if (repriced.priced) total += Number(repriced.costUsd || 0);
+    else {
+      total += Number(entry.costUsd || 0);
+      if (hasUsage) unpriced.push(entry);
+    }
+  }
   return {
-    total: mine.reduce((sum, e) => sum + Number(e.costUsd || 0), 0),
+    total,
     unpricedCalls: unpriced.length,
     unpricedModels: [...new Set(unpriced.map(e => `${e.provider}/${e.model}`))],
   };
@@ -1029,7 +1050,11 @@ export async function runLlmTask(root, taskName, input = {}) {
     // later, so the ceiling is never overshot in the permissive direction. The warning is loud and
     // names the models so the gap gets closed rather than lived with.
     if (unpricedCalls > 0) {
-      console.error(`llm_client: episode ${episode} has ${unpricedCalls} call(s) with no known rate (${unpricedModels.join(", ")}) -- $${spentSoFar.toFixed(4)} is a LOWER BOUND, not the real spend. Add pricing to build/config/provider_capabilities.json.`);
+      const warningKey = `${episode}|${unpricedModels.slice().sort().join(",")}`;
+      if (!spendWarningSeen.has(warningKey)) {
+        spendWarningSeen.add(warningKey);
+        console.error(`llm_client: episode ${episode} has ${unpricedCalls} call(s) with no known rate (${unpricedModels.join(", ")}) -- $${spentSoFar.toFixed(4)} is a LOWER BOUND, not the real spend. Add pricing to build/config/provider_capabilities.json.`);
+      }
     }
     if (spentSoFar >= ceilingUsd) {
       return { fallback: true, reason: `episode ${episode} LLM spend $${spentSoFar.toFixed(4)} has reached the $${ceilingUsd} ceiling`, text: "", usage: {}, costUsd: 0 };

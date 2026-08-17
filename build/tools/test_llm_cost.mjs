@@ -118,6 +118,19 @@ check("malformed append-only spend evidence fails closed", () => {
   fs.rmSync(root, {recursive: true, force: true});
 });
 
+check("historical unpriced rows are re-rated when current pricing is known", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-spend-reprice-"));
+  appendSpendLedger(root, {
+    episode: "EPX", provider: "deepseek", model: "deepseek-v4-flash",
+    promptTokens: 1_000_000, completionTokens: 1_000_000, cachedTokens: 0,
+    costUsd: 0, priced: false,
+  });
+  const result = episodeSpendTotal(root, "EPX");
+  assert.equal(result.unpricedCalls, 0, "a model with current pricing must not remain an unknown-cost warning");
+  assert.ok(result.total > 0, "the ceiling must include the re-rated historical usage");
+  fs.rmSync(root, {recursive: true, force: true});
+});
+
 // The taxonomy is written into the ledger and grouped on, so these strings are an interface.
 check("errors classify by status code before message text", () => {
   assert.equal(classifyLlmError({ status: 429 }), "rate-limit");
@@ -141,6 +154,10 @@ check("errors with no status fall back to message shape", () => {
 check("classification never throws on a non-error value", () => {
   // Called from a catch block, where the thrown thing is not guaranteed to be an Error.
   for (const value of [null, undefined, "boom", 7, {}]) assert.equal(typeof classifyLlmError(value), "string");
+});
+
+check("quota lock permission errors fail as infrastructure, not unknown provider errors", () => {
+  assert.equal(classifyLlmError({message: "EPERM: operation not permitted, mkdir 'llm_gemini_usage.json.lock'"}), "quota-state-unavailable");
 });
 
 check("Gemini key rotation is capped per model before sibling models are tried", () => {

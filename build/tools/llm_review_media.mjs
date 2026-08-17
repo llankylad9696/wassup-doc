@@ -156,7 +156,9 @@ const qwenRecentlyHot = (model) => {
       try {
         const row = JSON.parse(line);
         return row?.provider === "alibaba" && row?.model === model && row?.outcome === "error" &&
-          /rate-limit|quota-exhaust/i.test(String(row.errorClass || "")) &&
+          // Any recent transport/provider failure makes this lane temporarily hot. A failed
+          // reservation, permission response, or malformed provider envelope is not repaired by
+          // probing the same model for every remaining candidate; sibling lanes get first chance.
           now - Date.parse(row.at || "") < 90_000;
       } catch { return false; }
     });
@@ -244,6 +246,9 @@ if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this
 // Which model actually judged, not which model was configured: the routing chain falls back per call,
 // so the configured model and the deciding one are frequently different.
 const reviewerModels = new Set();
+// Shared quota-state failures are local infrastructure failures. Stop the review frontier after
+// the first one so a restricted worker cannot emit hundreds of identical lock errors.
+let quotaStateBlocked = null;
 
 // Preserve provider transport classification through beat aggregation. A
 // rate-limited call is not a semantic miss: if every newly activated candidate
@@ -261,6 +266,7 @@ const isRateLimitFailure = (value) => {
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
 // and unknown failures remain fail-closed.
 async function runMediaReviewTask(input) {
+  if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
   const media = Array.isArray(input.media) ? input.media : [];
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
@@ -310,6 +316,14 @@ async function runMediaReviewTask(input) {
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
     const taskName = dispatchTaskNames[index];
     primary = await runLlmTask(ROOT, taskName, input);
+    if (primary?.errorClass === "quota-state-unavailable") {
+      quotaStateBlocked = primary;
+      return primary;
+    }
+    if (primary?.fallback && primary?.errorClass) {
+      const model = ROUTING.tasks?.[taskName]?.model || "";
+      if (model) qwenRecentRateLimits.set(model, Date.now() + 90_000);
+    }
     if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
     // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
     // only within the explicitly authorized Alibaba free-quota pool; never spend Gemini quota as
