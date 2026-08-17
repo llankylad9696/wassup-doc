@@ -175,6 +175,13 @@ const qwenRecentlyHot = (model) => {
 const qwenProviderHot = () => {
   const now = Date.now();
   try {
+    const state = qwenLimitSnapshot.state || loadLimitState(ROOT);
+    const persistedModels = new Set();
+    for (const row of matchingObservations(state, { provider: "alibaba", scope: "project-model-endpoint" })) {
+      if (String(row?.model || "").startsWith("qwen3") && row?.eligibleAt && Date.parse(row.eligibleAt) > now &&
+          now - Date.parse(row.observedAt || row.recordedAt || "") < 10 * 60_000) persistedModels.add(String(row.model));
+    }
+    if (persistedModels.size >= 2) return true;
     const spendFile = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
     if (!fs.existsSync(spendFile)) return false;
     const models = new Set();
@@ -225,7 +232,7 @@ const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
   // Qwen VL lanes to use their available headroom. The shared TPM reservation and cooldown ledger
   // remain the hard limits; eight lanes is the ceiling so parallel episodes cannot create a burst
   // larger than the provider window. Lower-RPM lanes retain a floor of four for useful overlap.
-  ? Math.max(1, Math.min(8, Math.max(4, Math.floor((Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 24) / 6))))
+  ? (qwenProviderHot() ? 1 : Math.max(1, Math.min(8, Math.max(4, Math.floor((Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 24) / 6)))))
   : mediaReviewConcurrency({
       keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
       sharedScope: recentGeminiSharedScopeSignal(ROOT),
