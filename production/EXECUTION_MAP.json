@@ -485,8 +485,9 @@
         "qualityGapRecovery": {
           "stageIds": ["S12", "S13", "S14"],
           "gapFile": "assets/history/_review/shortlist_gaps.json",
+          "maxEpisodeWideningCycles": 2,
           "source": "review-quality",
-          "reason": "A current semantic-quality gap gets one bounded canonical candidate-widening cycle before S15 is retried; the same candidate batch never triggers a second search loop."
+          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
         "workflow": [
           {

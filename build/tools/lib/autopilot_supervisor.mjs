@@ -72,8 +72,27 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || "")}))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (!gaps.length || (alreadyRecovered?.batchHash === gapsDoc.batchHash && Array.isArray(alreadyRecovered.completedStageIds) && alreadyRecovered.completedStageIds.length >= meta.stageIds.length)) return null;
+    // A batch hash changes whenever a bounded widening search touches any item, so a
+    // per-batch guard alone can still create an unbounded S12->S14 loop when every
+    // widened pool remains globally infeasible. Keep a small episode-level budget in
+    // the durable job state. Legacy state that already has a recovered batch counts as
+    // one cycle; a new cycle is allowed only while the declared budget remains.
+    const maxEpisodeWideningCycles = Math.max(1, Number(meta.maxEpisodeWideningCycles || 1));
+    const priorCycleCount = Math.max(0, Number(alreadyRecovered?.cycleCount || (alreadyRecovered?.batchHash ? 1 : 0)));
+    if (priorCycleCount >= maxEpisodeWideningCycles && alreadyRecovered?.batchHash !== gapsDoc.batchHash) {
+      return {
+        exhausted: true,
+        gapFile,
+        gapSha256,
+        batchHash: gapsDoc.batchHash,
+        gaps,
+        stageIds: [...meta.stageIds],
+        cycleCount: priorCycleCount,
+        maxEpisodeWideningCycles,
+      };
+    }
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
-    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds]};
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles};
   } catch { return null; }
 }
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
@@ -1727,6 +1746,23 @@ export class AutopilotSupervisor {
           beforeSha256: qualityGapBeforeSha,
           alreadyRecovered: job.state?.qualityGapRecovery || null,
         });
+        if (qualityRecovery?.exhausted) {
+          const message = `review-quality widening budget exhausted after ${qualityRecovery.cycleCount}/${qualityRecovery.maxEpisodeWideningCycles} bounded cycle(s); ${qualityRecovery.gaps.length} gap(s) remain in ${path.relative(this.root, qualityRecovery.gapFile)}`;
+          this.persist(dir, job, {
+            status: "failed-nonretryable",
+            deferredWorker: null,
+            failure: {
+              classification: "review-resourcing-exhausted",
+              stage: before.id,
+              message,
+              batchHash: qualityRecovery.batchHash,
+              gapFile: path.relative(this.root, qualityRecovery.gapFile).replaceAll("\\", "/"),
+              recordedAt: this.timestamp(),
+            },
+            qualityGapRecovery: {...qualityRecovery, exhaustedAt: this.timestamp()},
+          });
+          return {status: "failed-nonretryable", stage: before.id, reason: "review-resourcing-exhausted", gaps: qualityRecovery.gaps.length, batchHash: qualityRecovery.batchHash};
+        }
         if (qualityRecovery) {
           const completed = new Set(
             job.state?.qualityGapRecovery?.batchHash === qualityRecovery.batchHash

@@ -45,11 +45,17 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   const currentSha=sha256File(recoveryRoot,gapPath);
   const eligible=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old"});
   assert.deepEqual(eligible.stageIds,["S12","S13","S14"],"current quality gaps select the exact bounded widening route");
+  assert.equal(eligible.cycleCount,1,"the first quality widening cycle records an episode-level count");
   assert.equal(eligible.gaps.length,1,"quality-gap recovery keeps only current review-quality names");
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"unchanged quality gaps cannot retrigger a widening cycle");
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,completedStageIds:["S12","S13","S14"]}}),null,"a completed candidate batch receives at most one widening cycle");
   put(gapPath,{episode:"EP999",batchHash,gaps:[{name:"beat_one",source:"review-quality"}]});
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old"}),null,"foreign quality gaps are inert");
+  put(gapPath,{episode:"EP002",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"still infeasible"}]});
+  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next"});
+  const exhausted=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash:"previous-batch",cycleCount:2,completedStageIds:["S12","S13","S14"]}});
+  assert.equal(exhausted.exhausted,true,"a new batch after the episode widening budget is exhausted cannot start another provider-search loop");
+  assert.equal(exhausted.maxEpisodeWideningCycles,1,"fixture map defaults to a one-cycle budget when no override is declared");
   fs.rmSync(recoveryRoot,{recursive:true,force:true});
 }
 const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
