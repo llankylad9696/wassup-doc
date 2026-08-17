@@ -732,6 +732,25 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "S14 interruption recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S14 interrupted materialization recovery", failureFingerprint};
   }
+  // If the wrapper survived the interrupted child, the immediate retry can hit the
+  // stage journal's duplicate-run guard and surface as a plain exit 1. Only reopen
+  // that exact follow-on failure when it is chained to the recorded S14 interruption
+  // recovery under the same older authority; unrelated S14 exit-1 failures remain
+  // fail-closed.
+  const knownS14InterruptedWrapperRace = failure.stage === "S14" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "history:strips exit: exit 1" &&
+    state.terminalRecovery?.stage === "S14" &&
+    state.terminalRecovery?.reason === "bounded S14 interrupted materialization recovery" &&
+    state.terminalRecovery?.authorityCommit === failure.engineContract?.commit;
+  if (knownS14InterruptedWrapperRace && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates terminal failure"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "S14 wrapper-race recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S14 interrupted wrapper recovery", failureFingerprint};
+  }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   // As with the bounded S15 transport recovery above, a committed AUTO producer
   // repair may be auto-attested after this terminal S12 failure was recorded. The
@@ -787,7 +806,10 @@ export function terminalRepairEligibility(job, authority) {
     return {eligible: true, reason: autoRepairAfterFailure ? "bounded S12 AUTO producer recovery" : "bounded S12 stale-preflight recovery", failureFingerprint};
   const knownS14FinalBatchPreflightFailure = failure.stage === "S14" &&
     failure.classification === "nonretryable" &&
-    failure.message === "history:strips exit: exit 1";
+    failure.message === "history:strips exit: exit 1" &&
+    state.terminalRecovery?.stage === "S14" &&
+    state.terminalRecovery?.reason === "bounded S14 interrupted materialization recovery" &&
+    state.terminalRecovery?.authorityCommit === failure.engineContract?.commit;
   if (knownS14FinalBatchPreflightFailure)
     return {eligible: true, reason: "bounded S14 final-batch preflight recovery", failureFingerprint};
   const knownS09MediaPlanFailure = failure.stage === "S09" &&
