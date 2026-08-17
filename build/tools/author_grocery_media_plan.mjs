@@ -151,7 +151,7 @@ function claimClass(shot) {
   return { citation: CITATION_CUES.test(text), processAbstract: PROCESS_ABSTRACT_CUES.test(text) };
 }
 
-function shotClass(shot, globalIndex) {
+function shotClass(shot, globalIndex, actionMode = null) {
   const claim = claimClass(shot);
   if (claim.citation) {
     // A citation-bearing claim (stat, study, regulatory reference) is the one case competitor
@@ -183,6 +183,14 @@ function shotClass(shot, globalIndex) {
     return globalIndex % 4 === 0
       ? { mediaType: "image", productionClass: "product-proof", tier: "open-media-api" }
       : { mediaType: "image", productionClass: "product-proof", tier: "stock-api" };
+  }
+  // Contextual beats need truthful subject/category coverage, not a provable physical action.
+  // Sending them down the video lane creates an avoidable hard tail: the reviewer must reject
+  // otherwise useful moving context when no discrete action is visible. Keep the existing image
+  // rotation for even beats and true action video for required beats, but make odd contextual
+  // beats image-first so the authored media contract matches the evidence the episode can supply.
+  if (actionMode === "contextual") {
+    return { mediaType: "image", productionClass: "contextual-proof", tier: "stock-api" };
   }
   if (thinForVideo(shot.topic.section)) {
     // Availability-aware downgrade (Phase 3): this section's real video supply is thin per the
@@ -353,10 +361,13 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 for (const [globalIndex, shot] of shots.entries()) {
   if (typeof shot.topic.scriptBeatId !== "string" || !shot.topic.scriptBeatId)
     throw new Error(`media-plan lineage missing for canonical script beat ${JSON.stringify(shot.topic.section)} — allocation fan-out refuses to infer ancestry from an id`);
-  const cls = shotClass(shot, globalIndex);
   const beatId = `${shot.topic.section}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
   const cue = wordsFor(shot.start, shot.end);
+  // Resolve action intent before media class selection. The planner is the single owner of this
+  // typed decision; consumers must receive it rather than infer it from mediaType later.
+  const actionMode = actionRequirementFor("video", cue, shot.topic.subject).mode;
+  const cls = shotClass(shot, globalIndex, actionMode);
   const terms = searchTerms(shot, cls, cue);
   let searchPasses = cls.mediaType === "document" ? documentaryPasses(shot) : [
     { pass: 1, role: "literal-subject", rationale: `Start with the exact subject because this shot must visibly support ${shot.topic.subject}, not generic bread filler.`, queries: terms.literal },

@@ -166,6 +166,12 @@ assert(exact.relevanceScore >= 100);
   // And neither niche required planner code to know about it. The planner is universal only if it
   // contains none of the wording it emits.
   const plannerSource = fs.readFileSync(path.join(ROOT, "build", "tools", "author_grocery_media_plan.mjs"), "utf8");
+  assert.match(plannerSource, /actionRequirementFor\("video",\s*cue,\s*shot\.topic\.subject\)\.mode/,
+    "media class selection must consult the typed action intent before choosing video");
+  assert.match(plannerSource, /shotClass\(shot,\s*globalIndex,\s*actionMode\)/,
+    "the planner must pass the resolved action mode into media class selection");
+  assert.match(plannerSource, /actionMode\s*===\s*"contextual"/,
+    "contextual beats must have an explicit image-first route instead of consuming video review budget");
   for (const entry of Object.values(NICHES).concat([resolveMediaSemantics(ROOT)])) {
     for (const word of [entry.categoryLabel, entry.categoryContextPhrase, ...(entry.genericCoverageExamples || [])]) {
       assert.ok(!plannerSource.includes(word),

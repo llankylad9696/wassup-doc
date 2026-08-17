@@ -490,11 +490,11 @@
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
         "terminalRecovery": {
-          "stageIds": ["S13", "S14"],
+          "stageIds": ["S09", "S10", "S11", "S12", "S13", "S14"],
           "reason": "bounded S15 review-quality recovery",
           "maxAttempts": 1,
           "source": "review-quality",
-          "description": "After a newer protected ranking/review contract, refresh only the deterministic shortlist and its materialized artifacts once before retrying S15; prior widening history remains preserved."
+          "description": "After a newer protected media-plan/review contract, regenerate the plan and refresh only the deterministic downstream artifacts once before retrying S15; prior widening history remains preserved."
         },
         "workflow": [
           {
