@@ -265,7 +265,7 @@ async function runMediaReviewTask(input) {
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
-    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen-vl-30b", "media-review-qwen-vl-8b"] : ["media-review-qwen"]);
+    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen-vl-30b", "media-review-qwen-vl-8b", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
   const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
   // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
   // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if

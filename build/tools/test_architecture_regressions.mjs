@@ -274,7 +274,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
 const KNOWN_PROVIDERS=new Set(["deepseek","gemini","alibaba"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
-const APPROVED_ALIBABA_MODELS=new Set(["qwen3.7-plus","qwen3.5-omni-plus","qwen3-vl-flash","qwen3-vl-plus","qwen3-vl-32b-instruct","qwen3-vl-30b-a3b-instruct","qwen3-vl-8b-instruct"]);
+const APPROVED_ALIBABA_MODELS=new Set(["qwen3.7-plus","qwen3.5-omni-plus","qwen3-vl-flash","qwen3-vl-plus","qwen3-vl-32b-instruct","qwen3-vl-30b-a3b-instruct","qwen3-vl-8b-instruct","qwen3-vl-235b-a22b-instruct","qwen3-vl-235b-a22b-thinking"]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
@@ -298,6 +298,8 @@ assert.equal(llmRouting.tasks?.["media-review-qwen-vl-plus"]?.model,"qwen3-vl-pl
 assert.equal(llmRouting.tasks?.["media-review-qwen-vl-32b"]?.model,"qwen3-vl-32b-instruct","image/strip media review must retain a third live-probed Qwen VL capacity lane before any provider defer");
 assert.equal(llmRouting.tasks?.["media-review-qwen-vl-30b"]?.model,"qwen3-vl-30b-a3b-instruct","image/strip media review must include the verified Qwen VL 30B capacity lane");
 assert.equal(llmRouting.tasks?.["media-review-qwen-vl-8b"]?.model,"qwen3-vl-8b-instruct","image/strip media review must include the verified Qwen VL 8B capacity lane");
+assert.equal(llmRouting.tasks?.["media-review-qwen-vl-235b"]?.model,"qwen3-vl-235b-a22b-instruct","image/strip media review must include the live-probed Qwen VL 235B capacity lane");
+assert.equal(llmRouting.tasks?.["media-review-qwen-vl-235b-thinking"]?.model,"qwen3-vl-235b-a22b-thinking","image/strip media review must include the live-probed Qwen VL 235B thinking lane");
 assert.equal(llmRouting.tasks?.["media-review-qwen-vl"]?.requiresAudio,false,"Qwen VL image/strip review must not claim native audio support");
 for(const taskName of ["narration-review","owned-library-review","music-review","sfx-review"]){assert.equal(llmRouting.tasks?.[taskName]?.model,"gemini-3.5-flash-lite",`${taskName} must start on the high-RPD Lite route; regular Flash is emergency fallback only`);}
 assert.equal(llmRouting.tasks?.["semantic-frame-review"]?.model,"gemma-4-31b-it","semantic frame audit must start on the high-quota Gemma vision route");
@@ -321,7 +323,7 @@ assert(/ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL/.test(llmClientSrc),"Alibab
 assert(/ALIBABA_FREE_QUOTA_ONLY/.test(llmClientSrc)&&/paid fallback is disabled/.test(llmClientSrc),"Qwen media review must fail closed on paid fallback");
 assert(/qwenMediaEpisodeAuthorized/.test(llmClientSrc)&&/qwen_media_authorization/.test(llmClientSrc)&&/scope === \"shared\"/.test(llmClientSrc),"the Qwen adapter must enforce explicit shared or episode-scoped runtime authorization itself");
 assert(/qwen_media_authorization/.test(mediaReviewSrc)&&/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/scope === \"shared\"/.test(mediaReviewSrc),"Qwen media egress must be explicitly authorized and opt-in, not inferred from a key's presence");
-assert(/async function runMediaReviewTask[\s\S]*visualOnly[\s\S]*media-review-qwen-vl[\s\S]*media-review-qwen-vl-plus[\s\S]*media-review-qwen-vl-32b[\s\S]*media-review-qwen-vl-30b[\s\S]*media-review-qwen-vl-8b[\s\S]*qwenDeferred[\s\S]*qwenRateLimit[\s\S]*nextEligibleAt/.test(mediaReviewSrc),"Qwen media review must route image/strip evidence through the verified VL pool and defer only after the authorized Qwen routes are rate-limited");
+assert(/async function runMediaReviewTask[\s\S]*visualOnly[\s\S]*media-review-qwen-vl[\s\S]*media-review-qwen-vl-plus[\s\S]*media-review-qwen-vl-32b[\s\S]*media-review-qwen-vl-30b[\s\S]*media-review-qwen-vl-8b[\s\S]*media-review-qwen-vl-235b[\s\S]*media-review-qwen-vl-235b-thinking[\s\S]*qwenDeferred[\s\S]*qwenRateLimit[\s\S]*nextEligibleAt/.test(mediaReviewSrc),"Qwen media review must route image/strip evidence through the verified VL pool and defer only after the authorized Qwen routes are rate-limited");
 assert(/qwenQuotaCooling/.test(mediaReviewSrc)&&/checkAvailability/.test(mediaReviewSrc)&&/quotaBucketId/.test(mediaReviewSrc),"Qwen dispatch must skip models already exhausted by the shared monthly-token ledger");
 assert(/ALIBABA_MAX_INLINE_MEDIA_BYTES/.test(mediaReviewSrc)&&/qwenPayloadUnsupported/.test(mediaReviewSrc),"oversized native review evidence must use the approved capable reviewer without truncation");
 assert(/runMediaReviewTask\(\{ userText: prompt \+ retryNote/.test(mediaReviewSrc),"media review candidates must use the bounded Qwen/free-route handoff helper rather than bypassing provider policy");

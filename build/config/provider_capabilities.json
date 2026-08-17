@@ -105,6 +105,22 @@
         "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
         "pricingKnown": true,
         "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
+      },
+      "qwen3-vl-235b-a22b-instruct": {
+        "usable": true,
+        "checkedAt": "2026-08-17T00:00:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
+      },
+      "qwen3-vl-235b-a22b-thinking": {
+        "usable": true,
+        "checkedAt": "2026-08-17T00:00:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
       }
     }
   }
