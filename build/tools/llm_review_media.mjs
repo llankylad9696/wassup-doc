@@ -248,6 +248,26 @@ async function runMediaReviewTask(input) {
     ? ["media-review"]
     : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b"] : ["media-review-qwen"]);
   const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
+  // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
+  // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if
+  // the whole pool is cooling/hot, hand off directly to the configured free Gemini bridge.  The
+  // synthetic primary preserves the existing provider-defer classification when that bridge is
+  // unavailable too.
+  const qwenLaneState = QWEN_MEDIA_ENABLED ? taskNames.map((taskName) => {
+    const model = ROUTING.tasks?.[taskName]?.model || "";
+    return { taskName, model, cooling: qwenModelCooling(model), hot: qwenRecentlyHot(model) };
+  }) : [];
+  const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.cooling && !row.hot).map((row) => row.taskName);
+  const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 && qwenRunnableTaskNames.length === 0;
+  const qwenNextEligibleAt = qwenPoolDeferred ? (() => {
+    try {
+      const state = qwenLimitSnapshot.state || loadLimitState(ROOT);
+      const dates = qwenLaneState.flatMap(({ model }) => matchingObservations(state, {
+        provider: "alibaba", scope: "project-model-endpoint", model,
+      }).map((row) => row?.eligibleAt).filter((value) => value && Date.parse(value) > Date.now()));
+      return dates.sort()[0] || new Date(Date.now() + 60_000).toISOString();
+    } catch { return new Date(Date.now() + 60_000).toISOString(); }
+  })() : null;
   // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
   // larger while still being valid for the established Gemini route (20 MB). Route only that
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
@@ -261,9 +281,15 @@ async function runMediaReviewTask(input) {
     const fallback = await runLlmTask(ROOT, "media-review", input);
     return { ...fallback, qwenDeferred: true, qwenPayloadUnsupported: true };
   }
-  let primary = null;
-  for (let index = 0; index < taskNames.length; index += 1) {
-    const taskName = taskNames[index];
+  let primary = qwenPoolDeferred ? {
+    fallback: true,
+    errorClass: "rate-limit",
+    error: "all authorized Qwen media lanes are cooling down; no duplicate probe issued",
+    nextEligibleAt: qwenNextEligibleAt,
+  } : null;
+  const dispatchTaskNames = QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : taskNames;
+  for (let index = 0; index < dispatchTaskNames.length; index += 1) {
+    const taskName = dispatchTaskNames[index];
     primary = await runLlmTask(ROOT, taskName, input);
     if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
     // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
