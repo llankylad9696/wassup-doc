@@ -360,6 +360,13 @@ const resumableFrontier = ALL &&
   selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256 &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
 if (ALL && !resumableFrontier) selectionDoc.candidateVerdicts = {};
+// A resumable frontier already contains exact, batch-bound verdicts. Preserve the model identity
+// from that checkpoint even when this pass makes zero network calls; otherwise a fast replay would
+// overwrite reviewerModels with an empty array and the independent verifier would correctly reject
+// the otherwise valid evidence.
+if (resumableFrontier && Array.isArray(selectionDoc.reviewerModels)) {
+  for (const model of selectionDoc.reviewerModels) if (String(model).trim()) reviewerModels.add(String(model));
+}
 
 // Cross-allocation collision awareness (2026-07-29): genuinely comparing every candidate surfaced a
 // new problem -- several beats' honestly-best real candidate is the SAME asset (overlapping stock
@@ -849,7 +856,40 @@ async function scoreBeat(name, onlyIds = null) {
   const results = [];
   let totalCostUsd = 0;
   for (const candidate of reviewable) {
-    const result = await reviewCandidate(name, record, candidate);
+    // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
+    // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing
+    // payloads, or touching the provider ledger. The immutable candidate batch and review contract
+    // were checked before this function ran; the artifact hash check below additionally proves that
+    // the bytes previously judged are still the bytes on disk. Missing/legacy/incompatible rows
+    // deliberately fall through to reviewCandidate(), which can still hit the SQLite ledger or
+    // perform a fresh independent call. This is a speed path, never a relaxed evidence path.
+    const stored = (selectionDoc.candidateVerdicts?.[name] || []).find((row) => row?.id === candidate.id);
+    const artifactHash = String(candidate.reviewEvidence?.artifactSha256 || "");
+    const storedSelection = stored?.selection && typeof stored.selection === "object" ? stored.selection : null;
+    const checkpoint = stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
+      Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
+      typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
+      (storedSelection ? storedSelection.scorecard && typeof storedSelection.scorecard === "object" : true)
+      ? {
+          ok: true,
+          candidate,
+          selection: {
+            ...(storedSelection || {
+              scorecard: stored.scorecard,
+              reason: stored.reason,
+              actionVisibleFrom: stored.actionVisibleFrom ?? null,
+              actionVisibleUntil: stored.actionVisibleUntil ?? null,
+            }),
+            pick: candidate.id,
+          },
+          weighted: Number(stored.weighted),
+          passesFloor: stored.passesFloor,
+          passesTolerance: stored.passesTolerance,
+          costUsd: 0,
+          cacheHit: "frontier-checkpoint",
+        }
+      : null;
+    const result = checkpoint || await reviewCandidate(name, record, candidate);
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
@@ -899,6 +939,10 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
     reason: r.selection.reason,
     actionVisibleFrom: r.selection.actionVisibleFrom ?? null,
     actionVisibleUntil: r.selection.actionVisibleUntil ?? null,
+    // Keep the complete validated selection payload in the resumable frontier. This lets a
+    // future identical run replay audio/video-specific evidence (audition/window/transformative
+    // notes) without reconstructing a partial selection from scorecard-only fields.
+    selection: r.selection,
   }));
   const candidateVerdicts = verdictsOf(scored);
 
