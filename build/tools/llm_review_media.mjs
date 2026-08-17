@@ -240,7 +240,7 @@ const classifyGapReason = (value = "") => {
   const text = String(value || "").toLowerCase();
   if (/right|license|credit|copyright/.test(text)) return "rights_failure";
   if (/action|motion|timeline|usable window/.test(text)) return "action_missing";
-  if (/duration|short|length/.test(text)) return "insufficient_duration";
+  if (/duration|\btoo short\b|\bshort duration\b|\blength\b/.test(text)) return "insufficient_duration";
   if (/time|period|era|date/.test(text)) return "wrong_time_period";
   if (/location|place|geograph|factory exterior/.test(text)) return "location_missing";
   if (/named|specific|entity|subject/.test(text)) return "subject_specificity";
