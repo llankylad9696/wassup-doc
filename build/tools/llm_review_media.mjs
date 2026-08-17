@@ -272,7 +272,8 @@ function gapTaxonomy() {
 
 function spendMetrics() {
   const result = { rows: 0, providerRequestAttempts: 0, successfulProviderRequests: 0,
-    rateLimitedAttempts: 0, zeroTokenAttempts: 0, transportFailures: 0, byModel: {} };
+    rateLimitedAttempts: 0, zeroTokenAttempts: 0, transportFailures: 0, byModel: {},
+    latencyMs: { count: 0, p50: null, p95: null, max: null } };
   try {
     const file = path.join(ROOT, "build", "analytics", "llm_spend.jsonl");
     const start = new Date(reviewMetrics.startedAt).toISOString();
@@ -280,6 +281,7 @@ function spendMetrics() {
       try { return JSON.parse(line); } catch { return null; }
     }).filter((row) => row && row.episode === EP && String(row.at || "") >= start);
     result.rows = rows.length;
+    const latencies = [];
     for (const row of rows) {
       const attempts = Math.max(1, Number(row.attempts || 1));
       result.providerRequestAttempts += attempts;
@@ -290,6 +292,13 @@ function spendMetrics() {
       if (row.outcome === "error" && !/rate-limit|quota/.test(errorClass)) result.transportFailures += attempts;
       const key = `${row.provider || "unknown"}/${row.model || "unknown"}`;
       result.byModel[key] = (result.byModel[key] || 0) + 1;
+      const duration = Number(row.durationMs);
+      if (Number.isFinite(duration) && duration >= 0) latencies.push(duration);
+    }
+    latencies.sort((a, b) => a - b);
+    if (latencies.length) {
+      const percentile = p => latencies[Math.min(latencies.length - 1, Math.floor((latencies.length - 1) * p))];
+      result.latencyMs = { count: latencies.length, p50: percentile(0.5), p95: percentile(0.95), max: latencies[latencies.length - 1] };
     }
   } catch { /* diagnostic only */ }
   return result;
@@ -350,6 +359,7 @@ function writeReviewMetrics(status = "exit") {
       zeroTokenAttempts: spend.zeroTokenAttempts,
       transportFailures: spend.transportFailures,
       providerModelDistribution: spend.byModel,
+      providerLatencyMs: spend.latencyMs,
       comparativeBatches: reviewMetrics.comparativeBatches,
       ledgerHits: reviewMetrics.ledgerHits,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,

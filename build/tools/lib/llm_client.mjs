@@ -1051,6 +1051,11 @@ export function estimateCost(root, provider, model, usage) {
 export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
   const { routing, spec } = resolveTask(root, taskName);
+  // Keep transport latency in the append-only spend receipt. This is diagnostic only: it does
+  // not participate in routing, budgets, or acceptance. Recording it beside attempts/usage lets
+  // the review postmortem separate provider time from local queue/cooldown time without retaining
+  // prompts, media, or response bodies.
+  const dispatchStartedAt = Date.now();
 
   if (spec.requiresVision || spec.requiresAudio) {
     const multimodal = new Set(routing.multimodalModels || []);
@@ -1168,6 +1173,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0,
       priced: false, rateSource: "none",
       attempts: Number(error?.attempts || 1),
+      durationMs: Date.now() - dispatchStartedAt,
       promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
       outcome: "error", errorClass: classifyLlmError(error),
     });
@@ -1202,6 +1208,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     // first-try call. promptSha256 ties a ledger row to the exact prompt that produced it, so a
     // cost spike can be traced to a prompt change rather than guessed at from the task name.
     priced, rateSource, attempts: Number(result.attempts || 1), promptSha256,
+    durationMs: Date.now() - dispatchStartedAt,
     outcome: "ok", errorClass: null,
   });
   // Never cache an unparseable jsonMode response (2026-07-29): confirmed live -- a single
