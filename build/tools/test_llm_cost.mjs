@@ -161,6 +161,11 @@ check("quota lock permission errors fail as infrastructure, not unknown provider
   assert.equal(classifyLlmError({message: "EPERM: operation not permitted, mkdir 'llm_gemini_usage.json.lock'"}), "quota-state-unavailable");
 });
 
+check("early quota-lock preflight preserves the provider-deferred exit contract", () => {
+  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
+  assert.match(source, /process\.exitCode = quotaPreflightFailure\.errorClass === \"quota-state-unavailable\" \? 75 : 3/);
+});
+
 check("Gemini key rotation is capped per model before sibling models are tried", () => {
   const order = [
     { model: "gemma-4-31b-it", keyIndex: 0 },

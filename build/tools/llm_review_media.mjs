@@ -1483,7 +1483,10 @@ const run = async () => {
   const quotaPreflightFailure = quotaLockPreflight();
   if (quotaPreflightFailure) {
     console.error(`llm_review_media: ${quotaPreflightFailure.error}`);
-    process.exitCode = 3;
+    // Preserve the provider-deferred contract on the early single-probe path too. A quota
+    // ledger permission/lock outage is infrastructure, not a semantic review failure; exit 75
+    // lets the supervisor persist cooldown/defer state instead of terminalizing S15 as exit 3.
+    process.exitCode = quotaPreflightFailure.errorClass === "quota-state-unavailable" ? 75 : 3;
     return;
   }
   // Media reviews carry large inline payloads and share the provider's TPM/RPM budget.  Use the
