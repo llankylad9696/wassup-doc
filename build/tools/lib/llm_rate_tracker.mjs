@@ -28,8 +28,20 @@ const usageFile = root => {
   return path.join(dataRoot, "WassupDoc", "quota", "llm_gemini_usage.json");
 };
 
+// A provider quota epoch is a user-confirmed accounting boundary. It lives beside the
+// shared quota ledger, but outside the repository by default, so a refreshed provider
+// allowance can make pre-refresh monthly spend historical without deleting audit evidence.
+const baselineFile = root => {
+  if (process.env.WASSUP_DOC_QUOTA_BASELINE_FILE) return path.resolve(process.env.WASSUP_DOC_QUOTA_BASELINE_FILE);
+  if (isTempRoot(root) || process.env.WASSUP_DOC_QUOTA_ISOLATE === "1")
+    return path.join(root || process.cwd(), "build", "analytics", "llm_quota_baselines.json");
+  const dataRoot = process.env.WASSUP_DOC_DATA_DIR || process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+  return path.join(dataRoot, "WassupDoc", "quota", "llm_quota_baselines.json");
+};
+
 /** Public read-only path for diagnostics that must inspect the same shared ledger as scheduling. */
 export function quotaUsagePath(root = process.cwd()) { return usageFile(root); }
+export function quotaBaselinePath(root = process.cwd()) { return baselineFile(root); }
 
 /** Stable, non-secret identity for a project/key quota bucket. */
 export function quotaBucketId(value) { return `bucket:${sha(value).slice(0, 24)}`; }
@@ -107,6 +119,45 @@ function writeUsageUnlocked(file, doc) {
   try { cache = { file, doc: normalizeDoc(doc), mtimeMs: fs.statSync(file).mtimeMs }; } catch { cache = null; }
 }
 
+function readBaselinesUnlocked(file) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    return raw && typeof raw === "object" && raw.entries && typeof raw.entries === "object"
+      ? { schemaVersion: 1, entries: raw.entries } : { schemaVersion: 1, entries: {} };
+  } catch { return { schemaVersion: 1, entries: {} }; }
+}
+
+function baselineKey(provider, model, bucketId) {
+  return `${String(provider)}::${String(model)}::${String(bucketId || "legacy")}`;
+}
+
+/** Write a user-confirmed provider epoch. Only hashed bucket identity and timestamps are stored. */
+export function writeQuotaBaseline(root, { provider, model, bucketId, baselineAt = Date.now(), source = "user-confirmed-dashboard" } = {}) {
+  if (!provider || !model || !bucketId || !String(bucketId).startsWith("bucket:"))
+    throw new Error("quota baseline requires provider, model, and hashed bucketId");
+  const at = typeof baselineAt === "string" ? Date.parse(baselineAt) : Number(baselineAt);
+  if (!Number.isFinite(at) || at <= 0 || at > Date.now() + 60_000) throw new Error("quota baseline timestamp is invalid");
+  const file = baselineFile(root);
+  return withFileLock(file, () => {
+    const doc = readBaselinesUnlocked(file);
+    const key = baselineKey(provider, model, bucketId);
+    doc.entries[key] = { provider: String(provider), model: String(model), bucketId: String(bucketId), baselineAt: at,
+      recordedAt: Date.now(), source: source === "user-confirmed-dashboard" ? source : "user-confirmed-dashboard" };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
+    fs.renameSync(temp, file);
+    return { ...doc.entries[key], path: file };
+  });
+}
+
+function quotaBaseline(root, provider, model, bucketId) {
+  const doc = readBaselinesUnlocked(baselineFile(root));
+  const row = doc.entries[baselineKey(provider, model, bucketId)];
+  const at = finiteTime(row?.baselineAt);
+  return at > 0 ? at : 0;
+}
+
 function withFileLock(file, fn) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -154,10 +205,17 @@ function mutateUsage(root, mutator) {
   const file = usageFile(root);
   return withFileLock(file, () => {
     const doc = readUsageUnlocked(root, file);
+    pruneExpiredReservations(doc);
     const result = mutator(doc);
     writeUsageUnlocked(file, doc);
     return result;
   });
+}
+
+function pruneExpiredReservations(doc, now = Date.now()) {
+  for (const [id, reservation] of Object.entries(doc.reservations || {})) {
+    if (finiteTime(reservation?.expiresAt) <= now) delete doc.reservations[id];
+  }
 }
 
 let writeQueue = Promise.resolve();
@@ -174,30 +232,31 @@ const finiteTime = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const entryTime = entry => typeof entry === "number" ? entry : finiteTime(entry?.t);
 const entryTokens = entry => typeof entry === "number" ? 0 : Number(entry?.tokens || 0);
 
-function rowsFor(doc, model, bucketId, now) {
+function rowsFor(doc, model, bucketId, now, provider = "", root = process.cwd()) {
+  const epoch = provider ? quotaBaseline(root, provider, model, bucketId) : 0;
   const rows = [];
   for (const [key, rawEntries] of Object.entries(doc.combos || {})) {
     if (keyModel(key) !== model) continue;
     if (bucketId != null && keyBucket(key) !== bucketId) continue;
     for (const raw of rawEntries || []) {
       const t = entryTime(raw);
-      if (t >= now - MONTH_WINDOW_MS) rows.push({ t, tokens: entryTokens(raw), reservation: false });
+      if (t >= now - MONTH_WINDOW_MS) rows.push({ t, tokens: entryTokens(raw), reservation: false, beforeEpoch: epoch > 0 && t < epoch });
     }
   }
   for (const reservation of Object.values(doc.reservations || {})) {
     if (reservation?.model !== model || (bucketId != null && reservation.bucketId !== bucketId)) continue;
     const expiresAt = finiteTime(reservation.expiresAt);
-    if (expiresAt > now) rows.push({ t: finiteTime(reservation.t) || now, tokens: Number(reservation.tokens || 0), expiresAt, reservation: true });
+    if (expiresAt > now) rows.push({ t: finiteTime(reservation.t) || now, tokens: Number(reservation.tokens || 0), expiresAt, reservation: true, beforeEpoch: false });
   }
   return rows;
 }
 
-function availabilityDoc(doc, model, limits, bucketId, now = Date.now()) {
+function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "") {
   if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 };
   const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
   if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
-  const rows = rowsFor(doc, model, bucketId, now);
+  const rows = rowsFor(doc, model, bucketId, now, provider, root);
   const all = rows;
   const inWindow = (windowMs, row) => row.reservation ? row.expiresAt > now : row.t >= now - windowMs;
   const waitUntil = (rowsToCheck, limit, windowMs) => {
@@ -206,7 +265,7 @@ function availabilityDoc(doc, model, limits, bucketId, now = Date.now()) {
     return expiries[Math.max(0, rowsToCheck.length - limit)];
   };
   const windows = [
-    [Number(limits.monthly || 0), MONTH_WINDOW_MS, all.filter(row => inWindow(MONTH_WINDOW_MS, row))],
+    [Number(limits.monthly || 0), MONTH_WINDOW_MS, all.filter(row => inWindow(MONTH_WINDOW_MS, row) && !row.beforeEpoch)],
     [Number(limits.rpd || 0), RPD_WINDOW_MS, all.filter(row => inWindow(RPD_WINDOW_MS, row))],
     [Number(limits.rpm || 0), RPM_WINDOW_MS, all.filter(row => inWindow(RPM_WINDOW_MS, row))],
   ];
@@ -217,7 +276,7 @@ function availabilityDoc(doc, model, limits, bucketId, now = Date.now()) {
     if (tokens >= Number(limits.tpm) && rowsMinute.length) waits.push(Math.min(...rowsMinute.map(row => row.reservation ? row.expiresAt : row.t + RPM_WINDOW_MS)));
   }
   if (limits.monthlyTpm) {
-    const rowsMonth = all.filter(row => inWindow(MONTH_WINDOW_MS, row));
+    const rowsMonth = all.filter(row => inWindow(MONTH_WINDOW_MS, row) && !row.beforeEpoch);
     if (rowsMonth.reduce((sum, row) => sum + row.tokens, 0) >= Number(limits.monthlyTpm) && rowsMonth.length)
       waits.push(Math.min(...rowsMonth.map(row => row.reservation ? row.expiresAt : row.t + MONTH_WINDOW_MS)));
   }
@@ -250,7 +309,7 @@ export function recordCooldown(root, model, bucketId, eligibleAt, classification
 
 /** Check a bucket without reserving it. Omitted bucketId retains legacy aggregate semantics. */
 export function checkAvailability(root, model, keyIndex, limits, keyCount = undefined, bucketId = null) {
-  return availabilityDoc(readUsage(root), model, limits, bucketId);
+  return availabilityDoc(readUsage(root), model, limits, bucketId, Date.now(), root, String(model).startsWith("qwen") ? "alibaba" : "");
 }
 
 /** Rebind old per-index rows to the current hashed key/project buckets once, preserving history. */
@@ -281,7 +340,8 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
   const file = usageFile(root);
   return withFileLock(file, () => {
     const doc = readUsageUnlocked(root, file);
-    const available = availabilityDoc(doc, model, limits, bucketId);
+    pruneExpiredReservations(doc);
+    const available = availabilityDoc(doc, model, limits, bucketId, Date.now(), root, String(model).startsWith("qwen") ? "alibaba" : "");
     if (!available.available) return false;
     const reservationId = crypto.randomUUID();
     doc.reservations[reservationId] = {
