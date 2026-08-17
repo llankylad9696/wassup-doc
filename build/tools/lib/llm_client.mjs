@@ -704,7 +704,7 @@ function persistedGeminiCooldownMs(root, models = []) {
 // and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, attemptCap }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);
   const allowSharedQuotaInference = geminiSharedQuotaInferenceEnabled(env);
@@ -785,7 +785,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     error.retryAfterMs = cooldownMs;
     throw error;
   }
-  const attemptOrder = capGeminiAttemptOrder(predictedAvailable);
+  // High-volume media review is intentionally one key attempt per model. A review batch can have
+  // hundreds of calls; walking four keys for every model on each 429 multiplies a temporary window
+  // into a 19-request storm. The shared ledger rotates idle keys on later calls, while other task
+  // classes retain the broader resilience cap.
+  const attemptOrder = capGeminiAttemptOrder(predictedAvailable, attemptCap || GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP);
 
   // attempts counts combos actually TRIED, not combos considered -- a combo skipped because another
   // concurrent call claimed its remaining room never reached the network, so counting it would
@@ -1133,6 +1137,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
+        attemptCap: taskName === "media-review" ? 1 : undefined,
       });
     }
   } catch (error) {

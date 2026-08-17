@@ -175,6 +175,16 @@ check("Gemini key rotation is capped per model before sibling models are tried",
   ]);
 });
 
+check("high-volume media review can use a one-key-per-model attempt budget", () => {
+  const order = [
+    { model: "gemma-4-31b-it", keyIndex: 0 },
+    { model: "gemma-4-31b-it", keyIndex: 1 },
+    { model: "gemma-4-26b-a4b-it", keyIndex: 0 },
+    { model: "gemma-4-26b-a4b-it", keyIndex: 1 },
+  ];
+  assert.deepEqual(capGeminiAttemptOrder(order, 1), [order[0], order[2]], "media review must not walk every key after a 429");
+});
+
 // ---- VISION CACHE IDENTITY ----------------------------------------------------------------------
 // The cache keyed on prompt text alone, so a fixed question about varying images returned the FIRST
 // image's answer for every later one -- three unrelated images all came back described as the same
