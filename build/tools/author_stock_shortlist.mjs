@@ -7,6 +7,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 // candidate became the top shortlist entry for a beat with a 1200px floor, and then the only
 // reviewed candidate that scored. Same single definition every downstream stage uses.
 import { disqualify } from './lib/candidate_eligibility.mjs';
+import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -115,9 +116,14 @@ for(const [name,record] of Object.entries(data.items)){
   // treats an over-cap candidate as preclaimed and cannot pick it, and the global selector enforces
   // MAX_ASSET_REUSE/MIN_REUSE_GAP on final assignment. Unclaimed candidates keep strict priority, and
   // the gap is still recorded below -- this makes the degrade honest, it does not hide it.
-  const pool = unclaimed.length >= limit
-    ? unclaimed
-    : [...unclaimed, ...deduped.filter(candidate => !unclaimed.includes(candidate))];
+  // Re-rank library rows against this beat's authored intent.  Historical library candidates may
+  // still carry the old synthetic `library-reuse` query; never let that synthetic match outrank a
+  // real current subject match.
+  const rankedDeduped = [...deduped].sort((a,b) => candidateRelevanceForRecord(record,b) - candidateRelevanceForRecord(record,a) || String(a.id).localeCompare(String(b.id)));
+  const rankedUnclaimed = rankedDeduped.filter(candidate => unclaimed.includes(candidate));
+  const pool = rankedUnclaimed.length >= limit
+    ? rankedUnclaimed
+    : [...rankedUnclaimed, ...rankedDeduped.filter(candidate => !rankedUnclaimed.includes(candidate))];
   if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }

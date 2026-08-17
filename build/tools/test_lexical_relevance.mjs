@@ -9,7 +9,7 @@
 // over-normalization that must never creep in behind it.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { ensureFreshRelevance, relevanceDerivationVersion } from "./lib/relevance_derivation.mjs";
+import { ensureFreshRelevance, relevanceDerivationVersion, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { normalizeToken, supportsLanguage, DEFAULT_LANGUAGE } from "./lib/lexical_normalization.mjs";
 import { assessCandidateRelevance } from "./lib/provider_clients.mjs";
 
@@ -157,6 +157,28 @@ check("a sheet already on the current derivation is not recomputed or rewritten"
   const second = ensureFreshRelevance(sheet);
   assert.equal(second.refreshed, false, "a resumed or repeated run must not churn candidates.json");
   assert.equal(second.changed, 0);
+});
+
+check("historical library reuse is ranked against the current beat, not synthetic library-reuse text", () => {
+  const record = {
+    queries: ["Wonder Bread Classic White grocery shelf video"],
+    visualIntent: "Show Wonder Bread Classic White on a grocery shelf",
+    mustShow: ["literal Wonder Bread package or truthful bread-category context"],
+  };
+  const unrelated = {
+    provider: "library", libraryMatch: true, query: "library-reuse",
+    title: "Library reuse: Yellow corn flakes breakfast cereal pouring into a bowl",
+    description: "Yellow corn flakes cereal in a bowl", recordUrl: "",
+    relevanceScore: 120,
+  };
+  const relevant = {
+    provider: "library", libraryMatch: true, query: "library-reuse",
+    title: "Library reuse: Wonder Bread package on a grocery shelf",
+    description: "Wonder Bread package in a grocery aisle", recordUrl: "",
+    relevanceScore: 120,
+  };
+  assert.ok(candidateRelevanceForRecord(record, relevant) > candidateRelevanceForRecord(record, unrelated));
+  assert.ok(candidateRelevanceForRecord(record, unrelated) < 120, "synthetic library-reuse must never remain a perfect match");
 });
 
 check("the derivation version tracks behaviour, not time", () => {

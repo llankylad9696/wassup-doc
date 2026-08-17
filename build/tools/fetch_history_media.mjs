@@ -8,7 +8,7 @@ import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
-import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN} from "./lib/provider_clients.mjs";
+import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
@@ -169,11 +169,15 @@ function refreshLibraryGeometry(candidate) {
   return { width, height, duration };
 }
 
-function libraryCandidate(entry) {
+function libraryCandidate(entry, item) {
   const absolute = path.resolve(CANONICAL_ROOT, entry.localFile);
   const geometry = geometryOf(entry, absolute);
+  const authoredQuery = Array.isArray(item?.queries) && item.queries.length
+    ? item.queries[0]
+    : item?.visualIntent || item?.intendedUse || (Array.isArray(item?.mustShow) ? item.mustShow[0] : "") || "library-reuse";
+  const relevance = assessCandidateRelevance(authoredQuery, [entry.verifiedContent, entry.intendedUse, entry.recordUrl]);
   return {
-    id: entry.id, provider: "library", providerId: entry.providerId || entry.id, query: "library-reuse",
+    id: entry.id, provider: "library", providerId: entry.providerId || entry.id, query: authoredQuery,
     title: `Library reuse: ${(entry.verifiedContent || entry.intendedUse || "previously verified").slice(0, 80)}`,
     description: entry.verifiedContent || "", mediaType: entry.mediaType,
     previewUrl: absolute, downloadUrl: absolute, recordUrl: entry.recordUrl || "",
@@ -182,7 +186,10 @@ function libraryCandidate(entry) {
     rawRights: entry.license, license: entry.license,
     rightsStatus: "machine-recognized", attribution: "", downloadLocation: "",
     fetchedAt: new Date().toISOString(),
-    relevanceQueryTerms: [], relevanceMatchedTerms: [], relevanceWarning: false,
+    relevanceQueryTerms: relevance.queryTerms, relevanceMatchedTerms: relevance.matchedTerms,
+    relevanceNormalizedMatches: relevance.normalizedMatches, relevanceTermCount: relevance.queryTerms.length,
+    relevanceMatchedTermCount: relevance.matchedTerms.length, relevanceCoverage: relevance.relevanceCoverage,
+    relevanceScore: relevance.relevanceScore, relevanceWarning: relevance.relevanceWarning,
     libraryMatch: true, libraryEntryId: entry.id, libraryMatchScore: entry.matchScore,
   };
 }
@@ -815,7 +822,7 @@ async function buildCandidates() {
       ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
     ])];
     for (const libraryEntry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType}))
-      record.candidates.push(libraryCandidate(libraryEntry));
+      record.candidates.push(libraryCandidate(libraryEntry, item));
     const entitySection = String(item.beatId || "").split("_shot")[0];
     const entityPool = entityInventory[entitySection]?.candidates?.[item.mediaType];
     if (Array.isArray(entityPool) && entityPool.length)

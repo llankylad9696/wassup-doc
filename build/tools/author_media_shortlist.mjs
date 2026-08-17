@@ -23,7 +23,7 @@ import { requireStageContext } from "./lib/stage_context.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
-import { ensureFreshRelevance } from "./lib/relevance_derivation.mjs";
+import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 
 requireStageContext("media-shortlist");
@@ -49,7 +49,7 @@ function eligibility(sheet) {
       if (reason) rejected.push({ id: candidate.id, reason });
       else eligible.push(candidate);
     }
-    eligible.sort((a, b) => (b.relevanceScore || 0) - (a.relevanceScore || 0) || String(a.id).localeCompare(String(b.id)));
+    eligible.sort((a, b) => candidateRelevanceForRecord(record, b) - candidateRelevanceForRecord(record, a) || String(a.id).localeCompare(String(b.id)));
     beats.push({ name, record, eligible, rejected, order: beats.length });
   }
   return beats;
@@ -105,7 +105,7 @@ function shortlistFor(beats, backbone) {
     // the ones most in need of spreading -- were the only ones never spread.
     const ranked = [...beat.eligible].map((candidate) => ({
       candidate,
-      relevance: candidate.relevanceScore || 0,
+      relevance: candidateRelevanceForRecord(beat.record, candidate),
       priorExposure: exposure.get(candidate.id) || 0,
     })).sort((a, b) => b.relevance - a.relevance
       || a.priorExposure - b.priorExposure

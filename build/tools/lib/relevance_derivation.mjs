@@ -63,3 +63,23 @@ export function ensureFreshRelevance(sheet, { language = DEFAULT_LANGUAGE } = {}
   sheet.relevanceDerivationVersion = version;
   return { refreshed: true, changed, version };
 }
+
+// Library candidates enter a new beat with a historical source query (older versions used the
+// synthetic `library-reuse` query).  Ranking that query against the synthetic title made every
+// library row look like a 100% semantic match, even when the remembered bytes were for a different
+// product or subject.  Keep the immutable candidate record untouched and derive a beat-local score
+// from the current authored intent instead.  This is a ranking hint only: the independent reviewer
+// and final selection gates remain authoritative.
+export function candidateRelevanceForRecord(record, candidate, { language = DEFAULT_LANGUAGE } = {}) {
+  if (!candidate?.libraryMatch && candidate?.provider !== "library")
+    return Number(candidate?.relevanceScore || 0);
+  const values = [candidate.title, candidate.description, candidate.recordUrl];
+  const queries = [
+    ...(Array.isArray(record?.queries) ? record.queries : []),
+    record?.visualIntent,
+    record?.intendedUse,
+    ...(Array.isArray(record?.mustShow) ? record.mustShow : []),
+  ].map(value => typeof value === "string" ? value.trim() : "").filter(Boolean);
+  const scored = queries.map(query => assessCandidateRelevance(query, values, { language }).relevanceScore);
+  return scored.length ? Math.max(...scored) : Number(candidate?.libraryMatchScore || 0);
+}
