@@ -37,14 +37,24 @@ function providerConfigFingerprint(providerId) {
   if (providerConfigFingerprints.has(providerId)) return providerConfigFingerprints.get(providerId);
   let fingerprint = "provider-config-unavailable";
   try {
-    const registry = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
-    const contracts = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_contracts.json"), "utf8"));
+    const configRoot = path.join(process.cwd(), "build", "config");
+    const registryFile = path.join(configRoot, "provider_registry.json");
+    const contractsFile = path.join(configRoot, "provider_contracts.json");
+    const docsAuditFile = path.join(configRoot, "provider_docs_audit.json");
+    const youtubePolicyFile = path.join(configRoot, "youtube_transformative_policy.json");
+    const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
+    const contracts = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
     const payload = canonicalize({
       source: providerSourceFingerprint,
       registryPolicy: registry.policy,
       registryProvider: registry.providers?.[providerId],
       contractPolicy: contracts.policy,
       contractProvider: contracts.providers?.[providerId],
+      // These files are consumed by preflight/adapter behavior but are not represented in the
+      // provider row itself. Hash their bytes so a docs/contract or YouTube duration change cannot
+      // accidentally reuse a result produced under the previous discovery contract.
+      docsAuditSha256: crypto.createHash("sha256").update(fs.readFileSync(docsAuditFile)).digest("hex"),
+      youtubePolicySha256: crypto.createHash("sha256").update(fs.readFileSync(youtubePolicyFile)).digest("hex"),
     });
     fingerprint = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   } catch { /* a missing policy must force a cache miss, not bless stale results */ }
