@@ -237,7 +237,14 @@ const reviewMetrics = {
 };
 
 const classifyGapReason = (value = "") => {
-  const text = String(value || "").toLowerCase();
+  const raw = String(value || "").toLowerCase();
+  // Gap messages embed the allocation name (often ending in `_stock` or `_open-media`).
+  // Remove quoted identifiers before semantic classification so provider/lane names cannot
+  // masquerade as content deficiencies.
+  const text = raw.replace(/"[^"]*"/g, " ");
+  if (/strips-rejected|fetch failed|missing.*artifact|technical|ineligible/.test(text)) return "technical_failure";
+  if (/reuse cap|too close|reuse|oversubscribed|conflict|spacing/.test(text)) return "reuse_conflict";
+  if (/broader\/different query|no candidate/.test(text)) return "no_viable_candidate";
   if (/right|license|credit|copyright/.test(text)) return "rights_failure";
   if (/action|motion|timeline|usable window/.test(text)) return "action_missing";
   if (/duration|\btoo short\b|\bshort duration\b|\blength\b/.test(text)) return "insufficient_duration";
