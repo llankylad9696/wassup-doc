@@ -511,6 +511,13 @@ function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:tru
 export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
+  // A deliberately stopped or externally interrupted idempotent package must remain
+  // resumable. Windows commonly surfaces Ctrl+C/Stop-Process as unsigned 0xFFFFFFFF
+  // (4294967295) with no signal field; terminalizing that transport fact strands
+  // otherwise valid checkpoints.
+  const interrupted = result?.signal === "SIGINT" || result?.signal === "SIGTERM" ||
+    Number(result?.status) === 4294967295 || Number(result?.status) === -1073741510;
+  if (interrupted) return "interrupted";
   if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
@@ -582,6 +589,7 @@ export function packageFailure(result, packageScript, step) {
   };
 }
 export function statusForFailure(classification) {
+  if (classification === "interrupted") return "claimed";
   if (
     [
       "engine-not-ready",
@@ -712,6 +720,17 @@ export function terminalRepairEligibility(job, authority) {
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
     return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : ((failure.message.endsWith("exit 3") || failure.message.endsWith("exit 4294967295")) ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
+  }
+  const knownS14InterruptedMaterialization = failure.stage === "S14" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "history:strips exit: exit 4294967295";
+  if (knownS14InterruptedMaterialization && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates terminal failure"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "S14 interruption recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S14 interrupted materialization recovery", failureFingerprint};
   }
   const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
   // As with the bounded S15 transport recovery above, a committed AUTO producer

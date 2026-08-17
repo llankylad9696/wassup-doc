@@ -223,6 +223,8 @@ for(const classification of ["credential-blocked","quota-blocked","budget-blocke
 // manufacture retry authority. Validator failures retain their episode-repair route.
 assert.equal(packageFailure({status:75},"media:review:llm",{packageScript:"media:review:llm"}).providerDeferred,true,"canonical media-review exit 75 remains explicitly provider-deferred");
 assert.equal(packageFailure({status:1},"media:review:llm",{packageScript:"media:review:llm"}).providerDeferred,false,"ordinary media-review failure is not mislabeled rate-limited");
+assert.equal(classifyPackageFailure({status:4294967295},{kind:"package",packageScript:"history:strips"}),"interrupted","Windows force-termination remains resumable");
+assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does not terminalize the job");
 {const r=proofRoot();writeAt(r,"build/stage_journal.json",{history:[{event:"failed",stage:"provider-stage",episode:"EP777",updatedAt:new Date().toISOString(),details:{approvedScript:"fixture:provider"}}]});assert.equal(classifyPackageFailure({status:1},{kind:"package"}),"nonretryable","raw exit 1 is not provider retryable");assert.equal(classifyPackageFailure({status:1},{kind:"package"}),"nonretryable","fresh journal failure has no invented provider classification");assert.equal(classifyPackageFailure({status:1},{kind:"deterministic-validator"}),"episode-repairable","validator remains episode-repairable");fs.rmSync(r,{recursive:true,force:true});}
 
 // 7: a real validateClose-compatible synthetic S30 chain moves once to completed; restart is idle.
