@@ -24,7 +24,7 @@
     "qwen3-vl-flash": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 900000},
     "qwen3-vl-plus": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 900000},
     "qwen3-vl-32b-instruct": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 900000},
-    "qwen3-vl-30b-a3b-instruct": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 900000},
+    "qwen3-vl-30b-a3b-instruct": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 800000},
     "qwen3-vl-8b-instruct": {"rpm": 48, "rpd": 400, "tpm": 80000, "monthlyTpm": 900000}
   },
   "ceilings": {
