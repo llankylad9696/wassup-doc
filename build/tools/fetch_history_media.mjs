@@ -472,6 +472,39 @@ function balancedCandidates(entries, cap) {
   return output;
 }
 
+// BOUNDED CLUSTER RECOVERY (2026-08-17). A review-quality gap already exhausted the normal
+// three authored passes and the widened 80-result reservoir. Repeating those same queries only
+// returns the same crowded assets. Add one deterministic, cluster-shared contextual query to the
+// existing contextual-substitute pass for gap items only. The query is derived from the exact
+// beat intent/required evidence, so it remains truthful and provider-neutral; identical cluster
+// queries are deduplicated by querySemanticKey across allocations and providers retain their own
+// adapter shaping. This is retrieval plumbing, not a review-floor or selection-policy change.
+const RECOVERY_QUERY_STOPWORDS = new Set([
+  "show", "visible", "action", "contextualizes", "while", "preserving", "narration", "clarity",
+  "inspectable", "correctly", "attributed", "evidence", "readable", "framing", "moment", "specifically",
+  "concerns", "grocery", "category", "content", "plausibly", "connected", "truthful", "supporting",
+  "without", "impersonating", "named", "brand", "package", "classic", "white", "this", "that",
+  "bread", "photo", "video", "editorial", "detail", "close", "up", "process", "b-roll",
+]);
+function recoveryQueryTerms(item = {}) {
+  const intent = String(item.visualIntent || item.intendedUse || "").split(":").slice(1).join(":");
+  const required = Array.isArray(item.mustShow) ? item.mustShow.slice(0, 2).join(" ") : "";
+  const text = `${intent} ${required}`.replace(/[^a-z0-9]+/gi, " ").toLowerCase();
+  const terms = [];
+  for (const token of text.split(/\s+/).filter(Boolean)) {
+    if (token.length < 4 || RECOVERY_QUERY_STOPWORDS.has(token) || terms.includes(token)) continue;
+    terms.push(token);
+  }
+  return terms.slice(0, 8);
+}
+function recoveryContextualQuery(item = {}) {
+  const terms = recoveryQueryTerms(item);
+  if (terms.length < 2) return null;
+  const functionHint = item.actionRequirement?.mode === "required" ? "inspection process" : "evidence detail";
+  const mediaHint = item.mediaType === "video" ? "video b-roll" : "editorial image";
+  return `${terms.join(" ")} ${functionHint} ${mediaHint}`.replace(/\s+/g, " ").trim();
+}
+
 // A fixture episode sources from the fixture adapter and nothing else (2026-08-07).
 //
 // The plan routes by TIER (open-media-api, owned-library), not by provider id, so the fixture
@@ -771,9 +804,19 @@ async function buildCandidates() {
       if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
       continue;
     }
-    const searchPasses = normalizeSearchPasses(item);
-    const queries = flattenedQueries(item);
-    const searchErrors = validateSearchPasses(item, item.name || "media item");
+    const authoredSearchPasses = normalizeSearchPasses(item);
+    // Review gaps need a genuinely different retrieval question, not another request for the
+    // same six authored strings. Keep the required three passes intact and add at most one
+    // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
+    // eligible for the normal incremental reuse path.
+    const recoveryQuery = gapNames.has(item.name) ? recoveryContextualQuery(item) : null;
+    const searchPasses = recoveryQuery && authoredSearchPasses.length === 3
+      ? authoredSearchPasses.map((pass, index) => index === 2 && !pass.queries.includes(recoveryQuery)
+        ? {...pass, queries: [...pass.queries, recoveryQuery]}
+        : pass)
+      : authoredSearchPasses;
+    const queries = searchPasses.flatMap(pass => pass.queries);
+    const searchErrors = validateSearchPasses({...item, searchPasses}, item.name || "media item");
     if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
         Number(item.rung) < 1 || !API_TIERS.has(item.tier) || !Array.isArray(item.fallbackLadder) ||
         item.fallbackLadder[Number(item.rung) - 1] !== item.tier || !item.mediaType || !item.lane ||
