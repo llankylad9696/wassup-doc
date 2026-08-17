@@ -271,7 +271,11 @@ async function runMediaReviewTask(input) {
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
-    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen-vl-30b", "media-review-qwen-vl-8b", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
+    // Visual strips are the high-volume lane. Start with the fastest free VL model, then
+    // escalate only when it is cooling, rate-limited, or unable to produce a valid result. This
+    // preserves the independent-review contract while avoiding expensive/slow models for routine
+    // narrowing; the 235B lanes remain bounded escalation options rather than default traffic.
+    : (visualOnly ? ["media-review-qwen-vl-8b", "media-review-qwen-vl-30b", "media-review-qwen-vl-32b", "media-review-qwen-vl-plus", "media-review-qwen-vl", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
   const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
   // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
   // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if
