@@ -26,6 +26,7 @@ import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { loadLimitState, matchingObservations } from "./lib/provider_rate_limits.mjs";
+import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
@@ -167,10 +168,28 @@ const qwenRecentlyHot = (model) => {
 const orderQwenTasks = (tasks) => tasks
   .map((taskName, index) => {
     const model = ROUTING.tasks?.[taskName]?.model || "";
-    return { taskName, index, cooling: qwenModelCooling(model), hot: qwenRecentlyHot(model) };
+    return { taskName, index, cooling: qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
   })
   .sort((a, b) => Number(a.cooling) - Number(b.cooling) || Number(a.hot) - Number(b.hot) || a.index - b.index)
   .map(row => row.taskName);
+
+// The shared quota ledger can prove monthly-token exhaustion before a call is attempted.
+// Keep exhausted lanes out of dispatch so newly added free-quota models are used immediately;
+// callAlibaba's reservation remains the final cross-process authority.
+const qwenQuotaBucket = (() => {
+  try {
+    const env = loadEnv(ROOT);
+    const key = env.ALIBABA_KEY || env.ALIBABA_DASHSCOPE_API_KEY || "";
+    return key ? quotaBucketId(key) : null;
+  } catch { return null; }
+})();
+const qwenQuotaCooling = (model) => {
+  try {
+    const limits = ROUTING.alibabaModelLimits?.[model];
+    if (!qwenQuotaBucket || !limits) return false;
+    return !checkAvailability(ROOT, model, 0, limits, undefined, qwenQuotaBucket).available;
+  } catch { return false; }
+};
 // Keep the historical aggregate task name for lane sizing and compatibility.  The actual
 // per-request route is selected below from the attached evidence: image/strip payloads use the
 // fast high-quota VL pool, while native video/audio stays on Omni so temporal/audio evidence is
@@ -246,7 +265,7 @@ async function runMediaReviewTask(input) {
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
-    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b"] : ["media-review-qwen"]);
+    : (visualOnly ? ["media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen-vl-30b", "media-review-qwen-vl-8b"] : ["media-review-qwen"]);
   const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
   // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
   // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if
@@ -255,7 +274,7 @@ async function runMediaReviewTask(input) {
   // unavailable too.
   const qwenLaneState = QWEN_MEDIA_ENABLED ? taskNames.map((taskName) => {
     const model = ROUTING.tasks?.[taskName]?.model || "";
-    return { taskName, model, cooling: qwenModelCooling(model), hot: qwenRecentlyHot(model) };
+    return { taskName, model, cooling: qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
   }) : [];
   const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.cooling && !row.hot).map((row) => row.taskName);
   const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 && qwenRunnableTaskNames.length === 0;
