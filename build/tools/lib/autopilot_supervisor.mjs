@@ -1479,6 +1479,12 @@ export class AutopilotSupervisor {
             failureEngineCommit: previous.engineContract?.commit || null,
             failureFingerprint: eligibility.failureFingerprint,
           },
+          // A prior one-shot recovery may have completed under an older failure fingerprint.
+          // Clear its progress when this newer terminal authority is claimed; otherwise the
+          // supervisor can skip the newly declared recovery route and retry the failed stage
+          // directly. The history remains preserved above, while this progress belongs only to
+          // the current terminal-recovery attempt.
+          terminalRecoveryProgress: null,
         });
       }
       job = validateManifest(this.root, dir);
@@ -1561,8 +1567,10 @@ export class AutopilotSupervisor {
       const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
       const terminalRecovery = job.state?.terminalRecovery;
       const terminalRecoveryProgress = job.state?.terminalRecoveryProgress || {};
+      const recoveryProgressIsCurrent = terminalRecoveryProgress.completedAt && terminalRecovery?.attemptedAt &&
+        Date.parse(terminalRecoveryProgress.completedAt) >= Date.parse(terminalRecovery.attemptedAt);
       if (!dryRun && terminalRecoveryMeta?.reason && terminalRecovery?.reason === terminalRecoveryMeta.reason &&
-          !terminalRecoveryProgress.completedAt) {
+          !recoveryProgressIsCurrent) {
         const completed = new Set(terminalRecoveryProgress.completedStageIds || []);
         for (const stageId of terminalRecoveryMeta.stageIds || []) {
           if (completed.has(stageId)) continue;
