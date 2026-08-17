@@ -271,6 +271,16 @@ async function runMediaReviewTask(input) {
     // a rate-limit fallback. If both siblings are unavailable, the supervisor gets a bounded
     // provider defer and persists nextEligibleAt for all sibling episodes.
   }
+  // Some Model Studio workspace deployments return a symbolic/empty transport failure for a
+  // native video/audio request even when the media is within the documented Qwen inline limit.
+  // This is a capability-transport mismatch, not a semantic verdict. The established Gemini
+  // free lane can inspect the same native payload, so bridge only this narrow native-media
+  // `unknown` class; image/strip unknowns and auth/schema failures remain fail-closed.
+  const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
+  if (QWEN_MEDIA_ENABLED && primary?.fallback && nativeMedia && String(primary.errorClass || "").toLowerCase() === "unknown" && FREE_GEMINI_MEDIA_FALLBACK) {
+    const gemini = await runLlmTask(ROOT, "media-review", input);
+    if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
+  }
   if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only
   // after every authorized Qwen lane has produced a bounded rate-limit result.  The bridge defaults
