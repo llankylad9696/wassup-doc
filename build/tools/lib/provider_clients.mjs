@@ -13,9 +13,44 @@ import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
 const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-// v3 invalidates normalized results produced before the subject-anchor and LoC visual-resource
+// v4 invalidates normalized results produced before the subject-anchor and LoC visual-resource
 // fixes. Reusing v2 would preserve bad relevance scores and ALTO pseudo-image URLs indefinitely.
-const PROVIDER_CACHE_VERSION = 3;
+const PROVIDER_CACHE_VERSION = 4;
+
+// CACHE CONTRACT FINGERPRINT (2026-08-17): a static cache version is easy to forget when a
+// provider contract, registry policy, or adapter changes. Bind every discovery result to the
+// executable adapter source plus the provider's relevant registry/contract policy. This keeps the
+// cache reusable across episodes/projects while automatically invalidating it after a real runtime
+// semantics change. Unreadable policy files deliberately produce a unique degraded fingerprint,
+// never a collision with a trustworthy cache.
+const providerSourceFingerprint = (() => {
+  try { return crypto.createHash("sha256").update(fs.readFileSync(new URL("./provider_clients.mjs", import.meta.url))).digest("hex"); }
+  catch { return "adapter-source-unavailable"; }
+})();
+const providerConfigFingerprints = new Map();
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonicalize(item)]));
+  return value;
+}
+function providerConfigFingerprint(providerId) {
+  if (providerConfigFingerprints.has(providerId)) return providerConfigFingerprints.get(providerId);
+  let fingerprint = "provider-config-unavailable";
+  try {
+    const registry = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
+    const contracts = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_contracts.json"), "utf8"));
+    const payload = canonicalize({
+      source: providerSourceFingerprint,
+      registryPolicy: registry.policy,
+      registryProvider: registry.providers?.[providerId],
+      contractPolicy: contracts.policy,
+      contractProvider: contracts.providers?.[providerId],
+    });
+    fingerprint = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  } catch { /* a missing policy must force a cache miss, not bless stale results */ }
+  providerConfigFingerprints.set(providerId, fingerprint);
+  return fingerprint;
+}
 
 // youtube_transformative_policy.json's own note already claims this adapter "reads this same 180s
 // default" -- it used to hardcode a second copy instead, so tightening the policy would have left
@@ -60,6 +95,7 @@ function resizedUnsplashUrl(value) {
 function providerCacheFile(providerId, query, options = {}) {
   const key = JSON.stringify({
     version: PROVIDER_CACHE_VERSION,
+    configFingerprint: providerConfigFingerprint(providerId),
     providerId,
     query,
     limit: Number(options.limit || 0),

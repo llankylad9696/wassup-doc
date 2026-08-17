@@ -24,6 +24,28 @@ import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 
+// BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
+// materializer used to hash that same source/object/artifact once per alias, even though this
+// process never mutates those files in place. Memoize only within this run and bind the entry to
+// the full file stat tuple; a rewrite, replacement, or truncation invalidates the entry before it
+// can be reused. The cap prevents a pathological shortlist from turning this optimization into a
+// second unbounded cache. Evidence still records and verifies the real SHA-256 value.
+const HASH_MEMO_LIMIT = 4096;
+const hashMemo = new Map();
+function memoizedSha256File(file) {
+  const absolute = path.resolve(file);
+  let stat;
+  try { stat = fs.statSync(absolute); }
+  catch { return sha256File(absolute); }
+  const signature = `${stat.dev}|${stat.ino}|${stat.size}|${stat.mtimeMs}|${stat.ctimeMs}`;
+  const prior = hashMemo.get(absolute);
+  if (prior?.signature === signature) return prior.hash;
+  const hash = sha256File(absolute);
+  if (hashMemo.size >= HASH_MEMO_LIMIT) hashMemo.delete(hashMemo.keys().next().value);
+  hashMemo.set(absolute, {signature, hash});
+  return hash;
+}
+
 // Library-sourced candidates carry an absolute local path (not an http(s) URL) in downloadUrl.
 // Everywhere the pipeline would otherwise fetch a URL, route through this so a verified reuse
 // never re-downloads anything -- it is already on disk.
@@ -918,7 +940,7 @@ function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
     v:1,provider:String(selected.provider||""),providerId:String(selected.providerId||""),mediaType:String(selected.mediaType||""),
     recordUrl:stableSourceUrl(selected.recordUrl||selected.downloadLocation||sourceUrl),sourceUrl:stableSourceUrl(sourceUrl),
     rendition:{width:Number(selected.width||0),height:Number(selected.height||0),duration:Number(selected.duration||0)},
-    local:local?{realpath:local,sha256:sha256File(local)}:null,
+    local:local?{realpath:local,sha256:memoizedSha256File(local)}:null,
   }));
 }
 async function verifyMaterializedKind(file, expectedKind) {
@@ -936,7 +958,7 @@ async function verifyMaterializedKind(file, expectedKind) {
   } catch { return false; }
 }
 function linkOrCopyAtomic(source,dest) {
-  if(fs.existsSync(dest)&&sha256File(dest)===sha256File(source))return;
+  if(fs.existsSync(dest)&&memoizedSha256File(dest)===memoizedSha256File(source))return;
   fs.mkdirSync(path.dirname(dest),{recursive:true});
   const tmp=`${dest}.${process.pid}.${crypto.randomUUID()}.tmp`;
   try { fs.linkSync(source,tmp); } catch { fs.copyFileSync(source,tmp); }
@@ -948,7 +970,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
   const reusable=async()=>{
     try {
       const index=readJson(indexFile),file=path.resolve(objectDir,index.file||"");
-      if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||sha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
+      if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||memoizedSha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
       return {file,objectDir,sourceKey,batchHash,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
     } catch { return null; }
   };
@@ -960,9 +982,9 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
       ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
       : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
     if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
-    const mediaSha256=sha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
+    const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
     if(fs.existsSync(file)){
-      if(sha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
+      if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
       else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
     }
     fs.renameSync(temp,file);
@@ -992,7 +1014,7 @@ async function reviewArtifactObject(selected,shared) {
   const reusable=async()=>{
     if(!prior?.file||!prior?.artifactSha256)return null;
     const file=path.resolve(shared.objectDir,prior.file);
-    if(!file.startsWith(`${shared.objectDir}${path.sep}`)||!fs.existsSync(file)||sha256File(file)!==prior.artifactSha256||!(await verifyMaterializedKind(file,"image")))return null;
+    if(!file.startsWith(`${shared.objectDir}${path.sep}`)||!fs.existsSync(file)||memoizedSha256File(file)!==prior.artifactSha256||!(await verifyMaterializedKind(file,"image")))return null;
     return {file,artifactSha256:prior.artifactSha256,artifactType,faceCheck};
   };
   const cached=await reusable();if(cached)return cached;
@@ -1007,8 +1029,8 @@ async function reviewArtifactObject(selected,shared) {
   try {
     if(artifactType==="strip")makeStrip(shared.file,temp);else makeWaveform(shared.file,temp);
     if(!(await verifyMaterializedKind(temp,"image")))throw new Error(`canonical ${artifactType} failed image verification`);
-    const artifactSha256=sha256File(temp);
-    if(fs.existsSync(file)&&sha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
+    const artifactSha256=memoizedSha256File(temp);
+    if(fs.existsSync(file)&&memoizedSha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
     else { fs.rmSync(file,{force:true});fs.renameSync(temp,file); }
     writeJson(metadataFile,artifactMeta(file,artifactSha256));
     return {file,artifactSha256,artifactType,faceCheck};
@@ -1152,11 +1174,11 @@ async function materializeStrips() {
     if (!source) return true; // remote: nothing cheap to compare against
     const recorded = selected.reviewEvidence?.sourceSha256;
     if (!recorded) return false; // no recorded provenance -- re-materialize and record it
-    return sha256File(source) === recorded;
+    return memoizedSha256File(source) === recorded;
   };
   const sourceHashOf = (selected) => {
     const source = localCandidateSource(selected);
-    return source ? sha256File(source) : null;
+    return source ? memoizedSha256File(source) : null;
   };
   // CACHE-FIRST SCHEDULING (2026-08-17): the previous implementation checked this exact
   // condition only inside materializeOne(), after opening/verifying the shared source object and
@@ -1172,8 +1194,8 @@ async function materializeStrips() {
     if (selected.reviewEvidence?.batchHash !== batchHash || selected.reviewEvidence?.candidateId !== id || !existingArtifactRel) return false;
     const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
     const local = localCandidateSource(selected);
-    const sourceUnchanged = !local || (selected.reviewEvidence.sourceSha256 && sha256File(local) === selected.reviewEvidence.sourceSha256);
-    return Boolean(sourceUnchanged && fs.existsSync(existingArtifactAbs) && sha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256);
+    const sourceUnchanged = !local || (selected.reviewEvidence.sourceSha256 && memoizedSha256File(local) === selected.reviewEvidence.sourceSha256);
+    return Boolean(sourceUnchanged && fs.existsSync(existingArtifactAbs) && memoizedSha256File(existingArtifactAbs) === selected.reviewEvidence.artifactSha256);
   };
   const sourceGroups=new Map(), pendingMaterializeJobs=[];
   let cachedAliases=0;
@@ -1219,7 +1241,7 @@ async function materializeStrips() {
           // master (a full TV episode, not a clip) is never going to win review anyway, so cap
           // review downloads well below the 4GB production ceiling and skip it fast instead of
           // spending many minutes fully downloading something that was never going to be picked.
-          if (!cachedCopyIsCurrent(selected, mediaFile) || sha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
+          if (!cachedCopyIsCurrent(selected, mediaFile) || memoizedSha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
           if (selected.provider === "youtube" && canonical.faceCheck) {
             const faceCheck = canonical.faceCheck;
             selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold ${faceCheck.threshold})`;
@@ -1232,7 +1254,7 @@ async function materializeStrips() {
         } else if (selected.mediaType === "audio") {
           const ext = extnameOf(selected.downloadUrl) || ".mp3";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);
-          if (!cachedCopyIsCurrent(selected, mediaFile) || sha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
+          if (!cachedCopyIsCurrent(selected, mediaFile) || memoizedSha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
           const waveformFile = path.join(stripsDir, `${stem}_waveform.png`);
           linkOrCopyAtomic(canonical.file,waveformFile);
           selected.localReviewMedia = path.relative(ROOT,mediaFile);
@@ -1241,7 +1263,7 @@ async function materializeStrips() {
           selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         } else {
           const previewFile = path.join(previewsDir, `${stem}.jpg`);
-          if (!cachedCopyIsCurrent(selected, previewFile) || sha256File(previewFile)!==canonical.artifactSha256) linkOrCopyAtomic(canonical.file,previewFile);
+          if (!cachedCopyIsCurrent(selected, previewFile) || memoizedSha256File(previewFile)!==canonical.artifactSha256) linkOrCopyAtomic(canonical.file,previewFile);
           selected.localPreview = path.relative(ROOT, previewFile);
           selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         }
