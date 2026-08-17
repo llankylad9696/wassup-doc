@@ -140,6 +140,51 @@ function writeProviderCache(file, result) {
   fs.renameSync(temporary, file);
 }
 
+// BOUNDED CACHE MAINTENANCE (2026-08-17): provider discovery entries are disposable and expire
+// after the same TTL used by readProviderCache(). Keep cleanup deliberately separate from lookup:
+// S15 never performs a destructive sweep, and a maintenance caller can bound both directory work
+// and deletions. Only regular, immediate-child .json files in this exact cache directory qualify;
+// temp files, directories, symlinks, fresh entries, and anything outside the directory are ignored.
+export function sweepExpiredProviderSearchCache({
+  root = process.cwd(),
+  now = Date.now(),
+  ttlMs = PROVIDER_CACHE_TTL_MS,
+  maxDeletes = 100,
+  maxScans = 1000,
+} = {}) {
+  const projectRoot = path.resolve(root);
+  const cacheDir = path.resolve(projectRoot, "build", "task_cache", "provider_search");
+  const expectedParent = path.join(projectRoot, "build", "task_cache");
+  if (path.dirname(cacheDir) !== expectedParent) throw new Error("provider-search cache path escaped project root");
+  const currentMs = now instanceof Date ? now.getTime() : Number(now);
+  if (!Number.isFinite(currentMs) || !Number.isFinite(ttlMs) || ttlMs < 0) throw new Error("provider-search cache sweep requires finite now and non-negative ttlMs");
+  if (!Number.isInteger(maxDeletes) || maxDeletes < 0 || !Number.isInteger(maxScans) || maxScans < 0) throw new Error("provider-search cache sweep bounds must be non-negative integers");
+  if (!fs.existsSync(cacheDir)) return {directory: cacheDir, scanned: 0, expired: 0, deleted: 0, skipped: 0, bounded: false};
+  const cacheStat = fs.lstatSync(cacheDir);
+  if (!cacheStat.isDirectory() || cacheStat.isSymbolicLink()) throw new Error("provider-search cache path is not a real directory");
+
+  const result = {directory: cacheDir, scanned: 0, expired: 0, deleted: 0, skipped: 0, bounded: false};
+  const entries = fs.readdirSync(cacheDir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (result.scanned >= maxScans) { result.bounded = true; break; }
+    result.scanned++;
+    if (!entry.isFile() || !entry.name.endsWith(".json") || entry.name.includes(".tmp")) { result.skipped++; continue; }
+    const file = path.resolve(cacheDir, entry.name);
+    const relative = path.relative(cacheDir, file);
+    if (!relative || relative.startsWith(".." + path.sep) || path.isAbsolute(relative) || path.dirname(file) !== cacheDir) { result.skipped++; continue; }
+    let stat;
+    try { stat = fs.lstatSync(file); } catch { result.skipped++; continue; }
+    if (!stat.isFile() || currentMs - stat.mtimeMs <= ttlMs) { result.skipped++; continue; }
+    result.expired++;
+    if (result.deleted >= maxDeletes) { result.bounded = true; continue; }
+    try { fs.unlinkSync(file); result.deleted++; } catch (error) {
+      if (error?.code !== "ENOENT") result.skipped++;
+    }
+  }
+  if (result.scanned < entries.length && result.scanned >= maxScans) result.bounded = true;
+  return result;
+}
+
 // Generic scene/photography words that describe *how* a shot looks rather than *what* it
 // depicts. Query text is full of these ("close up", "jar", "pantry"); keyword-search
 // providers with thin libraries (observed: Pixabay) will happily return a completely
