@@ -4,11 +4,11 @@
   "initialReviewBudgetPerBeat": 3,
   "maxExpansionRounds": 3,
   "maxReviewedPerBeat": 6,
-  "maxNewJudgmentsPerRun": 36,
+  "maxNewJudgmentsPerRun": 48,
   "notes": [
     "initialReviewBudgetPerBeat is how many candidates from a beat's review RESERVOIR are activated for semantic review before whole-video feasibility is known. It is deliberately NOT the shortlist/reservoir width: the reservoir exists so the adaptive frontier and the global selector have real alternatives to reach for, and equating the two is what made the frontier unable to control spend (measured: 170 judgements over 26 beats, 0 adaptive expansions).",
     "3 is the current Phase-2 bootstrap/cost-policy default, not a universal architectural constant. A later cost/quality policy may resolve a different budget per channel, format, or beat risk without changing reviewer code -- which is why this value lives here and not as a literal in lib/review_frontier.mjs.",
     "A cached ledger verdict makes an ACTIVATED candidate free. It never activates a candidate on its own -- see lib/review_frontier.mjs's frontier-membership note.",
-    "The bounds below are the pre-existing adaptive-frontier limits, moved here so every review-cost input is owned in one place. Environment variables REVIEW_FRONTIER_MAX_ROUNDS / MAX_PER_BEAT / MAX_JUDGMENTS / INITIAL_REVIEW_BUDGET still override for diagnosis."
+    "The bounds below are the pre-existing adaptive-frontier limits, moved here so every review-cost input is owned in one place. maxNewJudgmentsPerRun is 48 so a single bounded frontier can cover the measured 43-gap EP002 recovery without a second S12-S14 cycle; it does not relax semantic floors or reuse constraints. Environment variables REVIEW_FRONTIER_MAX_ROUNDS / MAX_PER_BEAT / MAX_JUDGMENTS / INITIAL_REVIEW_BUDGET still override for diagnosis."
   ]
 }
