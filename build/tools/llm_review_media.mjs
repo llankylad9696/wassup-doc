@@ -218,6 +218,67 @@ if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this
 // Which model actually judged, not which model was configured: the routing chain falls back per call,
 // so the configured model and the deciding one are frequently different.
 const reviewerModels = new Set();
+// A native Qwen transport failure is not an editorial miss.  Keep a run-scoped circuit for
+// repeated unknown native-media failures so one broken Omni route cannot be retried once per
+// remaining beat while the same Gemini bridge is already available.  The circuit is deliberately
+// in-memory: persisted provider backoff remains the cross-process authority, while this narrower
+// guard prevents a single run from rediscovering the same transport defect over and over.
+const qwenRunUnavailable = new Set();
+const qwenRunFailureStreak = new Map();
+const reviewMetrics = {
+  startedAt: Date.now(),
+  reviewTaskCalls: 0,
+  comparativeBatches: 0,
+  ledgerHits: 0,
+  qwenRunCircuits: [],
+};
+
+function noteQwenNativeFailure(taskName, model, result) {
+  const errorClass = String(result?.errorClass || "").toLowerCase();
+  if (!result?.fallback || errorClass !== "unknown") return false;
+  const key = `${taskName}\0${model}`;
+  const streak = (qwenRunFailureStreak.get(key) || 0) + 1;
+  qwenRunFailureStreak.set(key, streak);
+  if (streak < 2) return false;
+  if (!qwenRunUnavailable.has(taskName)) {
+    qwenRunUnavailable.add(taskName);
+    reviewMetrics.qwenRunCircuits.push({ taskName, model, reason: "repeated-native-transport-unknown", streak });
+  }
+  return true;
+}
+
+function noteQwenSuccess(taskName, model, result) {
+  if (!result || result.fallback) return;
+  qwenRunFailureStreak.delete(`${taskName}\0${model}`);
+}
+
+let reviewMetricsWritten = false;
+function writeReviewMetrics(status = "exit") {
+  if (reviewMetricsWritten) return;
+  reviewMetricsWritten = true;
+  try {
+    const verdicts = selectionDoc?.candidateVerdicts || {};
+    const candidateVerdictRows = Object.values(verdicts).reduce((sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0), 0);
+    const dir = path.join(ROOT, "build", "analytics");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, "media_review_metrics.jsonl"), `${JSON.stringify({
+      schemaVersion: 1,
+      at: new Date().toISOString(),
+      episode: EP,
+      stageRunId: REVIEWER_RUN_ID || null,
+      status,
+      durationMs: Date.now() - reviewMetrics.startedAt,
+      selectedBeats: Object.keys(sheet?.items || {}).length,
+      candidateVerdictRows,
+      reviewTaskCalls: reviewMetrics.reviewTaskCalls,
+      comparativeBatches: reviewMetrics.comparativeBatches,
+      ledgerHits: reviewMetrics.ledgerHits,
+      qwenRunCircuits: reviewMetrics.qwenRunCircuits,
+      reviewerModels: [...reviewerModels],
+    })}\n`, { encoding: "utf8" });
+  } catch { /* metrics are diagnostic only; never change review authority */ }
+}
+process.on("exit", () => writeReviewMetrics(process.exitCode === 0 ? "pass" : `exit-${process.exitCode ?? 1}`));
 // Shared quota-state failures are local infrastructure failures. Stop the review frontier after
 // the first one so a restricted worker cannot emit hundreds of identical lock errors.
 let quotaStateBlocked = null;
@@ -241,6 +302,7 @@ async function runMediaReviewTask(input) {
   if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
   const media = Array.isArray(input.media) ? input.media : [];
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
+  const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
     // Visual strips are the high-volume lane. Start with the fastest free VL model, then
@@ -256,9 +318,10 @@ async function runMediaReviewTask(input) {
   // unavailable too.
   const qwenLaneState = QWEN_MEDIA_ENABLED ? taskNames.map((taskName) => {
     const model = ROUTING.tasks?.[taskName]?.model || "";
-    return { taskName, model, cooling: qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
+    const runUnavailable = qwenRunUnavailable.has(taskName);
+    return { taskName, model, runUnavailable, cooling: runUnavailable || qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
   }) : [];
-  const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.cooling && !row.hot).map((row) => row.taskName);
+  const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.runUnavailable && !row.cooling && !row.hot).map((row) => row.taskName);
   const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 &&
     (qwenRunnableTaskNames.length === 0 || qwenProviderHot());
   const qwenNextEligibleAt = qwenPoolDeferred
@@ -286,10 +349,28 @@ async function runMediaReviewTask(input) {
   const dispatchTaskNames = QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : taskNames;
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
     const taskName = dispatchTaskNames[index];
+    reviewMetrics.reviewTaskCalls += 1;
     primary = await runLlmTask(ROOT, taskName, input);
+    const model = ROUTING.tasks?.[taskName]?.model || "";
+    if (QWEN_MEDIA_ENABLED && nativeMedia) {
+      if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
+      else noteQwenSuccess(taskName, model, primary);
+    }
     if (primary?.errorClass === "quota-state-unavailable") {
       quotaStateBlocked = primary;
       return primary;
+    }
+    // Qwen Omni can return an empty/symbolic response for native video/audio on a deployment that
+    // otherwise accepts image requests.  Bridge this narrow transport class immediately to the
+    // configured free Gemini media lane instead of returning it to the candidate loop, which would
+    // rediscover the same failure for every unresolved beat.
+    if (QWEN_MEDIA_ENABLED && nativeMedia && primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") {
+      if (FREE_GEMINI_MEDIA_FALLBACK) {
+        reviewMetrics.reviewTaskCalls += 1;
+        const gemini = await runLlmTask(ROOT, "media-review", input);
+        if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
+      }
+      return { ...primary, qwenDeferred: true, qwenTransportUnavailable: qwenRunUnavailable.has(taskName) };
     }
     if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
     // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
@@ -297,22 +378,13 @@ async function runMediaReviewTask(input) {
     // a rate-limit fallback. If both siblings are unavailable, the supervisor gets a bounded
     // provider defer and persists nextEligibleAt for all sibling episodes.
   }
-  // Some Model Studio workspace deployments return a symbolic/empty transport failure for a
-  // native video/audio request even when the media is within the documented Qwen inline limit.
-  // This is a capability-transport mismatch, not a semantic verdict. The established Gemini
-  // free lane can inspect the same native payload, so bridge only this narrow native-media
-  // `unknown` class; image/strip unknowns and auth/schema failures remain fail-closed.
-  const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
-  if (QWEN_MEDIA_ENABLED && primary?.fallback && nativeMedia && String(primary.errorClass || "").toLowerCase() === "unknown" && FREE_GEMINI_MEDIA_FALLBACK) {
-    const gemini = await runLlmTask(ROOT, "media-review", input);
-    if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
-  }
   if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only
   // after every authorized Qwen lane has produced a bounded rate-limit result.  The bridge defaults
   // on for the configured free-tier lanes and can be disabled with its env flag. Unknown/auth/schema failures still
   // return fail-closed; a Gemini rate-limit result is surfaced as the same provider defer.
   if (FREE_GEMINI_MEDIA_FALLBACK) {
+    reviewMetrics.reviewTaskCalls += 1;
     const gemini = await runLlmTask(ROOT, "media-review", input);
     if (!gemini?.fallback || !isRateLimitFailure(gemini)) {
       return { ...gemini, qwenDeferred: true, freeGeminiFallback: true };
@@ -656,6 +728,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null) {
   // selections.json and only failing later at history:apply -- confirmed live, this exact gap.
   const ledgerRelevanceValid = !candidate.relevanceWarning || String(ledgerHit?.verdict?.selection?.relevanceOverride || "").trim().length >= 40;
   if (ledgerHit && ledgerWindowValid(candidate.mediaType) && ledgerRelevanceValid) {
+    reviewMetrics.ledgerHits += 1;
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
     // A replayed verdict is still that model's judgement, so it belongs in the attestation's list of
     // reviewers. Only fresh calls used to register here, which meant a run served entirely from the
@@ -819,6 +892,7 @@ async function comparativeAttempts(name, record, candidates) {
   }
   const batch = buildComparativeBatch(prepared.map(row => ({ candidate: row.candidate, mimeType: row.built.mimeType, base64: row.base64, prompt: row.built.prompt })));
   if (!batch) return null;
+  reviewMetrics.comparativeBatches += 1;
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
     const result = await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP });
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
