@@ -2136,6 +2136,13 @@ export class AutopilotSupervisor {
         });
         if (qualityRecovery?.exhausted) {
           const terminalMeta = before.persistentSupervisor?.terminalMissRecovery;
+          const terminalCandidateRows = (() => {
+            try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
+            catch { return {}; }
+          })();
+          const terminalEligible = qualityRecovery.gaps.length > 0 && qualityRecovery.gaps.every((gap) =>
+            gap?.classification?.kind === "illustrative-terminal" &&
+            terminalCandidateRows[gap.name]?.mediaType === "image");
           // A pre-8067bfa terminal bridge could write a resolvable subset before discovering an
           // incomplete-coverage gap.  Repair that exact reversible shape before another S15 pass;
           // never hand-edit the job or silently treat the partial conversion as completion.
@@ -2192,7 +2199,7 @@ export class AutopilotSupervisor {
             });
             return {status: "progressed", stage: before.id, nextStage: before.id, partialTerminalReviewRepair: true, restoredGaps: repairedGapCount};
           }
-          if (job.state?.qualityGapRecovery?.terminalMissRecovery?.batchHash === qualityRecovery.batchHash) {
+          if (terminalEligible && job.state?.qualityGapRecovery?.terminalMissRecovery?.batchHash === qualityRecovery.batchHash) {
             const message = "terminal review-quality recovery was already attempted for this candidate batch";
             this.persist(dir, job, {
               status: "failed-nonretryable",
@@ -2208,13 +2215,6 @@ export class AutopilotSupervisor {
           // audio gap must remain unresolved rather than being handed to a
           // generated-image route that will (correctly) reject them after doing
           // another journaled stage launch.
-          const terminalCandidateRows = (() => {
-            try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
-            catch { return {}; }
-          })();
-          const terminalEligible = qualityRecovery.gaps.length > 0 && qualityRecovery.gaps.every((gap) =>
-            gap?.classification?.kind === "illustrative-terminal" &&
-            terminalCandidateRows[gap.name]?.mediaType === "image");
           if (terminalMeta?.packageScript && terminalMeta?.verifyPackageScript && terminalEligible) {
             // The terminal bridge is supervisor-owned and one-shot.  It receives a job-scoped,
             // hash-bound proof rather than trusting a caller-provided "--max" override, then runs
