@@ -515,7 +515,7 @@ const markTransportRetry = (name, value) => {
 // Without this distinction a successful Qwen request could still leave the old marker on disk and
 // force the supervisor to return exit 75 forever, mistaking a real semantic result for an outage.
 const currentTransportFailure = (value) => Boolean(
-  transportClassFor(value) || value?.rateLimitBlocked === true
+  transportClassFor(value) || value?.rateLimitBlocked === true || value?.transportFailure === true
 );
 
 // Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
@@ -1282,7 +1282,18 @@ async function scoreBeatInternal(name, onlyIds = null) {
     }
     const first = results.find((r) => r?.errorClass || r?.error || r?.fallback) || results[0];
     const rateLimitBlocked = results.some(isRateLimitFailure);
-    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, costUsd: totalCostUsd };
+    // A beat-level failure can lose the provider's nested error when every candidate was
+    // rejected before summarizeBeat() runs. Preserve the aggregate transport fact so a
+    // transport-only retry marker is not consumed merely because the reducer's short error says
+    // "no candidate". A marker is consumed only by a usable semantic/fail-closed result; an
+    // allocation whose entire attempted pool was transport/rate limited remains retryable.
+    const transportResults = results.filter((result) => Boolean(transportClassFor(result) || result?.rateLimitBlocked === true));
+    const transportFailure = results.length > 0 && transportResults.length === results.length;
+    const transportClasses = new Set(transportResults.map((result) => transportClassFor(result)).filter(Boolean));
+    const transportClass = transportClasses.has("rate-limit") && transportClasses.has("network-transport")
+      ? "mixed-provider"
+      : ([...transportClasses][0] || null);
+    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass, costUsd: totalCostUsd };
   }
   return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
 }
