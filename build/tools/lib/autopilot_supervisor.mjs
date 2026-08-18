@@ -2855,11 +2855,20 @@ export class AutopilotSupervisor {
         // in selections.json, so do not widen this targeted marker to every selected beat: that
         // would reopen the initial review budget and defeat sparse recovery.
         try {
+          const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
           const candidates = readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"));
+          const frontierDoc = readJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"));
+          const actionDoc = readJson(path.join(this.root, "assets", "history", "_review", "action_window_recovery.json"));
+          const sparseNames = [...new Set([
+            ...(frontierDoc?.schemaVersion === 1 && frontierDoc.batchHash === candidates?.batchHash && (!frontierDoc.episode || frontierDoc.episode === job.episode) && Array.isArray(frontierDoc.pairs) ? frontierDoc.pairs.map(row => row?.name) : []),
+            ...(actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash && (!actionDoc.episode || actionDoc.episode === job.episode) && Array.isArray(actionDoc.rows) ? actionDoc.rows.map(row => row?.name) : []),
+          ].filter(name => typeof name === "string" && name))].sort();
+          const marker = readJson(markerPath);
+          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && sparseNames.length && (marker.names || []).length > sparseNames.length)
+            atomicJson(markerPath, {...marker, names: sparseNames, narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
           const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
           const actionPath = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
           const manifest = readJson(recoveryPath);
-          const actionDoc = readJson(actionPath);
           const shortlistItems = readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {};
           if (manifest?.episode === job.episode && manifest.batchHash === candidates?.batchHash && actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash) {
             const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems: candidates.items || {}, shortlistItems});
