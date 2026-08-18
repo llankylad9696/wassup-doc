@@ -2095,6 +2095,20 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       failures.every((f) => !f.results?.length) &&
       failures.every((f) => ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(String(f?.errorClass || "").toLowerCase()) ||
         /fetch failed|timed? ?out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
+    // Some provider adapters surface a typed network/rate result only on their nested attempt
+    // rows, while the beat reducer carries a minimal failure object.  If the aggregate predicate
+    // already proves this pass is transport/rate-only, backfill the sparse retry names before
+    // exiting.  This keeps a cooldown from silently becoming a broad semantic replay on the next
+    // supervisor poll, without classifying mixed semantic/provider failures as transport.
+    if (rateLimitOnlyFailures || providerTransportOnlyFailures) {
+      for (const failure of failures) {
+        if (!failure?.name) continue;
+        const classification = rateLimitOnlyFailures ? "rate-limit" : "network-transport";
+        transportRetryNames.add(failure.name);
+        transportRetryClasses.set(failure.name, classification);
+      }
+      persistTransportRetry();
+    }
     if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || rateLimitBlocked || geminiCapacityCooling() || transportPending) process.exit(75);
     process.exit(1);
   }

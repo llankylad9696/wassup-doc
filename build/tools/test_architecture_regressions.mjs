@@ -354,7 +354,7 @@ assert(/media-review-current-v1/.test(read("build/tools/lib/recovery_resolver.mj
 const llmClientSrc=read("build/tools/lib/llm_client.mjs");
 const capabilityRefreshSrc=read("build/tools/refresh_capabilities.mjs");
 assert(/fetch failed/.test(llmClientSrc)&&/networkTransport/.test(llmClientSrc)&&/llm-client-transport-circuit/.test(llmClientSrc),"plain fetch transport failures must be classified, cooled down, and circuit after two same-model attempts");
-assert(/providerTransportOnlyFailures/.test(mediaReviewSrc)&&/process\.exit\(75\)/.test(mediaReviewSrc),"an all-transport media-review pass must defer instead of terminalizing semantic gaps");
+assert(/providerTransportOnlyFailures/.test(mediaReviewSrc)&&/persistTransportRetry\(\)/.test(mediaReviewSrc)&&/process\.exit\(75\)/.test(mediaReviewSrc),"an all-transport media-review pass must persist a sparse retry frontier before deferring instead of terminalizing semantic gaps");
 assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(llmClientSrc),"Gemini 429 handling must cool down the whole shared model quota, not rotate through every key");
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/recordCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared quota state");
