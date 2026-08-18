@@ -29,7 +29,7 @@ import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
-import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
+import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
@@ -536,6 +536,7 @@ async function runMediaReviewTask(input) {
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
+selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN", provisionalSelections: {}, unresolved: []};
 // RESUMABLE FRONTIER CHECKPOINT (2026-08-15). An interrupted --all run must not throw away the
 // beat verdicts it already flushed: doing so re-hashes/re-reads the entire batch and can retransmit
 // uncached media on every restart. Preserve rows only when the immutable batch, producer run, and
@@ -1355,6 +1356,7 @@ function assembleSelection(beat, winnerId, reviewTier) {
 }
 
 const flush = () => {
+  selectionDoc.schemaVersion = 2;
   selectionDoc.batchHash = sheet.batchHash;
   selectionDoc.reviewerRole = "independent-media-critic";
   selectionDoc.reviewerRunId = REVIEWER_RUN_ID;
@@ -1732,24 +1734,6 @@ const run = async () => {
     console.error(`  recorded in ${path.relative(ROOT, requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
 
-  // A globally infeasible graph can still contain a real, complete assignment for every
-  // schedulable beat.  Preserve that evidence before refusing the unresolved binding beats:
-  // history:review can then independently verify the valid selections while the typed
-  // shortlist_gaps/misses path handles only the unresolved names.  The old all-or-nothing
-  // branch discarded this valid subset, so terminal gap conversion left selections.json empty
-  // and made the independent verifier reject otherwise usable review evidence.
-  const writeAssignmentSelections = (candidateAssignment) => {
-    if (candidateAssignment?.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") return 0;
-    let written = 0;
-    for (const chosen of candidateAssignment.selections || []) {
-      const scored = scoredBeats.get(chosen.name);
-      if (!scored) throw new Error(`assignment selected ${chosen.name} without a scored review result`);
-      const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
-      selectionDoc.items[chosen.name] = assembled.selection;
-      written += 1;
-    }
-    return written;
-  };
   if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
     // behaviour this stage exists to replace, and it would write an edit that violates the cap.
@@ -1764,11 +1748,28 @@ const run = async () => {
       console.error(`  REVIEW FRONTIER: ${frontier.status}${frontier.bound ? ` -- bound reached: ${frontier.bound}` : ""}`);
       if (frontier.reason) console.error(`    ${frontier.reason}`);
     }
-    const partialCount = writeAssignmentSelections(resolved.assignmentOverSchedulable);
-    if (partialCount) {
-      flush();
-      console.error(`llm_review_media: preserved ${partialCount} schedulable selection(s); unresolved binding beats remain typed review-quality gaps.`);
-    }
+    // Keep a deterministic, conflict-free checkpoint for the review evidence that is already
+    // usable, but never put it in selectionDoc.items: that map is reserved for FINAL_SELECTED rows
+    // and is the input consumed by history:apply. An unresolved beat can still displace a
+    // provisional pick when the next candidate-widening pass completes the graph.
+    const partial = assignPartial(schedulable);
+    selectionDoc.items = {};
+    selectionDoc.assignmentState = {
+      status: "INCOMPLETE",
+      candidateBatchHash: sheet.batchHash,
+      finalSelections: 0,
+      provisionalSelections: Object.fromEntries(partial.selections.map(chosen => {
+        const scored = scoredBeats.get(chosen.name);
+        if (!scored) throw new Error(`partial assignment selected ${chosen.name} without a scored review result`);
+        const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
+        return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];
+      })),
+      unresolved: [...new Set([...partial.unresolved, ...failures.map(f => f.name).filter(Boolean)])].sort(),
+      solverStatus: assignment.status,
+      updatedAt: new Date().toISOString(),
+    };
+    flush();
+    console.error(`llm_review_media: preserved ${partial.selections.length} provisional review selection(s); ${selectionDoc.assignmentState.unresolved.length} beat(s) remain unresolved and cannot be applied.`);
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
     persistResourcingGaps(failures);
@@ -1809,6 +1810,15 @@ const run = async () => {
     const traded = chosen.concededTo ? ` (second choice; ${chosen.concededTo.preferredId} at ${chosen.concededTo.preferredWeighted.toFixed(1)} went elsewhere to keep the video schedulable)` : "";
     console.log(`  ${chosen.name}: pick ${chosen.assetId} at ${chosen.weighted.toFixed(1)}/100${traded}`);
   }
+  selectionDoc.assignmentState = {
+    status: "COMPLETE",
+    candidateBatchHash: sheet.batchHash,
+    finalSelections: assignment.selections.length,
+    provisionalSelections: {},
+    unresolved: [],
+    solverStatus: assignment.status,
+    updatedAt: new Date().toISOString(),
+  };
   flush();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);

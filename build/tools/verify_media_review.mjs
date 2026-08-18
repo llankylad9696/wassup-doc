@@ -23,6 +23,9 @@ const sheet = read(CANDIDATES), selectionDoc = read(SELECTIONS);
 const runId = String(process.env.STAGE_RUN_ID || ""), agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
 if (!runId || !sheet.producerRunId || runId === sheet.producerRunId) throw new Error("independent review must run in a new machine-issued stage, separate from candidate generation");
 if (selectionDoc.batchHash !== sheet.batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items) throw new Error("selections must bind to the current batch and declare independent-media-critic");
+if (!selectionDoc.assignmentState || selectionDoc.assignmentState.candidateBatchHash !== sheet.batchHash || selectionDoc.assignmentState.status !== "COMPLETE" || Object.keys(selectionDoc.assignmentState.provisionalSelections || {}).length || Number(selectionDoc.assignmentState.finalSelections) !== Object.keys(selectionDoc.items).length) {
+  throw new Error("selections carry an incomplete or provisional global assignment; history:review may not attest a partial graph, and no provisional pick may reach apply");
+}
 // TWO SEPARATIONS, NOT ONE (2026-08-07). The check above proves THIS verification stage is separate
 // from candidate production. It said nothing about the stage that actually drafted the verdicts:
 // selections.json declared the role "independent-media-critic" and carried no run id, so a draft

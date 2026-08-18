@@ -149,3 +149,39 @@ export function assignGlobally(graph) {
     }));
   return { status: "SEMANTIC_PASS_GRAPH_INFEASIBLE", steps, starvedBeats: starved, oversubscribedBeats: constrained, bindingBeats };
 }
+
+// A partial assignment is an evidence checkpoint, never a final edit decision.  It is useful when
+// the exact solver has proved that the whole graph is currently infeasible: reviewed candidates for
+// the beats that can be placed still have value, but an unresolved beat may later force one of these
+// choices to move.  Keep this reducer deterministic and use the same content-identity spacing rule
+// as the final solver; callers must persist the result outside the final `items` map and mark it
+// PROVISIONALLY_SELECTED so apply/attestation cannot mistake it for a complete assignment.
+export function assignPartial(graph) {
+  const ordered = [...graph].sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)));
+  const assignment = new Map();
+  const selections = [];
+  const unresolved = [];
+  for (const beat of ordered) {
+    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate.contentHash));
+    if (!chosen) {
+      unresolved.push(beat.name);
+      continue;
+    }
+    assignment.set(beat.order, chosen);
+    selections.push({
+      name: beat.name,
+      order: beat.order,
+      assetId: chosen.id,
+      contentHash: chosen.contentHash,
+      reviewTier: chosen.passesFloor ? "strict" : "tolerant",
+      weighted: chosen.weighted,
+      selectionState: "PROVISIONALLY_SELECTED",
+    });
+  }
+  return {
+    status: "SEMANTIC_PASS_GRAPH_PARTIAL",
+    selections,
+    unresolved,
+    steps: ordered.length,
+  };
+}
