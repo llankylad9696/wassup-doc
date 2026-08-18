@@ -12,7 +12,11 @@ const root = process.cwd(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "phase35
 const syntheticEpisode = ["EP", "001"].join("");
 const copy = rel => { const src=path.join(root,rel), dst=path.join(tmp,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true}); };
 for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","scripts/phase35_closure.ps1"]) copy(rel);
-const runAudit = dir => spawnSync(process.execPath,[path.join(dir,"build/tools/phase35_closure_audit.mjs")],{cwd:dir,encoding:"utf8",env:{...process.env,PHASE35_ROOT:dir}});
+// The closure auditor intentionally reports the full protected-runtime union. Keep the test
+// harness bounded without truncating that evidence (the old default maxBuffer returned status
+// null/ENOBUFS on a healthy checkout, making the regression look like an audit failure).
+const spawnOptions = env => ({cwd:env.cwd,encoding:"utf8",maxBuffer:32 * 1024 * 1024,env:env.env});
+const runAudit = dir => spawnSync(process.execPath,[path.join(dir,"build/tools/phase35_closure_audit.mjs")],spawnOptions({cwd:dir,env:{...process.env,PHASE35_ROOT:dir}}));
 const expectAuditFail = (mutate, needle) => { const before=fs.readFileSync(path.join(tmp,"package.json")); mutate(); const result=runAudit(tmp); assert.notEqual(result.status,0,needle); assert(result.stdout.includes(needle),`${needle} finding missing: ${result.stdout}`); fs.writeFileSync(path.join(tmp,"package.json"),before); };
 
 const pkgFile=path.join(tmp,"package.json"), mapFile=path.join(tmp,"production/EXECUTION_MAP.json");
@@ -54,7 +58,7 @@ s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxSta
 
 const briefRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-brief-")); const briefEpisode=["EP","002"].join(""); const briefFile=writePhase35RepairBrief({root:briefRoot,episode:briefEpisode,jobId:"job",stage:{id:"S06",evidence:["scripts/EP###/narration.txt"]},packageScript:"script:validate",args:["--token=TOPSECRET"],currentFailure:{message:"Authorization: Bearer TOPSECRET",nested:{apiKey:"TOPSECRET"}},journal:{history:[{episode:briefEpisode,event:"password=TOPSECRET"}]},gateReadiness:{secret:"TOPSECRET"}}); const serialized=fs.readFileSync(briefFile,"utf8"); assert(!serialized.includes("TOPSECRET"),"entire repair brief must be secret-free"); assert(serialized.includes("scripts/"+briefEpisode+"/narration.txt")&&!serialized.includes("scripts/"+["EP","EP","002"].join("")+"/"),"EP### expansion must produce "+briefEpisode+", never the doubled prefix");
 
-const dry=spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(root,"scripts/phase35_closure.ps1"),"-DryRun","-MaxIterations","1"],{cwd:root,encoding:"utf8"}); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
+const dry=spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(root,"scripts/phase35_closure.ps1"),"-DryRun","-MaxIterations","1"],spawnOptions({cwd:root,env:process.env})); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
 
 const controllerRoot = fs.mkdtempSync(path.join(os.tmpdir(),"phase35-controller-"));
 fs.cpSync(path.join(root,".git"),path.join(controllerRoot,".git"),{recursive:true});
@@ -72,7 +76,7 @@ const powershellEnv=env=>({...env,PSModulePath:[systemPowershellModules,env.PSMo
 const runController = ({action="none",exit=0,max=1,dry=false,repair=false}={}) => {
   writeFake({exit}); if(fs.existsSync(fakeLog)) fs.rmSync(fakeLog); if(repair) makeAuditFailure();
   const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action,CONTROLLER_PACKAGE:controllerPackage};
-  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],{cwd:controllerRoot,encoding:"utf8",env:powershellEnv(env)});
+  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],spawnOptions({cwd:controllerRoot,env:powershellEnv(env)}));
 };
 const callCount=()=>fs.existsSync(fakeLog)?fs.readFileSync(fakeLog,"utf8").trim().split(/\r?\n/).filter(Boolean).length:0;
 const dryController=runController({dry:true}); assert.equal(dryController.status,0,`DryRun must pass: ${dryController.stdout}\n${dryController.stderr}`); assert.equal(callCount(),0,"DryRun must invoke fake Codex zero times");
