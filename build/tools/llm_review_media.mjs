@@ -148,6 +148,29 @@ const orderQwenTasks = (tasks) => tasks
   .sort((a, b) => Number(a.cooling) - Number(b.cooling) || Number(a.hot) - Number(b.hot) || a.index - b.index)
   .map(row => row.taskName);
 
+// Spread independent visual judgements across every currently healthy authorized lane instead of
+// sending the whole episode to the first model until it exhausts. The seed is request-bound, so
+// retries/resumes choose the same initial lane for the same evidence while different allocations
+// naturally fan out across Qwen3.5/VL capacity. Cooling/quota state still removes dead lanes first.
+const rotateQwenTasksForInput = (tasks, input = {}) => {
+  if (tasks.length < 2) return tasks;
+  const seed = crypto.createHash("sha256").update(JSON.stringify({
+    userText: String(input.userText || ""),
+    media: (Array.isArray(input.media) ? input.media : []).map(item => ({
+      mimeType: item?.mimeType || "",
+      sha256: item?.sha256 || "",
+      base64Length: String(item?.base64 || "").length,
+    })),
+  })).digest().readUInt32BE(0) % tasks.length;
+  return [...tasks.slice(seed), ...tasks.slice(0, seed)];
+};
+
+const isRetryableVisualFailure = (value) => {
+  if (!value?.fallback || value?.retryable !== true) return false;
+  const cls = String(value.errorClass || "").toLowerCase();
+  return cls === "network" || cls === "provider-unavailable" || cls === "provider-error" || cls === "http-502" || cls === "http-503" || cls === "http-504";
+};
+
 // The shared quota ledger can prove monthly-token exhaustion before a call is attempted.
 // Keep exhausted lanes out of dispatch so newly added free-quota models are used immediately;
 // callAlibaba's reservation remains the final cross-process authority.
@@ -439,7 +462,9 @@ async function runMediaReviewTask(input) {
     error: "all authorized Qwen media lanes are cooling down; no duplicate probe issued",
     nextEligibleAt: qwenNextEligibleAt,
   } : null;
-  const dispatchTaskNames = QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : taskNames;
+  const dispatchTaskNames = QWEN_MEDIA_ENABLED
+    ? (visualOnly ? rotateQwenTasksForInput(qwenRunnableTaskNames, input) : qwenRunnableTaskNames)
+    : taskNames;
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
     const taskName = dispatchTaskNames[index];
     reviewMetrics.reviewTaskCalls += 1;
@@ -467,11 +492,24 @@ async function runMediaReviewTask(input) {
       }
       return { ...primary, qwenDeferred: true, qwenTransportUnavailable: qwenRunUnavailable.has(taskName) };
     }
+    // A transient visual transport failure is a lane failure, not a semantic verdict. Rotate to
+    // the next healthy multimodal lane before surfacing the result; auth, malformed payload, and
+    // schema failures remain fail-closed and never fan out blindly.
+    if (visualOnly && isRetryableVisualFailure(primary)) continue;
     if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
     // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
     // only within the explicitly authorized Alibaba free-quota pool; never spend Gemini quota as
     // a rate-limit fallback. If both siblings are unavailable, the supervisor gets a bounded
     // provider defer and persists nextEligibleAt for all sibling episodes.
+  }
+  if (QWEN_MEDIA_ENABLED && visualOnly && isRetryableVisualFailure(primary)) {
+    if (FREE_GEMINI_MEDIA_FALLBACK) {
+      reviewMetrics.reviewTaskCalls += 1;
+      reviewMetrics.providerDispatches += 1;
+      const gemini = await runLlmTask(ROOT, "media-review", input);
+      if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
+    }
+    return { ...primary, qwenDeferred: true, qwenTransportUnavailable: true };
   }
   if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
   // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only

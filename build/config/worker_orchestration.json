@@ -15,11 +15,11 @@
   "classes": {
     "bulk-cheap": {"rank": 10, "maxConcurrent": 3, "resourceClass": "cheap-llm-text"},
     "stronger-cheap": {"rank": 20, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"},
-    "luna": {"rank": 30, "maxConcurrent": 1, "resourceClass": "premium-model"}
+    "luna": {"rank": 5, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"}
   },
   "routing": {
-    "defaultBulkFamilies": ["deepseek", "mimo"],
-    "strongerFamilies": ["deepseek", "mimo", "kimi"],
+    "defaultBulkFamilies": ["luna", "mimo", "deepseek"],
+    "strongerFamilies": ["luna", "mimo", "kimi", "deepseek"],
     "highRiskIndependentWorkers": 2,
     "maxEscalations": 1,
     "failureCooldownSeconds": 300,
@@ -29,7 +29,7 @@
     "bulkCheapMaxCombinedUsdPerMillion": 1.0,
     "strongerCheapMaxCombinedUsdPerMillion": 5,
     "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
-    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1},
+    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 4, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1},
     "humanEscalation": {
       "automatic": false,
       "models": ["gpt-5.6-sol"],

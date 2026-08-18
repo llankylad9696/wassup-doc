@@ -30,7 +30,7 @@ assert.equal(discovered.models.find(x=>x.id==="opencode-go/deepseek-v4-flash").i
 assert.equal(discovered.models.find(x=>x.id==="opencode-go/qwen3.7-max").apiStyle,"messages");
 assert.equal(discoveryCalls[0].options.headers.authorization,"Bearer test-go-key");
 assert(!JSON.stringify(discovered).includes("test-go-key"));
-assert.equal(modelClass("opencode-go/gpt-5.6-luna",JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"))),{id:"opencode-go/gpt-5.6-luna",inputCost:.1,outputCost:.6,costUnit:"usd-per-million-tokens",apiStyle:null}),"unclassified","Luna must fail closed until its live Go API transport is known");
+assert.equal(modelClass("opencode-go/gpt-5.6-luna",JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"))),{id:"opencode-go/gpt-5.6-luna",inputCost:.1,outputCost:.6,costUnit:"usd-per-million-tokens",apiStyle:null}),"bulk-cheap","Luna is a validated cheap OpenCode lane and should be eligible for routine text work");
 
 let transportCall=null;
 let transport=await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"findings":[],"recommendation":"ok"}'}}]};}});
