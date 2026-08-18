@@ -611,7 +611,8 @@ export function mediaReviewDeferEvidence(root, {episode = null, batchHash = null
     const file = path.join(root, "assets", "history", "_review", "transport_review_frontier.json");
     const marker = json(file);
     if (marker?.schemaVersion !== 1 || marker.mode !== "transport" || marker.episode !== episode || (batchHash && marker.batchHash !== batchHash) || !Array.isArray(marker.names) || !marker.names.length) return null;
-    return {deferClass: marker.deferClass || "provider-transport", retryNames: marker.names.slice(), batchHash: marker.batchHash, generatedAt: marker.generatedAt || null};
+    const frontierSha256 = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    return {deferClass: marker.deferClass || "provider-transport", retryNames: marker.names.slice(), batchHash: marker.batchHash, frontierSha256, generatedAt: marker.generatedAt || null};
   } catch { return null; }
 }
 
@@ -2069,7 +2070,7 @@ export class AutopilotSupervisor {
         });
         if (!result?.ok && result?.classification === "provider-retryable" && (result?.status === 75 || result?.exitCode === 75 || result?.result?.status === 75) && step.packageScript === "media:review:llm") {
           const defer = mediaReviewDeferEvidence(this.root, {episode: job.episode});
-          if (defer) result = {...result, deferClass: defer.deferClass, transportRetryNames: defer.retryNames, transportBatchHash: defer.batchHash};
+          if (defer) result = {...result, deferClass: defer.deferClass, transportRetryNames: defer.retryNames, transportBatchHash: defer.batchHash, frontierSha256: defer.frontierSha256};
         }
         // Never rerun an unchanged validator. One feedback-driven repair is allowed
         // only for the immediately preceding producer and only when it changes its
@@ -3122,15 +3123,24 @@ export class AutopilotSupervisor {
           provider: result.provider,
           nowMs: this.now(),
         });
+        const deferClass = result.deferClass || "rate-limit";
+        const rawDeferReason = String(result.reason || "").trim();
+        const deferReason = deferClass === "network-transport" && (!rawDeferReason || /^provider rate limit$/i.test(rawDeferReason))
+          ? "provider network transport"
+          : (rawDeferReason || "provider rate limit");
         this.persist(dir, job, {
           status: "claimed",
+          failure: null,
           counters: { ...(job.state?.counters || {}), [before.id]: { ...counters, retries: 0 } },
           deferredWorker: {
             status: "deferred-rate-limit",
             nextEligibleAt: deferredAt || null,
             provider: result.provider || null,
-            deferClass: result.deferClass || "rate-limit",
-            reason: result.reason || "provider rate limit",
+            deferClass,
+            reason: deferReason,
+            frontierSha256: result.frontierSha256 || null,
+            transportBatchHash: result.transportBatchHash || null,
+            transportRetryNames: Array.isArray(result.transportRetryNames) ? result.transportRetryNames.slice() : [],
             recordedAt: this.timestamp(),
           },
         });
@@ -3139,8 +3149,8 @@ export class AutopilotSupervisor {
           nextStage: before.id,
           nextEligibleAt: deferredAt || null,
           provider: result.provider || null,
-          deferClass: result.deferClass || "rate-limit",
-          reason: result.reason || "provider rate limit",
+          deferClass,
+          reason: deferReason,
           stagesProgressed: job.state?.stagesProgressed || [],
         };
       }

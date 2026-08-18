@@ -62,7 +62,9 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   const markerPath=path.join(root,"assets/history/_review/transport_review_frontier.json");
   fs.mkdirSync(path.dirname(markerPath),{recursive:true});
   fs.writeFileSync(markerPath,JSON.stringify({schemaVersion:1,mode:"transport",episode:"EP002",batchHash:"batch-transport",deferClass:"network-transport",names:["beat_transport"],generatedAt:"2026-08-15T21:06:46.000Z"}));
-  assert.equal(mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"batch-transport"})?.deferClass,"network-transport","S15 transport frontier preserves the shared network classification through the supervisor boundary");
+  const deferEvidence=mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"batch-transport"});
+  assert.equal(deferEvidence?.deferClass,"network-transport","S15 transport frontier preserves the shared network classification through the supervisor boundary");
+  assert.equal(deferEvidence?.frontierSha256,crypto.createHash("sha256").update(fs.readFileSync(markerPath)).digest("hex"),"S15 defer evidence binds the exact frontier bytes that will be retried");
   assert.equal(mediaReviewDeferEvidence(root,{episode:"EP999",batchHash:"batch-transport"}),null,"foreign-episode transport evidence cannot classify another job");
   assert.equal(mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"other-batch"}),null,"stale-batch transport evidence cannot classify the current job");
   fs.rmSync(markerPath,{force:true});
