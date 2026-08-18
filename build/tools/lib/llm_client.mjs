@@ -508,8 +508,10 @@ function modelCooldownActive(model, bucket = "legacy") {
 
 // Alibaba Model Studio OpenAI-compatible adapter. Qwen3.5-Omni-Plus is independently probed for
 // local image input and supports the same image/audio/video content shapes documented by Model
-// Studio. Keep the transport deliberately narrow: one local attachment per review, a hard 10 MB
-// Base64 ceiling, and no paid fallback when media is attached. ALIBABA_BASE_URL is optional so the
+// Studio. Comparative visual review may send several images in one request (the Qwen visual
+// contract supports a bounded image list); native audio/video remains one attachment per review.
+// Keep a hard 10 MB per-attachment Base64 ceiling and no paid fallback when media is attached.
+// ALIBABA_BASE_URL is optional so the
 // checked-in route is portable across workspaces; the key is read only from the local .env and is
 // never written to logs or ledgers.
 export const ALIBABA_MAX_INLINE_MEDIA_BYTES = 10 * 1024 * 1024;
@@ -537,7 +539,14 @@ function alibabaAudioFormat(mimeType = "") {
  * guard without ever reading a credential or calling the provider. */
 export function alibabaMediaContent(media = []) {
   if (!Array.isArray(media) || media.length === 0) return [];
-  if (media.length > 1) throw new Error("Alibaba Qwen media review accepts one attachment per request");
+  // Qwen3.6/3.7 visual understanding accepts an image list (up to 256 images). Keep the
+  // comparative funnel bounded by its own 4-image policy, while retaining this adapter-level
+  // ceiling so a future caller cannot accidentally construct an unbounded request. Audio/video
+  // are deliberately kept single-attachment: their native transport and stream contract are not
+  // interchangeable with an image list.
+  if (media.length > 256) throw new Error("Alibaba Qwen media review accepts at most 256 image attachments per request");
+  const nativeCount = media.filter(item => /^(audio|video)\//i.test(String(item?.mimeType || ""))).length;
+  if (nativeCount > 0 && media.length > 1) throw new Error("Alibaba Qwen audio/video review accepts one native attachment per request");
   return media.map((item, index) => {
     const mimeType = String(item?.mimeType || "").toLowerCase();
     const base64 = String(item?.base64 || "");

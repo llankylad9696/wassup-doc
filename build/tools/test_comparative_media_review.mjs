@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildComparativeBatch, parseComparativeResponse } from "./lib/comparative_media_review.mjs";
+import { alibabaMediaContent } from "./lib/llm_client.mjs";
 
 const b64 = Buffer.from("valid-image-bytes").toString("base64");
 const entries = [
@@ -9,6 +10,16 @@ const entries = [
 const batch = buildComparativeBatch(entries);
 assert.equal(batch.candidateIds.join(","), "a,b");
 assert.equal(batch.media.length, 2);
+assert.equal(alibabaMediaContent(batch.media).length, 2, "Alibaba visual adapter must preserve comparative image lists");
+assert.equal(alibabaMediaContent(batch.media).every(row => row.type === "image_url"), true);
+assert.throws(() => alibabaMediaContent([
+  ...batch.media,
+  { mimeType: "audio/mpeg", base64: b64 },
+]), /one native attachment/);
+assert.throws(() => alibabaMediaContent([
+  { mimeType: "video/mp4", base64: b64 },
+  { mimeType: "video/mp4", base64: b64 },
+]), /one native attachment/);
 assert.match(batch.userText, /candidateId="a"/);
 assert.equal(buildComparativeBatch([{ ...entries[0] }]), null);
 assert.equal(buildComparativeBatch(entries.map(row => ({ ...row, mimeType: "video/mp4" }))), null);
