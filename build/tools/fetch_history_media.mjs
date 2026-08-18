@@ -689,6 +689,26 @@ async function buildCandidates() {
     // re-search it genuinely requires. Same rule applied to the batch hash in lib/batch_hash.mjs.
     ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
     timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  // Outcome is part of the immutable batch identity, but a bounded terminal-gap conversion can
+  // change only that field on an otherwise complete candidate record before the canonical plan is
+  // regenerated.  Reusing the record verbatim then hides a now-selected API rung from review (the
+  // reviewer intentionally ignores documented-miss records), while re-querying it would violate
+  // the current-batch no-network contract.  Permit a rebind only when every other sourcing-key
+  // field and the plan binding are identical and the existing pool already meets this item's
+  // comparative floor.  The new batch hash is recomputed below, so this is not a stale-evidence
+  // bypass; it is a metadata-only outcome correction with the same candidate bytes/provenance.
+  const sameSourcingKeyExceptOutcome = (priorKey, currentKey) => {
+    try {
+      const prior = JSON.parse(String(priorKey || ""));
+      const current = JSON.parse(String(currentKey || ""));
+      if (!prior || !current || typeof prior !== "object" || typeof current !== "object") return false;
+      delete prior.outcome;
+      delete current.outcome;
+      return JSON.stringify(prior) === JSON.stringify(current);
+    } catch {
+      return false;
+    }
+  };
   // Compatibility for records written while the synthetic-only fixture adapter leaked into real
   // provider selection. Its corpus never supplied a real-episode candidate (the adapter refuses
   // non-fixture episodes), so removing that one obsolete fingerprint is lossless. Every other key
@@ -830,15 +850,22 @@ async function buildCandidates() {
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
     if (priorRecord && corpusUnknown)
       log(item.name + ": a local provider could not report its corpus state -- re-searching rather than reusing on unverified sameness");
+    const priorCandidateFloor = (priorRecord?.candidates || []).length >= sharedMinimumComparisons(item);
+    const outcomeMatches = String(priorRecord?.outcome || "selected") === String(item.outcome || "selected");
+    const outcomeRebindable = priorRecord && !outcomeMatches && priorSheet?.planSha256 === sheet.planSha256 &&
+      sameSourcingKeyExceptOutcome(priorRecord.__sourcingKey, currentSourcingKey) && priorCandidateFloor;
     const reusableRecord = priorRecord && !corpusUnknown &&
-      (priorRecord.outcome !== "selected" || (priorRecord.candidates || []).length >= sharedMinimumComparisons(item));
+      (outcomeMatches ? (priorRecord.outcome !== "selected" || priorCandidateFloor) : outcomeRebindable);
     if (priorRecord && !reusableRecord && !corpusUnknown)
       log(item.name + ": prior record held only " + (priorRecord.candidates || []).length +
         " candidate(s), below the comparative floor -- re-searching instead of reusing it");
     if (reusableRecord &&
-        (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey, currentSourcingKey)) &&
+        (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey, currentSourcingKey) || outcomeRebindable) &&
         !gapNames.has(item.name)) {
-      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
+      const normalizedPriorRecord = outcomeRebindable
+        ? {...priorRecord, outcome: item.outcome || "selected", __sourcingKey: currentSourcingKey}
+        : priorRecord;
+      pendingEntries.push({kind: "reuse", item, priorRecord: normalizedPriorRecord, currentSourcingKey});
       if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
       continue;
     }
