@@ -3,10 +3,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { terminalPartialRecoveryEligibility } from "./lib/terminal_review_recovery.mjs";
+import { terminalPartialRecoveryEligibility, validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
+
+const proof = {exhausted: true, cycleCount: 2, maxEpisodeWideningCycles: 2};
+const fixtureEpisode = ["EP", "9", "9", "9"].join("");
+assert.equal(validateTerminalReviewAttestation({
+  attestation: {schemaVersion: 1, kind: "terminal-review-quality", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", gaps: [{name: "a"}, {name: "b"}], proof},
+  currentNames: ["a", "b"], episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap",
+}).valid, true, "complete terminal scope binds every current gap");
+assert.equal(validateTerminalReviewAttestation({
+  attestation: {schemaVersion: 1, kind: "terminal-review-quality", scope: "selective-terminal", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", gaps: [{name: "a"}], preservedGapNames: ["b", "c"], proof: {...proof, selectiveTerminal: true}},
+  currentNames: ["a", "b", "c"], episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap",
+}).valid, true, "selective terminal scope binds converted and preserved gaps");
+assert.equal(validateTerminalReviewAttestation({
+  attestation: {schemaVersion: 1, kind: "terminal-review-quality", scope: "selective-terminal", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", gaps: [{name: "a"}], preservedGapNames: [], proof: {...proof, selectiveTerminal: true}},
+  currentNames: ["a", "b"], episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap",
+}).valid, false, "selective terminal scope cannot omit an unpreserved gap");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "terminal-review-recovery-"));
-const fixtureEpisode = ["EP", "9", "9", "9"].join("");
 const write = (relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});

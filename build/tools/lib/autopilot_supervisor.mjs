@@ -368,6 +368,24 @@ export function classifyReviewGap({gap = {}, record = {}} = {}) {
   return {kind: "semantic-gap"};
 }
 
+/**
+ * Decide whether an exhausted image gap may enter the generated-residual bridge.  The durable
+ * gap's explicit label describes the failed review outcome (often `semantic_exhausted`), but it
+ * does not by itself prove that generation is appropriate. Re-evaluate the bound beat contract
+ * without that label so generic/contextual allowances can authorize an illustrative residual;
+ * provider-coverage, assignment, evidence, rights, video and other typed gaps remain in their
+ * own recovery queues.
+ */
+export function terminalReviewGapEligibility({gap = {}, record = {}} = {}) {
+  const neutralGap = {...gap};
+  delete neutralGap.classification;
+  const classification = classifyReviewGap({gap: neutralGap, record});
+  return {
+    eligible: record?.mediaType === "image" && classification.kind === "illustrative-terminal",
+    kind: classification.kind,
+  };
+}
+
 /** A failed independent review may record review-quality gaps after the adaptive materialization
  * frontier is exhausted.  Those gaps are a request to buy a *new candidate pool*, not another
  * copy of the same strips.  Keep the recovery map-declared, current-batch/episode bound, and
@@ -1581,6 +1599,27 @@ export function terminalRepairEligibility(job, authority) {
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
     !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
+  // The current episode boundary is already fully exhausted for typed recovery, but it still
+  // contains a safe image-only illustrative subset.  A newer protected contract may consume
+  // that subset directly through the existing map-declared terminal bridge; assignment,
+  // provider, evidence, and video gaps remain in the durable residual file.  This is deliberately
+  // a one-shot authority check, never a generic S15 replay permission.
+  const selectiveTerminalResidualRepair = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    typeof state.qualityGapRecovery?.gapFile === "string" &&
+    Number(failure.gapTaxonomy?.rawKinds?.semantic_exhausted || 0) > 0 &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
+  if (selectiveTerminalResidualRepair && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "selective terminal recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 selective terminal residual recovery", failureFingerprint};
+  }
   const knownS15TypedResidualBoundary = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
     (failure.message === "typed review-gap queues require bounded residual recovery; generic S15 replay and mixed terminal conversion withheld" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay || typedActionWindowRepair) &&
@@ -1846,6 +1885,77 @@ export class AutopilotSupervisor {
       heartbeatAt: this.timestamp(),
     };
     atomicJson(path.join(dir, "job.json"), job);
+  }
+  runTerminalReviewQualityRecovery({dir, job, before, qualityRecovery, terminalMeta, terminalGapRows, preservedGapNames = []} = {}) {
+    if (!terminalMeta?.packageScript || !terminalMeta?.verifyPackageScript || !qualityRecovery?.batchHash || !Array.isArray(terminalGapRows) || !terminalGapRows.length)
+      return {status: "repair-required", stage: before?.id || "S15", reason: "terminal-review-quality-recovery-contract-missing"};
+    const terminalAttestation = path.join(dir, "terminal-review-quality-attestation.json");
+    const selective = preservedGapNames.length > 0;
+    atomicJson(terminalAttestation, {
+      schemaVersion: 1,
+      kind: "terminal-review-quality",
+      scope: selective ? "selective-terminal" : "complete-terminal",
+      episode: job.episode,
+      batchHash: qualityRecovery.batchHash,
+      gapSha256: qualityRecovery.gapSha256,
+      gaps: terminalGapRows.map(gap => ({name: gap.name, source: gap.source, reason: gap.reason})),
+      preservedGapNames: preservedGapNames.slice().sort(),
+      proof: {
+        exhausted: true,
+        selectiveTerminal: selective,
+        cycleCount: qualityRecovery.cycleCount,
+        maxEpisodeWideningCycles: qualityRecovery.maxEpisodeWideningCycles,
+        noYieldCycles: qualityRecovery.noYieldCycles,
+        source: qualityRecovery.source || "review-quality",
+        generatedAt: this.timestamp(),
+      },
+    });
+    const terminalStep = {
+      id: "resolve-terminal-review-quality-gaps",
+      kind: terminalMeta.kind || "exhausted-review-quality",
+      packageScript: terminalMeta.packageScript,
+      args: ["--attestation", terminalAttestation],
+    };
+    const converted = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step: terminalStep, script: terminalStep.packageScript, args: terminalStep.args, env: {}});
+    const convertedDeferred = converted?.status === "deferred-rate-limit" || converted?.providerDeferred === true || converted?.result?.status === 75 || converted?.classification === "provider-retryable";
+    if (convertedDeferred || !converted?.ok) {
+      const classification = convertedDeferred ? "provider-retryable" : (converted?.classification || "nonretryable");
+      const deferredAt = convertedDeferred ? (converted.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: converted.nextEligibleAt, provider: converted.provider, nowMs: this.now()})) : null;
+      this.persist(dir, job, {
+        status: convertedDeferred ? "claimed" : statusForFailure(classification),
+        deferredWorker: convertedDeferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: converted.provider || null, reason: converted.reason || "provider rate limit during terminal review-quality recovery", recordedAt: this.timestamp()} : null,
+        failure: convertedDeferred ? null : {classification, stage: before.id, message: converted?.error || "terminal review-quality conversion failed", recordedAt: this.timestamp()},
+        qualityGapRecovery: {...qualityRecovery, terminalMissRecovery: {status: "failed", batchHash: qualityRecovery.batchHash, scope: selective ? "selective-terminal" : "complete-terminal", gaps: terminalGapRows.length, preservedGapNames, recordedAt: this.timestamp()}},
+      });
+      return {status: convertedDeferred ? "deferred-rate-limit" : statusForFailure(classification), stage: before.id, reason: "terminal-review-quality-conversion-failed", nextEligibleAt: deferredAt || null};
+    }
+    const verifyStep = {id: "verify-terminal-review-quality-gaps", kind: "deterministic-review-verifier", packageScript: terminalMeta.verifyPackageScript, args: []};
+    const verified = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step: verifyStep, script: verifyStep.packageScript, args: [], env: {}});
+    if (!verified?.ok) {
+      const classification = verified?.classification || "nonretryable";
+      this.persist(dir, job, {
+        status: statusForFailure(classification),
+        deferredWorker: null,
+        failure: {classification, stage: before.id, message: verified?.error || "terminal review-quality verification failed", recordedAt: this.timestamp()},
+        qualityGapRecovery: {...qualityRecovery, terminalMissRecovery: {status: "failed-verification", batchHash: qualityRecovery.batchHash, scope: selective ? "selective-terminal" : "complete-terminal", gaps: terminalGapRows.length, preservedGapNames, recordedAt: this.timestamp()}},
+      });
+      return {status: statusForFailure(classification), stage: before.id, reason: "terminal-review-quality-verification-failed"};
+    }
+    if (typeof this.executor.refreshCursor === "function") {
+      const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: before});
+      if (!cursorAfterRecovery?.ok) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: before.id, message: cursorAfterRecovery?.error || "cursor refresh after terminal review-quality recovery failed", recordedAt: this.timestamp()}});
+        return {status: "repair-required", reason: "cursor-refresh-after-terminal-review-quality"};
+      }
+    }
+    this.persist(dir, job, {
+      status: "claimed",
+      deferredWorker: null,
+      failure: null,
+      lastProgressStage: before.id,
+      qualityGapRecovery: {...qualityRecovery, terminalMissRecovery: {status: "completed", batchHash: qualityRecovery.batchHash, scope: selective ? "selective-terminal" : "complete-terminal", gaps: terminalGapRows.length, preservedGapNames, attestation: path.relative(this.root, terminalAttestation).replaceAll("\\", "/"), completedAt: this.timestamp()}, completedAt: this.timestamp()},
+    });
+    return {status: "progressed", stage: before.id, nextStage: before.id, terminalReviewQualityRecovery: true, convertedGaps: terminalGapRows.length, preservedGapNames};
   }
   claim(policy) {
     const p = this.paths(policy);
@@ -2522,6 +2632,50 @@ export class AutopilotSupervisor {
       const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
         ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
         : null;
+      // A terminal-recovery claim for the fully exhausted S15 boundary may consume only the
+      // image-backed illustrative subset.  Run the map-declared terminal producer directly so
+      // this one-shot repair never re-enters S13/S14 or invokes a broad S15 review replay.
+      if (!dryRun && terminalRecovery?.reason === "bounded S15 selective terminal residual recovery" && terminalRecoveryProgress?.completedAt == null && before.id === "S15" && job.state?.qualityGapRecovery?.terminalMissRecovery?.status !== "completed") {
+        const selectiveQuality = qualityGapRecoveryEligibility({
+          root: this.root,
+          episode: job.episode,
+          stage: before,
+          beforeSha256: null,
+          alreadyRecovered: job.state?.qualityGapRecovery || null,
+        });
+        const candidateRows = (() => {
+          try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
+          catch { return {}; }
+        })();
+        const terminalGapRows = (selectiveQuality?.gaps || []).filter(gap => terminalReviewGapEligibility({
+          gap,
+          record: {...(candidateRows[gap.name] || {}), name: gap.name},
+        }).eligible);
+        const preservedGapNames = (selectiveQuality?.gaps || []).filter(gap => !terminalGapRows.some(candidate => candidate.name === gap.name)).map(gap => gap.name).sort();
+        if (!selectiveQuality?.exhausted || !terminalGapRows.length || !before.persistentSupervisor?.terminalMissRecovery) {
+          this.persist(dir, job, {
+            status: "failed-nonretryable",
+            deferredWorker: null,
+            failure: {
+              classification: "review-resourcing-exhausted",
+              stage: "S15",
+              message: "selective terminal residual proof found no eligible illustrative image gaps",
+              batchHash: selectiveQuality?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+              recordedAt: this.timestamp(),
+            },
+          });
+          return {status: "failed-nonretryable", stage: "S15", reason: "selective-terminal-no-eligible-gaps"};
+        }
+        return this.runTerminalReviewQualityRecovery({
+          dir,
+          job,
+          before,
+          qualityRecovery: selectiveQuality,
+          terminalMeta: before.persistentSupervisor.terminalMissRecovery,
+          terminalGapRows,
+          preservedGapNames,
+        });
+      }
       // A canonical plan can be restored after a bounded terminal conversion while the
       // candidate sheet still carries the conversion's documented-miss outcome.  Rebind only
       // the affected current-batch records before any S15 review work.  This is deliberately
@@ -2929,9 +3083,15 @@ export class AutopilotSupervisor {
             try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
             catch { return {}; }
           })();
-          const terminalEligible = qualityRecovery.gaps.length > 0 && qualityRecovery.gaps.every((gap) =>
-            gap?.classification?.kind === "illustrative-terminal" &&
-            terminalCandidateRows[gap.name]?.mediaType === "image");
+          const terminalGapRows = qualityRecovery.gaps.filter((gap) => terminalReviewGapEligibility({
+            gap,
+            record: {...(terminalCandidateRows[gap.name] || {}), name: gap.name},
+          }).eligible);
+          const terminalEligible = terminalGapRows.length > 0;
+          const preservedTerminalGapNames = qualityRecovery.gaps
+            .filter(gap => !terminalGapRows.some(candidate => candidate.name === gap.name))
+            .map(gap => gap.name)
+            .sort();
           // A pre-8067bfa terminal bridge could write a resolvable subset before discovering an
           // incomplete-coverage gap.  Repair that exact reversible shape before another S15 pass;
           // never hand-edit the job or silently treat the partial conversion as completion.
@@ -3005,6 +3165,7 @@ export class AutopilotSupervisor {
           // generated-image route that will (correctly) reject them after doing
           // another journaled stage launch.
           if (terminalMeta?.packageScript && terminalMeta?.verifyPackageScript && terminalEligible) {
+            return this.runTerminalReviewQualityRecovery({dir, job, before, qualityRecovery, terminalMeta, terminalGapRows, preservedGapNames: preservedTerminalGapNames});
             // The terminal bridge is supervisor-owned and one-shot.  It receives a job-scoped,
             // hash-bound proof rather than trusting a caller-provided "--max" override, then runs
             // the same independent verifier as ordinary S15.  Only image gaps with complete

@@ -7,6 +7,39 @@ import path from "node:path";
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
+const sortedUnique = (values) => [...new Set((Array.isArray(values) ? values : []).map(value => String(value || "")).filter(Boolean))].sort();
+
+/**
+ * Validate the supervisor-issued terminal-review scope without deciding whether a beat is
+ * actually generatable.  The latter remains the canonical resolver's responsibility.  A
+ * selective scope is valid only when it names a non-empty subset and explicitly lists every
+ * residual that must remain unresolved; this prevents an attestation from silently omitting
+ * hard gaps to manufacture an apparently complete terminal proof.
+ */
+export function validateTerminalReviewAttestation({attestation, currentNames = [], episode, batchHash, gapSha256} = {}) {
+  const current = sortedUnique(currentNames);
+  const attested = sortedUnique(attestation?.gaps?.map(row => row?.name));
+  const preserved = sortedUnique(attestation?.preservedGapNames);
+  const scope = attestation?.scope === "selective-terminal" ? "selective-terminal" : "complete-terminal";
+  const proof = attestation?.proof || {};
+  const same = (left, right) => JSON.stringify(sortedUnique(left)) === JSON.stringify(sortedUnique(right));
+  const subset = attested.length > 0 && attested.every(name => current.includes(name));
+  const exactComplete = scope === "complete-terminal" && same(attested, current) && preserved.length === 0;
+  const exactSelective = scope === "selective-terminal" && subset && preserved.length > 0 &&
+    same([...attested, ...preserved], current) &&
+    new Set(attested).size + new Set(preserved).size === current.length &&
+    proof.selectiveTerminal === true;
+  const valid = attestation?.schemaVersion === 1 &&
+    attestation.kind === "terminal-review-quality" &&
+    String(attestation.episode || "").toUpperCase() === String(episode || "").toUpperCase() &&
+    attestation.batchHash === batchHash &&
+    attestation.gapSha256 === gapSha256 &&
+    proof.exhausted === true &&
+    Number(proof.cycleCount) >= Math.max(1, Number(proof.maxEpisodeWideningCycles || 1)) &&
+    (exactComplete || exactSelective);
+  return {valid, scope, attestedNames: attested, preservedNames: preserved};
+}
+
 function file(root, value) {
   const candidate = String(value || "");
   return path.isAbsolute(candidate) ? candidate : path.join(root, candidate);
@@ -53,4 +86,3 @@ export function terminalPartialRecoveryEligibility({root, episode, job, expected
     return null;
   }
 }
-

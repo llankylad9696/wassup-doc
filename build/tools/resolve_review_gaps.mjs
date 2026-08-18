@@ -29,6 +29,7 @@ import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 import { safeName } from "./lib/files.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
+import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -52,7 +53,8 @@ const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 const gapsDoc = read(GAPS_FILE, { gaps: [] });
-const reviewQualityGaps = (gapsDoc.gaps || []).filter((g) => g.source === "review-quality");
+const allReviewQualityGaps = (gapsDoc.gaps || []).filter((g) => g.source === "review-quality");
+let reviewQualityGaps = allReviewQualityGaps;
 if (!reviewQualityGaps.length) { console.log("resolve_review_gaps: no review-quality gaps recorded -- nothing to do."); process.exit(0); }
 if (TERMINAL_MODE && !TERMINAL_ATTESTATION) {
   console.error("resolve_review_gaps: terminal mode requires a supervisor-issued --attestation proof");
@@ -69,22 +71,23 @@ let terminalProof = null;
 if (TERMINAL_MODE) {
   const attestation = read(path.resolve(ROOT, TERMINAL_ATTESTATION), null);
   const currentGapSha256 = (() => { try { return fileSha256(GAPS_FILE); } catch { return null; } })();
-  const currentNames = reviewQualityGaps.map(g => g.name).sort();
-  const attestedNames = Array.isArray(attestation?.gaps) ? attestation.gaps.map(g => g?.name).filter(Boolean).sort() : [];
-  const proof = attestation?.proof;
-  const valid = attestation?.schemaVersion === 1 &&
-    attestation.kind === "terminal-review-quality" &&
-    String(attestation.episode || "").toUpperCase() === String(candidatesDoc.episode || "").toUpperCase() &&
-    attestation.batchHash === candidatesDoc.batchHash &&
-    attestation.gapSha256 === currentGapSha256 &&
-    JSON.stringify(attestedNames) === JSON.stringify(currentNames) &&
-    proof?.exhausted === true &&
-    Number(proof.cycleCount) >= Math.max(1, Number(proof.maxEpisodeWideningCycles || 1));
-  if (!valid) {
+  const scope = validateTerminalReviewAttestation({
+    attestation,
+    currentNames: allReviewQualityGaps.map(g => g.name),
+    episode: candidatesDoc.episode,
+    batchHash: candidatesDoc.batchHash,
+    gapSha256: currentGapSha256,
+  });
+  if (!scope.valid) {
     console.error("resolve_review_gaps: terminal proof is missing, stale, episode/batch-mismatched, or does not prove exhausted widening");
     process.exit(1);
   }
   terminalProof = attestation;
+  reviewQualityGaps = allReviewQualityGaps.filter(g => scope.attestedNames.includes(String(g.name)));
+  if (!reviewQualityGaps.length) {
+    console.error("resolve_review_gaps: terminal proof names no current residuals");
+    process.exit(1);
+  }
   if (reviewQualityGaps.some(g => !candidatesDoc.items?.[g.name] || candidatesDoc.items[g.name].mediaType !== "image")) {
     console.error("resolve_review_gaps: terminal review-quality recovery is image-only; non-image gaps remain fail-closed");
     process.exit(1);
