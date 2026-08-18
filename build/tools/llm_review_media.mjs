@@ -2005,8 +2005,17 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // the normal assembler below.
       if (!scored) {
         const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
-        if (!prior || prior.pick !== chosen.assetId) throw new Error(`partial assignment selected ${chosen.name} without a scored review result or matching prior provisional evidence`);
-        return [chosen.name, {...prior, selectionState: "PROVISIONALLY_SELECTED"}];
+        if (prior && prior.pick === chosen.assetId)
+          return [chosen.name, {...prior, selectionState: "PROVISIONALLY_SELECTED"}];
+        // A transport-only retry can change the global assignment even for untouched beats.  Such
+        // a beat may have an exact current-batch verdict row but no prior provisional pick (it was
+        // unresolved in the previous partial solve). Reuse that hash-bound assembled payload rather
+        // than treating the sparse retry as a fresh semantic review or crashing the reducer.
+        const verdict = (selectionDoc.candidateVerdicts?.[chosen.name] || [])
+          .find((row) => row?.id === chosen.assetId && row.selection && typeof row.selection === "object");
+        if (verdict?.selection)
+          return [chosen.name, {...verdict.selection, pick: chosen.assetId, selectionState: "PROVISIONALLY_SELECTED"}];
+        throw new Error(`partial assignment selected ${chosen.name} without a scored review result or exact current-batch verdict evidence`);
       }
       const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
       return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];
