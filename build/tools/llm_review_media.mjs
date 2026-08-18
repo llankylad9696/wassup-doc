@@ -643,7 +643,7 @@ selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN
 // final verifier still checks every row and selection.
 const resumableFrontier = ALL &&
   selectionDoc.batchHash === sheet.batchHash &&
-  selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256 &&
+  (TRANSPORT_ONLY || selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256) &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
 if (ALL && !resumableFrontier) {
   // A changed candidate producer/batch is a new review frontier.  Keeping the old assignment map
@@ -1623,10 +1623,13 @@ function verdictRowFromResult(result) {
 }
 
 async function hydrateLedgerFrontier(names) {
-  if (!FRONTIER_ONLY || !fs.existsSync(SPARSE_FRONTIER_MARKER)) return 0;
+  const recoveryMode = FRONTIER_ONLY || TRANSPORT_ONLY;
+  if (!recoveryMode) return 0;
   let marker;
-  try { marker = read(SPARSE_FRONTIER_MARKER); } catch { return 0; }
-  if (marker?.hydrateLedger !== true || marker.batchHash !== sheet.batchHash || marker.episode !== EP) return 0;
+  try { marker = read(TRANSPORT_ONLY ? TRANSPORT_FRONTIER_MARKER : SPARSE_FRONTIER_MARKER); } catch { return 0; }
+  if (marker?.batchHash !== sheet.batchHash || marker.episode !== EP) return 0;
+  if (FRONTIER_ONLY && marker?.hydrateLedger !== true) return 0;
+  if (TRANSPORT_ONLY && (marker?.schemaVersion !== 1 || marker?.mode !== "transport" || marker?.retryOnly !== true)) return 0;
   let restored = 0;
   await runWithConcurrency(names, async (name) => {
     const record = sheet.items?.[name];
