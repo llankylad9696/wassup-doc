@@ -769,6 +769,75 @@ function persistedGeminiCooldownMs(root, models = []) {
   } catch { return 0; }
 }
 
+/**
+ * Conservative fallback when the provider's countTokens endpoint is unavailable.
+ * This is intentionally an upper bound: it may defer a call earlier than necessary,
+ * but it can never make the shared TPM ledger under-count a multimodal request.
+ */
+export function conservativeGeminiInputTokens(userText = "", media = []) {
+  const textTokens = Math.max(1, Math.ceil(Buffer.byteLength(String(userText || ""), "utf8") / 4));
+  const mediaTokens = (Array.isArray(media) ? media : []).reduce((sum, item) => {
+    const bytes = Buffer.byteLength(String(item?.base64 || ""), "base64");
+    // Gemini's exact media tokenization depends on modality/resolution.  A 2 KiB
+    // byte-to-token ceiling is deliberately conservative for a temporary fallback;
+    // normal production calls use models.countTokens below.
+    return sum + Math.max(1_500, Math.ceil(bytes / 2_048));
+  }, 0);
+  return textTokens + mediaTokens;
+}
+
+/** Deterministic media-review order: high-TPM Lite first, Gemma only as an image fallback. */
+export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAudio = false } = {}) {
+  const available = Array.isArray(models) ? models : [];
+  if (callHasAudio) return available.filter((model) => /gemini-.*flash-lite$/i.test(model));
+  return [
+    ...available.filter((model) => /gemini-.*flash-lite$/i.test(model)),
+    ...available.filter((model) => Array.isArray(gemmaOrder) && gemmaOrder.includes(model)),
+  ];
+}
+
+const geminiTokenCountCache = new Map();
+const GEMINI_TOKEN_COUNT_CACHE_TTL_MS = 10 * 60_000;
+
+async function countGeminiInputTokens({ base, model, key, body, userText, media }) {
+  const requestBody = { contents: body.contents };
+  const cacheKey = crypto.createHash("sha256").update(JSON.stringify({ model, requestBody })).digest("hex");
+  const cached = geminiTokenCountCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < GEMINI_TOKEN_COUNT_CACHE_TTL_MS) return cached;
+  try {
+    // countTokens is a preflight measurement of the exact multimodal payload.  It
+    // is intentionally not retried across keys: a measurement failure must not
+    // create the same fallback amplification as a generation 429.
+    const json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:countTokens`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "content-type": "application/json" },
+      body: JSON.stringify(requestBody),
+    }, 30_000, 1);
+    const tokens = Number(json?.totalTokens || json?.total_tokens || 0);
+    if (!Number.isFinite(tokens) || tokens <= 0) throw new Error("countTokens returned no totalTokens");
+    const result = { tokens, source: "gemini-countTokens", at: Date.now() };
+    geminiTokenCountCache.set(cacheKey, result);
+    return result;
+  } catch (error) {
+    const result = {
+      tokens: conservativeGeminiInputTokens(userText, media),
+      source: "conservative-fallback",
+      at: Date.now(),
+      errorClass: classifyLlmError(error),
+    };
+    // Cache only the short-lived fallback.  A temporary countTokens outage should
+    // not permanently downgrade accounting after the provider recovers.
+    geminiTokenCountCache.set(cacheKey, result);
+    return result;
+  }
+}
+
+async function waitForDispatchSlot(handle) {
+  const dispatchAt = Number(handle?.dispatchAt || 0);
+  const waitMs = dispatchAt - Date.now();
+  if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+}
+
 // MODEL FALLBACK (2026-08-15, capacity-first):
 // The Lite models carry the high-volume free-tier budget (500 RPD/15 RPM) while flagship Flash
 // models carry only 20 RPD/5 RPM. The routing file therefore orders Lite before flagship models;
@@ -776,7 +845,7 @@ function persistedGeminiCooldownMs(root, models = []) {
 // and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, attemptCap }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, attemptCap, maxPhysicalAttempts }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);
   const allowSharedQuotaInference = geminiSharedQuotaInferenceEnabled(env);
@@ -862,14 +931,15 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // into a 19-request storm. The shared ledger rotates idle keys on later calls, while other task
   // classes retain the broader resilience cap.
   const attemptOrder = capGeminiAttemptOrder(predictedAvailable, attemptCap || GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP);
+  const physicalAttemptLimit = Number(maxPhysicalAttempts) > 0 ? Math.max(1, Math.floor(Number(maxPhysicalAttempts))) : Infinity;
 
   // attempts counts combos actually TRIED, not combos considered -- a combo skipped because another
   // concurrent call claimed its remaining room never reached the network, so counting it would
   // overstate how hard this call worked. Surfaced on the return value and recorded in the spend
   // ledger: "succeeded on the 5th key" and "succeeded immediately" cost the same USD but mean very
   // different things about quota health, and the ledger could not tell them apart.
-  let json, lastError, modelUsed, attempts = 0;
-  for (let n = 0; n < attemptOrder.length; n++) {
+  let json, lastError, modelUsed, attempts = 0, inputTokenSource = "unknown";
+  for (let n = 0; n < attemptOrder.length && attempts < physicalAttemptLimit; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
     if (modelCooldownActive(model, buckets[keyIndex])) continue;
@@ -888,14 +958,15 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // Reserve synchronously (no `await` before this point) so two concurrent callGemini() calls in
     // this same process can never both pass the check and both fire real requests against a combo
     // that only has room for one more -- see llm_rate_tracker.mjs's reserveIfAvailable header.
-    // Conservative pre-call TPM estimate: output ceiling plus a per-image input estimate (Gemini
-    // charges ~258-1290 tokens/image depending on resolution; 1500 is a deliberately generous
-    // upper bound so the reservation errs toward under-booking capacity, not toward overshoot).
-    const estimatedTokens = (maxTokens || 2000) + (media || []).length * 1500;
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], estimatedTokens, buckets[keyIndex]);
+    // Measure the exact contents once per model, then reserve the measured input
+    // budget.  A short-lived conservative fallback is used only if countTokens is
+    // unavailable; it remains an upper bound and is never silently treated as exact.
+    const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media });
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], tokenCount.tokens, buckets[keyIndex]);
     if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
     try {
+      await waitForDispatchSlot(reserved);
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": keys[keyIndex], "content-type": "application/json" },
@@ -903,10 +974,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
-      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.totalTokenCount || 0), buckets[keyIndex]);
+      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || json?.usageMetadata?.totalTokenCount || 0), buckets[keyIndex]);
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
+      inputTokenSource = tokenCount.source;
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
@@ -981,7 +1053,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
-      if (!rotatable || isLastCombo) { error.attempts = attempts; throw error; }
+      if (!rotatable || isLastCombo || attempts >= physicalAttemptLimit) { error.attempts = attempts; throw error; }
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
@@ -1032,6 +1104,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       completionTokens: usage.candidatesTokenCount || 0,
       totalTokens: usage.totalTokenCount || 0,
       thoughtsTokens: usage.thoughtsTokenCount || 0,
+      inputTokenSource,
     },
     requestId: "",
     attempts,
@@ -1205,20 +1278,23 @@ export async function runLlmTask(root, taskName, input = {}) {
       const models = callHasAudio
         ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
         : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
-      // MEDIA REVIEW IS A LITE/GEMMA-ONLY CONTRACT (2026-08-15). Regular Flash models have the
-      // smallest free-tier RPM/RPD budgets and are reserved for explicit audio/semantic tasks.
-      // Letting a high-volume media-review outage fall through to those models converts one
-      // multimodal incident into exhaustion of the scarce quality-sensitive pool. Audio/video
-      // media therefore uses only the two Flash-Lite routes; image/strip media uses Gemma first,
-      // then the same Lite routes. Other tasks retain their own configured fallback chains.
+      // MEDIA REVIEW IS A FLASH-LITE-FIRST CONTRACT (2026-08-18). Lite has the materially larger
+      // TPM/RPM budget for the 1.6K-5.2K-token multimodal calls seen in S15. Gemma's 30 RPM is
+      // misleading for this workload because its 16K TPM ceiling becomes the bottleneck almost
+      // immediately. Use Lite for bulk image/video review; retain Gemma only as a bounded image
+      // fallback when Lite is unavailable. Regular Flash remains reserved for explicit tasks.
       const mediaReviewModels = taskName === "media-review"
-        ? models.filter((model) => gemmaOrder.includes(model) || /gemini-.*flash-lite$/i.test(model))
+        ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
       result = await callGemini({
         root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
         attemptCap: taskName === "media-review" ? 1 : undefined,
+        // One logical review may use at most two physical project buckets.  This gives a
+        // genuinely independent sibling a chance without walking all 19 keys/models after a
+        // provider 429 and multiplying the outage across episodes.
+        maxPhysicalAttempts: taskName === "media-review" ? 2 : undefined,
       });
     }
   } catch (error) {

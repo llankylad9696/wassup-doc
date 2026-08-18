@@ -8,6 +8,7 @@ import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency } from "./lib/llm_limits.mjs";
+import { conservativeGeminiInputTokens, mediaReviewModelOrder } from "./lib/llm_client.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
@@ -17,6 +18,9 @@ assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",G
 assert.equal(mediaReviewConcurrency({keyCount:1}),12,"small credential pools retain a safe media lane floor");
 assert.equal(mediaReviewConcurrency({keyCount:19}),38,"media lanes must scale with an independent credential pool");
 assert.equal(mediaReviewConcurrency({keyCount:100}),48,"media lanes must retain a hard multimodal burst ceiling");
+assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemma-4-31b-it"],{callHasAudio:false}),["gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemma-4-31b-it"],"bulk media review must prefer high-TPM Lite before Gemma");
+assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite"],["gemma-4-31b-it"],{callHasAudio:true}),["gemini-3.5-flash-lite"],"audio-bearing review must exclude Gemma");
+assert(conservativeGeminiInputTokens("short prompt",[{mimeType:"image/jpeg",base64:Buffer.from("image").toString("base64")}])>1_500,"multimodal fallback accounting must include text and media");
 const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);
 
 // Direct OpenCode Go discovery must use the existing API key and intersect live availability with
@@ -71,6 +75,18 @@ const reservationRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-reservation-"));
 const handles=[]; for(let i=0;i<4;i++){const h=reserveIfAvailable(reservationRoot,"gemini-test",i,quotaLimits,100); assert(h,"aggregate reservation should admit four calls"); handles.push(h);}
 assert.equal(reserveIfAvailable(reservationRoot,"gemini-test",4,quotaLimits,100),false,"fifth in-flight call must be rejected project-wide");
 handles.forEach(releaseReservation);
+// Hashed project buckets also reserve launch time.  Two independent episodes targeting the same
+// project/model cannot burst back-to-back; a sibling project remains independently eligible.
+const pacedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-paced-")); fs.mkdirSync(path.join(pacedRoot,"build/analytics"),{recursive:true});
+const pacedBucket=quotaBucketId("paced-project"), pacedLimits={rpm:4,rpd:20,tpm:1000};
+const pacedA=reserveIfAvailable(pacedRoot,"gemini-paced",0,pacedLimits,100,pacedBucket,20_000);
+const pacedB=reserveIfAvailable(pacedRoot,"gemini-paced",1,pacedLimits,100,pacedBucket,20_000);
+assert(pacedA && pacedB,"paced bucket should admit bounded future slots");
+assert(Number(pacedB.dispatchAt)-Number(pacedA.dispatchAt)>=14_000,"launches must be spaced from the project/model RPM budget");
+assert.equal(checkAvailability(pacedRoot,"gemini-paced",0,pacedLimits,2,pacedBucket).available,false,"future paced launch must be visible cross-process");
+const siblingBucket=quotaBucketId("paced-sibling");
+assert.equal(checkAvailability(pacedRoot,"gemini-paced",0,pacedLimits,1,siblingBucket).available,true,"independent project bucket must not inherit sibling pacing");
+releaseReservation(pacedA); releaseReservation(pacedB);
 // Explicit hashed project buckets allow genuinely separate Gemini projects to use their own
 // ceilings, while callers that omit a bucket retain the conservative legacy aggregate behavior.
 const projectA=quotaBucketId("project-a"), projectB=quotaBucketId("project-b"), bucketRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-buckets-"));
@@ -84,5 +100,5 @@ assert.equal(bindLegacyKeyBuckets(boundRoot,["gemini-test"],[projectA]),true,"le
 assert.equal(checkAvailability(boundRoot,"gemini-test",0,{rpm:1,rpd:1,tpm:1000},1,projectA).available,false,"migrated spend remains quota-visible");
 const monthLimits={rpm:10,rpd:10,tpm:1000,monthly:1}; const monthRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-month-")); await recordCall(monthRoot,"gemini-test",0,10,projectA);
 assert.equal(checkAvailability(monthRoot,"gemini-test",0,monthLimits,1,projectA).available,false,"optional monthly ceilings are enforced when supplied");
-fs.rmSync(bucketRoot,{recursive:true,force:true}); fs.rmSync(boundRoot,{recursive:true,force:true}); fs.rmSync(monthRoot,{recursive:true,force:true});
+fs.rmSync(bucketRoot,{recursive:true,force:true}); fs.rmSync(boundRoot,{recursive:true,force:true}); fs.rmSync(monthRoot,{recursive:true,force:true}); fs.rmSync(pacedRoot,{recursive:true,force:true});
 console.log("test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");

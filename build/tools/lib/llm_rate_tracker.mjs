@@ -10,6 +10,12 @@ import crypto from "node:crypto";
 export const RPM_WINDOW_MS = 60 * 1000;
 export const RPD_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const MONTH_WINDOW_MS = 30 * RPD_WINDOW_MS;
+// A quota bucket is a rolling budget, not a burst allowance.  Keep a small durable
+// launch schedule beside reservations so independent episodes/checkouts share the
+// same project×model pacing.  The value is deliberately derived from the configured
+// safe RPM (rather than the credential count); keys in one project do not multiply
+// the provider bucket.
+export const DEFAULT_DISPATCH_MAX_WAIT_MS = 15_000;
 const LOCK_WAIT_MS = 15;
 const LOCK_MAX_WAIT_MS = 15_000;
 const LOCK_STALE_MS = 60_000;
@@ -76,6 +82,7 @@ function normalizeDoc(raw) {
     combos: doc.combos && typeof doc.combos === "object" ? doc.combos : {},
     reservations: doc.reservations && typeof doc.reservations === "object" ? doc.reservations : {},
     cooldowns: doc.cooldowns && typeof doc.cooldowns === "object" ? doc.cooldowns : {},
+    dispatches: doc.dispatches && typeof doc.dispatches === "object" ? doc.dispatches : {},
   };
 }
 
@@ -251,11 +258,16 @@ function rowsFor(doc, model, bucketId, now, provider = "", root = process.cwd())
   return rows;
 }
 
-function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "") {
+function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "", includePacing = true) {
   if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 };
   const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
   if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
+  // Legacy aggregate callers have no trustworthy project identity and retain their
+  // historical reservation semantics.  Production Gemini/Alibaba calls always pass
+  // a hashed bucket, so only those calls participate in cross-process launch pacing.
+  const dispatchAt = bucketId && includePacing ? finiteTime(doc.dispatches?.[`${bucketId}::${model}`]) : 0;
+  if (dispatchAt > now) return { available: false, retryAfterMs: dispatchAt - now, dispatchAt };
   const rows = rowsFor(doc, model, bucketId, now, provider, root);
   const all = rows;
   const inWindow = (windowMs, row) => row.reservation ? row.expiresAt > now : row.t >= now - windowMs;
@@ -335,22 +347,38 @@ export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
 }
 
 /** Cross-process check-and-reserve. The reservation is durable until released or its TTL expires. */
-export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null) {
+export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null, maxWaitMs = DEFAULT_DISPATCH_MAX_WAIT_MS) {
   if (!limits || !limits.rpm || !limits.rpd) return true;
   const file = usageFile(root);
   return withFileLock(file, () => {
     const doc = readUsageUnlocked(root, file);
     pruneExpiredReservations(doc);
-    const available = availabilityDoc(doc, model, limits, bucketId, Date.now(), root, String(model).startsWith("qwen") ? "alibaba" : "");
+    const now = Date.now();
+    // Check rolling quota without rejecting solely because this bucket's next paced
+    // launch is in the future.  We reserve a concrete future slot below, but never
+    // queue farther than the bounded handoff window; the caller can then defer and
+    // release its worker instead of parking an episode for minutes.
+    const available = availabilityDoc(doc, model, limits, bucketId, now, root, String(model).startsWith("qwen") ? "alibaba" : "", false);
     if (!available.available) return false;
+    const paceKey = bucketId ? `${bucketId}::${model}` : "";
+    const intervalMs = bucketId
+      ? Math.max(1_000, Number(limits.dispatchIntervalMs) || Math.ceil(60_000 / Math.max(1, Number(limits.rpm) || 1)))
+      : 0;
+    const priorDispatchAt = paceKey ? finiteTime(doc.dispatches?.[paceKey]) : 0;
+    const dispatchAt = Math.max(now, priorDispatchAt);
+    if (dispatchAt - now > Math.max(0, Number(maxWaitMs) || 0)) return false;
     const reservationId = crypto.randomUUID();
     doc.reservations[reservationId] = {
       reservationId, model, keyIndex, bucketId,
-      t: Date.now(), tokens: Number(estimatedTokens) || 0,
-      expiresAt: Date.now() + 180_000,
+      t: dispatchAt, tokens: Number(estimatedTokens) || 0,
+      // The reservation remains valid from its scheduled dispatch through the
+      // ordinary TTL.  This prevents another process from claiming the same
+      // future RPM/TPM slot while the caller waits for its launch time.
+      expiresAt: dispatchAt + 180_000,
     };
+    if (paceKey) doc.dispatches[paceKey] = dispatchAt + intervalMs;
     writeUsageUnlocked(file, doc);
-    return { root, key: comboKey(model, keyIndex, bucketId), id: reservationId, bucketId };
+    return { root, key: comboKey(model, keyIndex, bucketId), id: reservationId, bucketId, dispatchAt, intervalMs };
   });
 }
 
