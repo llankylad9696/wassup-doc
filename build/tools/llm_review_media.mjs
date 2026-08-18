@@ -33,7 +33,7 @@ import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selectio
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
-import { lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
+import { lookupLedgerVerdict, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
 // lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
@@ -949,7 +949,20 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   const contentSha256=sha256File(resolvedArtifact);
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
-  const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
+  let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
+  let transportContextRecovery = false;
+  if (!ledgerHit && options.transportRecovery === true) {
+    ledgerHit = lookupLedgerVerdictForTransportRecovery(ROOT, {
+      provider: candidate.provider,
+      providerId: candidate.providerId,
+      contentSha256,
+      episodeId: EP,
+      mediaType: candidate.mediaType,
+      mustShow: record.mustShow,
+      mustAvoid: record.mustAvoid,
+    });
+    transportContextRecovery = Boolean(ledgerHit);
+  }
   // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
   // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
   // above) kept getting served forever, even after that bug was fixed and the specific bad entry was
@@ -987,7 +1000,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     // ledger named no reviewer at all and could not be attested.
     reviewerModels.add(`${ledgerHit.authoredBy.provider}/${ledgerHit.authoredBy.model}`);
     const v = ledgerHit.verdict;
-    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: "ledger" };
+    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : "ledger" };
   }
 
   const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
@@ -1654,7 +1667,7 @@ async function hydrateLedgerFrontier(names) {
     }
     const rows = [];
     for (const candidate of byId.values()) {
-      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
+      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, transportRecovery: TRANSPORT_ONLY, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
       if (!result.ok) continue;
       rows.push(verdictRowFromResult(result));
       restored += 1;

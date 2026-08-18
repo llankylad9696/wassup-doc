@@ -17,7 +17,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
+import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
 import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
@@ -396,6 +396,18 @@ check("ledger: exact media with a different channel prompt is a cache miss",()=>
   recordLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt,verdict:{selection:{}},episodeId:"channel-a",authoredBy:{provider:"google",model:"gemini-review"}});
   assert.ok(lookupLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt}));
   assert.equal(lookupLedgerVerdict(root,{...base,reviewInputSha256:technologyPrompt}),null,"a verdict crossed channel-specific prompt identity");
+});
+
+check("ledger: transport recovery may reuse only same-episode bytes and verbatim beat evidence",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-transport-recovery-"));
+  const mustShow=["the exact package is visible"], mustAvoid=["a competing brand is visible"];
+  const provider="pexels", providerId="shared-clip", contentSha256="a".repeat(64);
+  const verdict={selection:{pick:"pexels:shared-clip",mustShowEvidence:mustShow.map(requirement=>({requirement,evidence:"the package is plainly visible"})),mustAvoidEvidence:mustAvoid.map(exclusion=>({exclusion,verifiedAbsent:true,evidence:"no competing brand is visible"})),scorecard:{semantic:8,tone:8,audienceFit:8,editability:8,quality:8}}};
+  recordLedgerVerdict(root,{provider,providerId,contentSha256,reviewInputSha256:"b".repeat(64),mediaType:"image",verdict,episodeId:"EP-transport",authoredBy:{provider:"google",model:"gemini-review"}});
+  assert.ok(lookupLedgerVerdictForTransportRecovery(root,{provider,providerId,contentSha256,episodeId:"EP-transport",mediaType:"image",mustShow,mustAvoid}),"same-episode context-bound transport recovery should hit");
+  assert.equal(lookupLedgerVerdictForTransportRecovery(root,{provider,providerId,contentSha256,episodeId:"EP-other",mediaType:"image",mustShow,mustAvoid}),null,"transport recovery must not cross episodes");
+  assert.equal(lookupLedgerVerdictForTransportRecovery(root,{provider,providerId,contentSha256,episodeId:"EP-transport",mediaType:"image",mustShow:["different intent"],mustAvoid}),null,"transport recovery must reject a changed mustShow intent");
+  assert.equal(lookupLedgerVerdictForTransportRecovery(root,{provider,providerId,contentSha256,episodeId:"EP-transport",mediaType:"video",mustShow,mustAvoid}),null,"transport recovery must reject a changed media type");
 });
 
 check("ledger: legacy import preserves valid history but never promotes it to reusable evidence", () => {

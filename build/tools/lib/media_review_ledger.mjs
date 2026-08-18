@@ -315,6 +315,45 @@ export function lookupLedgerVerdict(root, { provider, providerId, contentSha256,
   }
 }
 
+// A transport-only retry may encounter a producer rebind that changes descriptive candidate
+// metadata (query/title) without changing the reviewed bytes or the beat's actual requirements.
+// The exact prompt key above must remain the normal cross-channel authority, so this deliberately
+// narrower recovery lookup is exposed only for a current-batch transport checkpoint. It requires
+// the same provider identity and bytes, the same episode provenance, media type, and verbatim
+// mustShow/mustAvoid evidence labels recorded in the prior verdict. It is never used by ordinary
+// review/cache paths and cannot promote legacy rows or cross an episode boundary.
+export function lookupLedgerVerdictForTransportRecovery(root, {
+  provider, providerId, contentSha256, episodeId, mediaType, mustShow = [], mustAvoid = [],
+}) {
+  if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256 || "")) || !episodeId) return null;
+  const db = openLedger(root);
+  if (!db) return null;
+  const sameLabels = (value, expected, field) => {
+    if (!Array.isArray(value) || value.length !== expected.length) return false;
+    return value.every((row, index) => String(row?.[field] || "") === String(expected[index] || ""));
+  };
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM reviews
+      WHERE provider = ? AND provider_id IS ? AND content_sha256 = ? AND review_eligible = 1
+      ORDER BY last_recorded_at DESC
+    `).all(String(provider), providerId == null ? null : String(providerId), String(contentSha256));
+    for (const row of rows) {
+      if (row.media_type && mediaType && String(row.media_type) !== String(mediaType)) continue;
+      const episodes = parseJson(row.episode_ids_json, []);
+      if (!Array.isArray(episodes) || !episodes.includes(String(episodeId))) continue;
+      const verdict = parseJson(row.verdict_json);
+      const selection = verdict?.selection;
+      if (!selection || !sameLabels(selection.mustShowEvidence, mustShow, "requirement") || !sameLabels(selection.mustAvoidEvidence, mustAvoid, "exclusion")) continue;
+      const entry = rowToEntry(row);
+      if (entry) return entry;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function recordLedgerVerdict(root, { provider, providerId, contentSha256, reviewInputSha256, mediaType, verdict, episodeId, authoredBy }) {
   if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256||"")) || !/^[a-f0-9]{64}$/i.test(String(reviewInputSha256||""))) return;
   const db = openLedger(root);
