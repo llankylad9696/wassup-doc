@@ -81,6 +81,7 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   put(requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}]});
   const currentSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(recoveryRoot,requestPath))).digest("hex");
   assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old"})?.stageId,"S14","a newly written current frontier request selects only the declared S14 recovery stage");
+  assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,attempts:1,completedAt:new Date().toISOString()}}),null,"a completed current-batch frontier bridge is one-shot and cannot create a second S15/S14 loop");
   assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"an unchanged frontier request cannot retrigger materialization after an unrelated S15 failure");
   put(requestPath,{schemaVersion:1,episode:"EP999",batchHash,pairs:[{name:"beat_one",candidateId}]});
   assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"a foreign-episode request is inert");

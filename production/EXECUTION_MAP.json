@@ -496,6 +496,7 @@
       "materializationRecovery": {
           "stageId": "S14",
           "requestFile": "assets/history/_review/frontier_expansion.json",
+          "maxAttempts": 1,
           "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."
         },
         "qualityGapRecovery": {

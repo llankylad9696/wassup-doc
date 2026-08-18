@@ -29,7 +29,7 @@ const sha = (file) =>
  * missing artifacts are the only reason the stage cannot finish. This helper is intentionally
  * map-declared and hash/episode/pair bound: an old request, foreign episode, malformed pair, or
  * unrelated semantic failure must never trigger an automatic S14 download. */
-export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null} = {}) {
+export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null} = {}) {
   const meta = stage?.persistentSupervisor?.materializationRecovery;
   if (!meta?.stageId || !meta.requestFile) return null;
   const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", episode));
@@ -42,12 +42,20 @@ export function materializationRecoveryEligibility({root, episode, stage, before
     const request = readJson(requestFile), candidates = readJson(candidatesFile);
     const classified = classifyExpansionRequest({request, batchHash: candidates.batchHash, episode});
     if (classified.state !== EXPANSION_REQUEST_STATE.CURRENT || !request.pairs.length) return null;
+    // Conflict-directed frontier materialization is a bounded bridge, not a second
+    // adaptive-review loop. Once one current-batch request has completed, a newly
+    // emitted request from the subsequent S15 solve is diagnostic evidence of low
+    // yield and must fall through to the typed exhaustion/terminal policy.
+    const maxAttempts = Math.max(1, Number(meta.maxAttempts || 1));
+    const sameBatch = alreadyRecovered?.batchHash === candidates.batchHash;
+    const priorAttempts = Math.max(0, Number(alreadyRecovered?.attempts || (sameBatch && alreadyRecovered?.completedAt ? 1 : 0)));
+    if (sameBatch && priorAttempts >= maxAttempts) return null;
     if (!candidates.items || typeof candidates.items !== "object") return null;
     for (const pair of request.pairs) {
       const allocation = candidates.items[pair?.name];
       if (!allocation || !Array.isArray(allocation.candidates) || !allocation.candidates.some(candidate => candidate?.id === pair?.candidateId)) return null;
     }
-    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId};
+    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId, attempts: priorAttempts + 1, maxAttempts};
   } catch { return null; }
 }
 
@@ -2705,6 +2713,7 @@ export class AutopilotSupervisor {
           episode: job.episode,
           stage: before,
           beforeSha256: materializationRequestBeforeSha,
+          alreadyRecovered: job.state?.materializationRecovery || null,
         });
         const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
         if (recovery && recoveryStage) {
@@ -2755,7 +2764,7 @@ export class AutopilotSupervisor {
               failure: null,
               deferredWorker: null,
               lastProgressStage: recoveryStage.id,
-              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, completedAt: this.timestamp()},
+              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, completedAt: this.timestamp()},
             });
             return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
           }
