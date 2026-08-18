@@ -270,6 +270,33 @@ function validateDownstreamCandidateEnrichment(root, episode, stage, identitySta
   }
 }
 
+// A metadata-only outcome rebind restamps the immutable candidate batch after S13/S14 have
+// already consumed it.  The journal hashes for S12/S13 necessarily point at the pre-rebind
+// bytes, so the ordinary binding check marks them stale.  Accept exactly this map-declared proof:
+// current candidate/shortlist enrichment is independently valid, the receipt proves zero provider
+// calls and unchanged candidate identities, and the original S12->S13->S14 completion chain is
+// real and chronological.  This restores the consumed frontier; it never authorizes S12 search.
+function validateOutcomeRebindCheckpoint(root, episode, stage, identityStage, consumedStage, checkpoint) {
+  try {
+    const receiptRel = normal(String(checkpoint?.receipt || "")), receiptFile = path.resolve(root, receiptRel),
+      candidateRel = evidenceFor(stage, episode)[0], candidateFile = path.join(root, candidateRel),
+      shortlistRel = evidenceFor(identityStage, episode)[0], shortlistFile = path.join(root, shortlistRel);
+    if (!receiptRel || receiptRel.startsWith("../") || !fs.existsSync(receiptFile) || !fs.existsSync(candidateFile) || !fs.existsSync(shortlistFile))
+      return {ok: false, reason: "outcome-rebind receipt or current candidate evidence is missing"};
+    const receipt = json(receiptFile), sheet = json(candidateFile), shortlist = json(shortlistFile), planFile = path.resolve(root, String(sheet.plan || ""));
+    if (receipt.schemaVersion !== 1 || receipt.status !== "applied" || String(receipt.episode || "").toUpperCase() !== String(episode).toUpperCase() ||
+        receipt.providerQueries !== 0 || !validHash(receipt.oldBatchHash) || !validHash(receipt.newBatchHash) || receipt.newBatchHash !== sheet.batchHash ||
+        receipt.candidateIdentitySha256 !== receipt.reboundCandidateIdentitySha256 || sheet.batchHash !== computeBatchHash(sheet) || shortlist.batchHash !== sheet.batchHash ||
+        !fs.existsSync(planFile) || sheet.planSha256 !== sha(planFile) || !Number.isFinite(Date.parse(receipt.appliedAt || "")))
+      return {ok: false, reason: "outcome-rebind receipt is not current, zero-call, or identity-preserving"};
+    const enrichment = validateDownstreamCandidateEnrichment(root, episode, stage, identityStage);
+    if (!enrichment.ok) return enrichment;
+    return {ok: true, reason: "current outcome-rebind receipt and S13-S14 enrichment validate", receipt};
+  } catch (error) {
+    return {ok: false, reason: `outcome-rebind checkpoint validation failed: ${error.message}`};
+  }
+}
+
 export function decideResumeAction(row, stage) {
   const safe = stage?.unattended?.safe === true,
     retry = stage?.recovery?.retrySafe === true,
@@ -454,6 +481,30 @@ export function resolveRecovery({
       row.state=RecoveryState.COMPLETED_VALID;
       row.reason=`downstream candidate enrichment restored from immutable batch and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
       row.validator=validation;
+    }
+  }
+  // Outcome-only candidate rebinding is a separate, one-shot consumed checkpoint. Unlike the
+  // generic S12 enrichment bridge above, it deliberately accepts the stale S12/S13 journal hashes
+  // because the receipt proves that only the canonical outcome binding changed after S14.
+  for (const stage of map.stages || []) {
+    const checkpoint = stage.recoveryCheckpoint;
+    if (checkpoint?.kind !== "downstream-candidate-enrichment" || !checkpoint.outcomeRebind?.receipt || !checkpoint.identityStage || !checkpoint.consumedThrough) continue;
+    const row = rows.find(item => item.id === stage.id), identityRow = rows.find(item => item.id === checkpoint.identityStage), consumedRow = rows.find(item => item.id === checkpoint.consumedThrough);
+    if (row?.state !== RecoveryState.COMPLETED_STALE || row.event?.event !== "completed" || identityRow?.event?.event !== "completed" || consumedRow?.event?.event !== "completed") continue;
+    const from = (map.stages || []).findIndex(item => item.id === stage.id), identityIndex = (map.stages || []).findIndex(item => item.id === checkpoint.identityStage), through = (map.stages || []).findIndex(item => item.id === checkpoint.consumedThrough);
+    if (from < 0 || identityIndex <= from || through < identityIndex) continue;
+    const times = [row, identityRow, consumedRow].map(item => Date.parse(item?.event?.updatedAt || "")), ordered = times.every((value, index) => Number.isFinite(value) && (index === 0 || value >= times[index - 1]));
+    const validation = validateOutcomeRebindCheckpoint(root, episode, stage, (map.stages || [])[identityIndex], (map.stages || [])[through], checkpoint);
+    const receiptAt = Date.parse(validation.receipt?.appliedAt || "");
+    if (ordered && validation.ok && Number.isFinite(receiptAt) && receiptAt >= times[2]) {
+      row.state = RecoveryState.COMPLETED_VALID;
+      row.reason = `candidate outcome rebind restored from zero-call receipt and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
+      row.validator = validation;
+      if (identityRow.state === RecoveryState.COMPLETED_STALE) {
+        identityRow.state = RecoveryState.COMPLETED_VALID;
+        identityRow.reason = `shortlist binding restored from candidate outcome rebind receipt and current ${checkpoint.consumedThrough} proof`;
+        identityRow.validator = validation;
+      }
     }
   }
   for (const row of rows)

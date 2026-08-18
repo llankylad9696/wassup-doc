@@ -388,7 +388,12 @@
       "recoveryCheckpoint": {
         "kind": "downstream-candidate-enrichment",
         "identityStage": "S13",
-        "consumedThrough": "S14"
+        "consumedThrough": "S14",
+        "outcomeRebind": {
+          "receipt": "assets/history/_review/candidate_outcome_rebind.json",
+          "providerQueries": 0,
+          "identityProof": "candidateIdentitySha256===reboundCandidateIdentitySha256"
+        }
       },
       "next": "S13",
       "persistentSupervisor": {
