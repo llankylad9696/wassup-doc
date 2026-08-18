@@ -644,8 +644,8 @@ export function restoreMediaReviewTransportFrontier(root, {episode = null, defer
         break;
       } catch { /* ignore malformed diagnostic rows */ }
     }
-    if (!metric || metric.batchHash !== currentBatchHash || Number(metric.providerRequestAttempts || 0) <= 0 || Number(metric.successfulProviderRequests || 0) !== 0 || Number(metric.transportFailures || 0) <= 0) return null;
     const available = new Set(Object.entries(candidates.items || {}).filter(([, row]) => row?.outcome === "selected").map(([name]) => name));
+    if (!metric || (metric.batchHash && metric.batchHash !== currentBatchHash) || (metric.selectedBeats && Number(metric.selectedBeats) !== available.size) || Number(metric.providerRequestAttempts || 0) <= 0 || Number(metric.successfulProviderRequests || 0) !== 0 || Number(metric.transportFailures || 0) <= 0) return null;
     const names = [...new Set((Array.isArray(metric.failedAllocationNames) ? metric.failedAllocationNames : (metric.allocationSummary?.slowest || []).filter((row) => row?.status === "failed").map((row) => row.name)).filter((name) => available.has(name)))].sort();
     if (!names.length) return null;
     const deferClass = Number(metric.rateLimitedAttempts || 0) > 0
@@ -1314,6 +1314,7 @@ export function statusForFailure(classification) {
       "credential-blocked",
       "quota-blocked",
       "budget-blocked",
+      "blocked-recovery-evidence",
     ].includes(classification)
   )
     return "blocked-infrastructure";
@@ -2126,7 +2127,10 @@ export class AutopilotSupervisor {
         if (step.packageScript === "media:review:llm" && job.state?.deferredWorker?.status === "deferred-rate-limit") {
           // Restore a marker lost at an interrupted package boundary before launching S15 again;
           // otherwise an eligible provider defer would fall back to an ordinary --all review.
-          restoreMediaReviewTransportFrontier(this.root, {episode: job.episode, deferredAt: job.state.deferredWorker.recordedAt, nowMs: this.now()});
+          const restored = restoreMediaReviewTransportFrontier(this.root, {episode: job.episode, deferredAt: job.state.deferredWorker.recordedAt, nowMs: this.now()});
+          if (!restored && !mediaReviewDeferEvidence(this.root, {episode: job.episode})) {
+            return {ok: false, classification: "blocked-recovery-evidence", error: "S15 transport defer has no reconstructable current-batch sparse frontier; refusing ordinary review replay"};
+          }
         }
         let result = this.executor.runPackage({
           root: this.root,

@@ -427,6 +427,7 @@ assert.equal(packageFailure({status:74},"media:review:llm",{packageScript:"media
 assert.equal(packageFailure({status:74},"media:review:llm",{packageScript:"media:review:llm"}).quotaBlocked,true,"quota-ledger exit 74 is marked infrastructure-blocked");
 assert.equal(packageFailure({status:74},"media:review:llm",{packageScript:"media:review:llm"}).providerDeferred,false,"quota-ledger exit 74 cannot become provider-deferred");
 assert.equal(statusForFailure("quota-blocked"),"blocked-infrastructure","quota-ledger blocker remains visible as infrastructure");
+assert.equal(statusForFailure("blocked-recovery-evidence"),"blocked-infrastructure","missing S15 transport evidence blocks infrastructure instead of replaying the broad reviewer");
 assert.equal(packageFailure({status:1},"media:review:llm",{packageScript:"media:review:llm"}).providerDeferred,false,"ordinary media-review failure is not mislabeled rate-limited");
 assert.equal(classifyPackageFailure({status:4294967295},{kind:"package",packageScript:"history:strips"}),"interrupted","Windows force-termination remains resumable");
 assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does not terminalize the job");
