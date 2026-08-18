@@ -122,6 +122,12 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.equal(repair.coverageRecovery.manifest.length,1,"coverage repair emits one sparse manifest row");
   assert.deepEqual(repair.coverageRecovery.manifest[0].preserveCandidateIds,["candidate"],"coverage repair preserves the prior candidate identity");
   assert.equal(repair.coverageRecovery.manifest[0].missingAttempts.length,6,"coverage repair records each missing provider/query tuple");
+  put(gapPath,{episode:"EP002",batchHash:"coverage-batch-next",gaps:[{name:"coverage-gap",source:"review-quality",reason:"no candidate cleared"}]});
+  put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash:"coverage-batch-next",items:{"coverage-gap":record}});
+  const nextBatchRepair=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"],coverageRecovery:{attempts:1}}});
+  assert.equal(nextBatchRepair.coverageRecovery.attempts,1,"a new immutable candidate batch receives a fresh one-shot coverage budget");
+  put(gapPath,{episode:"EP002",batchHash,gaps:[{name:"coverage-gap",source:"review-quality",reason:"no candidate cleared"}]});
+  put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{"coverage-gap":record}});
   const exhausted=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"],coverageRecovery:{attempts:1}}});
   assert.equal(exhausted.exhausted,true,"a second identical incomplete-coverage proof cannot reopen another acquisition loop");
   assert.equal(exhausted.coverageIncomplete,true,"coverage exhaustion remains explicitly typed");

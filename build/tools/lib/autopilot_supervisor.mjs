@@ -182,7 +182,14 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       .sort((a, b) => a.name.localeCompare(b.name));
     const gaps = gapRows.map(({name, source, reason, classification}) => ({name, source, reason, classification}));
     const maxIncompleteCoverageRecoveryCycles = Math.max(0, Number(meta.maxIncompleteCoverageRecoveryCycles || 0));
-    const priorCoverageRecoveryAttempts = Math.max(0, Number(alreadyRecovered?.coverageRecovery?.attempts || 0));
+    // Coverage repair is bound to the exact immutable candidate batch.  A prior S12-S14 widening
+    // produces a new batch and must receive its own one-shot repair opportunity; carrying the old
+    // batch's attempt count forward would silently convert an incomplete current acquisition into
+    // a false terminal miss.
+    const sameRecoveredBatch = alreadyRecovered?.batchHash === gapsDoc.batchHash;
+    const priorCoverageRecoveryAttempts = sameRecoveredBatch
+      ? Math.max(0, Number(alreadyRecovered?.coverageRecovery?.attempts || 0))
+      : 0;
     const coverageGaps = gaps.filter(gap => gap.classification?.kind === "provider-coverage-incomplete");
     const coverageRecoveryAvailable = coverageGaps.length > 0 && priorCoverageRecoveryAttempts < maxIncompleteCoverageRecoveryCycles;
     const coverageRecoveryExhausted = coverageGaps.length > 0 && maxIncompleteCoverageRecoveryCycles > 0 && priorCoverageRecoveryAttempts >= maxIncompleteCoverageRecoveryCycles;
