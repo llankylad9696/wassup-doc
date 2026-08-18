@@ -163,6 +163,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/review_frontier.mjs",
   "build/tools/lib/terminal_review_recovery.mjs",
   "build/tools/test_terminal_review_recovery.mjs",
+  "build/tools/lib/terminal_assignment.mjs",
+  "build/tools/test_terminal_assignment.mjs",
   // The model-free "this candidate can never serve this beat" rule -- rights, media type, duration.
   // HARDCODED and shared: the shortlist producer and the review frontier must refuse exactly the
   // same candidates, and a loosened copy here would put unusable media in front of a paid reviewer.

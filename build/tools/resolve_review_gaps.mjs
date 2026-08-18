@@ -28,6 +28,7 @@ import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 import { safeName } from "./lib/files.mjs";
+import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -371,6 +372,31 @@ if (resolved.length) {
       };
       // Terminally converted names cannot be replayed from the old candidate-verdict frontier.
       for (const name of resolved) if (selectionsDoc.candidateVerdicts && typeof selectionsDoc.candidateVerdicts === "object") delete selectionsDoc.candidateVerdicts[name];
+
+      // Removing terminally exhausted allocations can make the surviving graph feasible. Re-run
+      // the exact global solver before leaving every survivor provisional; promote only when the
+      // solver proves a complete assignment and every chosen row still has a full evidence payload.
+      // A failed or incomplete proof remains the conservative INCOMPLETE checkpoint above.
+      const reconciled = reconcileTerminalAssignment({
+        candidateVerdicts: selectionsDoc.candidateVerdicts || {},
+        provisionalSelections: rebased,
+        orderedNames: selectedNames,
+      });
+      if (reconciled.promoted) {
+        selectionsDoc.items = reconciled.items;
+        selectionsDoc.assignmentState = {
+          ...selectionsDoc.assignmentState,
+          status: "COMPLETE",
+          finalSelections: reconciled.finalSelections,
+          provisionalSelections: {},
+          unresolved: [],
+          unresolvedDetails: {},
+          coverage: {total: selectedNames.length, resolved: reconciled.finalSelections, unresolved: 0},
+          solverStatus: reconciled.solverStatus,
+          updatedAt: new Date().toISOString(),
+        };
+        console.log(`resolve_review_gaps: terminal re-solve proved ${reconciled.finalSelections} surviving final selection(s); no provisional rows remain.`);
+      }
     }
     if (scrubbed || selectionsDoc.batchHash !== candidatesDoc.batchHash || assignment) {
       selectionsDoc.batchHash = candidatesDoc.batchHash;
