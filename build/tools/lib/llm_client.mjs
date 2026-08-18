@@ -1325,6 +1325,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     provider: spec.provider,
     model: modelUsed,
     thinking: !!spec.thinking,
+    inputTokenSource: result.usage?.inputTokenSource || null,
     promptSha256,
     requestId: result.requestId || "",
     costUsd,
@@ -1338,6 +1339,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     provider: spec.provider, model: modelUsed,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
+    inputTokenSource: result.usage.inputTokenSource || null,
     // priced/rateSource: see resolveModelRate. attempts: how many model/key combos were actually
     // tried before one answered -- a run that keeps succeeding on its 6th key is one quota change
     // away from failing outright, and until now the ledger recorded that identically to a clean
