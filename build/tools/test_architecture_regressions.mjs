@@ -158,8 +158,13 @@ assert(/if \(hardFailures\)/.test(history)&&/candidate_failure\.json/.test(histo
 const gapResolver=read("build/tools/resolve_review_gaps.mjs"),s15Stage=JSON.parse(read("production/EXECUTION_MAP.json")).stages.find(stage=>stage.id==="S15");
 assert(GATE_FILES_AUTO.includes("build/tools/resolve_review_gaps.mjs"),"bounded review-gap resolver must remain AUTO behind independent verification");
 assert(/record\.mediaType !== "image"/.test(gapResolver)&&/outcome: "generated-selected"/.test(gapResolver)&&/manifestName: item\.beatId/.test(gapResolver),"small-gap resolver must append an image generated-selected terminal with stable manifest identity");
+assert(/TERMINAL_MODE/.test(gapResolver)&&/gapSha256/.test(gapResolver)&&/terminal mode requires every attested image gap/.test(gapResolver),"terminal review-gap conversion must require a current supervisor proof and resolve all image gaps atomically");
 assert(/plan\.items\.filter\(item=>item\.outcome==="generated-selected"\)/.test(history),"terminal miss attestation must inspect the full plan, not API-only sourceItems");
 assert(s15Stage?.persistentSupervisor?.workflow?.some(step=>step.packageScript==="media:review:resolve-gaps"&&JSON.stringify(step.args)===JSON.stringify(["--max","5"])),"S15 must run the bounded small-gap resolver before independent verification");
+assert.equal(s15Stage?.persistentSupervisor?.terminalMissRecovery?.packageScript,"media:review:resolve-gaps-terminal","S15 terminal quality recovery must use its dedicated bounded route");
+assert.equal(s15Stage?.persistentSupervisor?.terminalMissRecovery?.verifyPackageScript,"history:review","terminal quality recovery must retain the independent verifier");
+assert.deepEqual(s15Stage?.persistentSupervisor?.terminalMissRecovery?.requires,{proof:"supervisor-issued-exhausted-widening-attestation",mediaType:"image",providerCoverage:"complete",generatedRoute:"S17"},"terminal quality recovery must remain image-only and coverage-bound");
+assert(/completionState/.test(read("build/tools/verify_media_review.mjs"))&&/COMPLETE_WITH_TERMINAL_MISSES/.test(read("build/tools/fetch_history_media.mjs"))&&/completionState/.test(read("build/tools/media_census.mjs")),"S15/S16/S18 must carry and enforce an explicit sourced-versus-terminal-miss completion state");
 assert(/uncaughtExceptionMonitor/.test(ledger)&&/outputSummary:summary/.test(ledger),"invocation ledger lost redacted uncaught-error diagnostics");
 
 const sourcingPolicy=read("build/tools/lib/sourcing_policy.mjs"),planGate=read("build/tools/validate_media_plan.mjs"),reviewGate=read("build/tools/verify_media_review.mjs"),censusGate=read("build/tools/media_census.mjs");

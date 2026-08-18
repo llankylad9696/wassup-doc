@@ -22,6 +22,7 @@
 // episode's review batch -- the usage line used to advertise one that was never read.)
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
@@ -32,6 +33,8 @@ verifyGateIntegrity("resolve_review_gaps.mjs");
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const arg = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def; };
+const TERMINAL_MODE = argv.includes("--terminal");
+const TERMINAL_ATTESTATION = arg("--attestation", null);
 // SMALL-GAP THRESHOLD: deliberately conservative -- a handful of stragglers is normal attrition at this
 // pipeline's real candidate-pool sizes; a large gap count is a systemic sourcing problem that deserves a
 // real broadened search (shortlist_gaps.json's existing route), not a silent mass-fallback-to-generated.
@@ -45,17 +48,47 @@ const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
 const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fallback; } };
+const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 const gapsDoc = read(GAPS_FILE, { gaps: [] });
 const reviewQualityGaps = (gapsDoc.gaps || []).filter((g) => g.source === "review-quality");
 if (!reviewQualityGaps.length) { console.log("resolve_review_gaps: no review-quality gaps recorded -- nothing to do."); process.exit(0); }
-if (reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
+if (TERMINAL_MODE && !TERMINAL_ATTESTATION) {
+  console.error("resolve_review_gaps: terminal mode requires a supervisor-issued --attestation proof");
+  process.exit(1);
+}
+if (!TERMINAL_MODE && reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
   console.log(`resolve_review_gaps: ${reviewQualityGaps.length} review-quality gap(s) exceeds the small-gap threshold (${MAX_AUTO_RESOLVE}) -- this looks systemic, not a few stragglers. Leaving shortlist_gaps.json as-is for a real broadened history:candidates search instead of silently mass-converting to generated fallback.`);
   process.exit(0);
 }
 
 const candidatesDoc = read(CANDIDATES_FILE);
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
+let terminalProof = null;
+if (TERMINAL_MODE) {
+  const attestation = read(path.resolve(ROOT, TERMINAL_ATTESTATION), null);
+  const currentGapSha256 = (() => { try { return fileSha256(GAPS_FILE); } catch { return null; } })();
+  const currentNames = reviewQualityGaps.map(g => g.name).sort();
+  const attestedNames = Array.isArray(attestation?.gaps) ? attestation.gaps.map(g => g?.name).filter(Boolean).sort() : [];
+  const proof = attestation?.proof;
+  const valid = attestation?.schemaVersion === 1 &&
+    attestation.kind === "terminal-review-quality" &&
+    String(attestation.episode || "").toUpperCase() === String(candidatesDoc.episode || "").toUpperCase() &&
+    attestation.batchHash === candidatesDoc.batchHash &&
+    attestation.gapSha256 === currentGapSha256 &&
+    JSON.stringify(attestedNames) === JSON.stringify(currentNames) &&
+    proof?.exhausted === true &&
+    Number(proof.cycleCount) >= Math.max(1, Number(proof.maxEpisodeWideningCycles || 1));
+  if (!valid) {
+    console.error("resolve_review_gaps: terminal proof is missing, stale, episode/batch-mismatched, or does not prove exhausted widening");
+    process.exit(1);
+  }
+  terminalProof = attestation;
+  if (reviewQualityGaps.some(g => !candidatesDoc.items?.[g.name] || candidatesDoc.items[g.name].mediaType !== "image")) {
+    console.error("resolve_review_gaps: terminal review-quality recovery is image-only; non-image gaps remain fail-closed");
+    process.exit(1);
+  }
+}
 // The generated terminal must be appended to the same current media plan that owns this batch.
 // Refuse before mutating any in-memory miss/candidate records when the plan is absent, malformed,
 // or bound to another episode; otherwise a partial gap conversion could leave candidates.json
@@ -92,6 +125,24 @@ function subjectFromRecord(record) {
   return m ? m[1] : String(raw).slice(0, 80);
 }
 
+// A terminal miss is a proven residual only when the narrative explicitly permits an
+// illustrative/contextual visual. Exact named people/events, archival/factual claims, maps,
+// quotations, and other evidence-bearing functions remain unresolved rather than being silently
+// turned into synthetic imagery.
+function terminalMissClassification(record) {
+  const show = (Array.isArray(record.mustShow) ? record.mustShow : []).join(" ").toLowerCase();
+  const avoid = (Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ").toLowerCase();
+  const text = `${show} ${avoid}`;
+  const illustrative = /generic|category|context|illustrative|conceptual|without impersonating|not required|literal brand-specific footage/.test(show);
+  if (/named person|named event|primary source|archival|citation|exact fact|opened in \d{4}|founded in \d{4}|map|timeline|quotation|quote card/.test(text) && !illustrative)
+    return {gapClass: "factual-source-required", generationEligibility: "not-generatable"};
+  if (/map|diagram|stat card|data card|timeline|evidence card/.test(text) && !illustrative)
+    return {gapClass: "designed-visual-required", generationEligibility: "designed-route"};
+  if (illustrative)
+    return {gapClass: "illustrative-context", generationEligibility: "illustrative-generatable"};
+  return {gapClass: "human-review-required", generationEligibility: "human-review"};
+}
+
 function classify(candidate, subject) {
   const provider = candidate.provider;
   if (provider === "youtube") return { failedDimensions: ["wrongSubject", "noVisibleProduct"], verifiedContent: `YouTube video "${truncate(candidate.title, 90)}" -- ${truncate(candidate.description, 160)}`, reason: `Keyword collision only: the title/description matched a query term shared with "${subject}" but the actual video content is unrelated -- no on-topic packaging, product, or branded footage appears in it.` };
@@ -109,6 +160,12 @@ for (const gap of reviewQualityGaps) {
   // provider-resourcing path; changing their media type here would make the later census lie
   // about what was reviewed and what the renderer will consume.
   if (!record || record.outcome !== "selected" || record.mediaType !== "image" || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
+  const terminalClass = TERMINAL_MODE ? terminalMissClassification(record) : null;
+  if (TERMINAL_MODE && terminalClass.generationEligibility !== "illustrative-generatable") {
+    console.log(`resolve_review_gaps: ${name} is ${terminalClass.gapClass}, not an illustrative residual -- leaving it unresolved.`);
+    stillUnresolved.push(gap);
+    continue;
+  }
   const subject = subjectFromRecord(record);
   const shortlistIds = Array.isArray(shortlistDoc.items?.[name]) && shortlistDoc.items[name].length
     ? shortlistDoc.items[name]
@@ -146,6 +203,17 @@ for (const gap of reviewQualityGaps) {
     reviewedCandidates,
     exhaustion: { allConfiguredProvidersAttempted: true, noRelevantCandidateAfterAllPasses: true, passReviews: { "literal-subject": true, "visible-action": true, "contextual-substitute": true } },
     contextualSubstituteRationale: `No genuine on-topic substitute exists in any queried tier for "${subject}" -- real photography/archival/logo sources either misfire on keyword collisions or return generic unbranded category stock, so a designed/generated fallback is the only honest route to a beat-accurate visual.`,
+    ...(TERMINAL_MODE ? {
+      gapClass: terminalClass.gapClass,
+      generationEligibility: terminalClass.generationEligibility,
+      candidatePoolSize: record.candidates.length,
+      eligibleCandidates: 0,
+      recoveryRounds: Number(terminalProof?.proof?.cycleCount || 0),
+      searchBudgetExhausted: true,
+      bestCandidateScore: Number((/best: .* at ([0-9]+(?:\.[0-9]+)?)\/100/.exec(String(gap.reason || "")) || [])[1] || 0),
+      requiredFloor: 75,
+      evidenceHash: crypto.createHash("sha256").update(JSON.stringify({batchHash: candidatesDoc.batchHash,name,mustShow:record.mustShow || [],mustAvoid:record.mustAvoid || [],candidateIds:record.candidates.map(candidate => candidate.id)})).digest("hex"),
+    } : {}),
   };
   shortlistDoc.items[name] = ids;
   record.outcome = "documented-miss";
@@ -259,8 +327,12 @@ if (resolved.length) {
     }
   }
 
-  console.log(`resolve_review_gaps: resolved ${resolved.length} small gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
+  console.log(`resolve_review_gaps: resolved ${resolved.length} ${TERMINAL_MODE ? "terminal illustrative" : "small"} gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
 }
 if (stillUnresolved.length) {
   console.log(`resolve_review_gaps: ${stillUnresolved.length} gap(s) could not be auto-resolved (missing record/candidates) -- left in shortlist_gaps.json: ${stillUnresolved.map((g) => g.name).join(", ")}`);
+  if (TERMINAL_MODE) {
+    console.error("resolve_review_gaps: terminal mode requires every attested image gap to resolve; refusing partial fallback conversion");
+    process.exitCode = 1;
+  }
 }

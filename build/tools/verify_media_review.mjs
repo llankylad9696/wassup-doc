@@ -204,6 +204,7 @@ const doc = {
   draftReviewerModels: selectionDoc.reviewerModels,
   selectedCount: Object.keys(selectionDoc.items).length,
   missCount: missRecords.length,
+  completionState: missRecords.length ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE",
   reviewedAt: new Date().toISOString(),
 };
 const temporary = `${OUT}.${process.pid}.tmp`;

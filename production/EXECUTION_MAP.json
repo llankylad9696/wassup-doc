@@ -489,6 +489,19 @@
           "source": "review-quality",
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
+        "terminalMissRecovery": {
+          "packageScript": "media:review:resolve-gaps-terminal",
+          "verifyPackageScript": "history:review",
+          "kind": "exhausted-review-quality",
+          "source": "review-quality",
+          "requires": {
+            "proof": "supervisor-issued-exhausted-widening-attestation",
+            "mediaType": "image",
+            "providerCoverage": "complete",
+            "generatedRoute": "S17"
+          },
+          "description": "After the declared widening budget is exhausted, convert only fully covered image-quality gaps to documented misses using already-reviewed candidates; S17 remains the separate generated-residual route. Provider-deferred, incomplete, stale, non-image, or partial gaps fail closed."
+        },
         "terminalRecovery": {
           "stageIds": ["S09", "S10", "S11", "S12", "S13", "S14"],
           "reason": "bounded S15 review-quality recovery",
