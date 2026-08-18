@@ -1616,7 +1616,11 @@ export function terminalRepairEligibility(job, authority) {
     !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
   if (selectiveTerminalResidualRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
-    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+    const priorFrontierAttemptAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+    const sameAuthorityFrontierFollowup = state.terminalRecovery?.authorityCommit === authority.commit &&
+      state.terminalRecovery?.reason === "bounded S15 typed frontier activation" &&
+      Number.isFinite(priorFrontierAttemptAt) && Number.isFinite(terminalFailureAt) && terminalFailureAt >= priorFrontierAttemptAt;
+    if (!sameAuthorityFrontierFollowup && (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "selective terminal recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 selective terminal residual recovery", failureFingerprint};
   }
