@@ -10,6 +10,7 @@ import { readStageJournal } from "./lib/stage_journal.mjs";
 import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
 import crypto from "node:crypto";
 import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
+import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -18,7 +19,7 @@ export function startupFingerprint({root,jobDir,job,policy,gate}) {
 }
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
-const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,result}:{ok:true,result};};
+const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root)}),
    startup: ({jobDir,job,policy}) => {

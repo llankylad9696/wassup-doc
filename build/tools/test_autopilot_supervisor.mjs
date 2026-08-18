@@ -51,6 +51,14 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.deepEqual(eligible.stageIds,["S12","S13","S14"],"current quality gaps select the exact bounded widening route");
   assert.equal(eligible.cycleCount,1,"the first quality widening cycle records an episode-level count");
   assert.equal(eligible.gaps.length,1,"quality-gap recovery keeps only current review-quality names");
+  assert.equal(eligible.gapCount,1,"quality-gap recovery records the current unresolved frontier size");
+  put(gapPath,{episode:"EP002",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
+  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next"});
+  const measured=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:1,gapCount:1,completedStageIds:["S12","S13","S14"]}});
+  assert.equal(measured.previousYield.resolved,0,"quality-gap recovery measures a zero-yield widening cycle");
+  assert.equal(measured.noYieldCycles,1,"quality-gap recovery counts no-yield cycles for bounded exhaustion reporting");
+  put(gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
+  put("assets/history/_review/candidates.json",candidates);
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"unchanged quality gaps cannot retrigger a widening cycle");
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,completedStageIds:["S12","S13","S14"]}}),null,"a completed candidate batch receives at most one widening cycle");
   put(gapPath,{episode:"EP999",batchHash,gaps:[{name:"beat_one",source:"review-quality"}]});
@@ -165,6 +173,10 @@ const addAt=(r,id="proof-job",episode="EP777")=>{writeAt(r,`production/inbox/${i
 const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
+
+// A host capability blocker is dormant, not a hot retry loop: the same fingerprint is reported
+// once with a bounded next-probe time, and no package/worker is launched until that window opens.
+{const r=proofRoot(),now=Date.parse("2026-08-18T08:00:00.000Z");addAt(r,"host-blocked","EP802");const inbox=path.join(r,"production/inbox","host-blocked"),dir=path.join(r,"production/jobs","host-blocked");fs.mkdirSync(path.dirname(dir),{recursive:true});fs.renameSync(inbox,dir);const job=jobAt(r,"host-blocked");job.state={status:"blocked-infrastructure",startupComplete:true,failure:{classification:"quota-blocked",stage:"S15",message:"shared state unavailable"},blockedExternal:{kind:"host-capability",fingerprint:"host-capability:fixture",remediation:"fix host capability",nextProbeAt:new Date(now+900000).toISOString()}};fs.writeFileSync(path.join(dir,"job.json"),JSON.stringify(job));let launches=0;const supervisor=new AutopilotSupervisor({root:r,now:()=>now,executor:{startup:()=>{launches++;return {ok:true};},resolve:()=>stage("S15"),runRecoveryStep:()=>{launches++;return {ok:true};}},reasoningAdapter:{run:()=>{launches++;return {ok:true};}}});const dormant=supervisor.run();assert.equal(dormant.status,"blocked-infrastructure","unchanged host blocker remains dormant");assert.equal(launches,0,"dormant host blocker launches no package or worker");fs.rmSync(r,{recursive:true,force:true});}
 
 // The production executor refreshes the derived cross-agent cursor before and after a successful
 // boundary. A pre-boundary failure must prevent the producer from running; a post-boundary failure

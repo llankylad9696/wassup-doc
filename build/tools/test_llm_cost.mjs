@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
+import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -26,6 +27,16 @@ const check = (name, fn) => {
 };
 
 console.log("LLM COST TELEMETRY");
+
+check("host capability probe proves write/rename and lock paths without provider calls", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-host-capability-"));
+  try {
+    const result = probeHostCapabilities({paths: {quotaFile: path.join(dir, "quota", "usage.json"), ledgerFile: path.join(dir, "ledger", "ledger.sqlite3")}});
+    assert.equal(result.ok, true);
+    assert.equal(result.blocker, null);
+    assert(result.checks.some(row => row.name.includes("quota lock")));
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
 
 check("a known model resolves a rate and is marked priced", () => {
   const { rates, priced } = resolveModelRate(ROOT, "deepseek", "deepseek-v4-flash");

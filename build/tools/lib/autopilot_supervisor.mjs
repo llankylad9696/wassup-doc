@@ -8,6 +8,7 @@ import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
+import { probeHostCapabilities } from "./host_capabilities.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -79,6 +80,16 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     // one cycle; a new cycle is allowed only while the declared budget remains.
     const maxEpisodeWideningCycles = Math.max(1, Number(meta.maxEpisodeWideningCycles || 1));
     const priorCycleCount = Math.max(0, Number(alreadyRecovered?.cycleCount || (alreadyRecovered?.batchHash ? 1 : 0)));
+    const priorGapCount = Number.isInteger(Number(alreadyRecovered?.gapCount)) ? Number(alreadyRecovered.gapCount) : null;
+    const observedYield = priorGapCount === null ? null : {
+      beforeGapCount: priorGapCount,
+      afterGapCount: gaps.length,
+      resolved: Math.max(0, priorGapCount - gaps.length),
+      measuredAt: new Date().toISOString(),
+    };
+    const noYieldCycles = observedYield && observedYield.resolved === 0
+      ? Math.max(0, Number(alreadyRecovered?.noYieldCycles || 0)) + 1
+      : 0;
     if (priorCycleCount >= maxEpisodeWideningCycles && alreadyRecovered?.batchHash !== gapsDoc.batchHash) {
       return {
         exhausted: true,
@@ -89,10 +100,13 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
         maxEpisodeWideningCycles,
+        gapCount: gaps.length,
+        previousYield: observedYield,
+        noYieldCycles,
       };
     }
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
-    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles};
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, gapCount: gaps.length, previousYield: observedYield, noYieldCycles};
   } catch { return null; }
 }
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
@@ -1022,6 +1036,7 @@ export class AutopilotSupervisor {
       .find((x) => {
         try {
           const dir = path.join(p.active, x.name), job = json(path.join(dir, "job.json"));
+          if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now()) return false;
           if (job.state?.status === "failed-nonretryable") {
             const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
@@ -1035,7 +1050,7 @@ export class AutopilotSupervisor {
       });
     if (active) return path.join(p.active, active.name);
     const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
-      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
     const incoming = fs
@@ -1949,6 +1964,7 @@ export class AutopilotSupervisor {
       if (!result?.ok) {
         const classification = result.classification || "nonretryable",
           providerRetry = classification === "provider-retryable",
+          hostBlocker = classification === "quota-blocked" ? (result.blocker || probeHostCapabilities().blocker) : null,
           next = {
             retries: providerRetry ? counters.retries + 1 : counters.retries,
             noProgress: counters.noProgress,
@@ -1978,6 +1994,18 @@ export class AutopilotSupervisor {
               },
             }
             : {deferredWorker: null}),
+          ...(hostBlocker ? {
+            blockedExternal: {
+              kind: "host-capability",
+              fingerprint: hostBlocker.fingerprint || null,
+              capability: hostBlocker.capability || "shared production state",
+              path: hostBlocker.path || null,
+              remediation: hostBlocker.remediation || "Fix the shared production-state capability, then resume autopilot.",
+              firstSeenAt: job.state?.blockedExternal?.fingerprint === hostBlocker.fingerprint ? (job.state.blockedExternal.firstSeenAt || this.timestamp()) : this.timestamp(),
+              lastSeenAt: this.timestamp(),
+              nextProbeAt: new Date(this.now() + 15 * 60 * 1000).toISOString(),
+            },
+          } : {blockedExternal: null}),
           counters: { ...(job.state?.counters || {}), [before.id]: next },
           failure: {
             classification,
@@ -2059,6 +2087,7 @@ export class AutopilotSupervisor {
         unownedBoundary: null,
         counters: { ...(job.state?.counters || {}), [before.id]: next },
         failure: null,
+        blockedExternal: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
         reasoningRuns: [
           ...(job.state?.reasoningRuns || []),

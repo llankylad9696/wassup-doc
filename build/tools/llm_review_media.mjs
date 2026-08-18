@@ -26,7 +26,8 @@ import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
-import { checkAvailability, quotaBucketId, quotaUsagePath } from "./lib/llm_rate_tracker.mjs";
+import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
+import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
@@ -1386,36 +1387,16 @@ const geminiCapacityCooling = () => {
 // before fan-out; an existing directory belongs to another writer and is therefore healthy.  This
 // is diagnostic only and never changes routing or quota state.
 function quotaLockPreflight() {
-  const usageFile = quotaUsagePath(ROOT);
-  const lock = `${usageFile}.lock`;
-  let created = false;
-  try {
-    fs.mkdirSync(path.dirname(usageFile), { recursive: true });
-    try {
-      fs.mkdirSync(lock);
-      created = true;
-    } catch (error) {
-      if (error?.code === "EEXIST") return null;
-      return {
-        fallback: true,
-        errorClass: "quota-state-unavailable",
-        error: `shared quota ledger lock is unavailable: ${error.message}`,
-        retryable: false,
-      };
-    }
-    return null;
-  } catch (error) {
-    return {
-      fallback: true,
-      errorClass: "quota-state-unavailable",
-      error: `shared quota ledger path is unavailable: ${error.message}`,
-      retryable: false,
-    };
-  } finally {
-    if (created) {
-      try { fs.rmSync(lock, { recursive: true, force: true }); } catch { /* the lock owner handles its own cleanup */ }
-    }
-  }
+  const probe = probeHostCapabilities();
+  if (probe.ok) return null;
+  return {
+    fallback: true,
+    errorClass: "quota-state-unavailable",
+    error: probe.blocker?.error || "shared production state capability failed",
+    retryable: false,
+    blocker: probe.blocker,
+    fingerprint: probe.fingerprint,
+  };
 }
 
 const run = async () => {

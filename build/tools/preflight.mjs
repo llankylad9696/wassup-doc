@@ -15,6 +15,7 @@ import {checkStampFreshness} from "./lib/freshness.mjs";
 import {ensureMaintenance} from "./lib/maintenance.mjs";
 import {ensureYtDlp} from "./lib/media_toolchain.mjs";
 import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
+import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("preflight.mjs");
@@ -29,6 +30,11 @@ let maintenanceError = null;
 try { await ensureMaintenance({ root: ROOT }); }
 catch (error) { maintenanceError = error; }
 check("startup maintenance self-heal", !maintenanceError, maintenanceError?.message || "skills/catalogs/capabilities current");
+// Prove shared cross-process state before provider/model work. A worker that cannot create the
+// quota/ledger lock path would otherwise fan out hundreds of identical failures during S15.
+const hostCapabilities = probeHostCapabilities();
+check("shared production state writable+lockable", hostCapabilities.ok,
+  hostCapabilities.ok ? "quota and media-knowledge paths are usable" : hostCapabilities.blocker?.remediation || hostCapabilities.blocker?.error || "shared production state capability failed");
 const run = (cmd, args) => {
   // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
   // npm's JavaScript entrypoint directly so this probe remains shell-free.

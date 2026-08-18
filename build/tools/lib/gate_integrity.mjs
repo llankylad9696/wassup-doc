@@ -273,6 +273,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/author_library_review.mjs",
   "build/tools/author_stock_shortlist.mjs",
   "build/tools/lib/production_ready.mjs",
+  // Shared host capability probe: prevents model fan-out when the cross-project quota or
+  // media-knowledge state path cannot be created/renamed/locked by the production worker.
+  "build/tools/lib/host_capabilities.mjs",
   "build/tools/refresh_episode_cursor.mjs",
   "build/pipeline.contract.mjs",
   "build/tools/preflight_media_sources.mjs",
