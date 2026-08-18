@@ -2,15 +2,20 @@
 
 ## Current position
 
-- **Authoritative 2026-08-18 position:** EP002 is at the S08 media-provider-preflight boundary.
-  The persistent job is `claimed`, `lastProgressStage=S09`, with the current failure explicitly
-  `S08 / provider-retryable / media:preflight:s08 exit: exit 1`. The sole autopilot owner is run
-  `ca8b8c5d-cbb4-4b7a-bf60-e317cca40190` (agent), and the supervisor is preserving the job rather
-  than starting a duplicate owner.
-- The current preflight result is a truthful `FAIL`: every configured live acquisition route tested
-  in this execution host returned `liveProbe=false`, so no current coverage PASS or candidate reuse
-  is authorized. The providerless retry budget is persisted (`providerlessAttempts=5`, next eligible
-  at `2026-08-18T14:05:18.109Z`) with exponential backoff; do not hand-retry or bypass S08.
+- **Authoritative 2026-08-18 position:** EP002 is at the S15 terminal-quality boundary. The
+  persistent job is `failed-nonretryable`, `lastProgressStage=S15`, with the exact typed failure
+  `review-resourcing-exhausted`; there is no active owner. The current immutable candidate batch is
+  `13864b3e2a7d0fa9157856ea0044b4e254f8382378a0ec6dd630f708d6072cf9`.
+- The canonical transport-only retry completed successfully: one sparse transport row received a
+  fresh judgment, `transport_review_frontier.json` was consumed, and no S12/S13/S14 work ran. The
+  remaining review state is honest quality residuals: 158 provisional selections are preserved and
+  36 beats remain unresolved (23 `semantic_exhausted`, 13 `global_assignment_conflict`). Because
+  the residual set is mixed rather than image-only `illustrative-terminal` gaps, the S17 terminal
+  bridge is correctly ineligible and S16 must not apply provisional selections.
+- Do not replay S08/S12 or rerun unchanged S15. The bounded quality widening budget is exhausted;
+  any further progress requires a newer, explicitly bounded repair contract for these named residuals
+  (or a product decision), not a broad provider/search loop. The build-delegated protected baseline
+  is current through `ada1ce5`; gate integrity is clean and the delegation remains build-scoped.
 - Build-delegated protected repairs are current through `71963c0` (explicit provisional-versus-final
   S15 assignment state); the gate manifest records `pinnedBy=agent`, `authority=delegated-by-user`,
   and the active delegation ID. Earlier S15/ACL-blocker entries below are historical telemetry and
@@ -31,10 +36,10 @@
   change normal user-only production policy. It is never recorded as user approval. The user has
   authorized EP002 review media/metadata egress to the configured free Gemini/Gemma and Alibaba
   routes. Never hand-edit the job, cursor, journal, lease, or preflight stamp.
-- **Next exact action:** leave the canonical persistent autopilot running. At the next eligible
-  boundary it will rerun the bounded S08 preflight; only a fresh PASS may advance to the canonical
-  S09-S15 path. Once provider reachability returns, the supervisor resumes without hand-editing the
-  job, cursor, journal, lease, or preflight stamp and continues through S16-S30.
+- **Next exact action:** keep the canonical supervisor parked at this terminal-quality boundary.
+  Do not hand-edit the job, cursor, journal, lease, candidate batch, or review artifacts; do not
+  launch S16-S30 until a globally valid final assignment exists. A future bounded residual repair
+  must consume only the 36 named gaps and preserve the 158 provisional evidence groups.
 - Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
   the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
   resuming in a different agent session; it references the doctrine files rather than restating
@@ -77,3 +82,4 @@
 - [2026-08-17 20:51] FIX [agent]: EP002 S15 bounded recovery consumed the two materialized frontier pairs; review remains provider-deferred until the persisted quota cooldown, with 24 current semantic gaps and no selection artifact written.
 - [2026-08-18 11:56] FIX [agent]: EP002 S12 provider-preflight retry was bounded and deferred after two complete no-coverage probes (all configured acquisition routes unreachable in this execution host); no S15 calls were spent. Shared quota/ledger host capability is healthy. Resume canonical autopilot when provider reachability is restored; terminal-miss bridge remains gated behind a fresh S12 pass.
 - [2026-08-18 13:42] FIX [agent]: S15 incomplete assignment now persists only explicit provisional selections; independent verification and apply remain final-assignment-only (71963c0).
+- [2026-08-18 18:41] FIX [agent]: S15 transport-only retry consumed the exact one-row frontier with one fresh judgment and no S12/S13/S14 replay. The resulting healthy residual taxonomy is 23 semantic-exhausted plus 13 global-assignment-conflict gaps; 158 provisional selections remain preserved, and the supervisor correctly stopped at review-resourcing-exhausted rather than applying an incomplete assignment.
