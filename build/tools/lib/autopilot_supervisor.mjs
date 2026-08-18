@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
+import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -46,6 +47,29 @@ export function materializationRecoveryEligibility({root, episode, stage, before
     }
     return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId};
   } catch { return null; }
+}
+
+function latestMediaReviewYield(root, episode) {
+  try {
+    const file = path.join(root, "build", "analytics", "media_review_metrics.jsonl");
+    const rows = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = JSON.parse(rows[index]);
+      if (String(row?.episode || "").toUpperCase() !== String(episode || "").toUpperCase()) continue;
+      return {
+        stageRunId: row.stageRunId || null,
+        durationMs: Number.isFinite(Number(row.durationMs)) ? Number(row.durationMs) : null,
+        newJudgements: Number.isFinite(Number(row.logicalReviewTasks)) ? Number(row.logicalReviewTasks) : 0,
+        providerCalls: Number.isFinite(Number(row.providerRequestAttempts)) ? Number(row.providerRequestAttempts) : 0,
+        newAssets: 0,
+        newSearches: 0,
+        ledgerHits: Number.isFinite(Number(row.ledgerHits)) ? Number(row.ledgerHits) : 0,
+        comparativeBatches: Number.isFinite(Number(row.comparativeBatches)) ? Number(row.comparativeBatches) : 0,
+        recordedAt: row.at || null,
+      };
+    }
+  } catch { /* metrics are diagnostic; the recovery decision remains gap/hash bound */ }
+  return null;
 }
 
 /** A failed independent review may record review-quality gaps after the adaptive materialization
@@ -90,6 +114,9 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     const noYieldCycles = observedYield && observedYield.resolved === 0
       ? Math.max(0, Number(alreadyRecovered?.noYieldCycles || 0)) + 1
       : 0;
+    const reviewYield = latestMediaReviewYield(root, episode);
+    const maxLowYieldRecoveryPasses = Math.max(1, Number(meta.maxLowYieldRecoveryPasses || 2));
+    const lowYieldExhausted = noYieldCycles >= maxLowYieldRecoveryPasses;
     // A terminal quality stop may be reopened under a newer protected engine contract.  If the
     // same exhausted batch is reviewed again and emits a fresh gap file, preserve the exhaustion
     // proof instead of treating it as an additional widening cycle; the bounded terminal-miss
@@ -104,9 +131,30 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: Math.max(priorCycleCount, Number(alreadyRecovered.cycleCount || 0)),
         maxEpisodeWideningCycles,
+        maxLowYieldRecoveryPasses,
         gapCount: gaps.length,
         previousYield: observedYield,
+        reviewYield,
         noYieldCycles,
+        lowYieldStop: lowYieldExhausted ? "consecutive-low-yield" : null,
+      };
+    }
+    if (lowYieldExhausted) {
+      return {
+        exhausted: true,
+        gapFile,
+        gapSha256,
+        batchHash: gapsDoc.batchHash,
+        gaps,
+        stageIds: [...meta.stageIds],
+        cycleCount: priorCycleCount,
+        maxEpisodeWideningCycles,
+        maxLowYieldRecoveryPasses,
+        gapCount: gaps.length,
+        previousYield: observedYield,
+        reviewYield,
+        noYieldCycles,
+        lowYieldStop: "consecutive-low-yield",
       };
     }
     if (priorCycleCount >= maxEpisodeWideningCycles && alreadyRecovered?.batchHash !== gapsDoc.batchHash) {
@@ -119,13 +167,16 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
         maxEpisodeWideningCycles,
+        maxLowYieldRecoveryPasses,
         gapCount: gaps.length,
         previousYield: observedYield,
+        reviewYield,
         noYieldCycles,
+        lowYieldStop: null,
       };
     }
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
-    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, gapCount: gaps.length, previousYield: observedYield, noYieldCycles};
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
   } catch { return null; }
 }
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
@@ -1902,6 +1953,62 @@ export class AutopilotSupervisor {
         });
         if (qualityRecovery?.exhausted) {
           const terminalMeta = before.persistentSupervisor?.terminalMissRecovery;
+          // A pre-8067bfa terminal bridge could write a resolvable subset before discovering an
+          // incomplete-coverage gap.  Repair that exact reversible shape before another S15 pass;
+          // never hand-edit the job or silently treat the partial conversion as completion.
+          const partialTerminal = terminalMeta?.repairPackageScript
+            ? terminalPartialRecoveryEligibility({root: this.root, episode: job.episode, job, expectedBatchHash: qualityRecovery.batchHash})
+            : null;
+          if (partialTerminal) {
+            const repairStep = {
+              id: "repair-partial-terminal-review-state",
+              kind: "deterministic-terminal-recovery",
+              packageScript: terminalMeta.repairPackageScript,
+              args: ["--episode", job.episode, "--job", path.relative(this.root, dir).replaceAll("\\", "/"), "--expected-batch", qualityRecovery.batchHash],
+            };
+            const repaired = this.executor.runPackage({
+              root: this.root,
+              episode: job.episode,
+              stage: before,
+              step: repairStep,
+              script: repairStep.packageScript,
+              args: repairStep.args,
+              env: {},
+            });
+            if (!repaired?.ok) {
+              this.persist(dir, job, {
+                status: statusForFailure(repaired?.classification || "nonretryable"),
+                deferredWorker: null,
+                failure: {classification: repaired?.classification || "nonretryable", stage: before.id, message: repaired?.error || "partial terminal review repair failed", recordedAt: this.timestamp()},
+              });
+              return {status: statusForFailure(repaired?.classification || "nonretryable"), stage: before.id, reason: "partial-terminal-review-repair-failed"};
+            }
+            let repairedGapSha256 = null;
+            let repairedGapCount = qualityRecovery.gapCount;
+            try {
+              const repairedGapFile = path.join(this.root, "assets/history/_review/shortlist_gaps.json");
+              repairedGapSha256 = sha(repairedGapFile);
+              repairedGapCount = (readJson(repairedGapFile).gaps || []).filter((gap) => gap?.source === "review-quality").length;
+            } catch { /* the repair producer's evidence/stage wrapper will make a missing file fail closed */ }
+            const resetQualityRecovery = {
+              ...qualityRecovery,
+              exhausted: false,
+              cycleCount: 0,
+              noYieldCycles: 0,
+              gapCount: repairedGapCount,
+              gapSha256: repairedGapSha256 || qualityRecovery.gapSha256,
+              terminalMissRecovery: null,
+              partialTerminalRepair: {converted: partialTerminal.convertedNames.length, restoredAt: this.timestamp()},
+            };
+            this.persist(dir, job, {
+              status: "claimed",
+              failure: null,
+              deferredWorker: null,
+              lastProgressStage: before.id,
+              qualityGapRecovery: resetQualityRecovery,
+            });
+            return {status: "progressed", stage: before.id, nextStage: before.id, partialTerminalReviewRepair: true, restoredGaps: repairedGapCount};
+          }
           if (job.state?.qualityGapRecovery?.terminalMissRecovery?.batchHash === qualityRecovery.batchHash) {
             const message = "terminal review-quality recovery was already attempted for this candidate batch";
             this.persist(dir, job, {

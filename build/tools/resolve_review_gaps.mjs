@@ -220,6 +220,16 @@ for (const gap of reviewQualityGaps) {
   resolved.push(name);
 }
 
+// TERMINAL CONVERSION IS ALL-OR-NOTHING.  The terminal proof is deliberately fail-closed when
+// even one attested gap lacks complete provider coverage.  Do that decision before mutating any
+// in-memory plan/candidate/miss state, otherwise a mixed batch can leave half the gaps converted
+// while the command exits 1 (the next supervisor pass then sees a different gap set from the proof
+// it issued).  Normal small-gap mode intentionally retains its historical partial behavior.
+if (TERMINAL_MODE && stillUnresolved.length) {
+  console.error(`resolve_review_gaps: terminal mode requires every attested image gap to resolve; refusing partial fallback conversion; ${stillUnresolved.length} gap(s) remain: ${stillUnresolved.map((gap) => gap.name).join(", ")}`);
+  process.exit(1);
+}
+
 if (resolved.length) {
   // SYNC build/media_plan.json FIRST (2026-07-31): buildCandidates() (fetch_history_media.mjs) reads
   // plan.items[].outcome/fallbackLadder as its source of truth on every future --candidates run --
@@ -331,8 +341,4 @@ if (resolved.length) {
 }
 if (stillUnresolved.length) {
   console.log(`resolve_review_gaps: ${stillUnresolved.length} gap(s) could not be auto-resolved (missing record/candidates) -- left in shortlist_gaps.json: ${stillUnresolved.map((g) => g.name).join(", ")}`);
-  if (TERMINAL_MODE) {
-    console.error("resolve_review_gaps: terminal mode requires every attested image gap to resolve; refusing partial fallback conversion");
-    process.exitCode = 1;
-  }
 }

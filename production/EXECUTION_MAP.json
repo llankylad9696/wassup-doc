@@ -486,11 +486,13 @@
           "stageIds": ["S12", "S13", "S14"],
           "gapFile": "assets/history/_review/shortlist_gaps.json",
           "maxEpisodeWideningCycles": 2,
+          "maxLowYieldRecoveryPasses": 2,
           "source": "review-quality",
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
         "terminalMissRecovery": {
           "packageScript": "media:review:resolve-gaps-terminal",
+          "repairPackageScript": "media:review:repair-terminal",
           "verifyPackageScript": "history:review",
           "kind": "exhausted-review-quality",
           "source": "review-quality",

@@ -161,6 +161,8 @@ export const GATE_FILES_HARDCODED = [
   // could either spend without limit or, worse, quietly admit unreviewed candidates to the frontier
   // in a way that reads as review coverage the episode never actually bought.
   "build/tools/lib/review_frontier.mjs",
+  "build/tools/lib/terminal_review_recovery.mjs",
+  "build/tools/test_terminal_review_recovery.mjs",
   // The model-free "this candidate can never serve this beat" rule -- rights, media type, duration.
   // HARDCODED and shared: the shortlist producer and the review frontier must refuse exactly the
   // same candidates, and a loosened copy here would put unusable media in front of a paid reviewer.
@@ -486,6 +488,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/llm_review_media.mjs",
   "build/tools/resolve_review_gaps.mjs",
+  "build/tools/repair_terminal_review_state.mjs",
   "build/tools/llm_review_frames.mjs",
   "build/tools/llm_review_audio.mjs",
   "build/tools/llm_review_generated_media.mjs",
