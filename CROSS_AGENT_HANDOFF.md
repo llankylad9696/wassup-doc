@@ -1,18 +1,33 @@
 # CURRENT CROSS-AGENT HANDOFF
 
-> **AUTHORITATIVE 2026-08-18 OVERRIDE:** EP002 is the live Phase 3.5 canary at the S15 boundary,
-> not EP900. S12-S14 are current and there is no active worker. The latest review telemetry shows
-> bounded individual passes; the apparent multi-hour S15 interval was recovery/provider churn plus a
-> host ACL blocker, not one continuous model run. `3900761` adds a single shared host-capability probe
-> and dormant blocker fingerprinting. `a48d020` wires the small image-gap resolver to append a real
-> `generated-selected` terminal and makes S16 attest the complete plan for S17.
+> **AUTHORITATIVE 2026-08-18 OVERRIDE:** EP002 is currently at S08 media-provider-preflight, not
+> S15 and not EP900. The sole persistent autopilot owner is run
+> `ca8b8c5d-cbb4-4b7a-bf60-e317cca40190` (agent). The job is claimed with an S08
+> `provider-retryable` failure; the latest preflight is a truthful FAIL because every configured live
+> acquisition route returned `liveProbe=false` in this execution host. No candidate PASS or provider
+> bypass is authorized.
 >
-> The live blocker is `host-capability:b33f660ac1a26309a2fb2c7e`: the restricted worker identity
-> cannot create/write/rename in `%LOCALAPPDATA%\WassupDoc\quota` or `%LOCALAPPDATA%\WassupDoc\media-knowledge`.
-> Apply the ACL grant in an ordinary PowerShell, then run the canonical autopilot. Do not hand-edit
-> job, cursor, journal, lease, or preflight state. The build-delegated gate authority is active and
-> the latest protected baseline is already re-pinned as `authority=delegated-by-user`; it is not a
-> user approval and normal production remains user-only after S30 revokes the delegation.
+> The supervisor has persisted providerless exponential backoff (`providerlessAttempts=4`, next
+> eligible `2026-08-18T13:49:18.402Z`) and must remain the only owner. Do not hand-edit job, cursor,
+> journal, lease, or preflight state. Shared quota/ledger host capability is healthy; the earlier ACL
+> blocker is historical. The current protected baseline is `71963c0`, pinned by `agent` with
+> `authority=delegated-by-user`; this is not a user approval and normal production remains user-only
+> after S30 revokes the delegation.
+
+## LIVE POSITION
+
+- **Current boundary:** S08 media-provider-preflight for EP002.
+- **Current blocker:** all configured live acquisition routes are unreachable in this execution host;
+  the canonical preflight remains FAIL and the supervisor is waiting on the persisted cooldown.
+- **Last completed engineering action:** `71963c0` separated provisional review evidence from final
+  selections; the delegated gate baseline was re-pinned and all focused regressions passed.
+- **Next exact action:** leave the single canonical autopilot running. It will retry S08 at the stored
+  eligibility boundary, then continue S09-S30 only after a fresh valid preflight PASS.
+
+The remainder of this document is historical engineering provenance. Its older Phase 3.4/EP900
+checkpoints, gate-pending language, ACL instructions, and speculative next-actions do not override
+the live position above; consult the machine job, stage journal, gate manifest, and `PIPELINE_STATE.md`
+for current truth.
 
 Single copy-paste block for resuming work in a *different* agent session — a fresh Claude Code
 session, a Codex/Sol session, or a manual ChatGPT conversation when the Codex quota is exhausted.

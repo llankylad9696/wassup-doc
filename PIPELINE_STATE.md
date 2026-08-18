@@ -2,21 +2,19 @@
 
 ## Current position
 
-- **Authoritative 2026-08-18 position:** EP002 is parked at the S15 independent-media-review
-  boundary with no active worker. S12-S14 remain the current recovery frontier. The latest S15
-  telemetry shows repeated bounded review attempts (not one continuous process), with the longest
-  substantive passes about 5.6 and 12.2 minutes; the multi-hour wall interval was dominated by
-  retries, provider cooldowns, and a shared-host ACL failure.
-- The current persistent job is `blocked-infrastructure` at S15 with classification `quota-blocked`
-  and `media:review:llm exit: exit 74`. A single host-capability probe now tests create/write/rename
-  and lock access before provider fan-out and parks an unchanged blocker by fingerprint. The live
-  blocker is `host-capability:b33f660ac1a26309a2fb2c7e`: the restricted worker identity cannot write
-  or lock `%LOCALAPPDATA%\WassupDoc\quota` or `%LOCALAPPDATA%\WassupDoc\media-knowledge`. Do not
-  rerun S15 until that worker is granted access; the agent will not alter Windows ACLs.
-- Build-delegated protected repairs are current through `3900761` (host capability preflight) and
-  `a48d020` (bounded image-gap terminal wiring); delegated gate re-pin is logged as
-  `authority=delegated-by-user`. The older “user approval pending” wording below is historical and
-  must not be used as the live gate state.
+- **Authoritative 2026-08-18 position:** EP002 is at the S08 media-provider-preflight boundary.
+  The persistent job is `claimed`, `lastProgressStage=S09`, with the current failure explicitly
+  `S08 / provider-retryable / media:preflight:s08 exit: exit 1`. The sole autopilot owner is run
+  `ca8b8c5d-cbb4-4b7a-bf60-e317cca40190` (agent), and the supervisor is preserving the job rather
+  than starting a duplicate owner.
+- The current preflight result is a truthful `FAIL`: every configured live acquisition route tested
+  in this execution host returned `liveProbe=false`, so no current coverage PASS or candidate reuse
+  is authorized. The providerless retry budget is persisted (`providerlessAttempts=4`, next eligible
+  at `2026-08-18T13:49:18.402Z`) with exponential backoff; do not hand-retry or bypass S08.
+- Build-delegated protected repairs are current through `71963c0` (explicit provisional-versus-final
+  S15 assignment state); the gate manifest records `pinnedBy=agent`, `authority=delegated-by-user`,
+  and the active delegation ID. Earlier S15/ACL-blocker entries below are historical telemetry and
+  must not be used as the live boundary.
 - **Bounded terminal-gap repair (a48d020):** S15 now runs the small-gap resolver before independent
   verification. Image-only gaps preserve their exhausted API rung as `documented-miss`, append one
   stable `generated-selected` terminal, and S16's terminal attestation reads the complete plan so S17
@@ -33,10 +31,10 @@
   change normal user-only production policy. It is never recorded as user approval. The user has
   authorized EP002 review media/metadata egress to the configured free Gemini/Gemma and Alibaba
   routes. Never hand-edit the job, cursor, journal, lease, or preflight stamp.
-- **Next exact action:** from a normal PowerShell, grant the restricted worker identity write/create/
-  rename access to the shared LocalAppData data directory, then run the canonical persistent
-  autopilot. Once the capability probe is healthy, the preserved S15 review frontier resumes and the
-  supervisor continues through S16-S30 without another approval stop.
+- **Next exact action:** leave the canonical persistent autopilot running. At the next eligible
+  boundary it will rerun the bounded S08 preflight; only a fresh PASS may advance to the canonical
+  S09-S15 path. Once provider reachability returns, the supervisor resumes without hand-editing the
+  job, cursor, journal, lease, or preflight stamp and continues through S16-S30.
 - Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
   the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
   resuming in a different agent session; it references the doctrine files rather than restating
@@ -77,3 +75,5 @@
 - [2026-08-17 09:47] FIX [codex]: S15 worker lifecycle and quota-loop repair: diagnosed EPERM creating shared LocalAppData quota lock under restricted worker token, which was mislabeled unknown and retried per candidate. Committed 632fe32: quota-state-unavailable classification, review-wide fail-fast circuit, recent Qwen failure cooldown, historical spend re-rating, and warning deduplication. Tests pass; delegated build gate re-pinned as agent. No project worker or collaboration subagent remains active.
 - [2026-08-17 09:54] FIX [codex]: S15 retry-fanout optimization: stopped the 09:47 attempt after repeated Gemini 429 rotations showed a high-volume storm. Committed 82b047a and delegated gate re-pinned: media-review now tries at most one key per model per call, allowing shared quota scheduling to rotate idle keys on later calls while preventing 19-key bursts. Existing 632fe32 quota-state circuit remains active; no workers/subagents left running.
 - [2026-08-17 20:51] FIX [agent]: EP002 S15 bounded recovery consumed the two materialized frontier pairs; review remains provider-deferred until the persisted quota cooldown, with 24 current semantic gaps and no selection artifact written.
+- [2026-08-18 11:56] FIX [agent]: EP002 S12 provider-preflight retry was bounded and deferred after two complete no-coverage probes (all configured acquisition routes unreachable in this execution host); no S15 calls were spent. Shared quota/ledger host capability is healthy. Resume canonical autopilot when provider reachability is restored; terminal-miss bridge remains gated behind a fresh S12 pass.
+- [2026-08-18 13:42] FIX [agent]: S15 incomplete assignment now persists only explicit provisional selections; independent verification and apply remain final-assignment-only (71963c0).
