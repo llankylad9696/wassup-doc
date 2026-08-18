@@ -56,6 +56,15 @@ if (reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
 
 const candidatesDoc = read(CANDIDATES_FILE);
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
+// The generated terminal must be appended to the same current media plan that owns this batch.
+// Refuse before mutating any in-memory miss/candidate records when the plan is absent, malformed,
+// or bound to another episode; otherwise a partial gap conversion could leave candidates.json
+// claiming a terminal that the next producer cannot discover or validate.
+const plan = read(PLAN_FILE, null);
+if (!plan || !Array.isArray(plan.items) || !plan.episode || (candidatesDoc.episode && plan.episode !== candidatesDoc.episode)) {
+  console.error(`resolve_review_gaps: missing, malformed, or episode-mismatched ${path.relative(ROOT, PLAN_FILE)} -- refusing to mutate review gaps.`);
+  process.exit(1);
+}
 const shortlistDoc = read(SHORTLIST_FILE, { schemaVersion: 1, batchHash: candidatesDoc.batchHash, items: {} });
 // PRESERVE PRIOR MISS EVIDENCE ACROSS A batchHash CHANGE (2026-07-31, stale-state incident
 // remediation): batchHash is a hash of the WHOLE batch, so it changes any time even one unrelated
@@ -151,44 +160,41 @@ if (resolved.length) {
   // undoing the resolution and re-triggering the exact same review-quality gap next time. This must
   // happen BEFORE the candidates.json/batchHash re-stamp below, since re-stamping needs the plan's
   // POST-mutation sha256.
-  const plan = read(PLAN_FILE, null);
-  if (plan && Array.isArray(plan.items)) {
-    for (const name of resolved) {
-      const item = plan.items.find((i) => i.name === name);
-      if (!item) continue;
-      const originalRung = Number(item.rung);
-      item.outcome = "documented-miss";
-      // Preserve the exhausted API rung and append a real generated terminal rung. The previous
-      // implementation bumped this same item into generated-last without changing its outcome,
-      // leaving an allocation with no terminal selection; media:census then failed and S17 could
-      // never receive a truthful residual. Append unless the ladder is already terminal there, so
-      // no real rung is ever discarded.
-      const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
-      if (!ladder.includes("generated-last")) ladder.push("generated-last");
-      item.fallbackLadder = ladder;
-      item.rung = originalRung;
-      item.tier = ladder[originalRung - 1];
-      const generatedName = `${item.name}_generated`;
-      const generated = {
-        ...item,
-        name: generatedName,
-        rung: originalRung + 1,
-        tier: "generated-last",
-        outcome: "generated-selected",
-        manifest: "assets/generated/generated_image_manifest.json",
-        manifestName: item.beatId,
-        file: `assets/generated/images/${safeName(plan.episode)}_${safeName(item.beatId)}.png`,
-      };
-      const priorGenerated = plan.items.find(candidate => candidate.name === generatedName);
-      if (priorGenerated) {
-        if (JSON.stringify(priorGenerated) !== JSON.stringify(generated))
-          throw new Error(`${generatedName}: existing generated terminal does not match the current exhausted rung`);
-      } else {
-        plan.items.push(generated);
-      }
+  for (const name of resolved) {
+    const item = plan.items.find((i) => i.name === name);
+    if (!item) throw new Error(`${name}: current media plan has no matching allocation`);
+    const originalRung = Number(item.rung);
+    item.outcome = "documented-miss";
+    // Preserve the exhausted API rung and append a real generated terminal rung. The previous
+    // implementation bumped this same item into generated-last without changing its outcome,
+    // leaving an allocation with no terminal selection; media:census then failed and S17 could
+    // never receive a truthful residual. Append unless the ladder is already terminal there, so
+    // no real rung is ever discarded.
+    const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
+    if (!ladder.includes("generated-last")) ladder.push("generated-last");
+    item.fallbackLadder = ladder;
+    item.rung = originalRung;
+    item.tier = ladder[originalRung - 1];
+    const generatedName = `${item.name}_generated`;
+    const generated = {
+      ...item,
+      name: generatedName,
+      rung: originalRung + 1,
+      tier: "generated-last",
+      outcome: "generated-selected",
+      manifest: "assets/generated/generated_image_manifest.json",
+      manifestName: item.beatId,
+      file: `assets/generated/images/${safeName(plan.episode)}_${safeName(item.beatId)}.png`,
+    };
+    const priorGenerated = plan.items.find(candidate => candidate.name === generatedName);
+    if (priorGenerated) {
+      if (JSON.stringify(priorGenerated) !== JSON.stringify(generated))
+        throw new Error(`${generatedName}: existing generated terminal does not match the current exhausted rung`);
+    } else {
+      plan.items.push(generated);
     }
-    fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
   }
+  fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
 
   // RE-STAMP PLAN BINDING + BATCH HASH (2026-07-31, stale-state incident fix): mutating either
   // candidates.json's own record.outcome OR media_plan.json's fallbackLadder invalidates
@@ -200,11 +206,9 @@ if (resolved.length) {
   // edits atomically, it can legitimately re-stamp in place (same as any producer would), rather
   // than needing a plan_supersessions.json entry (that ledger is only for records that predate the
   // plan edit and can't be re-stamped in place).
-  if (plan && Array.isArray(plan.items)) {
-    const { planSha256, planContentSha256 } = stampPlanBinding(PLAN_FILE);
-    candidatesDoc.planSha256 = planSha256;
-    candidatesDoc.planContentSha256 = planContentSha256;
-  }
+  const { planSha256, planContentSha256 } = stampPlanBinding(PLAN_FILE);
+  candidatesDoc.planSha256 = planSha256;
+  candidatesDoc.planContentSha256 = planContentSha256;
   candidatesDoc.batchHash = computeBatchHash(candidatesDoc);
   shortlistDoc.batchHash = candidatesDoc.batchHash;
   missesDoc.batchHash = candidatesDoc.batchHash;
