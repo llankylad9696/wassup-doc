@@ -42,6 +42,7 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   fs.mkdirSync(path.dirname(unrelatedState),{recursive:true});
   fs.writeFileSync(unrelatedState,JSON.stringify({schemaVersion:1,observations:{futureAlibaba:{provider:"alibaba",scope:"project-model-endpoint",model:"qwen3-vl-plus",classification:"quota-window-exhausted",eligibleAt:"2026-09-17T09:16:01.942Z"}},reservations:{}}));
   assert.equal(nextProviderEligibleAt(unrelatedRoot,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:07:46.000Z","unknown-provider defer must ignore unrelated per-model cooldowns and remain bounded");
+  assert.equal(nextProviderEligibleAt(unrelatedRoot,{nowMs:Date.parse("2026-08-15T21:06:46.000Z"),providerlessAttempt:3}),"2026-08-15T21:10:46.000Z","repeated providerless preflight failures back off exponentially instead of probing the full suite every minute");
   fs.rmSync(unrelatedRoot,{recursive:true,force:true});
 }
 {

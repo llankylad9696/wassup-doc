@@ -353,7 +353,7 @@ function workerInfrastructurePolicy(root) {
 // durable provider observations before the supervisor records the block.  A
 // conservative short fallback is preferable to a 15-second hammer loop when a
 // provider failed without publishing a reset time.
-export function nextProviderEligibleAt(root, {explicitAt = null, provider = null, nowMs = Date.now()} = {}) {
+export function nextProviderEligibleAt(root, {explicitAt = null, provider = null, nowMs = Date.now(), providerlessAttempt = 1, providerlessBaseMs = 60_000, providerlessMaxMs = 15 * 60_000} = {}) {
   const explicit = Date.parse(String(explicitAt || ""));
   if (Number.isFinite(explicit) && explicit > nowMs) return new Date(explicit).toISOString();
   try {
@@ -379,7 +379,12 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
     // a disabled lane (for example an exhausted Alibaba model) and would otherwise park the whole
     // episode for weeks. With no aggregate breaker, use the bounded safety delay and let the next
     // canonical preflight rediscover the currently relevant healthy route.
-    if (!wanted) return new Date(nowMs + 60_000).toISOString();
+    if (!wanted) {
+      const attempt = Math.max(1, Number(providerlessAttempt) || 1);
+      const base = Math.max(1_000, Number(providerlessBaseMs) || 60_000);
+      const ceiling = Math.max(base, Number(providerlessMaxMs) || 15 * 60_000);
+      return new Date(nowMs + Math.min(ceiling, base * (2 ** Math.min(4, attempt - 1)))).toISOString();
+    }
     const candidates = rows.map(row => Date.parse(row.eligibleAt));
     if (candidates.length) return new Date(Math.min(...candidates)).toISOString();
   } catch { /* fall through to the bounded safety delay */ }
@@ -2408,11 +2413,17 @@ export class AutopilotSupervisor {
             ? "blocked-infrastructure"
             : statusForFailure(classification);
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+        const providerlessPreflight = providerRetry && !result.provider &&
+          (before.persistentSupervisor?.workflow || before.outerSupervisor?.workflow || []).some(step => step?.kind === "provider-preflight");
+        const providerlessAttempt = providerlessPreflight
+          ? Math.max(1, Number(job.state?.deferredWorker?.providerlessAttempts || 0) + 1)
+          : 1;
         const nextEligibleAt = providerRetry
           ? nextProviderEligibleAt(this.root, {
             explicitAt: result.nextEligibleAt,
             provider: result.provider,
             nowMs: this.now(),
+            providerlessAttempt: providerlessPreflight ? providerlessAttempt : 1,
           })
           : null;
         this.persist(dir, job, {
@@ -2423,6 +2434,7 @@ export class AutopilotSupervisor {
                 status: "deferred-rate-limit",
                 nextEligibleAt,
                 provider: result.provider || null,
+                ...(providerlessPreflight ? {providerlessAttempts: providerlessAttempt} : {}),
                 reason: result.reason || "provider retryable failure",
                 recordedAt: this.timestamp(),
               },
