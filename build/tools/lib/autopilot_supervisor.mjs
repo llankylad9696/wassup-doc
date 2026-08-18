@@ -1435,6 +1435,26 @@ export function terminalRepairEligibility(job, authority) {
     /^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\);/.test(String(failure.message || ""));
   if (knownS15QualityExhaustion && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    // A bounded quality stop is already a typed residual boundary.  When the failing
+    // stage records the exact approved engine that produced it, consume the existing
+    // sparse residual route under that same authority; do not force a new gate merely
+    // because the stage ended after the baseline was pinned.  Legacy failures without
+    // this witness still require a newer authority, preserving the old fail-closed rule.
+    const qualityMeta = state.qualityGapRecovery;
+    const typedResidualReady = qualityMeta?.exhausted === true &&
+      typeof qualityMeta.gapFile === "string" &&
+      !qualityMeta.typedRecovery?.status &&
+      qualityMeta.terminalMissRecovery?.status !== "completed" &&
+      state.terminalRecovery?.authorityCommit !== authority.commit;
+    const sameApprovedEngine = typedResidualReady &&
+      failure.engineContract?.commit === authority.commit &&
+      Number.isFinite(terminalFailureAt) && Number.isFinite(authority.pinnedAt) &&
+      terminalFailureAt >= authority.pinnedAt;
+    const newerTypedAuthority = typedResidualReady &&
+      Number.isFinite(terminalFailureAt) && Number.isFinite(authority.pinnedAt) &&
+      authority.pinnedAt > terminalFailureAt;
+    if (sameApprovedEngine || newerTypedAuthority)
+      return {eligible: true, reason: "bounded S15 typed residual queue boundary", failureFingerprint};
     if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "reapproval predates terminal review-quality failure"};
     if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
@@ -3022,6 +3042,7 @@ export class AutopilotSupervisor {
             return {status: "progressed", stage: before.id, nextStage: before.id, terminalReviewQualityRecovery: true, convertedGaps: qualityRecovery.gaps.length};
           }
           const message = `review-quality widening budget exhausted after ${qualityRecovery.cycleCount}/${qualityRecovery.maxEpisodeWideningCycles} bounded cycle(s); ${qualityRecovery.gaps.length} gap(s) remain in ${path.relative(this.root, qualityRecovery.gapFile)}`;
+          const qualityAuthority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
           this.persist(dir, job, {
             status: "failed-nonretryable",
             deferredWorker: null,
@@ -3032,6 +3053,9 @@ export class AutopilotSupervisor {
               batchHash: qualityRecovery.batchHash,
               gapFile: path.relative(this.root, qualityRecovery.gapFile).replaceAll("\\", "/"),
               recordedAt: this.timestamp(),
+              engineContract: qualityAuthority.manifest?.commit
+                ? {commit: qualityAuthority.manifest.commit, gatePinnedAt: qualityAuthority.manifest.pinnedAt || null}
+                : null,
             },
             qualityGapRecovery: {...qualityRecovery, exhaustedAt: this.timestamp()},
           });
