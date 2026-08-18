@@ -107,7 +107,7 @@ assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1",
 assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
 assert(/OPENCODE_API_KEY/.test(workerPoolSource)&&/OPENCODE_API_KEY/.test(workerExecutorSource),"OpenCode Go discovery/execution must use the existing project API-key contract");
 assert(!/bulkCheapMaxCost/.test(JSON.stringify(workerPolicy.routing||{}))&&Number(workerPolicy.routing?.bulkCheapMaxCombinedUsdPerMillion)>0,"worker cost threshold must declare its USD-per-million unit explicitly");
-assert(/if\(!hasProtocol\)return"unclassified";if\(f==="luna"/.test(workerPoolSource),"OpenCode Go Luna must remain local-subscription-only and fail closed in the OpenCode worker pool");
+assert(/isLocalOnlyModel/.test(workerPoolSource)&&/localOnlyFamilies/.test(workerPoolSource),"OpenCode Go Luna must remain local-subscription-only and fail closed in the OpenCode worker pool");
 assert(!/rateLimitCooldownSeconds/.test(workerPoolSource),"fixed rate-limit cooldown reappeared in worker pool");
 assert(/fallbackEligibility/.test(workerPoolSource)&&/fallback-backoff/.test(read("build/tools/lib/provider_rate_limits.mjs"))&&/eligibleAt/.test(workerPoolSource),"provider reset/fallback eligibility is not persisted");
 assert(/effectiveConcurrency/.test(schedulerSource),"scheduler lost quota-aware concurrency reducer");

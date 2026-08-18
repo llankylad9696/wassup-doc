@@ -81,13 +81,15 @@ function openCodeImageContent(media = []) {
 export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,media=[],requestJsonImpl=requestJson,maxTokens=16000}={}) {
   if (!model) throw new Error("executeOpenCodeWorker requires model");
   if (!prompt) throw new Error("executeOpenCodeWorker requires prompt");
+  const workerPolicy=policy(root), raw=rawModelId(model), localFamilies=(workerPolicy.routing?.localOnlyFamilies||[]).map(value=>String(value).toLowerCase()), family=raw.toLowerCase().split(/[-.]/)[0];
+  if (localFamilies.includes(family) || /(?:^|[-./])gpt-5\.6-luna(?:$|[-./])/i.test(raw)) throw new Error(`OpenCode Go refuses local-subscription-only model ${model}; route Luna through the local subscription`);
   const env=loadEnv(root), key=credential(env,"OPENCODE_API_KEY");
   if(!key) throw new Error("OpenCode Go worker requires OPENCODE_API_KEY in .env");
   const apiStyle=metadata?.apiStyle;
   if(!["chat-completions","messages"].includes(apiStyle)) throw new Error(`OpenCode Go model ${model} has no validated API style`);
-  const base=String(policy(root).discovery?.apiBaseUrl||"").replace(/\/$/,"");
+  const base=String(workerPolicy.discovery?.apiBaseUrl||"").replace(/\/$/,"");
   if(!/^https:\/\/opencode\.ai\/zen\/go\/v1$/i.test(base)) throw new Error("OpenCode Go API base URL is missing or unexpected");
-  const endpoint=apiStyle==="messages"?`${base}/messages`:`${base}/chat/completions`, raw=rawModelId(model);
+  const endpoint=apiStyle==="messages"?`${base}/messages`:`${base}/chat/completions`;
   const headers=apiStyle==="messages"
     ? {"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"}
     : {authorization:`Bearer ${key}`,"content-type":"application/json"};

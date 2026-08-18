@@ -1399,16 +1399,21 @@ const persistResourcingGaps = (failures = []) => {
   const current = existing && existing.batchHash === sheet.batchHash && (!existing.episode || existing.episode === sheet.episode)
     ? existing
     : { batchHash: sheet.batchHash, episode: sheet.episode, gaps: [] };
-  const byName = new Map((current.gaps || []).map((gap) => [gap.name, gap]));
-  for (const gap of gaps) byName.set(gap.name, gap);
+  // Review-quality gaps are a current-run ledger, not an append-only event log. Retaining a
+  // resolved name here makes the supervisor widen the same batch again on the next retry, even
+  // after S14 has materialized the missing artifact or a later verdict has cleared the beat. Keep
+  // unrelated gap sources intact, but replace this run's review-quality view exactly.
+  const preserved = (current.gaps || []).filter((gap) => gap?.source !== "review-quality");
+  const byName = new Map(gaps.map((gap) => [gap.name, gap]));
+  const nextGaps = [...preserved, ...byName.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   fs.writeFileSync(gapsFile, `${JSON.stringify({
     ...current,
     batchHash: sheet.batchHash,
     episode: sheet.episode,
     generatedAt: new Date().toISOString(),
-    gaps: [...byName.values()],
+    gaps: nextGaps,
   }, null, 2)}\n`);
-  console.error(`llm_review_media: recorded ${gaps.length} review-quality gap(s) for the current batch; the next history:candidates run will auto-widen only those beats.`);
+  console.error(`llm_review_media: recorded ${gaps.length} current review-quality gap(s); stale resolved gaps were removed, and the next history:candidates run will widen only the remaining beats.`);
 };
 
 const geminiCapacityCooling = () => {

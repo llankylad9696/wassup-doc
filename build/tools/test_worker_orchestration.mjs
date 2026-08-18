@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createReviewPacket, discoverOpenCodeGo, modelClass, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
+import { createReviewPacket, discoverOpenCodeGo, isLocalOnlyModel, modelClass, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
@@ -31,6 +31,9 @@ assert.equal(discovered.models.find(x=>x.id==="opencode-go/qwen3.7-max").apiStyl
 assert.equal(discoveryCalls[0].options.headers.authorization,"Bearer test-go-key");
 assert(!JSON.stringify(discovered).includes("test-go-key"));
 assert.equal(modelClass("opencode-go/gpt-5.6-luna",JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"))),{id:"opencode-go/gpt-5.6-luna",inputCost:.1,outputCost:.6,costUnit:"usd-per-million-tokens",apiStyle:null}),"unclassified","Luna must remain local-subscription-only and never be routed through OpenCode Go");
+assert.equal(isLocalOnlyModel("opencode-go/gpt-5.6-luna"),true,"Luna local-only policy must be explicit at the model identity boundary");
+assert.equal(isLocalOnlyModel("opencode-go/mimo-v2.5"),false,"external MiMo must remain eligible for OpenCode Go");
+await assert.rejects(()=>executeOpenCodeWorker({root,model:"opencode-go/gpt-5.6-luna",metadata:{apiStyle:"chat-completions"},prompt:"must not dispatch",requestJsonImpl:async()=>{throw new Error("network must not be called");}}),/local-subscription-only/);
 
 let transportCall=null;
 let transport=await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"findings":[],"recommendation":"ok"}'}}]};}});
