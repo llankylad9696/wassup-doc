@@ -603,6 +603,18 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
   return new Date(nowMs + 60_000).toISOString();
 }
 
+// S15 writes a current-batch transport frontier before exit 75.  Stage-runner package failures
+// otherwise lose the distinction between a rate-limit and a shared network outage, so recover the
+// typed evidence at the supervisor boundary without trusting stdout or inventing provider state.
+export function mediaReviewDeferEvidence(root, {episode = null, batchHash = null} = {}) {
+  try {
+    const file = path.join(root, "assets", "history", "_review", "transport_review_frontier.json");
+    const marker = json(file);
+    if (marker?.schemaVersion !== 1 || marker.mode !== "transport" || marker.episode !== episode || (batchHash && marker.batchHash !== batchHash) || !Array.isArray(marker.names) || !marker.names.length) return null;
+    return {deferClass: marker.deferClass || "provider-transport", retryNames: marker.names.slice(), batchHash: marker.batchHash, generatedAt: marker.generatedAt || null};
+  } catch { return null; }
+}
+
 // A legacy provider-defer record with no provider identity can carry a model-specific quota date
 // from an unrelated lane. It must not park the episode for weeks. Clear it only when there is no
 // active unscoped aggregate breaker; genuine aggregate provider holds remain fail-closed.
@@ -2046,7 +2058,7 @@ export class AutopilotSupervisor {
         };
       }
       if (step.packageScript) {
-        const result = this.executor.runPackage({
+        let result = this.executor.runPackage({
           root: this.root,
           episode: job.episode,
           stage,
@@ -2055,6 +2067,10 @@ export class AutopilotSupervisor {
           args,
           env: stepEnv,
         });
+        if (!result?.ok && result?.classification === "provider-retryable" && (result?.status === 75 || result?.exitCode === 75 || result?.result?.status === 75) && step.packageScript === "media:review:llm") {
+          const defer = mediaReviewDeferEvidence(this.root, {episode: job.episode});
+          if (defer) result = {...result, deferClass: defer.deferClass, transportRetryNames: defer.retryNames, transportBatchHash: defer.batchHash};
+        }
         // Never rerun an unchanged validator. One feedback-driven repair is allowed
         // only for the immediately preceding producer and only when it changes its
         // declared episode artifacts within the existing mutation boundary.
@@ -3113,6 +3129,7 @@ export class AutopilotSupervisor {
             status: "deferred-rate-limit",
             nextEligibleAt: deferredAt || null,
             provider: result.provider || null,
+            deferClass: result.deferClass || "rate-limit",
             reason: result.reason || "provider rate limit",
             recordedAt: this.timestamp(),
           },
@@ -3122,6 +3139,7 @@ export class AutopilotSupervisor {
           nextStage: before.id,
           nextEligibleAt: deferredAt || null,
           provider: result.provider || null,
+          deferClass: result.deferClass || "rate-limit",
           reason: result.reason || "provider rate limit",
           stagesProgressed: job.state?.stagesProgressed || [],
         };
@@ -3169,6 +3187,7 @@ export class AutopilotSupervisor {
                 status: "deferred-rate-limit",
                 nextEligibleAt,
                 provider: result.provider || null,
+                deferClass: result.deferClass || "rate-limit",
                 ...(providerlessPreflight ? {providerlessAttempts: providerlessAttempt} : {}),
                 reason: result.reason || "provider retryable failure",
                 recordedAt: this.timestamp(),
@@ -3204,6 +3223,7 @@ export class AutopilotSupervisor {
             nextStage: before.id,
             nextEligibleAt,
             provider: result.provider || null,
+            deferClass: result.deferClass || "rate-limit",
             reason: result.reason || "provider retryable failure",
             stagesProgressed: job.state?.stagesProgressed || [],
           };

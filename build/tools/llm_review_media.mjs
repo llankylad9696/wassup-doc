@@ -82,7 +82,12 @@ const NAME = arg("--name");
 const ALL = argv.includes("--all");
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
+const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "transport_review_frontier.json");
+const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
+let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
+let transportRetryNames = new Set();
+const transportRetryClasses = new Map();
 // EPISODE IDENTITY IS PROVENANCE, NOT DECORATION (2026-08-08). This resolved --episode/EPISODE_ID
 // only, so a canonical run started without either -- which is how the stage is normally invoked --
 // silently produced an empty string. Every artifact this tool attributes then carried a blank or
@@ -217,6 +222,21 @@ const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = read(CANDIDATES);
+// A provider outage is not a semantic frontier.  The marker is written only by this reviewer
+// after a current-batch row returned a typed transport/rate-limit result, and is consumed once
+// the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
+if (!FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
+  try {
+    const marker = read(TRANSPORT_FRONTIER_MARKER);
+    if (marker?.schemaVersion === 1 && marker.mode === "transport" && marker.episode === EP && marker.batchHash === sheet.batchHash && Array.isArray(marker.names)) {
+      TRANSPORT_ONLY = true;
+      for (const name of marker.names) if (sheet.items?.[name]?.outcome === "selected") transportRetryNames.add(name);
+      for (const row of Array.isArray(marker.rows) ? marker.rows : []) {
+        if (row?.name && transportRetryNames.has(row.name)) transportRetryClasses.set(row.name, row.classification || "provider-transport");
+      }
+    }
+  } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
+}
 if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
@@ -462,6 +482,25 @@ const isRateLimitFailure = (value) => {
   if (cls === "rate-limit" || cls === "rate-limit-predicted" || cls === "quota-window-exhausted") return true;
   const text = `${value?.error || ""} ${value?.fallback || ""}`.toLowerCase();
   return /\b429\b|rate[ -]?limit|quota.?exhaust/.test(text);
+};
+
+const isNetworkTransportFailure = (value) => {
+  const cls = String(value?.errorClass || "").toLowerCase();
+  if (["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(cls)) return true;
+  const text = `${value?.error || ""} ${value?.fallback || ""}`;
+  return /fetch failed|timed? ?out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(text);
+};
+
+const transportClassFor = (value) => isRateLimitFailure(value)
+  ? "rate-limit"
+  : (isNetworkTransportFailure(value) ? "network-transport" : null);
+
+const markTransportRetry = (name, value) => {
+  const classification = transportClassFor(value);
+  if (!name || !classification) return false;
+  transportRetryNames.add(name);
+  transportRetryClasses.set(name, classification);
+  return true;
 };
 
 // Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
@@ -1455,6 +1494,7 @@ const flush = () => {
 // Bind the hint to this exact candidate batch/episode; stale cross-episode hints must never force
 // fresh provider work on a reusable batch.
 const persistResourcingGaps = (failures = [], extraGaps = []) => {
+  const semanticGap = (gap) => !["provider_deferred", "transport_deferred", "rate_limit_deferred"].includes(String(gap?.classification || ""));
   const gaps = [
     ...failures
       .filter((failure) => failure?.needsResourcing && failure?.name)
@@ -1463,7 +1503,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
         source: "review-quality",
         reason: String(failure.error || "review quality gap"),
         classification: failure.classification || null,
-      })),
+      })).filter(semanticGap),
     ...extraGaps
       .filter((gap) => gap?.name)
       .map((gap) => ({
@@ -1471,7 +1511,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
         source: "review-quality",
         reason: String(gap.reason || gap.detail || "review quality gap"),
         classification: gap.classification || null,
-      })),
+      })).filter(semanticGap),
   ];
   if (!gaps.length) return;
   const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
@@ -1495,6 +1535,42 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
     gaps: nextGaps,
   }, null, 2)}\n`);
   console.error(`llm_review_media: recorded ${gaps.length} current review-quality gap(s); stale resolved gaps were removed, and the next history:candidates run will widen only the remaining beats.`);
+};
+
+// Transport/rate-limit recovery is a separate frontier from semantic widening. Persist only the
+// exact failed allocations, bound to the current immutable batch, so the next S15 run retries those
+// rows without reopening S13/S14 or spending the three-round semantic budget again.
+const persistTransportRetry = () => {
+  const rows = [...transportRetryNames]
+    .filter(name => sheet.items?.[name]?.outcome === "selected")
+    .sort((a, b) => String(a).localeCompare(String(b)))
+    .map(name => ({name, classification: transportRetryClasses.get(name) || "provider-transport"}));
+  if (!rows.length) {
+    if (TRANSPORT_ONLY) { try { fs.rmSync(TRANSPORT_FRONTIER_MARKER, {force: true}); } catch {} }
+    return null;
+  }
+  const classes = new Set(rows.map(row => row.classification));
+  const deferClass = classes.has("rate-limit") && classes.has("network-transport")
+    ? "mixed-provider"
+    : (classes.has("rate-limit") ? "rate-limit" : "network-transport");
+  const marker = {
+    schemaVersion: 1,
+    mode: "transport",
+    episode: EP,
+    batchHash: sheet.batchHash,
+    names: rows.map(row => row.name),
+    rows,
+    deferClass,
+    retryOnly: true,
+    sourceRunId: REVIEWER_RUN_ID,
+    generatedAt: new Date().toISOString(),
+  };
+  fs.mkdirSync(path.dirname(TRANSPORT_FRONTIER_MARKER), {recursive: true});
+  const temp = `${TRANSPORT_FRONTIER_MARKER}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
+  fs.renameSync(temp, TRANSPORT_FRONTIER_MARKER);
+  console.error(`llm_review_media: deferred ${rows.length} transport/rate-limit allocation(s) as a sparse ${deferClass} retry frontier; semantic widening is frozen.`);
+  return marker;
 };
 
 const geminiCapacityCooling = () => {
@@ -1617,7 +1693,13 @@ const run = async () => {
   }
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
-  const reviewNames = FRONTIER_ONLY ? names.filter(name => sparseFrontierNames.has(name)) : names;
+const reviewNames = TRANSPORT_ONLY
+  ? names.filter(name => transportRetryNames.has(name))
+  : (FRONTIER_ONLY ? names.filter(name => sparseFrontierNames.has(name)) : names);
+if (TRANSPORT_ONLY && !reviewNames.length) {
+  console.error("llm_review_media: current transport retry marker has no valid current-batch beats; refusing a broad fallback review");
+  process.exit(3);
+}
   if (FRONTIER_ONLY && !reviewNames.length) {
     console.error("llm_review_media: current frontier marker has no valid current-batch beats; refusing a broad fallback review");
     process.exit(3);
@@ -1662,6 +1744,7 @@ const run = async () => {
     if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
+      markTransportRetry(name, result);
       if (result.rateLimitBlocked || result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
       recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
@@ -1678,6 +1761,7 @@ const run = async () => {
       flush();
       return;
     }
+    if (TRANSPORT_ONLY) transportRetryNames.delete(name);
     recordVerdicts(name, result);
     flush();
   }, MEDIA_REVIEW_LANES);
@@ -1694,7 +1778,11 @@ const run = async () => {
     // zero eligible candidates, so it can never affect the schedulable assignment; it is here only
     // so expansion can reach it. beatState's own contract already anticipates this: "a beat that
     // failed on merit is exactly the kind one more judgement can rescue".
-    const orderedNames = names.filter((n) => scoredBeats.has(n) || beatState.has(n));
+    // A transport-only retry reuses the prior exact verdict graph for every untouched beat. It
+    // must not require those beats to be rescored merely to participate in the global solve.
+    const orderedNames = TRANSPORT_ONLY
+      ? names
+      : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
     const assignment = assignGlobally(schedulable);
@@ -1782,7 +1870,12 @@ const run = async () => {
     totalCostUsd += addition.costUsd || 0;
     const prior = beatState.get(exposure.beat);
     if (addition.rateLimitBlocked || addition.errorClass === "rate-limit-predicted" || addition.errorClass === "rate-limit") rateLimitBlocked = true;
-    if (!addition.results?.length) { console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || addition.fallback || "no reason recorded"})`); return; }
+    if (!addition.results?.length) {
+      markTransportRetry(exposure.beat, addition);
+      console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || addition.fallback || "no reason recorded"})`);
+      return;
+    }
+    if (TRANSPORT_ONLY) transportRetryNames.delete(exposure.beat);
     // Merge, never replace: the prior rows are already-purchased evidence, and re-deriving the beat
     // from the new row alone would both discard them and re-ask the tolerant-tier question against a
     // pool of one.
@@ -1825,14 +1918,25 @@ const run = async () => {
     }
   };
 
-  const resolved = await resolveByExpansion({
-    solve,
-    poolOf,
-    reviewedCountOf: (name) => (beatState.get(name)?.results || []).length,
-    reviewPair,
-    onRound: announce,
-    mode: "positive",
-  }, MEDIA_REVIEW_LANES);
+  const resolved = TRANSPORT_ONLY
+    ? (() => {
+        const current = solve();
+        return {
+          ...current,
+          rounds: 0,
+          judgments: 0,
+          beatsExpanded: new Set(),
+          frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
+        };
+      })()
+    : await resolveByExpansion({
+        solve,
+        poolOf,
+        reviewedCountOf: (name) => (beatState.get(name)?.results || []).length,
+        reviewPair,
+        onRound: announce,
+        mode: "positive",
+      }, MEDIA_REVIEW_LANES);
   // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
   // assignment over the beats that genuinely have something to schedule.
   const { graph, schedulable, frontier } = resolved;
@@ -1870,7 +1974,7 @@ const run = async () => {
     console.error(`  recorded in ${path.relative(ROOT, requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
 
-  if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
+  if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE" || transportRetryNames.size > 0) {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
     // behaviour this stage exists to replace, and it would write an edit that violates the cap.
     for (const o of assignment.oversubscribedBeats || []) console.error(`  OVERSUBSCRIBED ${o.beat}: ${o.contestedBy.join("; ")}`);
@@ -1892,7 +1996,14 @@ const run = async () => {
     const selectedNames = new Set(names);
     const provisional = Object.fromEntries(partial.selections.map(chosen => {
       const scored = scoredBeats.get(chosen.name);
-      if (!scored) throw new Error(`partial assignment selected ${chosen.name} without a scored review result`);
+      // Transport-only retries deliberately do not rescore untouched beats. Reuse the prior
+      // hash-bound provisional selection for those rows; a newly reviewed row still goes through
+      // the normal assembler below.
+      if (!scored) {
+        const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
+        if (!prior || prior.pick !== chosen.assetId) throw new Error(`partial assignment selected ${chosen.name} without a scored review result or matching prior provisional evidence`);
+        return [chosen.name, {...prior, selectionState: "PROVISIONALLY_SELECTED"}];
+      }
       const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
       return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];
     }));
@@ -1901,6 +2012,7 @@ const run = async () => {
     const classifyUnresolved = (name) => {
       const failure = failureByName.get(name), text = `${failure?.error || ""} ${failure?.fallback || ""}`;
       if (failure?.rateLimitBlocked || failure?.errorClass === "rate-limit" || failure?.errorClass === "rate-limit-predicted" || /\b429\b|rate[ -]?limit|quota.?exhaust/i.test(text)) return "provider_deferred";
+      if (isNetworkTransportFailure(failure)) return "transport_deferred";
       if (failure?.needsResourcing) return "semantic_exhausted";
       if (failure?.errorClass) return "review_failed";
       if (partial.unresolved.includes(name)) return "global_assignment_conflict";
@@ -1922,6 +2034,7 @@ const run = async () => {
       }];
     }));
     selectionDoc.items = {};
+    const transportPending = transportRetryNames.size > 0;
     selectionDoc.assignmentState = {
       status: "INCOMPLETE",
       candidateBatchHash: sheet.batchHash,
@@ -1941,6 +2054,7 @@ const run = async () => {
     // current-batch manifest as provider/semantic misses so the supervisor can make
     // one bounded, named recovery decision instead of repeatedly re-entering S15
     // with an empty shortlist_gaps.json.
+    persistTransportRetry();
     persistResourcingGaps(failures, unresolvedNames.map((name) => ({
       name,
       reason: selectionDoc.assignmentState.unresolvedDetails[name]?.detail || "no final assignment was proven for this allocation",
@@ -1977,7 +2091,7 @@ const run = async () => {
       failures.every((f) => !f.results?.length) &&
       failures.every((f) => ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(String(f?.errorClass || "").toLowerCase()) ||
         /fetch failed|timed? ?out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
-    if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || rateLimitBlocked || geminiCapacityCooling()) process.exit(75);
+    if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || rateLimitBlocked || geminiCapacityCooling() || transportPending) process.exit(75);
     process.exit(1);
   }
 
@@ -2001,6 +2115,7 @@ const run = async () => {
     solverStatus: assignment.status,
     updatedAt: new Date().toISOString(),
   };
+  if (TRANSPORT_ONLY) persistTransportRetry();
   flush();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);

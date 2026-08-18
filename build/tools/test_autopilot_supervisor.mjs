@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -56,6 +56,15 @@ write("build/runtime/provider_rate_limit_state.json",{schemaVersion:1,observatio
   aggregate:{provider:"gemini",scope:"project-model-endpoint",model:"*",classification:"rate-limit-predicted",eligibleAt:"2026-08-15T21:14:00.000Z"},
 },reservations:{}});
 assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:14:00.000Z","aggregate provider cooldown outranks an earlier individual key reset");
+{
+  const markerPath=path.join(root,"assets/history/_review/transport_review_frontier.json");
+  fs.mkdirSync(path.dirname(markerPath),{recursive:true});
+  fs.writeFileSync(markerPath,JSON.stringify({schemaVersion:1,mode:"transport",episode:"EP002",batchHash:"batch-transport",deferClass:"network-transport",names:["beat_transport"],generatedAt:"2026-08-15T21:06:46.000Z"}));
+  assert.equal(mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"batch-transport"})?.deferClass,"network-transport","S15 transport frontier preserves the shared network classification through the supervisor boundary");
+  assert.equal(mediaReviewDeferEvidence(root,{episode:"EP999",batchHash:"batch-transport"}),null,"foreign-episode transport evidence cannot classify another job");
+  assert.equal(mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"other-batch"}),null,"stale-batch transport evidence cannot classify the current job");
+  fs.rmSync(markerPath,{force:true});
+}
 {
   const now = Date.parse("2026-08-15T21:06:46.000Z"), state = { deferredWorker: { status: "deferred-rate-limit", provider: null, nextEligibleAt: "2026-09-17T09:16:01.942Z" } };
   assert.equal(staleUnknownProviderDefer(root, state, now), false, "an active aggregate breaker preserves a long provider-less defer");
