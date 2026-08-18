@@ -171,6 +171,20 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
   } catch { /* fall through to the bounded safety delay */ }
   return new Date(nowMs + 60_000).toISOString();
 }
+
+// A legacy provider-defer record with no provider identity can carry a model-specific quota date
+// from an unrelated lane. It must not park the episode for weeks. Clear it only when there is no
+// active unscoped aggregate breaker; genuine aggregate provider holds remain fail-closed.
+export function staleUnknownProviderDefer(root, state, nowMs = Date.now()) {
+  const deferred = state?.deferredWorker;
+  const eligibleAt = Date.parse(String(deferred?.nextEligibleAt || ""));
+  if (deferred?.status !== "deferred-rate-limit" || deferred?.provider || !Number.isFinite(eligibleAt) || eligibleAt <= nowMs + 24 * 60 * 60 * 1000) return false;
+  try {
+    const policy = workerInfrastructurePolicy(root), file = path.join(root, policy?.rate || "build/runtime/provider_rate_limit_state.json"), stateDoc = safeRuntimeDocument(file, "rate") ? json(file) : null;
+    const aggregateActive = Object.values(stateDoc?.observations || {}).some(row => !row?.scopeIdHash && Date.parse(String(row?.eligibleAt || "")) > nowMs && (row?.model === "*" || row?.classification === "shared-scope-rate-limited"));
+    return !aggregateActive;
+  } catch { return true; }
+}
 function safeRuntimeDocument(file,kind) {
   try {
     const value=json(file), serialized=JSON.stringify(value);
@@ -1043,7 +1057,7 @@ export class AutopilotSupervisor {
         try {
           const dir = path.join(p.active, x.name), job = json(path.join(dir, "job.json"));
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
-          if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now()) return false;
+          if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
             const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
             const eligibility = terminalRepairEligibility(job, authority);
@@ -1514,6 +1528,21 @@ export class AutopilotSupervisor {
     } catch (error) {
       this.recordManifestFailure(dir, error);
       return { status: "failed-nonretryable", error: error.message };
+    }
+    if (staleUnknownProviderDefer(this.root, job.state, this.now())) {
+      const previous = job.state.deferredWorker;
+      this.persist(dir, job, {
+        status: "claimed",
+        deferredWorker: null,
+        deferredWorkerRecovery: {
+          kind: "stale-unknown-provider-defer",
+          previousNextEligibleAt: previous.nextEligibleAt,
+          previousRecordedAt: previous.recordedAt || null,
+          clearedAt: this.timestamp(),
+          reason: "no active aggregate breaker; legacy provider-less date was model-specific or stale",
+        },
+      });
+      job = json(path.join(dir, "job.json"));
     }
     this.heartbeat(dir);
     try {

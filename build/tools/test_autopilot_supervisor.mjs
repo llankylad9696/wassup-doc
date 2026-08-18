@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -27,6 +27,15 @@ write("build/runtime/provider_rate_limit_state.json",{schemaVersion:1,observatio
   aggregate:{provider:"gemini",scope:"project-model-endpoint",model:"*",classification:"rate-limit-predicted",eligibleAt:"2026-08-15T21:14:00.000Z"},
 },reservations:{}});
 assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:14:00.000Z","aggregate provider cooldown outranks an earlier individual key reset");
+{
+  const now = Date.parse("2026-08-15T21:06:46.000Z"), state = { deferredWorker: { status: "deferred-rate-limit", provider: null, nextEligibleAt: "2026-09-17T09:16:01.942Z" } };
+  assert.equal(staleUnknownProviderDefer(root, state, now), false, "an active aggregate breaker preserves a long provider-less defer");
+  const boundedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-defer-recovery-"));
+  fs.mkdirSync(path.join(boundedRoot, "build/runtime"), { recursive: true });
+  fs.writeFileSync(path.join(boundedRoot, "build/runtime/provider_rate_limit_state.json"), JSON.stringify({ schemaVersion: 1, observations: { qwen: { provider: "alibaba", model: "qwen3-vl-plus", eligibleAt: "2026-09-17T09:16:01.942Z" } }, reservations: {} }));
+  assert.equal(staleUnknownProviderDefer(boundedRoot, state, now), true, "a provider-less date from an unrelated model is cleared when no aggregate breaker exists");
+  fs.rmSync(boundedRoot, { recursive: true, force: true });
+}
 {
   const unrelatedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-fallback-"));
   const unrelatedState=path.join(unrelatedRoot,"build/runtime/provider_rate_limit_state.json");
