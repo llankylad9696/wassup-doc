@@ -191,6 +191,17 @@ check("high-volume media review can use a one-key-per-model attempt budget", () 
   assert.deepEqual(capGeminiAttemptOrder(order, 1), [order[0], order[2]], "media review must not walk every key after a 429");
 });
 
+check("Alibaba reservation rate limits persist the provider backoff circuit", () => {
+  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "llm_client.mjs"), "utf8");
+  const start = source.indexOf("if (!reserved) {");
+  const end = source.indexOf("let json;", start);
+  assert.ok(start >= 0 && end > start, "Alibaba reservation branch must remain explicit");
+  const branch = source.slice(start, end);
+  assert.match(branch, /recordCooldown\(root, model, bucket, eligibleAt, \"rate-limited\"\)/);
+  assert.match(branch, /recordProviderBackoff\(root, \{/);
+  assert.match(branch, /source: \"llm-client-alibaba-reservation\"/);
+});
+
 check("ledger reuse telemetry batches without changing verdict eligibility", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-ledger-reuse-"));
   const contentSha256 = "a".repeat(64), reviewInputSha256 = "b".repeat(64);

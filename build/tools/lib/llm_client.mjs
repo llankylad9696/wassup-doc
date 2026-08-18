@@ -633,9 +633,25 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
     await new Promise(resolve => setTimeout(resolve, waitMs));
   }
   if (!reserved) {
-    const error = new Error(`Alibaba ${model} rate budget unavailable until ${lastAvailability?.retryAfterAt || "later"}`);
+    // Reservation refusals are provider evidence too.  Previously this branch returned a
+    // classified 429 but only the network-response branch below persisted provider backoff.
+    // Every sibling episode could therefore re-probe the same exhausted model on its next
+    // candidate, producing a rate-limit storm even though the shared quota ledger already knew
+    // the next eligible window.  Persist both the per-model reservation cooldown and the
+    // provider/model-prefix observation before returning so qwenModelCooling/qwenProviderHot can
+    // suppress duplicate probes across tasks and episodes.
+    const retryAfterMs = Number(lastAvailability?.retryAfterMs || 60_000);
+    const eligibleAt = lastAvailability?.retryAfterAt || new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
+    recordCooldown(root, model, bucket, eligibleAt, "rate-limited");
+    recordProviderBackoff(root, {
+      provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
+      endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
+      eligibleAt, retryAfterMs, status: 429, classification: "rate-limited", source: "llm-client-alibaba-reservation",
+    });
+    const error = new Error(`Alibaba ${model} rate budget unavailable until ${eligibleAt}`);
     error.status = 429;
-    error.retryAfterMs = Number(lastAvailability?.retryAfterMs || 60_000);
+    error.retryAfterMs = retryAfterMs;
+    error.retryAfterAt = eligibleAt;
     throw error;
   }
   let json;
