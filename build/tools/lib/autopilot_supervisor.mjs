@@ -10,7 +10,8 @@ import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
-import { attemptCoverageErrors, expectedAttempts } from "./sourcing_policy.mjs";
+import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
+import { computeBatchHash } from "./batch_hash.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -640,6 +641,181 @@ const atomicJson = (file, value) => {
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(temp, file);
 };
+
+// A prior terminal-gap conversion can leave an API candidate pool marked
+// `documented-miss` even after the canonical plan is restored to `selected`.
+// Re-running S12 for that metadata-only disagreement wastes provider quota and
+// destroys the durable review frontier.  This pure planner is deliberately
+// narrower than the AUTO producer's reuse rule: it requires the exact current
+// plan binding, an intact comparative pool, and identical sourcing fields other
+// than outcome.  Candidate identities and evidence are never rewritten here.
+const outcomeRebindFields = Object.freeze([
+  "beatId", "allocationId", "rung", "tier", "lane", "productionClass",
+  "sourcingProfile", "timelineStartSec", "timelineEndSec", "fallbackLadder",
+  "excludedTierRationales", "fallbackTerminal", "intendedUse", "narrativeContext",
+  "visualIntent", "mustShow", "mustAvoid", "mediaType", "actionRequirement",
+  "minWidth", "youtubeQueries",
+]);
+const outcomeRebindProjection = (value = {}) => Object.fromEntries(outcomeRebindFields.map((key) => {
+  const current = value[key];
+  if (key === "fallbackTerminal" || key === "actionRequirement") return [key, current ?? null];
+  if (key === "minWidth") return [key, current == null ? null : current];
+  if (key === "excludedTierRationales" || key === "fallbackLadder" || key === "mustShow" || key === "mustAvoid" || key === "youtubeQueries")
+    return [key, current == null ? [] : current];
+  return [key, current ?? null];
+}));
+const candidateIdentityDigest = (items = {}) => crypto.createHash("sha256").update(JSON.stringify(
+  Object.entries(items).sort(([a], [b]) => a.localeCompare(b)).map(([name, record]) => [name,
+    (Array.isArray(record?.candidates) ? record.candidates : []).map((candidate) => ({
+      id: candidate?.id || null,
+      provider: candidate?.provider || null,
+      providerId: candidate?.providerId || null,
+      mediaType: candidate?.mediaType || null,
+      recordUrl: candidate?.recordUrl || null,
+      previewUrl: candidate?.previewUrl || null,
+      downloadUrl: candidate?.downloadUrl || null,
+      sourceSha256: candidate?.reviewEvidence?.sourceSha256 || null,
+      mediaSha256: candidate?.reviewEvidence?.mediaSha256 || null,
+      artifactSha256: candidate?.reviewEvidence?.artifactSha256 || null,
+    })),
+  ]),
+)).digest("hex");
+
+export function candidateOutcomeRebindPlan({episode, candidates, plan, expectedPlanSha256, maxRecords = 32} = {}) {
+  if (!candidates || typeof candidates !== "object" || !candidates.items || typeof candidates.items !== "object")
+    return {eligible: false, reason: "candidate sheet is malformed"};
+  if (!plan || typeof plan !== "object" || !Array.isArray(plan.items))
+    return {eligible: false, reason: "media plan is malformed"};
+  if (String(candidates.episode || "").toUpperCase() !== String(episode || plan.episode || "").toUpperCase())
+    return {eligible: false, reason: "candidate sheet episode is not current"};
+  if (String(plan.episode || "").toUpperCase() !== String(episode || "").toUpperCase())
+    return {eligible: false, reason: "media plan episode is not current"};
+  if (!/^[a-f0-9]{64}$/i.test(String(expectedPlanSha256 || "")) || candidates.planSha256 !== expectedPlanSha256)
+    return {eligible: false, reason: "candidate sheet is not bound to the current media plan"};
+  let recomputedCurrent;
+  try { recomputedCurrent = computeBatchHash(candidates); } catch { return {eligible: false, reason: "candidate batch cannot be hashed"}; }
+  if (candidates.batchHash !== recomputedCurrent)
+    return {eligible: false, reason: "candidate batch hash is stale or tampered"};
+  const planByName = new Map(plan.items.map((item) => [item?.name, item]));
+  const mismatches = [], invalid = [];
+  for (const [name, record] of Object.entries(candidates.items)) {
+    const authored = planByName.get(name);
+    if (!authored) { invalid.push(`${name}: missing from current plan`); continue; }
+    const currentOutcome = String(record?.outcome || "selected");
+    const authoredOutcome = String(authored?.outcome || "selected");
+    if (currentOutcome === authoredOutcome) continue;
+    if (currentOutcome !== "documented-miss" || authoredOutcome !== "selected") {
+      invalid.push(`${name}: unsupported outcome transition ${currentOutcome}->${authoredOutcome}`);
+      continue;
+    }
+    if (!isDeepStrictEqual(outcomeRebindProjection(record), outcomeRebindProjection(authored))) {
+      invalid.push(`${name}: sourcing fields changed beyond outcome`);
+      continue;
+    }
+    if (!Array.isArray(record.candidates) || record.candidates.length < minimumComparisons(authored)) {
+      invalid.push(`${name}: candidate pool is below the comparative floor`);
+      continue;
+    }
+    let key;
+    try { key = JSON.parse(String(record.__sourcingKey || "")); } catch { key = null; }
+    if (!key || typeof key !== "object") { invalid.push(`${name}: sourcing identity is missing`); continue; }
+    mismatches.push(name);
+  }
+  if (invalid.length) return {eligible: false, reason: invalid[0], invalid};
+  if (!mismatches.length) return {eligible: true, changed: false, reason: "no outcome mismatches", oldBatchHash: candidates.batchHash, newBatchHash: candidates.batchHash, names: []};
+  if (mismatches.length > Math.max(1, Number(maxRecords || 32)))
+    return {eligible: false, reason: `outcome mismatch count ${mismatches.length} exceeds bounded repair budget ${maxRecords}`};
+  const next = JSON.parse(JSON.stringify(candidates));
+  for (const name of mismatches) {
+    const record = next.items[name], authored = planByName.get(name);
+    record.outcome = authored.outcome;
+    try {
+      const key = JSON.parse(String(record.__sourcingKey || ""));
+      key.outcome = authored.outcome;
+      record.__sourcingKey = JSON.stringify(key);
+    } catch { /* planner already rejected malformed keys above */ }
+  }
+  const oldBatchHash = candidates.batchHash;
+  const newBatchHash = computeBatchHash(next);
+  next.batchHash = newBatchHash;
+  return {
+    eligible: true,
+    changed: true,
+    oldBatchHash,
+    newBatchHash,
+    names: mismatches.sort(),
+    candidateIdentitySha256: candidateIdentityDigest(candidates.items),
+    reboundCandidateIdentitySha256: candidateIdentityDigest(next.items),
+    candidates: next,
+  };
+}
+
+// Apply the planner's one-shot, evidence-preserving projection.  This is
+// supervisor-owned runtime reconciliation (not a hand edit): every downstream
+// document is required to be current-bound to the old batch or already-bound to
+// the new one, and the receipt makes the zero-provider-call operation auditable.
+export function reconcileCandidateOutcomeBinding({root, episode, jobDir = null, maxRecords = 32, now = iso} = {}) {
+  const review = path.join(root, "assets", "history", "_review");
+  const candidatesFile = path.join(review, "candidates.json");
+  const planFile = path.join(root, "build", "media_plan.json");
+  const receiptFile = path.join(review, "candidate_outcome_rebind.json");
+  if (!fs.existsSync(candidatesFile) || !fs.existsSync(planFile)) return {ok: false, error: "candidate or media plan evidence is missing"};
+  let candidates, plan;
+  try { candidates = readJson(candidatesFile); plan = readJson(planFile); } catch (error) { return {ok: false, error: `candidate/plan evidence is unreadable: ${error.message}`}; }
+  const expectedPlanSha256 = sha(planFile);
+  let priorReceipt = null;
+  try { if (fs.existsSync(receiptFile)) priorReceipt = readJson(receiptFile); } catch { return {ok: false, error: "candidate outcome-rebind receipt is malformed"}; }
+  if (priorReceipt?.status === "applied" && priorReceipt.newBatchHash === candidates.batchHash)
+    return {ok: true, changed: false, alreadyApplied: true, newBatchHash: candidates.batchHash, names: priorReceipt.names || []};
+  const planResult = candidateOutcomeRebindPlan({episode, candidates, plan, expectedPlanSha256, maxRecords});
+  if (!planResult.eligible) return {ok: false, error: planResult.reason, invalid: planResult.invalid || []};
+  if (!planResult.changed) return {ok: true, changed: false, newBatchHash: candidates.batchHash, names: []};
+  const oldBatchHash = planResult.oldBatchHash, newBatchHash = planResult.newBatchHash;
+  const downstreamFiles = [
+    "shortlist.json", "shortlist_gaps.json", "selections.json", "frontier_expansion.json",
+    "action_window_recovery.json", "typed_frontier_review.json", "typed_review_gap_recovery.json",
+    "review_attestation.json",
+  ].map((name) => path.join(review, name));
+  if (jobDir) downstreamFiles.push(path.join(jobDir, "terminal-review-quality-attestation.json"));
+  const downstream = [];
+  for (const file of downstreamFiles) {
+    if (!fs.existsSync(file)) continue;
+    let doc;
+    try { doc = readJson(file); } catch (error) { return {ok: false, error: `downstream evidence is unreadable: ${path.relative(root, file)}: ${error.message}`}; }
+    if (doc.episode && String(doc.episode).toUpperCase() !== String(episode).toUpperCase()) return {ok: false, error: `downstream evidence is bound to another episode: ${path.relative(root, file)}`};
+    const hashes = [doc.batchHash, doc.candidateBatchHash].filter(Boolean);
+    if (hashes.some((hash) => hash !== oldBatchHash && hash !== newBatchHash)) return {ok: false, error: `downstream evidence has an unrelated candidate batch: ${path.relative(root, file)}`};
+    downstream.push({file, doc});
+  }
+  const identitySha256 = planResult.candidateIdentitySha256;
+  if (identitySha256 !== planResult.reboundCandidateIdentitySha256) return {ok: false, error: "candidate identity digest changed during outcome-only projection"};
+  const receiptBase = {
+    schemaVersion: 1, status: "applying", kind: "candidate-outcome-rebind", episode,
+    oldBatchHash, newBatchHash, planSha256: expectedPlanSha256, names: planResult.names,
+    providerQueries: 0, poolsReused: planResult.names.length, candidateIdentitySha256: identitySha256,
+    reboundCandidateIdentitySha256: planResult.reboundCandidateIdentitySha256, startedAt: now(),
+  };
+  atomicJson(receiptFile, receiptBase);
+  for (const {file, doc} of downstream) {
+    const nextDoc = {...doc};
+    if (nextDoc.batchHash === oldBatchHash) nextDoc.batchHash = newBatchHash;
+    if (nextDoc.candidateBatchHash === oldBatchHash) nextDoc.candidateBatchHash = newBatchHash;
+    atomicJson(file, nextDoc);
+  }
+  // reviewEvidence is bound to the immutable batch, but its artifact/content
+  // hashes and candidate IDs remain unchanged. Update only that binding.
+  for (const record of Object.values(planResult.candidates.items || {})) {
+    for (const candidate of Array.isArray(record?.candidates) ? record.candidates : []) {
+      if (candidate.reviewEvidence?.batchHash === oldBatchHash) candidate.reviewEvidence = {...candidate.reviewEvidence, batchHash: newBatchHash};
+      else if (candidate.reviewEvidence?.batchHash && candidate.reviewEvidence.batchHash !== newBatchHash)
+        return {ok: false, error: `candidate review evidence has an unrelated batch binding: ${candidate.id}`};
+    }
+  }
+  atomicJson(candidatesFile, planResult.candidates);
+  const applied = {...receiptBase, status: "applied", appliedAt: now()};
+  atomicJson(receiptFile, applied);
+  return {ok: true, changed: true, oldBatchHash, newBatchHash, names: planResult.names, providerQueries: 0, poolsReused: planResult.names.length, receiptFile};
+}
 export const JOB_STATES = Object.freeze([
   "incoming",
   "claimed",
@@ -2223,6 +2399,66 @@ export class AutopilotSupervisor {
       const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
         ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
         : null;
+      // A canonical plan can be restored after a bounded terminal conversion while the
+      // candidate sheet still carries the conversion's documented-miss outcome.  Rebind only
+      // the affected current-batch records before any S15 review work.  This is deliberately
+      // map-declared and one-shot: it changes no provider/query evidence and preserves the
+      // existing verdict graph, so a generic S12 replay is neither needed nor permitted.
+      const outcomeRebindMeta = before.persistentSupervisor?.outcomeRebind || null;
+      if (!dryRun && before.id === "S15" && outcomeRebindMeta?.kind === "candidate-outcome-rebind" &&
+          !job.state?.qualityGapRecovery?.outcomeRebind?.newBatchHash) {
+        const rebind = reconcileCandidateOutcomeBinding({
+          root: this.root,
+          episode: job.episode,
+          jobDir: dir,
+          maxRecords: outcomeRebindMeta.maxRecords,
+          now: () => this.timestamp(),
+        });
+        if (!rebind.ok) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            failure: {
+              classification: "engine-not-ready",
+              stage: "S15",
+              message: rebind.error || "candidate outcome rebind was not safe to apply",
+              recordedAt: this.timestamp(),
+            },
+          });
+          return {status: "repair-required", reason: "candidate-outcome-rebind-invalid", error: rebind.error};
+        }
+        if (rebind.changed || rebind.alreadyApplied) {
+          const nextGapSha = qualityGapFile && fs.existsSync(qualityGapFile)
+            ? (() => { try { return sha(qualityGapFile); } catch { return qualityGapBeforeSha; } })()
+            : qualityGapBeforeSha;
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: null,
+            deferredWorker: null,
+            lastProgressStage: "S15",
+            qualityGapRecovery: {
+              ...(job.state?.qualityGapRecovery || {}),
+              batchHash: rebind.newBatchHash,
+              gapSha256: nextGapSha,
+              outcomeRebind: {
+                status: "applied",
+                oldBatchHash: rebind.oldBatchHash || null,
+                newBatchHash: rebind.newBatchHash,
+                names: rebind.names || [],
+                providerQueries: 0,
+                poolsReused: rebind.poolsReused || (rebind.names || []).length,
+                receiptFile: path.relative(this.root, rebind.receiptFile || path.join(this.root, "assets/history/_review/candidate_outcome_rebind.json")).replaceAll("\\", "/"),
+                appliedAt: this.timestamp(),
+              },
+              typedRecovery: {
+                ...(job.state?.qualityGapRecovery?.typedRecovery || {}),
+                status: "outcome-rebound",
+                recordedAt: this.timestamp(),
+              },
+            },
+          });
+          return {status: "progressed", stage: "S15", nextStage: "S15", candidateOutcomeRebind: true, names: rebind.names || [], providerQueries: 0};
+        }
+      }
       // A corrective authority that only reclassifies an already-attempted mixed
       // terminal bridge must not replay S15. Preserve the typed gap evidence and
       // surface the aggregate boundary directly; each child queue can then be

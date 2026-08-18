@@ -474,11 +474,21 @@
     "recoveryValidator": "media-review-current-v1",
     "next": "S16",
       "independentReview": true,
-      "persistentSupervisor": {
-        "owner": "persistent-supervisor",
-        "classification": "persistent-supervisor-owned-stage",
-        "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
-        "materializationRecovery": {
+    "persistentSupervisor": {
+      "owner": "persistent-supervisor",
+      "classification": "persistent-supervisor-owned-stage",
+      "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
+      "outcomeRebind": {
+        "kind": "candidate-outcome-rebind",
+        "from": "documented-miss",
+        "to": "selected",
+        "maxRecords": 32,
+        "requiresCurrentPlanBinding": true,
+        "requiresComparativeFloor": true,
+        "providerQueries": 0,
+        "description": "Restore only a current-plan outcome binding when candidate identities, pools, and sourcing fields are unchanged; preserve the existing review verdict graph and re-enter one S15 reconciliation."
+      },
+      "materializationRecovery": {
           "stageId": "S14",
           "requestFile": "assets/history/_review/frontier_expansion.json",
           "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."

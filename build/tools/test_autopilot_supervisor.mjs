@@ -5,16 +5,45 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
+// Outcome-only candidate rebinding preserves the current pool/verdict identity and never opens
+// a provider route. Any sourcing-field drift or an under-floor pool remains fail-closed.
+{
+  const planSha256 = "a".repeat(64), name = "fixture_shot_stock", base = {
+    beatId: "fixture_shot", allocationId: "fixture-shot-primary", rung: 2, tier: "stock-api",
+    lane: "visual-primary", productionClass: "contextual-proof", sourcingProfile: "contextual-default",
+    timelineStartSec: 0, timelineEndSec: 3, fallbackLadder: ["owned-library", "stock-api"],
+    excludedTierRationales: {}, fallbackTerminal: null, intendedUse: "A concrete grocery context visual supporting the claim.",
+    narrativeContext: "At 0-3 seconds the narrator explains a concrete grocery claim for this fixture beat.",
+    visualIntent: "Show a correctly attributed grocery context image with readable framing for the beat.",
+    mustShow: ["grocery context visual"], mustAvoid: ["unrelated subject"], mediaType: "image",
+    actionRequirement: {mode: "none", ownerLayer: "beat", reason: "image has no temporal action window"}, minWidth: null,
+    youtubeQueries: [],
+  };
+  const candidates = Array.from({length: 4}, (_, index) => ({id: `fixture:${index}`, provider: "pixabay", providerId: String(index), mediaType: "image", recordUrl: `https://example.invalid/${index}`, previewUrl: `https://example.invalid/${index}.jpg`}));
+  const record = {...base, outcome: "documented-miss", candidates, __sourcingKey: JSON.stringify({candidateRankingVersion: 7, beatId: base.beatId, allocationId: base.allocationId, rung: base.rung, tier: base.tier, lane: base.lane, productionClass: base.productionClass, mediaType: base.mediaType, timelineStartSec: base.timelineStartSec, timelineEndSec: base.timelineEndSec, mustShow: base.mustShow, mustAvoid: base.mustAvoid, narrativeContext: base.narrativeContext, visualIntent: base.visualIntent, fallbackLadder: base.fallbackLadder, outcome: "documented-miss"})};
+  const plan = {schemaVersion: 3, episode: "EP002", items: [{name, ...base, outcome: "selected"}]};
+  const sheet = {schemaVersion: 2, episode: "EP002", producerAgent: "fixture", producerRunId: "fixture-run", plan: "build/media_plan.json", planSha256, items: {[name]: record}};
+  sheet.batchHash = computeBatchHash(sheet);
+  const rebound = candidateOutcomeRebindPlan({episode: "EP002", candidates: sheet, plan, expectedPlanSha256: planSha256});
+  assert.equal(rebound.eligible, true, "current-plan outcome-only mismatch is eligible for local reconciliation");
+  assert.equal(rebound.changed, true, "outcome-only reconciliation produces a new immutable batch binding");
+  assert.deepEqual(rebound.names, [name], "only the stale outcome record enters the bounded rebind");
+  assert.equal(rebound.candidateIdentitySha256, rebound.reboundCandidateIdentitySha256, "candidate identities and evidence hashes are unchanged");
+  assert.equal(rebound.candidates.items[name].outcome, "selected", "the canonical plan outcome is restored");
+  const changedPlan = {...plan, items: [{...plan.items[0], mustShow: ["different sourcing requirement"]}]};
+  assert.equal(candidateOutcomeRebindPlan({episode: "EP002", candidates: sheet, plan: changedPlan, expectedPlanSha256: planSha256}).eligible, false, "sourcing-field drift refuses an outcome-only rebind");
+}
 assert.equal(watchDelayFor({status:"progressed"},{nowMs:0}),0,"watcher chains immediately after canonical progress");
 assert.equal(watchDelayFor({status:"blocked-infrastructure",nextEligibleAt:"1970-01-01T00:00:05.000Z"},{nowMs:0}),5000,"watcher honors a concrete provider eligibility time");
 assert.equal(watchDelayFor({status:"idle"},{nowMs:0}),15000,"idle watcher retains the bounded polling interval");
