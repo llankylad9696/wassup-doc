@@ -1095,6 +1095,21 @@ export function terminalRepairEligibility(job, authority) {
   const knownS12ProviderPreflightFailure = failure.stage === "S12" &&
     failure.classification === "provider-retryable" &&
     failure.message === "media:preflight:s12-refresh exit: exit 1";
+  const knownS09MediaPlanFailure = failure.stage === "S09" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "media:plan:author exit: exit 1";
+  // A deterministic S09 author can be interrupted while a post-S14 recovery is
+  // reconciling its already-proven downstream artifacts.  Permit one retry under
+  // the same approved engine for that exact lineage; the normal failure fingerprint
+  // remains the one-shot guard.
+  const sameAuthorityPostS14S09 = knownS09MediaPlanFailure &&
+    hasProtectedApprovalAuthority(authority) &&
+    failure.engineContract?.commit === authority.commit &&
+    state.lastProgressStage === "S14" &&
+    (state.counters?.S09?.retries || 0) === 0 &&
+    Number.isFinite(terminalFailureAt) && terminalFailureAt > authority.pinnedAt;
+  if (sameAuthorityPostS14S09)
+    return {eligible: true, reason: "bounded S09 post-materialization retry", failureFingerprint};
   const autoApprovalAt = Date.parse(authority.autoApprovalAt || 0);
   const autoRepairAfterFailure = knownS12StalePreflightFailure &&
     authority.autoRepinnedCommit === authority.commit &&
@@ -1141,8 +1156,6 @@ export function terminalRepairEligibility(job, authority) {
     state.terminalRecovery?.authorityCommit === failure.engineContract?.commit;
   if (knownS14FinalBatchPreflightFailure)
     return {eligible: true, reason: "bounded S14 final-batch preflight recovery", failureFingerprint};
-  const knownS09MediaPlanFailure = failure.stage === "S09" &&
-    failure.message === "media:plan:author exit: exit 1";
   if (knownS09MediaPlanFailure)
     return {eligible: true, reason: "newer committed S09 media-plan contract", failureFingerprint};
   if (failure.classification !== "engineering-repair-required")
