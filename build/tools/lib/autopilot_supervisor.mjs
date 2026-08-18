@@ -2303,6 +2303,15 @@ export class AutopilotSupervisor {
           if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && Object.keys(priorReview?.candidateVerdicts || {}).length > 0 && selectedNames.length > marker.names.length) {
             atomicJson(markerPath, {...marker, names: selectedNames, normalizedAt: this.timestamp(), normalization: "preserved current-batch verdict graph"});
           }
+          const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+          const actionPath = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
+          const manifest = readJson(recoveryPath);
+          const actionDoc = readJson(actionPath);
+          const shortlistItems = readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {};
+          if (manifest?.episode === job.episode && manifest.batchHash === candidates?.batchHash && actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash) {
+            const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems: candidates.items || {}, shortlistItems});
+            atomicJson(actionPath, {...actionDoc, rows: requests.actionRows, normalizedAt: this.timestamp(), normalization: "new action candidates first"});
+          }
         } catch { /* a malformed marker remains fail-closed in the reviewer */ }
       }
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
