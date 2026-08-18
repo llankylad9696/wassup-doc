@@ -467,11 +467,12 @@
       "stageRunnerName": "independent-media-review",
       "script": "history:review",
       "requires": ["S14"],
-      "evidence": [
-        "assets/history/_review/selections.json",
-        "assets/history/_review/review_attestation.json"
-      ],
-      "next": "S16",
+    "evidence": [
+      "assets/history/_review/selections.json",
+      "assets/history/_review/review_attestation.json"
+    ],
+    "recoveryValidator": "media-review-current-v1",
+    "next": "S16",
       "independentReview": true,
       "persistentSupervisor": {
         "owner": "persistent-supervisor",

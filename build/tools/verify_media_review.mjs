@@ -23,8 +23,47 @@ const sheet = read(CANDIDATES), selectionDoc = read(SELECTIONS);
 const runId = String(process.env.STAGE_RUN_ID || ""), agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
 if (!runId || !sheet.producerRunId || runId === sheet.producerRunId) throw new Error("independent review must run in a new machine-issued stage, separate from candidate generation");
 if (selectionDoc.batchHash !== sheet.batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items) throw new Error("selections must bind to the current batch and declare independent-media-critic");
-if (!selectionDoc.assignmentState || selectionDoc.assignmentState.candidateBatchHash !== sheet.batchHash || selectionDoc.assignmentState.status !== "COMPLETE" || Object.keys(selectionDoc.assignmentState.provisionalSelections || {}).length || Number(selectionDoc.assignmentState.finalSelections) !== Object.keys(selectionDoc.items).length) {
-  throw new Error("selections carry an incomplete or provisional global assignment; history:review may not attest a partial graph, and no provisional pick may reach apply");
+const assignment = selectionDoc.assignmentState;
+const assignmentStatus = assignment?.status;
+const partialAssignment = assignmentStatus === "INCOMPLETE";
+const completeAssignment = assignmentStatus === "COMPLETE";
+if (!assignment || assignment.candidateBatchHash !== sheet.batchHash || (!partialAssignment && !completeAssignment)) {
+  throw new Error("selections must carry a current COMPLETE or INCOMPLETE assignment state");
+}
+if (completeAssignment && (Object.keys(assignment.provisionalSelections || {}).length || Number(assignment.finalSelections) !== Object.keys(selectionDoc.items).length)) {
+  throw new Error("complete selections carry provisional rows or a final-selection count mismatch");
+}
+if (partialAssignment && Object.keys(selectionDoc.items).length) {
+  throw new Error("incomplete assignments must keep provisional selections outside selections.items so apply cannot consume them");
+}
+// A partial review is a durable, independently inspectable evidence checkpoint.  It is deliberately
+// not a completion claim: recovery/census/apply validators require completionState=COMPLETE* and
+// fetch_history_media.mjs rejects every provisional row.  The verifier may therefore validate the
+// subset without throwing away the exact unresolved beat set that still needs sourcing/review.
+const reviewedItems = completeAssignment ? selectionDoc.items : (assignment.provisionalSelections || {});
+const selectedPlanNames = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
+if (partialAssignment) {
+  const provisionalNames = Object.keys(reviewedItems);
+  const unresolvedNames = Array.isArray(assignment.unresolved) ? assignment.unresolved.map(String) : [];
+  const all = [...provisionalNames, ...unresolvedNames];
+  const duplicates = all.filter((name, index) => all.indexOf(name) !== index);
+  const missing = selectedPlanNames.filter(name => !provisionalNames.includes(name) && !unresolvedNames.includes(name));
+  const foreign = all.filter(name => !selectedPlanNames.includes(name));
+  if (duplicates.length) throw new Error(`partial assignment overlaps resolved/unresolved beats: ${[...new Set(duplicates)].join(", ")}`);
+  if (missing.length) throw new Error(`partial assignment omits selected beats: ${missing.join(", ")}`);
+  if (foreign.length) throw new Error(`partial assignment names non-selected or unknown beats: ${[...new Set(foreign)].join(", ")}`);
+  const details = assignment.unresolvedDetails && typeof assignment.unresolvedDetails === "object" ? assignment.unresolvedDetails : {};
+  const allowedReasons = new Set(["provider_coverage_incomplete", "provider_deferred", "provider_unavailable", "semantic_exhausted", "reuse_conflict", "global_assignment_conflict", "source_required", "terminal_miss_candidate", "review_failed", "review_not_completed", "evidence_required"]);
+  for (const name of unresolvedNames) {
+    const row = details[name];
+    if (!row || !allowedReasons.has(String(row.reason)) || String(row.detail || "").trim().length < 8) {
+      throw new Error(`partial assignment unresolved beat ${name} lacks a typed substantive reason`);
+    }
+  }
+  const coverage = assignment.coverage;
+  if (!coverage || Number(coverage.total) !== selectedPlanNames.length || Number(coverage.resolved) !== provisionalNames.length || Number(coverage.unresolved) !== unresolvedNames.length) {
+    throw new Error("partial assignment coverage counts do not match resolved plus unresolved selected beats");
+  }
 }
 // TWO SEPARATIONS, NOT ONE (2026-08-07). The check above proves THIS verification stage is separate
 // from candidate production. It said nothing about the stage that actually drafted the verdicts:
@@ -92,7 +131,7 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
   catch (error) { throw new Error(`cross-batch uniqueness cannot be checked: unreadable assets/history/history_manifest.json (${error.message}); fix or remove it rather than sourcing without the duplicate check`); }
   const rows = Array.isArray(manifestDoc) ? manifestDoc : Array.isArray(manifestDoc.assets) ? manifestDoc.assets : null;
   if (!rows) throw new Error("cross-batch uniqueness cannot be checked: unsupported history_manifest.json shape (expected an array or {assets:[]})");
-  const beingReplaced = new Set(Object.keys(selectionDoc.items || {}));
+  const beingReplaced = new Set(Object.keys(reviewedItems || {}));
   for (const row of rows) {
     const owner = String(row?.name || "");
     if (!owner || beingReplaced.has(owner)) continue;
@@ -101,7 +140,8 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
     if (row.fileSha256) selectedContentOwners.set(row.fileSha256, [...(selectedContentOwners.get(row.fileSha256) || []), ownerLabel]);
   }
 }
-for (const [name, selection] of Object.entries(selectionDoc.items)) {
+for (const [name, selection] of Object.entries(reviewedItems)) {
+  if (partialAssignment && selection?.selectionState !== "PROVISIONALLY_SELECTED") errors.push(`${name}: partial review row must be explicitly PROVISIONALLY_SELECTED`);
   const record = sheet.items?.[name], candidate = record?.candidates?.find(row => row.id === selection.pick);
   if (!record || record.outcome !== "selected" || !candidate) { errors.push(`${name}: pick is not a selected rung candidate in the current batch`); continue; }
   const position = beatPosition.get(name);
@@ -148,7 +188,7 @@ for (const [name, selection] of Object.entries(selectionDoc.items)) {
   const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[name] || []).length;
   errors.push(...validateSelection(selection, candidate, record.candidates, {...record, semanticallyReviewedCount}).map(error => `${name}: ${error}`));
 }
-for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !selectionDoc.items[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
+if (completeAssignment) for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !reviewedItems[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
 
 // SCORE-DISTRIBUTION INERTNESS CHECK (P4, 2026-08-05): a reviewer that has stopped discriminating
 // looks structurally identical to a healthy one that just approved everything -- both pass every
@@ -161,7 +201,7 @@ for (const [name, record] of Object.entries(sheet.items || {})) if (record.outco
 // enough for a real distribution to be meaningful (small batches legitimately can cluster).
 const MIN_BATCH_FOR_DISTRIBUTION_CHECK = 20;
 {
-  const semanticScores = Object.values(selectionDoc.items || {}).map(s => Number(s?.scorecard?.semantic)).filter(Number.isFinite);
+  const semanticScores = Object.values(reviewedItems || {}).map(s => Number(s?.scorecard?.semantic)).filter(Number.isFinite);
   if (semanticScores.length >= MIN_BATCH_FOR_DISTRIBUTION_CHECK) {
     const counts = new Map();
     for (const score of semanticScores) counts.set(score, (counts.get(score) || 0) + 1);
@@ -205,9 +245,11 @@ const doc = {
   // so the claim is auditable from the artifact alone, without re-running anything.
   draftReviewerRunId: selectionDoc.reviewerRunId,
   draftReviewerModels: selectionDoc.reviewerModels,
-  selectedCount: Object.keys(selectionDoc.items).length,
+  selectedCount: Object.keys(reviewedItems).length,
+  unresolvedCount: partialAssignment ? assignment.unresolved.length : 0,
+  unresolvedBeatIds: partialAssignment ? [...assignment.unresolved] : [],
   missCount: missRecords.length,
-  completionState: missRecords.length ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE",
+  completionState: partialAssignment ? "INCOMPLETE" : (missRecords.length ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE"),
   reviewedAt: new Date().toISOString(),
 };
 const temporary = `${OUT}.${process.pid}.tmp`;

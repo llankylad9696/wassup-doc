@@ -547,7 +547,15 @@ const resumableFrontier = ALL &&
   selectionDoc.candidateProducerRunId === PRODUCER_RUN_ID &&
   selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256 &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
-if (ALL && !resumableFrontier) selectionDoc.candidateVerdicts = {};
+if (ALL && !resumableFrontier) {
+  // A changed candidate producer/batch is a new review frontier.  Keeping the old assignment map
+  // here was harmless while history:review rejected every partial document, but it left a stale
+  // provisional/unresolved set bound to the previous batch when the new pass stopped before solve.
+  // Reset only the derived review state; candidates, strips and the shared ledger remain reusable.
+  selectionDoc.candidateVerdicts = {};
+  selectionDoc.items = {};
+  selectionDoc.assignmentState = {status: "UNKNOWN", candidateBatchHash: sheet.batchHash, finalSelections: 0, provisionalSelections: {}, unresolved: [], unresolvedDetails: {}};
+}
 // A resumable frontier already contains exact, batch-bound verdicts. Preserve the model identity
 // from that checkpoint even when this pass makes zero network calls; otherwise a fast replay would
 // overwrite reviewerModels with an empty array and the independent verifier would correctly reject
@@ -1753,18 +1761,47 @@ const run = async () => {
     // and is the input consumed by history:apply. An unresolved beat can still displace a
     // provisional pick when the next candidate-widening pass completes the graph.
     const partial = assignPartial(schedulable);
+    const selectedNames = new Set(names);
+    const provisional = Object.fromEntries(partial.selections.map(chosen => {
+      const scored = scoredBeats.get(chosen.name);
+      if (!scored) throw new Error(`partial assignment selected ${chosen.name} without a scored review result`);
+      const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
+      return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];
+    }));
+    const provisionalNames = new Set(Object.keys(provisional));
+    const failureByName = new Map(failures.filter(f => f?.name).map(f => [f.name, f]));
+    const classifyUnresolved = (name) => {
+      const failure = failureByName.get(name), text = `${failure?.error || ""} ${failure?.fallback || ""}`;
+      if (failure?.rateLimitBlocked || failure?.errorClass === "rate-limit" || failure?.errorClass === "rate-limit-predicted" || /\b429\b|rate[ -]?limit|quota.?exhaust/i.test(text)) return "provider_deferred";
+      if (failure?.needsResourcing) return "semantic_exhausted";
+      if (failure?.errorClass) return "review_failed";
+      if (partial.unresolved.includes(name)) return "global_assignment_conflict";
+      return "review_not_completed";
+    };
+    // The partial artifact is an evidence checkpoint, so every current selected allocation must be
+    // represented exactly once.  This prevents an interrupted fan-out from silently dropping an
+    // unreviewed beat while still allowing the independent verifier to inspect the valid subset.
+    const unresolvedNames = [...new Set([
+      ...partial.unresolved,
+      ...failures.map(f => f.name).filter(Boolean),
+      ...names.filter(name => !provisionalNames.has(name)),
+    ])].filter(name => selectedNames.has(name) && !provisionalNames.has(name)).sort();
+    const unresolvedDetails = Object.fromEntries(unresolvedNames.map(name => {
+      const failure = failureByName.get(name);
+      return [name, {
+        reason: classifyUnresolved(name),
+        detail: String(failure?.error || failure?.fallback || "no final assignment was proven for this allocation").slice(0, 500),
+      }];
+    }));
     selectionDoc.items = {};
     selectionDoc.assignmentState = {
       status: "INCOMPLETE",
       candidateBatchHash: sheet.batchHash,
       finalSelections: 0,
-      provisionalSelections: Object.fromEntries(partial.selections.map(chosen => {
-        const scored = scoredBeats.get(chosen.name);
-        if (!scored) throw new Error(`partial assignment selected ${chosen.name} without a scored review result`);
-        const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
-        return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];
-      })),
-      unresolved: [...new Set([...partial.unresolved, ...failures.map(f => f.name).filter(Boolean)])].sort(),
+      provisionalSelections: provisional,
+      unresolved: unresolvedNames,
+      unresolvedDetails,
+      coverage: {total: names.length, resolved: provisionalNames.size, unresolved: unresolvedNames.length},
       solverStatus: assignment.status,
       updatedAt: new Date().toISOString(),
     };
@@ -1816,6 +1853,8 @@ const run = async () => {
     finalSelections: assignment.selections.length,
     provisionalSelections: {},
     unresolved: [],
+    unresolvedDetails: {},
+    coverage: {total: names.length, resolved: assignment.selections.length, unresolved: 0},
     solverStatus: assignment.status,
     updatedAt: new Date().toISOString(),
   };

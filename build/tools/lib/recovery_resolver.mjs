@@ -157,12 +157,28 @@ function intakeStartupValidator(root, episode, evidence) {
     return { ok: true, reason: "episode intake, supervisor job/input, reservation, and canonical destinations validate" };
   } catch (error) { return { ok: false, reason: `intake validation failed: ${error.message}` }; }
 }
+function mediaReviewValidator(root, episode, evidence) {
+  try {
+    const selectionsFile = path.join(root, evidence[0] || "assets/history/_review/selections.json");
+    const attestationFile = path.join(root, evidence[1] || "assets/history/_review/review_attestation.json");
+    const candidatesFile = path.join(root, "assets/history/_review/candidates.json");
+    if (![selectionsFile, attestationFile, candidatesFile].every(fs.existsSync)) return { ok: false, reason: "media review completion evidence is missing" };
+    const selections = json(selectionsFile), attestation = json(attestationFile), candidates = json(candidatesFile);
+    const expectedCompletion = Object.values(candidates.items || {}).some(record => record?.outcome === "documented-miss") ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE";
+    if (selections.assignmentState?.status !== "COMPLETE" || Object.keys(selections.assignmentState?.provisionalSelections || {}).length || selections.assignmentState?.candidateBatchHash !== candidates.batchHash)
+      return { ok: false, reason: "media review assignment remains incomplete or provisional" };
+    if (attestation.schemaVersion !== 2 || attestation.batchHash !== candidates.batchHash || attestation.selectionFileSha256 !== sha(selectionsFile) || attestation.candidateFileSha256 !== sha(candidatesFile) || attestation.completionState !== expectedCompletion)
+      return { ok: false, reason: "media review attestation is stale, partial, or mismatched" };
+    return { ok: true, reason: "complete hash-bound independent media review validates" };
+  } catch (error) { return { ok: false, reason: `media review validation failed: ${error.message}` }; }
+}
 const validators = Object.freeze({
   "media-census-current-v1": censusValidator,
   "aggregate-bridge-v1": aggregateBridgeValidator,
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
   "intake-startup-v1": intakeStartupValidator,
+  "media-review-current-v1": mediaReviewValidator,
 });
 function validateDeclared(root, stage, episode, legacy = false) {
   const validator = validators[stage.recoveryValidator];
