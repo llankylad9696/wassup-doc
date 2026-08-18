@@ -243,6 +243,10 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     FRONTIER_ONLY = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === EP && marker.batchHash === sheet.batchHash;
   } catch { /* malformed marker remains inert */ }
 }
+// A transport retry has strict precedence over any older semantic-frontier marker. The prior
+// marker remains on disk for audit/recovery history, but it must not activate ledger hydration or
+// widen candidate work while provider evidence is the only missing input.
+if (TRANSPORT_ONLY) FRONTIER_ONLY = false;
 
 // shortlist.json is what author_stock_shortlist.mjs authored and --strips actually materialized --
 // candidates.json's own per-candidate reviewIndex field is a SEPARATE, earlier ordering that can
