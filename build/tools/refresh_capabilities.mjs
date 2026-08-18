@@ -50,6 +50,12 @@ const PRICING = {
     "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
   },
   alibaba: {
+    // These Singapore free-quota visual lanes were live-probed with semantic image checks on
+    // 2026-08-18. Keep cost at zero while ALIBABA_FREE_QUOTA_ONLY is enforced; the separate
+    // shared token ledger still stops use before the 1M-token grant is exhausted.
+    "qwen3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    "qwen3.7-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+    "qwen3.6-plus": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
     "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
     // Qwen3.5-Omni-Plus is routed only with ALIBABA_FREE_QUOTA_ONLY=true in production; the
     // runtime ledger therefore records this approved free-tier route at zero rather than inventing

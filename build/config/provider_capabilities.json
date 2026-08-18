@@ -50,6 +50,30 @@
       }
     },
     "alibaba": {
+      "qwen3.6-flash": {
+        "usable": true,
+        "checkedAt": "2026-08-18T19:14:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
+      },
+      "qwen3.7-flash": {
+        "usable": true,
+        "checkedAt": "2026-08-18T19:14:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
+      },
+      "qwen3.6-plus": {
+        "usable": true,
+        "checkedAt": "2026-08-18T19:14:00.000Z",
+        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
+        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
+        "pricingKnown": true,
+        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
+      },
       "qwen3.7-plus": {
         "usable": true,
         "checkedAt": "2026-08-15T00:00:00.000Z",

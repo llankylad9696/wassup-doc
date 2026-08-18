@@ -307,7 +307,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
 const KNOWN_PROVIDERS=new Set(["deepseek","gemini","alibaba"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
-const APPROVED_ALIBABA_MODELS=new Set(["qwen3.7-plus","qwen3.5-omni-plus","qwen3.5-flash","qwen3.5-122b-a10b","qwen3-vl-flash","qwen3-vl-plus","qwen3-vl-32b-instruct","qwen3-vl-30b-a3b-instruct","qwen3-vl-8b-instruct","qwen3-vl-235b-a22b-instruct","qwen3-vl-235b-a22b-thinking"]);
+const APPROVED_ALIBABA_MODELS=new Set(["qwen3.6-flash","qwen3.7-flash","qwen3.6-plus","qwen3.7-plus","qwen3.5-omni-plus","qwen3.5-flash","qwen3.5-122b-a10b","qwen3-vl-flash","qwen3-vl-plus","qwen3-vl-32b-instruct","qwen3-vl-30b-a3b-instruct","qwen3-vl-8b-instruct","qwen3-vl-235b-a22b-instruct","qwen3-vl-235b-a22b-thinking"]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
@@ -365,12 +365,20 @@ assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test
 assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresVision,true,"Qwen media review must require vision");
 assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresAudio,true,"Qwen media review must require audio for native audio beats");
 assert(llmRouting.multimodalModels?.includes("qwen3.5-omni-plus"),"the high-quota Qwen model must be allow-listed as multimodal");
+for (const [taskName, model] of [["media-review-qwen36-flash", "qwen3.6-flash"], ["media-review-qwen37-flash", "qwen3.7-flash"], ["media-review-qwen36-plus", "qwen3.6-plus"]]) {
+  assert.equal(llmRouting.tasks?.[taskName]?.provider, "alibaba", `${taskName} must route through Alibaba`);
+  assert.equal(llmRouting.tasks?.[taskName]?.model, model, `${taskName} must bind its exact probed model`);
+  assert.equal(llmRouting.tasks?.[taskName]?.requiresVision, true, `${taskName} must require vision`);
+  assert.equal(llmRouting.tasks?.[taskName]?.requiresAudio, false, `${taskName} must remain image-only`);
+  assert(llmRouting.multimodalModels?.includes(model), `${model} must be allow-listed as multimodal`);
+  assert(llmRouting.alibabaModelLimits?.[model]?.monthlyTpm === 900000, `${model} must keep a sub-quota monthly token guard`);
+}
 assert(/alibabaMediaContent/.test(llmClientSrc)&&/ALIBABA_MAX_INLINE_MEDIA_BYTES/.test(llmClientSrc),"Alibaba multimodal transport must bind media content and enforce its inline size ceiling");
 assert(/ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL/.test(llmClientSrc),"Alibaba transport must honor the configured DashScope OpenAI-compatible endpoint");
 assert(/ALIBABA_FREE_QUOTA_ONLY/.test(llmClientSrc)&&/paid fallback is disabled/.test(llmClientSrc),"Qwen media review must fail closed on paid fallback");
 assert(/qwenMediaEpisodeAuthorized/.test(llmClientSrc)&&/qwen_media_authorization/.test(llmClientSrc)&&/scope === \"shared\"/.test(llmClientSrc),"the Qwen adapter must enforce explicit shared or episode-scoped runtime authorization itself");
 assert(/qwen_media_authorization/.test(mediaReviewSrc)&&/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/scope === \"shared\"/.test(mediaReviewSrc),"Qwen media egress must be explicitly authorized and opt-in, not inferred from a key's presence");
-assert(/async function runMediaReviewTask[\s\S]*visualOnly[\s\S]*media-review-qwen35-flash[\s\S]*media-review-qwen-vl-8b[\s\S]*media-review-qwen-vl[\s\S]*media-review-qwen-vl-plus[\s\S]*media-review-qwen35-122b[\s\S]*media-review-qwen-vl-235b[\s\S]*media-review-qwen-vl-235b-thinking[\s\S]*qwenDeferred[\s\S]*qwenRateLimit[\s\S]*nextEligibleAt/.test(mediaReviewSrc),"Qwen media review must start routine image/strip evidence on the fastest healthy capacity lane, then use bounded authorized escalation and defer after rate limits");
+assert(/async function runMediaReviewTask[\s\S]*visualOnly[\s\S]*media-review-qwen36-flash[\s\S]*media-review-qwen37-flash[\s\S]*media-review-qwen36-plus[\s\S]*media-review-qwen35-flash[\s\S]*media-review-qwen-vl-8b[\s\S]*media-review-qwen-vl[\s\S]*media-review-qwen-vl-plus[\s\S]*media-review-qwen35-122b[\s\S]*media-review-qwen-vl-235b[\s\S]*media-review-qwen-vl-235b-thinking[\s\S]*qwenDeferred[\s\S]*qwenRateLimit[\s\S]*nextEligibleAt/.test(mediaReviewSrc),"Qwen media review must start routine image/strip evidence on the fastest healthy capacity lane, then use bounded authorized escalation and defer after rate limits");
 assert(/rotateQwenTasksForInput/.test(mediaReviewSrc)&&/isRetryableVisualFailure/.test(mediaReviewSrc)&&/qwenTransportFallback/.test(mediaReviewSrc),"visual review must spread stable request-bound work across healthy multimodal lanes and bridge transient transport failures without retrying dead models");
 assert(/qwenQuotaCooling/.test(mediaReviewSrc)&&/checkAvailability/.test(mediaReviewSrc)&&/quotaBucketId/.test(mediaReviewSrc),"Qwen dispatch must skip models already exhausted by the shared monthly-token ledger");
 assert(/qwenProviderHot/.test(mediaReviewSrc)&&/qwenPoolDeferred/.test(mediaReviewSrc),"clustered Qwen endpoint rate limits must defer the shared provider briefly instead of probing every sibling lane");
