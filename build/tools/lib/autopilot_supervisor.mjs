@@ -160,6 +160,12 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
       aggregate = rows.filter(row => !row?.scopeIdHash &&
         (row?.model === "*" || row?.classification === "shared-scope-rate-limited"));
     if (aggregate.length) return new Date(Math.max(...aggregate.map(row => Date.parse(row.eligibleAt)))).toISOString();
+    // A child that exits provider-retryable without naming its provider cannot safely inherit
+    // an arbitrary future per-model reset from the shared ledger. That observation may belong to
+    // a disabled lane (for example an exhausted Alibaba model) and would otherwise park the whole
+    // episode for weeks. With no aggregate breaker, use the bounded safety delay and let the next
+    // canonical preflight rediscover the currently relevant healthy route.
+    if (!wanted) return new Date(nowMs + 60_000).toISOString();
     const candidates = rows.map(row => Date.parse(row.eligibleAt));
     if (candidates.length) return new Date(Math.min(...candidates)).toISOString();
   } catch { /* fall through to the bounded safety delay */ }

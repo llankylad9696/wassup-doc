@@ -28,6 +28,14 @@ write("build/runtime/provider_rate_limit_state.json",{schemaVersion:1,observatio
 },reservations:{}});
 assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:14:00.000Z","aggregate provider cooldown outranks an earlier individual key reset");
 {
+  const unrelatedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-fallback-"));
+  const unrelatedState=path.join(unrelatedRoot,"build/runtime/provider_rate_limit_state.json");
+  fs.mkdirSync(path.dirname(unrelatedState),{recursive:true});
+  fs.writeFileSync(unrelatedState,JSON.stringify({schemaVersion:1,observations:{futureAlibaba:{provider:"alibaba",scope:"project-model-endpoint",model:"qwen3-vl-plus",classification:"quota-window-exhausted",eligibleAt:"2026-09-17T09:16:01.942Z"}},reservations:{}}));
+  assert.equal(nextProviderEligibleAt(unrelatedRoot,{nowMs:Date.parse("2026-08-15T21:06:46.000Z")}),"2026-08-15T21:07:46.000Z","unknown-provider defer must ignore unrelated per-model cooldowns and remain bounded");
+  fs.rmSync(unrelatedRoot,{recursive:true,force:true});
+}
+{
   const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"materialization-recovery-")), requestPath="assets/history/_review/frontier_expansion.json", stage={persistentSupervisor:{materializationRecovery:{stageId:"S14",requestFile:requestPath}}}, candidateId="library:fixture-source", batchHash="batch-fixture";
   const put=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value));};
   put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{candidates:[{id:candidateId}]}}});
