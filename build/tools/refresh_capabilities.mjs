@@ -17,8 +17,9 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadEnv, credential } from "./lib/env.mjs";
 import { requestJson } from "./lib/http.mjs";
-import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
-import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
+import { checkAvailability, quotaBucketId, recordCooldown } from "./lib/llm_rate_tracker.mjs";
+import { providerBackoffSnapshot, recordProviderBackoff } from "./lib/provider_rate_limits.mjs";
+import { alibabaQuotaEligibleAt, classifyLlmError } from "./lib/llm_client.mjs";
 
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -143,6 +144,21 @@ export const run = async () => {
     } catch (error) {
       results[key] = { provider, model, usable: false, checkedAt: new Date().toISOString(), error: error.message };
       failures.push(`${key}: ${error.message}`);
+      // Maintenance observes the same provider response as production. Persist a model-specific
+      // free-quota quarantine immediately so the next review stage does not spend its first call
+      // rediscovering an exhausted lane. This deliberately does not create a wildcard provider
+      // hold; healthy sibling models remain eligible.
+      const errorClass = classifyLlmError(error);
+      if (provider === "alibaba" && errorClass === "quota-window-exhausted") {
+        const eligibleAt = alibabaQuotaEligibleAt(env);
+        if (alibabaBucket) recordCooldown(ROOT, model, alibabaBucket, eligibleAt, errorClass);
+        recordProviderBackoff(ROOT, {
+          provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
+          endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
+          eligibleAt, retryAfterMs: Math.max(0, Date.parse(eligibleAt) - Date.now()), status: Number(error?.status || 403),
+          classification: errorClass, source: "refresh-capabilities-quota-observation",
+        });
+      }
       console.error(`  FAIL ${key}: ${error.message}`);
     }
   }
@@ -178,7 +194,7 @@ export const run = async () => {
   if (!DRY_RUN) {
     fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
     fs.writeFileSync(OUT_FILE, `${JSON.stringify(doc, null, 2)}\n`);
-    console.log(`refresh_capabilities: wrote ${path.relative(ROOT, OUT_FILE)} -- ${modelsUsed.size} model(s) probed live, all usable.`);
+    console.log(`refresh_capabilities: wrote ${path.relative(ROOT, OUT_FILE)} -- ${modelsUsed.size - failures.length} usable, ${failures.length} deferred/skipped.`);
   } else {
     console.log(`refresh_capabilities: dry-run, ${modelsUsed.size} model(s) named in routing config, no calls made.`);
   }
