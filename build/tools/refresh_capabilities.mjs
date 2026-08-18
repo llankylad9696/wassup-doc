@@ -17,6 +17,8 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadEnv, credential } from "./lib/env.mjs";
 import { requestJson } from "./lib/http.mjs";
+import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
+import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -29,6 +31,8 @@ const MAX_AGE_FAIL_DAYS = 30;
 
 const routing = JSON.parse(fs.readFileSync(ROUTING_FILE, "utf8"));
 const env = loadEnv(ROOT);
+const alibabaKey = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY") || "";
+const alibabaBucket = alibabaKey ? quotaBucketId(alibabaKey) : null;
 
 const modelsUsed = new Map(); // "provider/model" -> {provider, model}
 for (const spec of Object.values(routing.tasks || {})) {
@@ -111,6 +115,24 @@ export const run = async () => {
   const failures = [];
   for (const [key, { provider, model }] of modelsUsed) {
     if (DRY_RUN) { results[key] = { provider, model, usable: null, note: "dry-run, not probed" }; continue; }
+    // Capability maintenance must not re-hammer a model that the shared scheduler already knows
+    // is cooling or quota-exhausted. New/healthy siblings remain eligible and are probed normally;
+    // a skipped model is recorded as deferred evidence and will be reconsidered after its persisted
+    // eligibility window rather than burning another request just to rediscover the same 403/429.
+    const backoff = providerBackoffSnapshot(ROOT, {
+      provider, model,
+      endpoint: provider === "alibaba" ? "chat-completions" : provider === "gemini" ? "generateContent" : "*",
+      modelPrefix: provider === "alibaba" && /^qwen3/i.test(model) ? "qwen3" : "",
+    });
+    const quotaUnavailable = provider === "alibaba" && alibabaBucket && routing.alibabaModelLimits?.[model] &&
+      !checkAvailability(ROOT, model, 0, routing.alibabaModelLimits[model], undefined, alibabaBucket).available;
+    if (backoff.modelCooling || (provider === "alibaba" && backoff.providerCooling) || quotaUnavailable) {
+      const reason = quotaUnavailable ? "shared quota ledger says unavailable" : `persisted provider cooldown until ${backoff.nextEligibleAt || "a later maintenance window"}`;
+      results[key] = { provider, model, usable: false, checkedAt: new Date().toISOString(), error: `probe skipped: ${reason}` };
+      failures.push(`${key}: probe skipped (${reason})`);
+      console.log(`  SKIP ${key} (${reason})`);
+      continue;
+    }
     try {
       if (provider === "deepseek") await probeDeepseek(model);
       else if (provider === "gemini") await probeGemini(model);
