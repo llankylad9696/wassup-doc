@@ -1,21 +1,18 @@
 # CURRENT CROSS-AGENT HANDOFF
 
-> **AUTHORITATIVE 2026-08-15 OVERRIDE:** EP002 is the live Phase 3.5 canary at S15, not EP900.
-> S12-S14 are current (194 beats, 582 shortlist assignments, 546 valid review artifacts, 36
-> explicit rejections). The canonical job is terminal at S15 after a proven Windows whole-file
-> spend-ledger rename failure. `47d02bc` replaced per-call 3.2 MB JSON rewrites with a locked
-> append-only journal and was user-approved at 2026-08-15T15:43:01Z. `f2c6e71` reduces EP002's
-> projected S15 media payload by 65.5% while retaining native video for action-required beats.
-> `f146e7b` fixes S27 to invoke the real multimodal frame reviewer; `210a392` prevents owned/silence
-> music plans from initializing paid generation. Commit `8f0edc6` additionally enforces project/model-wide
-> Gemini RPM/TPM/RPD budgets across rotating keys and has been pushed to GitHub. Commit `4ad1a6f`
-> additionally places provider capability/pricing policy under gate integrity. Commit `6783fe0`
-> adds a model-level Gemini 429/403 circuit breaker; its canary exposed a fallback storm and was
-> stopped with zero selections. Protected gate reapproval is pending for this newer HEAD. Two boundaries remain: user-only protected reapproval for the newer HEAD, and explicit user
-> authorization to transmit selected EP002 review media to configured Gemini/Gemma APIs and store
-> review metadata in the shared LocalAppData ledger. After both, resume the bounded S15 autopilot
-> canary, then continue S16-S30. Never hand-edit job, cursor, journal, lease or stamp. Older sections
-> below are retained as history and are superseded by this override.
+> **AUTHORITATIVE 2026-08-18 OVERRIDE:** EP002 is the live Phase 3.5 canary at the S15 boundary,
+> not EP900. S12-S14 are current and there is no active worker. The latest review telemetry shows
+> bounded individual passes; the apparent multi-hour S15 interval was recovery/provider churn plus a
+> host ACL blocker, not one continuous model run. `3900761` adds a single shared host-capability probe
+> and dormant blocker fingerprinting. `a48d020` wires the small image-gap resolver to append a real
+> `generated-selected` terminal and makes S16 attest the complete plan for S17.
+>
+> The live blocker is `host-capability:b33f660ac1a26309a2fb2c7e`: the restricted worker identity
+> cannot create/write/rename in `%LOCALAPPDATA%\WassupDoc\quota` or `%LOCALAPPDATA%\WassupDoc\media-knowledge`.
+> Apply the ACL grant in an ordinary PowerShell, then run the canonical autopilot. Do not hand-edit
+> job, cursor, journal, lease, or preflight state. The build-delegated gate authority is active and
+> the latest protected baseline is already re-pinned as `authority=delegated-by-user`; it is not a
+> user approval and normal production remains user-only after S30 revokes the delegation.
 
 Single copy-paste block for resuming work in a *different* agent session — a fresh Claude Code
 session, a Codex/Sol session, or a manual ChatGPT conversation when the Codex quota is exhausted.

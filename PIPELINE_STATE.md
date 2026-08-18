@@ -2,17 +2,26 @@
 
 ## Current position
 
-- **Authoritative 2026-08-15 position:** EP002 is the live Phase 3.5 canary at S15 independent
-  media review. S12-S14 are complete and current: 194 selected beats produced 582 shortlisted
-  assignments, 546 hash-valid review artifacts and 36 explicit materialization rejections. EP900
-  state below is historical and must not be used as the live cursor.
-- The persistent job is at the S15 boundary after an interrupted `media:review:llm` canary. The
-  earlier Windows spend-ledger rename defect was repaired in `47d02bc`; the later aggregate Gemini
-  quota fix is commit `8f0edc6`; `4ad1a6f` then put provider capability/pricing policy under gate
-  integrity; `6783fe0` adds a model-level 429/403 circuit breaker and persists usage before releasing
-  reservations. The approved canary exposed 353 fallback attempts with zero selections, so it was
-  stopped safely. Protected gate reapproval is now pending for this newer HEAD; do not relaunch S15
-  until the user reapproves it.
+- **Authoritative 2026-08-18 position:** EP002 is parked at the S15 independent-media-review
+  boundary with no active worker. S12-S14 remain the current recovery frontier. The latest S15
+  telemetry shows repeated bounded review attempts (not one continuous process), with the longest
+  substantive passes about 5.6 and 12.2 minutes; the multi-hour wall interval was dominated by
+  retries, provider cooldowns, and a shared-host ACL failure.
+- The current persistent job is `blocked-infrastructure` at S15 with classification `quota-blocked`
+  and `media:review:llm exit: exit 74`. A single host-capability probe now tests create/write/rename
+  and lock access before provider fan-out and parks an unchanged blocker by fingerprint. The live
+  blocker is `host-capability:b33f660ac1a26309a2fb2c7e`: the restricted worker identity cannot write
+  or lock `%LOCALAPPDATA%\WassupDoc\quota` or `%LOCALAPPDATA%\WassupDoc\media-knowledge`. Do not
+  rerun S15 until that worker is granted access; the agent will not alter Windows ACLs.
+- Build-delegated protected repairs are current through `3900761` (host capability preflight) and
+  `a48d020` (bounded image-gap terminal wiring); delegated gate re-pin is logged as
+  `authority=delegated-by-user`. The older “user approval pending” wording below is historical and
+  must not be used as the live gate state.
+- **Bounded terminal-gap repair (a48d020):** S15 now runs the small-gap resolver before independent
+  verification. Image-only gaps preserve their exhausted API rung as `documented-miss`, append one
+  stable `generated-selected` terminal, and S16's terminal attestation reads the complete plan so S17
+  can generate only truthfully exhausted residuals. Video/audio gaps remain in the bounded sourcing
+  recovery path.
 - AUTO commit `f2c6e71` sends contextual video beats through their current hash-bound six-frame
   strips and reserves native video for action-required beats. On EP002 this reduces projected S15
   inline payload from about 601 MB to 208 MB (65.5%) without weakening temporal evidence.
@@ -20,13 +29,14 @@
   generic artifact author. Commit `210a392` prevents owned/silence-only music plans from opening
   the paid AI33 generation client. All focused architecture, blueprint, supervisor, review, music,
   audio-timeline and zero-touch tests pass. Local `main` and `origin/main` are synchronized.
-- **Current authority boundaries:** the user must reapprove the protected HEAD containing
-  `8f0edc6` (alongside the already-approved prior repairs); an agent may not run that command. The execution safety layer also requires
-  explicit user authorization before EP002 review media is transmitted to configured Gemini/Gemma
-  APIs and metadata is written to the shared LocalAppData review ledger.
-- **Next exact action after both approvals:** run the persistent autopilot canary with real network
-  and shared-ledger authority, bounded to S15 (`--stop-before S16 --max-stages 1`), then continue
-  through S16-S30. Never hand-edit the job, cursor, journal, lease or preflight stamp.
+- **Current authority boundaries:** the build-scoped delegated gate authority is active and does not
+  change normal user-only production policy. It is never recorded as user approval. The user has
+  authorized EP002 review media/metadata egress to the configured free Gemini/Gemma and Alibaba
+  routes. Never hand-edit the job, cursor, journal, lease, or preflight stamp.
+- **Next exact action:** from a normal PowerShell, grant the restricted worker identity write/create/
+  rename access to the shared LocalAppData data directory, then run the canonical persistent
+  autopilot. Once the capability probe is healthy, the preserved S15 review frontier resumes and the
+  supervisor continues through S16-S30 without another approval stop.
 - Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
   the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
   resuming in a different agent session; it references the doctrine files rather than restating
@@ -59,3 +69,11 @@
 - [2026-08-11 17:22] STEP DONE [codex-supervisor]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
 - [2026-08-11 17:53] STEP DONE [codex-supervisor]: transcribe TH_Converted.mp3 (assemblyai-v2) — 15 segments (auto: tool-verified)
 - [2026-08-14 19:48] STEP DONE [codex-supervisor]: transcribe TH_Converted.mp3 (assemblyai-v2) — 18 segments (auto: tool-verified)
+- [2026-08-17 09:12] FIX [claude]: EP002 S15 repeat-loop repair: safely interrupted history:strips after atomic checkpoint; committed 2c68486 and delegated gate re-pinned. Supervisor now allows at most two episode-level review-quality widening cycles and records review-resourcing-exhausted instead of repeating S12-S14 indefinitely. Resume from S14/S15 after the repair; do not hand-edit runtime state.
+- [2026-08-17 09:22] FIX [codex]: EP002 review replay optimization: committed 80aea2d and delegated gate re-pinned. S15 now reuses only exact current-batch/current-review-contract/artifact-hash frontier verdicts with full selection payloads and preserves reviewer model provenance; changed or missing evidence still reviews normally. Continue from stale S14/S15 recovery without hand-editing runtime state.
+- [2026-08-17 09:24] FIX [codex]: Cross-project cache optimization: committed 25c5290 and delegated gate re-pinned. Production LLM response cache now lives in shared LocalAppData/WassupDoc/llm-cache with exact prompt/model/media identity and periodic expiry cleanup; fixture roots remain isolated. This avoids duplicate identical model calls across episodes/projects.
+- [2026-08-17 09:28] FIX [codex]: Worker lifecycle audit: no collaboration subagents remained active. Confirmed EP002 stage PID 21784 is dead; terminated only the orphaned autopilot watch shell pair (PIDs 2856/29884) with no live Node child. Codex/CUA and CodeGraph runtime services were preserved. Canonical supervisor must reconcile the stale S14 journal record on next run; no journal hand-edit performed.
+- [2026-08-17 09:31] FIX [codex]: Whole-project cache audit optimization: committed 06baa07 and delegated gate re-pinned. S14 source/object/artifact hashes are memoized per process with stat-bound invalidation (no evidence relaxation); provider discovery cache keys now include adapter-source and provider registry/contract fingerprints, so contract changes invalidate stale search results automatically across episodes/projects.
+- [2026-08-17 09:47] FIX [codex]: S15 worker lifecycle and quota-loop repair: diagnosed EPERM creating shared LocalAppData quota lock under restricted worker token, which was mislabeled unknown and retried per candidate. Committed 632fe32: quota-state-unavailable classification, review-wide fail-fast circuit, recent Qwen failure cooldown, historical spend re-rating, and warning deduplication. Tests pass; delegated build gate re-pinned as agent. No project worker or collaboration subagent remains active.
+- [2026-08-17 09:54] FIX [codex]: S15 retry-fanout optimization: stopped the 09:47 attempt after repeated Gemini 429 rotations showed a high-volume storm. Committed 82b047a and delegated gate re-pinned: media-review now tries at most one key per model per call, allowing shared quota scheduling to rotate idle keys on later calls while preventing 19-key bursts. Existing 632fe32 quota-state circuit remains active; no workers/subagents left running.
+- [2026-08-17 20:51] FIX [agent]: EP002 S15 bounded recovery consumed the two materialized frontier pairs; review remains provider-deferred until the persisted quota cooldown, with 24 current semantic gaps and no selection artifact written.
