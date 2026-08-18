@@ -172,6 +172,14 @@ assert(exact.relevanceScore >= 100);
     "the planner must pass the resolved action mode into media class selection");
   assert.match(plannerSource, /actionMode\s*===\s*"contextual"/,
     "contextual beats must have an explicit image-first route instead of consuming video review budget");
+  assert.match(plannerSource, /preserveStableGeneratedTerminals\(items\)/,
+    "re-authoring a plan must preserve only verified terminal residuals instead of erasing them");
+  assert.match(plannerSource, /String\(prior\?\.episode\s*\|\|\s*""\)\.toUpperCase\(\)\s*!==\s*EPISODE/,
+    "terminal residual preservation remains episode-bound");
+  assert.match(plannerSource, /item\?\.outcome\s*===\s*"generated-selected"/,
+    "only generated-selected residuals may be carried across a plan refresh");
+  assert.match(plannerSource, /oldGenerated\.manifestName.*oldGenerated\.file/,
+    "preserved residuals require a manifest/file identity");
   for (const entry of Object.values(NICHES).concat([resolveMediaSemantics(ROOT)])) {
     for (const word of [entry.categoryLabel, entry.categoryContextPhrase, ...(entry.genericCoverageExamples || [])]) {
       assert.ok(!plannerSource.includes(word),

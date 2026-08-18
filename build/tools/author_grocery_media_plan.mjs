@@ -22,6 +22,7 @@
 // failure, never a silent estimate.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
@@ -518,6 +519,69 @@ for (const [globalIndex, shot] of shots.entries()) {
   items.push({ name: `${beatId}_owned_miss`, ...base, rung: 1, tier: "owned-library", outcome: "documented-miss" });
   items.push({ name: `${beatId}_${cls.tier.replace("-api", "")}`, ...base, rung: 2, tier: cls.tier, outcome: "selected" });
 }
+
+// Re-authoring S09 is intentionally deterministic, but it must not erase a previously verified
+// terminal residual when a later recovery refreshes only the plan binding.  That used to turn a
+// truthful generated-selected rung back into an ordinary API selection and forced S12-S15 to
+// rediscover the same miss.  Preserve only a narrow, portable shape: same episode, same stable
+// allocation identity, an existing in-repo manifest/file pair with a matching content hash, and
+// the exact generated terminal naming contract.  Anything uncertain is omitted and will be
+// sourced/reviewed again; this is an efficiency repair, not a stale-artifact bypass.
+function preserveStableGeneratedTerminals(planItems) {
+  if (!fs.existsSync(OUT)) return 0;
+  let prior;
+  try { prior = JSON.parse(fs.readFileSync(OUT, "utf8")); } catch { return 0; }
+  if (String(prior?.episode || "").toUpperCase() !== EPISODE) return 0;
+  const byName = new Map(planItems.map(item => [item.name, item]));
+  const priorItems = Array.isArray(prior.items) ? prior.items : [];
+  const stableFields = ["beatId", "scriptBeatId", "allocationId", "mediaType", "productionClass", "timelineStartSec", "timelineEndSec", "intendedUse"];
+  const inside = value => {
+    const resolved = path.resolve(ROOT, String(value || ""));
+    const rel = path.relative(ROOT, resolved);
+    return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
+  };
+  const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  let preserved = 0;
+  for (const oldGenerated of priorItems.filter(item => item?.outcome === "generated-selected" && /_generated$/.test(String(item.name || "")))) {
+    const baseName = String(oldGenerated.name).slice(0, -"_generated".length);
+    const oldBase = priorItems.find(item => item?.name === baseName);
+    const currentBase = byName.get(baseName);
+    if (!oldBase || !currentBase || currentBase.outcome !== "selected" || oldGenerated.tier !== "generated-last" ||
+      Number(oldGenerated.rung) !== Number(oldBase.rung) + 1 || !oldGenerated.manifest || !oldGenerated.manifestName || !oldGenerated.file ||
+      stableFields.some(field => JSON.stringify(oldBase[field]) !== JSON.stringify(currentBase[field])) ||
+      !inside(oldGenerated.manifest) || !inside(oldGenerated.file)) continue;
+    const manifestFile = path.resolve(ROOT, oldGenerated.manifest);
+    const assetFile = path.resolve(ROOT, oldGenerated.file);
+    if (!fs.existsSync(manifestFile) || !fs.existsSync(assetFile)) continue;
+    let manifest;
+    try { manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); } catch { continue; }
+    const entry = Array.isArray(manifest?.assets) && manifest.assets.find(row => row?.name === oldGenerated.manifestName &&
+      path.resolve(ROOT, String(row.file || "")) === assetFile);
+    if (!entry || !/^[a-f0-9]{64}$/i.test(String(entry.fileSha256 || "")) || entry.fileSha256 !== sha256File(assetFile)) continue;
+    const ladder = Array.isArray(currentBase.fallbackLadder) ? [...currentBase.fallbackLadder] : [];
+    if (!ladder.includes("generated-last")) ladder.push("generated-last");
+    if (Number(currentBase.rung) < 1 || Number(currentBase.rung) > ladder.length) continue;
+    currentBase.outcome = "documented-miss";
+    currentBase.tier = ladder[Number(currentBase.rung) - 1];
+    currentBase.fallbackLadder = ladder;
+    byName.set(baseName, currentBase);
+    planItems.push({
+      ...currentBase,
+      name: oldGenerated.name,
+      rung: Number(currentBase.rung) + 1,
+      tier: "generated-last",
+      outcome: "generated-selected",
+      manifest: oldGenerated.manifest,
+      manifestName: oldGenerated.manifestName,
+      file: oldGenerated.file
+    });
+    preserved++;
+  }
+  if (preserved) console.log(`PRESERVED ${preserved} previously verified terminal residual rung(s)`);
+  return preserved;
+}
+
+preserveStableGeneratedTerminals(items);
 
 const plan = {
   schemaVersion: 3,
