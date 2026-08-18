@@ -86,6 +86,7 @@ const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review"
 const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
+let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
 const transportRetryClasses = new Map();
 // EPISODE IDENTITY IS PROVENANCE, NOT DECORATION (2026-08-08). This resolved --episode/EPISODE_ID
@@ -230,6 +231,7 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
     const marker = read(TRANSPORT_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.mode === "transport" && marker.episode === EP && marker.batchHash === sheet.batchHash && Array.isArray(marker.names)) {
       TRANSPORT_ONLY = true;
+      if (/^[a-f0-9]{64}$/i.test(String(marker.reviewContractSha256 || ""))) transportMarkerReviewContractSha256 = String(marker.reviewContractSha256);
       for (const name of marker.names) if (sheet.items?.[name]?.outcome === "selected") transportRetryNames.add(name);
       for (const row of Array.isArray(marker.rows) ? marker.rows : []) {
         if (row?.name && transportRetryNames.has(row.name)) transportRetryClasses.set(row.name, row.classification || "provider-transport");
@@ -645,6 +647,14 @@ const resumableFrontier = ALL &&
   selectionDoc.batchHash === sheet.batchHash &&
   (TRANSPORT_ONLY || selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256) &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
+// A transport-only retry may be the first run after a control-plane patch. The exact prior
+// review graph is still valid when its batch, payload, prompt, and rubric identity are unchanged;
+// the transport patch itself must not make every SQLite verdict miss. Prefer the contract recorded
+// on the frontier, then the prior selection checkpoint. A malformed value falls back to the
+// current contract and therefore remains fail-closed.
+const TRANSPORT_REVIEW_CONTRACT_SHA256 = TRANSPORT_ONLY && /^[a-f0-9]{64}$/i.test(String(transportMarkerReviewContractSha256 || selectionDoc.reviewContractSha256 || ""))
+  ? String(transportMarkerReviewContractSha256 || selectionDoc.reviewContractSha256)
+  : REVIEW_CONTRACT_SHA256;
 if (ALL && !resumableFrontier) {
   // A changed candidate producer/batch is a new review frontier.  Keeping the old assignment map
   // here was harmless while history:review rejected every partial document, but it left a stale
@@ -937,7 +947,8 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // reviewed payload. This is what makes exact reuse portable across projects without replaying one
   // channel's tone/audience judgement into another.
   const contentSha256=sha256File(resolvedArtifact);
-  const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256:REVIEW_CONTRACT_SHA256})).digest("hex");
+  const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
+  const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   const ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
   // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
   // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
@@ -1566,6 +1577,7 @@ const persistTransportRetry = () => {
     rows,
     deferClass,
     retryOnly: true,
+    reviewContractSha256: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
     sourceRunId: REVIEWER_RUN_ID,
     generatedAt: new Date().toISOString(),
   };
@@ -1642,7 +1654,7 @@ async function hydrateLedgerFrontier(names) {
     }
     const rows = [];
     for (const candidate of byId.values()) {
-      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true});
+      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
       if (!result.ok) continue;
       rows.push(verdictRowFromResult(result));
       restored += 1;
