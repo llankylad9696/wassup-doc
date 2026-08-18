@@ -112,6 +112,10 @@ assert(!/rateLimitCooldownSeconds/.test(workerPoolSource),"fixed rate-limit cool
 assert(/fallbackEligibility/.test(workerPoolSource)&&/fallback-backoff/.test(read("build/tools/lib/provider_rate_limits.mjs"))&&/eligibleAt/.test(workerPoolSource),"provider reset/fallback eligibility is not persisted");
 assert(/effectiveConcurrency/.test(schedulerSource),"scheduler lost quota-aware concurrency reducer");
 assert(/deferred-rate-limit/.test(workerPoolSource),"rate limits must defer rather than become production failures");
+assert(/requiredCapabilities/.test(workerPoolSource)&&/capabilities\.has\(cap\)/.test(workerPoolSource),"OpenCode worker selection must filter by declared modality capability before dispatch");
+assert(/openCodeImageContent/.test(workerExecutorSource)&&/image_url/.test(workerExecutorSource),"external image triage must use validated image_url attachments");
+assert.equal(workerPolicy.taskTypes?.["image-triage"]?.resourceClass,"image-triage","image triage must have a bounded resource pool separate from text workers");
+assert.deepEqual(workerPolicy.routing?.localOnlyFamilies,["luna"],"Luna must remain explicitly local-subscription-only");
 const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);

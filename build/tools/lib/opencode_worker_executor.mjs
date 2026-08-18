@@ -63,7 +63,22 @@ export function parseOpenCodeEventStream(stdout, stderr = "") {
   return {value, events:events.length};
 }
 
-export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,requestJsonImpl=requestJson,maxTokens=16000}={}) {
+function openCodeImageContent(media = []) {
+  if (!Array.isArray(media) || media.length === 0) return null;
+  if (media.length > 4) throw new Error("OpenCode image triage accepts at most four image attachments");
+  const parts = media.map((item, index) => {
+    const mimeType = String(item?.mimeType || "").toLowerCase();
+    const base64 = String(item?.base64 || "");
+    if (!/^image\/[a-z0-9.+-]+$/i.test(mimeType) || !base64 || !/^[a-z0-9+/]+={0,2}$/i.test(base64))
+      throw new Error(`OpenCode image triage attachment ${index + 1} is not a valid image Base64 payload`);
+    if (Buffer.byteLength(base64, "base64") > 8 * 1024 * 1024)
+      throw new Error(`OpenCode image triage attachment ${index + 1} exceeds the 8 MB safety cap`);
+    return { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } };
+  });
+  return parts;
+}
+
+export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,media=[],requestJsonImpl=requestJson,maxTokens=16000}={}) {
   if (!model) throw new Error("executeOpenCodeWorker requires model");
   if (!prompt) throw new Error("executeOpenCodeWorker requires prompt");
   const env=loadEnv(root), key=credential(env,"OPENCODE_API_KEY");
@@ -76,9 +91,15 @@ export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=n
   const headers=apiStyle==="messages"
     ? {"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"}
     : {authorization:`Bearer ${key}`,"content-type":"application/json"};
+  const imageParts = openCodeImageContent(media);
+  // MiMo's OpenAI-compatible route accepts standard image_url content parts. Keep the messages
+  // transport text-only until a provider-specific image probe exists; callers cannot silently
+  // send video/audio through this triage adapter.
+  if (imageParts && apiStyle !== "chat-completions") throw new Error("OpenCode image triage requires a validated chat-completions model");
+  const content = imageParts ? [{ type: "text", text: prompt }, ...imageParts] : prompt;
   const body=apiStyle==="messages"
-    ? {model:raw,max_tokens:maxTokens,messages:[{role:"user",content:prompt}]}
-    : {model:raw,max_tokens:maxTokens,messages:[{role:"user",content:prompt}]};
+    ? {model:raw,max_tokens:maxTokens,messages:[{role:"user",content}]}
+    : {model:raw,max_tokens:maxTokens,messages:[{role:"user",content}]};
   try {
     // One HTTP attempt only: runModelTask owns provider defer/resume semantics. Generic requestJson
     // retries would otherwise hammer a shared Go subscription before the scheduler can persist reset state.
