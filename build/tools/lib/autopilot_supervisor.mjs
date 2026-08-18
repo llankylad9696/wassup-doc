@@ -1476,6 +1476,25 @@ export function terminalRepairEligibility(job, authority) {
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) < 1;
+  // The bounded action-window frontier may already have been consumed when a later canonical
+  // plan restoration exposes API pools that were only stale-outcome-bound.  That is a distinct
+  // local reconciliation, not permission for another S12/S14 search: require the exact exhausted
+  // typed lineage, an unchanged S14 boundary, and no prior outcome-rebind receipt in job state.
+  const typedOutcomeRebindRepair = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    typeof state.qualityGapRecovery?.gapFile === "string" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
+    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
   const knownS15TypedResidualBoundary = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
     (failure.message === "typed review-gap queues require bounded residual recovery; generic S15 replay and mixed terminal conversion withheld" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay || typedActionWindowRepair) &&
@@ -1487,6 +1506,12 @@ export function terminalRepairEligibility(job, authority) {
     if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "reapproval predates typed review-gap boundary"};
     return {eligible: true, reason: typedActionWindowRepair ? "bounded S15 action-window frontier activation" : typedCheckpointMarkerReplay ? "bounded S15 checkpoint-marker replay" : typedCheckpointMarkerRepair ? "bounded S15 checkpoint-marker correction" : typedCheckpointRebuildRepair ? "bounded S15 checkpoint-rebuild recovery" : typedLedgerHydrationRepair ? "bounded S15 ledger-hydration frontier activation" : typedFrontierOnlyRepair ? "bounded S15 frontier-only activation" : typedFrontierExhaustionRepair ? "bounded S15 typed frontier activation" : "bounded S15 typed residual queue boundary", failureFingerprint};
+  }
+  if (typedOutcomeRebindRepair && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates typed outcome-rebind boundary"};
+    return {eligible: true, reason: "bounded S15 candidate outcome rebind", failureFingerprint};
   }
   const knownS14InterruptedMaterialization = failure.stage === "S14" &&
     failure.classification === "nonretryable" &&
