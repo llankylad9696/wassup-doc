@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,assessReviewRecoveryYield,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -95,6 +95,33 @@ assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries
 assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:27,reviewYield:{newJudgements:48,ledgerHits:48,providerCalls:0,successfulProviderRequests:0}}).lowYield,true,"cached one-gap shrink is low yield");
 assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:27,reviewYield:{newJudgements:8,ledgerHits:0,providerCalls:2,successfulProviderRequests:2}}).productive,true,"fresh successful semantic coverage is productive");
 assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,reviewYield:{newJudgements:48,ledgerHits:40,providerCalls:0,successfulProviderRequests:0}}).productive,true,"meaningful gap reduction is productive without a provider call");
+{
+  const passes=[
+    {pass:1,role:"literal-subject",queries:["named subject package editorial still","named subject grocery category"]},
+    {pass:2,role:"visible-action",queries:["named subject inspection photograph","consumer inspection photograph"]},
+    {pass:3,role:"contextual-substitute",queries:["named subject evidence detail","category evidence editorial photograph"]},
+  ];
+  const incomplete={name:"coverage-gap",expectedProviders:["loc"],searchPasses:passes,providersAttempted:[],candidates:[],mediaType:"image"};
+  assert.equal(classifyReviewGap({gap:{name:"coverage-gap",reason:"no candidate cleared the tolerant floor"},record:incomplete}).kind,"provider-coverage-incomplete","incomplete provider/query evidence is typed before semantic recovery");
+  assert.equal(classifyReviewGap({gap:{name:"assignment-gap",reason:"oversubscribed reuse conflict"},record:{name:"assignment-gap",expectedProviders:[],providersAttempted:[],mustShow:["generic category context"]}}).kind,"assignment-or-reuse","assignment conflicts do not buy another semantic pass");
+}
+{
+  const r=fs.mkdtempSync(path.join(os.tmpdir(),"quality-gap-coverage-repair-")),gapPath="assets/history/_review/shortlist_gaps.json",batchHash="coverage-batch",passes=[
+    {pass:1,role:"literal-subject",queries:["named subject package editorial still","named subject grocery category"]},
+    {pass:2,role:"visible-action",queries:["named subject inspection photograph","consumer inspection photograph"]},
+    {pass:3,role:"contextual-substitute",queries:["named subject evidence detail","category evidence editorial photograph"]},
+  ],record={name:"coverage-gap",expectedProviders:["loc"],searchPasses:passes,providersAttempted:[],candidates:[{id:"candidate"}],mediaType:"image"},stage={persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath,maxIncompleteCoverageRecoveryCycles:1}}};
+  const put=(relative,value)=>{const file=path.join(r,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value));};
+  put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{"coverage-gap":record}});
+  put(gapPath,{episode:"EP002",batchHash,gaps:[{name:"coverage-gap",source:"review-quality",reason:"no candidate cleared the tolerant floor"}]});
+  const repair=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"]}});
+  assert.equal(repair.coverageIncomplete,true,"coverage proof reopens a bounded S12-S14 repair even after ordinary widening is exhausted");
+  assert.deepEqual(repair.coverageRecovery,{attempts:1,maxAttempts:1,gaps:["coverage-gap"]},"coverage repair carries a one-shot durable budget");
+  const exhausted=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"],coverageRecovery:{attempts:1}}});
+  assert.equal(exhausted.exhausted,true,"a second identical incomplete-coverage proof cannot reopen another acquisition loop");
+  assert.equal(exhausted.coverageIncomplete,true,"coverage exhaustion remains explicitly typed");
+  fs.rmSync(r,{recursive:true,force:true});
+}
 const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
 const producer={id:"S19",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"},{id:"review",kind:"independent-review",artifact:"build/review.json"},{id:"apply",kind:"deterministic-verifier",packageScript:"fixture:apply",args:["EP###"]}]}};
 let current=producer,packages=[],runs=[];

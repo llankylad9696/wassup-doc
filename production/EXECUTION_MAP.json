@@ -488,8 +488,9 @@
           "maxEpisodeWideningCycles": 2,
           "minResolvedGapsPerPass": 2,
           "maxLowYieldRecoveryPasses": 2,
+          "maxIncompleteCoverageRecoveryCycles": 1,
           "source": "review-quality",
-          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
+          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
         "terminalMissRecovery": {
           "packageScript": "media:review:resolve-gaps-terminal",

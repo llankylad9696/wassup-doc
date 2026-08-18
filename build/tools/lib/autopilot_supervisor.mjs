@@ -10,6 +10,7 @@ import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
+import { attemptCoverageErrors } from "./sourcing_policy.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -112,6 +113,32 @@ export function assessReviewRecoveryYield({beforeGapCount = null, afterGapCount 
   };
 }
 
+/**
+ * Classify a durable review gap before buying another semantic judgement.  A review-quality
+ * record can be unsourceable for very different reasons: a provider-attempt proof may be
+ * incomplete, a globally valid candidate may be blocked only by reuse/assignment, or the beat
+ * may be a designed/evidence visual rather than a generic semantic miss.  Keeping this pure and
+ * record-bound lets the supervisor route only the first class back through S12, while preserving
+ * the existing terminal/type-specific fail-closed routes for the others.
+ */
+export function classifyReviewGap({gap = {}, record = {}} = {}) {
+  const reason = String(gap?.reason || "");
+  const text = `${reason} ${(Array.isArray(record.mustShow) ? record.mustShow : []).join(" ")} ${(Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ")}`.toLowerCase();
+  let coverageErrors = [];
+  try {
+    // Terminal miss conversion changes the record to documented-miss before the independent
+    // verifier re-derives coverage.  Run the same check now so an unavailable provider is never
+    // mistaken for a permanently exhausted semantic pool.
+    coverageErrors = attemptCoverageErrors({...record, outcome: "documented-miss"}, record.name || gap?.name || "media item");
+  } catch { coverageErrors = []; }
+  if (coverageErrors.length) return {kind: "provider-coverage-incomplete", coverageErrors};
+  if (/assignment|oversubscribed|starved|reuse|spacing|conflict/.test(text)) return {kind: "assignment-or-reuse"};
+  if (/map|diagram|stat\s*card|data\s*card|timeline|quote\s*card/.test(text)) return {kind: "designed-visual"};
+  if (/named person|named event|primary source|archival|citation|exact fact|quotation|quote/.test(text)) return {kind: "evidence-required"};
+  if (/generic|category|context|illustrative|conceptual|without impersonating|not required/.test(text)) return {kind: "illustrative-terminal"};
+  return {kind: "semantic-gap"};
+}
+
 /** A failed independent review may record review-quality gaps after the adaptive materialization
  * frontier is exhausted.  Those gaps are a request to buy a *new candidate pool*, not another
  * copy of the same strips.  Keep the recovery map-declared, current-batch/episode bound, and
@@ -132,11 +159,17 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     if (!gapEpisode || gapEpisode !== String(episode || "").toUpperCase()) return null;
     if (!gapsDoc.batchHash || gapsDoc.batchHash !== candidates.batchHash) return null;
     if (!candidates.items || typeof candidates.items !== "object") return null;
-    const gaps = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
+    const gapRows = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
       .filter(gap => gap && gap.source === "review-quality" && typeof gap.name === "string" && candidates.items[gap.name])
-      .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || "")}))
+      .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || ""), classification: classifyReviewGap({gap, record: {...candidates.items[gap.name], name: gap.name}})}))
       .sort((a, b) => a.name.localeCompare(b.name));
-    if (!gaps.length || (alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.exhausted !== true && Array.isArray(alreadyRecovered.completedStageIds) && alreadyRecovered.completedStageIds.length >= meta.stageIds.length)) return null;
+    const gaps = gapRows.map(({name, source, reason, classification}) => ({name, source, reason, classification}));
+    const maxIncompleteCoverageRecoveryCycles = Math.max(0, Number(meta.maxIncompleteCoverageRecoveryCycles || 0));
+    const priorCoverageRecoveryAttempts = Math.max(0, Number(alreadyRecovered?.coverageRecovery?.attempts || 0));
+    const coverageGaps = gaps.filter(gap => gap.classification?.kind === "provider-coverage-incomplete");
+    const coverageRecoveryAvailable = coverageGaps.length > 0 && priorCoverageRecoveryAttempts < maxIncompleteCoverageRecoveryCycles;
+    const coverageRecoveryExhausted = coverageGaps.length > 0 && maxIncompleteCoverageRecoveryCycles > 0 && priorCoverageRecoveryAttempts >= maxIncompleteCoverageRecoveryCycles;
+    if (!gaps.length || (alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.exhausted !== true && Array.isArray(alreadyRecovered.completedStageIds) && alreadyRecovered.completedStageIds.length >= meta.stageIds.length && !coverageRecoveryAvailable && !coverageRecoveryExhausted)) return null;
     // A batch hash changes whenever a bounded widening search touches any item, so a
     // per-batch guard alone can still create an unbounded S12->S14 loop when every
     // widened pool remains globally infeasible. Keep a small episode-level budget in
@@ -156,6 +189,29 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       : 0;
     const maxLowYieldRecoveryPasses = Math.max(1, Number(meta.maxLowYieldRecoveryPasses || 2));
     const lowYieldExhausted = noYieldCycles >= maxLowYieldRecoveryPasses;
+    // A completed widening batch may still need one fresh acquisition window when the terminal
+    // verifier proves that a selected gap was never covered by every provider/query tuple. That
+    // is a transport/evidence problem, not permission to buy another semantic pass. Re-open only
+    // the declared S12-S14 route and only once (or the map's small explicit bound).
+    if (coverageRecoveryAvailable) {
+      return {
+        gapFile, gapSha256, batchHash: gapsDoc.batchHash, gaps, coverageGaps, coverageIncomplete: true,
+        stageIds: [...meta.stageIds], cycleCount: priorCycleCount, maxEpisodeWideningCycles,
+        minResolvedGapsPerPass, maxLowYieldRecoveryPasses, maxIncompleteCoverageRecoveryCycles,
+        gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null,
+        coverageRecovery: {attempts: priorCoverageRecoveryAttempts + 1, maxAttempts: maxIncompleteCoverageRecoveryCycles, gaps: coverageGaps.map(gap => gap.name)},
+      };
+    }
+    if (coverageRecoveryExhausted && alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.coverageRecovery?.attempts) {
+      return {
+        exhausted: true, coverageIncomplete: true, gapFile, gapSha256, batchHash: gapsDoc.batchHash,
+        gaps, coverageGaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount,
+        maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses,
+        maxIncompleteCoverageRecoveryCycles, gapCount: gaps.length, previousYield: observedYield,
+        reviewYield, noYieldCycles, lowYieldStop: lowYieldExhausted ? "consecutive-low-yield" : null,
+        coverageRecovery: {attempts: priorCoverageRecoveryAttempts, maxAttempts: maxIncompleteCoverageRecoveryCycles, gaps: coverageGaps.map(gap => gap.name)},
+      };
+    }
     // A terminal quality stop may be reopened under a newer protected engine contract.  If the
     // same exhausted batch is reviewed again and emits a fresh gap file, preserve the exhaustion
     // proof instead of treating it as an additional widening cycle; the bounded terminal-miss
