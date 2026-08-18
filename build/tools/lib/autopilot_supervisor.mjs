@@ -616,6 +616,50 @@ export function mediaReviewDeferEvidence(root, {episode = null, batchHash = null
   } catch { return null; }
 }
 
+// A forcibly interrupted S15 child can die after writing its exit-75 telemetry but before the
+// parent reads the transport marker. Recreate only that exact sparse frontier; never infer one from
+// a semantic gap file or from a generic provider cooldown. The telemetry must be same-episode,
+// current-batch-bound, immediately adjacent to the persisted defer, and prove that every request
+// produced no usable provider result. This is a recovery bridge, not a new review authority.
+export function restoreMediaReviewTransportFrontier(root, {episode = null, deferredAt = null, nowMs = Date.now()} = {}) {
+  const markerFile = path.join(root, "assets", "history", "_review", "transport_review_frontier.json");
+  try {
+    if (fs.existsSync(markerFile)) return mediaReviewDeferEvidence(root, {episode});
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const metricsFile = path.join(root, "build", "analytics", "media_review_metrics.jsonl");
+    const candidates = json(candidatesFile);
+    const currentBatchHash = String(candidates?.batchHash || "");
+    if (!/^[a-f0-9]{64}$/i.test(currentBatchHash) || !episode || !fs.existsSync(metricsFile)) return null;
+    const deferredMs = Date.parse(String(deferredAt || ""));
+    if (!Number.isFinite(deferredMs)) return null;
+    const lines = fs.readFileSync(metricsFile, "utf8").split(/\r?\n/).filter(Boolean);
+    let metric = null;
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      try {
+        const row = JSON.parse(lines[index]);
+        if (row?.episode !== episode || row?.status !== "exit-75") continue;
+        const at = Date.parse(String(row.at || ""));
+        if (!Number.isFinite(at) || Math.abs(at - deferredMs) > 15 * 60 * 1000 || at > nowMs + 60 * 1000) continue;
+        metric = row;
+        break;
+      } catch { /* ignore malformed diagnostic rows */ }
+    }
+    if (!metric || metric.batchHash !== currentBatchHash || Number(metric.providerRequestAttempts || 0) <= 0 || Number(metric.successfulProviderRequests || 0) !== 0 || Number(metric.transportFailures || 0) <= 0) return null;
+    const available = new Set(Object.entries(candidates.items || {}).filter(([, row]) => row?.outcome === "selected").map(([name]) => name));
+    const names = [...new Set((Array.isArray(metric.failedAllocationNames) ? metric.failedAllocationNames : (metric.allocationSummary?.slowest || []).filter((row) => row?.status === "failed").map((row) => row.name)).filter((name) => available.has(name)))].sort();
+    if (!names.length) return null;
+    const deferClass = Number(metric.rateLimitedAttempts || 0) > 0
+      ? (Number(metric.transportFailures || 0) > 0 ? "mixed-provider" : "rate-limit")
+      : "network-transport";
+    const marker = {schemaVersion: 1, mode: "transport", episode, batchHash: currentBatchHash, names, rows: names.map((name) => ({name, classification: deferClass === "rate-limit" ? "rate-limit" : "network-transport"})), deferClass, retryOnly: true, sourceRunId: metric.stageRunId || null, generatedAt: metric.at};
+    fs.mkdirSync(path.dirname(markerFile), {recursive: true});
+    const temp = `${markerFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
+    fs.renameSync(temp, markerFile);
+    return mediaReviewDeferEvidence(root, {episode, batchHash: currentBatchHash});
+  } catch { return null; }
+}
+
 // A legacy provider-defer record with no provider identity can carry a model-specific quota date
 // from an unrelated lane. It must not park the episode for weeks. Clear it only when there is no
 // active unscoped aggregate breaker; genuine aggregate provider holds remain fail-closed.
@@ -2079,6 +2123,11 @@ export class AutopilotSupervisor {
         };
       }
       if (step.packageScript) {
+        if (step.packageScript === "media:review:llm" && job.state?.deferredWorker?.status === "deferred-rate-limit") {
+          // Restore a marker lost at an interrupted package boundary before launching S15 again;
+          // otherwise an eligible provider defer would fall back to an ordinary --all review.
+          restoreMediaReviewTransportFrontier(this.root, {episode: job.episode, deferredAt: job.state.deferredWorker.recordedAt, nowMs: this.now()});
+        }
         let result = this.executor.runPackage({
           root: this.root,
           episode: job.episode,

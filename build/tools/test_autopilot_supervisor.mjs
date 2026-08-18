@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -68,6 +68,16 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.equal(mediaReviewDeferEvidence(root,{episode:"EP999",batchHash:"batch-transport"}),null,"foreign-episode transport evidence cannot classify another job");
   assert.equal(mediaReviewDeferEvidence(root,{episode:"EP002",batchHash:"other-batch"}),null,"stale-batch transport evidence cannot classify the current job");
   fs.rmSync(markerPath,{force:true});
+}
+{
+  const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"transport-frontier-recovery-")), now="2026-08-18T20:00:00.000Z", batchHash="a".repeat(64);
+  const writeJsonAt=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));};
+  writeJsonAt("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_transport:{outcome:"selected"}}});
+  writeJsonAt("build/analytics/media_review_metrics.jsonl",JSON.stringify({schemaVersion:1,at:now,episode:"EP002",stageRunId:"review-run",status:"exit-75",batchHash,providerRequestAttempts:2,successfulProviderRequests:0,transportFailures:2,rateLimitedAttempts:0,failedAllocationNames:["beat_transport"]})+"\n");
+  const restored=restoreMediaReviewTransportFrontier(recoveryRoot,{episode:"EP002",deferredAt:now,nowMs:Date.parse(now)+1000});
+  assert.equal(restored?.deferClass,"network-transport","same-batch zero-success transport telemetry restores its sparse frontier");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(recoveryRoot,"assets/history/_review/transport_review_frontier.json"),"utf8")).names,["beat_transport"],"restored frontier contains only named failed allocations");
+  fs.rmSync(recoveryRoot,{recursive:true,force:true});
 }
 {
   const now = Date.parse("2026-08-15T21:06:46.000Z"), state = { deferredWorker: { status: "deferred-rate-limit", provider: null, nextEligibleAt: "2026-09-17T09:16:01.942Z" } };

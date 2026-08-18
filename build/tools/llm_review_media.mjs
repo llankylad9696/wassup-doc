@@ -468,6 +468,8 @@ function writeReviewMetrics(status = "exit") {
       comparativeBatches: reviewMetrics.comparativeBatches,
       ledgerHits: reviewMetrics.ledgerHits,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,
+      batchHash: sheet?.batchHash || null,
+      failedAllocationNames: reviewMetrics.allocations.filter((row) => row?.status === "failed" && row?.name).map((row) => row.name),
       gapTaxonomy: gapTaxonomy(),
       allocationSummary: allocationSummary(),
       reviewerModels: [...reviewerModels],
