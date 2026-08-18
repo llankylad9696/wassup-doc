@@ -2201,7 +2201,21 @@ export class AutopilotSupervisor {
             });
             return {status: "failed-nonretryable", stage: before.id, reason: "terminal-review-quality-recovery-already-attempted"};
           }
-          if (terminalMeta?.packageScript && terminalMeta?.verifyPackageScript) {
+          // The terminal residual producer is intentionally narrower than the
+          // quality-gap recovery boundary: it may only consume gaps already
+          // classified as illustrative and image-backed.  Assignment/reuse
+          // conflicts, provider gaps, evidence-required beats, and any video or
+          // audio gap must remain unresolved rather than being handed to a
+          // generated-image route that will (correctly) reject them after doing
+          // another journaled stage launch.
+          const terminalCandidateRows = (() => {
+            try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
+            catch { return {}; }
+          })();
+          const terminalEligible = qualityRecovery.gaps.length > 0 && qualityRecovery.gaps.every((gap) =>
+            gap?.classification?.kind === "illustrative-terminal" &&
+            terminalCandidateRows[gap.name]?.mediaType === "image");
+          if (terminalMeta?.packageScript && terminalMeta?.verifyPackageScript && terminalEligible) {
             // The terminal bridge is supervisor-owned and one-shot.  It receives a job-scoped,
             // hash-bound proof rather than trusting a caller-provided "--max" override, then runs
             // the same independent verifier as ordinary S15.  Only image gaps with complete
