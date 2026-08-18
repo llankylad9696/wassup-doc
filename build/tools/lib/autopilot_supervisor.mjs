@@ -537,6 +537,7 @@ export function classifyPackageFailure(result, step) {
   const interrupted = result?.signal === "SIGINT" || result?.signal === "SIGTERM" ||
     Number(result?.status) === 4294967295 || Number(result?.status) === -1073741510;
   if (interrupted) return "interrupted";
+  if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
@@ -595,6 +596,7 @@ export function packageFailure(result, packageScript, step) {
     // distinction through the package boundary so the supervisor can wait without consuming
     // the finite engineering retry budget.
     providerDeferred: classification === "provider-retryable" && result?.status === 75,
+    quotaBlocked: classification === "quota-blocked" && result?.status === 74,
     exitCode: result?.status ?? null,
     launcher: error
       ? {
