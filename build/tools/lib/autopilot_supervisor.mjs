@@ -113,6 +113,132 @@ export function assessReviewRecoveryYield({beforeGapCount = null, afterGapCount 
   };
 }
 
+/** Reduce an exhausted review tail to typed work queues before selecting a
+ * recovery route. Gap count alone is not actionable production state. */
+export function normalizeReviewGapReason({rawReason = null, reason = "", record = {}} = {}) {
+  const raw = String(rawReason || "").trim().toLowerCase().replaceAll("_", "-");
+  const text = String(reason || "").toLowerCase();
+  if (["illustrative-terminal", "illustrative-terminal-miss"].includes(raw)) return "ILLUSTRATIVE_TERMINAL_MISS";
+  if (["evidence-required", "factual-image-source-required"].includes(raw)) return "EVIDENCE_REQUIRED";
+  if (["assignment-or-reuse", "global-assignment-conflict", "assignment-conflict", "reuse-conflict"].includes(raw)) return "GLOBAL_ASSIGNMENT_CONFLICT";
+  if (["provider-coverage-incomplete", "coverage-incomplete", "coverage-repair-required"].includes(raw)) return "PROVIDER_COVERAGE_INCOMPLETE";
+  if (["provider-deferred", "provider-rate-limited", "rate-limit", "rate-limited"].includes(raw)) return "PROVIDER_DEFERRED";
+  if (["rights-or-technical-failure", "rights-failure", "technical-failure"].includes(raw)) return "RIGHTS_OR_TECHNICAL_FAILURE";
+  // review_not_completed is intentionally ambiguous. It becomes an action-window queue
+  // only when the record is a video and the durable reason contains the model's window proof;
+  // otherwise it remains visible as an unresolved review boundary.
+  if (raw === "review-not-completed" && record.mediaType === "video" && /actionvisible|action window|visible action|usable window/.test(text)) return "ACTION_WINDOW_MISSING";
+  if (["action-window-missing", "video-action-window-missing"].includes(raw) || (record.mediaType === "video" && /actionvisible|action window|visible action|usable window/.test(text))) return "ACTION_WINDOW_MISSING";
+  if (raw === "review-not-completed") return "REVIEW_NOT_COMPLETED";
+  if (["semantic-exhausted", "semantic-gap", "review-failed", "semantic-floor-failure"].includes(raw)) return "SEMANTIC_FLOOR_FAILURE";
+  if (/named person|named event|primary source|archival|citation|quotation|quote/.test(text)) return "EVIDENCE_REQUIRED";
+  if (/assignment|oversubscribed|starved|reuse|spacing|conflict/.test(text)) return "GLOBAL_ASSIGNMENT_CONFLICT";
+  if (/rights|license|technical|artifact|decode|duration/.test(text)) return "RIGHTS_OR_TECHNICAL_FAILURE";
+  if (/generic|category|context|illustrative|conceptual|without impersonating|not required/.test(text)) return "ILLUSTRATIVE_TERMINAL_MISS";
+  return "SEMANTIC_FLOOR_FAILURE";
+}
+
+export function summarizeReviewGapTaxonomy(gaps = [], candidateItems = {}) {
+  const taxonomy = {
+    total: 0,
+    illustrativeImageTerminal: 0,
+    factualImageSourceRequired: 0,
+    videoActionWindowMissing: 0,
+    globalAssignmentConflict: 0,
+    providerCoverageIncomplete: 0,
+    providerDeferred: 0,
+    rightsOrTechnicalFailure: 0,
+    evidenceRequired: 0,
+    reviewNotCompleted: 0,
+    semantic: 0,
+    rawKinds: {},
+  };
+  for (const gap of Array.isArray(gaps) ? gaps : []) {
+    const rawKind = String(gap?.classification?.kind || gap?.classification || "semantic-gap");
+    const record = candidateItems?.[gap?.name] || {};
+    const kind = normalizeReviewGapReason({rawReason: rawKind, reason: gap?.reason, record});
+    taxonomy.total += 1;
+    taxonomy.rawKinds[rawKind] = (taxonomy.rawKinds[rawKind] || 0) + 1;
+    if (kind === "ILLUSTRATIVE_TERMINAL_MISS" && record.mediaType === "image") taxonomy.illustrativeImageTerminal += 1;
+    else if (kind === "EVIDENCE_REQUIRED") taxonomy.evidenceRequired += 1;
+    else if (kind === "GLOBAL_ASSIGNMENT_CONFLICT") taxonomy.globalAssignmentConflict += 1;
+    else if (kind === "PROVIDER_COVERAGE_INCOMPLETE") taxonomy.providerCoverageIncomplete += 1;
+    else if (kind === "PROVIDER_DEFERRED") taxonomy.providerDeferred += 1;
+    else if (kind === "ACTION_WINDOW_MISSING") taxonomy.videoActionWindowMissing += 1;
+    else if (kind === "RIGHTS_OR_TECHNICAL_FAILURE") taxonomy.rightsOrTechnicalFailure += 1;
+    else if (kind === "REVIEW_NOT_COMPLETED") taxonomy.reviewNotCompleted += 1;
+    else taxonomy.semantic += 1;
+  }
+  return taxonomy;
+}
+
+/** Build the sparse, current-batch recovery queues consumed after an exhausted S15 review.
+ * This is planning evidence only: it never authorizes a provider call or generated fallback. */
+export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
+  const queues = {
+    assignmentConflict: [],
+    actionWindow: [],
+    illustrativeImageTerminal: [],
+    providerCoverage: [],
+    providerDeferred: [],
+    evidenceRequired: [],
+    rightsOrTechnical: [],
+    semantic: [],
+    ambiguousReview: [],
+  };
+  for (const gap of Array.isArray(gaps) ? gaps : []) {
+    const name = String(gap?.name || "");
+    if (!name) continue;
+    const record = candidateItems?.[name] || {};
+    const rawReason = String(gap?.classification?.kind || gap?.classification || "semantic-gap");
+    const normalizedReason = normalizeReviewGapReason({rawReason, reason: gap?.reason, record});
+    const row = {
+      name,
+      rawReason,
+      normalizedReason,
+      reason: String(gap?.reason || "").slice(0, 500),
+      mediaType: record.mediaType || null,
+      candidatePoolCount: Array.isArray(record.candidates) ? record.candidates.length : 0,
+      shortlistCandidateIds: Array.isArray(record.candidates)
+        ? record.candidates.filter(candidate => candidate?.reviewEvidence?.artifactSha256).slice(0, 8).map(candidate => candidate.id).filter(Boolean)
+        : [],
+    };
+    if (normalizedReason === "GLOBAL_ASSIGNMENT_CONFLICT") queues.assignmentConflict.push(row);
+    else if (normalizedReason === "ACTION_WINDOW_MISSING") queues.actionWindow.push(row);
+    else if (normalizedReason === "ILLUSTRATIVE_TERMINAL_MISS" && record.mediaType === "image") queues.illustrativeImageTerminal.push(row);
+    else if (normalizedReason === "PROVIDER_COVERAGE_INCOMPLETE") queues.providerCoverage.push(row);
+    else if (normalizedReason === "PROVIDER_DEFERRED") queues.providerDeferred.push(row);
+    else if (normalizedReason === "EVIDENCE_REQUIRED") queues.evidenceRequired.push(row);
+    else if (normalizedReason === "RIGHTS_OR_TECHNICAL_FAILURE") queues.rightsOrTechnical.push(row);
+    else if (normalizedReason === "REVIEW_NOT_COMPLETED") queues.ambiguousReview.push(row);
+    else queues.semantic.push(row);
+  }
+  for (const rows of Object.values(queues)) rows.sort((a, b) => a.name.localeCompare(b.name));
+  return queues;
+}
+
+export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}} = {}) {
+  const assignmentPairs = [], seen = new Set();
+  for (const row of Array.isArray(queues.assignmentConflict) ? queues.assignmentConflict : []) {
+    const record = candidateItems?.[row.name] || {};
+    const shortlisted = new Set(Array.isArray(shortlistItems?.[row.name]) ? shortlistItems[row.name] : []);
+    const candidate = (Array.isArray(record.candidates) ? record.candidates : [])
+      .filter(item => item?.id && !shortlisted.has(item.id) && item.mediaType === record.mediaType)
+      .sort((a, b) => Number(Boolean(b.reviewEvidence?.artifactSha256)) - Number(Boolean(a.reviewEvidence?.artifactSha256)) || Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) || String(a.id).localeCompare(String(b.id)))[0];
+    if (!candidate) continue;
+    const key = `${row.name}\u0000${candidate.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    assignmentPairs.push({name: row.name, candidateId: candidate.id, reason: "typed-global-assignment-conflict", relevance: Number(candidate.relevanceScore || 0)});
+  }
+  const actionRows = (Array.isArray(queues.actionWindow) ? queues.actionWindow : []).map(row => ({
+    name: row.name,
+    candidateIds: Array.isArray(shortlistItems?.[row.name]) ? shortlistItems[row.name].slice(0, 5) : [],
+    reason: row.reason,
+  }));
+  return {assignmentPairs, actionRows};
+}
+
 /**
  * Classify a durable review gap before buying another semantic judgement.  A review-quality
  * record can be unsourceable for very different reasons: a provider-attempt proof may be
@@ -1050,6 +1176,64 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "S15 review-quality recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 review-quality recovery", failureFingerprint};
   }
+  const knownS15MixedTerminalReclassification = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "terminal review-quality recovery was already attempted for this candidate batch" &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status === "failed";
+  if (knownS15MixedTerminalReclassification && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates mixed-gap terminal reclassification"};
+    return {eligible: true, reason: "bounded S15 mixed-gap reclassification", failureFingerprint};
+  }
+  const typedFrontierExhaustionRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) < 1;
+  const typedFrontierOnlyRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) < 1;
+  const typedLedgerHydrationRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) < 1;
+  const typedCheckpointRebuildRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) < 1;
+  const typedCheckpointMarkerRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) < 1;
+  const typedCheckpointMarkerReplay = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) < 1;
+  const knownS15TypedResidualBoundary = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    (failure.message === "typed review-gap queues require bounded residual recovery; generic S15 replay and mixed terminal conversion withheld" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay) &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    typeof state.qualityGapRecovery?.gapFile === "string" &&
+    (state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay);
+  if (knownS15TypedResidualBoundary && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates typed review-gap boundary"};
+    return {eligible: true, reason: typedCheckpointMarkerReplay ? "bounded S15 checkpoint-marker replay" : typedCheckpointMarkerRepair ? "bounded S15 checkpoint-marker correction" : typedCheckpointRebuildRepair ? "bounded S15 checkpoint-rebuild recovery" : typedLedgerHydrationRepair ? "bounded S15 ledger-hydration frontier activation" : typedFrontierOnlyRepair ? "bounded S15 frontier-only activation" : typedFrontierExhaustionRepair ? "bounded S15 typed frontier activation" : "bounded S15 typed residual queue boundary", failureFingerprint};
+  }
   const knownS14InterruptedMaterialization = failure.stage === "S14" &&
     failure.classification === "nonretryable" &&
     failure.message === "history:strips exit: exit 4294967295";
@@ -1961,6 +2145,55 @@ export class AutopilotSupervisor {
       const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
         ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
         : null;
+      // A corrective authority that only reclassifies an already-attempted mixed
+      // terminal bridge must not replay S15. Preserve the typed gap evidence and
+      // surface the aggregate boundary directly; each child queue can then be
+      // reopened by its own bounded recovery contract.
+      let typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || null;
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay"].includes(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
+        const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
+        const candidateItems = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; } catch { return {}; } })();
+        const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
+        const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
+        const batchHash = currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
+        const recoveryFile = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+        atomicJson(recoveryFile, {
+          schemaVersion: 1,
+          episode: job.episode,
+          batchHash,
+          gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(),
+          source: "supervisor-issued-typed-review-boundary",
+          createdAt: this.timestamp(),
+          queues: typedQueues,
+        });
+        this.persist(dir, job, {
+          status: "failed-nonretryable",
+          deferredWorker: null,
+          failure: {
+            classification: "review-resourcing-exhausted",
+            stage: "S15",
+            message: "typed review-gap queues require bounded residual recovery; generic S15 replay and mixed terminal conversion withheld",
+            batchHash,
+            gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"),
+            recoveryFile: path.relative(this.root, recoveryFile).replaceAll("\\", "/"),
+            gapTaxonomy: taxonomy,
+            recordedAt: this.timestamp(),
+          },
+          qualityGapRecovery: {
+            ...(job.state?.qualityGapRecovery || {}),
+            gapTaxonomy: taxonomy,
+            typedQueues,
+            typedRecovery: {status: "manifested", manifest: path.relative(this.root, recoveryFile).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 typed frontier activation" ? 1 : 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 frontier-only activation" ? 1 : 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" ? 1 : 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-rebuild recovery" ? 1 : 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker correction" ? 1 : 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker replay" ? 1 : 0), recordedAt: this.timestamp()},
+            recoveryFile: path.relative(this.root, recoveryFile).replaceAll("\\", "/"),
+            aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+            terminalMissRecovery: null,
+          },
+        });
+        // Continue within this same terminal-recovery claim.  The authority was already
+        // consumed when the terminal failure was claimed; requiring a second re-pin just to
+        // consume the manifest would turn a bounded recovery into an approval loop.
+        typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || {status: "manifested"};
+      }
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
         priorProviderDefer = job.state?.failure?.classification === "provider-retryable" && job.state?.deferredWorker?.status === "deferred-rate-limit",
@@ -1971,7 +2204,51 @@ export class AutopilotSupervisor {
             : storedCounters || { retries: 0, noProgress: 0 };
       if (counters.retries >= policy.retryLimit)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
+      // A typed S15 boundary gets one sparse assignment-frontier materialization pass before
+      // invoking S15 again. Existing verdicts are reused; only one best unshortlisted candidate
+      // per assignment-conflict beat is requested, while action-window rows remain bound to their
+      // already materialized sources. This prevents the old full-review replay loop.
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
+        const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+        const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
+        const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
+        const shortlistItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {}; } catch { return {}; } })();
+        if (!manifest || manifest.episode !== job.episode || manifest.batchHash !== (job.state?.qualityGapRecovery?.batchHash || manifest.batchHash)) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap recovery manifest is missing or not current", recordedAt: this.timestamp()}});
+          return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
+        }
+        const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems});
+        const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
+        atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed assignment recovery", requestedAt: this.timestamp(), pairs: requests.assignmentPairs});
+        const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
+        atomicJson(actionFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed action-window recovery", requestedAt: this.timestamp(), rows: requests.actionRows});
+        const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+        const checkpointRebuild = ["bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay"].includes(terminalRecovery?.reason);
+        atomicJson(sparseReviewFile, {
+          schemaVersion: 1,
+          mode: "frontier",
+          episode: job.episode,
+          batchHash: manifest.batchHash,
+          names: checkpointRebuild
+            ? Object.entries(candidateItems).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort()
+            : [...new Set([...requests.assignmentPairs.map(row => row.name), ...requests.actionRows.map(row => row.name)])].sort(),
+          requestedAt: this.timestamp(),
+          hydrateLedger: terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation",
+        });
+        const recoveryStage = requests.assignmentPairs.length ? map.stages?.find(candidate => candidate.id === "S14") : null;
+        if (recoveryStage) {
+          const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
+          if (!materialized?.ok) {
+            const classification = materialized?.classification || "nonretryable";
+            this.persist(dir, job, {status: statusForFailure(classification), failure: {classification, stage: "S14", message: materialized?.error || "typed assignment frontier materialization failed", recordedAt: this.timestamp()}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "exhausted", failureStage: "S14", recordedAt: this.timestamp()}}});
+            return {status: statusForFailure(classification), stage: "S14", reason: "typed-assignment-frontier-failed"};
+          }
+        }
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), assignmentPairs: requests.assignmentPairs.length, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
+        return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, actionRows: requests.actionRows.length};
+      }
       let result;
+      const typedFrontierConsumed = before.id === "S15" && typedRecoveryState?.status === "frontier-materialized";
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
         staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
           fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
@@ -2121,6 +2398,49 @@ export class AutopilotSupervisor {
           });
           return {status: statusForFailure(recoveryClassification), stage: recoveryStage.id, reason: "materialization-recovery-failed"};
         }
+      }
+      // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
+      // quality gaps, freeze the refreshed typed queues as bounded exhaustion; never widen back
+      // into the generic S12/S13/S14 recovery loop or silently convert unresolved beats to S17.
+      if (!result?.ok && !initialProviderDeferred && typedFrontierConsumed && qualityGapMeta && qualityGapFile) {
+        const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
+        const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
+        const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
+        const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
+        const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+        atomicJson(recoveryPath, {
+          schemaVersion: 1,
+          episode: job.episode,
+          batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+          gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(),
+          source: "supervisor-issued-typed-review-boundary",
+          exhaustedAt: this.timestamp(),
+          queues: typedQueues,
+        });
+        this.persist(dir, job, {
+          status: "failed-nonretryable",
+          deferredWorker: null,
+          failure: {
+            classification: "review-resourcing-exhausted",
+            stage: "S15",
+            message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+            batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+            gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"),
+            recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+            gapTaxonomy: taxonomy,
+            recordedAt: this.timestamp(),
+          },
+          qualityGapRecovery: {
+            ...(job.state?.qualityGapRecovery || {}),
+            gapTaxonomy: taxonomy,
+            typedQueues,
+            typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), recordedAt: this.timestamp()},
+            recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+            aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+            terminalMissRecovery: null,
+          },
+        });
+        return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
       }
       // A semantic review can fail after the bounded frontier has exhausted its current pool.
       // In that case the durable review-quality gap is a request for one canonical S12->S13->S14
@@ -2563,6 +2883,9 @@ export class AutopilotSupervisor {
           });
           return { status: "repair-required", reason: "cursor-refresh-after-boundary", stage: before.id };
         }
+      }
+      if (typedFrontierConsumed) {
+        try { fs.rmSync(path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json"), {force: true}); } catch { /* the marker is only a bounded review hint */ }
       }
       this.persist(dir, job, {
         status: "claimed",

@@ -80,6 +80,9 @@ const argv = process.argv.slice(2);
 const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
+const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
+const FRONTIER_ONLY_ARG = argv.includes("--frontier");
+let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 // EPISODE IDENTITY IS PROVENANCE, NOT DECORATION (2026-08-08). This resolved --episode/EPISODE_ID
 // only, so a canonical run started without either -- which is how the stage is normally invoked --
 // silently produced an empty string. Every artifact this tool attributes then carried a blank or
@@ -92,7 +95,7 @@ const ALL = argv.includes("--all");
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier) [--episode EPxxx]"); process.exit(2); }
 
 // Qwen media egress is explicitly authorized either for a bounded episode list or for the shared
 // free-quota pool. The runtime authorization is written only after an explicit user authorization
@@ -214,6 +217,12 @@ const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = read(CANDIDATES);
+if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+  try {
+    const marker = read(SPARSE_FRONTIER_MARKER);
+    FRONTIER_ONLY = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === EP && marker.batchHash === sheet.batchHash;
+  } catch { /* malformed marker remains inert */ }
+}
 
 // shortlist.json is what author_stock_shortlist.mjs authored and --strips actually materialized --
 // candidates.json's own per-candidate reviewIndex field is a SEPARATE, earlier ordering that can
@@ -225,6 +234,52 @@ const sheet = read(CANDIDATES);
 let shortlistByName = {};
 if (fs.existsSync(SHORTLIST)) {
   try { const doc = read(SHORTLIST); if (doc.batchHash === sheet.batchHash) shortlistByName = doc.items || {}; } catch { /* fall back to reviewIndex if unreadable/stale */ }
+}
+// A conflict-directed frontier is an activation request, not a new shortlist producer.  S14
+// materializes the exact beat/candidate pairs and leaves this current-batch request in place; on
+// the next review pass those pairs must be opened by the reviewer even though they were outside the
+// original three-item shortlist.  Merge only validated current-batch pairs into the in-memory
+// review reservoir; never rewrite shortlist.json or activate a foreign/unknown candidate.
+const FRONTIER_REQUEST = path.join(REVIEW_DIR, "frontier_expansion.json");
+const sparseFrontierNames = new Set();
+if (FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+  try {
+    const marker = read(SPARSE_FRONTIER_MARKER);
+    if (marker.schemaVersion === 1 && marker.mode === "frontier" && marker.batchHash === sheet.batchHash && marker.episode === EP && Array.isArray(marker.names)) {
+      for (const name of marker.names) if (sheet.items?.[name]?.outcome === "selected") sparseFrontierNames.add(name);
+    }
+  } catch { /* malformed marker remains inert */ }
+}
+if (fs.existsSync(FRONTIER_REQUEST)) {
+  try {
+    const frontier = read(FRONTIER_REQUEST);
+    if (frontier.schemaVersion === 1 && frontier.batchHash === sheet.batchHash && (!frontier.episode || frontier.episode === EP) && Array.isArray(frontier.pairs)) {
+      const byName = new Map(Object.entries(sheet.items || {}));
+      for (const pair of frontier.pairs) {
+        const name = String(pair?.name || ""), candidateId = String(pair?.candidateId || "");
+        const record = byName.get(name);
+        if (!record || !candidateId || !Array.isArray(record.candidates) || !record.candidates.some(candidate => candidate?.id === candidateId)) continue;
+        sparseFrontierNames.add(name);
+        const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
+        if (!current.includes(candidateId)) shortlistByName[name] = [...current, candidateId];
+      }
+    }
+  } catch { /* malformed/stale requests remain inert; the normal review frontier will regenerate them */ }
+}
+if (FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
+  try {
+    const action = read(path.join(REVIEW_DIR, "action_window_recovery.json"));
+    if (action.schemaVersion === 1 && action.batchHash === sheet.batchHash && (!action.episode || action.episode === EP) && Array.isArray(action.rows)) {
+      for (const row of action.rows) {
+        const name = String(row?.name || ""), record = sheet.items?.[name];
+        if (!record || !Array.isArray(row?.candidateIds)) continue;
+        sparseFrontierNames.add(name);
+        const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
+        const valid = row.candidateIds.filter(id => record.candidates?.some(candidate => candidate?.id === id));
+        shortlistByName[name] = [...new Set([...current, ...valid])];
+      }
+    }
+  } catch { /* malformed/stale action rows remain inert */ }
 }
 
 // REVIEWER IDENTITY IS RECORDED, NOT ASSUMED (2026-08-07). verify_media_review.mjs proves ITS own
@@ -539,12 +594,12 @@ selectionDoc.items = selectionDoc.items || {};
 selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN", provisionalSelections: {}, unresolved: []};
 // RESUMABLE FRONTIER CHECKPOINT (2026-08-15). An interrupted --all run must not throw away the
 // beat verdicts it already flushed: doing so re-hashes/re-reads the entire batch and can retransmit
-// uncached media on every restart. Preserve rows only when the immutable batch, producer run, and
-// review contract are identical; any changed plan, producer, prompt/rubric, or schema deliberately
-// starts a fresh frontier. The final verifier still checks every row and selection.
+// uncached media on every restart. The immutable batch hash already binds the producer run, so use
+// that binding directly rather than trusting a duplicated producerRunId field in selections.json.
+// Any changed plan, producer, prompt/rubric, or schema deliberately starts a fresh frontier. The
+// final verifier still checks every row and selection.
 const resumableFrontier = ALL &&
   selectionDoc.batchHash === sheet.batchHash &&
-  selectionDoc.candidateProducerRunId === PRODUCER_RUN_ID &&
   selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256 &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
 if (ALL && !resumableFrontier) {
@@ -829,7 +884,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 }
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
-async function reviewCandidate(name, record, candidate, precomputed = null) {
+async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
   const built = buildReview(record, candidate);
   if (built.error) return { ok: false, candidate, error: built.error };
   const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
@@ -885,6 +940,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null) {
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
+  if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
     const result = await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
@@ -1467,6 +1523,57 @@ function quotaLockPreflight() {
   };
 }
 
+// FRONTIER RECOVERY HYDRATION (2026-08-18): a sparse frontier pass must not discard the
+// previously judged subset merely because its checkpoint metadata was written by an older
+// reviewer wrapper. Rebuild only from exact current ledger hits; a miss is never sent to a
+// provider here. This keeps the recovery cheap and preserves the full-video assignment graph.
+function verdictRowFromResult(result) {
+  return {
+    id: result.candidate.id,
+    contentHash: result.candidate.reviewEvidence?.artifactSha256 || null,
+    weighted: result.weighted,
+    passesFloor: result.passesFloor,
+    passesTolerance: result.passesTolerance,
+    scorecard: result.selection.scorecard,
+    reason: result.selection.reason,
+    actionVisibleFrom: result.selection.actionVisibleFrom ?? null,
+    actionVisibleUntil: result.selection.actionVisibleUntil ?? null,
+    selection: result.selection,
+  };
+}
+
+async function hydrateLedgerFrontier(names) {
+  if (!FRONTIER_ONLY || !fs.existsSync(SPARSE_FRONTIER_MARKER)) return 0;
+  let marker;
+  try { marker = read(SPARSE_FRONTIER_MARKER); } catch { return 0; }
+  if (marker?.hydrateLedger !== true || marker.batchHash !== sheet.batchHash || marker.episode !== EP) return 0;
+  let restored = 0;
+  await runWithConcurrency(names, async (name) => {
+    const record = sheet.items?.[name];
+    if (!record) return;
+    const byId = new Map();
+    const sourceIds = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
+    for (const candidate of (record.candidates || []).filter(row => sourceIds.includes(row.id))) {
+      if (!hasArtifact(candidate) || !candidate.reviewEvidence?.artifactSha256) continue;
+      if (!byId.has(candidate.id) || (!hasArtifact(byId.get(candidate.id)) && hasArtifact(candidate))) byId.set(candidate.id, candidate);
+    }
+    const rows = [];
+    for (const candidate of byId.values()) {
+      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true});
+      if (!result.ok) continue;
+      rows.push(verdictRowFromResult(result));
+      restored += 1;
+    }
+    if (rows.length) {
+      const prior = new Map((selectionDoc.candidateVerdicts?.[name] || []).map(row => [row.id, row]));
+      for (const row of rows) prior.set(row.id, row);
+      selectionDoc.candidateVerdicts[name] = [...prior.values()];
+    }
+  }, MEDIA_REVIEW_LANES);
+  if (restored) console.error(`llm_review_media: rehydrated ${restored} exact ledger verdict(s) for the sparse frontier; no provider calls were made for hydration.`);
+  return restored;
+}
+
 const run = async () => {
   if (!ALL) {
     // The single-item diagnostic route must use the same scorer as --all.  The old
@@ -1510,9 +1617,15 @@ const run = async () => {
   }
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
+  const reviewNames = FRONTIER_ONLY ? names.filter(name => sparseFrontierNames.has(name)) : names;
+  if (FRONTIER_ONLY && !reviewNames.length) {
+    console.error("llm_review_media: current frontier marker has no valid current-batch beats; refusing a broad fallback review");
+    process.exit(3);
+  }
   const failures = [];
   let rateLimitBlocked = false;
   let totalCostUsd = 0;
+  await hydrateLedgerFrontier(names);
   // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
   // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
   // what a reuse-cap failure IS. Writing verdicts only alongside a winning pick threw away the
@@ -1542,7 +1655,7 @@ const run = async () => {
   // Media reviews carry large inline payloads and share the provider's TPM/RPM budget.  Use the
   // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
   // the aggregate breaker can observe the first rate-limit responses.
-  await runWithConcurrency(names, async (name) => {
+  await runWithConcurrency(reviewNames, async (name) => {
     const result = await scoreBeat(name);
     totalCostUsd += result.costUsd || 0;
     if (result.results?.length) beatState.set(name, result);
