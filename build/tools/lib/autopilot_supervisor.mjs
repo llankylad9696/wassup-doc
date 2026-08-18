@@ -61,6 +61,10 @@ function latestMediaReviewYield(root, episode) {
         durationMs: Number.isFinite(Number(row.durationMs)) ? Number(row.durationMs) : null,
         newJudgements: Number.isFinite(Number(row.logicalReviewTasks)) ? Number(row.logicalReviewTasks) : 0,
         providerCalls: Number.isFinite(Number(row.providerRequestAttempts)) ? Number(row.providerRequestAttempts) : 0,
+        successfulProviderRequests: Number.isFinite(Number(row.successfulProviderRequests)) ? Number(row.successfulProviderRequests) : 0,
+        providerRequestRows: Number.isFinite(Number(row.providerRequestRows)) ? Number(row.providerRequestRows) : 0,
+        transportFailures: Number.isFinite(Number(row.transportFailures)) ? Number(row.transportFailures) : 0,
+        zeroTokenAttempts: Number.isFinite(Number(row.zeroTokenAttempts)) ? Number(row.zeroTokenAttempts) : 0,
         newAssets: 0,
         newSearches: 0,
         ledgerHits: Number.isFinite(Number(row.ledgerHits)) ? Number(row.ledgerHits) : 0,
@@ -70,6 +74,42 @@ function latestMediaReviewYield(root, episode) {
     }
   } catch { /* metrics are diagnostic; the recovery decision remains gap/hash bound */ }
   return null;
+}
+
+/**
+ * Decide whether a completed S15 widening pass bought enough new information to justify another
+ * canonical S12->S14 cycle.  A shrinking gap count alone is not sufficient: repeated one-gap
+ * improvements backed by cached verdicts or failed transports can still consume hours.  Successful
+ * provider evidence, newly materialized/search-backed assets, or a meaningful gap reduction are the
+ * only productive signals.  The result is pure so the protected supervisor tests can exercise the
+ * controller without launching a provider.
+ */
+export function assessReviewRecoveryYield({beforeGapCount = null, afterGapCount = null, reviewYield = null, minResolvedGaps = 2} = {}) {
+  const before = Number.isInteger(Number(beforeGapCount)) ? Number(beforeGapCount) : null;
+  const after = Number.isInteger(Number(afterGapCount)) ? Number(afterGapCount) : null;
+  const resolved = before === null || after === null ? 0 : Math.max(0, before - after);
+  const newJudgements = Math.max(0, Number(reviewYield?.newJudgements || 0));
+  const ledgerHits = Math.max(0, Number(reviewYield?.ledgerHits || 0));
+  const freshJudgements = Math.max(0, newJudgements - ledgerHits);
+  const successfulProviderRequests = Math.max(0, Number(reviewYield?.successfulProviderRequests || 0));
+  const newAssets = Math.max(0, Number(reviewYield?.newAssets || 0));
+  const newSearches = Math.max(0, Number(reviewYield?.newSearches || 0));
+  const meaningfulGapReduction = resolved >= Math.max(1, Number(minResolvedGaps || 2));
+  const newSemanticCoverage = successfulProviderRequests > 0 && freshJudgements > 0;
+  const productive = meaningfulGapReduction || newSemanticCoverage || newAssets > 0 || newSearches > 0;
+  return {
+    beforeGapCount: before,
+    afterGapCount: after,
+    resolved,
+    freshJudgements,
+    meaningfulGapReduction,
+    newSemanticCoverage,
+    productive,
+    lowYield: !productive,
+    reason: productive
+      ? (meaningfulGapReduction ? "meaningful-gap-reduction" : newSemanticCoverage ? "new-successful-semantic-coverage" : "new-media-or-search-evidence")
+      : (reviewYield?.providerCalls > 0 && successfulProviderRequests === 0 ? "provider-transport-without-new-evidence" : "cached-or-zero-yield-review"),
+  };
 }
 
 /** A failed independent review may record review-quality gaps after the adaptive materialization
@@ -105,16 +145,15 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     const maxEpisodeWideningCycles = Math.max(1, Number(meta.maxEpisodeWideningCycles || 1));
     const priorCycleCount = Math.max(0, Number(alreadyRecovered?.cycleCount || (alreadyRecovered?.batchHash ? 1 : 0)));
     const priorGapCount = Number.isInteger(Number(alreadyRecovered?.gapCount)) ? Number(alreadyRecovered.gapCount) : null;
+    const reviewYield = latestMediaReviewYield(root, episode);
+    const minResolvedGapsPerPass = Math.max(1, Number(meta.minResolvedGapsPerPass || 2));
     const observedYield = priorGapCount === null ? null : {
-      beforeGapCount: priorGapCount,
-      afterGapCount: gaps.length,
-      resolved: Math.max(0, priorGapCount - gaps.length),
+      ...assessReviewRecoveryYield({beforeGapCount: priorGapCount, afterGapCount: gaps.length, reviewYield, minResolvedGaps: minResolvedGapsPerPass}),
       measuredAt: new Date().toISOString(),
     };
-    const noYieldCycles = observedYield && observedYield.resolved === 0
+    const noYieldCycles = observedYield?.lowYield
       ? Math.max(0, Number(alreadyRecovered?.noYieldCycles || 0)) + 1
       : 0;
-    const reviewYield = latestMediaReviewYield(root, episode);
     const maxLowYieldRecoveryPasses = Math.max(1, Number(meta.maxLowYieldRecoveryPasses || 2));
     const lowYieldExhausted = noYieldCycles >= maxLowYieldRecoveryPasses;
     // A terminal quality stop may be reopened under a newer protected engine contract.  If the
@@ -131,6 +170,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: Math.max(priorCycleCount, Number(alreadyRecovered.cycleCount || 0)),
         maxEpisodeWideningCycles,
+        minResolvedGapsPerPass,
         maxLowYieldRecoveryPasses,
         gapCount: gaps.length,
         previousYield: observedYield,
@@ -149,6 +189,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
         maxEpisodeWideningCycles,
+        minResolvedGapsPerPass,
         maxLowYieldRecoveryPasses,
         gapCount: gaps.length,
         previousYield: observedYield,
@@ -167,6 +208,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
         maxEpisodeWideningCycles,
+        minResolvedGapsPerPass,
         maxLowYieldRecoveryPasses,
         gapCount: gaps.length,
         previousYield: observedYield,
@@ -176,7 +218,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       };
     }
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
-    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
   } catch { return null; }
 }
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;

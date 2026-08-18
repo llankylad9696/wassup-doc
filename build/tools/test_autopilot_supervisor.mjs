@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,changedFiles,classifyPackageFailure,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -68,11 +68,13 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.deepEqual(eligible.stageIds,["S12","S13","S14"],"current quality gaps select the exact bounded widening route");
   assert.equal(eligible.cycleCount,1,"the first quality widening cycle records an episode-level count");
   assert.equal(eligible.gaps.length,1,"quality-gap recovery keeps only current review-quality names");
-  assert.equal(eligible.gapCount,1,"quality-gap recovery records the current unresolved frontier size");
+assert.equal(eligible.gapCount,1,"quality-gap recovery records the current unresolved frontier size");
+assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries the minimum meaningful reduction threshold");
   put(gapPath,{episode:"EP002",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
   put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next"});
   const measured=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:1,gapCount:1,completedStageIds:["S12","S13","S14"]}});
   assert.equal(measured.previousYield.resolved,0,"quality-gap recovery measures a zero-yield widening cycle");
+  assert.equal(measured.previousYield.lowYield,true,"a zero-reduction widening cycle is low yield");
   assert.equal(measured.noYieldCycles,1,"quality-gap recovery counts no-yield cycles for bounded exhaustion reporting");
   put(gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
   put("assets/history/_review/candidates.json",candidates);
@@ -87,6 +89,12 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.equal(exhausted.maxEpisodeWideningCycles,1,"fixture map defaults to a one-cycle budget when no override is declared");
   fs.rmSync(recoveryRoot,{recursive:true,force:true});
 }
+// Cumulative yield controller: a one-gap shrink backed only by cached rows or failed transports
+// is not productive; a successful fresh provider judgment is productive even before the graph fully
+// converges. This keeps repeated 28->27->24->22-style passes bounded without rejecting real progress.
+assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:27,reviewYield:{newJudgements:48,ledgerHits:48,providerCalls:0,successfulProviderRequests:0}}).lowYield,true,"cached one-gap shrink is low yield");
+assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:27,reviewYield:{newJudgements:8,ledgerHits:0,providerCalls:2,successfulProviderRequests:2}}).productive,true,"fresh successful semantic coverage is productive");
+assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,reviewYield:{newJudgements:48,ledgerHits:40,providerCalls:0,successfulProviderRequests:0}}).productive,true,"meaningful gap reduction is productive without a provider call");
 const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
 const producer={id:"S19",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"},{id:"review",kind:"independent-review",artifact:"build/review.json"},{id:"apply",kind:"deterministic-verifier",packageScript:"fixture:apply",args:["EP###"]}]}};
 let current=producer,packages=[],runs=[];
