@@ -9,6 +9,22 @@ const digest=value=>crypto.createHash("sha256").update(typeof value==="string"?v
 const payload=entry=>{const copy={...entry};delete copy.entryHash;return copy;};
 const seal=entry=>({...entry,entryHash:digest(payload(entry))});
 
+// Windows security scanners and short-lived readers can transiently deny an atomic
+// replace even when the writer lock is held. Retry only those transport-level rename
+// errors for a bounded window; permanent failures still surface and the temp file is
+// intentionally retained for diagnosis/recovery.
+export function renameWithRetry(temp,file,{attempts=20,delayMs=75,rename=fs.renameSync,sleepFn=sleep}={}){
+  const limit=Math.max(1,Number(attempts)||1);
+  for(let attempt=1;attempt<=limit;attempt++){
+    try{return rename(temp,file);}
+    catch(error){
+      const transient=["EPERM","EACCES","EBUSY"].includes(error?.code);
+      if(!transient||attempt>=limit)throw error;
+      sleepFn(Math.max(0,Number(delayMs)||0));
+    }
+  }
+}
+
 function validateChain(log){
   if(!Array.isArray(log))throw new Error("tool invocation ledger has an unsupported shape");
   const start=log.findIndex(entry=>entry?.tool==="__ledger_chain_start__");if(start<0)return {legacy:true,start:-1,lastHash:null};
@@ -35,7 +51,7 @@ function mutate(fn){
     // <file>.<pid>.tmp behind, and the next process the OS hands that recycled pid dies on an
     // unhandled EEXIST from "wx" -- permanently unable to write the ledger, which every gated tool
     // treats as a hard failure. "wx" stays; only the name is made unique per attempt.
-    const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
+    const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(log,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file);
   }finally{try{fs.closeSync(fd);}catch{}fs.rmSync(lock,{force:true});}
 }
 
