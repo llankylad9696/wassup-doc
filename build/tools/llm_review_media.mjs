@@ -268,6 +268,7 @@ if (fs.existsSync(SHORTLIST)) {
 // review reservoir; never rewrite shortlist.json or activate a foreign/unknown candidate.
 const FRONTIER_REQUEST = path.join(REVIEW_DIR, "frontier_expansion.json");
 const sparseFrontierNames = new Set();
+const sparseFrontierIdsByName = new Map();
 if (FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
@@ -286,6 +287,9 @@ if (fs.existsSync(FRONTIER_REQUEST)) {
         const record = byName.get(name);
         if (!record || !candidateId || !Array.isArray(record.candidates) || !record.candidates.some(candidate => candidate?.id === candidateId)) continue;
         sparseFrontierNames.add(name);
+        const ids = sparseFrontierIdsByName.get(name) || [];
+        if (!ids.includes(candidateId)) ids.push(candidateId);
+        sparseFrontierIdsByName.set(name, ids);
         const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
         if (!current.includes(candidateId)) shortlistByName[name] = [...current, candidateId];
       }
@@ -302,6 +306,9 @@ if (FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery
         sparseFrontierNames.add(name);
         const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
         const valid = row.candidateIds.filter(id => record.candidates?.some(candidate => candidate?.id === id));
+        const ids = sparseFrontierIdsByName.get(name) || [];
+        for (const id of valid) if (!ids.includes(id)) ids.push(id);
+        sparseFrontierIdsByName.set(name, ids);
         shortlistByName[name] = [...new Set([...current, ...valid])];
       }
     }
@@ -1792,7 +1799,8 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
   // the aggregate breaker can observe the first rate-limit responses.
   await runWithConcurrency(reviewNames, async (name) => {
-    const result = await scoreBeat(name);
+    const targetedIds = FRONTIER_ONLY ? sparseFrontierIdsByName.get(name) || null : null;
+    const result = await scoreBeat(name, targetedIds?.length ? targetedIds : null);
     totalCostUsd += result.costUsd || 0;
     if (result.results?.length) beatState.set(name, result);
     if (result.ok) scoredBeats.set(name, result);

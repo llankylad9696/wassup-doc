@@ -2819,20 +2819,20 @@ export class AutopilotSupervisor {
         const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
         atomicJson(actionFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed action-window recovery", requestedAt: this.timestamp(), rows: requests.actionRows});
         const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
-        const checkpointRebuild = ["bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay"].includes(terminalRecovery?.reason);
-        const priorReview = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json")); } catch { return null; } })();
-        // A sparse pass must still solve against every previously evidenced selected beat.  The
-        // changed beats are the only ones that need new review work; omitting the unchanged names
-        // from the marker makes the global solver treat them as absent and inflates the gap set.
-        const preserveAllReviewedNames = checkpointRebuild || Object.keys(priorReview?.candidateVerdicts || {}).length > 0;
+        // The marker is a review work frontier, not the solver universe. Existing exact verdicts
+        // remain in selections.json and are loaded by llm_review_media.mjs for the global solve;
+        // putting every previously reviewed beat in this marker reopens its initial budget and
+        // turns a bounded 14-pair repair into a broad 158-beat replay.
+        const sparseFrontierNames = [...new Set([
+          ...requests.assignmentPairs.map(row => row.name),
+          ...requests.actionRows.map(row => row.name),
+        ])].sort();
         atomicJson(sparseReviewFile, {
           schemaVersion: 1,
           mode: "frontier",
           episode: job.episode,
           batchHash: manifest.batchHash,
-          names: preserveAllReviewedNames
-            ? Object.entries(candidateItems).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort()
-            : [...new Set([...requests.assignmentPairs.map(row => row.name), ...requests.actionRows.map(row => row.name)])].sort(),
+          names: sparseFrontierNames,
           requestedAt: this.timestamp(),
           hydrateLedger: terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation",
         });
@@ -2851,19 +2851,11 @@ export class AutopilotSupervisor {
       let result;
       const typedFrontierConsumed = before.id === "S15" && typedRecoveryState?.status === "frontier-materialized";
       if (!dryRun && typedFrontierConsumed) {
-        // The marker is runtime evidence, not a user-authored selector.  If a previous bounded
-        // activation wrote only its repair names, normalize it before the next solve whenever a
-        // current checkpoint already contains candidate verdicts.  This is idempotent and does not
-        // reopen any provider or review task; it only restores the solver's immutable evidence set.
-        const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+        // The marker is runtime evidence, not a user-authored selector. Existing verdicts remain
+        // in selections.json, so do not widen this targeted marker to every selected beat: that
+        // would reopen the initial review budget and defeat sparse recovery.
         try {
-          const marker = readJson(markerPath);
-          const priorReview = readJson(path.join(this.root, "assets", "history", "_review", "selections.json"));
           const candidates = readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"));
-          const selectedNames = Object.entries(candidates?.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort();
-          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && Object.keys(priorReview?.candidateVerdicts || {}).length > 0 && selectedNames.length > marker.names.length) {
-            atomicJson(markerPath, {...marker, names: selectedNames, normalizedAt: this.timestamp(), normalization: "preserved current-batch verdict graph"});
-          }
           const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
           const actionPath = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
           const manifest = readJson(recoveryPath);
