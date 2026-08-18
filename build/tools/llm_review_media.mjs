@@ -509,6 +509,15 @@ const markTransportRetry = (name, value) => {
   return true;
 };
 
+// A transport marker is a one-pass retry lease, not a permanent label on the allocation. Once a
+// transport-only retry reaches the provider again, any non-transport result (a valid semantic
+// judgement, a deterministic floor miss, or a fail-closed schema/auth error) consumes that marker.
+// Without this distinction a successful Qwen request could still leave the old marker on disk and
+// force the supervisor to return exit 75 forever, mistaking a real semantic result for an outage.
+const currentTransportFailure = (value) => Boolean(
+  transportClassFor(value) || value?.rateLimitBlocked === true
+);
+
 // Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
 // cooldown, not permission to spend another provider's quota; propagate it to
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
@@ -1777,6 +1786,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     if (!result.ok) {
       failures.push(result);
       markTransportRetry(name, result);
+      if (TRANSPORT_ONLY && !currentTransportFailure(result)) transportRetryNames.delete(name);
       if (result.rateLimitBlocked || result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
       recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
@@ -1904,6 +1914,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     if (addition.rateLimitBlocked || addition.errorClass === "rate-limit-predicted" || addition.errorClass === "rate-limit") rateLimitBlocked = true;
     if (!addition.results?.length) {
       markTransportRetry(exposure.beat, addition);
+      if (TRANSPORT_ONLY && !currentTransportFailure(addition)) transportRetryNames.delete(exposure.beat);
       console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || addition.fallback || "no reason recorded"})`);
       return;
     }
