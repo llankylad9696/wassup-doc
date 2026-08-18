@@ -124,7 +124,7 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.deepEqual(requests.assignmentPairs,[{name:"assignment",candidateId:"fresh",reason:"typed-global-assignment-conflict",relevance:2}],"assignment recovery requests one best unshortlisted candidate with existing evidence first");
   assert.deepEqual(requests.actionRows,[{name:"action",candidateIds:["action-candidate"],reason:"unusable actionVisibleFrom/actionVisibleUntil window"}],"action recovery preserves already materialized shortlist candidates");
   const actionExpansion=buildTypedReviewRecoveryRequests({queues:{actionWindow:[{name:"action",reason:"unusable actionVisibleFrom/actionVisibleUntil window"}]},candidateItems:{action:{mediaType:"video",timelineStartSec:0,timelineEndSec:5,candidates:[{id:"short",mediaType:"video",duration:5,relevanceScore:1},{id:"too-short",mediaType:"video",duration:2,relevanceScore:99},{id:"fresh-action",mediaType:"video",duration:7,relevanceScore:2}]}},shortlistItems:{action:["short"]}});
-  assert.deepEqual(actionExpansion.actionRows[0].candidateIds,["short","fresh-action"],"action recovery adds only one deterministic unshortlisted candidate that can cover the allocation");
+  assert.deepEqual(actionExpansion.actionRows[0].candidateIds,["fresh-action","short"],"action recovery adds only one deterministic unshortlisted candidate inside the bounded review budget");
 }
 {
   const passes=[

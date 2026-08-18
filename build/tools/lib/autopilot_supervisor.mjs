@@ -254,7 +254,10 @@ export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = 
       })[0]?.id;
     return {
       name: row.name,
-      candidateIds: [...new Set([...current, ...(extra ? [extra] : [])])],
+      // Put the new candidate inside the initial bounded review budget; otherwise appending it
+      // after an already-full shortlist would defer it past the one-shot repair and buy no new
+      // action evidence at all.
+      candidateIds: [...new Set([...(extra ? [extra] : []), ...current])],
       reason: row.reason,
     };
   });
@@ -2256,12 +2259,17 @@ export class AutopilotSupervisor {
         atomicJson(actionFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed action-window recovery", requestedAt: this.timestamp(), rows: requests.actionRows});
         const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
         const checkpointRebuild = ["bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay"].includes(terminalRecovery?.reason);
+        const priorReview = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json")); } catch { return null; } })();
+        // A sparse pass must still solve against every previously evidenced selected beat.  The
+        // changed beats are the only ones that need new review work; omitting the unchanged names
+        // from the marker makes the global solver treat them as absent and inflates the gap set.
+        const preserveAllReviewedNames = checkpointRebuild || Object.keys(priorReview?.candidateVerdicts || {}).length > 0;
         atomicJson(sparseReviewFile, {
           schemaVersion: 1,
           mode: "frontier",
           episode: job.episode,
           batchHash: manifest.batchHash,
-          names: checkpointRebuild
+          names: preserveAllReviewedNames
             ? Object.entries(candidateItems).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort()
             : [...new Set([...requests.assignmentPairs.map(row => row.name), ...requests.actionRows.map(row => row.name)])].sort(),
           requestedAt: this.timestamp(),
@@ -2281,6 +2289,22 @@ export class AutopilotSupervisor {
       }
       let result;
       const typedFrontierConsumed = before.id === "S15" && typedRecoveryState?.status === "frontier-materialized";
+      if (!dryRun && typedFrontierConsumed) {
+        // The marker is runtime evidence, not a user-authored selector.  If a previous bounded
+        // activation wrote only its repair names, normalize it before the next solve whenever a
+        // current checkpoint already contains candidate verdicts.  This is idempotent and does not
+        // reopen any provider or review task; it only restores the solver's immutable evidence set.
+        const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+        try {
+          const marker = readJson(markerPath);
+          const priorReview = readJson(path.join(this.root, "assets", "history", "_review", "selections.json"));
+          const candidates = readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"));
+          const selectedNames = Object.entries(candidates?.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort();
+          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && Object.keys(priorReview?.candidateVerdicts || {}).length > 0 && selectedNames.length > marker.names.length) {
+            atomicJson(markerPath, {...marker, names: selectedNames, normalizedAt: this.timestamp(), normalization: "preserved current-batch verdict graph"});
+          }
+        } catch { /* a malformed marker remains fail-closed in the reviewer */ }
+      }
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
         staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
           fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
