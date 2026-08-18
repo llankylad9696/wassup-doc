@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController} from "./lib/recovery_resolver.mjs";
+import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
 import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 const ROOT=process.cwd();
@@ -131,6 +131,16 @@ assert.match(JSON.parse(fs.readFileSync(path.join(process.cwd(),"package.json"),
 assert.equal(s12.stageRunnerName,"history-candidates","S12 refresh identity is never an aggregate S12 recovery alias");
 assert.equal(s12.retryIdentity,"history-candidates-with-s12-preflight-refresh","S12 retry budget is bound to its refreshed workflow identity");
 assert.deepEqual(s12.recoveryCheckpoint,{kind:"downstream-candidate-enrichment",identityStage:"S13",consumedThrough:"S14",outcomeRebind:{receipt:"assets/history/_review/candidate_outcome_rebind.json",providerQueries:0,identityProof:"candidateIdentitySha256===reboundCandidateIdentitySha256"}},"S12 byte drift is recoverable only from the exact immutable S13-S14 enrichment chain and the map-declared outcome-rebind receipt");
+{
+  const rebindRoot=fs.mkdtempSync(path.join(os.tmpdir(),"outcome-rebind-proof-")),rebindStage={id:"S12",evidence:["assets/history/_review/candidates.json"]},identityStage={id:"S13",evidence:["assets/history/_review/shortlist.json"]},candidateFile="assets/history/_review/candidates.json",shortlistFile="assets/history/_review/shortlist.json",previewFile="assets/history/_review/preview.jpg",planFile="build/media_plan.json";
+  const put=(rel,value)=>{const f=path.join(rebindRoot,rel);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof value==="string"?value:JSON.stringify(value));};
+  put(planFile,{schemaVersion:3,episode:"EP002",items:[]}); put(previewFile,"fixture preview");
+  const localSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(rebindRoot,previewFile))).digest("hex"),planSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(rebindRoot,planFile))).digest("hex"),oldBatch="b".repeat(64),candidate={id:"fixture-candidate",mediaType:"image",localPreview:previewFile,reviewEvidence:{batchHash:"c".repeat(64),candidateId:"fixture-candidate",artifactSha256:localSha}};
+  const sheet={schemaVersion:2,episode:"EP002",producerAgent:"fixture",producerRunId:"fixture",plan:planFile,planSha256:planSha,items:{beat_one:{mediaType:"image",outcome:"selected",candidates:[candidate]}}}; sheet.batchHash=computeBatchHash(sheet); candidate.reviewEvidence.batchHash=sheet.batchHash; sheet.batchHash=computeBatchHash(sheet); // reviewEvidence is excluded from the immutable hash
+  const shortlist={schemaVersion:1,episode:"EP002",producedBy:"author_media_shortlist.mjs",batchHash:sheet.batchHash,items:{beat_one:[candidate.id]}}; put(candidateFile,sheet); put(shortlistFile,shortlist); put("assets/history/_review/candidate_outcome_rebind.json",{schemaVersion:1,status:"applied",episode:"EP002",oldBatchHash:oldBatch,newBatchHash:sheet.batchHash,providerQueries:0,candidateIdentitySha256:"d".repeat(64),reboundCandidateIdentitySha256:"d".repeat(64),appliedAt:"2026-08-18T17:00:00.000Z"});
+  const proof=validateOutcomeRebindCheckpoint(rebindRoot,"EP002",rebindStage,identityStage,{id:"S14"},{outcomeRebind:{receipt:"assets/history/_review/candidate_outcome_rebind.json"},...rebindStage.recoveryCheckpoint}); assert.equal(proof.ok,true,"current zero-call outcome-rebind proof restores the consumed S12/S13 binding");
+  fs.rmSync(rebindRoot,{recursive:true,force:true});
+}
 assert.deepEqual(s13.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["produce-media-shortlist","deterministic-producer","media:shortlist"]],"S13 uses the canonical deterministic feasibility-aware shortlister instead of routing a 37MB candidate batch through a file-capable LLM");
 assert.deepEqual(s14.persistentSupervisor.workflow.map(step=>[step.id,step.kind,step.packageScript]),[["refresh-final-candidate-preflight","provider-preflight","media:preflight:s14-refresh"],["materialize-review-artifacts","remote-producer","history:strips"]],"S14 rebinds preflight to the final candidate bytes before materialization");
 assert.equal(s14.stageRunnerName,"history-review-artifacts","S14 preflight refresh cannot complete aggregate review-artifact materialization");

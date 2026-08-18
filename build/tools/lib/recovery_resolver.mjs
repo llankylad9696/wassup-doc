@@ -276,9 +276,9 @@ function validateDownstreamCandidateEnrichment(root, episode, stage, identitySta
 // current candidate/shortlist enrichment is independently valid, the receipt proves zero provider
 // calls and unchanged candidate identities, and the original S12->S13->S14 completion chain is
 // real and chronological.  This restores the consumed frontier; it never authorizes S12 search.
-function validateOutcomeRebindCheckpoint(root, episode, stage, identityStage, consumedStage, checkpoint) {
+export function validateOutcomeRebindCheckpoint(root, episode, stage, identityStage, consumedStage, checkpoint) {
   try {
-    const receiptRel = normal(String(checkpoint?.receipt || "")), receiptFile = path.resolve(root, receiptRel),
+    const receiptRel = normal(String(checkpoint?.receipt || checkpoint?.outcomeRebind?.receipt || "")), receiptFile = path.resolve(root, receiptRel),
       candidateRel = evidenceFor(stage, episode)[0], candidateFile = path.join(root, candidateRel),
       shortlistRel = evidenceFor(identityStage, episode)[0], shortlistFile = path.join(root, shortlistRel);
     if (!receiptRel || receiptRel.startsWith("../") || !fs.existsSync(receiptFile) || !fs.existsSync(candidateFile) || !fs.existsSync(shortlistFile))
