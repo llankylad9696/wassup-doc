@@ -18,8 +18,8 @@
     "luna": {"rank": 5, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"}
   },
   "routing": {
-    "defaultBulkFamilies": ["luna", "mimo", "deepseek"],
-    "strongerFamilies": ["luna", "mimo", "kimi", "deepseek"],
+    "defaultBulkFamilies": ["mimo", "deepseek"],
+    "strongerFamilies": ["mimo", "kimi", "deepseek"],
     "highRiskIndependentWorkers": 2,
     "maxEscalations": 1,
     "failureCooldownSeconds": 300,

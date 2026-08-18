@@ -10,7 +10,7 @@ const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return
 const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
 if(!input||!output) throw new Error("phase35_worker_bridge requires --findings and --output");
 const findings=JSON.parse(fs.readFileSync(input,"utf8")); fs.mkdirSync(path.join(os.tmpdir(),"phase35-review-packets"),{recursive:true});
-const task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversarial-diff-review":"repair-plan",risk:"high",modality:"text",inputHashes:{findings:requireHash(input)},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],preferredFamilies:["luna","mimo","deepseek"],outputSchema:{type:"object",required:["findings","recommendation"]},promptVersion:"phase35-worker-v1"};
+const task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversarial-diff-review":"repair-plan",risk:"high",modality:"text",inputHashes:{findings:requireHash(input)},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],preferredFamilies:["mimo","deepseek"],outputSchema:{type:"object",required:["findings","recommendation"]},promptVersion:"phase35-worker-v1"};
 const packet=createReviewPacket({root,task,auditFindings:findings,packetRoot:path.join(os.tmpdir(),"phase35-review-packets")});
 let result={schemaVersion:1,ok:true,mode,usedModel:null,packet:packet.dir,findings:[],recommendation:"No cheap worker was available; retain the Luna-only repair path.",degraded:true};
 if(process.env.PHASE35_DISABLE_OPENCODE!=="1"){
