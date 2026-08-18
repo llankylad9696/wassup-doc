@@ -7,7 +7,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
-import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
+import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 
@@ -47,6 +47,8 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
 assert.equal(watchDelayFor({status:"progressed"},{nowMs:0}),0,"watcher chains immediately after canonical progress");
 assert.equal(watchDelayFor({status:"blocked-infrastructure",nextEligibleAt:"1970-01-01T00:00:05.000Z"},{nowMs:0}),5000,"watcher honors a concrete provider eligibility time");
 assert.equal(watchDelayFor({status:"idle"},{nowMs:0}),15000,"idle watcher retains the bounded polling interval");
+assert(!WATCH_STOP_STATUSES.includes("idle"),"watcher remains resident across an idle parked boundary");
+assert(!WATCH_STOP_STATUSES.includes("blocked-infrastructure"),"watcher remains resident across a provider-blocked boundary");
 const write=(relative,value="{}")=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model",allowHeavyEscalation:false}});
 write("build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});write("production/EXECUTION_MAP.json",{stages:[]});

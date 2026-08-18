@@ -120,7 +120,11 @@ export function watchDelayFor(result,{nowMs=Date.now()}={}) {
   const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");
   return Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-nowMs)):15000;
 }
-const WATCH_STOP_STATUSES=["idle","blocked-infrastructure","repair-required","failed-nonretryable","terminal-repair-ineligible","relinquished"];
+// A watch is the unattended production front door.  Parked/idle and provider-blocked
+// boundaries are expected to become runnable later (often at nextEligibleAt), so keep the
+// watcher resident and let watchDelayFor provide the bounded sleep.  Only terminal or
+// ownership-transfer states stop the process.
+export const WATCH_STOP_STATUSES=["repair-required","failed-nonretryable","terminal-repair-ineligible","relinquished"];
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]};
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
