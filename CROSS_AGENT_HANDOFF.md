@@ -7,8 +7,8 @@
 > acquisition route returned `liveProbe=false` in this execution host. No candidate PASS or provider
 > bypass is authorized.
 >
-> The supervisor has persisted providerless exponential backoff (`providerlessAttempts=4`, next
-> eligible `2026-08-18T13:49:18.402Z`) and must remain the only owner. Do not hand-edit job, cursor,
+> The supervisor has persisted providerless exponential backoff (`providerlessAttempts=5`, next
+> eligible `2026-08-18T14:05:18.109Z`) and must remain the only owner. Do not hand-edit job, cursor,
 > journal, lease, or preflight state. Shared quota/ledger host capability is healthy; the earlier ACL
 > blocker is historical. The current protected baseline is `71963c0`, pinned by `agent` with
 > `authority=delegated-by-user`; this is not a user approval and normal production remains user-only

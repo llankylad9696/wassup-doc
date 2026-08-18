@@ -9,8 +9,8 @@
   than starting a duplicate owner.
 - The current preflight result is a truthful `FAIL`: every configured live acquisition route tested
   in this execution host returned `liveProbe=false`, so no current coverage PASS or candidate reuse
-  is authorized. The providerless retry budget is persisted (`providerlessAttempts=4`, next eligible
-  at `2026-08-18T13:49:18.402Z`) with exponential backoff; do not hand-retry or bypass S08.
+  is authorized. The providerless retry budget is persisted (`providerlessAttempts=5`, next eligible
+  at `2026-08-18T14:05:18.109Z`) with exponential backoff; do not hand-retry or bypass S08.
 - Build-delegated protected repairs are current through `71963c0` (explicit provisional-versus-final
   S15 assignment state); the gate manifest records `pinnedBy=agent`, `authority=delegated-by-user`,
   and the active delegation ID. Earlier S15/ACL-blocker entries below are historical telemetry and
