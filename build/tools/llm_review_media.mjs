@@ -1970,7 +1970,14 @@ const run = async () => {
     const quotaLockOnlyFailures = failures.length > 0 &&
       failures.some(quotaLockFailure) &&
       failures.every((f) => !f.results?.length && (quotaLockFailure(f) || materializationGap(f)));
-    if (rateLimitOnlyFailures || quotaLockOnlyFailures || rateLimitBlocked || geminiCapacityCooling()) process.exit(75);
+    // A pure reviewer transport outage is infrastructure, not semantic exhaustion.  Defer the
+    // pass after bounded client cooldown/circuit handling; mixed semantic/provider failures remain
+    // fail-closed so an incomplete review can never be mistaken for a provider outage.
+    const providerTransportOnlyFailures = failures.length > 0 &&
+      failures.every((f) => !f.results?.length) &&
+      failures.every((f) => ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(String(f?.errorClass || "").toLowerCase()) ||
+        /fetch failed|timed? ?out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
+    if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || rateLimitBlocked || geminiCapacityCooling()) process.exit(75);
     process.exit(1);
   }
 

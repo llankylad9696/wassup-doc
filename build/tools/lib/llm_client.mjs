@@ -189,7 +189,10 @@ export function classifyLlmError(error) {
   if (status >= 500) return "provider-error";
   if (status === 400) return "bad-request";
   if (/predicted over its rate limit|aggregate reservations were claimed|refusing an unreserved request/i.test(message)) return "rate-limit-predicted";
-  if (/timed? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(message)) return "network";
+  // Node's undici fetch often surfaces a transport outage as the terse `fetch failed`
+  // TypeError with no status code. Keep it out of the unknown bucket so a bounded
+  // network outage can be retried after a short durable provider cooldown.
+  if (/fetch failed|timed? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(message)) return "network";
   if (/truncat|finish_reason=length/i.test(message)) return "truncated";
   if (status) return `http-${status}`;
   return "unknown";
@@ -991,7 +994,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // very first combo tried whenever that combo landed on the dead key, skipping the other 6
       // keys and every fallback model entirely -- the exact "stuck on one dead combo" failure the
       // sticky-exhaustion comment above already fixed for 429/403, just missing this status code.
-      const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401;
+      const errorClass = classifyLlmError(error);
+      const networkTransport = ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(errorClass);
+      const rotatable = error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401 || networkTransport;
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
       const permanentCredentialFailure = error.status === 401 ||
         (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
@@ -1040,7 +1045,35 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // it out of the persisted model cooldown too; otherwise each subsequent task in a large
       // review can immediately retry the same unavailable model after the in-process combo set
       // has been exhausted.
-      if (error.status === 503) {
+      if (networkTransport) {
+        // One dead credential must not suppress healthy sibling projects, but two
+        // same-model transport failures in one request are enough to stop walking
+        // the remaining pool. Persist per-key evidence plus an unscoped model breaker
+        // so concurrent episodes do not recreate the same network storm.
+        const cooldownMs = Math.max(60_000, Number(error.retryAfterMs || 0));
+        const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
+        recordCooldown(root, model, buckets[keyIndex], eligibleAt, "temporarily-unavailable");
+        recordLimitObservation(root, {
+          provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint", scopeIdHash: buckets[keyIndex],
+          classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
+          eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
+          confidence: "observed", retryable: true,
+        });
+        if (attempts >= 2) {
+          recordLimitObservation(root, {
+            provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+            classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
+            eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-circuit",
+            confidence: "observed", retryable: true,
+          });
+          error.sharedScope = true;
+          error.retryable = true;
+          error.retryAfterMs = cooldownMs;
+          error.retryAfterAt = eligibleAt;
+          error.attempts = attempts;
+          throw error;
+        }
+      } else if (error.status === 503) {
         const cooldownMs = Math.max(60_000, Number(error.retryAfterMs || 0));
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "temporarily-unavailable");
@@ -1313,7 +1346,8 @@ export async function runLlmTask(root, taskName, input = {}) {
       promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
       outcome: "error", errorClass: classifyLlmError(error),
     });
-    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass: classifyLlmError(error), retryable: Boolean(error?.retryable || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0 };
+    const errorClass = classifyLlmError(error);
+    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass, retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0 };
     if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
     return out;
   }
