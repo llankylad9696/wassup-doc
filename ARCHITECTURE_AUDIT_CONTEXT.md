@@ -297,101 +297,136 @@ This is the **first user-facing stop** of every episode. **[V]**
 | Contract role | Satisfies the `stock` step; supersedes the legacy `assets/stock/stock_manifest.json` path, which is retained unchanged for unmigrated episodes (contract:98-117) | V |
 | Geometry | `measure_media_geometry.mjs` + `lib/media_geometry.mjs` — every asset must have a measured framing before composition | V |
 
-#### S16 — Composition generation
+#### S16 — Apply selections
 
 | Field | Value | Ev |
 |---|---|---|
-| Source | `build/gen.mjs` — **171.3 KB**, by far the largest file | V |
-| Output | HTML composition consumed by hyperframes | V |
-| Canvas | **1920×1080 hardcoded throughout** — gen.mjs:193,195,216,532,537,545,546,610,634,673,1006,1225,1288 | V |
-| Safe zone | Avatar face centered x:580–1340 at 1920 (gen.mjs:549) | V |
-| Auto-runs | `snap_timestamps.mjs` | V |
-| Consumers | slice, audit, render | V |
+| Owner | Persistent supervisor via `history:apply` | V |
+| Source | `build/tools/fetch_history_media.mjs --apply-selections` | V |
+| Input | Current S15 selection/review attestation bound to the candidate batch | V |
+| Output | `assets/history/history_manifest.json` plus applied, hash-verified media | V |
+| Safety | Source-transfer reuse is allowed only for the current batch; transforms and beat evidence remain allocation-specific; staging/commit is transactional | V |
 
-#### S17 — Slice
-
-| Field | Value | Ev |
-|---|---|---|
-| Source | `build/tools/slice_episode.mjs` (also `slice_source.mjs`) | V |
-| Mode | `lib/episode_mode.mjs` → `resolveEpisodeMode`, `sliceBasename` | V |
-| Sources | `assets/TH.mp4` or `assets/TH_Converted.mp3`; a "missing" mode hard-exits (slice_episode:36) | V |
-| Output | `videos/<EP>/chapters/<chId>/index.html` per chapter | V |
-
-#### S18 — Audit suite
+#### S17 — Generated residuals (conditional)
 
 | Field | Value | Ev |
 |---|---|---|
-| Source | `build/tools/audit_all.mjs` (798 lines) | V |
-| Sub-audits | `audit_layout`, `audit_text`, `audit_visual`, `audit_semantic_frames`, `audit_sequence`, `audit_prose`, `audit_crossref`, `audit_readability`, `audit_content_dupe`, `audit_geometry`, `audit_contrast` | V |
-| hyperframes | lint + validate + inspect run **unconditionally per chapter** — the `--full` opt-in flag was removed 2026-07-11 after Ep007 shipped without `inspect` ever running (audit_all:10-12) | V |
-| Ledger | `verifyInvocationLedger()` on entry; failure exits 1 (audit_all:22) | V |
-| Junction setup | Mirrors `render_chapter.mjs`'s idempotent junction creation so `validate` sees real assets at audit time, not a wall of false 404s (audit_all:28-40) | V |
-| Frame | `W = 1920, H = 1080` (audit_all:484); full-frame regex at :147 | V |
-| Readability | `READ_CPS = 12`, `READ_PAD = 1.2`, `READ_FLOOR = 3.5` | V |
-| Face zone | `lib/face_check.mjs` + `lib/detect_faces.py` + YuNet ONNX; face coverage max ~7 s | V (files) / I (7 s) |
-| Overlap | Hard rule: no two visible cards share screen space | I |
-| Exit | Non-zero if **any** gate fails | V |
+| Condition | Runs only when S16 emits a validated terminal-miss attestation | V |
+| Workflow | Generate residual prompts → `media:generated-register` → independent multimodal review → deterministic verification | V |
+| Zero-work path | No terminal misses means no generation and no generated-media review is required | V |
+| Output | `assets/generated/generated_image_manifest.json` and independent review attestation | V |
 
-#### S19 — Render
+#### S18 — Media census
 
 | Field | Value | Ev |
 |---|---|---|
-| Local | `build/tools/render_chapter.mjs` | V |
-| Invocation | `hyperframes render -o <out> --format mp4 --quality <q> --fps <fps> --gpu` (line 180) — `--gpu` is **always** passed | V |
-| Quality | Auto-selected; `RENDER_QUALITY` env overrides both directions (lines 163-171) | V |
-| Timeout | Explicit high-quality long-chapter handling avoids the 10-min default kill (line 173); `FFMPEG_ENCODE_TIMEOUT_MS` env exists | V |
-| Handoff gate | `--all` requires `requireHandoffOrDeclare`; a single-chapter re-render is the sanctioned one-off exception (line 27) | V |
-| Contract chokepoint | Refuses unless every upstream postcondition verifies; a `BLOCKED.md` pause also refuses; **no bypass flag by design** (lines 42-45) | V |
-| Arg validation | Happens **before** any junction/state write — the Herzschild lesson (lines 31-35) | V |
-| Fingerprint | `lib/render_fingerprint.mjs` → `chapterFingerprint`, `sha256File` | V |
-| Remote | `lambda_render.mjs` (AWS), `ec2_render.mjs` (Spot; duration check at :84) | V |
-| Concat | `build/final_concat.sh` | V |
+| Source | Deterministic `build/tools/media_census.mjs` | V |
+| Inputs | S16 history manifest and optional S17 generated-media attestation | V |
+| Output | `build/storyboard/media_census.json` | V |
+| Freshness | Validates acquisition-time preflight/candidate binding rather than requiring a provider stamp to remain fresh at census wall-clock time | V |
 
-#### S20 — Visual QA
+#### S19 — Music
 
 | Field | Value | Ev |
 |---|---|---|
-| Source | `build/tools/audit_visual.mjs`; contract step `visualqa` | V |
-| Frame default | `DEFAULT_FRAME = { width: 1920, height: 1080 }` (line 40) | V |
-| Semantic | `audit_semantic_frames.mjs` writes every frame as `.png`; reviewed by `llm_review_frames.mjs` | V |
-| Snapshot regression | `snapshot_regression.mjs` — `MAD_THRESHOLD = 6`, `SAMPLE_AT_SEC = 8`, `MAX_TARGETS = 3`, `--accept` to re-baseline | V |
+| Workflow | Author/validate plan → generate candidates → independent review → verify → apply reviewed manifest | V |
+| Runtime authority | `assets/audio/music/music_manifest.json`; reviewed cues, timings, files, and hashes are consumed by the audio mixer | V |
+| Output | Music plan, review attestation, reviewed music manifest, and render-bound audio evidence | V |
 
-#### S21 — Export and metadata
-
-| Field | Value | Ev |
-|---|---|---|
-| Source | `build/tools/youtube_meta.mjs` → `YOUTUBE_METADATA.md` | V |
-| Draft | `llm_draft_text.mjs --type youtube-metadata` | V |
-| Policy | `build/config/youtube_transformative_policy.json` | V |
-| Assembly | `run_episode.mjs` sequences slice → audit → render → visual QA → concat → ytmeta, tees to a per-episode raw log, writes a short `build/RUN_SUMMARY.md` | V |
-| Final verify | `verify_final_media.mjs` → `build/final_media_pass.json`; temp file uses `flag:wx` so a collision throws | V |
-| **Fixed this session** | `run_episode.mjs` re-reads the final MP4 bytes via chunked `sha256File`; the prior size+mtime shortcut assigned `actualSha256` from `pass.finalSha256`, making the comparison a tautology that could not fail | V |
-
-#### S22 — Acceptance and cleanup
+#### S20 — Sound effects
 
 | Field | Value | Ev |
 |---|---|---|
-| Acceptance | `build/tools/final_acceptance.mjs` — **two separate user-confirmation phases**, never self-confirmed | V |
-| Reset | `build/tools/reset_episode.mjs` — `--dry --quiet` preview via `npm run reset`; destructive reset is acceptance-only | V |
-| Keep-set | `INTELLIGENCE_KEEP = {channel_profile.json, channel_profile.json.template}`; unknown files in `build/intelligence/` fail closed | V |
-| Survival check | Ancestor-aware — walks parent directories, because `rm()` records directories, not just exact paths | V |
-| Permanent artifacts | Owned SFX files, `build/intelligence/channel_profile.json`, `build/approved_designed_assets.json` | V |
-| Terminal stage | `TERMINAL_RESET_STAGE = "accepted-final-reset"` (stage_journal:187) | V |
+| Workflow | Author/validate SFX plan → generate only if needed → independently review generated cues → verify | V |
+| Zero-work path | `generatedCues: []` is valid and avoids generation/review when the owned SFX library is sufficient | V |
+| Output | `build/sfx_generation_plan.json` and verified generated-SFX manifest/attestation when applicable | V |
 
-#### S23 — Resume / recovery
+#### S21 — Storyboard convergence
 
 | Field | Value | Ev |
 |---|---|---|
-| Sources | `stage_status.mjs` (`npm run resume`), `state.mjs`, `briefing.mjs`, `refresh_episode_cursor.mjs` | V |
-| State files | `PIPELINE_STATE.md`, `build/STAGE_STATUS.md`, `build/stage_journal.json`, `build/episode_cursor.json` | V |
-| Review yield | `REVIEW_YIELD_EXIT_CODE = 42` — a distinct exit code meaning "parked for review", not "failed". Emitted at exactly one site, `run_episode.mjs:283`, for the semantic-frame review; consumed by `stage_runner.mjs:93`, which parks rather than fails the journal entry. The review is performed by an **agent**, not a human — the record's own `next` is `agent-review-current-semantic-sheet-then-rerun-wrapper`. **Corrected 2026-08-07; see §12.** | V |
-| Playbook | `RUN_FAILURE_PLAYBOOK.md` (13.3 KB) | V |
+| Workflow | Deterministic scaffold → authored revision → independent review → deterministic submission/lock | V |
+| Convergence | Minimum one complete review, maximum three; a clean review locks immediately; a failed review requires a changed finding-resolving revision | V |
+| Inputs | Census, applied media/audio manifests, transcript, channel/audience/brand/format profiles, and prior revision/review | V |
+| Output | `build/storyboard_cycle_lock.json` and reviewed storyboard revision evidence | V |
+
+#### S22 — Storyboard bridge and render input
+
+| Field | Value | Ev |
+|---|---|---|
+| Owner | Deterministic aggregate bridge | V |
+| Operations | Lock/compile storyboard, measure geometry, resolve timestamps, serialize `data.mjs`, and produce `render_input.json` | V |
+| Output | `build/storyboard/final.json`, compiled/lock evidence, `build/render_input.json`, and geometry/snapshot evidence | V |
+
+#### S23 — Composition generation
+
+| Field | Value | Ev |
+|---|---|---|
+| Source | Guarded `gen` package route invoking `build/gen.mjs` with the current episode ID | V |
+| Inputs | Locked render input, storyboard decisions, media/audio bindings, and required HyperFrames skills | V |
+| Output | `build/render_plan.json` and chapter compositions under `videos/<EP>/chapters` | V |
+
+#### S24 — Slice and structural audit
+
+| Field | Value | Ev |
+|---|---|---|
+| Workflow | Canonical `slice` followed by deterministic `audit` for the same episode | V |
+| Output | Chapter HTML/assets and `build/audit_pass.json` | V |
+| Note | S24 is a pre-assembly audit boundary; S25 still reuses or refreshes fingerprints under the guarded assembly wrapper | V |
+
+#### S25 — Guarded assembly
+
+| Field | Value | Ev |
+|---|---|---|
+| Owner | Outer supervisor through `run:episode` | V |
+| Workflow | Guarded slice/render/QA/concat/metadata sequence with resumable fingerprints and handoff capability | V |
+| Output | `build/RUN_SUMMARY.md` and `build/run_summary_identity.json` | V |
+
+#### S26 — Run-summary routing
+
+| Field | Value | Ev |
+|---|---|---|
+| Owner | Deterministic control plane | V |
+| Branches | Semantic review required → S27; failed producer → repair then S25; fresh final pass → S28 | V |
+| Safety | Routing is hash-bound to the current run summary and cannot be satisfied by stale text | V |
+
+#### S27 — Semantic and visual QA
+
+| Field | Value | Ev |
+|---|---|---|
+| Workflow | Extract current frames → independent multimodal semantic review → deterministic verification → return through guarded S25 | V |
+| Evidence | Per-frame review sheet, model/reviewer provenance, frame hashes, and `build/semantic_qa_pass.json` | V |
+| Resume | Unchanged frame hashes can be reused; changed frames remain subject to full independent verdict coverage | V |
+
+#### S28 — Delivery verification
+
+| Field | Value | Ev |
+|---|---|---|
+| Source | Deterministic `delivery:verify` | V |
+| Checks | Current final MP4, audio mix, semantic/visual QA, final-media, YouTube metadata, and run-summary identities | V |
+| Output | `build/delivery_verification.json` | V |
+
+#### S29 — Delivery finalization
+
+| Field | Value | Ev |
+|---|---|---|
+| Source | `delivery:finalize` | V |
+| Behavior | Writes completion only from current delivery verification; does not authorize reset | V |
+| Output | `build/delivery_complete.json` | V |
+
+#### S30 — Non-destructive project close
+
+| Field | Value | Ev |
+|---|---|---|
+| Source | `project:close` | V |
+| Behavior | Writes a retention handoff and close evidence; never deletes the workspace or invokes reset | V |
+| Output | `build/project_close.json` | V |
 
 ---
 
 ## 3. CONTROL FLOW
 
-### There is no single orchestrator — there are four layers
+### Orchestration is layered, with the persistent supervisor as the production owner
 
 **Layer 1 — `package.json` (107 scripts).** The declared surface. Every stage's canonical invocation, including its `--next` hint. **[V]**
 
@@ -404,13 +439,15 @@ This is the **first user-facing stop** of every episode. **[V]**
 
 Net effect: `node build/tools/stage_runner.mjs <anything>` invoked directly is refused, and a forged stage name is refused. **[V]**
 
-**Layer 3 — `pipeline.contract.mjs`.** 8 declarative postconditions. `verify(upTo)` is called by chokepoint tools (gen, render_chapter, audit → final_concat) for every *upstream* step. **[V]**
+**Layer 3 — the persistent supervisor (`autopilot.mjs` / `autopilot_supervisor.mjs`).** Owns normal prepare, production-mode integrity, preflight, recovery, S25 guarded assembly, QA, delivery verification/finalization, and S30 non-destructive close. It selects the next map-declared stage from durable journal/job evidence and never substitutes a hand-edited state transition. **[V]**
 
-**Layer 4 — `run_episode.mjs`.** Sequential assembly of the mechanical tail with a handoff-authorization grant. **[V]**
+**Layer 4 — the outer supervisor workflows.** S16–S24 producers/reviewers and S25–S27 assembly/QA operations run only through map-declared, stage-runner-wrapped workflows. `run_episode.mjs` is the guarded assembly child, not an independent production orchestrator. **[V]**
+
+**Layer 5 — `pipeline.contract.mjs`.** Declarative postconditions remain the local artifact chokepoints. `verify(upTo)` is called by composition, render, audit, and final-concat tools for every required upstream step. **[V]**
 
 ### Ordering
 
-Contract order is the array order of `STEPS` (contract:32). Beyond that, ordering is enforced **by precondition, not by a scheduler**: each tool independently verifies what it needs, and each script's `--next` string tells the operator (or agent) what to run next. **[V]**
+The execution map and persistent supervisor own stage ordering and recovery. Each child still verifies its own artifact preconditions, while the stage journal/job lease records the authoritative boundary. `--next` hints are diagnostic guidance only; they are not authority and cannot advance production by themselves. **[V]**
 
 ### Conditional branches
 
@@ -889,21 +926,19 @@ None found. The nearest miss was `run_episode.mjs`'s sha comparison, which could
 
 | Gap | Consequence | Ev |
 |---|---|---|
-| **No cost recording** | `pricingKnown:false` for `gemma-4-31b-it` and a stale `PRICING` table mean the 25-way sweep's spend is unmeasured. A runaway `--loop` is invisible until the bill. | V |
-| **No stage timing** | `run_episode.mjs` has `RUN_START`, but there is no per-stage duration series, so "which stage is slow / getting slower" is unanswerable. | V |
-| **No retry counter** | Attempts are bounded but not counted into any artifact — "this succeeded on attempt 4" is not recoverable after the fact. | V |
-| **No fallback ledger** | By design nothing auto-falls-back, so there is nothing to record — but `BLOCKED.md` approvals are also not aggregated anywhere, so "how often do we get blocked, and on what" cannot be answered. | V |
-| **No error classification** | Errors are free-text strings. No taxonomy (transient / config / provider / logic), so no automated triage or trend. | V |
-| **No structured log stream** | Everything is `console.log`/`console.error` + Markdown. No JSON lines, no correlation id across a multi-stage run beyond `STAGE_RUN_ID`. | V |
+| **Cross-stage timing is incomplete** | S15 now emits per-allocation and provider latency metrics, but S16–S30 still need one real EP002 timing baseline before safe parallelism or cache changes are chosen. | V |
+| **Request correlation is incomplete** | `llm_client.mjs` receives request IDs, but the append-only spend row does not yet carry them, so a single physical request cannot always be traced from model receipt to stage allocation. | V |
+| **Metric schemas are uneven** | S15 has physical-attempt, retry, circuit, latency, and gap fields; the generic performance aggregator still lacks equivalent p95/timing-split coverage. | V |
+| **Objective fact reuse is limited** | The exact review ledger is safe but intentionally context-specific; reusable observations such as shot type, OCR, faces, and watermarks are not yet a separate fact layer. | V |
+| **Sweep controls need bounded verification** | The historical DeepSeek sweep concerns remain a separate maintenance path; its loop/cost limits must be revalidated before enabling it, rather than inferred from old audit text. | I |
 
 ### What would make a failed episode hard to diagnose
 
-1. **Cost overrun** — no spend telemetry at all. **[V]**
-2. **Slow-drift regression** — no timing history; a stage degrading from 2 min to 20 min is invisible. **[V]**
-3. **Flaky provider** — attempt counts are not persisted, so intermittent failure looks identical to a hard failure after the fact. **[V]**
-4. **Cross-stage causation** — no single correlation id spans an episode; you reconstruct by reading Markdown chronologically. **[V]**
-5. **Which config won** — precedence is resolved silently at each site; nothing records "quality=high because RENDER_QUALITY was set, overriding auto=medium". **[V]**
-6. **Truncated sweep review** — a file over 60 000 chars is partially reviewed and nothing downstream knows. **[V]**
+1. **Downstream slow drift** — S15 is instrumented, but S16–S30 have no comparable EP002 p50/p95 baseline yet. **[V]**
+2. **Request-level causation** — missing spend-ledger request IDs can force reconstruction from multiple logs. **[V]**
+3. **Fact-versus-fit reuse** — the exact verdict cache is safe, but objective asset observations are not yet independently reusable. **[V]**
+4. **Maintenance sweep drift** — old sweep findings must be rechecked against current bounded-worker policy before use. **[I]**
+5. **Configuration provenance** — precedence is recorded more consistently than before, but a unified decision envelope across every creative/runtime layer is still a future improvement. **[I]**
 
 ---
 
@@ -942,14 +977,17 @@ None found. The nearest miss was `run_episode.mjs`'s sha comparison, which could
 | S13 audio / SFX | `test_sfx_library` (library only, not TTS/music) | Partial | V |
 | S14 storyboard / scene routing | — | **Untested** | V |
 | S15 census | — | **Untested** | V |
-| S16 gen.mjs (171 KB) | `snapshot_regression` (3 targets, 1 timestamp) | **Barely** | V |
-| S17 slice | — | **Untested** | V |
-| S18 audit suite | — | **Untested** (the auditors themselves are unaudited) | V |
-| S19 render | — | **Untested** | V |
-| S20 visual QA | `snapshot_regression` | Partial | V |
-| S21 export | — | **Untested** | V |
-| S22 reset | `test_sfx_library` (survival only) | Partial | V |
-| S23 resume | — | **Untested** | V |
+| S16 apply selections | `test_execution_blueprint`, media/apply contracts | Partial; EP002 timing still pending | V |
+| S17 generated residuals | generated-media registration/review contracts | Conditional path; needs terminal-miss fixture coverage | V |
+| S18 media census | census integrity and blueprint contracts | Partial; production timing pending | V |
+| S19 music | `test_music_plan`, `test_audio_timeline` | Partial; end-to-end EP002 evidence pending | V |
+| S20 SFX | `test_sfx_library`, `test_audio_timeline` | Partial; zero-generation and generated-cue paths covered separately | V |
+| S21 storyboard cycles | storyboard/cycle and architecture regressions | Partial; one-to-three convergence is protected, real EP002 run pending | V |
+| S22 bridge | render-input/episode-flow contracts | Partial; aggregate bridge timing pending | V |
+| S23 composition | snapshot/architecture contracts | Partial; real composition/render baseline pending | V |
+| S24 slice/audit | architecture and audit contracts | Partial; real EP002 baseline pending | V |
+| S25 guarded assembly | run/render bridge contracts | Partial; guarded end-to-end run pending | V |
+| S26–S30 routing/delivery/close | zero-touch delivery and flow contracts | Partial; EP002 evidence pending | V |
 | Gate integrity | `test:architecture`, `test:gates` | **Good** | V |
 
 ### Categories entirely absent
@@ -968,21 +1006,21 @@ Ordered by likelihood of being hit in an unattended run.
 
 | # | Blocker | Mode | Where | Ev |
 |---|---|---|---|---|
-| 1 | Production-mode declaration | **Stops** — needs a user choice | contract:33-38 | V |
-| 2 | Gate reapproval | **Stops** — TTY-enforced, user terminal only | `pinGateManifest({reapprove})` | V |
-| 3 | Final acceptance | **Stops** — two separate confirmations | `final_acceptance.mjs` | V |
+| 1 | Production-mode declaration | **Normal production does not stop** — the persistent supervisor uses the configured mode; manual mode commands are diagnostics/maintenance | `PRODUCTION_MASTER.md` Phase 3.4 override | V |
+| 2 | Gate reapproval | **Change-control stop only** — required when protected engine/policy files deliberately change; the current build delegation is explicit, auditable, and temporary | `gate_integrity.mjs`, `build/runtime/build_delegation.json` | V |
+| 3 | Final acceptance/reset | **User-only optional maintenance** — normal S28–S30 delivery does not require destructive reset | `final_acceptance.mjs`, `reset_episode.mjs` | V |
 | 4 | Image prompt handoff | **Stops** — user supplies images | `prepare_gpt_image_prompt.mjs` | I |
 | 5 | `verify_*` refusal | **Recoverable** — `throw`, exit 1; agent fixes and reruns. *Corrected 2026-08-07: this row claimed "8 verify tools exit 42". False — they contain no `process.exit`. The only emitter of 42 anywhere is `run_episode.mjs:283`, and that yield is an agent review.* | 8 verify tools | V |
 | 6 | `BLOCKED.md` | **Stops** — no auto-fallback by design | contract:359 | V |
 | 7 | Destructive reset | **Stops** — acceptance-only | `reset_episode.mjs` | V |
 | 8 | Sweep `--loop` | **Hangs forever** — no termination, 25-way paid concurrency | `deepseek_sweep.mjs:25,54` | V |
-| 9 | Provider outage | **Stops** — 3 providers currently disabled; `required:true` ones hard-fail preflight | `provider_registry.json` | V |
+| 9 | Provider outage | **Classified and bounded** — uncovered essential routes fail closed; nonessential or already-covered routes may be deferred/skipped and retried only when needed | `preflight_media_sources.mjs`, provider/quota state | V |
 | 10 | Capability staleness | **Stops** — `checkFreshness` fails at >30 d | `refresh_capabilities.mjs:26` | V |
 | 11 | Unresolved cue | **Stops** — `resolveCue` throws, by design | `transcript_cue.mjs:98` | V |
 | 12 | Compound number in a cue | **Stops** — "twenty five" ≠ "25", documented as deliberately unsupported | `transcript_cue.mjs:59-65` | V |
 | 13 | Chroma-key out of range | **Requires manual correction** — <3% or >97% keyed flags for re-prompt | `chroma_key.mjs:40,47` | V |
 | 14 | Stale stage lock | **Waits up to 2 min** — mitigated by `isAlive()` pid probe | `stage_journal.mjs:10,20-23` | V |
-| 15 | Rate-limit loss on crash | **Repeats expensive work / risks 429** | `llm_rate_tracker.mjs` in-memory | V |
+| 15 | Rate-limit loss on crash | **Mitigated** — shared LocalAppData quota/cooldown state survives processes and coordinates episodes; further telemetry refinement remains | `llm_rate_tracker.mjs` | V |
 | 16 | Sweep truncation | **Accepts incomplete output silently** | `MAX_FILE_CHARS = 60_000` | V |
 | 17 | Missing git commit | **Stops** — `state.mjs` refuses "done" without a real commit containing the evidence | `state.mjs:15-18` | V |
 | 18 | Render timeout | **Stops** — 10-min default kill, explicitly handled for long high-quality chapters | `render_chapter.mjs:173` | V |
