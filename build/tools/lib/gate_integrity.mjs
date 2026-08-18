@@ -302,6 +302,9 @@ export const GATE_FILES_HARDCODED = [
   // two calls costing $0.00 in the ledger mean different things; a future tidy-up that merges them
   // back would look like a simplification and would silently restore an unbounded spend path.
   "build/tools/test_llm_cost.mjs",
+  // Per-project Gemini credential quarantine proof: only confirmed permanent credential failures
+  // may be removed from the shared scheduler; timeouts and model-specific quota stay retryable.
+  "build/tools/test_gemini_key_probe.mjs",
   // Pins that a --loop sweep terminates for a named reason, and that a finding must recur across
   // independent reviews of the same bytes before it blocks. The two halves are useless apart --
   // confirmation without the cache bypass is a gate that never opens -- so both are pinned together.
@@ -414,6 +417,9 @@ export const GATE_FILES_HARDCODED = [
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
   "build/tools/refresh_provider_limits.mjs",
+  // Maintenance producer for per-key Gemini capability evidence. The client consumes only its
+  // permanent credential-invalid classification; all other probe outcomes remain eligible.
+  "build/tools/probe_gemini_keys.mjs",
   "build/tools/generate_image_codex.mjs",
   // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
   // parser are HARDCODED, while this refresh producer is independently consumed and checked.

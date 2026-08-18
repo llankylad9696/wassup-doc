@@ -384,11 +384,33 @@ export function geminiSharedQuotaInferenceEnabled(env = {}) {
 // A credential that returns a permanent auth/permission failure is not a quota casualty. Keep
 // that distinction in the shared provider-limit state so every concurrent episode stops selecting
 // the same dead key on its next process, while transient 429/503 responses remain retryable.
+export function geminiCapabilityBlockedBuckets(root, now = Date.now()) {
+  const blocked = new Set();
+  // The maintenance probe is the only source allowed to quarantine a key before production has
+  // seen it.  Only a confirmed credential failure blocks the whole bucket; timeout, model-specific
+  // quota, and transient provider rows remain eligible for another model or later window.
+  try {
+    const file = path.join(root, "build", "runtime", "maintenance", "gemini_key_capabilities.json");
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const checkedAt = Date.parse(doc?.checkedAt || "");
+    if (Number.isFinite(checkedAt) && now - checkedAt <= 7 * 24 * 60 * 60 * 1000) {
+      for (const row of Array.isArray(doc?.keys) ? doc.keys : []) {
+        const attempts = Array.isArray(row?.attempts) ? row.attempts : [];
+        const permanent = row?.metadataClass === "credential-invalid" || attempts.some(attempt => attempt?.class === "credential-invalid");
+        if (permanent && /^bucket:[0-9a-f]{24}$/i.test(String(row?.bucketId || ""))) blocked.add(row.bucketId);
+      }
+    }
+  } catch { /* missing/stale maintenance evidence never blocks production */ }
+  return blocked;
+}
+
 function blockedGeminiBuckets(root) {
   const state = loadLimitState(root);
-  return new Set(Object.values(state?.observations || {})
+  const blocked = new Set(Object.values(state?.observations || {})
     .filter(row => row?.provider === "gemini" && row?.scopeIdHash && row?.classification === "credential-blocked")
     .map(row => row.scopeIdHash));
+  for (const bucket of geminiCapabilityBlockedBuckets(root)) blocked.add(bucket);
+  return blocked;
 }
 
 export const GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS = 2 * 60_000;

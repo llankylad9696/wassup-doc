@@ -20,6 +20,7 @@ import { requestJson } from "./lib/http.mjs";
 import { checkAvailability, quotaBucketId, recordCooldown } from "./lib/llm_rate_tracker.mjs";
 import { providerBackoffSnapshot, recordProviderBackoff } from "./lib/provider_rate_limits.mjs";
 import { alibabaQuotaEligibleAt, classifyLlmError } from "./lib/llm_client.mjs";
+import { run as runGeminiKeyProbe } from "./probe_gemini_keys.mjs";
 
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -112,6 +113,12 @@ async function probeAlibaba(model) {
 }
 
 export const run = async () => {
+  // Keep per-project credential health beside aggregate model capability evidence. The existing
+  // model probe uses the primary key for compatibility; this bounded companion probe verifies the
+  // complete configured pool so a dead credential is not rediscovered inside every review call.
+  if (!DRY_RUN && Object.keys(env).some((name) => /^GEMINI_API_KEY(?:_\d+)?$/.test(name))) {
+    await runGeminiKeyProbe({ root: ROOT });
+  }
   const results = {};
   const failures = [];
   for (const [key, { provider, model }] of modelsUsed) {
