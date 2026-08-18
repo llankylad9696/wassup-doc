@@ -124,6 +124,15 @@ export function assessReviewRecoveryYield({beforeGapCount = null, afterGapCount 
 export function classifyReviewGap({gap = {}, record = {}} = {}) {
   const reason = String(gap?.reason || "");
   const text = `${reason} ${(Array.isArray(record.mustShow) ? record.mustShow : []).join(" ")} ${(Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ")}`.toLowerCase();
+  // The producer may have already classified an unresolved allocation while the
+  // global assignment was incomplete.  Honor that typed evidence before doing
+  // heuristic text/coverage inference; otherwise an assignment conflict can be
+  // mistaken for a semantic miss and trigger the wrong recovery route.
+  const explicit = String(gap?.classification || "").toLowerCase().replaceAll("_", "-");
+  if (["provider-deferred", "provider-rate-limited", "rate-limit", "rate-limited"].includes(explicit)) return {kind: "provider-deferred"};
+  if (["provider-coverage-incomplete", "coverage-incomplete", "coverage-repair-required"].includes(explicit)) return {kind: "provider-coverage-incomplete", coverageErrors: [], missingAttempts: [], indeterminateAttempts: [], preserveCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
+  if (["global-assignment-conflict", "assignment-conflict", "reuse-conflict", "assignment-or-reuse"].includes(explicit)) return {kind: "assignment-or-reuse"};
+  if (["semantic-exhausted", "semantic-gap", "review-not-completed", "review-failed"].includes(explicit)) return {kind: "semantic-gap"};
   let coverageErrors = [], missingAttempts = [], indeterminateAttempts = [];
   try {
     // Terminal miss conversion changes the record to documented-miss before the independent

@@ -331,9 +331,51 @@ if (resolved.length) {
     // current batch" even though every remaining selection was still genuinely valid, just because
     // this file's own batchHash field was never refreshed to match. The selections themselves don't
     // need re-validating (their underlying candidate content didn't change), just this stamp.
-    if (scrubbed || selectionsDoc.batchHash !== candidatesDoc.batchHash) {
+    // A terminal conversion changes the immutable candidate batch (the allocation becomes a
+    // documented miss).  Rebinding only selections.items leaves assignmentState.candidateBatchHash,
+    // provisional rows and review_attestation pointing at the pre-conversion batch, which makes the
+    // immediately-following independent verifier fail before it can inspect the still-valid subset.
+    // Rebase the durable partial checkpoint conservatively: converted allocations leave the selected
+    // universe, prior final rows become provisional, and the old attestation is removed.  No verdict
+    // is fabricated and the next S15 pass can reuse exact unaffected candidate verdicts by hash.
+    const assignment = selectionsDoc.assignmentState;
+    if (assignment && typeof assignment === "object") {
+      const priorProvisional = assignment.provisionalSelections && typeof assignment.provisionalSelections === "object"
+        ? assignment.provisionalSelections
+        : {};
+      const priorFinal = selectionsDoc.items && typeof selectionsDoc.items === "object" ? selectionsDoc.items : {};
+      const rebased = Object.keys(priorProvisional).length
+        ? {...priorProvisional}
+        : Object.fromEntries(Object.entries(priorFinal).map(([name, selection]) => [name, {...selection, selectionState: "PROVISIONALLY_SELECTED"}]));
+      for (const name of resolved) delete rebased[name];
+      const selectedNames = Object.entries(candidatesDoc.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name);
+      const selectedSet = new Set(selectedNames);
+      const unresolved = [...new Set([
+        ...(Array.isArray(assignment.unresolved) ? assignment.unresolved : []),
+        ...selectedNames.filter(name => !Object.prototype.hasOwnProperty.call(rebased, name)),
+      ])].filter(name => selectedSet.has(name) && !Object.prototype.hasOwnProperty.call(rebased, name)).sort();
+      const priorDetails = assignment.unresolvedDetails && typeof assignment.unresolvedDetails === "object" ? assignment.unresolvedDetails : {};
+      const unresolvedDetails = Object.fromEntries(unresolved.map(name => [name, priorDetails[name] || {reason: "review_not_completed", detail: "terminal candidate-batch refresh invalidated the prior final assignment for this allocation"}]));
+      selectionsDoc.items = {};
+      selectionsDoc.assignmentState = {
+        ...assignment,
+        status: "INCOMPLETE",
+        candidateBatchHash: candidatesDoc.batchHash,
+        finalSelections: 0,
+        provisionalSelections: rebased,
+        unresolved,
+        unresolvedDetails,
+        coverage: {total: selectedNames.length, resolved: Object.keys(rebased).length, unresolved: unresolved.length},
+        solverStatus: "TERMINAL_BATCH_REBASED",
+        updatedAt: new Date().toISOString(),
+      };
+      // Terminally converted names cannot be replayed from the old candidate-verdict frontier.
+      for (const name of resolved) if (selectionsDoc.candidateVerdicts && typeof selectionsDoc.candidateVerdicts === "object") delete selectionsDoc.candidateVerdicts[name];
+    }
+    if (scrubbed || selectionsDoc.batchHash !== candidatesDoc.batchHash || assignment) {
       selectionsDoc.batchHash = candidatesDoc.batchHash;
       fs.writeFileSync(SELECTIONS_FILE, `${JSON.stringify(selectionsDoc, null, 2)}\n`);
+      try { fs.rmSync(path.join(REVIEW, "review_attestation.json"), {force: true}); } catch {}
     }
   }
 

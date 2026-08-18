@@ -1398,10 +1398,25 @@ const flush = () => {
 // refusal discarded the very signal fetch_history_media.mjs needs to widen the affected searches.
 // Bind the hint to this exact candidate batch/episode; stale cross-episode hints must never force
 // fresh provider work on a reusable batch.
-const persistResourcingGaps = (failures = []) => {
-  const gaps = failures
-    .filter((failure) => failure?.needsResourcing && failure?.name)
-    .map((failure) => ({ name: failure.name, source: "review-quality", reason: String(failure.error || "review quality gap") }));
+const persistResourcingGaps = (failures = [], extraGaps = []) => {
+  const gaps = [
+    ...failures
+      .filter((failure) => failure?.needsResourcing && failure?.name)
+      .map((failure) => ({
+        name: failure.name,
+        source: "review-quality",
+        reason: String(failure.error || "review quality gap"),
+        classification: failure.classification || null,
+      })),
+    ...extraGaps
+      .filter((gap) => gap?.name)
+      .map((gap) => ({
+        name: gap.name,
+        source: "review-quality",
+        reason: String(gap.reason || gap.detail || "review quality gap"),
+        classification: gap.classification || null,
+      })),
+  ];
   if (!gaps.length) return;
   const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
   let existing = null;
@@ -1809,7 +1824,15 @@ const run = async () => {
     console.error(`llm_review_media: preserved ${partial.selections.length} provisional review selection(s); ${selectionDoc.assignmentState.unresolved.length} beat(s) remain unresolved and cannot be applied.`);
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
-    persistResourcingGaps(failures);
+    // Assignment failure is itself a durable, typed gap.  Preserve it in the same
+    // current-batch manifest as provider/semantic misses so the supervisor can make
+    // one bounded, named recovery decision instead of repeatedly re-entering S15
+    // with an empty shortlist_gaps.json.
+    persistResourcingGaps(failures, unresolvedNames.map((name) => ({
+      name,
+      reason: selectionDoc.assignmentState.unresolvedDetails[name]?.detail || "no final assignment was proven for this allocation",
+      classification: selectionDoc.assignmentState.unresolvedDetails[name]?.reason || "review_not_completed",
+    })));
     // A graph can add deterministic needs-resourcing rows after the actual
     // provider calls have failed.  Those synthetic rows do not carry the
     // transport classification, so relying only on `rateLimitBlocked` from
