@@ -35,6 +35,32 @@ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
 
+// A failed global review writes a current-batch gap manifest.  On the next deterministic
+// shortlist pass, widen only those named beats to the already-approved review ceiling.  This is
+// deliberately downstream of candidate acquisition: it reuses the immutable 80-result pool and
+// never invalidates S12 or asks a provider for more data.  Stale/foreign manifests are inert.
+const REVIEW_CEILING = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || 6);
+const currentBatchOnlyPreflight = (() => {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "media_preflight_pass.json"), "utf8"));
+    return value?.status === "PASS" && value?.coverageMode === "current-batch"
+      && !(value.providers || []).some((provider) => provider?.liveProbe === true && provider?.status === "pass");
+  } catch {
+    return false;
+  }
+})();
+const expansionNames = (() => {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(REVIEW_DIR, "shortlist_gaps.json"), "utf8"));
+    if (value?.episode && String(value.episode).toUpperCase() !== String(EPISODE).toUpperCase()) return new Set();
+    const current = fs.existsSync(CANDIDATES) ? JSON.parse(fs.readFileSync(CANDIDATES, "utf8")) : null;
+    if (!current?.batchHash || value?.batchHash !== current.batchHash) return new Set();
+    return new Set((value.gaps || []).map((gap) => gap?.name).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+})();
+
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, "/");
 
 // The deterministic disqualification rule now lives in lib/candidate_eligibility.mjs, shared with
@@ -99,11 +125,23 @@ function shortlistFor(beats, backbone) {
   const out = {};
   const detail = {};
   for (const beat of beats) {
+    const expandedForGap = expansionNames.has(beat.name);
+    // Current-batch preflight authorizes reuse of already-materialized/local bytes, not a new
+    // remote download.  Prefer library matches and existing local previews for a gap expansion;
+    // if none exist, retain the ordinary shortlist and let the normal provider-coverage route
+    // make a fresh acquisition decision later.
+    const localExpansion = expandedForGap && currentBatchOnlyPreflight
+      ? beat.eligible.filter((candidate) => candidate.provider === "library" || candidate.libraryMatch || candidate.localPreview)
+      : [];
+    const shortlistEligible = localExpansion.length ? localExpansion : beat.eligible;
+    const width = expandedForGap
+      ? Math.max(CANDIDATES_PER_BEAT, REVIEW_CEILING)
+      : CANDIDATES_PER_BEAT;
     // RELEVANCE IS STRICTLY PRIMARY, DIVERSITY IS ONLY A TIEBREAK. A subtractive score was tried
     // first and was wrong in the exact case that matters: with min(relevance, exposure*N) the
     // penalty is zero for every zero-relevance candidate, so the assets with no keyword match --
     // the ones most in need of spreading -- were the only ones never spread.
-    const ranked = [...beat.eligible].map((candidate) => ({
+    const ranked = [...shortlistEligible].map((candidate) => ({
       candidate,
       relevance: candidateRelevanceForRecord(beat.record, candidate),
       priorExposure: exposure.get(candidate.id) || 0,
@@ -143,18 +181,20 @@ function shortlistFor(beats, backbone) {
     const backboneEntry = backboneCandidate ? ranked.find((r) => r.candidate.id === backboneCandidate.id) : null;
     // Strongest first, holding one slot back so the backbone never displaces the best candidate.
     for (const entry of rankedForShortlist) {
-      if (chosen.length >= CANDIDATES_PER_BEAT - (backboneEntry ? 1 : 0)) break;
+      if (chosen.length >= width - (backboneEntry ? 1 : 0)) break;
       add(entry, "strongest");
     }
     add(backboneEntry, "feasible-backbone");
     for (const entry of rankedForShortlist) {
-      if (chosen.length >= CANDIDATES_PER_BEAT) break;
+      if (chosen.length >= width) break;
       add(entry, "alternative");
     }
 
     out[beat.name] = chosen.map((c) => c.candidate.id);
     detail[beat.name] = {
       mediaType: beat.record.mediaType,
+      expandedForGap,
+      localOnlyExpansion: expandedForGap && localExpansion.length > 0,
       backboneCandidateId: backboneCandidate?.id || null,
       candidates: chosen.map((c) => ({
         assetId: c.candidate.id,

@@ -237,6 +237,8 @@ const s15ForDefect011=executionMapForEvidence.stages.find(stage=>stage.id==="S15
 assert.equal(s15Draft?.packageScript,"media:review:llm","S15 must draft through the existing multimodal media-review route");
 assert.deepEqual(s15Draft?.args,["--all","--episode","EP###"],"S15 media-review draft must be episode-neutral and review the complete batch");
 assert(!JSON.stringify(s15Draft?.inputs||[]).includes("visible_review_bundle"),"S15 must not require the removed generic visible-review bundle");
+assert.deepEqual(s15ForDefect011?.persistentSupervisor?.terminalRecovery?.stageIds,["S13","S14"],"exhausted S15 recovery must widen/materialize downstream only, never replay S09-S12");
+assert.match(String(s15ForDefect011?.persistentSupervisor?.terminalRecovery?.description||""),/no generic S09-S12 replay|no provider search/i,"exhausted S15 recovery must remain no-search and bounded");
 assert(/preflight\.schemaVersion!==4/.test(censusGate)&&/preflight\.episode!==plan\.episode/.test(censusGate)&&/preflight\.coverageVerified!==true/.test(censusGate)&&/preflightAt>candidatesGeneratedAt/.test(censusGate)&&/candidatesGeneratedAt>preflightExpiry/.test(censusGate)&&/coverageMode===\"current-batch\"/.test(censusGate)&&/assessProviderCoverage/.test(censusGate)&&/computeBatchHash/.test(censusGate),"media census must bind schema-v4 preflight identity, acquisition-time ordering, and exact current-batch coverage");
 assert(!/Date\.now\(\)>=preflightExpiry/.test(censusGate),"media census must not reject an acquisition-valid batch solely because the preflight TTL elapsed afterward");
 const shortlistProducer=fs.readFileSync(path.join(ROOT,"build","tools","author_media_shortlist.mjs"),"utf8");
@@ -244,6 +246,8 @@ assert(/computeBatchHash\(sheet\)/.test(shortlistProducer),"S13 must verify the 
 assert(/ensureFreshRelevance\(sheet\)/.test(shortlistProducer),"S13 shortlist must rank with the current relevance derivation");
 assert(!/writeFileSync\(CANDIDATES/.test(shortlistProducer),"S13 shortlist must never rewrite the S12-owned candidates.json input");
 assert(/rankedForShortlist/.test(shortlistProducer)&&/priorExposure\s*>=\s*MAX_ASSET_REUSE/.test(shortlistProducer),"S13 must defer saturated assets behind under-exposed semantic alternatives so S15 is not fed repeated dead ends");
+assert(/shortlist_gaps\.json/.test(shortlistProducer)&&/batchHash/.test(shortlistProducer)&&/REVIEW_FRONTIER_MAX_PER_BEAT/.test(shortlistProducer),"S13 must widen only current-batch review-gap beats to the bounded review ceiling");
+assert(/currentBatchOnlyPreflight/.test(shortlistProducer)&&/localPreview/.test(shortlistProducer)&&/libraryMatch/.test(shortlistProducer),"gap widening under covered-by-current-batch preflight must prefer local/current bytes and avoid unauthorized remote acquisition");
 
 const tracked=new Set(GATE_FILES),targetPattern=/(?:^|\s)(?:node|python)\s+("[^"]+"|[^\s]+)/g;
 for(const [name,command] of Object.entries(scripts)){

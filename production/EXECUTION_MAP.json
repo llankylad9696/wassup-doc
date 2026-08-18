@@ -523,11 +523,11 @@
           "description": "After the declared widening budget is exhausted, convert only fully covered image-quality gaps to documented misses using already-reviewed candidates; S17 remains the separate generated-residual route. Provider-deferred, incomplete, stale, non-image, or partial gaps fail closed."
         },
         "terminalRecovery": {
-          "stageIds": ["S09", "S10", "S11", "S12", "S13", "S14"],
+          "stageIds": ["S13", "S14"],
           "reason": "bounded S15 review-quality recovery",
           "maxAttempts": 1,
           "source": "review-quality",
-          "description": "After a newer protected media-plan/review contract, regenerate the plan and refresh only the deterministic downstream artifacts once before retrying S15; prior widening history remains preserved."
+          "description": "After a newer protected media-review contract, expand only current review-gap beats from the existing candidate batch, materialize local/current artifacts once, and retry S15; no generic S09-S12 replay or provider search is authorized."
         },
         "workflow": [
           {
