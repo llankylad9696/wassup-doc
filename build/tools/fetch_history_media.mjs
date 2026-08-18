@@ -438,6 +438,33 @@ fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
 const configured = provider => provider.keys.every(key => credential(env, key));
+// SPARSE COVERAGE REPAIR (2026-08-18).  The supervisor may authorize one bounded acquisition
+// repair after review proves that a named beat was not covered by one or more provider/query
+// tuples.  This manifest is deliberately inert unless it is bound to the exact immutable batch
+// that is about to be rewritten; a stale or malformed file must never widen ordinary sourcing.
+const coverageRepairFile = path.join(REVIEW, "coverage_repair.json");
+const coverageRepairDoc = (() => {
+  if (!fs.existsSync(coverageRepairFile) || !priorCandidates?.batchHash) return null;
+  try {
+    const value = readJson(coverageRepairFile);
+    if (value?.schemaVersion !== 1 || value.episode !== plan.episode || value.coverageState !== "incomplete" ||
+        value.requestBatchHash !== priorCandidates.batchHash || !Array.isArray(value.gaps) || !value.gaps.length) return null;
+    const gaps = value.gaps.filter(gap => gap && typeof gap.name === "string" && gap.name && Array.isArray(gap.missingAttempts));
+    return gaps.length ? {...value, gaps} : null;
+  } catch { return null; }
+})();
+const coverageRepairByName = new Map((coverageRepairDoc?.gaps || []).map(gap => [gap.name, gap]));
+const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
+const validRepairAttempt = row => {
+  if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
+  const expectedHash = crypto.createHash("sha256").update(JSON.stringify({provider: row.provider, query: row.query, queryRole: row.queryRole})).digest("hex");
+  return !row.queryHash || row.queryHash === expectedHash;
+};
+for (const [name, gap] of [...coverageRepairByName]) {
+  const attempts = gap.missingAttempts.filter(validRepairAttempt);
+  if (!attempts.length) coverageRepairByName.delete(name);
+  else coverageRepairByName.set(name, {...gap, missingAttempts: attempts});
+}
 // Providers preflight already confirmed down-and-non-essential THIS run (see
 // lib/provider_essentiality.mjs) are excluded here too, so --candidates doesn't spend real
 // network timeouts retrying a provider preflight already proved unreachable moments ago. This is
@@ -535,8 +562,11 @@ function relevantProvidersReal(item) {
   // (attemptCoverageErrors skips the status check there) but a hard, unfixable block for any
   // documented-miss item, since misses require every expected attempt to have status "ok".
   const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
+  const coverageRepair = coverageRepairByName.get(item.name);
+  const repairProviders = coverageRepair ? new Set(coverageRepair.missingAttempts.map(attempt => attempt.provider)) : null;
   return sharedRelevantProviders(item, registry)
     .filter(provider => !degradedProviderIds.has(provider.id))
+    .filter(provider => !repairProviders || repairProviders.has(provider.id))
     // A live acquisition stamp is the consumer's network allow-list. Optional routes that were
     // not part of that stamp (for example an unavailable local yt-dlp lane) are simply omitted
     // when the remaining live providers can cover the plan; they must not create unauthorized
@@ -592,7 +622,7 @@ async function buildCandidates() {
     try { return readJson(entityInventoryFile).entities || {}; } catch { return {}; }
   })();
   const gapsFile = path.join(REVIEW, "shortlist_gaps.json");
-  const gapNames = (() => {
+  const reviewGapNames = (() => {
     if (!fs.existsSync(gapsFile)) return new Set();
     try {
       const value = readJson(gapsFile);
@@ -607,6 +637,10 @@ async function buildCandidates() {
       return new Set((value.gaps || []).map(g => g.name).filter(Boolean));
     } catch { return new Set(); }
   })();
+  // A valid sparse coverage manifest supersedes the broader review-gap hint for this pass.  The
+  // other semantic/assignment gaps remain untouched and are reused verbatim; only the manifest's
+  // named beats are allowed to invalidate reuse and enter the S12 repair route.
+  const gapNames = coverageRepairByName.size ? new Set(coverageRepairByName.keys()) : reviewGapNames;
   const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
     try {
@@ -675,6 +709,7 @@ async function buildCandidates() {
   writeJson(progressFile,{schemaVersion:1,status:"running-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:0,startedAt:timestamp()});
   let hardFailures = 0, reusedCount = 0;
   const reusedNames = new Set();
+  const preservedRepairNames = new Set();
   const pendingEntries = [];
   const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map()};
   const flushCandidateWindow = async () => {
@@ -788,6 +823,9 @@ async function buildCandidates() {
     // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
+    const coverageRepair = coverageRepairByName.get(item.name);
+    const repairBatchBound = Boolean(coverageRepair && coverageRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
+    const retryKeys = new Set((coverageRepair?.missingAttempts || []).map(attemptKey));
     const currentSourcingKey = sourcingKeyOf(item);
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
     if (priorRecord && corpusUnknown)
@@ -809,7 +847,7 @@ async function buildCandidates() {
     // same six authored strings. Keep the required three passes intact and add at most one
     // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
     // eligible for the normal incremental reuse path.
-    const recoveryQuery = gapNames.has(item.name) ? recoveryContextualQuery(item) : null;
+    const recoveryQuery = coverageRepair ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
     const searchPasses = recoveryQuery && authoredSearchPasses.length === 3
       ? authoredSearchPasses.map((pass, index) => index === 2 && !pass.queries.includes(recoveryQuery)
         ? {...pass, queries: [...pass.queries, recoveryQuery]}
@@ -832,7 +870,7 @@ async function buildCandidates() {
     }
     item.queryFamilies = queries;
     const primaryProviders = relevantProviders(item);
-    const fallbackProviderEntries = gapNames.has(item.name)
+    const fallbackProviderEntries = !coverageRepair && gapNames.has(item.name)
       ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
           relevantProviders({...item, mediaType: fallbackMediaType})
             .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
@@ -845,6 +883,10 @@ async function buildCandidates() {
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
+    const preservedCandidates = repairBatchBound ? [...(priorRecord.candidates || [])] : [];
+    const preservedAttempts = repairBatchBound
+      ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
+      : [];
     const record = {
       beatId: item.beatId, allocationId: item.allocationId, rung: Number(item.rung), tier: item.tier,
       lane: item.lane, productionClass: item.productionClass,
@@ -858,18 +900,27 @@ async function buildCandidates() {
       actionRequirement: item.actionRequirement, minWidth: item.minWidth ?? null,
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
       brandName: item.brandName || undefined,
-      expectedProviders: providers.map(({provider}) => provider.id),
-      providersAttempted: [], unavailableProviders: [], candidates: [],
+      expectedProviders: repairBatchBound && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
+        ? priorRecord.expectedProviders
+        : providers.map(({provider}) => provider.id),
+      providersAttempted: preservedAttempts,
+      unavailableProviders: repairBatchBound ? [...(priorRecord.unavailableProviders || [])] : [],
+      candidates: preservedCandidates,
     };
-    const libraryTags = [...new Set([
-      ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
-    ])];
-    for (const libraryEntry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType}))
-      record.candidates.push(libraryCandidate(libraryEntry, item));
-    const entitySection = String(item.beatId || "").split("_shot")[0];
-    const entityPool = entityInventory[entitySection]?.candidates?.[item.mediaType];
-    if (Array.isArray(entityPool) && entityPool.length)
-      for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
+    // A sparse repair must not silently change the local/entity candidate universe while retrying
+    // one missing remote tuple. Those candidates were already part of the bound batch or remain
+    // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
+    if (!coverageRepair) {
+      const libraryTags = [...new Set([
+        ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
+      ])];
+      for (const libraryEntry of libraryFindMatches({tags: libraryTags, mustShow: item.mustShow, mediaType: item.mediaType}))
+        record.candidates.push(libraryCandidate(libraryEntry, item));
+      const entitySection = String(item.beatId || "").split("_shot")[0];
+      const entityPool = entityInventory[entitySection]?.candidates?.[item.mediaType];
+      if (Array.isArray(entityPool) && entityPool.length)
+        for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
+    }
     const jobs = [];
     const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
     let localHardFailures = 0;
@@ -883,6 +934,7 @@ async function buildCandidates() {
         continue;
       }
       for (const {query, queryPass, queryRole} of providerQueryJobs(provider,record,searchPasses)) {
+        if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         jobs.push({
           provider, query,
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
@@ -890,6 +942,7 @@ async function buildCandidates() {
         });
       }
     }
+    if (coverageRepair) preservedRepairNames.add(item.name);
     pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures});
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
@@ -904,7 +957,7 @@ async function buildCandidates() {
   // already earned (strips/waveforms/previews already materialized and reviewed) remains valid --
   // stamp its batchHash forward to the new batch so materializeStrips's cache check (which compares
   // against the CURRENT batchHash) recognizes it as still-valid and does zero redundant work.
-  for (const name of reusedNames) {
+  for (const name of new Set([...reusedNames, ...preservedRepairNames])) {
     for (const candidate of sheet.items[name]?.candidates || []) {
       if (candidate.reviewEvidence) candidate.reviewEvidence.batchHash = sheet.batchHash;
     }

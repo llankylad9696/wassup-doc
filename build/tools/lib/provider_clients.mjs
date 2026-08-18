@@ -587,13 +587,23 @@ async function pexels(query, {limit, mediaType, env, item}) {
   return providerResult(candidates,{totalAvailable:data.total_results ?? candidates.length,next:data.next_page || null,responseShape:`${video ? "videos" : "photos"}[] + total_results + next_page`});
 }
 
+// Pixabay rejects q values longer than 100 characters.  Authored search evidence remains the
+// original query in candidate/provenance records; only this adapter-bound request is shortened at
+// a word boundary so a long recovery query cannot become a deterministic 400 on every retry.
+export function pixabayRequestQuery(query, maxLength = 100) {
+  const normalized = String(query || "").replace(/\s+/g, " ").trim();
+  if (normalized.length <= maxLength) return normalized;
+  const bounded = normalized.slice(0, maxLength + 1).replace(/\s+\S*$/, "").trim();
+  return bounded || normalized.slice(0, maxLength);
+}
+
 async function pixabay(query, {limit, mediaType, env}) {
   const key = credential(env, "PIXABAY_API_KEY");
   if (!key) throw new Error("PIXABAY_API_KEY missing");
   const video = mediaType === "video";
   const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
     key,
-    q:query,
+    q:pixabayRequestQuery(query),
     per_page:Math.min(limit, 50),
     safesearch:"true",
     order:"popular",

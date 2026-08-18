@@ -152,6 +152,7 @@ const history=read("build/tools/fetch_history_media.mjs"),providerClients=read("
 assert(/SEARCH_CONCURRENCY\s*=\s*6/.test(history)&&/runBounded\(jobs/.test(history),"full-provider search lost bounded deterministic concurrency");
 assert(/candidate_progress\.json/.test(history)&&/running-not-usable/.test(history)&&/failed-not-usable/.test(history),"interrupted provider search diagnostics are no longer explicit and non-usable");
 assert(/if \(hardFailures\)/.test(history)&&/candidate_failure\.json/.test(history)&&/No usable candidate batch was committed/.test(history),"provider failure path no longer refuses partial candidate batches");
+assert(/coverageRepairByName/.test(history)&&/requestBatchHash !== priorCandidates\.batchHash/.test(history)&&/retryKeys/.test(history)&&/preservedRepairNames/.test(history),"coverage repair must be sparse, current-batch-bound, and preserve unaffected evidence");
 // Small review-quality gaps must have a real generated terminal rung, not a documented-miss-only
 // dead end. The resolver is intentionally image-only because the residual producer creates stills;
 // S16's attestation must inspect the complete plan rather than the API-only sourceItems subset.

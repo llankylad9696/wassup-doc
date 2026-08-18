@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
-import {supportedProviderIds} from "./lib/provider_clients.mjs";
+import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -35,7 +35,12 @@ export function testProviderCoverageRegression() {
   const binding=coverageStampBinding({episode:"EP###",planSha256,priorCandidatesSha256:null,coverage:onlineCoverage,liveProviderIds:new Set(["provider-a"])});
   assert(JSON.stringify(binding)===JSON.stringify({episode:"EP###",planSha256,priorCandidatesSha256:null,liveProviderIds:["provider-a"],selectedItemCount:1,coveredItemCount:1,uncoveredItemCount:0}),
     "coverage binding must bind the episode, current plan, prior batch, live route set, and collective result");
-  return {cases:5};
+  const longQuery = "named subject evidence detail inspection process editorial photograph historical archive primary source artifact";
+  const boundedQuery = pixabayRequestQuery(longQuery);
+  assert(boundedQuery.length <= 100 && boundedQuery.length > 0, "Pixabay adapter must bound long queries to its 100-character request limit");
+  assert(!/\s$/.test(boundedQuery), "Pixabay bounded query must not end with whitespace");
+  assert(pixabayRequestQuery("  short query  ") === "short query", "Pixabay query normalization must be deterministic");
+  return {cases:8};
 }
 
 export function testProviderContracts(root = process.cwd()) {

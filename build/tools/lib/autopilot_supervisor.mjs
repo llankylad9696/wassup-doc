@@ -10,7 +10,7 @@ import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
-import { attemptCoverageErrors } from "./sourcing_policy.mjs";
+import { attemptCoverageErrors, expectedAttempts } from "./sourcing_policy.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -124,14 +124,31 @@ export function assessReviewRecoveryYield({beforeGapCount = null, afterGapCount 
 export function classifyReviewGap({gap = {}, record = {}} = {}) {
   const reason = String(gap?.reason || "");
   const text = `${reason} ${(Array.isArray(record.mustShow) ? record.mustShow : []).join(" ")} ${(Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ")}`.toLowerCase();
-  let coverageErrors = [];
+  let coverageErrors = [], missingAttempts = [], indeterminateAttempts = [];
   try {
     // Terminal miss conversion changes the record to documented-miss before the independent
     // verifier re-derives coverage.  Run the same check now so an unavailable provider is never
     // mistaken for a permanently exhausted semantic pool.
     coverageErrors = attemptCoverageErrors({...record, outcome: "documented-miss"}, record.name || gap?.name || "media item");
+    const expected = expectedAttempts({...record, outcome: "documented-miss"});
+    const attempts = Array.isArray(record.providersAttempted) ? record.providersAttempted : [];
+    for (const expectedAttempt of expected) {
+      const matches = attempts.filter(attempt => attempt?.provider === expectedAttempt.provider && attempt?.query === expectedAttempt.query && attempt?.queryRole === expectedAttempt.role);
+      const successful = matches.some(attempt => attempt?.status === "ok");
+      if (successful) continue;
+      const failed = matches.filter(attempt => attempt?.status !== "ok");
+      const row = {
+        provider: expectedAttempt.provider,
+        query: expectedAttempt.query,
+        queryRole: expectedAttempt.role,
+        queryHash: crypto.createHash("sha256").update(JSON.stringify({provider: expectedAttempt.provider, query: expectedAttempt.query, queryRole: expectedAttempt.role})).digest("hex"),
+        attempts: matches.length,
+        previousResult: failed.at(-1)?.error || (matches.length ? "indeterminate" : "not-attempted"),
+      };
+      (failed.length ? indeterminateAttempts : missingAttempts).push(row);
+    }
   } catch { coverageErrors = []; }
-  if (coverageErrors.length) return {kind: "provider-coverage-incomplete", coverageErrors};
+  if (coverageErrors.length) return {kind: "provider-coverage-incomplete", coverageErrors, missingAttempts, indeterminateAttempts, preserveCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
   if (/assignment|oversubscribed|starved|reuse|spacing|conflict/.test(text)) return {kind: "assignment-or-reuse"};
   if (/map|diagram|stat\s*card|data\s*card|timeline|quote\s*card/.test(text)) return {kind: "designed-visual"};
   if (/named person|named event|primary source|archival|citation|exact fact|quotation|quote/.test(text)) return {kind: "evidence-required"};
@@ -199,7 +216,18 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         stageIds: [...meta.stageIds], cycleCount: priorCycleCount, maxEpisodeWideningCycles,
         minResolvedGapsPerPass, maxLowYieldRecoveryPasses, maxIncompleteCoverageRecoveryCycles,
         gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null,
-        coverageRecovery: {attempts: priorCoverageRecoveryAttempts + 1, maxAttempts: maxIncompleteCoverageRecoveryCycles, gaps: coverageGaps.map(gap => gap.name)},
+        coverageRecovery: {
+          attempts: priorCoverageRecoveryAttempts + 1,
+          maxAttempts: maxIncompleteCoverageRecoveryCycles,
+          gaps: coverageGaps.map(gap => gap.name),
+          manifest: coverageGaps.map(gap => ({
+            name: gap.name,
+            coverageState: "incomplete",
+            missingAttempts: [...(gap.classification?.missingAttempts || []), ...(gap.classification?.indeterminateAttempts || [])],
+            preserveCandidateIds: gap.classification?.preserveCandidateIds || [],
+            invalidate: [],
+          })),
+        },
       };
     }
     if (coverageRecoveryExhausted && alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.coverageRecovery?.attempts) {
@@ -209,7 +237,18 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses,
         maxIncompleteCoverageRecoveryCycles, gapCount: gaps.length, previousYield: observedYield,
         reviewYield, noYieldCycles, lowYieldStop: lowYieldExhausted ? "consecutive-low-yield" : null,
-        coverageRecovery: {attempts: priorCoverageRecoveryAttempts, maxAttempts: maxIncompleteCoverageRecoveryCycles, gaps: coverageGaps.map(gap => gap.name)},
+        coverageRecovery: {
+          attempts: priorCoverageRecoveryAttempts,
+          maxAttempts: maxIncompleteCoverageRecoveryCycles,
+          gaps: coverageGaps.map(gap => gap.name),
+          manifest: coverageGaps.map(gap => ({
+            name: gap.name,
+            coverageState: "incomplete",
+            missingAttempts: [...(gap.classification?.missingAttempts || []), ...(gap.classification?.indeterminateAttempts || [])],
+            preserveCandidateIds: gap.classification?.preserveCandidateIds || [],
+            invalidate: [],
+          })),
+        },
       };
     }
     // A terminal quality stop may be reopened under a newer protected engine contract.  If the
@@ -2235,6 +2274,23 @@ export class AutopilotSupervisor {
           return {status: "failed-nonretryable", stage: before.id, reason: "review-resourcing-exhausted", gaps: qualityRecovery.gaps.length, batchHash: qualityRecovery.batchHash};
         }
         if (qualityRecovery) {
+          if (qualityRecovery.coverageIncomplete && qualityRecovery.coverageRecovery?.manifest?.length) {
+            // Sparse coverage repair is an explicit producer input, not a hidden retry hint. The
+            // candidate engine consumes only the named provider/query tuples and preserves every
+            // prior successful candidate/attempt for those beats. A batch hash and episode bind
+            // make a stale manifest inert on the next ordinary S12 run.
+            const coverageRepairFile = path.join(this.root, "assets/history/_review/coverage_repair.json");
+            atomicJson(coverageRepairFile, {
+              schemaVersion: 1,
+              episode: job.episode,
+              requestBatchHash: qualityRecovery.batchHash,
+              coverageState: "incomplete",
+              retryBudget: qualityRecovery.coverageRecovery.maxAttempts,
+              attempt: qualityRecovery.coverageRecovery.attempts,
+              createdAt: this.timestamp(),
+              gaps: qualityRecovery.coverageRecovery.manifest,
+            });
+          }
           const completed = new Set(
             job.state?.qualityGapRecovery?.batchHash === qualityRecovery.batchHash
               ? (job.state.qualityGapRecovery.completedStageIds || [])

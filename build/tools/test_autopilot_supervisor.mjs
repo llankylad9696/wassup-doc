@@ -116,7 +116,12 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   put(gapPath,{episode:"EP002",batchHash,gaps:[{name:"coverage-gap",source:"review-quality",reason:"no candidate cleared the tolerant floor"}]});
   const repair=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"]}});
   assert.equal(repair.coverageIncomplete,true,"coverage proof reopens a bounded S12-S14 repair even after ordinary widening is exhausted");
-  assert.deepEqual(repair.coverageRecovery,{attempts:1,maxAttempts:1,gaps:["coverage-gap"]},"coverage repair carries a one-shot durable budget");
+  assert.equal(repair.coverageRecovery.attempts,1,"coverage repair carries a one-shot durable budget");
+  assert.equal(repair.coverageRecovery.maxAttempts,1,"coverage repair has one bounded retry");
+  assert.deepEqual(repair.coverageRecovery.gaps,["coverage-gap"],"coverage repair names only the incomplete beat");
+  assert.equal(repair.coverageRecovery.manifest.length,1,"coverage repair emits one sparse manifest row");
+  assert.deepEqual(repair.coverageRecovery.manifest[0].preserveCandidateIds,["candidate"],"coverage repair preserves the prior candidate identity");
+  assert.equal(repair.coverageRecovery.manifest[0].missingAttempts.length,6,"coverage repair records each missing provider/query tuple");
   const exhausted=qualityGapRecoveryEligibility({root:r,episode:"EP002",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:2,completedStageIds:["S12","S13","S14"],coverageRecovery:{attempts:1}}});
   assert.equal(exhausted.exhausted,true,"a second identical incomplete-coverage proof cannot reopen another acquisition loop");
   assert.equal(exhausted.coverageIncomplete,true,"coverage exhaustion remains explicitly typed");
