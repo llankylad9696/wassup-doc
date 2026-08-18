@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,assessReviewRecoveryYield,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,nextProviderEligibleAt,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -125,6 +125,16 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.deepEqual(requests.actionRows,[{name:"action",candidateIds:["action-candidate"],reason:"unusable actionVisibleFrom/actionVisibleUntil window"}],"action recovery preserves already materialized shortlist candidates");
   const actionExpansion=buildTypedReviewRecoveryRequests({queues:{actionWindow:[{name:"action",reason:"unusable actionVisibleFrom/actionVisibleUntil window"}]},candidateItems:{action:{mediaType:"video",timelineStartSec:0,timelineEndSec:5,candidates:[{id:"short",mediaType:"video",duration:5,relevanceScore:1},{id:"too-short",mediaType:"video",duration:2,relevanceScore:99},{id:"fresh-action",mediaType:"video",duration:7,relevanceScore:2}]}},shortlistItems:{action:["short"]}});
   assert.deepEqual(actionExpansion.actionRows[0].candidateIds,["fresh-action","short"],"action recovery adds only one deterministic unshortlisted candidate inside the bounded review budget");
+  const materialRoot=fs.mkdtempSync(path.join(os.tmpdir(),"assignment-materialization-")),artifact=path.join(materialRoot,"preview.jpg");
+  fs.writeFileSync(artifact,"current preview");
+  const artifactSha=crypto.createHash("sha256").update(fs.readFileSync(artifact)).digest("hex");
+  const materialCandidate={id:"fresh",mediaType:"image",localPreview:"preview.jpg",reviewEvidence:{batchHash:"batch",artifactSha256:artifactSha}};
+  const ready=assignmentRecoveryMaterializationPlan({root:materialRoot,batchHash:"batch",pairs:[{name:"assignment",candidateId:"fresh"}],candidateItems:{assignment:{candidates:[materialCandidate]}}});
+  assert.equal(ready.needsMaterialization,false,"assignment recovery stays solver-only when the replacement preview is current and hash-valid");
+  fs.writeFileSync(artifact,"changed preview");
+  const stale=assignmentRecoveryMaterializationPlan({root:materialRoot,batchHash:"batch",pairs:[{name:"assignment",candidateId:"fresh"}],candidateItems:{assignment:{candidates:[materialCandidate]}}});
+  assert.equal(stale.needsMaterialization,true,"assignment recovery requests S14 only when the replacement artifact is missing or hash-stale");
+  fs.rmSync(materialRoot,{recursive:true,force:true});
 }
 {
   const passes=[

@@ -264,6 +264,49 @@ export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = 
   return {assignmentPairs, actionRows};
 }
 
+// Assignment conflicts are not synonymous with missing S14 materialization.  A replacement
+// candidate may already have a current-batch preview/strip and review evidence, in which case the
+// only missing operation is the deterministic global solve.  Keep this decision pure and artifact-
+// bound so a future supervisor can route solver-only recovery without launching ffmpeg or a network
+// stage.  Any missing, stale, skipped, or hash-mismatched artifact remains an explicit S14 job.
+export function assignmentRecoveryMaterializationPlan({root, batchHash, pairs = [], candidateItems = {}} = {}) {
+  const missingPairs = [], readyPairs = [];
+  for (const pair of Array.isArray(pairs) ? pairs : []) {
+    const record = candidateItems?.[pair?.name];
+    const candidate = Array.isArray(record?.candidates)
+      ? record.candidates.find(item => item?.id === pair?.candidateId)
+      : null;
+    const artifactRel = candidate?.mediaType === "video"
+      ? candidate?.localStrip
+      : candidate?.mediaType === "audio"
+        ? candidate?.localWaveform
+        : candidate?.localPreview;
+    let valid = Boolean(candidate?.reviewEvidence?.batchHash === batchHash && candidate?.reviewEvidence?.artifactSha256 && artifactRel);
+    let artifactSha256 = null;
+    if (valid) {
+      try {
+        const artifactFile = path.resolve(root, artifactRel);
+        valid = fs.existsSync(artifactFile) && fs.statSync(artifactFile).isFile();
+        if (valid) {
+          artifactSha256 = sha(artifactFile);
+          valid = artifactSha256 === candidate.reviewEvidence.artifactSha256;
+        }
+      } catch {
+        valid = false;
+      }
+    }
+    const entry = {name: pair?.name, candidateId: pair?.candidateId, artifact: artifactRel || null, artifactSha256};
+    (valid ? readyPairs : missingPairs).push(entry);
+  }
+  return {
+    requested: (Array.isArray(pairs) ? pairs : []).length,
+    solverOnly: missingPairs.length === 0 && readyPairs.length > 0,
+    needsMaterialization: missingPairs.length > 0,
+    readyPairs,
+    missingPairs,
+  };
+}
+
 /**
  * Classify a durable review gap before buying another semantic judgement.  A review-quality
  * record can be unsourceable for very different reasons: a provider-attempt proof may be
@@ -2253,6 +2296,7 @@ export class AutopilotSupervisor {
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
         }
         const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems});
+        const materializationPlan = assignmentRecoveryMaterializationPlan({root: this.root, batchHash: manifest.batchHash, pairs: requests.assignmentPairs, candidateItems});
         const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
         atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed assignment recovery", requestedAt: this.timestamp(), pairs: requests.assignmentPairs});
         const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
@@ -2275,7 +2319,7 @@ export class AutopilotSupervisor {
           requestedAt: this.timestamp(),
           hydrateLedger: terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation",
         });
-        const recoveryStage = requests.assignmentPairs.length ? map.stages?.find(candidate => candidate.id === "S14") : null;
+        const recoveryStage = materializationPlan.needsMaterialization ? map.stages?.find(candidate => candidate.id === "S14") : null;
         if (recoveryStage) {
           const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
           if (!materialized?.ok) {
@@ -2284,8 +2328,8 @@ export class AutopilotSupervisor {
             return {status: statusForFailure(classification), stage: "S14", reason: "typed-assignment-frontier-failed"};
           }
         }
-        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentPairs: requests.assignmentPairs.length, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
-        return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, actionRows: requests.actionRows.length};
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentPairs: requests.assignmentPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
+        return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length};
       }
       let result;
       const typedFrontierConsumed = before.id === "S15" && typedRecoveryState?.status === "frontier-materialized";
