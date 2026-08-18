@@ -509,6 +509,12 @@
             "args": ["--all", "--episode", "EP###"]
           },
           {
+            "id": "resolve-small-review-gaps",
+            "kind": "deterministic-producer",
+            "packageScript": "media:review:resolve-gaps",
+            "args": ["--max", "5"]
+          },
+          {
             "id": "verify-independent-media-review",
             "kind": "deterministic-review-verifier",
             "packageScript": "history:review",

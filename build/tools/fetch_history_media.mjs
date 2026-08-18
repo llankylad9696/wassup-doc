@@ -1588,8 +1588,12 @@ async function applySelections() {
     // S17's branch authority is not an incidental manifest counter.  Bind the terminal residual
     // set to the exact applied manifest and independent review evidence so recovery can only skip
     // generation after the owning producer has made a current, machine-readable attestation.
-    const terminalMisses=sourceItems.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
-    const terminalAttestation={schemaVersion:1,episode:plan.episode,terminalMisses,bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||"")};
+    // sourceItems contains only API rungs, so filtering it could never see a generated terminal
+    // appended by the bounded small-gap resolver. Read the full current plan for the S17 boundary;
+    // generated rows are not applied as sourced files, but they are real terminal allocations that
+    // must be carried into the residual generation/review branch.
+    const terminalMisses=plan.items.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
+    const terminalAttestation={schemaVersion:1,episode:plan.episode,terminalMisses,planSha256:sha256File(planFile),bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||"")};
     writeJson(terminalAttestationFile,terminalAttestation);
     for (const job of prepared) {
       log(`SELECTED ${job.item.name} <- ${job.selected.id}`);

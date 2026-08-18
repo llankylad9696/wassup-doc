@@ -148,6 +148,14 @@ const history=read("build/tools/fetch_history_media.mjs"),providerClients=read("
 assert(/SEARCH_CONCURRENCY\s*=\s*6/.test(history)&&/runBounded\(jobs/.test(history),"full-provider search lost bounded deterministic concurrency");
 assert(/candidate_progress\.json/.test(history)&&/running-not-usable/.test(history)&&/failed-not-usable/.test(history),"interrupted provider search diagnostics are no longer explicit and non-usable");
 assert(/if \(hardFailures\)/.test(history)&&/candidate_failure\.json/.test(history)&&/No usable candidate batch was committed/.test(history),"provider failure path no longer refuses partial candidate batches");
+// Small review-quality gaps must have a real generated terminal rung, not a documented-miss-only
+// dead end. The resolver is intentionally image-only because the residual producer creates stills;
+// S16's attestation must inspect the complete plan rather than the API-only sourceItems subset.
+const gapResolver=read("build/tools/resolve_review_gaps.mjs"),s15Stage=JSON.parse(read("production/EXECUTION_MAP.json")).stages.find(stage=>stage.id==="S15");
+assert(GATE_FILES_AUTO.includes("build/tools/resolve_review_gaps.mjs"),"bounded review-gap resolver must remain AUTO behind independent verification");
+assert(/record\.mediaType !== "image"/.test(gapResolver)&&/outcome: "generated-selected"/.test(gapResolver)&&/manifestName: item\.beatId/.test(gapResolver),"small-gap resolver must append an image generated-selected terminal with stable manifest identity");
+assert(/plan\.items\.filter\(item=>item\.outcome==="generated-selected"\)/.test(history),"terminal miss attestation must inspect the full plan, not API-only sourceItems");
+assert(s15Stage?.persistentSupervisor?.workflow?.some(step=>step.packageScript==="media:review:resolve-gaps"&&JSON.stringify(step.args)===JSON.stringify(["--max","5"])),"S15 must run the bounded small-gap resolver before independent verification");
 assert(/uncaughtExceptionMonitor/.test(ledger)&&/outputSummary:summary/.test(ledger),"invocation ledger lost redacted uncaught-error diagnostics");
 
 const sourcingPolicy=read("build/tools/lib/sourcing_policy.mjs"),planGate=read("build/tools/validate_media_plan.mjs"),reviewGate=read("build/tools/verify_media_review.mjs"),censusGate=read("build/tools/media_census.mjs");

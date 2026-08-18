@@ -26,6 +26,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
+import { safeName } from "./lib/files.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -95,7 +96,10 @@ const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
-  if (!record || record.outcome !== "selected" || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
+  // The residual branch currently produces still images. Video/audio gaps stay in the bounded
+  // provider-resourcing path; changing their media type here would make the later census lie
+  // about what was reviewed and what the renderer will consume.
+  if (!record || record.outcome !== "selected" || record.mediaType !== "image" || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
   const subject = subjectFromRecord(record);
   const shortlistIds = Array.isArray(shortlistDoc.items?.[name]) && shortlistDoc.items[name].length
     ? shortlistDoc.items[name]
@@ -152,24 +156,36 @@ if (resolved.length) {
     for (const name of resolved) {
       const item = plan.items.find((i) => i.name === name);
       if (!item) continue;
+      const originalRung = Number(item.rung);
       item.outcome = "documented-miss";
-      // P1a FIX (2026-08-05): this used to OVERWRITE the terminal rung (ladder[ladder.length-1] = ...)
-      // instead of appending, silently destroying an untried rung (most commonly
-      // "youtube-transformative") on every item whose ladder didn't already end in generated-last.
-      // Append unless the ladder is already terminal there, so no real rung is ever discarded.
+      // Preserve the exhausted API rung and append a real generated terminal rung. The previous
+      // implementation bumped this same item into generated-last without changing its outcome,
+      // leaving an allocation with no terminal selection; media:census then failed and S17 could
+      // never receive a truthful residual. Append unless the ladder is already terminal there, so
+      // no real rung is ever discarded.
       const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
       if (!ladder.includes("generated-last")) ladder.push("generated-last");
       item.fallbackLadder = ladder;
-      item.rung = Number(item.rung || 0) + 1;
-      // KEEP item.tier IN SYNC WITH THE BUMPED rung (2026-07-31, stale-state incident remediation):
-      // fetch_history_media.mjs's buildCandidates() unconditionally asserts
-      // fallbackLadder[rung-1]===tier for EVERY plan item on every --candidates run, documented-miss
-      // included -- it does not skip that check by outcome. Bumping rung without updating tier left
-      // this invariant broken (tier still named the OLD rung's provider tier, e.g. "stock-api", while
-      // fallbackLadder[rung-1] now reads "generated-last") -- confirmed live: hook_shot014_stock hard-
-      // failed history:candidates with an opaque "schema-v3 API rung search contract failed" (empty
-      // searchErrors) the next time an unrelated item's fix triggered a full candidates rebuild.
-      item.tier = ladder[Math.min(item.rung, ladder.length) - 1];
+      item.rung = originalRung;
+      item.tier = ladder[originalRung - 1];
+      const generatedName = `${item.name}_generated`;
+      const generated = {
+        ...item,
+        name: generatedName,
+        rung: originalRung + 1,
+        tier: "generated-last",
+        outcome: "generated-selected",
+        manifest: "assets/generated/generated_image_manifest.json",
+        manifestName: item.beatId,
+        file: `assets/generated/images/${safeName(plan.episode)}_${safeName(item.beatId)}.png`,
+      };
+      const priorGenerated = plan.items.find(candidate => candidate.name === generatedName);
+      if (priorGenerated) {
+        if (JSON.stringify(priorGenerated) !== JSON.stringify(generated))
+          throw new Error(`${generatedName}: existing generated terminal does not match the current exhausted rung`);
+      } else {
+        plan.items.push(generated);
+      }
     }
     fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
   }
