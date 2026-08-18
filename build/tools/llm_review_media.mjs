@@ -402,7 +402,7 @@ async function runMediaReviewTask(input) {
     // escalate only when it is cooling, rate-limited, or unable to produce a valid result. This
     // preserves the independent-review contract while avoiding expensive/slow models for routine
     // narrowing; the 235B lanes remain bounded escalation options rather than default traffic.
-    : (visualOnly ? ["media-review-qwen35-flash", "media-review-qwen-vl-8b", "media-review-qwen-vl-flash", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen35-122b", "media-review-qwen-vl-30b", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
+    : (visualOnly ? ["media-review-qwen35-flash", "media-review-qwen-vl-8b", "media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen35-122b", "media-review-qwen-vl-30b", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
   const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
   // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
   // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if
