@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
+import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 
@@ -148,11 +148,19 @@ check("errors classify by status code before message text", () => {
   assert.equal(classifyLlmError({ status: 429 }), "rate-limit");
   assert.equal(classifyLlmError({ status: 401 }), "auth");
   assert.equal(classifyLlmError({ status: 403 }), "auth");
-  assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"insufficient_quota"}}' }), "rate-limit");
-  assert.equal(classifyLlmError({ status: 403, message: "Free quota exhausted; paid access is disabled" }), "rate-limit");
-  assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"AllocationQuota.FreeTierOnly"}}' }), "rate-limit");
+  assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"insufficient_quota"}}' }), "quota-window-exhausted");
+  assert.equal(classifyLlmError({ status: 403, message: "Free quota exhausted; paid access is disabled" }), "quota-window-exhausted");
+  assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"AllocationQuota.FreeTierOnly"}}' }), "quota-window-exhausted");
   assert.equal(classifyLlmError({ status: 503 }), "provider-unavailable");
   assert.equal(classifyLlmError({ status: 400 }), "bad-request");
+});
+
+check("Alibaba free-quota exhaustion uses a durable model hold, with an explicit reset/expiry override", () => {
+  const now = Date.parse("2026-08-18T10:00:00Z");
+  const defaultAt = Date.parse(alibabaQuotaEligibleAt({}, now));
+  assert.equal(defaultAt, now + ALIBABA_DEFAULT_QUOTA_HOLD_MS);
+  assert.equal(alibabaQuotaEligibleAt({ ALIBABA_FREE_QUOTA_RESET_AT: "2026-09-01T00:00:00Z" }, now), "2026-09-01T00:00:00.000Z");
+  assert.equal(alibabaQuotaEligibleAt({ ALIBABA_FREE_QUOTA_RESET_AT: "2026-08-17T00:00:00Z" }, now), new Date(now + ALIBABA_DEFAULT_QUOTA_HOLD_MS).toISOString());
 });
 
 check("errors with no status fall back to message shape", () => {

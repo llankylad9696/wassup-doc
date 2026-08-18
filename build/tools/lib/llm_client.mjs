@@ -180,9 +180,10 @@ export function classifyLlmError(error) {
   // route must hand it to the bounded free Gemini/Gemma fallback instead of
   // terminalizing the review as authentication failure.  Keep unrelated 403
   // permission/auth responses in the auth class.
-  if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|allocationquota\.free.?tier.?only|free.?tier.?only|rate[ -]?limit/i.test(
+  if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|allocationquota\.free.?tier.?only|free.?tier.?only/i.test(
     `${error?.message || ""} ${error?.responseBody || ""}`
-  )) return "rate-limit";
+  )) return "quota-window-exhausted";
+  if (status === 403 && /rate[ -]?limit/i.test(`${error?.message || ""} ${error?.responseBody || ""}`)) return "rate-limit";
   if (status === 401 || status === 403) return "auth";
   if (status === 503 || status === 502 || status === 504) return "provider-unavailable";
   if (status >= 500) return "provider-error";
@@ -488,6 +489,19 @@ function modelCooldownActive(model, bucket = "legacy") {
 // never written to logs or ledgers.
 export const ALIBABA_MAX_INLINE_MEDIA_BYTES = 10 * 1024 * 1024;
 
+// Alibaba's free-quota exhaustion is not an ordinary Retry-After window: Model Studio returns
+// 403/insufficient_quota when a model's one-time free allowance is spent. Retrying it every
+// fifteen minutes caused every episode to rediscover the same dead lane. A provider reset/expiry
+// may be supplied by the operator without editing code; absent that evidence, hold the model for
+// one conservative quota epoch and let healthy sibling models continue normally.
+export const ALIBABA_DEFAULT_QUOTA_HOLD_MS = 30 * 24 * 60 * 60 * 1000;
+export function alibabaQuotaEligibleAt(env = {}, nowMs = Date.now()) {
+  const configured = String(env.ALIBABA_FREE_QUOTA_RESET_AT || env.ALIBABA_FREE_QUOTA_EXPIRES_AT || "").trim();
+  const parsed = Date.parse(configured);
+  const at = Number.isFinite(parsed) && parsed > nowMs ? parsed : nowMs + ALIBABA_DEFAULT_QUOTA_HOLD_MS;
+  return new Date(at).toISOString();
+}
+
 function alibabaAudioFormat(mimeType = "") {
   const ext = String(mimeType).toLowerCase().split("/")[1]?.split(";")[0] || "";
   return ({mpeg: "mp3", mpeg3: "mp3", "x-wav": "wav", wave: "wav", "3gpp": "3gp"})[ext] || ext || "wav";
@@ -674,14 +688,18 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
     const errorClass = classifyLlmError(error);
     // Alibaba's free tier uses 403 for exhausted quota, while unrelated 403 auth/permission
     // failures must remain fail-closed and must never be converted into a retryable cooldown.
-    if (status === 429 || (status === 403 && errorClass === "rate-limit")) {
+    if (status === 429 || (status === 403 && (errorClass === "rate-limit" || errorClass === "quota-window-exhausted"))) {
       const retryAfterMs = Number(error.retryAfterMs || 0);
-      const eligibleAt = new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
-      recordCooldown(root, model, bucket, eligibleAt, "rate-limited");
+      const quotaExhausted = errorClass === "quota-window-exhausted";
+      const eligibleAt = quotaExhausted
+        ? alibabaQuotaEligibleAt(env)
+        : new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
+      recordCooldown(root, model, bucket, eligibleAt, quotaExhausted ? "quota-window-exhausted" : "rate-limited");
       recordProviderBackoff(root, {
         provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
         endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
-        eligibleAt, retryAfterMs, status, classification: "rate-limited", source: "llm-client-alibaba",
+        eligibleAt, retryAfterMs: quotaExhausted ? Math.max(0, Date.parse(eligibleAt) - Date.now()) : retryAfterMs,
+        status, classification: quotaExhausted ? "quota-window-exhausted" : "rate-limited", source: "llm-client-alibaba",
       });
     }
     throw error;
@@ -1028,6 +1046,10 @@ export function resolveModelRate(root, provider, model) {
     },
     alibaba: {
       "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
+      // The configured visual fallback lanes are user-authorized free-quota routes. Keep their
+      // known-zero accounting explicit until the next capability refresh records provider pricing.
+      "qwen3.5-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
+      "qwen3.5-122b-a10b": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
     },
     gemini: {
       "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 }, // free tier

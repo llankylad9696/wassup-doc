@@ -31,6 +31,14 @@ recordProviderBackoff(qwenBackoffRoot,{provider:"alibaba",model:"qwen3-vl-b",mod
 const qwenCluster=providerBackoffSnapshot(qwenBackoffRoot,{provider:"alibaba",model:"qwen3-vl-c",endpoint:"chat-completions",modelPrefix:"qwen3",nowMs:qwenT0+45_000,policy:qwenPolicy});
 assert.equal(qwenCluster.providerCooling,true,"staggered 429/403 failures activate one shared provider defer"); assert.deepEqual(qwenCluster.distinctRecentModels,["qwen3-vl-a","qwen3-vl-b"]);
 assert.equal(providerBackoffSnapshot(qwenBackoffRoot,{provider:"alibaba",model:"qwen3-vl-c",endpoint:"chat-completions",modelPrefix:"qwen3",nowMs:qwenT0+16*60_000,policy:qwenPolicy}).providerCooling,false,"provider admission recovers after the bounded cooldown and observation window");
+const qwenExhaustedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-qwen-exhausted-"));
+const qwenExpiry=new Date(qwenT0+30*24*60*60*1000).toISOString();
+recordProviderBackoff(qwenExhaustedRoot,{provider:"alibaba",model:"qwen3-vl-dead",modelPrefix:"qwen3",endpoint:"chat-completions",status:403,classification:"quota-window-exhausted",eligibleAt:qwenExpiry,retryAfterMs:0,nowMs:qwenT0,policy:qwenPolicy});
+const exhausted=providerBackoffSnapshot(qwenExhaustedRoot,{provider:"alibaba",model:"qwen3-vl-dead",endpoint:"chat-completions",modelPrefix:"qwen3",nowMs:qwenT0+16*60_000,policy:qwenPolicy});
+assert.equal(exhausted.modelCooling,true,"free-quota exhaustion remains quarantined beyond the ordinary 15-minute backoff");
+assert.equal(exhausted.providerCooling,false,"one exhausted model must not suppress healthy Qwen siblings");
+assert.equal(providerBackoffSnapshot(qwenExhaustedRoot,{provider:"alibaba",model:"qwen3-vl-live",endpoint:"chat-completions",modelPrefix:"qwen3",nowMs:qwenT0+16*60_000,policy:qwenPolicy}).modelCooling,false,"healthy sibling remains eligible after a model-specific exhaustion");
+fs.rmSync(qwenExhaustedRoot,{recursive:true,force:true});
 fs.rmSync(qwenBackoffRoot,{recursive:true,force:true});
 await refreshProviderLimits({root,fetchCatalog:async p=>({...p,documented:{...p.documented,"test":{}}}),now:new Date(now)}); assert.equal(providerLimitsStatus({root,now:new Date(now)}).stale,false);
 for(const status of [401,403,400]) assert.equal(observeProviderResponse({status}).retryable,false); assert.equal(observeProviderResponse({status:503}).source,"response"); assert.equal(observeProviderResponse({status:429,headers:{}}).eligibleAt,null); console.log("test_provider_rate_limits: PASS (normalized adapters, shared scopes, clocks, fallback, persistence, reservations, refresh) ");

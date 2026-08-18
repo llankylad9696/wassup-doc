@@ -46,6 +46,11 @@ const BACKOFF_CLASSES = new Set(["rate-limited", "quota-window-exhausted", "shar
 const backoffDate = value => { const at = Date.parse(value || ""); return Number.isFinite(at) ? at : 0; };
 const isBackoffObservation = row => BACKOFF_CLASSES.has(String(row?.classification || "").toLowerCase()) ||
   [429, 403].includes(Number(row?.status || 0));
+// A free-quota exhaustion is model-specific evidence. It must suppress that exact model, but
+// must never be counted toward the sibling-model cluster that creates a wildcard provider hold:
+// independent Qwen models can exhaust independently and healthy lanes must remain usable.
+const contributesToProviderCluster = row => isBackoffObservation(row) &&
+  String(row?.classification || "").toLowerCase() !== "quota-window-exhausted";
 
 function backoffRows(state, {provider, endpoint = "*"} = {}) {
   return Object.values(state?.observations || {}).filter(row =>
@@ -75,7 +80,7 @@ export function providerBackoffSnapshot(root, options = {}) {
   const providerEligible = wildcard.map(row => Math.max(backoffDate(row.eligibleAt), backoffDate(row.observedAt) + effectiveBackoffMs(row, policy)))
     .filter(at => at > nowMs);
   const recentModels = new Set(rows
-    .filter(row => row.model && row.model !== "*" && (!modelPrefix || String(row.model).startsWith(modelPrefix)) &&
+    .filter(row => contributesToProviderCluster(row) && row.model && row.model !== "*" && (!modelPrefix || String(row.model).startsWith(modelPrefix)) &&
       nowMs - backoffDate(row.observedAt) >= 0 && nowMs - backoffDate(row.observedAt) <= policy.observationWindowMs)
     .map(row => String(row.model)));
   const providerClustered = Boolean(modelPrefix) && recentModels.size >= Number(policy.providerStrikeThreshold || 2);
@@ -127,11 +132,11 @@ export function recordProviderBackoff(root, options = {}) {
     });
 
     const rows = backoffRows(state, {provider, endpoint});
-    const recentModels = new Set(rows.filter(row => row.model && row.model !== "*" &&
+    const recentModels = new Set(rows.filter(row => contributesToProviderCluster(row) && row.model && row.model !== "*" &&
       (!options.modelPrefix || String(row.model).startsWith(String(options.modelPrefix))) &&
       nowMs - backoffDate(row.observedAt) >= 0 && nowMs - backoffDate(row.observedAt) <= policy.observationWindowMs)
       .map(row => String(row.model)));
-    recentModels.add(model);
+    if (String(options.classification || "rate-limited").toLowerCase() !== "quota-window-exhausted") recentModels.add(model);
     let providerEligibleAt = null;
     if (options.modelPrefix && recentModels.size >= Number(policy.providerStrikeThreshold || 2)) {
       const wildcardKey = canonicalScopeKey({provider, scope, scopeIdHash: options.scopeIdHash, model: "*", endpoint});
