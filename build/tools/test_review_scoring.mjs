@@ -17,7 +17,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
+import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict} from "./lib/media_review_ledger.mjs";
 import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
@@ -396,6 +396,16 @@ check("ledger: exact media with a different channel prompt is a cache miss",()=>
   recordLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt,verdict:{selection:{}},episodeId:"channel-a",authoredBy:{provider:"google",model:"gemini-review"}});
   assert.ok(lookupLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt}));
   assert.equal(lookupLedgerVerdict(root,{...base,reviewInputSha256:technologyPrompt}),null,"a verdict crossed channel-specific prompt identity");
+});
+
+check("ledger: prompt-hash recovery survives reviewer orchestration changes",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-prompt-recovery-"));
+  const base={provider:"pexels",providerId:"shared-image",contentSha256:"a".repeat(64),mediaType:"image"};
+  const promptSha=crypto.createHash("sha256").update("exact channel prompt and rubric").digest("hex");
+  recordLedgerVerdict(root,{...base,reviewInputSha256:"b".repeat(64),verdict:{selection:{scorecard:{semantic:8}}},episodeId:"EP-prompt",authoredBy:{provider:"google",model:"gemma-review",promptSha256:promptSha}});
+  assert.ok(lookupLedgerVerdictByPrompt(root,{...base,promptSha256:promptSha}),"exact prompt and bytes should recover a prior verdict after orchestration-only changes");
+  assert.equal(lookupLedgerVerdictByPrompt(root,{...base,promptSha256:crypto.createHash("sha256").update("different channel prompt").digest("hex")}),null,"changed prompt must miss");
+  assert.equal(lookupLedgerVerdictByPrompt(root,{...base,contentSha256:"c".repeat(64),promptSha256:promptSha}),null,"changed bytes must miss");
 });
 
 check("ledger: transport recovery may reuse only same-episode bytes and verbatim beat evidence",()=>{

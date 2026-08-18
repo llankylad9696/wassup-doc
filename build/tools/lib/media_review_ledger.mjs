@@ -315,6 +315,37 @@ export function lookupLedgerVerdict(root, { provider, providerId, contentSha256,
   }
 }
 
+// Recovery-only compatibility lookup for a reviewer orchestration change. The exact normal
+// lookup remains keyed by reviewInputSha256 (which includes the contract); this path is narrower:
+// it requires the same provider identity, exact reviewed bytes, and the exact prompt hash that
+// was sent to the model. A routing/checkpoint refactor can therefore recover an already-authored
+// verdict without retransmitting media, while a changed prompt still misses safely. Callers must
+// opt in explicitly and use it only for a current-batch, ledger-only migration.
+export function lookupLedgerVerdictByPrompt(root, {
+  provider, providerId, contentSha256, promptSha256, mediaType,
+}) {
+  if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256 || "")) || !/^[a-f0-9]{64}$/i.test(String(promptSha256 || ""))) return null;
+  const db = openLedger(root);
+  if (!db) return null;
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM reviews
+      WHERE provider = ? AND provider_id IS ? AND content_sha256 = ? AND review_eligible = 1
+      ORDER BY last_recorded_at DESC
+    `).all(String(provider), providerId == null ? null : String(providerId), String(contentSha256));
+    for (const row of rows) {
+      if (mediaType && row.media_type && String(row.media_type) !== String(mediaType)) continue;
+      const authoredBy = parseJson(row.authored_by_json);
+      if (String(authoredBy?.promptSha256 || "").toLowerCase() !== String(promptSha256).toLowerCase()) continue;
+      const entry = rowToEntry(row);
+      if (entry) return entry;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 // A transport-only retry may encounter a producer rebind that changes descriptive candidate
 // metadata (query/title) without changing the reviewed bytes or the beat's actual requirements.
 // The exact prompt key above must remain the normal cross-channel authority, so this deliberately

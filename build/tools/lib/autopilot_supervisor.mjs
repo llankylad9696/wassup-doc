@@ -2866,6 +2866,11 @@ export class AutopilotSupervisor {
           const marker = readJson(markerPath);
           if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && sparseNames.length && (marker.names || []).length > sparseNames.length)
             atomicJson(markerPath, {...marker, names: sparseNames, narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
+          const selections = readJson(path.join(this.root, "assets", "history", "_review", "selections.json"));
+          const selectedNames = Object.entries(candidates?.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort();
+          const verdictNames = Object.keys(selections?.candidateVerdicts || {});
+          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && !marker.hydrateLedger && selectedNames.length > (marker.names || []).length && verdictNames.length < selectedNames.length)
+            atomicJson(markerPath, {...marker, names: selectedNames, hydrateLedger: true, ledgerHydrationAt: this.timestamp(), migration: "recover exact prior verdicts by prompt and content hash"});
           const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
           const actionPath = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
           const manifest = readJson(recoveryPath);

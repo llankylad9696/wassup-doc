@@ -33,7 +33,7 @@ import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selectio
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
-import { lookupLedgerVerdict, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
+import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
 // lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
@@ -86,6 +86,7 @@ const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review"
 const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
+let LEDGER_RECOVERY_ONLY = false;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
 const transportRetryClasses = new Map();
@@ -243,6 +244,7 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     FRONTIER_ONLY = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === EP && marker.batchHash === sheet.batchHash;
+    LEDGER_RECOVERY_ONLY = FRONTIER_ONLY && marker?.hydrateLedger === true;
   } catch { /* malformed marker remains inert */ }
 }
 // A transport retry has strict precedence over any older semantic-frontier marker. The prior
@@ -663,8 +665,10 @@ selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN
 // final verifier still checks every row and selection.
 const resumableFrontier = ALL &&
   selectionDoc.batchHash === sheet.batchHash &&
-  (TRANSPORT_ONLY || selectionDoc.reviewContractSha256 === REVIEW_CONTRACT_SHA256) &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
+// The reviewer file also contains orchestration and routing code. A change there must not erase
+// a current-batch checkpoint when the exact prompt/rubric and reviewed bytes are unchanged; the
+// per-row authored prompt hash below is the semantic compatibility proof.
 // A transport-only retry may be the first run after a control-plane patch. The exact prior
 // review graph is still valid when its batch, payload, prompt, and rubric identity are unchanged;
 // the transport patch itself must not make every SQLite verdict miss. Prefer the contract recorded
@@ -969,6 +973,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
   let transportContextRecovery = false;
+  let promptRecovery = false;
   if (!ledgerHit && options.transportRecovery === true) {
     ledgerHit = lookupLedgerVerdictForTransportRecovery(ROOT, {
       provider: candidate.provider,
@@ -980,6 +985,16 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       mustAvoid: record.mustAvoid,
     });
     transportContextRecovery = Boolean(ledgerHit);
+  }
+  if (!ledgerHit && options.promptRecovery === true) {
+    ledgerHit = lookupLedgerVerdictByPrompt(ROOT, {
+      provider: candidate.provider,
+      providerId: candidate.providerId,
+      contentSha256,
+      promptSha256: crypto.createHash("sha256").update(prompt).digest("hex"),
+      mediaType: candidate.mediaType,
+    });
+    promptRecovery = Boolean(ledgerHit);
   }
   // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
   // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
@@ -1018,7 +1033,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     // ledger named no reviewer at all and could not be attested.
     reviewerModels.add(`${ledgerHit.authoredBy.provider}/${ledgerHit.authoredBy.model}`);
     const v = ledgerHit.verdict;
-    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : "ledger" };
+    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
   }
 
   const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
@@ -1250,9 +1265,18 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const stored = (selectionDoc.candidateVerdicts?.[name] || []).find((row) => row?.id === candidate.id);
     const artifactHash = String(candidate.reviewEvidence?.artifactSha256 || "");
     const storedSelection = stored?.selection && typeof stored.selection === "object" ? stored.selection : null;
+    const checkpointPromptMatches = (() => {
+      const authoredPrompt = storedSelection?.authoredBy?.promptSha256 || stored?.authoredBy?.promptSha256;
+      if (!/^[a-f0-9]{64}$/i.test(String(authoredPrompt || ""))) return false;
+      try {
+        const built = buildReview(record, candidate);
+        return !built.error && crypto.createHash("sha256").update(built.prompt).digest("hex") === String(authoredPrompt).toLowerCase();
+      } catch { return false; }
+    })();
     const checkpoint = stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
+      checkpointPromptMatches &&
       (storedSelection ? storedSelection.scorecard && typeof storedSelection.scorecard === "object" : true)
       ? {
           ok: true,
@@ -1273,7 +1297,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
           cacheHit: "frontier-checkpoint",
         }
       : null;
-    const result = checkpoint || await reviewCandidate(name, record, candidate, comparative?.get(candidate.id) || null);
+    const result = checkpoint || await reviewCandidate(name, record, candidate, comparative?.get(candidate.id) || null, LEDGER_RECOVERY_ONLY ? {ledgerOnly: true, promptRecovery: true} : {});
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
@@ -1696,7 +1720,7 @@ async function hydrateLedgerFrontier(names) {
     }
     const rows = [];
     for (const candidate of byId.values()) {
-      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, transportRecovery: TRANSPORT_ONLY, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
+      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, promptRecovery: LEDGER_RECOVERY_ONLY, transportRecovery: TRANSPORT_ONLY, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
       if (!result.ok) continue;
       rows.push(verdictRowFromResult(result));
       restored += 1;
