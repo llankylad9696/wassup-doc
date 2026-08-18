@@ -226,7 +226,7 @@ export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
   return queues;
 }
 
-export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}} = {}) {
+export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}, candidateVerdicts = {}} = {}) {
   const assignmentPairs = [], seen = new Set();
   for (const row of Array.isArray(queues.assignmentConflict) ? queues.assignmentConflict : []) {
     const record = candidateItems?.[row.name] || {};
@@ -270,7 +270,36 @@ export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = 
       reason: row.reason,
     };
   });
-  return {assignmentPairs, actionRows};
+  // A semantic gap is not permission to replay the whole review stage.  It is still useful to
+  // spend one bounded review slot when the current batch already contains an unjudged candidate
+  // (or the gap names an exact candidate whose ledger row is missing).  Keep this separate from
+  // assignment recovery so the routing remains auditable and the one-candidate-per-gap bound is
+  // obvious.  No provider search is created here; S14 only materializes the selected current-batch
+  // identities and S15 reviews those identities once.
+  const semanticPairs = [];
+  for (const row of Array.isArray(queues.semantic) ? queues.semantic : []) {
+    const record = candidateItems?.[row.name] || {};
+    const verdictIds = new Set((Array.isArray(candidateVerdicts?.[row.name]) ? candidateVerdicts[row.name] : []).map(verdict => verdict?.id).filter(Boolean));
+    const currentShortlist = new Set(Array.isArray(shortlistItems?.[row.name]) ? shortlistItems[row.name] : []);
+    const candidates = (Array.isArray(record.candidates) ? record.candidates : [])
+      .filter(candidate => candidate?.id && candidate.mediaType === record.mediaType && !verdictIds.has(candidate.id));
+    if (!candidates.length) continue;
+    const exactMissing = String(row.reason || "").match(/no current ledger verdict for\s+([^\s]+)/i)?.[1] || null;
+    const exactCandidate = exactMissing ? candidates.find(candidate => candidate.id === exactMissing) : null;
+    const candidate = exactCandidate || candidates
+      .filter(item => !currentShortlist.has(item.id))
+      .sort((a, b) => Number(Boolean(b.reviewEvidence?.artifactSha256)) - Number(Boolean(a.reviewEvidence?.artifactSha256))
+        || Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0)
+        || String(a.id).localeCompare(String(b.id)))[0];
+    if (!candidate) continue;
+    semanticPairs.push({
+      name: row.name,
+      candidateId: candidate.id,
+      reason: exactCandidate ? "typed-semantic-ledger-miss" : "typed-semantic-gap",
+      relevance: Number(candidate.relevanceScore || 0),
+    });
+  }
+  return {assignmentPairs, actionRows, semanticPairs};
 }
 
 // Assignment conflicts are not synonymous with missing S14 materialization.  A replacement
@@ -2799,23 +2828,25 @@ export class AutopilotSupervisor {
             : storedCounters || { retries: 0, noProgress: 0 };
       if (counters.retries >= policy.retryLimit)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
-      // A typed S15 boundary gets one sparse assignment-frontier materialization pass before
-      // invoking S15 again. Existing verdicts are reused; only one best unshortlisted candidate
-      // per assignment-conflict beat is requested, while action-window rows remain bound to their
-      // already materialized sources. This prevents the old full-review replay loop.
+      // A typed S15 boundary gets one sparse residual-frontier materialization pass before invoking
+      // S15 again. Existing verdicts are reused; at most one candidate is activated per assignment
+      // or semantic gap, while action-window rows remain bound to their already materialized
+      // sources. This prevents the old full-review replay loop.
       if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
         const shortlistItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {}; } catch { return {}; } })();
+        const candidateVerdicts = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json"))?.candidateVerdicts || {}; } catch { return {}; } })();
         if (!manifest || manifest.episode !== job.episode || manifest.batchHash !== (job.state?.qualityGapRecovery?.batchHash || manifest.batchHash)) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap recovery manifest is missing or not current", recordedAt: this.timestamp()}});
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
         }
-        const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems});
-        const materializationPlan = assignmentRecoveryMaterializationPlan({root: this.root, batchHash: manifest.batchHash, pairs: requests.assignmentPairs, candidateItems});
+        const requests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts});
+        const frontierPairs = [...requests.assignmentPairs, ...requests.semanticPairs];
+        const materializationPlan = assignmentRecoveryMaterializationPlan({root: this.root, batchHash: manifest.batchHash, pairs: frontierPairs, candidateItems});
         const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
-        atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed assignment recovery", requestedAt: this.timestamp(), pairs: requests.assignmentPairs});
+        atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed residual recovery", requestedAt: this.timestamp(), pairs: frontierPairs, assignmentPairs: requests.assignmentPairs, semanticPairs: requests.semanticPairs});
         const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
         atomicJson(actionFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed action-window recovery", requestedAt: this.timestamp(), rows: requests.actionRows});
         const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
@@ -2825,6 +2856,7 @@ export class AutopilotSupervisor {
         // turns a bounded 14-pair repair into a broad 158-beat replay.
         const sparseFrontierNames = [...new Set([
           ...requests.assignmentPairs.map(row => row.name),
+          ...requests.semanticPairs.map(row => row.name),
           ...requests.actionRows.map(row => row.name),
         ])].sort();
         atomicJson(sparseReviewFile, {
@@ -2845,8 +2877,8 @@ export class AutopilotSupervisor {
             return {status: statusForFailure(classification), stage: "S14", reason: "typed-assignment-frontier-failed"};
           }
         }
-        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentPairs: requests.assignmentPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
-        return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length};
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
+        return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length};
       }
       let result;
       const typedFrontierConsumed = before.id === "S15" && typedRecoveryState?.status === "frontier-materialized";

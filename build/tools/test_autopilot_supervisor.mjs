@@ -176,6 +176,28 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   const requests=buildTypedReviewRecoveryRequests({queues, candidateItems:{assignment:{mediaType:"image",candidates:[{id:"shortlisted",mediaType:"image",relevanceScore:1},{id:"fresh",mediaType:"image",relevanceScore:2,reviewEvidence:{artifactSha256:"a"}},{id:"other",mediaType:"image",relevanceScore:99}]}}, shortlistItems:{assignment:["shortlisted"],action:["action-candidate"]}});
   assert.deepEqual(requests.assignmentPairs,[{name:"assignment",candidateId:"fresh",reason:"typed-global-assignment-conflict",relevance:2}],"assignment recovery requests one best unshortlisted candidate with existing evidence first");
   assert.deepEqual(requests.actionRows,[{name:"action",candidateIds:["action-candidate"],reason:"unusable actionVisibleFrom/actionVisibleUntil window"}],"action recovery preserves already materialized shortlist candidates");
+  const semanticExpansion=buildTypedReviewRecoveryRequests({
+    queues:{semantic:[
+      {name:"ledger-miss",reason:"no current ledger verdict for provider:exact"},
+      {name:"semantic-gap",reason:"no candidate cleared the semantic floors"},
+    ]},
+    candidateItems:{
+      "ledger-miss":{mediaType:"image",candidates:[
+        {id:"provider:exact",mediaType:"image",relevanceScore:1,reviewEvidence:{artifactSha256:"exact"}},
+        {id:"provider:other",mediaType:"image",relevanceScore:99,reviewEvidence:{artifactSha256:"other"}},
+      ]},
+      "semantic-gap":{mediaType:"image",candidates:[
+        {id:"already-judged",mediaType:"image",relevanceScore:100},
+        {id:"unreviewed-materialized",mediaType:"image",relevanceScore:2,reviewEvidence:{artifactSha256:"fresh"}},
+      ]},
+    },
+    shortlistItems:{"ledger-miss":["provider:exact"],"semantic-gap":["already-judged"]},
+    candidateVerdicts:{"ledger-miss":[],"semantic-gap":[{id:"already-judged"}]},
+  });
+  assert.deepEqual(semanticExpansion.semanticPairs,[
+    {name:"ledger-miss",candidateId:"provider:exact",reason:"typed-semantic-ledger-miss",relevance:1},
+    {name:"semantic-gap",candidateId:"unreviewed-materialized",reason:"typed-semantic-gap",relevance:2},
+  ],"semantic recovery activates one exact ledger miss or one unreviewed current-batch candidate per gap");
   const actionExpansion=buildTypedReviewRecoveryRequests({queues:{actionWindow:[{name:"action",reason:"unusable actionVisibleFrom/actionVisibleUntil window"}]},candidateItems:{action:{mediaType:"video",timelineStartSec:0,timelineEndSec:5,candidates:[{id:"short",mediaType:"video",duration:5,relevanceScore:1},{id:"too-short",mediaType:"video",duration:2,relevanceScore:99},{id:"fresh-action",mediaType:"video",duration:7,relevanceScore:2}]}},shortlistItems:{action:["short"]}});
   assert.deepEqual(actionExpansion.actionRows[0].candidateIds,["fresh-action","short"],"action recovery adds only one deterministic unshortlisted candidate inside the bounded review budget");
   const materialRoot=fs.mkdtempSync(path.join(os.tmpdir(),"assignment-materialization-")),artifact=path.join(materialRoot,"preview.jpg");
