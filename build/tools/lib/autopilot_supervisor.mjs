@@ -869,6 +869,18 @@ export function terminalRepairEligibility(job, authority) {
       return {eligible: false, reason: "S15 recovery requires a newer engine commit"};
     return {eligible: true, reason: autoRepairAfterFailure ? "bounded S15 AUTO producer recovery" : ((failure.message.endsWith("exit 3") || failure.message.endsWith("exit 4294967295")) ? "bounded S15 review transport recovery" : "bounded S15 spend-ledger recovery"), failureFingerprint};
   }
+  const knownS15TerminalPartialFailure = failure.stage === "S15" &&
+    failure.classification === "nonretryable" &&
+    failure.message === "media:review:resolve-gaps-terminal exit: exit 1" &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status === "failed";
+  if (knownS15TerminalPartialFailure && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates terminal partial-write failure"};
+    if (state.terminalRecovery?.authorityCommit === authority.commit)
+      return {eligible: false, reason: "terminal partial-write recovery already attempted under this authority"};
+    return {eligible: true, reason: "bounded S15 terminal partial-write recovery", failureFingerprint};
+  }
   const knownS15QualityExhaustion = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
     /^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\);/.test(String(failure.message || ""));
