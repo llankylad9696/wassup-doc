@@ -1731,6 +1731,25 @@ const run = async () => {
     for (const r of requestedPairs) console.error(`  ${r.name} <- ${r.candidateId} (relevance ${r.relevance})`);
     console.error(`  recorded in ${path.relative(ROOT, requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
+
+  // A globally infeasible graph can still contain a real, complete assignment for every
+  // schedulable beat.  Preserve that evidence before refusing the unresolved binding beats:
+  // history:review can then independently verify the valid selections while the typed
+  // shortlist_gaps/misses path handles only the unresolved names.  The old all-or-nothing
+  // branch discarded this valid subset, so terminal gap conversion left selections.json empty
+  // and made the independent verifier reject otherwise usable review evidence.
+  const writeAssignmentSelections = (candidateAssignment) => {
+    if (candidateAssignment?.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") return 0;
+    let written = 0;
+    for (const chosen of candidateAssignment.selections || []) {
+      const scored = scoredBeats.get(chosen.name);
+      if (!scored) throw new Error(`assignment selected ${chosen.name} without a scored review result`);
+      const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
+      selectionDoc.items[chosen.name] = assembled.selection;
+      written += 1;
+    }
+    return written;
+  };
   if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE") {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
     // behaviour this stage exists to replace, and it would write an edit that violates the cap.
@@ -1744,6 +1763,11 @@ const run = async () => {
       // is a defect to diagnose, never a licence to start reviewing everything.
       console.error(`  REVIEW FRONTIER: ${frontier.status}${frontier.bound ? ` -- bound reached: ${frontier.bound}` : ""}`);
       if (frontier.reason) console.error(`    ${frontier.reason}`);
+    }
+    const partialCount = writeAssignmentSelections(resolved.assignmentOverSchedulable);
+    if (partialCount) {
+      flush();
+      console.error(`llm_review_media: preserved ${partialCount} schedulable selection(s); unresolved binding beats remain typed review-quality gaps.`);
     }
     console.error(`llm_review_media: ${assignment.status} -- refusing to write a selection set that cannot satisfy MAX_ASSET_REUSE ${MAX_ASSET_REUSE} / MIN_REUSE_GAP ${MIN_REUSE_GAP}.`);
     flush();
@@ -1778,7 +1802,9 @@ const run = async () => {
 
   // PHASE 3 -- ASSEMBLE. Turn each chosen candidate into its evidence-carrying selection record.
   for (const chosen of assignment.selections) {
-    const assembled = assembleSelection(scoredBeats.get(chosen.name), chosen.assetId, chosen.reviewTier);
+    const scored = scoredBeats.get(chosen.name);
+    if (!scored) throw new Error(`assignment selected ${chosen.name} without a scored review result`);
+    const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
     selectionDoc.items[chosen.name] = assembled.selection;
     const traded = chosen.concededTo ? ` (second choice; ${chosen.concededTo.preferredId} at ${chosen.concededTo.preferredWeighted.toFixed(1)} went elsewhere to keep the video schedulable)` : "";
     console.log(`  ${chosen.name}: pick ${chosen.assetId} at ${chosen.weighted.toFixed(1)}/100${traded}`);
