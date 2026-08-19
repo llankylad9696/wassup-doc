@@ -1797,7 +1797,10 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const failures = [];
   let rateLimitBlocked = false;
   let totalCostUsd = 0;
-  await hydrateLedgerFrontier(names);
+  // Hydration follows the same sparse work frontier as provider review. Passing the full episode
+  // list here turned a three-beat assignment/action retry into hundreds of ledger lookups and made
+  // stale marker metadata appear to reopen broad work even though no provider call was required.
+  await hydrateLedgerFrontier(reviewNames);
   // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
   // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
   // what a reuse-cap failure IS. Writing verdicts only alongside a winning pick threw away the
