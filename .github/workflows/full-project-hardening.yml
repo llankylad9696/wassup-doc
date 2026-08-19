@@ -83,6 +83,12 @@ jobs:
             'test_live_*.mjs',
             'test_*integration_live*.mjs'
           )
+          # Some test entrypoints intentionally require the same safety flag their package script
+          # supplies. Keep the exhaustive inventory broad without turning a wrong invocation into a
+          # product failure.
+          $requiredArgs = @{
+            'test_execution_blueprint.mjs' = @('--temp-map-projection')
+          }
           $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
           Write-Host "Discovered $($tests.Count) test entrypoints."
           $failed = @()
@@ -99,7 +105,8 @@ jobs:
               continue
             }
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            & node $test.FullName
+            $argsForTest = if ($requiredArgs.ContainsKey($test.Name)) { $requiredArgs[$test.Name] } else { @() }
+            & node $test.FullName @argsForTest
             $code = $LASTEXITCODE
             $sw.Stop()
             if ($code -eq 0) {
@@ -112,3 +119,16 @@ jobs:
           }
           Write-Host "FULL_TEST_PROBE passed=$($passed.Count) failed=$($failed.Count) skipped=$($skipped.Count)"
           if ($failed.Count) { Write-Host ("FAILED_TESTS=" + ($failed -join ',')) }
+      - name: Diagnose legacy Defect 004 boundary
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $file = 'build/tools/test_phase35_defect004.mjs'
+          $debug = 'build/tools/test_phase35_defect004_debug.mjs'
+          $source = Get-Content $file -Raw
+          $old = 'for(const stage of stages)assert.equal(supervisor.run().status,"progressed",stage.id);'
+          $new = 'for(const stage of stages){const __result=supervisor.run();console.log("D004_STAGE_RESULT",stage.id,JSON.stringify(__result));assert.equal(__result.status,"progressed",stage.id);}'
+          if (-not $source.Contains($old)) { throw 'Defect004 diagnostic patch target moved' }
+          [IO.File]::WriteAllText($debug, $source.Replace($old, $new))
+          try { node $debug } finally { Remove-Item $debug -Force -ErrorAction SilentlyContinue }
