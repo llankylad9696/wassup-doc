@@ -1867,8 +1867,14 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     // failed on merit is exactly the kind one more judgement can rescue".
     // A transport-only retry reuses the prior exact verdict graph for every untouched beat. It
     // must not require those beats to be rescored merely to participate in the global solve.
-    const orderedNames = TRANSPORT_ONLY
-      ? names
+    // The same preservation rule applies to a semantic frontier: FRONTIER_ONLY activates a small
+    // set of new candidate/beat pairs, but the solver still owns the complete current-batch graph.
+    // Excluding untouched names here turns valid checkpoint verdicts into false
+    // `review_not_completed` gaps and can discard a previously feasible partial assignment.
+    const preservedVerdict = (name) => Array.isArray(selectionDoc.candidateVerdicts?.[name]) &&
+      selectionDoc.candidateVerdicts[name].length > 0;
+    const orderedNames = TRANSPORT_ONLY || FRONTIER_ONLY
+      ? names.filter((n) => !FRONTIER_ONLY || scoredBeats.has(n) || beatState.has(n) || preservedVerdict(n))
       : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
