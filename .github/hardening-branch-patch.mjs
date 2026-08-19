@@ -9,14 +9,12 @@ function replaceExact(file, before, after, {all = false} = {}) {
   // exact source matching, then write canonical LF back out so the artifact is byte-stable across
   // Windows and Linux checkouts.
   const source = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
-  const count = source.split(before).length - 1;
-  if (count === 0) {
-    if (source.includes(after)) {
-      console.log(`already patched: ${file}`);
-      return false;
-    }
-    throw new Error(`${file}: patch target not found`);
+  if (source.includes(after)) {
+    console.log(`already patched: ${file}`);
+    return false;
   }
+  const count = source.split(before).length - 1;
+  if (count === 0) throw new Error(`${file}: patch target not found`);
   if (!all && count !== 1) throw new Error(`${file}: expected one patch target, found ${count}`);
   fs.writeFileSync(file, all ? source.split(before).join(after) : source.replace(before, after));
   console.log(`patched: ${file} (${count} replacement${count === 1 ? "" : "s"})`);
