@@ -3669,6 +3669,12 @@ export class AutopilotSupervisor {
           }
           const message = `review-quality widening budget exhausted after ${qualityRecovery.cycleCount}/${qualityRecovery.maxEpisodeWideningCycles} bounded cycle(s); ${qualityRecovery.gaps.length} gap(s) remain in ${path.relative(this.root, qualityRecovery.gapFile)}`;
           const qualityAuthority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+          const residualTaxonomy = summarizeReviewGapTaxonomy(qualityRecovery.gaps, terminalCandidateRows);
+          const residualClass = qualityRecovery.coverageIncomplete
+            ? "PROVIDER_COVERAGE_INCOMPLETE"
+            : (residualTaxonomy.globalAssignmentConflict || residualTaxonomy.videoActionWindowMissing
+                ? "TYPED_REVIEW_RESIDUAL"
+                : "SEMANTIC_EXHAUSTED");
           this.persist(dir, job, {
             status: "failed-nonretryable",
             deferredWorker: null,
@@ -3678,12 +3684,14 @@ export class AutopilotSupervisor {
               message,
               batchHash: qualityRecovery.batchHash,
               gapFile: path.relative(this.root, qualityRecovery.gapFile).replaceAll("\\", "/"),
+              residualClass,
+              gapTaxonomy: residualTaxonomy,
               recordedAt: this.timestamp(),
               engineContract: qualityAuthority.manifest?.commit
                 ? {commit: qualityAuthority.manifest.commit, gatePinnedAt: qualityAuthority.manifest.pinnedAt || null}
                 : null,
             },
-            qualityGapRecovery: {...qualityRecovery, exhaustedAt: this.timestamp()},
+            qualityGapRecovery: {...qualityRecovery, residualClass, gapTaxonomy: residualTaxonomy, exhaustedAt: this.timestamp()},
           });
           return {status: "failed-nonretryable", stage: before.id, reason: "review-resourcing-exhausted", gaps: qualityRecovery.gaps.length, batchHash: qualityRecovery.batchHash};
         }
