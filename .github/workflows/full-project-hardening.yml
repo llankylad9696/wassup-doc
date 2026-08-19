@@ -45,6 +45,7 @@ jobs:
           path: |
             build/tools/test_llm_cost.mjs
             build/tools/test_review_scoring.mjs
+            build/tools/test_phase35_defect004.mjs
           if-no-files-found: error
           retention-days: 1
       - name: Runtime versions
