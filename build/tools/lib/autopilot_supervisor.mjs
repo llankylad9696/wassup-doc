@@ -6,7 +6,7 @@ import path from "node:path";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
-import { inspectGateIntegrity, GATE_FILES_AUTO } from "./gate_integrity.mjs";
+import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
@@ -1501,6 +1501,24 @@ function committedAutoCaptureProof(root, manifest, head, gate) {
   return {at: committedAt, files: changed.map(file => ({file, committed: true, hashCapturedBy: manifest.commit}))};
 }
 
+// A documentation/state commit after a protected pin must not invalidate the same
+// protected engine identity.  This proof is deliberately narrower than AUTO capture:
+// every committed path between the pin and HEAD must be outside the complete gate-file
+// set, and the current gate inspection must still be clean.  It carries the original
+// protected commit as the engine identity; it never becomes a new approval or baseline.
+function committedNonProtectedCaptureProof(root, manifest, head, gate) {
+  if (!root || !manifest?.commit || !head || manifest.commit === head || gate?.ok !== true) return null;
+  const changedResult = spawnSync("git", ["diff", "--name-only", `${manifest.commit}..${head}`], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (changedResult.status !== 0) return null;
+  const changed = String(changedResult.stdout || "").split(/\r?\n/).map(x => x.trim().replaceAll("\\", "/")).filter(Boolean);
+  const protectedFiles = new Set(GATE_FILES);
+  if (!changed.length || changed.some(file => protectedFiles.has(file))) return null;
+  const commitResult = spawnSync("git", ["show", "-s", "--format=%cI", head], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  const committedAt = String(commitResult.stdout || "").trim();
+  if (commitResult.status !== 0 || !Number.isFinite(Date.parse(committedAt)) || Date.parse(committedAt) <= Date.parse(manifest.pinnedAt || 0)) return null;
+  return {at: committedAt, files: changed.map(file => ({file, committed: true, hashCapturedBy: manifest.commit}))};
+}
+
 export function resolveTerminalRepairAuthority({root = null, manifest, head, gate} = {}) {
   if (!manifest?.reapproval || !manifest.commit)
     return {ok: false, reason: "gate baseline is not a user reapproval", manifest, head};
@@ -1513,8 +1531,27 @@ export function resolveTerminalRepairAuthority({root = null, manifest, head, gat
   let autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
     .slice().reverse().find(entry => entry?.commit === head && Array.isArray(entry.files) && entry.files.length > 0);
   const captureProof = !autoApproval ? committedAutoCaptureProof(root, manifest, head, gate) : null;
-  if (!autoApproval && !captureProof)
+  const nonProtectedProof = !autoApproval && !captureProof ? committedNonProtectedCaptureProof(root, manifest, head, gate) : null;
+  if (!autoApproval && !captureProof && !nonProtectedProof)
     return {ok: false, reason: "current AUTO commit has no recorded self-repin", manifest, head};
+  if (!autoApproval && !captureProof && nonProtectedProof) {
+    return {
+      ok: true,
+      commit: manifest.commit,
+      protectedCommit: manifest.commit,
+      pinnedAt,
+      pinnedBy: manifest.pinnedBy,
+      authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null),
+      delegationId: manifest.delegationId || null,
+      reason: manifest.reason || "",
+      manifest,
+      head,
+      nonProtectedCommit: head,
+      nonProtectedCommitAt: nonProtectedProof.at,
+      nonProtectedCommitFiles: nonProtectedProof.files,
+      autoApprovalCompatibility: "protected-pin-survives-nonprotected-commit",
+    };
+  }
   if (!autoApproval) autoApproval = captureProof;
   return {
     ok: true,
