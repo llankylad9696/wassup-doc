@@ -19,7 +19,11 @@ assert.match(workflow, /permissions:\s*\n\s*contents:\s*read\b/m, "hardening CI 
 assert.doesNotMatch(workflow, /continue-on-error\s*:\s*true/i, "no required hardening step may be advisory");
 assert.doesNotMatch(workflow, /\bgit\s+(?:push|commit|add)\b/i, "hardening CI must never manufacture or publish source changes");
 assert.doesNotMatch(workflow, /hardening-branch-patch|one-shot-dead-code-cleanup/i, "retired runtime patch workflows must not return");
-assert.doesNotMatch(workflow, /Start-Sleep\b|(?:^|\s)sleep\s+\d+/im, "hardening CI must not park on arbitrary sleep timers");
+assert.doesNotMatch(
+  workflow,
+  /Start-Sleep\b|(?:^|\s)sleep\s+\d+|\btimeout(?:\.exe)?\s+\/t\s+\d+|\bping(?:\.exe)?\s+[^\r\n]*\s-n\s+[2-9]\d*\b/im,
+  "hardening CI must not park on arbitrary sleep/delay timers",
+);
 
 const CHECKOUT_SHA = "d23441a48e516b6c34aea4fa41551a30e30af803";
 const SETUP_NODE_SHA = "249970729cb0ef3589644e2896645e5dc5ba9c38";
@@ -70,4 +74,4 @@ if (fs.existsSync(githubRoot)) {
 }
 assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
 
-console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, no hidden failures/runtime test patching/arbitrary sleep, explicit live-test opt-in)");
+console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in)");
