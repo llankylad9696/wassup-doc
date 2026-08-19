@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "qualificationRequired": true,
+  "authoritativeAutoRouting": false,
+  "catalogRefreshTtlSeconds": 3600,
+  "requestTimeoutMs": 60000,
+  "maxImagesPerRequest": 16,
+  "maxInlineMediaBytesPerItem": 10000000,
+  "maxInlineMediaBytesTotal": 24000000,
+  "gateways": {
+    "bluesminds": {
+      "baseUrl": "https://api.bluesminds.com/v1",
+      "credentialEnv": "BLUESMINDS_API_KEY",
+      "protocol": "openai-chat-completions",
+      "fundingState": "CONFIRMED_CREDIT",
+      "confirmedOpeningCreditUsd": 100,
+      "defaultRouteState": "UNQUALIFIED",
+      "allowedPurposes": ["qualification", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
+    },
+    "agentrouter": {
+      "baseUrl": "https://co.agentrouter.org/v1",
+      "credentialEnv": "AGENTROUTER_API_KEY",
+      "protocol": "openai-chat-completions",
+      "fundingState": "CONFIRMED_CREDIT",
+      "confirmedOpeningCreditUsd": 175,
+      "defaultRouteState": "UNQUALIFIED",
+      "reserveForEscalation": true,
+      "allowedPurposes": ["qualification", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
+    },
+    "orcarouter": {
+      "baseUrl": "https://api.orcarouter.ai/v1",
+      "credentialEnv": "ORCAROUTER_API_KEY",
+      "protocol": "openai-chat-completions",
+      "fundingState": "UNKNOWN",
+      "confirmedOpeningCreditUsd": null,
+      "defaultRouteState": "UNQUALIFIED",
+      "allowedPurposes": ["qualification", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
+    }
+  },
+  "qualification": {
+    "requiredChecks": [
+      "credential-present",
+      "models-discovered",
+      "text-json",
+      "single-image",
+      "multi-image",
+      "strict-review-schema",
+      "benchmark"
+    ],
+    "benchmarkPolicy": {
+      "source": "already-adjudicated-current-project-evidence",
+      "minimumCases": 20,
+      "minimumWeightedAccuracy": 0.9,
+      "minimumPanelCoverage": 0.95,
+      "minimumSubjectAccuracy": 0.92,
+      "minimumChronologyAccuracy": 0.9,
+      "maximumHallucinationRate": 0.03
+    }
+  },
+  "routing": {
+    "objective": "lowest-cost-per-correct-usable-judgment-subject-to-readiness",
+    "states": [
+      "ACTIVE_FUNDED",
+      "ACTIVE_FREE",
+      "ACTIVE_UNKNOWN_BILLING",
+      "COOLDOWN",
+      "QUOTA_EXHAUSTED",
+      "CREDIT_EXHAUSTED",
+      "AUTH_FAILED",
+      "UNQUALIFIED",
+      "DISABLED"
+    ],
+    "neverTreatCredentialAsFundingProof": true,
+    "neverTreatCatalogPresenceAsQualification": true,
+    "neverUseOpaqueAutoModelForAuthoritativeReview": true,
+    "duplicateJudgmentOnlyFor": ["independent-audit", "high-risk", "disagreement", "random-audit"]
+  }
+}
