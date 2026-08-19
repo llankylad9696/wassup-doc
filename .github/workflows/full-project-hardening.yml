@@ -41,7 +41,7 @@ jobs:
         run: |
           node --version
           npm --version
-          ffmpeg -version | Select-Object -First 1
+          node -e "import('ffmpeg-static').then(({default:p})=>{const {spawnSync}=require('node:child_process'); const r=spawnSync(p,['-version'],{encoding:'utf8'}); console.log((r.stdout||r.stderr).split(/\r?\n/)[0]); process.exit(r.status??1);})"
       - name: Dependency security audit
         continue-on-error: true
         run: npm audit
