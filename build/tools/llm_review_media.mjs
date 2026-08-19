@@ -88,6 +88,7 @@ let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
 let LEDGER_RECOVERY_ONLY = false;
 let LEDGER_MISS_ONLY = false;
+let ASSIGNMENT_ACTION_ONLY = false;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
 const transportRetryClasses = new Map();
@@ -247,6 +248,7 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     FRONTIER_ONLY = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === EP && marker.batchHash === sheet.batchHash;
     LEDGER_RECOVERY_ONLY = FRONTIER_ONLY && marker?.hydrateLedger === true;
     LEDGER_MISS_ONLY = FRONTIER_ONLY && marker?.reviewScope === "ledger-miss-only";
+    ASSIGNMENT_ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "assignment-action-only";
   } catch { /* malformed marker remains inert */ }
 }
 // A transport retry has strict precedence over any older semantic-frontier marker. The prior
@@ -288,6 +290,7 @@ if (fs.existsSync(FRONTIER_REQUEST)) {
       const byName = new Map(Object.entries(sheet.items || {}));
       for (const pair of frontier.pairs) {
         const name = String(pair?.name || ""), candidateId = String(pair?.candidateId || "");
+        if (ASSIGNMENT_ACTION_ONLY && !sparseFrontierNames.has(name)) continue;
         const record = byName.get(name);
         if (!record || !candidateId || !Array.isArray(record.candidates) || !record.candidates.some(candidate => candidate?.id === candidateId)) continue;
         sparseFrontierNames.add(name);
@@ -2025,7 +2028,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
         };
       })()
-    : LEDGER_MISS_ONLY
+    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY)
       ? (() => {
           const current = solve();
           return {
@@ -2033,7 +2036,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
             rounds: 0,
             judgments: 0,
             beatsExpanded: new Set(),
-            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "ledger-miss-only retry: semantic widening is frozen"},
+            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
           };
         })()
     : await resolveByExpansion({

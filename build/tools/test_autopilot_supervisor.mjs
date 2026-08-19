@@ -14,7 +14,8 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
-assert.match(supervisorSource, /marker\.reviewScope !== "ledger-miss-only"/, "ledger-miss-only frontier cannot widen into broad ledger hydration");
+assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
+assert.match(supervisorSource, /assignmentMaterialization\?\.readyPairs/, "an overwritten assignment/action request is restored from its protected job checkpoint");
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
 // Outcome-only candidate rebinding preserves the current pool/verdict identity and never opens

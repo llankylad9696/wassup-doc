@@ -3387,17 +3387,33 @@ export class AutopilotSupervisor {
           const candidates = readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"));
           const frontierDoc = readJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"));
           const actionDoc = readJson(path.join(this.root, "assets", "history", "_review", "action_window_recovery.json"));
+          const marker = readJson(markerPath);
+          const assignmentActionOnly = marker?.reviewScope === "assignment-action-only";
+          // A prior buggy consumer could overwrite the one-shot frontier with its ordinary
+          // adaptive requests. The protected job checkpoint retains the exact authorized pair;
+          // restore that pair through this normal supervisor transition before retrying S15.
+          const checkpointPairs = assignmentActionOnly
+            ? (job.state?.qualityGapRecovery?.typedRecovery?.assignmentMaterialization?.readyPairs || []).map(row => ({
+                name: row?.name,
+                candidateId: row?.candidateId,
+                reason: "typed-global-assignment-conflict",
+                relevance: Number(candidates?.items?.[row?.name]?.candidates?.find(candidate => candidate?.id === row?.candidateId)?.relevanceScore || 0),
+              })).filter(row => row.name && row.candidateId)
+            : null;
+          const currentFrontierPairs = checkpointPairs?.length ? checkpointPairs :
+            (frontierDoc?.schemaVersion === 1 && frontierDoc.batchHash === candidates?.batchHash && (!frontierDoc.episode || frontierDoc.episode === job.episode) && Array.isArray(frontierDoc.pairs) ? frontierDoc.pairs : []);
+          if (assignmentActionOnly && checkpointPairs?.length)
+            atomicJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"), {...frontierDoc, schemaVersion: 1, episode: job.episode, batchHash: candidates.batchHash, pairs: checkpointPairs, assignmentPairs: checkpointPairs, semanticPairs: [], restoredAt: this.timestamp(), restoration: "exact assignment/action checkpoint"});
           const sparseNames = [...new Set([
-            ...(frontierDoc?.schemaVersion === 1 && frontierDoc.batchHash === candidates?.batchHash && (!frontierDoc.episode || frontierDoc.episode === job.episode) && Array.isArray(frontierDoc.pairs) ? frontierDoc.pairs.map(row => row?.name) : []),
+            ...currentFrontierPairs.map(row => row?.name),
             ...(actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash && (!actionDoc.episode || actionDoc.episode === job.episode) && Array.isArray(actionDoc.rows) ? actionDoc.rows.map(row => row?.name) : []),
           ].filter(name => typeof name === "string" && name))].sort();
-          const marker = readJson(markerPath);
           if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && sparseNames.length && (marker.names || []).length > sparseNames.length)
-            atomicJson(markerPath, {...marker, names: sparseNames, narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
+            atomicJson(markerPath, {...marker, names: sparseNames, ...(assignmentActionOnly ? {hydrateLedger: false} : {}), narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
           const selections = readJson(path.join(this.root, "assets", "history", "_review", "selections.json"));
           const selectedNames = Object.entries(candidates?.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort();
           const verdictNames = Object.keys(selections?.candidateVerdicts || {});
-          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && marker.reviewScope !== "ledger-miss-only" && !marker.hydrateLedger && selectedNames.length > (marker.names || []).length && verdictNames.length < selectedNames.length)
+          if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && marker.reviewScope === "typed-frontier" && !marker.hydrateLedger && selectedNames.length > (marker.names || []).length && verdictNames.length < selectedNames.length)
             atomicJson(markerPath, {...marker, names: selectedNames, hydrateLedger: true, ledgerHydrationAt: this.timestamp(), migration: "recover exact prior verdicts by prompt and content hash"});
           const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
           const actionPath = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
