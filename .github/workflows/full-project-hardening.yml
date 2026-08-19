@@ -20,7 +20,7 @@ jobs:
   offline-regression:
     name: Windows offline regression
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       CI: "1"
       PRODUCTION_AGENT: agent
@@ -36,6 +36,18 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Runtime versions
+        shell: pwsh
+        run: |
+          node --version
+          npm --version
+          ffmpeg -version | Select-Object -First 1
+      - name: Dependency security audit
+        continue-on-error: true
+        run: npm audit
+      - name: Dependency freshness report
+        continue-on-error: true
+        run: npm outdated
       - name: Provider contracts
         run: npm run test:providers
       - name: Architecture regressions
@@ -48,6 +60,8 @@ jobs:
         run: node build/tools/test_recovery_resume.mjs
       - name: Autopilot supervisor
         run: node build/tools/test_autopilot_supervisor.mjs
+      - name: Autonomous controller
+        run: node build/tools/test_wassupdoc_autonomous.mjs
       - name: Episode flow
         run: npm run test:flow
       - name: Render bridge
@@ -60,3 +74,41 @@ jobs:
         run: npm run test:frontier
       - name: Phase 3.5 closure
         run: node build/tools/test_phase35_closure.mjs
+      - name: Exhaustive test inventory and probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $knownLive = @(
+            'test_live_*.mjs',
+            'test_*integration_live*.mjs'
+          )
+          $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
+          Write-Host "Discovered $($tests.Count) test entrypoints."
+          $failed = @()
+          $passed = @()
+          $skipped = @()
+          foreach ($test in $tests) {
+            $skip = $false
+            foreach ($pattern in $knownLive) {
+              if ($test.Name -like $pattern) { $skip = $true; break }
+            }
+            if ($skip) {
+              Write-Host "SKIP $($test.Name) (live/provider test)"
+              $skipped += $test.Name
+              continue
+            }
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            & node $test.FullName
+            $code = $LASTEXITCODE
+            $sw.Stop()
+            if ($code -eq 0) {
+              Write-Host ("PASS {0} {1:N2}s" -f $test.Name,$sw.Elapsed.TotalSeconds)
+              $passed += $test.Name
+            } else {
+              Write-Host ("FAIL {0} exit={1} {2:N2}s" -f $test.Name,$code,$sw.Elapsed.TotalSeconds)
+              $failed += $test.Name
+            }
+          }
+          Write-Host "FULL_TEST_PROBE passed=$($passed.Count) failed=$($failed.Count) skipped=$($skipped.Count)"
+          if ($failed.Count) { Write-Host ("FAILED_TESTS=" + ($failed -join ',')) }
