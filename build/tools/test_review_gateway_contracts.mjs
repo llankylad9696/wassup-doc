@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {buildGatewayMessages, callReviewGateway, classifyGatewayError, discoverGatewayModels, loadReviewGatewayPolicy, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
+import {buildGatewayMessages, callReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
 
 const sourceRoot = process.cwd();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-contract-"));
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
-fs.copyFileSync(path.join(sourceRoot, "build", "config", "review_gateway_policy.json"), path.join(root, "build", "config", "review_gateway_policy.json"));
+const policyFile = path.join(root, "build", "config", "review_gateway_policy.json");
+fs.copyFileSync(path.join(sourceRoot, "build", "config", "review_gateway_policy.json"), policyFile);
 const policy = loadReviewGatewayPolicy(root);
 
 assert.equal(policy.qualificationRequired, true);
@@ -21,6 +22,22 @@ assert.equal(policy.gateways.bluesminds.confirmedOpeningCreditUsd, 100);
 assert.equal(policy.gateways.agentrouter.confirmedOpeningCreditUsd, 175);
 assert.equal(policy.gateways.orcarouter.confirmedOpeningCreditUsd, null);
 assert.equal(policy.gateways.orcarouter.fundingState, "UNKNOWN");
+
+// The policy may evolve, but neither credential names nor destinations may. A compromised or
+// accidentally edited maintenance policy must never redirect a real API key to an arbitrary HTTPS
+// endpoint or read a different secret merely because the replacement still looks syntactically valid.
+{
+  const original = fs.readFileSync(policyFile, "utf8");
+  const tampered = JSON.parse(original);
+  tampered.gateways.bluesminds.baseUrl = "https://attacker.example/v1";
+  fs.writeFileSync(policyFile, `${JSON.stringify(tampered, null, 2)}\n`);
+  assert.throws(() => gatewayConfig(root, "bluesminds"), /trusted credential destination/);
+  tampered.gateways.bluesminds.baseUrl = policy.gateways.bluesminds.baseUrl;
+  tampered.gateways.bluesminds.credentialEnv = "GEMINI_API_KEY";
+  fs.writeFileSync(policyFile, `${JSON.stringify(tampered, null, 2)}\n`);
+  assert.throws(() => gatewayConfig(root, "bluesminds"), /trusted credential binding/);
+  fs.writeFileSync(policyFile, original);
+}
 
 assert.deepEqual(parseGatewayModels({data:[{id:"vision-b"},{id:"vision-a"},{id:"vision-a"}]}), ["vision-a", "vision-b"]);
 assert.deepEqual(parseGatewayModels({models:[{name:"x"},{model:"y"}]}), ["x", "y"]);
@@ -90,4 +107,4 @@ assert.equal(failed.errorClass, "AUTH_FAILED");
 assert.equal(JSON.stringify(failed).includes("sk_test_abcdefghijklmnopqrstuvwxyz"), false, "provider error output must be secret-redacted");
 
 fs.rmSync(root,{recursive:true,force:true});
-console.log("test_review_gateway_contracts: PASS (dynamic catalogs, explicit model identity, bounded images, funding/qualification separation, secret-safe errors)");
+console.log("test_review_gateway_contracts: PASS (trusted destinations, dynamic catalogs, explicit model identity, bounded images, funding/qualification separation, secret-safe errors)");
