@@ -1780,8 +1780,26 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 0 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 0 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
+    failure.gapTaxonomy?.illustrativeImageTerminal === 0 &&
+    failure.gapTaxonomy?.providerCoverageIncomplete === 0 &&
+    failure.gapTaxonomy?.providerDeferred === 0 &&
+    failure.gapTaxonomy?.rightsOrTechnicalFailure === 0 &&
+    failure.gapTaxonomy?.evidenceRequired === 0 &&
+    failure.gapTaxonomy?.factualImageSourceRequired === 0 &&
+    failure.gapTaxonomy?.reviewNotCompleted === 0 &&
+    state.qualityGapRecovery?.coverageIncomplete !== true &&
+    !state.deferredWorker &&
+    !state.qualityGapRecovery?.transportDeferred &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
-    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
+    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash &&
+    (() => {
+      if (!context.root || !job.episode || !state.qualityGapRecovery?.batchHash) return false;
+      try {
+        const candidates = readJson(path.join(context.root, "assets", "history", "_review", "candidates.json"));
+        return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
+      } catch { return false; }
+    })();
   // The current typed boundary can still contain a small, re-derived provider-coverage
   // frontier even when the older producer taxonomy called every row semantic.  Permit one
   // sparse acquisition repair under a newer protected contract; the run path writes the exact
