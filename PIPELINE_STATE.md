@@ -6,14 +6,16 @@
   persistent job is `failed-nonretryable`, with the exact typed failure
   `review-resourcing-exhausted`; there is no active owner and the canonical claim path has
   normalized the stale boundary to S14 for recovery. The current immutable candidate batch is
-  `b8f0ed1926330aa56fa9ee53fbcf21d042db937ff80394c637e2a630f164bf0c`.
-- The one-shot ledger-miss scope correction completed without widening: the intended 18-row
-  frontier was consumed, with zero assignment/action/acquisition/S12/S13/S14 work added. The
-  transport-only retry also completed and consumed its marker. Current review state preserves 149
-  provisional selections and leaves 45 typed residuals: 28 `semantic_exhausted`, 15
-  `global_assignment_conflict`, and 2 `review_not_completed` action-window rows. Provider coverage,
-  provider defer, and ledger-miss residuals are all zero. Because the residual set is mixed, the
-  S17 terminal bridge is ineligible and S16 must not apply provisional selections.
+  `9ac4ac530d34476f82445664436e3047f9d34f022dc18eb29ec8d2769a0d9b45`.
+- The one-shot assignment/action recovery completed without broad replay: no S12 search, S13
+  widening, or broad S14 materialization was added. Current review state preserves 151 provisional
+  selections and leaves 43 typed residuals: 32 `semantic_exhausted`, 9
+  `global_assignment_conflict`, and 2 `review_not_completed` action-window rows. Provider
+  coverage, provider defer, transport, and ledger-miss residuals are all zero. The existing
+  terminal resolver reports zero eligible illustrative/designed image residuals; the 29 image
+  semantic rows are product/context proof allocations and the 3 video rows remain video-specific.
+  Because the residual set is mixed and no designed-card/generated terminal is legally eligible,
+  the S17 terminal bridge is ineligible and S16 must not apply provisional selections.
 - Do not replay S08/S12, rerun unchanged S15, or add another generic recovery route. The bounded
   semantic/ledger scope budget is exhausted; further progress must be a named residual-class repair
   (solver-only assignment analysis, local action-window recovery with its required lineage, or a
@@ -44,7 +46,9 @@
 - **Next exact action:** keep the canonical supervisor parked at this terminal-quality boundary.
   Do not hand-edit the job, cursor, journal, lease, candidate batch, or review artifacts; do not
   launch S16-S30 until a globally valid final assignment exists. A future bounded residual repair
-  must consume only the 36 named gaps and preserve the 158 provisional evidence groups.
+  must consume only the 43 named gaps and preserve the 151 provisional evidence groups. No new
+  generic S15 recovery is authorized; any further work requires a separately proven residual-class
+  route or a deliberate protected policy decision for the product/context proof beats.
 - Cross-agent handoff (volatile position, accepted work, current blocker, next exact action, and
   the Codex/Sol invocation policy): **`CROSS_AGENT_HANDOFF.md`**. It is the copy-paste block for
   resuming in a different agent session; it references the doctrine files rather than restating
@@ -90,3 +94,4 @@
 - [2026-08-18 18:41] FIX [agent]: S15 transport-only retry consumed the exact one-row frontier with one fresh judgment and no S12/S13/S14 replay. The resulting healthy residual taxonomy is 23 semantic-exhausted plus 13 global-assignment-conflict gaps; 158 provisional selections remain preserved, and the supervisor correctly stopped at review-resourcing-exhausted rather than applying an incomplete assignment.
 - [2026-08-18 22:17] FIX [agent]: EP002 canonical sparse transport retry completed on the reconstructed three-row frontier: two Qwen requests succeeded, the transport marker was consumed, and the residual is now 22 semantic-exhausted plus 14 global-assignment-conflict gaps. No active owner remains; S16 is correctly blocked until a globally valid final assignment exists.
 - [2026-08-19 09:17] FIX [agent]: EP002 one-shot ledger-miss scope correction and transport reconciliation completed without semantic widening or acquisition replay. The current batch has 149 provisional selections and 45 typed residuals (28 semantic, 15 assignment, 2 action-window); no provider/transport/ledger-miss gaps remain, and S16/S17 remain correctly blocked until a valid final assignment or named residual-class resolution exists.
+- [2026-08-19 13:27] FIX [agent]: EP002 assignment/action residual recovery completed under 4b52f40 without broad replay. The current batch has 151 provisional selections and 43 typed residuals (32 semantic, 9 assignment, 2 action-window); no provider/transport/ledger-miss gaps remain. The deterministic terminal resolver found zero eligible illustrative/designed image residuals, so no cards or generated terminals were fabricated; S16/S17 remain blocked until a valid final assignment or separately approved residual-class treatment exists.
