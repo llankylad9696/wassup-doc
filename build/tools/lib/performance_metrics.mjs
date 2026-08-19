@@ -147,23 +147,54 @@ function summarizeReviewFunnel(events) {
 }
 
 function summarizeTokens(events) {
-  const input = sumExplicit(events, ["inputTokens", "promptTokens", "input_tokens", "prompt_tokens"]);
-  const output = sumExplicit(events, ["outputTokens", "completionTokens", "output_tokens", "completion_tokens"]);
-  const cached = sumExplicit(events, ["cachedTokens", "cacheReadTokens", "cached_tokens", "cache_read_tokens"]);
-  const providerTotal = sumExplicit(events, ["totalTokens", "total_tokens"]);
-  const derivedTotal = input.measuredEvents || output.measuredEvents ? input.total + output.total : null;
+  const inputKeys = ["inputTokens", "promptTokens", "input_tokens", "prompt_tokens"];
+  const outputKeys = ["outputTokens", "completionTokens", "output_tokens", "completion_tokens"];
+  const cachedKeys = ["cachedTokens", "cacheReadTokens", "cached_tokens", "cache_read_tokens"];
+  const totalKeys = ["totalTokens", "total_tokens"];
+  const input = sumExplicit(events, inputKeys);
+  const output = sumExplicit(events, outputKeys);
+  const cached = sumExplicit(events, cachedKeys);
+  let tokenEvidenceEvents = 0, totalMeasuredEvents = 0, providerTotalMeasuredEvents = 0, total = 0;
+
+  // Aggregate a total per event. A provider's explicit total is authoritative for that event;
+  // otherwise a total is derivable only when both input and output counts were actually measured.
+  // Mixing one explicit provider total with unrelated input/output-only events used to silently
+  // undercount the episode by dropping the latter events from totalTokens.
+  for (const event of events) {
+    const inputValue = metricFirst(event, inputKeys);
+    const outputValue = metricFirst(event, outputKeys);
+    const cachedValue = metricFirst(event, cachedKeys);
+    const explicitTotal = metricFirst(event, totalKeys);
+    if ([inputValue, outputValue, cachedValue, explicitTotal].every(value => value === null)) continue;
+    tokenEvidenceEvents += 1;
+    if (explicitTotal !== null) {
+      total += explicitTotal;
+      totalMeasuredEvents += 1;
+      providerTotalMeasuredEvents += 1;
+    } else if (inputValue !== null && outputValue !== null) {
+      total += inputValue + outputValue;
+      totalMeasuredEvents += 1;
+    }
+  }
+
+  const totalComplete = tokenEvidenceEvents > 0 && totalMeasuredEvents === tokenEvidenceEvents;
   return {
-    inputTokens: input.total,
-    outputTokens: output.total,
-    cachedTokens: cached.total,
-    totalTokens: providerTotal.measuredEvents ? providerTotal.total : derivedTotal,
-    measuredEvents: Math.max(input.measuredEvents, output.measuredEvents, cached.measuredEvents, providerTotal.measuredEvents),
-    providerTotalMeasuredEvents: providerTotal.measuredEvents,
+    inputTokens: input.measuredEvents ? input.total : null,
+    outputTokens: output.measuredEvents ? output.total : null,
+    cachedTokens: cached.measuredEvents ? cached.total : null,
+    totalTokens: totalComplete ? total : null,
+    measuredEvents: tokenEvidenceEvents,
+    inputMeasuredEvents: input.measuredEvents,
+    outputMeasuredEvents: output.measuredEvents,
+    cachedMeasuredEvents: cached.measuredEvents,
+    totalMeasuredEvents,
+    providerTotalMeasuredEvents,
+    totalComplete,
   };
 }
 
 function summarizeSpend(events) {
-  let totalUsd = 0, pricedEvents = 0, unpricedEvents = 0, explicitlyFreeEvents = 0;
+  let knownPricedUsd = 0, pricedEvents = 0, unpricedEvents = 0, explicitlyFreeEvents = 0;
   for (const event of events) {
     const priced = containers(event).find(object => typeof object.priced === "boolean")?.priced;
     const costUsd = metricFirst(event, ["costUsd", "estimatedCostUsd", "usd"]);
@@ -173,15 +204,19 @@ function summarizeSpend(events) {
     }
     if (costUsd === null) continue;
     pricedEvents += 1;
-    totalUsd += costUsd;
+    knownPricedUsd += costUsd;
     if (costUsd === 0 && priced === true) explicitlyFreeEvents += 1;
   }
+  const measuredEvents = pricedEvents + unpricedEvents;
+  const fullyPriced = measuredEvents ? unpricedEvents === 0 : null;
   return {
-    totalUsd,
+    totalUsd: fullyPriced === true ? knownPricedUsd : null,
+    knownPricedUsd,
     pricedEvents,
     unpricedEvents,
     explicitlyFreeEvents,
-    fullyPriced: unpricedEvents === 0,
+    measuredEvents,
+    fullyPriced,
   };
 }
 
