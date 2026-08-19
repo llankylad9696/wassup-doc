@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
+
+const root = process.cwd();
+const readJson = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const map = readJson("production/EXECUTION_MAP.json");
+const pkg = readJson("package.json");
+const registry = readJson("build/audit/production_readiness_registry.json");
+const gateways = readJson("build/config/review_gateway_policy.json");
+
+const expectedIds = Array.from({length: 30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
+assert.deepEqual((map.stages || []).map(stage => stage.id), expectedIds, "execution map must remain a contiguous S01-S30 contract");
+assert.equal(new Set(map.stages.map(stage => stage.id)).size, 30, "S01-S30 stage IDs must be unique");
+
+const packageScripts = new Set(Object.keys(pkg.scripts || {}));
+const missing = [];
+for (const stage of map.stages || []) {
+  if (stage.script && !packageScripts.has(stage.script)) missing.push(`${stage.id}.script=${stage.script}`);
+  for (const step of stage.persistentSupervisor?.workflow || []) {
+    if (step.packageScript && !packageScripts.has(step.packageScript)) missing.push(`${stage.id}.${step.id}=${step.packageScript}`);
+  }
+  if (stage.staleRecovery?.packageScript && !packageScripts.has(stage.staleRecovery.packageScript)) missing.push(`${stage.id}.staleRecovery=${stage.staleRecovery.packageScript}`);
+}
+assert.deepEqual(missing, [], `every mapped package route must exist: ${missing.join(", ")}`);
+
+assert.deepEqual(registry.pipeline.expectedStageRange, [1, 30]);
+assert.equal(registry.pipeline.executionMapIsAuthority, true);
+assert.equal(registry.pipeline.offlineContractState, "TESTED");
+assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
+assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
+for (const id of ["bluesminds-review-route", "agentrouter-review-route", "orcarouter-review-route"]) {
+  assert.equal(registry.capabilities[id].activation, "UNQUALIFIED", `${id} must stay disabled until live key-bound qualification evidence exists`);
+}
+for (const [id, gateway] of Object.entries(gateways.gateways || {})) {
+  assert.equal(gateway.defaultRouteState, "UNQUALIFIED", `${id} catalog/key presence must not automatically activate production review`);
+}
+assert.equal(gateways.qualificationRequired, true);
+assert.equal(gateways.authoritativeAutoRouting, false);
+assert(GATE_FILES_HARDCODED.includes("build/config/review_gateway_policy.json"), "review gateway activation/funding policy must be protected change-control state");
+
+const render = read("build/tools/prepare_concat.mjs");
+assert.doesNotMatch(render, /const candidates=[^\n]*_rendered\.mp4/, "concat must not accept the dead flat render convention");
+const pending = read("build/audit/pending_hardcoded_fixes_chunk5.md");
+assert.doesNotMatch(pending, /^# Pending HARDCODED-tier fixes/m, "resolved hardcoded render finding cannot remain marked pending");
+
+const afterV1 = read("AFTER_AUTONOMY_V1.md");
+assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
+assert.match(afterV1, /Do not start a new architectural phase/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
+
+console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, package reachability, truthful proof state, protected external-gateway qualification boundary)");
