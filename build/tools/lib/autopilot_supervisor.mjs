@@ -1459,7 +1459,8 @@ function currentFrontierMaterializationContinuation({root, job, state} = {}) {
     return classified.state === EXPANSION_REQUEST_STATE.CURRENT &&
       Array.isArray(request.pairs) && request.pairs.length > 0 &&
       typeof state.materializationRecovery.requestSha256 === "string" &&
-      requestSha256 !== state.materializationRecovery.requestSha256;
+      requestSha256 !== state.materializationRecovery.requestSha256 &&
+      state.qualityGapRecovery?.outcomeRebind?.newBatchHash === candidates?.batchHash;
   } catch { return false; }
 }
 
@@ -1647,7 +1648,6 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
     state.terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
-    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash &&
     currentFrontierMaterializationContinuation({root: context.root, job, state});
   // The bounded action-window frontier may already have been consumed when a later canonical
   // plan restoration exposes API pools that were only stale-outcome-bound.  That is a distinct
