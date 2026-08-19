@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - openai/full-project-hardening-20260819
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -64,6 +67,7 @@ jobs:
           }
           Write-Host "DEPENDENCY_REFRESH_TESTS passed=$($tests.Count) failed=0"
       - name: Commit refreshed lock only after validation
+        if: github.event_name == 'push' && github.ref == 'refs/heads/openai/full-project-hardening-20260819'
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
