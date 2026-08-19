@@ -70,6 +70,18 @@ changed = replaceExact(
   {all: true},
 ) || changed;
 
+changed = replaceExact(
+  "build/tools/test_phase35_defect004.mjs",
+  `import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";`,
+  `import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";\nimport {computeBatchHash} from "./lib/batch_hash.mjs";`,
+) || changed;
+
+changed = replaceExact(
+  "build/tools/test_phase35_defect004.mjs",
+  `let position=0;const packages=[],tasks=[];const executor=`,
+  `// S15 now performs a fail-closed current-plan/candidate outcome reconciliation before it runs.\n// This real-map authority fixture used to omit those prerequisites entirely, so it was correctly\n// stopped before the workflow it intended to test. Supply the smallest valid current, empty batch:\n// the test is about execution ownership, not candidate semantics, and no provider/model work occurs.\nwrite("build/media_plan.json",{episode:"EP777",items:[]});\nconst fixturePlanSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"build/media_plan.json"))).digest("hex");\nconst fixtureCandidates={schemaVersion:1,episode:"EP777",producerAgent:"fixture",producerRunId:"fixture",plan:"build/media_plan.json",planSha256:fixturePlanSha,items:{}};\nfixtureCandidates.batchHash=computeBatchHash(fixtureCandidates);\nwrite("assets/history/_review/candidates.json",fixtureCandidates);\nlet position=0;const packages=[],tasks=[];const executor=`,
+) || changed;
+
 if (!changed) {
   console.log("hardening branch patch: no changes required");
   process.exit(0);
