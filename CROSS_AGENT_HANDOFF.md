@@ -1,28 +1,28 @@
 # CURRENT CROSS-AGENT HANDOFF
 
-> **AUTHORITATIVE 2026-08-18 OVERRIDE:** EP002 is currently at S08 media-provider-preflight, not
-> S15 and not EP900. The sole persistent autopilot owner is run
-> `ca8b8c5d-cbb4-4b7a-bf60-e317cca40190` (agent). The job is claimed with an S08
-> `provider-retryable` failure; the latest preflight is a truthful FAIL because every configured live
-> acquisition route returned `liveProbe=false` in this execution host. No candidate PASS or provider
-> bypass is authorized.
+> **AUTHORITATIVE 2026-08-19 OVERRIDE:** EP002 is at the S15 terminal-quality boundary, not S08
+> and not EP900. There is no active persistent owner or S15 child. The current immutable candidate
+> batch is `9ac4ac530d34476f82445664436e3047f9d34f022dc18eb29ec8d2769a0d9b45`. The job is
+> `failed-nonretryable` with typed `review-resourcing-exhausted`; no generic replay is authorized.
 >
-> The supervisor has persisted providerless exponential backoff (`providerlessAttempts=5`, next
-> eligible `2026-08-18T14:05:18.109Z`) and must remain the only owner. Do not hand-edit job, cursor,
-> journal, lease, or preflight state. Shared quota/ledger host capability is healthy; the earlier ACL
-> blocker is historical. The current protected baseline is `71963c0`, pinned by `agent` with
-> `authority=delegated-by-user`; this is not a user approval and normal production remains user-only
-> after S30 revokes the delegation.
+> The latest bounded assignment/action recovery preserved 151 provisional selections and left 43
+> residuals: 9 assignment conflicts, 2 action-window rows, and 32 semantic floors (29 image proof
+> rows, 3 video rows). Provider coverage, provider defer, transport, and ledger-miss residuals are
+> zero. The existing terminal resolver found no eligible illustrative/designed image residuals.
+> Do not hand-edit job, cursor, journal, lease, candidate, or review state. The protected baseline is
+> current through `4b52f40`, pinned by `agent` with `authority=delegated-by-user`; this is not a
+> user approval and normal production remains user-only after S30 revokes the delegation.
 
 ## LIVE POSITION
 
-- **Current boundary:** S08 media-provider-preflight for EP002.
-- **Current blocker:** all configured live acquisition routes are unreachable in this execution host;
-  the canonical preflight remains FAIL and the supervisor is waiting on the persisted cooldown.
-- **Last completed engineering action:** `71963c0` separated provisional review evidence from final
-  selections; the delegated gate baseline was re-pinned and all focused regressions passed.
-- **Next exact action:** leave the single canonical autopilot running. It will retry S08 at the stored
-  eligibility boundary, then continue S09-S30 only after a fresh valid preflight PASS.
+- **Current boundary:** S15 terminal-quality boundary for EP002, current batch `9ac4ac...`.
+- **Current blocker:** 43 typed residuals remain and no existing terminal/card route is eligible;
+  S16 must not apply provisional selections and S17 cannot open without a valid terminal attestation.
+- **Last completed engineering action:** `4b52f40` isolated the one-shot action-window recovery;
+  the live action-only run completed with no broad S12/S13/S14 replay and no active owner.
+- **Next exact action:** remain parked. Any future work must be a separately proven residual-class
+  repair (solver conflict-core analysis, local action-window treatment, or a protected product
+  decision for source-backed proof beats). Do not launch generic S15, S12, S13, or S14.
 
 The remainder of this document is historical engineering provenance. Its older Phase 3.4/EP900
 checkpoints, gate-pending language, ACL instructions, and speculative next-actions do not override
