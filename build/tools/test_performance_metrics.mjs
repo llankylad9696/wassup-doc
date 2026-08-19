@@ -69,17 +69,24 @@ assert.deepEqual(result.tokens, {
   inputTokens: 310,
   outputTokens: 61,
   cachedTokens: 80,
-  totalTokens: 120,
+  totalTokens: 371,
   measuredEvents: 3,
+  inputMeasuredEvents: 3,
+  outputMeasuredEvents: 3,
+  cachedMeasuredEvents: 2,
+  totalMeasuredEvents: 3,
   providerTotalMeasuredEvents: 1,
-}, "explicit provider total stays distinct from derived per-event token evidence");
+  totalComplete: true,
+}, "each event contributes its explicit total or a complete input+output pair; mixed evidence must not undercount");
 assert.deepEqual(result.spend, {
-  totalUsd: 0.01,
+  totalUsd: null,
+  knownPricedUsd: 0.01,
   pricedEvents: 2,
   unpricedEvents: 1,
   explicitlyFreeEvents: 1,
+  measuredEvents: 3,
   fullyPriced: false,
-}, "unknown pricing is not reported as free and its numeric placeholder cannot enter spend");
+}, "one unpriced event makes total spend unknown while preserving the known-priced subtotal");
 assert.equal(result.timeClasses.productive.totalMs, 10000);
 assert.equal(result.timeClasses["engineering-repair"].totalMs, 10000, "engineering repair time stays a separate bucket");
 assert.equal(result.work.counters.providerCalls.total, 3);
@@ -98,10 +105,26 @@ assert.equal(result.work.amplification.byteUtilization, 0.25);
 assert.equal(result.work.amplification.deliveredFrameFraction, 1);
 
 const unknown = summarizePerformanceMetrics([{kind:"model",status:"done"}]);
-assert.equal(unknown.tokens.totalTokens, null, "unmeasured token work is unknown, never a fabricated zero total");
-assert.equal(unknown.tokens.measuredEvents, 0);
-assert.deepEqual(unknown.spend, {totalUsd:0,pricedEvents:0,unpricedEvents:0,explicitlyFreeEvents:0,fullyPriced:true});
+assert.deepEqual(unknown.tokens, {
+  inputTokens:null, outputTokens:null, cachedTokens:null, totalTokens:null,
+  measuredEvents:0, inputMeasuredEvents:0, outputMeasuredEvents:0, cachedMeasuredEvents:0,
+  totalMeasuredEvents:0, providerTotalMeasuredEvents:0, totalComplete:false,
+}, "unmeasured token work is unknown, never a fabricated zero total");
+assert.deepEqual(unknown.spend, {
+  totalUsd:null, knownPricedUsd:0, pricedEvents:0, unpricedEvents:0,
+  explicitlyFreeEvents:0, measuredEvents:0, fullyPriced:null,
+}, "no price evidence is unknown, not a zero-dollar fully-priced run");
+
+const partialTokens = summarizePerformanceMetrics([
+  {kind:"model", tokenUsage:{inputTokens:50, outputTokens:5}},
+  {kind:"model", tokenUsage:{cachedTokens:20}},
+]);
+assert.equal(partialTokens.tokens.totalTokens, null, "a token-evidence event without a complete total makes the aggregate total unknown");
+assert.equal(partialTokens.tokens.totalMeasuredEvents, 1);
+assert.equal(partialTokens.tokens.measuredEvents, 2);
+assert.equal(partialTokens.tokens.totalComplete, false);
+
 assert.equal(unknown.work.peakMemoryBytes, null);
 assert.equal(unknown.work.amplification.byteUtilization, null);
 assert.throws(() => summarizePerformanceMetrics(null), /events must be an array/);
-console.log("performance metrics: ok (p95, token/cost truth, time classes, resources, amplification)");
+console.log("performance metrics: ok (p95, complete token/cost truth, time classes, resources, amplification)");
