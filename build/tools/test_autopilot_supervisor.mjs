@@ -14,6 +14,7 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
+assert.match(supervisorSource, /marker\.reviewScope !== "ledger-miss-only"/, "ledger-miss-only frontier cannot widen into broad ledger hydration");
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
 // Outcome-only candidate rebinding preserves the current pool/verdict identity and never opens
