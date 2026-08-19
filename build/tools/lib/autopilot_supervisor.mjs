@@ -1801,6 +1801,30 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
     typeof state.qualityGapRecovery?.gapFile === "string" &&
     (state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay || typedActionWindowRepair);
+  const sameAuthorityTypedContinuation = knownS15TypedResidualBoundary &&
+    state.terminalRecovery?.authorityCommit === authority.commit &&
+    ["bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation"].includes(state.terminalRecovery?.reason) &&
+    Number.isFinite(Date.parse(state.terminalRecovery?.attemptedAt || "")) &&
+    Number.isFinite(Date.parse(failure.recordedAt || "")) &&
+    Date.parse(failure.recordedAt) > Date.parse(state.terminalRecovery.attemptedAt);
+  if (sameAuthorityTypedContinuation && hasProtectedApprovalAuthority(authority)) {
+    const continuationReason = typedFrontierExhaustionRepair
+      ? "bounded S15 typed frontier activation"
+      : typedFrontierOnlyRepair
+        ? "bounded S15 frontier-only activation"
+        : typedLedgerHydrationRepair
+          ? "bounded S15 ledger-hydration frontier activation"
+          : typedCheckpointRebuildRepair
+            ? "bounded S15 checkpoint-rebuild recovery"
+            : typedCheckpointMarkerRepair
+              ? "bounded S15 checkpoint-marker correction"
+              : typedCheckpointMarkerReplay
+                ? "bounded S15 checkpoint-marker replay"
+                : typedActionWindowRepair
+                  ? "bounded S15 action-window frontier activation"
+                  : null;
+    if (continuationReason) return {eligible: true, reason: continuationReason, failureFingerprint};
+  }
   if (knownS15TypedResidualBoundary && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || authority.pinnedAt <= terminalFailureAt)
