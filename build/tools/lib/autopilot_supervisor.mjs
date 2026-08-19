@@ -1573,7 +1573,22 @@ function currentFrontierMaterializationContinuation({root, job, state} = {}) {
 }
 
 export function terminalRepairEligibility(job, authority, context = {}) {
-  const state = job?.state || {}, failure = state.failure || job?.failure;
+  const state = job?.state || {};
+  let failure = state.failure || job?.failure;
+  let reconstructedManifestFailure = false;
+  // A typed-recovery claim can fail closed after preserving the real current-batch S15
+  // failure in history. Reconstruct only that exact prior failure when the live candidate
+  // batch proves the same scope; unrelated engine errors remain ineligible.
+  if (failure?.classification === "engine-not-ready" && failure?.stage === "S15" && failure?.message === "typed review-gap recovery manifest is missing or not current") {
+    try {
+      const candidates = readJson(path.join(context.root, "assets/history/_review/candidates.json"));
+      const prior = [...(state.failureHistory || [])].reverse().find(entry => entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" && entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" && entry?.batchHash === candidates?.batchHash);
+      if (prior && candidates?.episode === job?.episode) {
+        failure = prior;
+        reconstructedManifestFailure = true;
+      }
+    } catch { /* retain the real engine-not-ready failure */ }
+  }
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
@@ -1817,7 +1832,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     (state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" ||
       (state.terminalRecovery?.reason === "bounded S15 sparse provider-coverage repair" &&
         state.qualityGapRecovery?.reconciliation?.status === "scope-violation-interrupted" &&
-        state.qualityGapRecovery?.reconciliation?.batchHash === failure.batchHash)) &&
+        state.qualityGapRecovery?.reconciliation?.batchHash === failure.batchHash) ||
+      (reconstructedManifestFailure && state.terminalRecovery?.reason === "bounded S15 assignment/action residual recovery")) &&
     !state.deferredWorker &&
     !state.qualityGapRecovery?.transportDeferred &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed";
@@ -3581,10 +3597,11 @@ export class AutopilotSupervisor {
       if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
-        const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
+        const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")); } catch { return null; } })();
+        const candidateItems = candidateSheet?.items || {};
         const shortlistItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {}; } catch { return {}; } })();
         const candidateVerdicts = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json"))?.candidateVerdicts || {}; } catch { return {}; } })();
-        if (!manifest || manifest.episode !== job.episode || manifest.batchHash !== (job.state?.qualityGapRecovery?.batchHash || manifest.batchHash)) {
+        if (!manifest || manifest.episode !== job.episode || manifest.batchHash !== candidateSheet?.batchHash) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap recovery manifest is missing or not current", recordedAt: this.timestamp()}});
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
         }
@@ -3628,7 +3645,7 @@ export class AutopilotSupervisor {
             return {status: statusForFailure(classification), stage: "S14", reason: "typed-assignment-frontier-failed"};
           }
         }
-        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: manifest.batchHash, typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
         return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length};
       }
       let result;
