@@ -24,8 +24,11 @@ for(const chapter of CHAPTERS){
   // segment would silently make every check below probe files OUTSIDE videos/<EP>/chapters instead
   // of failing (same guard audit_visual.mjs and audit_semantic_frames.mjs already apply to ids).
   if(typeof chapter.id!=="string"||!/^[A-Za-z0-9._-]+$/.test(chapter.id))throw new Error(`chapter id ${JSON.stringify(chapter.id)} is not a plain path segment; refusing to resolve chapter paths from it`);
-  const candidates=[path.join(chaptersRoot,chapter.id,"render.mp4"),path.join(chaptersRoot,`${chapter.id}_rendered.mp4`)].filter(fs.existsSync);
-  if(candidates.length!==1)throw new Error(`${chapter.id}: expected exactly one rendered output, found ${candidates.length}`);
+  // render_chapter.mjs has one authoritative output convention: <chapter>/render.mp4 with
+  // <chapter>/render_provenance.json. A historical flat <id>_rendered.mp4 fallback was never
+  // produced by the engine and could never satisfy the provenance contract, so it is refused.
+  const candidates=[path.join(chaptersRoot,chapter.id,"render.mp4")].filter(fs.existsSync);
+  if(candidates.length!==1)throw new Error(`${chapter.id}: expected exactly one canonical rendered output, found ${candidates.length}`);
   const file=candidates[0],info=probe(file),duration=Number(info.format?.duration||0),video=info.streams?.find(s=>s.codec_type==="video");
   if(!Number.isFinite(duration)||duration<=0||!video)throw new Error(`${chapter.id}: rendered output is not a valid video`);
   const expected=Number(chapter.end)-Number(chapter.start);
@@ -40,6 +43,8 @@ for(const chapter of CHAPTERS){
 const known=new Set(entries.map(entry=>path.resolve(ROOT,entry.file)));
 const discovered=[];
 for(const dirent of fs.readdirSync(chaptersRoot,{withFileTypes:true})){
+  // Legacy flat renders are discovered only so they fail loudly as unplanned output; they are
+  // never accepted as concat inputs.
   if(dirent.isFile()&&/_rendered\.mp4$/i.test(dirent.name))discovered.push(path.join(chaptersRoot,dirent.name));
   if(dirent.isDirectory()){
     const nested=path.join(chaptersRoot,dirent.name,"render.mp4");if(fs.existsSync(nested))discovered.push(nested);
