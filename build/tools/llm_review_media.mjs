@@ -52,6 +52,22 @@ const actionRequiredFor = (record) => {
   return mode === undefined || mode === "required";
 };
 
+// Cached checkpoint rows must satisfy the same typed temporal contract as a fresh verdict. An
+// older row may contain actionVisibleFrom/actionVisibleUntil=0/0 from before action-intent gating;
+// it must not suppress a provider review for an action-required video. Contextual video may
+// truthfully have no discrete action window.
+const reviewWindowValid = (record, mediaType, selection, duration) => {
+  if (mediaType !== "video") return true;
+  const from = Number(selection?.actionVisibleFrom), until = Number(selection?.actionVisibleUntil);
+  const usable = Number.isFinite(from) && Number.isFinite(until) && until > from;
+  if (!usable) return !actionRequiredFor(record);
+  const clipDuration = Number(duration);
+  if (Number.isFinite(clipDuration) && clipDuration > 0 && (from < -0.25 || until > clipDuration + 0.25)) return false;
+  const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+  if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
+  return true;
+};
+
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -1045,17 +1061,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // verdict has a null window, so this judged every correct cache entry invalid and forced a paid
   // re-review of the same candidate forever: the cache could never hit for contextual video. The
   // planner's actionRequirement.mode decides; this only re-checks the invariant that mode implies.
-  const ledgerWindowValid = (mediaType) => {
-    if (mediaType !== "video") return true;
-    const from = Number(ledgerHit?.verdict?.selection?.actionVisibleFrom), until = Number(ledgerHit?.verdict?.selection?.actionVisibleUntil);
-    // An absent window is correct on a contextual beat and disqualifying on an action-required one.
-    if (!(Number.isFinite(from) && Number.isFinite(until) && until > from)) return !actionRequiredFor(record);
-    // Defense in depth: prompt identity already binds the beat context, but still reject a malformed
-    // historical window before it reaches the current selection artifact.
-    const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-    if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
-    return true;
-  };
+  const ledgerWindowValid = (mediaType) => reviewWindowValid(record, mediaType, ledgerHit?.verdict?.selection, candidate.duration);
   // Same re-check for relevanceOverride (2026-07-31, same class of fix): a ledger entry recorded
   // before this field existed would otherwise keep being served as ok:true forever, reaching
   // selections.json and only failing later at history:apply -- confirmed live, this exact gap.
@@ -1308,10 +1314,12 @@ async function scoreBeatInternal(name, onlyIds = null) {
         return !built.error && crypto.createHash("sha256").update(built.prompt).digest("hex") === String(authoredPrompt).toLowerCase();
       } catch { return false; }
     })();
+    const checkpointWindowValid = reviewWindowValid(record, candidate.mediaType, storedSelection || stored, candidate.duration);
     const checkpoint = stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
       checkpointPromptMatches &&
+      checkpointWindowValid &&
       (storedSelection ? storedSelection.scorecard && typeof storedSelection.scorecard === "object" : true)
       ? {
           ok: true,
