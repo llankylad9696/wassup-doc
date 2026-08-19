@@ -1761,6 +1761,27 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
     !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
+  // Consume only a pre-guard selective bridge that recorded no eligible image
+  // gaps before the explicit illustrative-image count was enforced.  This exact
+  // compatibility path returns to the bounded typed frontier; it is one-shot
+  // because every typed counter must still be zero.
+  const selectiveTerminalNoEligibleRecovery = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "selective terminal residual proof found no eligible illustrative image gaps" &&
+    state.lastProgressStage === "S14" &&
+    state.terminalRecovery?.reason === "bounded S15 selective terminal residual recovery" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    typeof state.qualityGapRecovery?.gapFile === "string" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
   // The current typed boundary can still contain a small, re-derived provider-coverage
   // frontier even when the older producer taxonomy called every row semantic.  Permit one
   // sparse acquisition repair under a newer protected contract; the run path writes the exact
@@ -1788,6 +1809,12 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (!sameAuthorityFrontierFollowup && (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "selective terminal recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 selective terminal residual recovery", failureFingerprint};
+  }
+  if (selectiveTerminalNoEligibleRecovery && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "typed continuation requires a newer committed engine contract"};
+    return {eligible: true, reason: "bounded S15 typed frontier activation", failureFingerprint};
   }
   if ((typedFrontierMaterializationContinuation || typedFrontierMaterializationFollowup) && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
