@@ -2,24 +2,29 @@
 
 ## Current position
 
-- **Authoritative 2026-08-18 position:** EP002 is at the S15 terminal-quality boundary. The
-  persistent job is `failed-nonretryable`, `lastProgressStage=S15`, with the exact typed failure
-  `review-resourcing-exhausted`; there is no active owner. The current immutable candidate batch is
-  `13864b3e2a7d0fa9157856ea0044b4e254f8382378a0ec6dd630f708d6072cf9`.
-- The canonical transport-only retry completed successfully: one sparse transport row received a
-  fresh judgment, `transport_review_frontier.json` was consumed, and no S12/S13/S14 work ran. The
-  remaining review state is honest quality residuals: 158 provisional selections are preserved and
-  36 beats remain unresolved (23 `semantic_exhausted`, 13 `global_assignment_conflict`). Because
-  the residual set is mixed rather than image-only `illustrative-terminal` gaps, the S17 terminal
-  bridge is correctly ineligible and S16 must not apply provisional selections.
-- Do not replay S08/S12 or rerun unchanged S15. The bounded quality widening budget is exhausted;
-  any further progress requires a newer, explicitly bounded repair contract for these named residuals
-  (or a product decision), not a broad provider/search loop. The build-delegated protected baseline
-  is current through `ada1ce5`; gate integrity is clean and the delegation remains build-scoped.
-- Build-delegated protected repairs are current through `71963c0` (explicit provisional-versus-final
-  S15 assignment state); the gate manifest records `pinnedBy=agent`, `authority=delegated-by-user`,
-  and the active delegation ID. Earlier S15/ACL-blocker entries below are historical telemetry and
-  must not be used as the live boundary.
+- **Authoritative 2026-08-19 position:** EP002 is at the S15 terminal-quality boundary. The
+  persistent job is `failed-nonretryable`, with the exact typed failure
+  `review-resourcing-exhausted`; there is no active owner and the canonical claim path has
+  normalized the stale boundary to S14 for recovery. The current immutable candidate batch is
+  `b8f0ed1926330aa56fa9ee53fbcf21d042db937ff80394c637e2a630f164bf0c`.
+- The one-shot ledger-miss scope correction completed without widening: the intended 18-row
+  frontier was consumed, with zero assignment/action/acquisition/S12/S13/S14 work added. The
+  transport-only retry also completed and consumed its marker. Current review state preserves 149
+  provisional selections and leaves 45 typed residuals: 28 `semantic_exhausted`, 15
+  `global_assignment_conflict`, and 2 `review_not_completed` action-window rows. Provider coverage,
+  provider defer, and ledger-miss residuals are all zero. Because the residual set is mixed, the
+  S17 terminal bridge is ineligible and S16 must not apply provisional selections.
+- Do not replay S08/S12, rerun unchanged S15, or add another generic recovery route. The bounded
+  semantic/ledger scope budget is exhausted; further progress must be a named residual-class repair
+  (solver-only assignment analysis, local action-window recovery with its required lineage, or a
+  product-approved treatment of semantic misses), not a broad provider/search loop. The
+  build-delegated protected baseline is current through `0583da0`; gate integrity is clean and the
+  delegation remains build-scoped.
+- Build-delegated protected repairs are current through `0583da0` (explicit provisional-versus-final
+  S15 assignment state plus one-shot ledger-miss scope correction and widening freeze); the gate
+  manifest records `pinnedBy=agent`, `authority=delegated-by-user`, and the active delegation ID.
+  Earlier S15/ACL-blocker entries below are historical telemetry and must not be used as the live
+  boundary.
 - **Bounded terminal-gap repair (a48d020):** S15 now runs the small-gap resolver before independent
   verification. Image-only gaps preserve their exhausted API rung as `documented-miss`, append one
   stable `generated-selected` terminal, and S16's terminal attestation reads the complete plan so S17
@@ -83,3 +88,5 @@
 - [2026-08-18 11:56] FIX [agent]: EP002 S12 provider-preflight retry was bounded and deferred after two complete no-coverage probes (all configured acquisition routes unreachable in this execution host); no S15 calls were spent. Shared quota/ledger host capability is healthy. Resume canonical autopilot when provider reachability is restored; terminal-miss bridge remains gated behind a fresh S12 pass.
 - [2026-08-18 13:42] FIX [agent]: S15 incomplete assignment now persists only explicit provisional selections; independent verification and apply remain final-assignment-only (71963c0).
 - [2026-08-18 18:41] FIX [agent]: S15 transport-only retry consumed the exact one-row frontier with one fresh judgment and no S12/S13/S14 replay. The resulting healthy residual taxonomy is 23 semantic-exhausted plus 13 global-assignment-conflict gaps; 158 provisional selections remain preserved, and the supervisor correctly stopped at review-resourcing-exhausted rather than applying an incomplete assignment.
+- [2026-08-18 22:17] FIX [agent]: EP002 canonical sparse transport retry completed on the reconstructed three-row frontier: two Qwen requests succeeded, the transport marker was consumed, and the residual is now 22 semantic-exhausted plus 14 global-assignment-conflict gaps. No active owner remains; S16 is correctly blocked until a globally valid final assignment exists.
+- [2026-08-19 09:17] FIX [agent]: EP002 one-shot ledger-miss scope correction and transport reconciliation completed without semantic widening or acquisition replay. The current batch has 149 provisional selections and 45 typed residuals (28 semantic, 15 assignment, 2 action-window); no provider/transport/ledger-miss gaps remain, and S16/S17 remain correctly blocked until a valid final assignment or named residual-class resolution exists.
