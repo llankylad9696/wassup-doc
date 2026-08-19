@@ -50,6 +50,14 @@ jobs:
       # The exhaustive suite below still executes the architecture regression contract.
       - name: Full offline project suite
         run: node build/tools/verify_project_hardening.mjs --all
+      - name: Prove regression suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Offline regression mutated or created repository source. Tests must use isolated/ignored runtime state.'
+          }
 
   windows-stress:
     name: Windows concurrency and recovery stress
@@ -71,6 +79,14 @@ jobs:
         run: npm ci
       - name: Five-round concurrency, recovery, and restart stress
         run: node build/tools/verify_project_hardening.mjs --stress --rounds 5
+      - name: Prove stress suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Stress regression mutated or created repository source.'
+          }
 
   node24-compatibility:
     name: Windows Node 24 compatibility
@@ -94,3 +110,11 @@ jobs:
         run: npm audit
       - name: Critical compatibility suite
         run: node build/tools/verify_project_hardening.mjs --critical
+      - name: Prove compatibility suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Node 24 compatibility regression mutated or created repository source.'
+          }
