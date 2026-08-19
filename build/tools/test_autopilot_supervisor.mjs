@@ -260,6 +260,25 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1}}}},authority).eligible,false,"assignment/action residual recovery is one-shot");
 }
 {
+  const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-distinct-assignment-")),review=path.join(r,"assets","history","_review"),batchHash="distinct-assignment-batch",artifactRel="assets/history/_review/previews/binding_new.jpg",artifact=path.join(r,artifactRel);
+  fs.mkdirSync(path.dirname(artifact),{recursive:true}); fs.writeFileSync(artifact,"current binding preview");
+  const artifactSha256=crypto.createHash("sha256").update(fs.readFileSync(artifact)).digest("hex"),candidate={id:"binding:new",mediaType:"image",localPreview:artifactRel,relevanceScore:99,reviewEvidence:{batchHash,artifactSha256}};
+  fs.writeFileSync(path.join(review,"candidates.json"),JSON.stringify({episode:"EP002",batchHash,items:{binding_beat:{mediaType:"image",candidates:[candidate]}}}));
+  fs.writeFileSync(path.join(review,"shortlist.json"),JSON.stringify({episode:"EP002",batchHash,items:{binding_beat:[]}}));
+  fs.writeFileSync(path.join(review,"selections.json"),JSON.stringify({episode:"EP002",batchHash,candidateVerdicts:{}}));
+  const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",recordedAt:"2026-08-19T11:14:57.660Z",batchHash,gapTaxonomy:{globalAssignmentConflict:8,videoActionWindowMissing:0,providerCoverageIncomplete:0,providerDeferred:0,reviewNotCompleted:0}};
+  const queue={assignmentConflict:[{name:"binding_beat",reason:"no final assignment was proven",mediaType:"image"}],actionWindow:[],semantic:[]};
+  const job={episode:"EP002",state:{status:"failed-nonretryable",lastProgressStage:"S15",failure,terminalRecovery:{reason:"bounded S15 action-intent correction"},qualityGapRecovery:{batchHash,aggregateBoundary:"REVIEW_RESOURCE_EXHAUSTED",typedQueues:queue,typedRecovery:{status:"exhausted",assignmentActionAttempts:1,actionWindowAttempts:1},terminalMissRecovery:null}}};
+  const authority={ok:true,commit:"distinct-assignment-fix",pinnedAt:Date.parse("2026-08-19T11:16:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test"};
+  assert.equal(terminalRepairEligibility(job,authority,{root:r}).reason,"bounded S15 distinct assignment continuation","one different current-batch unjudged binding candidate receives one sparse continuation");
+  const judged={...job};
+  fs.writeFileSync(path.join(review,"selections.json"),JSON.stringify({episode:"EP002",batchHash,candidateVerdicts:{binding_beat:[{id:"binding:new"}]}}));
+  assert.equal(terminalRepairEligibility(judged,authority,{root:r}).eligible,false,"a previously judged binding candidate cannot reopen the continuation");
+  fs.writeFileSync(path.join(review,"selections.json"),JSON.stringify({episode:"EP002",batchHash,candidateVerdicts:{}}));
+  assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:2,actionWindowAttempts:1}}}},authority,{root:r}).eligible,false,"distinct assignment recovery has a hard cumulative ceiling of two passes");
+  fs.rmSync(r,{recursive:true,force:true});
+}
+{
   const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-action-intent-")),review=path.join(r,"assets","history","_review"),batchHash="current-action-intent-batch";
   fs.mkdirSync(review,{recursive:true});
   const legacy=(cue,verb,subject)=>({mediaType:"video",narrativeContext:`At 1.0s the narrator says "${cue}". The edit supports the narration.`,actionRequirement:{mode:"required",ownerLayer:"beat",reason:`narration verb(s) ${verb} assert something physically happening on screen`,description:`The narration states an action (${verb}) concerning ${subject}; that action must be genuinely visible, not implied.`},candidates:[]});
