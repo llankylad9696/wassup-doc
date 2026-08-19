@@ -1819,6 +1819,28 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         });
       } catch { return false; }
     })();
+  const recoveryTargetsCurrentBatch = (recovery) => {
+    if (!recovery?.failureRecordedAt || !failure?.batchHash) return false;
+    const sourceFailure = [state.failure, ...(state.failureHistory || [])]
+      .find(entry => entry?.recordedAt === recovery.failureRecordedAt);
+    return sourceFailure?.stage === "S15" && sourceFailure?.batchHash === failure.batchHash;
+  };
+  const currentBatchDistinctRecoveries = recoveries.filter(recovery =>
+    recovery?.reason === "bounded S15 distinct assignment continuation" &&
+    recoveryTargetsCurrentBatch(recovery));
+  // Ordinary S15 reconciliation persists the new gap taxonomy by replacing the older
+  // controller projection. Recover only the exact already-authorized lineage from durable
+  // failure/recovery history: one action-intent pass followed by exactly one distinct-
+  // assignment claim for this batch. A second distinct claim makes this false, preserving
+  // the cumulative two-pass ceiling without trusting erased counters.
+  const reconstructedDistinctAssignmentBoundary =
+    !state.qualityGapRecovery?.aggregateBoundary &&
+    !state.qualityGapRecovery?.typedRecovery &&
+    state.terminalRecovery?.reason === "bounded S15 distinct assignment continuation" &&
+    currentBatchDistinctRecoveries.length === 1 &&
+    recoveries.some(recovery =>
+      recovery?.reason === "bounded S15 action-intent correction" &&
+      recoveryTargetsCurrentBatch(recovery));
   // A completed assignment/action pass can expose one different solver-binding candidate after
   // the action rows are reconciled. Allow that exact unjudged, current-batch pair once more;
   // never reopen semantic rows, materialization, or a previously judged pair.
@@ -1827,10 +1849,11 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     (failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
       (/^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\); \d+ gap\(s\) remain in /.test(String(failure.message || "")) && state.terminalRecovery?.reason === "bounded S15 distinct assignment continuation")) &&
     state.lastProgressStage === "S14" &&
-    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
-    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
-    Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
-    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
+    ((state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+      state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+      Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
+      Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1) ||
+      reconstructedDistinctAssignmentBoundary) &&
     Number(failure.gapTaxonomy?.globalAssignmentConflict || 0) > 0 &&
     Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) === 0 &&
     Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
