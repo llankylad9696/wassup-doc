@@ -56,6 +56,17 @@ assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*1
 assert.match(verifier, /timeout:\s*TEST_TIMEOUT_MS/, "the declared timeout must be applied to spawned tests");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 
+// Resume/doctrine docs are part of the executable control plane because every new agent is told to
+// read them before touching the job. A stale sentence can re-introduce waste even when code is fixed.
+const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
+assert.match(agents, /candidate_checkpoint\.json/, "agent resume doctrine must describe candidate checkpoint recovery");
+assert.doesNotMatch(agents, /Known residual gap, not yet fixed:[\s\S]{0,500}discards every item/i,
+  "agent doctrine must not resurrect the pre-checkpoint candidate-loss claim");
+const tooling = fs.readFileSync(path.join(root, "TOOLING_DECISIONS.md"), "utf8");
+assert.match(tooling, /TwelveLabs[\s\S]{0,160}historical experiment/i, "tooling ledger must not call the retired TwelveLabs experiment production-wired");
+const fixture = fs.readFileSync(path.join(root, "build", "audit", "FIXTURE_EPISODE_STATUS.md"), "utf8");
+assert.match(fixture, /Former `build\/data\.mjs` autonomy blocker — RESOLVED/, "fixture status must not claim the render bridge has no data.mjs producer");
+
 const githubRoot = path.join(root, ".github");
 const suspicious = [];
 if (fs.existsSync(githubRoot)) {
@@ -74,4 +85,4 @@ if (fs.existsSync(githubRoot)) {
 }
 assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
 
-console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in)");
+console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, doctrine truth, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in)");
