@@ -138,6 +138,14 @@ function terminalMissClassification(record) {
   const avoid = (Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ").toLowerCase();
   const text = `${show} ${avoid}`;
   const illustrative = /generic|category|context|illustrative|conceptual|without impersonating|not required|literal brand-specific footage/.test(show);
+  const productionClass = String(record?.productionClass || "").trim().toLowerCase();
+  const fallbackLadder = Array.isArray(record?.fallbackLadder) ? record.fallbackLadder.map(value => String(value).trim().toLowerCase()) : [];
+  const residualAuthorized = ["illustrative", "illustrative-context", "contextual"].includes(productionClass) &&
+    fallbackLadder.includes("generated-last") &&
+    record?.evidenceBearing !== true &&
+    !/named person|named event|primary source|archival|citation|exact fact|quotation|quote|map|diagram|stat\s*card|data\s*card|timeline|evidence card|package|brand|product|ingredient|label|logo/.test(text);
+  if (illustrative && !residualAuthorized)
+    return {gapClass: "non-generatable-proof-or-policy-gap", generationEligibility: "not-generatable"};
   if (/named person|named event|primary source|archival|citation|exact fact|opened in \d{4}|founded in \d{4}|map|timeline|quotation|quote card/.test(text) && !illustrative)
     return {gapClass: "factual-source-required", generationEligibility: "not-generatable"};
   if (/map|diagram|stat card|data card|timeline|evidence card/.test(text) && !illustrative)

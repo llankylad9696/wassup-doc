@@ -409,9 +409,47 @@ export function terminalReviewGapEligibility({gap = {}, record = {}} = {}) {
   const neutralGap = {...gap};
   delete neutralGap.classification;
   const classification = classifyReviewGap({gap: neutralGap, record});
+  const productionClass = String(record?.productionClass || "").trim().toLowerCase();
+  const fallbackLadder = Array.isArray(record?.fallbackLadder) ? record.fallbackLadder.map(value => String(value).trim().toLowerCase()) : [];
+  const generatedResidualAuthorized = ["illustrative", "illustrative-context", "contextual"].includes(productionClass) &&
+    fallbackLadder.includes("generated-last") &&
+    record?.evidenceBearing !== true &&
+    !/named person|named event|primary source|archival|citation|exact fact|quotation|quote|map|diagram|stat\s*card|data\s*card|timeline|evidence card|package|brand|product|ingredient|label|logo/.test(
+      `${(Array.isArray(record?.mustShow) ? record.mustShow : []).join(" ")} ${(Array.isArray(record?.mustAvoid) ? record.mustAvoid : []).join(" ")}`.toLowerCase(),
+    );
   return {
-    eligible: record?.mediaType === "image" && classification.kind === "illustrative-terminal",
+    eligible: record?.mediaType === "image" && classification.kind === "illustrative-terminal" && generatedResidualAuthorized,
     kind: classification.kind,
+  };
+}
+
+/**
+ * A legacy supervisor can leave lastProgressStage behind an already-proven downstream
+ * boundary.  Normalize only the exact S15 typed-quality terminal shape when the current
+ * cursor independently proves S15 is required and S14 is the last valid completion.  This
+ * is a persisted recovery projection repair, not a permission to skip a stage or infer
+ * completion from downstream artifacts.
+ */
+export function normalizeFailedStageProjection({job = {}, cursor = null} = {}) {
+  const state = job?.state || {};
+  const failure = state.failure || job?.failure || {};
+  const quality = state.qualityGapRecovery || {};
+  const cursorCurrent = cursor?.stage?.id === "S15";
+  const cursorLastValid = cursor?.recovery?.lastValidCompleted?.id === "S14";
+  const exactFailure = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+  const exactQualityBoundary = quality.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    typeof quality.gapFile === "string" &&
+    quality.typedRecovery?.status === "exhausted" &&
+    state.materializationRecovery?.stage === "S14";
+  const episodeMatches = !cursor?.episode || String(cursor.episode).toUpperCase() === String(job?.episode || "").toUpperCase();
+  if (state.lastProgressStage === "S14" || !exactFailure || !exactQualityBoundary || !cursorCurrent || !cursorLastValid || !episodeMatches)
+    return {changed: false, stage: state.lastProgressStage || null, reason: "projection already consistent or evidence insufficient"};
+  return {
+    changed: true,
+    stage: "S14",
+    reason: "current S15 failure and cursor prove S14 is the last valid completed boundary",
   };
 }
 
@@ -2516,6 +2554,30 @@ export class AutopilotSupervisor {
     try {
       job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
+        // Legacy episode state retained an S08 lastProgressStage after later S15 work.  Repair
+        // only the exact hash-bound cursor/quality shape before evaluating terminal authority;
+        // never hand-edit runtime state or generalize this to arbitrary stale stages.
+        let cursor = null;
+        try { cursor = json(path.join(this.root, "build", "episode_cursor.json")); } catch { /* cursor evidence is optional; fail closed below */ }
+        const projection = normalizeFailedStageProjection({job, cursor});
+        if (projection.changed) {
+          this.persist(dir, job, {
+            lastProgressStage: projection.stage,
+            recoveryStageNormalization: {
+              from: job.state?.lastProgressStage || null,
+              to: projection.stage,
+              reason: projection.reason,
+              evidence: {
+                cursorStage: cursor?.stage?.id || null,
+                lastValidCompleted: cursor?.recovery?.lastValidCompleted?.id || null,
+                failureStage: job.state?.failure?.stage || job.failure?.stage || null,
+                gapFile: job.state?.qualityGapRecovery?.gapFile || null,
+              },
+              normalizedAt: this.timestamp(),
+            },
+          });
+          job = json(path.join(dir, "job.json"));
+        }
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
         const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
         if (!eligibility.eligible) {
