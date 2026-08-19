@@ -161,11 +161,12 @@ Legacy manual-agent contract (diagnostic/maintenance reference only; superseded 
     attempts, backoff up to 60s, honors `Retry-After` when present) — a sustained throttle window
     on a large batch should ride out on its own; don't manually retry the whole command in a loop
     if you see 429s, let the built-in retry work.
-  - **Known residual gap, not yet fixed:** if a `--candidates` run still hard-fails after
-    exhausting retries (e.g. a dead credential), it currently discards every item it successfully
-    fetched in that run rather than persisting partial progress for the next attempt to reuse via
-    the incremental-reuse mechanism above. Low priority given the 429 fix makes hard failures
-    much rarer, but real — don't assume a hard-failed run left anything reusable behind.
+  - **Hard-failed candidate acquisition is resumable:** `--candidates` writes
+    `assets/history/_review/candidate_checkpoint.json` after each completed item as explicitly
+    `interrupted-not-usable` evidence. A terminal failure still cannot publish a usable partial
+    `candidates.json`, but the next run may reuse byte-identical completed item records from that
+    checkpoint instead of discarding successful work. Do not delete the checkpoint merely because
+    the failed batch itself is correctly unusable.
   - If a background sourcing/apply command shows a live stage-journal heartbeat but near-zero CPU
     time for many minutes with no new files appearing on disk, it is very likely hung (not merely
     slow) — safe to kill (`fetch_history_media.mjs`'s downloads/writes are atomic temp+rename) and
