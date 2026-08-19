@@ -523,7 +523,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     // batch's attempt count forward would silently convert an incomplete current acquisition into
     // a false terminal miss.
     const sameRecoveredBatch = alreadyRecovered?.batchHash === gapsDoc.batchHash;
-    const priorCoverageRecoveryAttempts = sameRecoveredBatch
+    const priorCoverageRecoveryAttempts = sameRecoveredBatch && alreadyRecovered?.coverageRecovery?.completedAt
       ? Math.max(0, Number(alreadyRecovered?.coverageRecovery?.attempts || 0))
       : 0;
     const coverageGaps = gaps.filter(gap => gap.classification?.kind === "provider-coverage-incomplete");
@@ -2015,8 +2015,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.lastProgressStage === "S14" &&
     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
-    !state.qualityGapRecovery?.coverageRecovery?.attempts &&
-    state.terminalRecovery?.reason === "bounded S15 post-frontier materialization follow-up";
+    !state.qualityGapRecovery?.coverageRecovery?.completedAt &&
+    ["bounded S15 post-frontier materialization follow-up", "bounded S15 distinct assignment continuation"].includes(state.terminalRecovery?.reason);
   if (sparseCoverageRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
