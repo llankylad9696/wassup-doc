@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import {runWorkerDag} from "./lib/worker_scheduler.mjs";
+import {effectiveConcurrency, resourceLimit, runWorkerDag} from "./lib/worker_scheduler.mjs";
 
 const policy = {
   routing: {
@@ -10,13 +10,14 @@ const policy = {
   },
 };
 
+// A worker failure stops new launches but does not let the stage return while an already-started
+// sibling still owns provider capacity or can mutate cache/state.
 let siblingFinished = false;
 let childRan = false;
 let reducerRan = false;
 let reservations = 0;
 let releases = 0;
 let caught = null;
-
 try {
   await runWorkerDag({
     policy,
@@ -51,11 +52,11 @@ try {
 } catch (error) {
   caught = error;
 }
-
 assert(caught instanceof AggregateError, "a failed worker DAG must reject as one aggregate stage failure");
-assert.equal(caught.workerFailures?.length, 1, "the exact failed task is retained for diagnosis");
+assert.equal(caught.workerFailures?.length, 1, "the exact failed operation is retained for diagnosis");
 assert.deepEqual(caught.workerFailures?.[0], {
   taskId: "fail-root",
+  phase: "run",
   name: "Error",
   message: "synthetic provider failure",
   code: "E_SYNTHETIC",
@@ -66,4 +67,115 @@ assert.equal(reducerRan, false, "a failed DAG must never publish a successful re
 assert.equal(reservations, 2, "only work that actually started may reserve provider capacity");
 assert.equal(releases, reservations, "every reservation must be released before the failed DAG returns");
 
-console.log("test_worker_scheduler_failure: PASS (failure stops new work, drains in-flight siblings, releases reservations, blocks dependents/reducer)");
+// Invalid topology is rejected before any independent task can create side effects.
+let cycleCalls = 0;
+await assert.rejects(
+  runWorkerDag({
+    policy,
+    resourceClass: "cheap-llm-text",
+    tasks: [
+      {taskId: "cycle-a", dependencies: ["cycle-b"]},
+      {taskId: "cycle-b", dependencies: ["cycle-a"]},
+      {taskId: "independent", dependencies: []},
+    ],
+    runTask: async () => { cycleCalls += 1; },
+  }),
+  /dependency cycle involving cycle-a, cycle-b/,
+);
+assert.equal(cycleCalls, 0, "cycle validation must happen before any worker launches");
+
+// Malformed resource/quota numbers fail toward a bounded or zero lane, never NaN/unbounded work.
+assert.equal(resourceLimit("cheap-llm-text", {routing:{maxParallelByResource:{"cheap-llm-text":"not-a-number"}}}), 1);
+assert.equal(resourceLimit("cheap-llm-text", {routing:{maxParallelByResource:{"cheap-llm-text":2.9}}}), 2);
+assert.equal(effectiveConcurrency({resourceClass:"cheap-llm-text",policy,readyTasks:10,providerConcurrency:"bad"}), 0);
+assert.equal(effectiveConcurrency({resourceClass:"cheap-llm-text",policy,readyTasks:10,remainingTokens:1000,estimatedTokensPerTask:"bad"}), 0);
+
+// A provider-deferred parent cleanly defers its descendants instead of being misreported as a DAG
+// cycle or failed parent. The reducer never publishes a partial result and the wake signal is once.
+let wakeCalls = 0;
+let deferRuns = 0;
+const nextEligibleAt = "2030-01-01T00:00:00.000Z";
+const deferred = await runWorkerDag({
+  policy,
+  resourceClass: "cheap-llm-text",
+  tasks: [
+    {taskId: "quota-root", dependencies: []},
+    {taskId: "quota-child", dependencies: ["quota-root"]},
+  ],
+  quota: task => task.taskId === "quota-root"
+    ? {authoritative:true, providerConcurrency:0, nextEligibleAt}
+    : {authoritative:true, providerConcurrency:1},
+  reserve: () => { throw new Error("a zero-capacity task must not reserve"); },
+  runTask: async () => { deferRuns += 1; },
+  reduce: () => { throw new Error("deferred DAG must not reduce"); },
+  wake: rows => {
+    wakeCalls += 1;
+    assert.deepEqual(rows.map(row => row.taskId), ["quota-root", "quota-child"]);
+  },
+});
+assert.equal(deferRuns, 0);
+assert.equal(wakeCalls, 1);
+assert.equal(deferred.reducerCalled, false);
+assert.deepEqual(deferred.tasks.map(task => [task.taskId, task.status]), [["quota-root","deferred"],["quota-child","deferred"]]);
+assert.equal(deferred.deferred[1].nextEligibleAt, nextEligibleAt, "dependency defer inherits the controlling eligibility time");
+
+// Quota/reservation/release code is part of the same failure boundary. No exception from those
+// callbacks may escape while siblings are still running, and a release failure cannot look like a
+// successful task.
+let quotaSiblingFinished = false;
+caught = null;
+try {
+  await runWorkerDag({
+    policy,
+    resourceClass: "cheap-llm-text",
+    tasks: [
+      {taskId: "quota-sibling", dependencies: []},
+      {taskId: "quota-throws", dependencies: []},
+    ],
+    quota: task => {
+      if (task.taskId === "quota-throws") throw new Error("quota state unreadable");
+      return {requested:2, providerConcurrency:2};
+    },
+    runTask: async task => {
+      if (task.taskId === "quota-sibling") {
+        await new Promise(resolve => setImmediate(resolve));
+        quotaSiblingFinished = true;
+      }
+    },
+  });
+} catch (error) { caught = error; }
+assert(caught instanceof AggregateError);
+assert.equal(caught.workerFailures?.[0]?.phase, "quota");
+assert.equal(quotaSiblingFinished, true, "quota callback failure drains a sibling already in flight");
+
+caught = null;
+try {
+  await runWorkerDag({
+    policy,
+    resourceClass: "cheap-llm-text",
+    tasks: [{taskId:"reserve-throws",dependencies:[]}],
+    quota: () => ({authoritative:true,providerConcurrency:1}),
+    reserve: () => { throw new Error("reservation store unavailable"); },
+    runTask: async () => { throw new Error("must not run"); },
+  });
+} catch (error) { caught = error; }
+assert(caught instanceof AggregateError);
+assert.equal(caught.workerFailures?.[0]?.phase, "reserve");
+
+caught = null;
+try {
+  await runWorkerDag({
+    policy,
+    resourceClass: "cheap-llm-text",
+    tasks: [{taskId:"release-throws",dependencies:[]}],
+    quota: () => ({authoritative:true,providerConcurrency:1}),
+    reserve: () => ({id:"reservation"}),
+    release: async () => { throw new Error("reservation release failed"); },
+    runTask: async () => "completed-provider-call",
+  });
+} catch (error) { caught = error; }
+assert(caught instanceof AggregateError);
+assert.equal(caught.workerFailures?.[0]?.phase, "release");
+assert.equal(caught.tasks?.[0]?.status, "failed", "release failure cannot leave the task marked done");
+
+console.log("test_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, defers propagate, cleanup errors are contained)");
