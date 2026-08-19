@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: full-project-hardening-${{ github.ref }}
@@ -18,49 +18,25 @@ concurrency:
 
 jobs:
   offline-regression:
-    name: Windows offline regression
+    name: Windows Node 22 full regression
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     env:
       CI: "1"
       PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+      - name: Install locked dependencies
         run: npm ci
-      - name: Stage stale-contract test fixes
-        run: node .github/hardening-branch-patch.mjs
-      - name: Commit validated test repairs to hardening branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/openai/full-project-hardening-20260819'
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add build/tools/test_llm_cost.mjs build/tools/test_review_scoring.mjs build/tools/test_phase35_defect004.mjs
-          if (git diff --cached --quiet) {
-            Write-Host "No staged test repair remains."
-          } else {
-            git commit -m "test: refresh hardening contracts"
-            git push origin HEAD:openai/full-project-hardening-20260819
-          }
-      - name: Preserve staged test files
-        uses: actions/upload-artifact@v4
-        with:
-          name: hardening-staged-tests
-          path: |
-            build/tools/test_llm_cost.mjs
-            build/tools/test_review_scoring.mjs
-            build/tools/test_phase35_defect004.mjs
-          if-no-files-found: error
-          retention-days: 1
       - name: Runtime versions
         shell: pwsh
         run: |
@@ -68,61 +44,19 @@ jobs:
           npm --version
           node -e "import('ffmpeg-static').then(({default:p})=>{const {spawnSync}=require('node:child_process'); const r=spawnSync(p,['-version'],{encoding:'utf8'}); console.log((r.stdout||r.stderr).split(/\r?\n/)[0]); process.exit(r.status??1);})"
       - name: Dependency security audit
-        continue-on-error: true
         run: npm audit
-      - name: Dependency freshness report
-        continue-on-error: true
-        run: npm outdated
-      - name: Provider contracts
-        run: npm run test:providers
-      - name: Architecture regressions
-        run: npm run test:architecture
-      - name: Execution blueprint
-        run: npm run test:blueprint
-      - name: Zero-touch delivery
-        run: npm run test:zero-touch
-      - name: Recovery resume
-        run: node build/tools/test_recovery_resume.mjs
-      - name: Autopilot supervisor
-        run: node build/tools/test_autopilot_supervisor.mjs
-      - name: Autonomous controller
-        run: node build/tools/test_wassupdoc_autonomous.mjs
-      - name: Episode flow
-        run: npm run test:flow
-      - name: Render bridge
-        run: npm run test:render-bridge
-      - name: Render input
-        run: npm run test:render-input
-      - name: Corpus identity
-        run: npm run test:corpus
-      - name: Review frontier
-        run: npm run test:frontier
-      - name: Phase 3.5 closure
-        run: node build/tools/test_phase35_closure.mjs
-      - name: Exhaustive test inventory and probe
-        continue-on-error: true
+      - name: Architecture validation
+        run: npm run lint:architecture
+      - name: Full offline test inventory
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          $knownLive = @(
-            'test_live_*.mjs',
-            'test_*integration_live*.mjs'
-          )
           $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
-          Write-Host "Discovered $($tests.Count) test entrypoints."
+          if (-not $tests.Count) { throw 'No test entrypoints discovered.' }
+          Write-Host "Discovered $($tests.Count) offline test entrypoints."
           $failed = @()
-          $passed = @()
-          $skipped = @()
+          $timings = @()
           foreach ($test in $tests) {
-            $skip = $false
-            foreach ($pattern in $knownLive) {
-              if ($test.Name -like $pattern) { $skip = $true; break }
-            }
-            if ($skip) {
-              Write-Host "SKIP $($test.Name) (live/provider test)"
-              $skipped += $test.Name
-              continue
-            }
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
             if ($test.Name -eq 'test_execution_blueprint.mjs') {
               & node $test.FullName '--temp-map-projection'
@@ -131,26 +65,91 @@ jobs:
             }
             $code = $LASTEXITCODE
             $sw.Stop()
-            if ($code -eq 0) {
-              Write-Host ("PASS {0} {1:N2}s" -f $test.Name,$sw.Elapsed.TotalSeconds)
-              $passed += $test.Name
-            } else {
-              Write-Host ("FAIL {0} exit={1} {2:N2}s" -f $test.Name,$code,$sw.Elapsed.TotalSeconds)
-              $failed += $test.Name
-            }
+            $timings += [pscustomobject]@{ Test=$test.Name; Seconds=[math]::Round($sw.Elapsed.TotalSeconds,2); Exit=$code }
+            if ($code -ne 0) { $failed += $test.Name }
           }
-          Write-Host "FULL_TEST_PROBE passed=$($passed.Count) failed=$($failed.Count) skipped=$($skipped.Count)"
-          if ($failed.Count) { Write-Host ("FAILED_TESTS=" + ($failed -join ',')) }
-      - name: Diagnose legacy Defect 004 boundary
-        if: always()
-        continue-on-error: true
+          $timings | Sort-Object Seconds -Descending | Format-Table -AutoSize
+          Write-Host "FULL_TEST_PROBE passed=$($tests.Count - $failed.Count) failed=$($failed.Count) total=$($tests.Count)"
+          if ($failed.Count) {
+            Write-Host ("FAILED_TESTS=" + ($failed -join ','))
+            exit 1
+          }
+
+  windows-stress:
+    name: Windows concurrency and recovery stress
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Node 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Repeat concurrency, recovery, and restart contracts
         shell: pwsh
         run: |
-          $file = 'build/tools/test_phase35_defect004.mjs'
-          $debug = 'build/tools/test_phase35_defect004_debug.mjs'
-          $source = Get-Content $file -Raw
-          $old = 'for(const stage of stages)assert.equal(supervisor.run().status,"progressed",stage.id);'
-          $new = 'for(const stage of stages){const __result=supervisor.run();console.log("D004_STAGE_RESULT",stage.id,JSON.stringify(__result));assert.equal(__result.status,"progressed",stage.id);}'
-          if (-not $source.Contains($old)) { throw 'Defect004 diagnostic patch target moved' }
-          [IO.File]::WriteAllText($debug, $source.Replace($old, $new))
-          try { node $debug } finally { Remove-Item $debug -Force -ErrorAction SilentlyContinue }
+          $tests = @(
+            'build/tools/test_worker_orchestration.mjs',
+            'build/tools/test_review_scoring.mjs',
+            'build/tools/test_autopilot_supervisor.mjs',
+            'build/tools/test_recovery_resume.mjs',
+            'build/tools/test_startup_reconcile.mjs',
+            'build/tools/test_lease_pid_reuse.mjs'
+          )
+          for ($round = 1; $round -le 5; $round++) {
+            Write-Host "STRESS_ROUND=$round"
+            foreach ($test in $tests) {
+              & node $test
+              if ($LASTEXITCODE -ne 0) { throw "$test failed in stress round $round" }
+            }
+          }
+          Write-Host "STRESS_PASS rounds=5 testsPerRound=$($tests.Count)"
+
+  node24-compatibility:
+    name: Windows Node 24 compatibility
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Security audit
+        run: npm audit
+      - name: Critical compatibility suite
+        shell: pwsh
+        run: |
+          $commands = @(
+            @('build/tools/test_provider_contracts.mjs'),
+            @('build/tools/test_architecture_regressions.mjs'),
+            @('build/tools/test_execution_blueprint.mjs','--temp-map-projection'),
+            @('build/tools/test_worker_orchestration.mjs'),
+            @('build/tools/test_review_scoring.mjs'),
+            @('build/tools/test_autopilot_supervisor.mjs'),
+            @('build/tools/test_recovery_resume.mjs'),
+            @('build/tools/test_render_bridge.mjs'),
+            @('build/tools/test_render_input.mjs'),
+            @('build/tools/test_zero_touch_delivery.mjs')
+          )
+          foreach ($args in $commands) {
+            & node @args
+            if ($LASTEXITCODE -ne 0) { throw "Node 24 compatibility failed: $($args -join ' ')" }
+          }
+          Write-Host "NODE24_COMPAT_PASS tests=$($commands.Count)"
