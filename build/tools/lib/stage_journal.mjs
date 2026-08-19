@@ -184,7 +184,12 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   mutate(root,journal=>{
     journal.active ||= {};
     for (const [activeRunId, active] of Object.entries(journal.active)) {
-      if (active.stage !== base.stage) continue;
+      const pidDead = !isAlive(active.pid);
+      // A dead owner is not concurrent work, regardless of its stage name. Ctrl-C, host shutdown,
+      // or a killed process can leave several nested stage records behind; waiting for each exact
+      // stage to be rerun strands the singleton guard. Any normal stage boundary may safely retire
+      // those dead records, while live distinct stages remain untouched.
+      if (active.stage !== base.stage && !pidDead) continue;
       // PARKED entries were deliberately left waiting on a human (H1 semantic-review yield) --
       // superseding one with a fresh rerun is the intended recovery path, not a stale/dead-run
       // recovery. Clear it plainly rather than fabricating an "interrupted" event that never happened.
@@ -195,7 +200,6 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
         continue;
       }
       const age = Date.now() - Date.parse(active.updatedAt || active.startedAt || 0);
-      const pidDead = !isAlive(active.pid);
       if (age <= STALE_MS && !pidDead) throw new Error(`stage ${base.stage} already has a fresh active run ${activeRunId}; wait for it or inspect build/STAGE_STATUS.md instead of duplicating it`);
       const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:pidDead ? `recorded pid ${active.pid} is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout` : "stale heartbeat recovered by an idempotent rerun"};
       journal.history.push({...interrupted,event:"interrupted"});
