@@ -1447,7 +1447,23 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
   return resolveTerminalRepairAuthority({root, manifest, head, gate});
 }
 
-export function terminalRepairEligibility(job, authority) {
+function currentFrontierMaterializationContinuation({root, job, state} = {}) {
+  if (!root || !job?.episode || !state?.materializationRecovery?.completedAt) return false;
+  const requestFile = path.join(root, "assets", "history", "_review", "frontier_expansion.json");
+  const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+  try {
+    if (!fs.existsSync(requestFile) || !fs.existsSync(candidatesFile)) return false;
+    const request = readJson(requestFile), candidates = readJson(candidatesFile);
+    const classified = classifyExpansionRequest({request, batchHash: candidates?.batchHash, episode: job.episode});
+    const requestSha256 = sha(requestFile);
+    return classified.state === EXPANSION_REQUEST_STATE.CURRENT &&
+      Array.isArray(request.pairs) && request.pairs.length > 0 &&
+      typeof state.materializationRecovery.requestSha256 === "string" &&
+      requestSha256 !== state.materializationRecovery.requestSha256;
+  } catch { return false; }
+}
+
+export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {}, failure = state.failure || job?.failure;
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
@@ -1609,6 +1625,30 @@ export function terminalRepairEligibility(job, authority) {
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) < 1;
+  // A sparse frontier pass can legitimately discover a second, current-batch materialization
+  // request after the prior ledger/frontier authority has already been consumed.  Reopen only
+  // that exact continuation: the previous materialization completed, the new request is hash-
+  // bound and current, no provider/review rows are missing, and the semantic frontier counters
+  // remain at the ledger-hydration boundary.  This is not permission for another S15 replay or
+  // any S12/S13 search; the existing S14 map-declared bridge consumes the request once.
+  const typedFrontierMaterializationContinuation = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted === 0 &&
+    state.materializationRecovery?.stage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
+    state.terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    !state.qualityGapRecovery?.outcomeRebind?.newBatchHash &&
+    currentFrontierMaterializationContinuation({root: context.root, job, state});
   // The bounded action-window frontier may already have been consumed when a later canonical
   // plan restoration exposes API pools that were only stale-outcome-bound.  That is a distinct
   // local reconciliation, not permission for another S12/S14 search: require the exact exhausted
@@ -1652,6 +1692,12 @@ export function terminalRepairEligibility(job, authority) {
     if (!sameAuthorityFrontierFollowup && (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "selective terminal recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 selective terminal residual recovery", failureFingerprint};
+  }
+  if (typedFrontierMaterializationContinuation && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates post-frontier materialization failure"};
+    return {eligible: true, reason: "bounded S15 post-frontier materialization continuation", failureFingerprint};
   }
   const knownS15TypedResidualBoundary = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
@@ -2005,7 +2051,7 @@ export class AutopilotSupervisor {
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
             const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
-            const eligibility = terminalRepairEligibility(job, authority);
+            const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
             return eligibility.eligible;
           }
           return job.state?.status !== "completed";
@@ -2015,7 +2061,7 @@ export class AutopilotSupervisor {
       });
     if (active) return path.join(p.active, active.name);
     const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
-      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead})); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
     const incoming = fs
@@ -2450,7 +2496,7 @@ export class AutopilotSupervisor {
       job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
-        const eligibility = terminalRepairEligibility(job, authority);
+        const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
         if (!eligibility.eligible) {
           this.releaseLease(dir, "terminal-repair-ineligible");
           return {status: "failed-nonretryable", reason: eligibility.reason};
@@ -2774,7 +2820,7 @@ export class AutopilotSupervisor {
       // surface the aggregate boundary directly; each child queue can then be
       // reopened by its own bounded recovery contract.
       let typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || null;
-      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation"].includes(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation"].includes(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; } catch { return {}; } })();
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
@@ -2832,7 +2878,7 @@ export class AutopilotSupervisor {
       // S15 again. Existing verdicts are reused; at most one candidate is activated per assignment
       // or semantic gap, while action-window rows remain bound to their already materialized
       // sources. This prevents the old full-review replay loop.
-      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
