@@ -48,6 +48,8 @@ assert.match(verifier, /--temp-map-projection/);
 assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
+assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
+assert.match(verifier, /timeout:\s*TEST_TIMEOUT_MS/, "the declared timeout must be applied to spawned tests");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 
 const githubRoot = path.join(root, ".github");
@@ -68,4 +70,4 @@ if (fs.existsSync(githubRoot)) {
 }
 assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
 
-console.log("test_hardening_harness: PASS (read-only CI, immutable actions, no hidden failures/runtime test patching/arbitrary sleep, explicit live-test opt-in)");
+console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, no hidden failures/runtime test patching/arbitrary sleep, explicit live-test opt-in)");
