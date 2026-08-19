@@ -1845,8 +1845,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         const shortlistItems = readJson(path.join(context.root, "assets", "history", "_review", "shortlist.json"))?.items || {};
         const selections = readJson(path.join(context.root, "assets", "history", "_review", "selections.json"));
         if (candidates?.episode !== job.episode || candidates?.batchHash !== failure.batchHash || selections?.batchHash !== failure.batchHash) return false;
+        const storedQueues = state.qualityGapRecovery?.typedQueues || {};
+        const queues = Object.keys(storedQueues).length ? storedQueues : (() => {
+          const gaps = readJson(path.join(context.root, "assets", "history", "_review", "shortlist_gaps.json"));
+          if (gaps?.episode !== job.episode || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps)) throw new Error("current typed gap evidence is unavailable");
+          return buildTypedReviewGapQueues(gaps.gaps, candidates.items || {});
+        })();
         const requests = buildTypedReviewRecoveryRequests({
-          queues: state.qualityGapRecovery?.typedQueues || {},
+          queues,
           candidateItems: candidates.items || {},
           shortlistItems,
           candidateVerdicts: selections?.candidateVerdicts || {},
