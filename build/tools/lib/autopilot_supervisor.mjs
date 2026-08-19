@@ -1757,7 +1757,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.lastProgressStage === "S14" &&
     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
     typeof state.qualityGapRecovery?.gapFile === "string" &&
-    Number(failure.gapTaxonomy?.rawKinds?.semantic_exhausted || 0) > 0 &&
+    Number(failure.gapTaxonomy?.illustrativeImageTerminal || 0) > 0 &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
     !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
