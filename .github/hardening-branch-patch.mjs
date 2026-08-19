@@ -71,6 +71,13 @@ changed = replaceExact(
 ) || changed;
 
 changed = replaceExact(
+  "build/tools/test_review_scoring.mjs",
+  `env:{...process.env,WASSUP_DOC_DATA_DIR:shared}`,
+  `env:{...process.env,NODE_NO_WARNINGS:"1",WASSUP_DOC_DATA_DIR:shared}`,
+  {all: true},
+) || changed;
+
+changed = replaceExact(
   "build/tools/test_phase35_defect004.mjs",
   `import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";`,
   `import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";\nimport {computeBatchHash} from "./lib/batch_hash.mjs";`,
