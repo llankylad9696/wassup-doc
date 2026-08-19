@@ -95,6 +95,7 @@ let LEDGER_RECOVERY_ONLY = false;
 let LEDGER_MISS_ONLY = false;
 let ASSIGNMENT_ACTION_ONLY = false;
 let ACTION_ONLY = false;
+let MATERIALIZATION_FOLLOWUP_ONLY = false;
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
@@ -266,6 +267,7 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     LEDGER_MISS_ONLY = FRONTIER_ONLY && marker?.reviewScope === "ledger-miss-only";
     ASSIGNMENT_ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "assignment-action-only";
     ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "action-only";
+    MATERIALIZATION_FOLLOWUP_ONLY = FRONTIER_ONLY && marker?.reviewScope === "materialization-follow-up";
     sparseMarkerNamesForPrecedence = FRONTIER_ONLY && Array.isArray(marker?.names) ? new Set(marker.names) : null;
   } catch { /* malformed marker remains inert */ }
 }
@@ -2057,7 +2059,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
         };
       })()
-    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY)
+    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY || MATERIALIZATION_FOLLOWUP_ONLY)
       ? (() => {
           const current = solve();
           return {
@@ -2065,7 +2067,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
             rounds: 0,
             judgments: 0,
             beatsExpanded: new Set(),
-            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
+            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: MATERIALIZATION_FOLLOWUP_ONLY ? "materialization follow-up: review only the exact newly materialized pairs" : ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
           };
         })()
     : await resolveByExpansion({
