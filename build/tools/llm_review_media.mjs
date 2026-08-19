@@ -42,6 +42,7 @@ import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReview
 import { channelFraming } from "./lib/channel_framing.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
+import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -116,6 +117,7 @@ if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mj
 // free-quota pool. The runtime authorization is written only after an explicit user authorization
 // and is never inferred from the presence of ALIBABA_KEY.
 const QWEN_AUTHORIZATION_FILE = path.join(ROOT, "build", "runtime", "qwen_media_authorization.json");
+const standingQwenTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "alibaba"});
 const qwenMediaAuthorized = (episode) => {
   // Alibaba is retained as a dormant, explicitly re-enableable adapter.  A
   // persisted historical authorization must not silently reactivate an
@@ -129,12 +131,16 @@ const qwenMediaAuthorized = (episode) => {
   const env = loadEnv(ROOT);
   const enabled = process.env.WASSUP_DOC_ENABLE_QWEN_MEDIA ?? env.WASSUP_DOC_ENABLE_QWEN_MEDIA;
   if (!/^(1|true|yes)$/i.test(String(enabled || ""))) return false;
+  if (standingQwenTransmissionAuthority) return true;
   try {
     const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
     return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));
   } catch { return false; }
 };
 const QWEN_MEDIA_ENABLED = qwenMediaAuthorized(EP);
+const attachTransmissionAuthority = (result) => result?.authoredBy && standingQwenTransmissionAuthority
+  ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: standingQwenTransmissionAuthority}}
+  : result;
 // Gemini/Gemma bridge is free-tier-only.  The normal route remains Qwen; this is only useful when
 // every authorized Qwen lane is in a persisted cooldown.  The
 // `media-review` consumer further narrows Gemini to the configured Gemma + Flash-Lite models, so
@@ -1067,7 +1073,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // lib/review_schema.mjs; nothing is coerced into shape.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP });
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1218,7 +1224,7 @@ async function comparativeAttempts(name, record, candidates) {
   if (!batch) return null;
   reviewMetrics.comparativeBatches += 1;
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP });
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });

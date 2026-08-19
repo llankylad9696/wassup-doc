@@ -69,6 +69,73 @@ export function requireActiveBuildDelegation(root = process.cwd(), actor = proce
   return state;
 }
 
+const normalizeList = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
+
+export function authorizeMediaReviewTransmission({
+  root = process.cwd(),
+  actor = process.env.PRODUCTION_AGENT || "",
+  authorizedBy = "user",
+  reason,
+  episodes = [],
+  purposes = [],
+  providers = [],
+} = {}) {
+  if (String(actor).toLowerCase() !== "agent") throw new Error("media-review transmission delegation must be recorded by the delegated agent");
+  if (authorizedBy !== "user") throw new Error("media-review transmission delegation requires explicit user authorization");
+  if (String(reason || "").trim().length < 20) throw new Error("media-review transmission reason must be substantive (>=20 chars)");
+  const episodeScope = normalizeList(episodes).map(value => value.toUpperCase());
+  const allowedPurposes = normalizeList(purposes);
+  const allowedProviders = normalizeList(providers);
+  if (!episodeScope.length || !allowedPurposes.length || !allowedProviders.length)
+    throw new Error("media-review transmission delegation requires episode, purpose, and provider scope");
+  return withLock(root, () => {
+    const state = activeState(root);
+    if (!state) throw new Error("cannot authorize media-review transmission without an active build delegation");
+    const authorization = {
+      schemaVersion: 1,
+      enabled: true,
+      actor: "agent",
+      authority: "delegated-by-user",
+      authorizedBy: "user",
+      delegationId: state.delegationId,
+      authorizedAt: isoNow(),
+      reason: String(reason).trim(),
+      episodeScope,
+      allowedPurposes,
+      allowedProviders,
+      configuredProvidersOnly: true,
+      minimumNecessaryPayload: true,
+      secretsAllowed: false,
+      autoRevokeAtProjectClose: true,
+    };
+    state.mediaReviewTransmission = authorization;
+    atomicWrite(stateFile(root), state);
+    return authorization;
+  });
+}
+
+export function mediaReviewTransmissionAuthority(root = process.cwd(), {episode, purpose, provider} = {}) {
+  const state = activeState(root);
+  const authorization = state?.mediaReviewTransmission;
+  if (!authorization?.enabled || authorization.delegationId !== state.delegationId || authorization.authority !== "delegated-by-user") return null;
+  const normalizedEpisode = String(episode || "").trim().toUpperCase();
+  const normalizedPurpose = String(purpose || "").trim().toLowerCase();
+  const normalizedProvider = String(provider || "").trim().toLowerCase();
+  if (!authorization.episodeScope?.includes(normalizedEpisode) ||
+      !authorization.allowedPurposes?.includes(normalizedPurpose) ||
+      !authorization.allowedProviders?.includes(normalizedProvider)) return null;
+  return {
+    actor: "agent",
+    authority: "delegated-by-user",
+    delegationId: state.delegationId,
+    purpose: normalizedPurpose,
+    provider: normalizedProvider,
+    authorizedAt: authorization.authorizedAt,
+    minimumNecessaryPayload: true,
+    secretsAllowed: false,
+  };
+}
+
 export function activateBuildDelegation({
   root = process.cwd(),
   actor = process.env.PRODUCTION_AGENT || "",
@@ -162,4 +229,3 @@ export function autoRevokeOnBuildCompletion({ root = process.cwd(), episode, evi
   if (expected.episode && String(expected.episode).toUpperCase() !== String(episode || "").toUpperCase()) return null;
   return revokeBuildDelegation({ root, actor, reason: `development build completion at ${String(episode || "episode").toUpperCase()} project close`, evidence });
 }
-
