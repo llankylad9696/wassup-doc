@@ -5,7 +5,10 @@ import fs from "node:fs";
 const relative = "${relative}";
 
 function replaceExact(file, before, after, {all = false} = {}) {
-  const source = fs.readFileSync(file, "utf8");
+  // actions/checkout may materialize repository text as CRLF on Windows. Normalize in memory before
+  // exact source matching, then write canonical LF back out so the artifact is byte-stable across
+  // Windows and Linux checkouts.
+  const source = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
   const count = source.split(before).length - 1;
   if (count === 0) {
     if (source.includes(after)) {
