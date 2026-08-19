@@ -1833,7 +1833,6 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
     Number(failure.gapTaxonomy?.globalAssignmentConflict || 0) > 0 &&
     Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) === 0 &&
-    Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
     Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
     Number(failure.gapTaxonomy?.reviewNotCompleted || 0) === 0 &&
     ["bounded S15 action-intent correction", "bounded S15 distinct assignment continuation"].includes(state.terminalRecovery?.reason) &&
