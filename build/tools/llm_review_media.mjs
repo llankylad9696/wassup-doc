@@ -1083,7 +1083,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // lib/review_schema.mjs; nothing is coerced into shape.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record) }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });

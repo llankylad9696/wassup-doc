@@ -1264,7 +1264,11 @@ export async function runLlmTask(root, taskName, input = {}) {
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
   const mediaFingerprint = mediaFingerprintOf(input.media);
   const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
-  const cached = readCache(file);
+  // A caller may disable the response cache when the cached answer cannot safely carry a
+  // typed evidence contract (notably action-required video windows).  This is deliberately
+  // per-call: the shared cache remains useful for ordinary contextual/image work, while a
+  // stale 0/0 temporal answer can never suppress the provider request that must replace it.
+  const cached = input.disableCache ? null : readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 
   let result;
@@ -1399,7 +1403,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // response. writeCache exists to save real, valid API output for reuse -- caching a response
   // the caller cannot even parse defeats the retry path's entire purpose.
   const cacheable = !input.jsonMode || (() => { try { JSON.parse(outText); return true; } catch { return false; } })();
-  if (cacheable) writeCache(file, out);
+  if (cacheable && !input.disableCache) writeCache(file, out);
   else console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
   return out;
 }
