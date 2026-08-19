@@ -68,6 +68,15 @@ function validateDag(tasks) {
   }
 }
 
+function failureRecord(task, error) {
+  return {
+    taskId: task.taskId,
+    name: error instanceof Error ? error.name : "Error",
+    message: error instanceof Error ? error.message : String(error),
+    code: error && typeof error === "object" && "code" in error ? error.code ?? null : null,
+  };
+}
+
 export async function runWorkerDag({
   tasks,
   runTask,
@@ -86,8 +95,22 @@ export async function runWorkerDag({
   const running = new Set();
   const outputs = new Map();
   const deferred = [];
+  const failures = [];
+  const failureErrors = [];
 
-  while ([...rows.values()].some(task => task.status !== "done" && task.status !== "deferred")) {
+  while ([...rows.values()].some(task => !["done", "deferred", "failed"].includes(task.status))) {
+    // Once any worker fails we stop launching new work, but we do not return while already-started
+    // workers are still running. Returning early used to orphan provider work behind the caller,
+    // which could consume quota, mutate caches, or release reservations after the stage had already
+    // reported failure. Drain the bounded in-flight set first, then fail the DAG as one unit.
+    if (failures.length) {
+      if (running.size) {
+        await Promise.race(running);
+        continue;
+      }
+      break;
+    }
+
     const ready = [...rows.values()].filter(task =>
       task.status === "pending" && (task.dependencies || []).every(id => rows.get(id)?.status === "done")
     );
@@ -95,7 +118,7 @@ export async function runWorkerDag({
     if (!ready.length && !running.size)
       throw new Error("worker DAG is blocked by a dependency cycle or failed parent");
 
-    while (ready.length) {
+    while (ready.length && !failures.length) {
       const task = ready[0];
       const quotaState = typeof quota === "function" ? quota(task) : {};
       const cap = effectiveConcurrency({
@@ -143,6 +166,11 @@ export async function runWorkerDag({
           task.status = "done";
           outputs.set(task.taskId, value);
         })
+        .catch(error => {
+          task.status = "failed";
+          failures.push(failureRecord(task, error));
+          failureErrors.push(error instanceof Error ? error : new Error(String(error)));
+        })
         .finally(() => {
           running.delete(promise);
           if (reservation && release) release(reservation);
@@ -157,6 +185,16 @@ export async function runWorkerDag({
     }
   }
 
+  if (failures.length) {
+    const error = new AggregateError(
+      failureErrors,
+      `worker DAG failed in ${failures.length} task${failures.length === 1 ? "" : "s"}: ${failures.map(row => row.taskId).join(", ")}`,
+    );
+    error.workerFailures = failures;
+    error.tasks = [...rows.values()];
+    throw error;
+  }
+
   const reducerCalled = typeof reduce === "function" && !deferred.length;
   if (reducerCalled) await reduce([...outputs.entries()].sort(([a], [b]) => a.localeCompare(b)));
   return {
@@ -164,6 +202,7 @@ export async function runWorkerDag({
     outputs,
     reducerCalled,
     deferred,
+    failures,
     concurrencyCeiling: resourceLimit(resourceClass, policy),
   };
 }
