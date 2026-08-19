@@ -24,6 +24,8 @@ const CRITICAL = [
   "test_architecture_regressions.mjs",
   "test_hardening_harness.mjs",
   "test_execution_blueprint.mjs",
+  "test_production_readiness_registry.mjs",
+  "test_review_gateway_contracts.mjs",
   "test_worker_orchestration.mjs",
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
@@ -31,6 +33,7 @@ const CRITICAL = [
   "test_recovery_resume.mjs",
   "test_render_bridge.mjs",
   "test_render_input.mjs",
+  "test_render_output_contract.mjs",
   "test_zero_touch_delivery.mjs",
 ];
 
