@@ -53,6 +53,6 @@ assert.doesNotMatch(pending, /^# Pending HARDCODED-tier fixes/m, "resolved hardc
 
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
-assert.match(afterV1, /Do not start a new architectural phase/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
+assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
 console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, package reachability, truthful proof state, external-gateway qualification boundary)");
