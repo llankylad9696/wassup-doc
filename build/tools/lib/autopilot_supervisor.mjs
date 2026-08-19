@@ -2095,6 +2095,29 @@ export class AutopilotSupervisor {
     });
     return {status: "progressed", stage: before.id, nextStage: before.id, terminalReviewQualityRecovery: true, convertedGaps: terminalGapRows.length, preservedGapNames};
   }
+  normalizeFailedStageOnDisk(dir, job) {
+    if (job?.state?.status !== "failed-nonretryable") return job;
+    let cursor = null;
+    try { cursor = json(path.join(this.root, "build", "episode_cursor.json")); } catch { /* cursor evidence is optional; fail closed below */ }
+    const projection = normalizeFailedStageProjection({job, cursor});
+    if (!projection.changed) return job;
+    this.persist(dir, job, {
+      lastProgressStage: projection.stage,
+      recoveryStageNormalization: {
+        from: job.state?.lastProgressStage || null,
+        to: projection.stage,
+        reason: projection.reason,
+        evidence: {
+          cursorStage: cursor?.stage?.id || null,
+          lastValidCompleted: cursor?.recovery?.lastValidCompleted?.id || null,
+          failureStage: job.state?.failure?.stage || job.failure?.stage || null,
+          gapFile: job.state?.qualityGapRecovery?.gapFile || null,
+        },
+        normalizedAt: this.timestamp(),
+      },
+    });
+    return json(path.join(dir, "job.json"));
+  }
   claim(policy) {
     const p = this.paths(policy);
     for (const dir of [p.inbox, p.active])
@@ -2105,10 +2128,12 @@ export class AutopilotSupervisor {
       .sort((a, b) => a.name.localeCompare(b.name))
       .find((x) => {
         try {
-          const dir = path.join(p.active, x.name), job = json(path.join(dir, "job.json"));
+          const dir = path.join(p.active, x.name);
+          let job = json(path.join(dir, "job.json"));
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
+            job = this.normalizeFailedStageOnDisk(dir, job);
             const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
             const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
             return eligibility.eligible;
@@ -2554,30 +2579,9 @@ export class AutopilotSupervisor {
     try {
       job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
-        // Legacy episode state retained an S08 lastProgressStage after later S15 work.  Repair
-        // only the exact hash-bound cursor/quality shape before evaluating terminal authority;
-        // never hand-edit runtime state or generalize this to arbitrary stale stages.
-        let cursor = null;
-        try { cursor = json(path.join(this.root, "build", "episode_cursor.json")); } catch { /* cursor evidence is optional; fail closed below */ }
-        const projection = normalizeFailedStageProjection({job, cursor});
-        if (projection.changed) {
-          this.persist(dir, job, {
-            lastProgressStage: projection.stage,
-            recoveryStageNormalization: {
-              from: job.state?.lastProgressStage || null,
-              to: projection.stage,
-              reason: projection.reason,
-              evidence: {
-                cursorStage: cursor?.stage?.id || null,
-                lastValidCompleted: cursor?.recovery?.lastValidCompleted?.id || null,
-                failureStage: job.state?.failure?.stage || job.failure?.stage || null,
-                gapFile: job.state?.qualityGapRecovery?.gapFile || null,
-              },
-              normalizedAt: this.timestamp(),
-            },
-          });
-          job = json(path.join(dir, "job.json"));
-        }
+        // Repair only the exact hash-bound cursor/quality shape before evaluating terminal
+        // authority; never hand-edit runtime state or generalize this to arbitrary stages.
+        job = this.normalizeFailedStageOnDisk(dir, job);
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
         const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
         if (!eligibility.eligible) {
