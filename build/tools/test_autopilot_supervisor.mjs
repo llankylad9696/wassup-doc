@@ -25,6 +25,8 @@ assert.match(reviewSource, /RECONCILIATION_ONLY/, "the interrupted current-batch
 assert.match(reviewSource, /reviewScope === "reconciliation-only"/, "reconciliation-only review scope is explicit and distinct from adaptive typed frontiers");
 assert.match(supervisorSource, /marker\.batchHash === currentCandidates\.batchHash/, "legacy interrupted marker migration is bound to the live candidate batch");
 assert.match(supervisorSource, /job\.state\?\.lastProgressStage === "S14"/, "legacy interrupted marker migration is bound to the S14 boundary");
+assert.match(supervisorSource, /actionWindowPoolMaterializationAttempts/, "existing-pool action recovery has its own bounded counter");
+assert.match(fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_history_media.mjs"), "utf8"), /ACTION WINDOW RECOVERY: materializing/, "S14 consumes only the exact current-batch action recovery pairs");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
@@ -333,6 +335,15 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   fs.writeFileSync(path.join(review,"candidates.json"),JSON.stringify({episode:"EP002",batchHash,items}));
   assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1,actionWindowAttempts:1}}}},authority,{root:r}).eligible,false,"the action-intent correction is one-shot");
   fs.rmSync(r,{recursive:true,force:true});
+}
+{
+  const record={mediaType:"video",timelineStartSec:0,timelineEndSec:4,mustShow:["bread category context"],visualIntent:"Show a visible action that contextualizes bread",intendedUse:"A bread context shot",actionRequirement:{mode:"required",description:"The narration states an action (hold) concerning bread; that action must be visible.",reason:"narration verb(s) hold assert something physically happening on screen"},candidates:[
+    {id:"pixabay:1365",mediaType:"video",title:"colorful puppet show with a hand holding a puppet",duration:29,relevanceScore:20},
+    {id:"pexels:8180540",mediaType:"video",title:"a person holding a bread",duration:13,relevanceScore:20},
+  ]};
+  const actionQueue={actionWindow:[{name:"sara_action",reason:"ACTION_WINDOW_MISSING"}],assignmentConflict:[],semantic:[]};
+  const requests=buildTypedReviewRecoveryRequests({queues:actionQueue,candidateItems:{sara_action:record},shortlistItems:{sara_action:[]}});
+  assert.equal(requests.actionRows[0].candidateIds[0],"pexels:8180540","existing-pool action recovery prioritizes a subject-matched temporal candidate over an unrelated lexical hit");
 }
 {
   const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld"};

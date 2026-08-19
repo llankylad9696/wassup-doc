@@ -1282,6 +1282,30 @@ async function materializeStrips() {
       if (added) log(`FRONTIER EXPANSION: materializing ${added} conflict-directed candidate/beat pair(s) beyond the shortlist`);
     }
   }
+  // Exact action-window recovery may name one additional candidate already present in the
+  // immutable current batch.  It is deliberately separate from frontier_expansion.json:
+  // action evidence is temporal and must not be confused with solver-conflict widening.  The
+  // supervisor writes this file only for the bounded existing-pool action recovery, so merging
+  // these named pairs here cannot authorize provider search or broaden any other beat.
+  const actionRecoveryFile = path.join(REVIEW, "action_window_recovery.json");
+  if (fs.existsSync(actionRecoveryFile)) {
+    const action = readJson(actionRecoveryFile);
+    if (action.schemaVersion === 1 && action.batchHash === batchHash && (!action.episode || action.episode === sheet.episode) && Array.isArray(action.rows)) {
+      let added = 0;
+      for (const row of action.rows) {
+        const record = sheet.items?.[row?.name];
+        if (!record || !Array.isArray(row?.candidateIds)) continue;
+        for (const candidateId of row.candidateIds) {
+          if (!record.candidates?.some(candidate => candidate?.id === candidateId))
+            throw new Error(`action_window_recovery.json names candidate "${candidateId}" that is not in the pool for "${row.name}"`);
+          if (materializeJobs.some(job => job.name === row.name && job.id === candidateId)) continue;
+          materializeJobs.push({name: row.name, id: candidateId, record});
+          added++;
+        }
+      }
+      if (added) log(`ACTION WINDOW RECOVERY: materializing ${added} current-batch candidate/beat pair(s)`);
+    }
+  }
   // A CACHED DOWNLOAD MUST STILL BE THE SOURCE IT CLAIMS TO BE (2026-08-07).
   //
   // The three materialize branches below cached on PRESENCE alone -- "the file exists, so it is
