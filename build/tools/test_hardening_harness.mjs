@@ -20,8 +20,18 @@ assert.doesNotMatch(workflow, /continue-on-error\s*:\s*true/i, "no required hard
 assert.doesNotMatch(workflow, /\bgit\s+(?:push|commit|add)\b/i, "hardening CI must never manufacture or publish source changes");
 assert.doesNotMatch(workflow, /hardening-branch-patch|one-shot-dead-code-cleanup/i, "retired runtime patch workflows must not return");
 assert.doesNotMatch(workflow, /Start-Sleep\b|(?:^|\s)sleep\s+\d+/im, "hardening CI must not park on arbitrary sleep timers");
-assert.match(workflow, /actions\/checkout@v6/);
-assert.match(workflow, /actions\/setup-node@v6/);
+
+const CHECKOUT_SHA = "d23441a48e516b6c34aea4fa41551a30e30af803";
+const SETUP_NODE_SHA = "249970729cb0ef3589644e2896645e5dc5ba9c38";
+assert.match(workflow, new RegExp(`actions/checkout@${CHECKOUT_SHA}\\b`), "checkout must be pinned to the validated v6 commit");
+assert.match(workflow, new RegExp(`actions/setup-node@${SETUP_NODE_SHA}\\b`), "setup-node must be pinned to the validated v6 commit");
+const actionUses = [...workflow.matchAll(/^\s*uses:\s*([^\s#]+)(?:\s*#.*)?$/gm)].map(match => match[1]);
+assert(actionUses.length > 0, "hardening workflow must contain explicit action uses");
+for (const use of actionUses) {
+  assert.match(use, /^[^@\s]+@[a-f0-9]{40}$/i, `action dependency must use an immutable 40-hex revision: ${use}`);
+}
+assert.doesNotMatch(workflow, /uses:\s*[^\s#]+@(main|master|v\d+(?:\.\d+){0,2})\b/i, "mutable action tags/branches must not return");
+
 assert.match(workflow, /node-version:\s*22\b/);
 assert.match(workflow, /node-version:\s*24\b/);
 assert.match(workflow, /npm ci\b/);
@@ -58,4 +68,4 @@ if (fs.existsSync(githubRoot)) {
 }
 assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
 
-console.log("test_hardening_harness: PASS (read-only CI, no hidden failures, no runtime test patching, no arbitrary sleep, explicit live-test opt-in)");
+console.log("test_hardening_harness: PASS (read-only CI, immutable actions, no hidden failures/runtime test patching/arbitrary sleep, explicit live-test opt-in)");
