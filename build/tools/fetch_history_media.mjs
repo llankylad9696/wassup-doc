@@ -455,6 +455,36 @@ const coverageRepairDoc = (() => {
   } catch { return null; }
 })();
 const coverageRepairByName = new Map((coverageRepairDoc?.gaps || []).map(gap => [gap.name, gap]));
+// BOUNDED ACTION-SOURCE REPAIR (2026-08-19). A typed S15 action residual may authorize one
+// exact source-search pass after local materialized candidates have been proven insufficient.
+// This is intentionally separate from provider-coverage repair: coverage is already complete;
+// the manifest names the exact current-batch beat and the exact provider/query tuples to try.
+// A stale manifest is inert and can never widen ordinary candidate acquisition.
+const actionSourceRepairFile = path.join(REVIEW, "action_source_repair.json");
+const actionSourceRepairDoc = (() => {
+  if (!fs.existsSync(actionSourceRepairFile) || !priorCandidates?.batchHash) return null;
+  try {
+    const value = readJson(actionSourceRepairFile);
+    if (value?.schemaVersion !== 1 || value.episode !== plan.episode ||
+        value.requestBatchHash !== priorCandidates.batchHash || value.repairState !== "pending" ||
+        Number(value.attempt) !== 1 || Number(value.maxAttempts) !== 1 ||
+        !Array.isArray(value.rows) || !value.rows.length || value.rows.length > 4) return null;
+    const rows = value.rows.filter(row => row && typeof row.name === "string" && row.name &&
+      typeof row.provider === "string" && row.provider && typeof row.query === "string" &&
+      row.query.trim().length >= 12 && row.queryRole === "visible-action" && Number(row.queryPass) === 2);
+    if (!rows.length || rows.length !== value.rows.length) return null;
+    const byName = new Map();
+    for (const row of rows) {
+      const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider: row.provider, query: row.query, queryRole: row.queryRole})).digest("hex");
+      if (row.queryHash && row.queryHash !== queryHash) return null;
+      const list = byName.get(row.name) || [];
+      list.push({...row, queryHash});
+      byName.set(row.name, list);
+    }
+    return byName.size ? {...value, rows, byName} : null;
+  } catch { return null; }
+})();
+const actionSourceRepairByName = actionSourceRepairDoc?.byName || new Map();
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
   if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
@@ -641,7 +671,11 @@ async function buildCandidates() {
   // A valid sparse coverage manifest supersedes the broader review-gap hint for this pass.  The
   // other semantic/assignment gaps remain untouched and are reused verbatim; only the manifest's
   // named beats are allowed to invalidate reuse and enter the S12 repair route.
-  const gapNames = coverageRepairByName.size ? new Set(coverageRepairByName.keys()) : reviewGapNames;
+const gapNames = coverageRepairByName.size
+  ? new Set(coverageRepairByName.keys())
+  : actionSourceRepairByName.size
+    ? new Set(actionSourceRepairByName.keys())
+    : reviewGapNames;
   const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
     try {
@@ -845,8 +879,14 @@ async function buildCandidates() {
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
     const coverageRepair = coverageRepairByName.get(item.name);
+    const actionSourceRepair = actionSourceRepairByName.get(item.name);
+    if (coverageRepair && actionSourceRepair) throw new Error(`${item.name}: coverage and action-source repair scopes cannot overlap`);
     const repairBatchBound = Boolean(coverageRepair && coverageRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
-    const retryKeys = new Set((coverageRepair?.missingAttempts || []).map(attemptKey));
+    const actionSourceBatchBound = Boolean(actionSourceRepair && actionSourceRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
+    const retryKeys = new Set([
+      ...(coverageRepair?.missingAttempts || []),
+      ...(actionSourceRepair || []),
+    ].map(attemptKey));
     const currentSourcingKey = sourcingKeyOf(item);
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
     if (priorRecord && corpusUnknown)
@@ -875,12 +915,17 @@ async function buildCandidates() {
     // same six authored strings. Keep the required three passes intact and add at most one
     // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
     // eligible for the normal incremental reuse path.
-    const recoveryQuery = coverageRepair ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
-    const searchPasses = recoveryQuery && authoredSearchPasses.length === 3
-      ? authoredSearchPasses.map((pass, index) => index === 2 && !pass.queries.includes(recoveryQuery)
-        ? {...pass, queries: [...pass.queries, recoveryQuery]}
+    const recoveryQuery = coverageRepair || actionSourceRepair ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
+    const actionQueries = actionSourceRepair ? [...new Set(actionSourceRepair.map(row => row.query))] : [];
+    const searchPasses = actionQueries.length && authoredSearchPasses.length === 3
+      ? authoredSearchPasses.map((pass, index) => index === 1
+        ? {...pass, queries: [...pass.queries, ...actionQueries.filter(query => !pass.queries.includes(query))]}
         : pass)
-      : authoredSearchPasses;
+      : recoveryQuery && authoredSearchPasses.length === 3
+        ? authoredSearchPasses.map((pass, index) => index === 2 && !pass.queries.includes(recoveryQuery)
+          ? {...pass, queries: [...pass.queries, recoveryQuery]}
+          : pass)
+        : authoredSearchPasses;
     const queries = searchPasses.flatMap(pass => pass.queries);
     const searchErrors = validateSearchPasses({...item, searchPasses}, item.name || "media item");
     if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
@@ -898,21 +943,27 @@ async function buildCandidates() {
     }
     item.queryFamilies = queries;
     const primaryProviders = relevantProviders(item);
-    const fallbackProviderEntries = !coverageRepair && gapNames.has(item.name)
+    const actionSourceProviders = actionSourceRepair
+      ? [...new Set(actionSourceRepair.map(row => row.provider))]
+        .map(id => providerMap.get(id))
+        .filter(Boolean)
+        .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
+      : null;
+    const fallbackProviderEntries = !coverageRepair && !actionSourceRepair && gapNames.has(item.name)
       ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
           relevantProviders({...item, mediaType: fallbackMediaType})
             .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
             .map(provider => ({provider, fallbackMediaType})))
       : [];
     const providers = [
-      ...primaryProviders.map(provider => ({provider, fallbackMediaType: null})),
+      ...(actionSourceProviders || primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
       ...fallbackProviderEntries,
     ];
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
-    const preservedCandidates = repairBatchBound ? [...(priorRecord.candidates || [])] : [];
-    const preservedAttempts = repairBatchBound
+    const preservedCandidates = (repairBatchBound || actionSourceBatchBound) ? [...(priorRecord.candidates || [])] : [];
+    const preservedAttempts = (repairBatchBound || actionSourceBatchBound)
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
     const record = {
@@ -928,7 +979,7 @@ async function buildCandidates() {
       actionRequirement: item.actionRequirement, minWidth: item.minWidth ?? null,
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
       brandName: item.brandName || undefined,
-      expectedProviders: repairBatchBound && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
+      expectedProviders: (repairBatchBound || actionSourceBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
         : providers.map(({provider}) => provider.id),
       providersAttempted: preservedAttempts,
@@ -938,7 +989,7 @@ async function buildCandidates() {
     // A sparse repair must not silently change the local/entity candidate universe while retrying
     // one missing remote tuple. Those candidates were already part of the bound batch or remain
     // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
-    if (!coverageRepair) {
+    if (!coverageRepair && !actionSourceRepair) {
       const libraryTags = [...new Set([
         ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
       ])];
@@ -961,7 +1012,11 @@ async function buildCandidates() {
         localHardFailures++;
         continue;
       }
-      for (const {query, queryPass, queryRole} of providerQueryJobs(provider,record,searchPasses)) {
+      const providerJobs = actionSourceRepair
+        ? actionSourceRepair.filter(row => row.provider === provider.id)
+          .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
+        : providerQueryJobs(provider,record,searchPasses);
+      for (const {query, queryPass, queryRole} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         jobs.push({
           provider, query,
@@ -970,7 +1025,7 @@ async function buildCandidates() {
         });
       }
     }
-    if (coverageRepair) preservedRepairNames.add(item.name);
+    if (coverageRepair || actionSourceRepair) preservedRepairNames.add(item.name);
     pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures});
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }

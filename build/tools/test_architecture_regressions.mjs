@@ -188,6 +188,9 @@ assert(/PLACEHOLDER/.test(sourcingPolicy)&&/validateSearchPasses/.test(planGate)
 assert(/providerQueryJobs\(provider,record,searchPasses\)/.test(history)&&!/queryFamilies\.slice\(0,4\)/.test(history),"provider engine does not execute every required contextual pass/query");
 assert(/searchPasses\.flatMap\(pass => pass\.queries\.map\(query => \(\{ query, queryPass: pass\.pass, queryRole: pass\.role \}\)\)\)/.test(sourcingPolicy),"providerQueryJobs no longer executes every searchPasses query for the default (non-youtube) provider path");
 assert(/validateExhaustionAttestation/.test(reviewGate)&&/validateExhaustionAttestation/.test(censusGate),"documented misses can descend without contextual provider exhaustion attestation");
+assert(/action_source_repair\.json/.test(history)&&/repairState !== \"pending\"/.test(history)&&/requestBatchHash/.test(history),"bounded action-source repair must be exact-batch, pending-only, and isolated from ordinary coverage repair");
+const supervisorForActionRepair=read("build/tools/lib/autopilot_supervisor.mjs");
+assert(/action-source-repair/.test(supervisorForActionRepair)&&/reviewScope: \"action-only\"/.test(supervisorForActionRepair)&&/actionSourceRepairAttempts/.test(supervisorForActionRepair),"action-source recovery must return through a one-shot action-only S15 frontier");
 
 const generatedPolicy=JSON.parse(read("build/config/generated_image_profile.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
 assert.equal(generatedPolicy.routes["codex-in-house"]?.owner,"codex","Codex-connected image generation is not an approved route");
