@@ -80,6 +80,34 @@ export function materializationRecoveryEligibility({root, episode, stage, before
   } catch { return null; }
 }
 
+/**
+ * Reconstruct the smallest safe review scope after an interrupted current-batch reviewer.
+ * This is deliberately narrower than a normal frontier: it requires a completed S12-S14
+ * coverage repair, a current-batch UNKNOWN assignment checkpoint, and an actually interrupted
+ * reviewer run. Only selected allocations with no durable verdict rows are eligible; no adaptive
+ * widening or provider search authority is inferred here.
+ */
+export function interruptedReviewReconciliationEligibility({episode, jobState = {}, candidates = null, selections = null, journal = null, maxNames = 8} = {}) {
+  const quality = jobState?.qualityGapRecovery || {};
+  const completed = new Set(Array.isArray(quality.completedStageIds) ? quality.completedStageIds : []);
+  if (!episode || jobState?.lastProgressStage !== "S14" || !quality.coverageRecovery?.completedAt || !["S12", "S13", "S14"].every(id => completed.has(id))) return null;
+  if (!candidates || candidates.episode !== episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || ""))) return null;
+  if (!selections || selections.batchHash !== candidates.batchHash || selections.assignmentState?.status !== "UNKNOWN" || Object.keys(selections.items || {}).length) return null;
+  const runId = String(selections.reviewerRunId || "");
+  if (!runId || !(journal?.history || []).some(event => event?.runId === runId && event?.status === "interrupted")) return null;
+  const selectedNames = Object.entries(candidates.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name);
+  const verdicts = selections.candidateVerdicts && typeof selections.candidateVerdicts === "object" ? selections.candidateVerdicts : {};
+  const names = selectedNames.filter(name => !Array.isArray(verdicts[name]) || verdicts[name].length === 0).sort();
+  if (!names.length || names.length > Math.max(1, Number(maxNames) || 8)) return null;
+  return {
+    batchHash: candidates.batchHash,
+    names,
+    sourceRunId: runId,
+    reviewScope: "typed-frontier",
+    continuation: "interrupted-current-batch-reconciliation",
+  };
+}
+
 function latestMediaReviewYield(root, episode) {
   try {
     const file = path.join(root, "build", "analytics", "media_review_metrics.jsonl");
@@ -3463,10 +3491,59 @@ export class AutopilotSupervisor {
             terminalMissRecovery: null,
           },
         });
-        // Continue within this same terminal-recovery claim.  The authority was already
-        // consumed when the terminal failure was claimed; requiring a second re-pin just to
-        // consume the manifest would turn a bounded recovery into an approval loop.
-        typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || {status: "manifested"};
+      // Continue within this same terminal-recovery claim.  The authority was already
+      // consumed when the terminal failure was claimed; requiring a second re-pin just to
+      // consume the manifest would turn a bounded recovery into an approval loop.
+      typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || {status: "manifested"};
+      }
+      // A reviewer can be interrupted after flushing valid current-batch verdict rows but before
+      // it reaches its deterministic assignment phase.  If the preceding S12-S14 coverage repair
+      // is complete, reconstruct only the unjudged current allocations as a one-shot typed frontier.
+      // Without this bridge, the absence of a marker falls through to ordinary adaptive widening.
+      if (!dryRun && before.id === "S15" && !typedRecoveryState && !job.state?.materializationRecovery?.reviewPending) {
+        const interruptedReconciliation = (() => {
+          try {
+            const candidates = readJson(path.join(this.root, "assets/history/_review/candidates.json"));
+            const selections = readJson(path.join(this.root, "assets/history/_review/selections.json"));
+            const journal = readJson(path.join(this.root, "build/stage_journal.json"));
+            return interruptedReviewReconciliationEligibility({episode: job.episode, jobState: job.state, candidates, selections, journal});
+          } catch { return null; }
+        })();
+        const markerPath = path.join(this.root, "assets/history/_review/typed_frontier_review.json");
+        if (interruptedReconciliation && !fs.existsSync(markerPath)) {
+          atomicJson(markerPath, {
+            schemaVersion: 1,
+            mode: "frontier",
+            episode: job.episode,
+            batchHash: interruptedReconciliation.batchHash,
+            names: interruptedReconciliation.names,
+            requestedAt: this.timestamp(),
+            reviewScope: interruptedReconciliation.reviewScope,
+            hydrateLedger: false,
+            continuation: interruptedReconciliation.continuation,
+            sourceRunId: interruptedReconciliation.sourceRunId,
+          });
+          const typed = {
+            status: "frontier-materialized",
+            reconciliationOnly: true,
+            batchHash: interruptedReconciliation.batchHash,
+            names: interruptedReconciliation.names,
+            sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"),
+            sourceRunId: interruptedReconciliation.sourceRunId,
+            completedAt: this.timestamp(),
+          };
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: null,
+            deferredWorker: null,
+            qualityGapRecovery: {
+              ...(job.state?.qualityGapRecovery || {}),
+              reconciliation: {status: "scope-violation-interrupted", batchHash: interruptedReconciliation.batchHash, names: interruptedReconciliation.names, sourceRunId: interruptedReconciliation.sourceRunId, recordedAt: this.timestamp()},
+              typedRecovery: typed,
+            },
+          });
+          typedRecoveryState = typed;
+        }
       }
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,

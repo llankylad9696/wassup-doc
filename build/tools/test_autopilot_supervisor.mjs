@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -20,6 +20,17 @@ assert.match(supervisorSource, /assignmentMaterialization\?\.readyPairs/, "an ov
 assert.match(supervisorSource, /prior\.requestSha256 === materializationRequestBeforeSha/, "legacy materialization follow-up scope is restored only from the exact completed request");
 assert.match(supervisorSource, /reviewScope: "materialization-follow-up"/, "materialization review follow-ups use a distinct one-use sparse scope");
 assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignment continuation"),true,"every accepted distinct-assignment claim is wired through manifest construction and consumption");
+{
+  const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
+  const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
+  const jobState = {lastProgressStage:"S14",qualityGapRecovery:{completedStageIds:["S12","S13","S14"],coverageRecovery:{completedAt:"2026-08-19T12:00:00.000Z"}}};
+  const journal = {history:[{runId:"interrupted-review",status:"interrupted"}]};
+  const eligible = interruptedReviewReconciliationEligibility({episode:"EP002",jobState,candidates,selections,journal});
+  assert.deepEqual(eligible?.names,["beat_b"],"an interrupted current-batch checkpoint activates only allocations without durable verdict rows");
+  assert.equal(eligible?.reviewScope,"typed-frontier","interrupted reconciliation is a sparse typed frontier, not adaptive widening");
+  assert.equal(interruptedReviewReconciliationEligibility({episode:"EP002",jobState,candidates,selections,journal:{history:[{runId:"interrupted-review",status:"completed"}]}}),null,"a completed reviewer cannot be reinterpreted as an interrupted reconciliation");
+  assert.equal(interruptedReviewReconciliationEligibility({episode:"EP002",jobState:{...jobState,lastProgressStage:"S15"},candidates,selections,journal}),null,"a non-S14 boundary cannot authorize the interrupted reconciliation bridge");
+}
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-supervisor-"));
 // Outcome-only candidate rebinding preserves the current pool/verdict identity and never opens
