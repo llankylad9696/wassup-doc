@@ -1583,6 +1583,24 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     /^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\);/.test(String(failure.message || ""));
   if (knownS15QualityExhaustion && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    const coverageRecovery = state.qualityGapRecovery?.coverageRecovery;
+    const providerCoverageDefer = state.qualityGapRecovery?.coverageIncomplete === true &&
+      Number.isFinite(Number(coverageRecovery?.attempts)) &&
+      Number.isFinite(Number(coverageRecovery?.maxAttempts)) &&
+      Number(coverageRecovery.attempts) >= Number(coverageRecovery.maxAttempts) &&
+      state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+      !state.terminalRecoveryProgress?.deferredAt;
+    // A prior S15 provider outage can leave a mixed batch looking like quality exhaustion after
+    // the sparse marker was consumed. Reopen only that exact typed boundary under a newer
+    // protected contract so the supervisor parks the transport frontier instead of terminalizing
+    // semantic/assignment residuals or replaying S12.
+    if (providerCoverageDefer) {
+      if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+        return {eligible: false, reason: "reapproval predates terminal provider-coverage failure"};
+      if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+        return {eligible: false, reason: "S15 provider-coverage defer requires a newer engine commit"};
+      return {eligible: true, reason: "bounded S15 provider-coverage defer", failureFingerprint};
+    }
     // A bounded quality stop is already a typed residual boundary.  When the failing
     // stage records the exact approved engine that produced it, consume the existing
     // sparse residual route under that same authority; do not force a new gate merely
@@ -2817,6 +2835,73 @@ export class AutopilotSupervisor {
       const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
         ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
         : null;
+      // A mixed S15 result can retain genuine residuals while its reviewer transport frontier
+      // is unavailable. Park the exact current-batch transport rows first; the residual
+      // taxonomy remains durable in qualityGapRecovery and is reconsidered only after transport
+      // succeeds. This bridge never authorizes S12/S13/S14.
+      if (!dryRun && before.id === "S15" && terminalRecovery?.reason === "bounded S15 provider-coverage defer" &&
+          terminalRecoveryProgress?.deferredAt == null) {
+        const restored = restoreMediaReviewTransportFrontier(this.root, {
+          episode: job.episode,
+          deferredAt: terminalRecovery.failureRecordedAt || job.state?.qualityGapRecovery?.exhaustedAt || this.timestamp(),
+          nowMs: this.now(),
+        }) || mediaReviewDeferEvidence(this.root, {episode: job.episode, batchHash: job.state?.qualityGapRecovery?.batchHash || null});
+        if (!restored) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            deferredWorker: null,
+            failure: {
+              classification: "blocked-recovery-evidence",
+              stage: "S15",
+              message: "provider-coverage defer has no reconstructable current-batch transport frontier",
+              recordedAt: this.timestamp(),
+            },
+            terminalRecoveryProgress: {...terminalRecoveryProgress, failedStage: "S15", failedReason: "transport-frontier-missing"},
+          });
+          return {status: "repair-required", stage: "S15", reason: "provider-coverage-frontier-missing"};
+        }
+        const nextEligibleAt = nextProviderEligibleAt(this.root, {
+          provider: null,
+          nowMs: this.now(),
+          providerlessAttempt: 1,
+          providerlessBaseMs: 5 * 60_000,
+          providerlessMaxMs: 30 * 60_000,
+        });
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          deferredWorker: {
+            status: "deferred-rate-limit",
+            nextEligibleAt,
+            provider: null,
+            deferClass: restored.deferClass || "network-transport",
+            reason: "provider coverage incomplete; sparse repair exhausted; waiting for review transport recovery",
+            providerlessAttempts: 1,
+            transportBatchHash: restored.batchHash || null,
+            transportRetryNames: restored.retryNames || [],
+            frontierSha256: restored.frontierSha256 || null,
+            recordedAt: this.timestamp(),
+          },
+          terminalRecoveryProgress: {
+            ...terminalRecoveryProgress,
+            deferredAt: this.timestamp(),
+            deferredStage: "S15",
+            restoredTransportFrontier: true,
+            transportRetryNames: restored.retryNames || [],
+          },
+          qualityGapRecovery: {
+            ...(job.state?.qualityGapRecovery || {}),
+            transportDeferred: {
+              status: "deferred-review-provider",
+              batchHash: restored.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+              names: restored.retryNames || [],
+              deferClass: restored.deferClass || "network-transport",
+              recordedAt: this.timestamp(),
+            },
+          },
+        });
+        return {status: "deferred-rate-limit", nextStage: "S15", nextEligibleAt, deferClass: restored.deferClass || "network-transport", transportRetryNames: restored.retryNames || []};
+      }
       // Re-open only the current provider/query tuples that failed to reach a conclusive
       // result.  This is the single-use coverage-repair bridge: it preserves every prior
       // candidate/verdict, runs the canonical S12-S14 chain against coverage_repair.json, and
@@ -3362,6 +3447,49 @@ export class AutopilotSupervisor {
           alreadyRecovered: job.state?.qualityGapRecovery || null,
         });
         if (qualityRecovery?.exhausted) {
+          // A live marker is authoritative for the current mixed attempt. Historical metrics are
+          // intentionally not consulted here; the terminal-claim bridge above is the only place
+          // allowed to reconstruct a marker from an adjacent prior exit-75 telemetry row.
+          const recentTransport = qualityRecovery.coverageIncomplete
+            ? mediaReviewDeferEvidence(this.root, {episode: job.episode, batchHash: qualityRecovery.batchHash})
+            : null;
+          if (recentTransport) {
+            const providerlessAttempts = Math.max(1, Number(job.state?.deferredWorker?.providerlessAttempts || 0) + 1);
+            const nextEligibleAt = nextProviderEligibleAt(this.root, {
+              provider: null,
+              nowMs: this.now(),
+              providerlessAttempt: providerlessAttempts,
+              providerlessBaseMs: 5 * 60_000,
+              providerlessMaxMs: 30 * 60_000,
+            });
+            this.persist(dir, job, {
+              status: "claimed",
+              deferredWorker: {
+                status: "deferred-rate-limit",
+                nextEligibleAt,
+                provider: null,
+                deferClass: recentTransport.deferClass || "network-transport",
+                reason: "mixed S15 result retains provider transport frontier; semantic residuals preserved",
+                providerlessAttempts,
+                transportBatchHash: recentTransport.batchHash || qualityRecovery.batchHash,
+                transportRetryNames: recentTransport.retryNames || [],
+                frontierSha256: recentTransport.frontierSha256 || null,
+                recordedAt: this.timestamp(),
+              },
+              failure: null,
+              qualityGapRecovery: {
+                ...qualityRecovery,
+                transportDeferred: {
+                  status: "deferred-review-provider",
+                  batchHash: recentTransport.batchHash || qualityRecovery.batchHash,
+                  names: recentTransport.retryNames || [],
+                  deferClass: recentTransport.deferClass || "network-transport",
+                  recordedAt: this.timestamp(),
+                },
+              },
+            });
+            return {status: "deferred-rate-limit", stage: "S15", nextStage: "S15", nextEligibleAt, deferClass: recentTransport.deferClass || "network-transport", transportRetryNames: recentTransport.retryNames || []};
+          }
           const terminalMeta = before.persistentSupervisor?.terminalMissRecovery;
           const terminalCandidateRows = (() => {
             try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
