@@ -10,6 +10,7 @@ import {pathToFileURL} from "node:url";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {renameWithRetry,verifyInvocationLedger} from "./lib/invocation_log.mjs";
 import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {buildResidualCommands,runResiduals,materializeResidualPackets} from "./run_generated_residuals.mjs";
 const sourceRoot=path.resolve(import.meta.dirname,"../.."),root=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-d004-real-"));
@@ -28,6 +29,15 @@ const invocationRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-invocation-on
 // Original recovery ownership/boundary proof.
 write("production/EXECUTION_MAP.json",map);write("production/SUPERVISOR_POLICY.json",{schemaVersion:1,productionMode:"codex-only",retryLimit:3,noProgressLimit:2,reasoning:{tier:"cheap",codexModel:"fixture"},costPolicy:"build/config/llm_routing.json"});write("build/config/llm_routing.json",{ceilings:{production:"cheap"}});write("build/intelligence/channel_profile.json",{audience:{language:"en-US"}});write("production/jobs/proof/audio.mp3","x");write("production/jobs/proof/script.md","x");write("production/jobs/proof/job.json",{jobId:"proof",episode:"EP777",inputs:{audio:"audio.mp3",script:"script.md"}});
 const synthetic={id:"S05",name:"transcription",script:"transcribe",evidence:["build/transcript/EP###.json"],requires:[],persistentSupervisor:{workflow:[{id:"transcribe",kind:"deterministic-validator",packageScript:"transcribe",args:["EP###"]}]}};let gate=true;const adapter=createAutopilotExecutor({root,readJournal:()=>({active:{},history:[]}),inspectGate:()=>({ok:gate})});assert.equal(adapter.resolve({episode:"EP777",map:{stages:[synthetic]}}).id,"S05");gate=false;assert.deepEqual(adapter.resolve({episode:"EP777",map:{stages:[synthetic]}}),{id:"ENGINE_GATE",engineGate:true});gate=true;
+// S15 now performs a fail-closed current-plan/candidate outcome reconciliation before it runs.
+// This real-map authority fixture used to omit those prerequisites entirely, so it was correctly
+// stopped before the workflow it intended to test. Supply the smallest valid current, empty batch:
+// the test is about execution ownership, not candidate semantics, and no provider/model work occurs.
+write("build/media_plan.json",{episode:"EP777",items:[]});
+const fixturePlanSha=crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"build/media_plan.json"))).digest("hex");
+const fixtureCandidates={schemaVersion:1,episode:"EP777",producerAgent:"fixture",producerRunId:"fixture",plan:"build/media_plan.json",planSha256:fixturePlanSha,items:{}};
+fixtureCandidates.batchHash=computeBatchHash(fixtureCandidates);
+write("assets/history/_review/candidates.json",fixtureCandidates);
 let position=0;const packages=[],tasks=[];const executor={startup:()=>({ok:true}),resolve:()=>position<stages.length?stages[position]:map.stages.find(s=>s.id==="S19"),runPackage:({stage,step,script,args})=>{packages.push({stage:stage.id,step:step.id,script,args});if(stage.persistentSupervisor.workflow.filter(x=>x.packageScript).at(-1)?.id===step.id)position++;return{ok:true};}};const reasoningAdapter={run:t=>{tasks.push(t);for(const f of t.allowedArtifacts)write(f,{episode:t.episode});return{ok:true};}};const supervisor=new AutopilotSupervisor({root,executor,reasoningAdapter});for(const stage of stages)assert.equal(supervisor.run().status,"progressed",stage.id);assert.equal(position,stages.length);for(const stage of stages)for(const step of stage.persistentSupervisor.workflow.filter(x=>x.packageScript))assert(packages.some(x=>x.stage===stage.id&&x.step===step.id));
 const s11Packages=packages.filter(x=>x.stage==="S11");assert.deepEqual(s11Packages.map(x=>x.step),["draft-independent-library-review","verify-independent-library-review"],"S11 uses the deterministic author then verifier chain");assert.deepEqual(s11Packages.map(x=>x.script),["media:library:author-review","media:library-review"],"S11 package routes remain canonical");assert.equal(tasks.some(t=>t.stage==="S11"),false,"S11 deterministic review does not dispatch an LLM task");
 // S17-specific replacement: Codex only, stable packets, no duplicate paid commands.

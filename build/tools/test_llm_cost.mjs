@@ -68,10 +68,24 @@ check("Qwen image/audio/video attachments use the documented OpenAI-compatible b
   assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "image/jpeg", base64}])), false, "image-only Qwen requests may remain non-streaming");
 });
 
-check("Qwen rejects oversize or multi-attachment Base64 payloads before network", () => {
+check("Qwen bounds multimodal payloads before network while supporting comparative images", () => {
   const tooLarge = Buffer.alloc(ALIBABA_MAX_INLINE_MEDIA_BYTES).toString("base64");
   assert.throws(() => alibabaMediaContent([{mimeType: "image/jpeg", base64: tooLarge}]), /10 MB Base64 limit/);
-  assert.throws(() => alibabaMediaContent([{mimeType: "image/jpeg", base64: "YQ=="}, {mimeType: "image/jpeg", base64: "Yg=="}]), /one attachment/);
+
+  const comparative = alibabaMediaContent([
+    {mimeType: "image/jpeg", base64: "YQ=="},
+    {mimeType: "image/jpeg", base64: "Yg=="},
+  ]);
+  assert.equal(comparative.length, 2, "comparative image review must preserve the proven multi-image Qwen route");
+  assert.ok(comparative.every(row => row.type === "image_url"));
+  assert.throws(
+    () => alibabaMediaContent(Array.from({length: 257}, () => ({mimeType: "image/jpeg", base64: "YQ=="}))),
+    /at most 256 image attachments/,
+  );
+  assert.throws(
+    () => alibabaMediaContent([{mimeType: "image/jpeg", base64: "YQ=="}, {mimeType: "video/mp4", base64: "Yg=="}]),
+    /one native attachment/,
+  );
 });
 
 check("Qwen streaming deltas merge content and usage without exposing provider secrets", () => {
