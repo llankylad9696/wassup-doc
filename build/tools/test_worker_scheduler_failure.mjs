@@ -120,6 +120,40 @@ assert.equal(deferred.reducerCalled, false);
 assert.deepEqual(deferred.tasks.map(task => [task.taskId, task.status]), [["quota-root","deferred"],["quota-child","deferred"]]);
 assert.equal(deferred.deferred[1].nextEligibleAt, nextEligibleAt, "dependency defer inherits the controlling eligibility time");
 
+// A cooling-down branch must never park unrelated ready work. The scheduler immediately spends
+// that time on independent tasks, then returns only the blocked dependency chain as deferred. This
+// is the no-arbitrary-sleep/work-stealing invariant for provider waits.
+const independentRuns = [];
+let mixedWakeRows = null;
+const mixedDeferred = await runWorkerDag({
+  policy,
+  resourceClass: "cheap-llm-text",
+  tasks: [
+    {taskId: "cooling-root", dependencies: []},
+    {taskId: "cooling-child", dependencies: ["cooling-root"]},
+    {taskId: "independent-ready", dependencies: []},
+  ],
+  quota: task => task.taskId === "cooling-root"
+    ? {authoritative:true, providerConcurrency:0, nextEligibleAt}
+    : {authoritative:true, providerConcurrency:1},
+  reserve: task => ({taskId: task.taskId}),
+  release: async () => {},
+  runTask: async task => {
+    independentRuns.push(task.taskId);
+    return `${task.taskId}-done`;
+  },
+  reduce: () => { throw new Error("mixed deferred DAG must not publish a partial reduction"); },
+  wake: rows => { mixedWakeRows = rows.map(row => row.taskId); },
+});
+assert.deepEqual(independentRuns, ["independent-ready"], "quota wait on one branch must not idle independent ready work");
+assert.deepEqual(mixedWakeRows, ["cooling-root", "cooling-child"], "only the blocked dependency chain is deferred");
+assert.deepEqual(mixedDeferred.tasks.map(task => [task.taskId, task.status]), [
+  ["cooling-root", "deferred"],
+  ["cooling-child", "deferred"],
+  ["independent-ready", "done"],
+]);
+assert.equal(mixedDeferred.reducerCalled, false, "a partially deferred DAG cannot publish a final reduction");
+
 // Quota/reservation/release code is part of the same failure boundary. No exception from those
 // callbacks may escape while siblings are still running, and a release failure cannot look like a
 // successful task.
@@ -179,4 +213,4 @@ assert(caught instanceof AggregateError);
 assert.equal(caught.workerFailures?.[0]?.phase, "release");
 assert.equal(caught.tasks?.[0]?.status, "failed", "release failure cannot leave the task marked done");
 
-console.log("test_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, defers propagate, cleanup errors are contained)");
+console.log("test_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, deferred branches do not idle independent work, cleanup errors are contained)");
