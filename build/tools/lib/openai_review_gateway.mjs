@@ -5,6 +5,20 @@ import {redactSensitiveText, requestJson} from "./http.mjs";
 
 const POLICY_FILE = path.join("build", "config", "review_gateway_policy.json");
 
+// Credential destinations are a security boundary, not runtime configuration. The qualification
+// policy may describe funding/benchmarks, but it may never redirect an API key to a different host
+// or read an arbitrary environment variable. This map deliberately duplicates only the tiny set of
+// trust anchors that must remain invariant even while the rest of the policy evolves.
+const TRUSTED_GATEWAYS = Object.freeze({
+  bluesminds: Object.freeze({baseUrl: "https://api.bluesminds.com/v1", credentialEnv: "BLUESMINDS_API_KEY"}),
+  agentrouter: Object.freeze({baseUrl: "https://co.agentrouter.org/v1", credentialEnv: "AGENTROUTER_API_KEY"}),
+  orcarouter: Object.freeze({baseUrl: "https://api.orcarouter.ai/v1", credentialEnv: "ORCAROUTER_API_KEY"}),
+});
+
+function canonicalBase(value) {
+  return String(value || "").trim().replace(/\/$/, "");
+}
+
 export function loadReviewGatewayPolicy(root = process.cwd()) {
   const file = path.join(root, POLICY_FILE);
   const doc = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -15,12 +29,17 @@ export function loadReviewGatewayPolicy(root = process.cwd()) {
 }
 
 export function gatewayConfig(root, gatewayId) {
+  const id = String(gatewayId || "");
+  const trust = TRUSTED_GATEWAYS[id];
+  if (!trust) throw new Error(`unknown review gateway ${id}`);
   const policy = loadReviewGatewayPolicy(root);
-  const gateway = policy.gateways?.[String(gatewayId || "")];
-  if (!gateway) throw new Error(`unknown review gateway ${String(gatewayId || "")}`);
-  if (!/^https:\/\//i.test(String(gateway.baseUrl || ""))) throw new Error(`${gatewayId}: review gateway baseUrl must be HTTPS`);
-  if (gateway.protocol !== "openai-chat-completions") throw new Error(`${gatewayId}: unsupported review gateway protocol ${gateway.protocol}`);
-  return {policy, gateway};
+  const gateway = policy.gateways?.[id];
+  if (!gateway) throw new Error(`review gateway policy is missing trusted gateway ${id}`);
+  const configuredBase = canonicalBase(gateway.baseUrl);
+  if (configuredBase !== trust.baseUrl) throw new Error(`${id}: review gateway baseUrl does not match the trusted credential destination`);
+  if (gateway.credentialEnv !== trust.credentialEnv) throw new Error(`${id}: review gateway credentialEnv does not match the trusted credential binding`);
+  if (gateway.protocol !== "openai-chat-completions") throw new Error(`${id}: unsupported review gateway protocol ${gateway.protocol}`);
+  return {policy, gateway: {...gateway, baseUrl: trust.baseUrl, credentialEnv: trust.credentialEnv}};
 }
 
 export function configuredGatewayCredential(root, gatewayId, env = null) {
@@ -63,7 +82,7 @@ export async function discoverGatewayModels({
   const key = configuredGatewayCredential(root, gatewayId, env);
   if (!key) return {ok: false, gatewayId, state: "AUTH_FAILED", credentialPresent: false, models: [], error: `${gateway.credentialEnv} is missing or PENDING`};
   try {
-    const doc = await requestJsonImpl(`${gateway.baseUrl.replace(/\/$/, "")}/models`, {headers: authHeaders(key)}, Number(policy.requestTimeoutMs || 60000), 1);
+    const doc = await requestJsonImpl(`${gateway.baseUrl}/models`, {headers: authHeaders(key)}, Number(policy.requestTimeoutMs || 60000), 1);
     const models = parseGatewayModels(doc);
     return {
       ok: models.length > 0,
@@ -166,7 +185,7 @@ export async function callReviewGateway({
   };
   const started = Date.now();
   try {
-    const doc = await requestJsonImpl(`${gateway.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    const doc = await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, {
       method: "POST",
       headers: authHeaders(key),
       body: JSON.stringify(body),
