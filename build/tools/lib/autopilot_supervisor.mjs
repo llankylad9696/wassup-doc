@@ -364,7 +364,7 @@ export function classifyReviewGap({gap = {}, record = {}} = {}) {
   if (["provider-deferred", "provider-rate-limited", "rate-limit", "rate-limited"].includes(explicit)) return {kind: "provider-deferred"};
   if (["provider-coverage-incomplete", "coverage-incomplete", "coverage-repair-required"].includes(explicit)) return {kind: "provider-coverage-incomplete", coverageErrors: [], missingAttempts: [], indeterminateAttempts: [], preserveCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
   if (["global-assignment-conflict", "assignment-conflict", "reuse-conflict", "assignment-or-reuse"].includes(explicit)) return {kind: "assignment-or-reuse"};
-  if (["semantic-exhausted", "semantic-gap", "review-not-completed", "review-failed"].includes(explicit)) return {kind: "semantic-gap"};
+  const explicitSemantic = ["semantic-exhausted", "semantic-gap", "review-not-completed", "review-failed"].includes(explicit);
   let coverageErrors = [], missingAttempts = [], indeterminateAttempts = [];
   try {
     // Terminal miss conversion changes the record to documented-miss before the independent
@@ -390,6 +390,7 @@ export function classifyReviewGap({gap = {}, record = {}} = {}) {
     }
   } catch { coverageErrors = []; }
   if (coverageErrors.length) return {kind: "provider-coverage-incomplete", coverageErrors, missingAttempts, indeterminateAttempts, preserveCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
+  if (explicitSemantic) return {kind: "semantic-gap"};
   if (/assignment|oversubscribed|starved|reuse|spacing|conflict/.test(text)) return {kind: "assignment-or-reuse"};
   if (/map|diagram|stat\s*card|data\s*card|timeline|quote\s*card/.test(text)) return {kind: "designed-visual"};
   if (/named person|named event|primary source|archival|citation|exact fact|quotation|quote/.test(text)) return {kind: "evidence-required"};
@@ -1742,6 +1743,24 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
     !state.qualityGapRecovery?.outcomeRebind?.newBatchHash;
+  // The current typed boundary can still contain a small, re-derived provider-coverage
+  // frontier even when the older producer taxonomy called every row semantic.  Permit one
+  // sparse acquisition repair under a newer protected contract; the run path writes the exact
+  // provider/query manifest and never replays the full S12 search.
+  const sparseCoverageRepair = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    !state.qualityGapRecovery?.coverageRecovery?.attempts &&
+    state.terminalRecovery?.reason === "bounded S15 post-frontier materialization follow-up";
+  if (sparseCoverageRepair && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "sparse coverage repair requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 sparse provider-coverage repair", failureFingerprint};
+  }
   if (selectiveTerminalResidualRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     const priorFrontierAttemptAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
@@ -2798,6 +2817,96 @@ export class AutopilotSupervisor {
       const qualityGapBeforeSha = qualityGapFile && fs.existsSync(qualityGapFile)
         ? (() => { try { return sha(qualityGapFile); } catch { return null; } })()
         : null;
+      // Re-open only the current provider/query tuples that failed to reach a conclusive
+      // result.  This is the single-use coverage-repair bridge: it preserves every prior
+      // candidate/verdict, runs the canonical S12-S14 chain against coverage_repair.json, and
+      // leaves semantic/assignment recovery untouched.
+      if (!dryRun && terminalRecovery?.reason === "bounded S15 sparse provider-coverage repair" && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
+        const coverage = qualityGapRecoveryEligibility({
+          root: this.root,
+          episode: job.episode,
+          stage: before,
+          beforeSha256: null,
+          alreadyRecovered: job.state?.qualityGapRecovery || null,
+        });
+        const manifestRows = coverage?.coverageRecovery?.manifest || [];
+        if (!coverage?.coverageIncomplete || !manifestRows.length) {
+          this.persist(dir, job, {
+            status: "failed-nonretryable",
+            deferredWorker: null,
+            failure: {
+              classification: "review-resourcing-exhausted",
+              stage: "S15",
+              message: "sparse provider-coverage repair found no current incomplete attempts",
+              recordedAt: this.timestamp(),
+            },
+          });
+          return {status: "failed-nonretryable", stage: "S15", reason: "sparse-coverage-repair-not-current"};
+        }
+        const coverageRepairFile = path.join(this.root, "assets", "history", "_review", "coverage_repair.json");
+        atomicJson(coverageRepairFile, {
+          schemaVersion: 1,
+          episode: job.episode,
+          requestBatchHash: coverage.batchHash,
+          coverageState: "incomplete",
+          retryBudget: coverage.coverageRecovery.maxAttempts,
+          attempt: coverage.coverageRecovery.attempts,
+          createdAt: this.timestamp(),
+          gaps: manifestRows,
+        });
+        const completed = new Set();
+        for (const stageId of ["S12", "S13", "S14"]) {
+          const recoveryStage = map.stages?.find(candidate => candidate.id === stageId);
+          if (!recoveryStage) {
+            this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: `sparse coverage repair stage ${stageId} is missing from EXECUTION_MAP`, recordedAt: this.timestamp()}});
+            return {status: "repair-required", reason: "sparse-coverage-repair-map-missing"};
+          }
+          const repaired = this.executeWorkflow(recoveryStage, job, dir, policy);
+          const deferred = repaired?.status === "deferred-rate-limit" || repaired?.providerDeferred === true || repaired?.result?.status === 75 || repaired?.classification === "provider-retryable";
+          if (deferred) {
+            const deferredAt = repaired.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: repaired.nextEligibleAt, provider: repaired.provider, nowMs: this.now()});
+            this.persist(dir, job, {status: "claimed", deferredWorker: {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: repaired.provider || null, reason: repaired.reason || "provider cooldown during sparse coverage repair", recordedAt: this.timestamp()}, failure: null, terminalRecoveryProgress: {completedStageIds: [...completed], deferredStage: stageId}});
+            return {status: "deferred-rate-limit", stage: stageId, nextEligibleAt: deferredAt || null, provider: repaired.provider || null, reason: "sparse-coverage-repair-deferred"};
+          }
+          if (!repaired?.ok) {
+            const classification = repaired?.classification || "nonretryable";
+            this.persist(dir, job, {status: statusForFailure(classification), deferredWorker: null, failure: {classification, stage: stageId, message: repaired?.error || "sparse provider-coverage repair failed", recordedAt: this.timestamp()}, terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: stageId}});
+            return {status: statusForFailure(classification), stage: stageId, reason: "sparse-coverage-repair-failed"};
+          }
+          completed.add(stageId);
+          if (typeof this.executor.refreshCursor === "function") {
+            const refreshed = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
+            if (!refreshed?.ok) {
+              this.persist(dir, job, {status: "repair-required", failure: {classification: refreshed?.classification || "engine-not-ready", stage: stageId, message: refreshed?.error || "cursor refresh failed during sparse coverage repair", recordedAt: this.timestamp()}});
+              return {status: "repair-required", reason: "sparse-coverage-repair-cursor-failed"};
+            }
+          }
+        }
+        let currentBatchHash = coverage.batchHash;
+        try { currentBatchHash = readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")).batchHash || currentBatchHash; } catch { /* verifier will fail closed if the producer omitted the batch */ }
+        atomicJson(path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json"), {
+          schemaVersion: 1,
+          mode: "frontier",
+          episode: job.episode,
+          batchHash: currentBatchHash,
+          names: manifestRows.map(row => row.name).sort(),
+          requestedAt: this.timestamp(),
+          coverageRepair: true,
+        });
+        try { fs.rmSync(coverageRepairFile, {force: true}); } catch { /* stale marker is harmless after the bound has moved */ }
+        this.persist(dir, job, {
+          status: "claimed",
+          deferredWorker: null,
+          failure: null,
+          lastProgressStage: "S14",
+          terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), coverageRepair: true, repairedNames: manifestRows.map(row => row.name).sort()},
+          qualityGapRecovery: {
+            ...(job.state?.qualityGapRecovery || {}),
+            coverageRecovery: {...(coverage.coverageRecovery || {}), completedAt: this.timestamp(), repairedNames: manifestRows.map(row => row.name).sort()},
+          },
+        });
+        return {status: "progressed", stage: "S14", nextStage: "S15", sparseCoverageRepair: true, repairedNames: manifestRows.map(row => row.name).sort()};
+      }
       // A terminal-recovery claim for the fully exhausted S15 boundary may consume only the
       // image-backed illustrative subset.  Run the map-declared terminal producer directly so
       // this one-shot repair never re-enters S13/S14 or invokes a broad S15 review replay.
