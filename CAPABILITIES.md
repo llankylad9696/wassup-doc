@@ -1,86 +1,124 @@
-# SUITE CAPABILITIES — what this video production suite can do (for niche selection)
+# SUITE CAPABILITIES — current production capability surface
 
-Purpose: hand this to an LLM (or read it yourself) when deciding which niche/channel to take
-over next. Everything below is implemented, gate-enforced, and running on a consumer laptop
-(split-GPU: NVIDIA MX570A rasterizes, Intel Quick Sync encodes) with free APIs only.
+Purpose: describe what the Wassup Doc video-production engine can truthfully do today, without
+confusing an implemented contract, an offline regression, a live provider route, and a fully
+production-proven S01-S30 episode. The machine-readable lifecycle inventory is
+`build/audit/production_readiness_registry.json`; `production/EXECUTION_MAP.json` remains the
+stage/route authority.
 
-## Output
-- Long-form YouTube video (tested up to 30 min), 1920×1080 @ 25/30fps, MP4.
-- HTML/CSS/GSAP-rendered motion graphics via HyperFrames — anything a browser can draw, the
-  suite can render deterministically: cards, charts, count-ups, maps, kinetic type, Ken Burns,
-  chroma-keyed cutouts, animated logos, burned-in captions.
-- Cloud (AWS Lambda / EC2 Spot) or local GPU rendering; chapter-parallel.
-- Multi-language: EN + DE shipping today (spellcheck dictionaries per channel); any Latin-script
-  language is config, not code.
+## Readiness vocabulary
 
-## Timing engine (word-accurate, enforcement-hardened)
-- AssemblyAI word-level transcription → every visual event is CUE-SNAPPED to the exact
-  millisecond the host speaks its trigger phrase ("Item number 11" appears ON those words).
-- Chapter boundaries, B-roll windows, SFX, and captions all derive from the same transcript;
-  a piecewise time-warp corrects any non-cued draft timestamps.
-- Structurally impossible to ship estimated timings: gen auto-snaps, hard-aborts on unverified
-  values, and the audit re-proves every timestamp is a transcript word start (±0.05s).
+- **IMPLEMENTED**: code/config exists.
+- **WIRED**: a production route consumes it.
+- **TESTED**: deterministic/offline regression evidence exists.
+- **PRODUCTION_PROVEN**: real production evidence has exercised the capability successfully.
+- **MEASURED**: production telemetry exists and is sufficient to compare cost/speed/reliability.
+- **ADOPTION_GATED**: deliberately not activated until a failing fixture, hardware requirement, or
+  measured canary justifies it.
 
-## Visual grammar (per style profile)
-- Full-frame branded takeovers (product image + logo + stat/store + source citation) with a
-  capped hold, releasing to clean overlay-free B-roll, then talking-head — three-phase pattern.
-- Card catalog per channel brand (title, hook-stat, promises, source-citation, stat count-up,
-  patient-story, disclaimer, recap wall, CTA…), progress rail, corner chips, lower-thirds.
-- Burned-in readable captions (clause-boundary chunked, 55+ readable).
-- Style profiles encode pacing/retention/SFX/typography per format: `listicle_senior`,
-  `documentary`, `true_crime`, `explainer` (extendable JSON) — auto-detected from the script.
-- Competitor EDIT_DNA: give a competitor URL → yt-dlp + scene-detection measure their real cut
-  cadence, hooks, structure → storyboard inherits the numbers and improves on them.
-- Multi-interval source reuse: one long-form source (e.g. a 30-min archival video) can supply
-  footage to multiple beats at different, non-overlapping intervals (`media.clipIn`/`clipOut`/
-  `reuseRationale`, sliced+verified via `slice_source.mjs`) — opportunistic full-utilization of
-  a rich source, gated against accidental duplicate-interval reuse.
+The S01-S30 execution contract is implemented and regression-tested. A complete current-engine
+S01-S30 real episode is **not yet production-proven**: EP002 is presently at the S15 terminal
+quality/resourcing boundary. Do not promote downstream regression coverage into a claim that EP002
+has already exercised S16-S30 in production.
 
-## Asset engine (all free, all license-gated, all attributed)
-- Stock: Pexels + Pixabay with over-fetch + AGENT-VISION relevance scoring (no keyword-blind picks).
-- Archival: Internet Archive (newsreels/gov film/broadcasts), Library of Congress → history &
-  true-crime ready TODAY.
-- Science/nature: NASA library (keyless PD); Smithsonian/GBIF/NOAA documented for activation.
-- Open media: Openverse + Wikimedia Commons; brand logos via Logo.dev/Brandfetch.
-- SFX: persistent per-channel library + Freesound (CC0/CC-BY, license-gated).
-- BGM: generated ambient library, sidechain-ducked under VO at final mix.
-- AI images (NanoBanana Pro): branded product cutouts + illustrative plates, chroma-keyed,
-  alpha-verified — gap-fill tier only.
-- Research: Wikimedia Enterprise structured article data; Nexlev/vidIQ analytics MCPs.
+## Output and assembly
 
-## Quality system (no-skip architecture)
-- Pipeline contract: every step (transcribe→snap→stock→gen→slice→audit→render) has a
-  machine-verified postcondition; the next tool refuses to start if one fails. No bypass flags.
-- No silent fallbacks: a failing tool writes BLOCKED.md and pauses for user approval.
-- Staged storyboarding: draft → written critic review (rejections mandatory) → locked final
-  (hash-verified at gen) — the first idea never ships unexamined.
-- 20+ automated gates: pixel collisions, contrast, face-zone, coverage floors, SFX spacing +
-  stinger keep-outs, takeover hold caps, placeholder leaks, spellcheck (per-language), asset
-  utilization, provenance/attribution, post-render visual sampling.
+- Long-form YouTube MP4, 1920×1080 at the configured frame rate.
+- HTML/CSS/GSAP/HyperFrames composition for cards, charts, kinetic type, maps, captions, cutouts,
+  motion graphics, and still treatments.
+- Local and configured cloud rendering paths, with guarded outer-supervisor ownership.
+- Chapter render identity has one canonical contract:
+  `videos/<EP>/chapters/<chapterId>/render.mp4` plus sibling `render_provenance.json`; concat refuses
+  legacy/unplanned flat render outputs.
+- S22-S30 package routes exist and are covered by offline/structural regressions. They remain subject
+  to the real current episode proving them end to end.
 
-## Interaction contract
-- Four intentional human stops per episode: mode declaration, AI-image prompt handoff, gate
-  reapproval when a HARDCODED gate file changes, and final acceptance (two separate messages).
-  Classification with code citations: `build/audit/DOCTRINE_CONFLICTS.md` §B. (Corrected
-  2026-08-07 — this line said two.)
-- Everything else autonomous: state engine (PIPELINE_STATE.md) survives session death;
-  LESSONS.md doctrine means no solved problem recurs.
+## Timing and audio
 
-## Niches viable today
-Senior health/finance/prepper listicles (shipping), product/brand listicles, documentary,
-true crime, history, science/nature explainers, pop-science countdowns. Meme/reaction formats
-possible via Klipy once a channel needs it. Main constraint: host VO + TH footage supplied per
-episode (or fully faceless via B-roll+cards only, which the engine already supports).
+- AssemblyAI word-level transcription is the canonical ASR route for normal production.
+- Chapter boundaries, visual cues, SFX, captions, and render timing bind to the same transcript and
+  validated timing authority.
+- Music/SFX/narration plans and review chains are independently validated where applicable.
+- No timing estimate is accepted merely because it is syntactically valid; deterministic validators
+  re-check the bound transcript/timeline evidence.
 
-## 2026-07-13 additions
-- **Dual-agent production**: episodes can be run by Claude Code, OpenAI Codex CLI, or both
-  (mode declared per episode via `npm run mode`; cross-agent mid-episode resume through
-  PIPELINE_STATE.md). In codex modes, GPT Image 2.0 generates the AI images directly (incl.
-  alpha-transparent cutout-ready output and filler b-roll stills/diagrams) — same verification
-  gates as every other image.
-- **Semantic media direction**: structured semantic beats + query families, 20-50 candidate
-  over-fetch, contact-strip action verification, multidimensional relevance scorecard (weighted
-  total ≥75/100 and semantic ≥8/10, with a recorded tolerant tier at 55/5 when a beat's whole
-  pool misses the strict bar), deterministic sequence auditing, motion grammar per style profile,
-  weighted channel/audience profiles, EDIT_DNA v2 multi-video competitor analysis (ToS-safe:
-  metadata+transcript by default).
+## Visual and editorial grammar
+
+- Channel/style profiles carry audience, pacing, typography, framing, motion, and editorial choices
+  outside universal engine code so a new channel/project should not require editing a gate.
+- Staged storyboard workflow: deterministic scaffold/editorial authoring → independent review →
+  bounded revision → lock/compile.
+- Media census, selected-window handling, source reuse/spacing, action intent, still treatment, and
+  render-input identity are explicit contracts rather than implicit renderer guesses.
+- S27 semantic/frame QA is already implemented; only a future *local/GPU replacement* for that
+  reviewer remains adoption-gated.
+
+## Sourcing and media review
+
+- Owned/shared reviewed library, stock, archival/open-media, documentary evidence sources, credited
+  excerpts, logos, and residual generation are ordered and license/provenance gated.
+- Candidate acquisition supports exact-item reuse and a non-usable partial checkpoint so a hard
+  provider failure does not force already-completed byte-identical search work to be repeated.
+- S15 uses typed semantic/resource/assignment/action/transport gaps, bounded review frontiers,
+  content-hash identity, exact review-ledger reuse, global assignment, and sparse recovery.
+- Provisional selection, final selection, and terminal unresolved state are distinct. S16 cannot
+  apply provisional media merely to move the cursor.
+- Generated residuals are last-resort and eligibility-gated; evidence-bearing, named factual,
+  archival, and required-action gaps are not silently converted into illustrative generation.
+
+## Model/provider execution
+
+- Deterministic/local project code runs before model work where possible.
+- Existing production model routes include DeepSeek text, Gemini/Gemma multimodal review, Alibaba
+  Qwen routes when explicitly authorized/eligible, and OpenCode Go worker routing.
+- Provider quota/cooldown state is shared, reservations are bounded, transport failures are kept
+  separate from semantic misses, and an unavailable provider must not globally idle unrelated ready
+  work.
+- Additional OpenAI-compatible gateways (BluesMinds, AgentRouter, OrcaRouter) now have a safe
+  discovery/qualification harness and explicit funding/qualification separation. They are **not
+  production-authoritative yet**: live key-bound catalog, vision/schema behavior, pricing/balance,
+  and real adjudicated benchmark evidence must qualify an explicit model before any S15/S27 wiring
+  is activated. Credential presence alone is never activation.
+- Cost accounting distinguishes known free, known priced, and unknown/unpriced work; unknown is not
+  reported as $0.
+
+## Quality/control plane
+
+- Persistent supervisor, stage journal, leases, canonical resume/cursor resolution, evidence hashes,
+  protected gate baselines, delegated build authority, provider preflight, structural/render QA,
+  delivery verification, and non-destructive S30 close are implemented.
+- The hardening CI is read-only, runs committed source, dynamically discovers offline tests, has
+  finite child timeouts, verifies post-test source cleanliness, and exercises Windows Node 22,
+  Windows Node 24, plus repeated concurrency/recovery stress.
+- Arbitrary process-wide sleep/delay is not orchestration. Provider-specific protocol backoff may
+  wait that provider; independent ready work must continue.
+- No fake completion: a stage cannot become done merely because an agent says it is done.
+
+## Portability
+
+The intended universal boundary is: episode/topic/niche/channel/language/format/media variation is
+runtime/profile/context data, not a reason to edit universal pipeline code. Portability regressions
+cover non-EP002 fixtures and context separation, but the release is not labeled fully
+`PRODUCTION_PROVEN` until the acceptance sequence in the readiness registry is completed across
+multiple real episodes/contexts.
+
+## Deliberately adoption-gated — not missing V1 work
+
+The following are not to be installed merely because they appeared in a roadmap: local
+FAISS/vector residency, local VLM/reranking, CLAP, GPU face-zone/depth stacks, a second database,
+a second orchestration framework, a parallel semantic-QA authority, or other large post-V1
+architecture. `AFTER_AUTONOMY_V1.md` requires a failing fixture or measured real canary before a new
+architectural phase. Installing redundant infrastructure without that evidence would violate the
+engine's own optimization rule rather than "finish" it.
+
+Likewise, staged/experimental libraries are not production capability until consumed and tested.
+`TOOLING_DECISIONS.md` records those decisions; the readiness registry prevents them from being
+mistaken for proven runtime functionality.
+
+## Current definition of done
+
+The engine may be called fully production-proven only after the current protected release is
+integrated on the real workstation, workstation-only architecture/preflight checks pass, live
+provider qualifications required by the current episode are resolved, EP002 completes truthfully
+through S30, and the configured repeatability target is subsequently demonstrated without manual
+state edits, normal source edits, unbounded retries, broad unjustified replay, or false completion.
