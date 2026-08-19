@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: full-project-hardening-${{ github.ref }}
@@ -38,6 +38,19 @@ jobs:
         run: npm ci
       - name: Stage stale-contract test fixes
         run: node .github/hardening-branch-patch.mjs
+      - name: Commit validated test repairs to hardening branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/openai/full-project-hardening-20260819'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build/tools/test_llm_cost.mjs build/tools/test_review_scoring.mjs build/tools/test_phase35_defect004.mjs
+          if (git diff --cached --quiet) {
+            Write-Host "No staged test repair remains."
+          } else {
+            git commit -m "test: refresh hardening contracts"
+            git push origin HEAD:openai/full-project-hardening-20260819
+          }
       - name: Preserve staged test files
         uses: actions/upload-artifact@v4
         with:
@@ -95,12 +108,6 @@ jobs:
             'test_live_*.mjs',
             'test_*integration_live*.mjs'
           )
-          # Some test entrypoints intentionally require the same safety flag their package script
-          # supplies. Keep the exhaustive inventory broad without turning a wrong invocation into a
-          # product failure.
-          $requiredArgs = @{
-            'test_execution_blueprint.mjs' = @('--temp-map-projection')
-          }
           $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
           Write-Host "Discovered $($tests.Count) test entrypoints."
           $failed = @()
@@ -117,8 +124,11 @@ jobs:
               continue
             }
             $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $argsForTest = if ($requiredArgs.ContainsKey($test.Name)) { $requiredArgs[$test.Name] } else { @() }
-            & node $test.FullName @argsForTest
+            if ($test.Name -eq 'test_execution_blueprint.mjs') {
+              & node $test.FullName '--temp-map-projection'
+            } else {
+              & node $test.FullName
+            }
             $code = $LASTEXITCODE
             $sw.Stop()
             if ($code -eq 0) {
