@@ -1898,11 +1898,15 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     typeof state.qualityGapRecovery?.gapFile === "string" &&
     (state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" || typedFrontierExhaustionRepair || typedFrontierOnlyRepair || typedLedgerHydrationRepair || typedLedgerMissReviewRepair || typedLedgerMissScopeCorrectionRepair || typedCheckpointRebuildRepair || typedCheckpointMarkerRepair || typedCheckpointMarkerReplay || typedActionWindowRepair);
   const sameAuthorityTypedContinuation = knownS15TypedResidualBoundary &&
-    state.terminalRecovery?.authorityCommit === authority.commit &&
     ["bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation"].includes(state.terminalRecovery?.reason) &&
     Number.isFinite(Date.parse(state.terminalRecovery?.attemptedAt || "")) &&
     Number.isFinite(Date.parse(failure.recordedAt || "")) &&
-    Date.parse(failure.recordedAt) > Date.parse(state.terminalRecovery.attemptedAt);
+    Date.parse(failure.recordedAt) > Date.parse(state.terminalRecovery.attemptedAt) &&
+    (state.terminalRecovery?.authorityCommit === authority.commit ||
+      (typedActionWindowRepair &&
+        state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" &&
+        !failure.engineContract?.commit &&
+        Date.parse(failure.recordedAt) > authority.pinnedAt));
   if (sameAuthorityTypedContinuation && hasProtectedApprovalAuthority(authority)) {
     const continuationReason = typedFrontierExhaustionRepair
       ? "bounded S15 typed frontier activation"
