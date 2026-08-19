@@ -16,6 +16,7 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--r
 const CRITICAL = [
   "test_provider_contracts.mjs",
   "test_architecture_regressions.mjs",
+  "test_hardening_harness.mjs",
   "test_execution_blueprint.mjs",
   "test_worker_orchestration.mjs",
   "test_worker_scheduler_failure.mjs",
