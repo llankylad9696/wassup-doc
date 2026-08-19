@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const workflowFile = path.join(root, ".github", "workflows", "full-project-hardening.yml");
+const verifierFile = path.join(root, "build", "tools", "verify_project_hardening.mjs");
+assert(fs.existsSync(workflowFile), "the immutable hardening workflow must exist");
+assert(fs.existsSync(verifierFile), "the hardening verifier must exist");
+
+const workflow = fs.readFileSync(workflowFile, "utf8");
+const verifier = fs.readFileSync(verifierFile, "utf8");
+
+// Regression for the incident that motivated this branch: CI used to patch test source at runtime
+// and its exhaustive inventory was continue-on-error, so a green check could validate bytes that
+// were never committed while two discovered tests were actually failing.
+assert.match(workflow, /permissions:\s*\n\s*contents:\s*read\b/m, "hardening CI must remain read-only");
+assert.doesNotMatch(workflow, /continue-on-error\s*:\s*true/i, "no required hardening step may be advisory");
+assert.doesNotMatch(workflow, /\bgit\s+(?:push|commit|add)\b/i, "hardening CI must never manufacture or publish source changes");
+assert.doesNotMatch(workflow, /hardening-branch-patch|one-shot-dead-code-cleanup/i, "retired runtime patch workflows must not return");
+assert.doesNotMatch(workflow, /Start-Sleep\b|(?:^|\s)sleep\s+\d+/im, "hardening CI must not park on arbitrary sleep timers");
+assert.match(workflow, /actions\/checkout@v6/);
+assert.match(workflow, /actions\/setup-node@v6/);
+assert.match(workflow, /node-version:\s*22\b/);
+assert.match(workflow, /node-version:\s*24\b/);
+assert.match(workflow, /npm ci\b/);
+assert.match(workflow, /npm audit\b/);
+assert.match(workflow, /verify_project_hardening\.mjs --all/);
+assert.match(workflow, /verify_project_hardening\.mjs --stress --rounds 5/);
+assert.match(workflow, /verify_project_hardening\.mjs --critical/);
+assert.match(workflow, /git status --porcelain=v1 --untracked-files=all/, "every regression lane must prove source cleanliness");
+
+assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the workflow");
+assert.match(verifier, /\^test_\.\*\\\.mjs\$/i, "full offline verification must discover test entrypoints rather than keep a stale hand list");
+assert.match(verifier, /test_execution_blueprint\.mjs/);
+assert.match(verifier, /--temp-map-projection/);
+assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
+assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
+assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
+assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
+
+const githubRoot = path.join(root, ".github");
+const suspicious = [];
+if (fs.existsSync(githubRoot)) {
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (/\.mjs$/i.test(entry.name)) {
+        const text = fs.readFileSync(file, "utf8");
+        if (/build[\\/]tools[\\/]test_.*(?:writeFile|writeFileSync)|(?:writeFile|writeFileSync).*build[\\/]tools[\\/]test_/is.test(text))
+          suspicious.push(path.relative(root, file).replaceAll("\\", "/"));
+      }
+    }
+  };
+  walk(githubRoot);
+}
+assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
+
+console.log("test_hardening_harness: PASS (read-only CI, no hidden failures, no runtime test patching, no arbitrary sleep, explicit live-test opt-in)");
