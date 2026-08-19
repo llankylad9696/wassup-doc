@@ -47,33 +47,8 @@ jobs:
         run: npm audit
       - name: Architecture validation
         run: npm run lint:architecture
-      - name: Full offline test inventory
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
-          if (-not $tests.Count) { throw 'No test entrypoints discovered.' }
-          Write-Host "Discovered $($tests.Count) offline test entrypoints."
-          $failed = @()
-          $timings = @()
-          foreach ($test in $tests) {
-            $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            if ($test.Name -eq 'test_execution_blueprint.mjs') {
-              & node $test.FullName '--temp-map-projection'
-            } else {
-              & node $test.FullName
-            }
-            $code = $LASTEXITCODE
-            $sw.Stop()
-            $timings += [pscustomobject]@{ Test=$test.Name; Seconds=[math]::Round($sw.Elapsed.TotalSeconds,2); Exit=$code }
-            if ($code -ne 0) { $failed += $test.Name }
-          }
-          $timings | Sort-Object Seconds -Descending | Format-Table -AutoSize
-          Write-Host "FULL_TEST_PROBE passed=$($tests.Count - $failed.Count) failed=$($failed.Count) total=$($tests.Count)"
-          if ($failed.Count) {
-            Write-Host ("FAILED_TESTS=" + ($failed -join ','))
-            exit 1
-          }
+      - name: Full offline project suite
+        run: node build/tools/verify_project_hardening.mjs --all
 
   windows-stress:
     name: Windows concurrency and recovery stress
@@ -93,25 +68,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Repeat concurrency, recovery, and restart contracts
-        shell: pwsh
-        run: |
-          $tests = @(
-            'build/tools/test_worker_orchestration.mjs',
-            'build/tools/test_review_scoring.mjs',
-            'build/tools/test_autopilot_supervisor.mjs',
-            'build/tools/test_recovery_resume.mjs',
-            'build/tools/test_startup_reconcile.mjs',
-            'build/tools/test_lease_pid_reuse.mjs'
-          )
-          for ($round = 1; $round -le 5; $round++) {
-            Write-Host "STRESS_ROUND=$round"
-            foreach ($test in $tests) {
-              & node $test
-              if ($LASTEXITCODE -ne 0) { throw "$test failed in stress round $round" }
-            }
-          }
-          Write-Host "STRESS_PASS rounds=5 testsPerRound=$($tests.Count)"
+      - name: Five-round concurrency, recovery, and restart stress
+        run: node build/tools/verify_project_hardening.mjs --stress --rounds 5
 
   node24-compatibility:
     name: Windows Node 24 compatibility
@@ -131,25 +89,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Security audit
+      - name: Dependency security audit
         run: npm audit
       - name: Critical compatibility suite
-        shell: pwsh
-        run: |
-          $commands = @(
-            @('build/tools/test_provider_contracts.mjs'),
-            @('build/tools/test_architecture_regressions.mjs'),
-            @('build/tools/test_execution_blueprint.mjs','--temp-map-projection'),
-            @('build/tools/test_worker_orchestration.mjs'),
-            @('build/tools/test_review_scoring.mjs'),
-            @('build/tools/test_autopilot_supervisor.mjs'),
-            @('build/tools/test_recovery_resume.mjs'),
-            @('build/tools/test_render_bridge.mjs'),
-            @('build/tools/test_render_input.mjs'),
-            @('build/tools/test_zero_touch_delivery.mjs')
-          )
-          foreach ($args in $commands) {
-            & node @args
-            if ($LASTEXITCODE -ne 0) { throw "Node 24 compatibility failed: $($args -join ' ')" }
-          }
-          Write-Host "NODE24_COMPAT_PASS tests=$($commands.Count)"
+        run: node build/tools/verify_project_hardening.mjs --critical
