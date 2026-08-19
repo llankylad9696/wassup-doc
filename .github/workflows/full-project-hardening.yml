@@ -1,0 +1,62 @@
+name: Full project hardening
+
+on:
+  push:
+    branches:
+      - openai/full-project-hardening-20260819
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-project-hardening-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-regression:
+    name: Windows offline regression
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Provider contracts
+        run: npm run test:providers
+      - name: Architecture regressions
+        run: npm run test:architecture
+      - name: Execution blueprint
+        run: npm run test:blueprint
+      - name: Zero-touch delivery
+        run: npm run test:zero-touch
+      - name: Recovery resume
+        run: node build/tools/test_recovery_resume.mjs
+      - name: Autopilot supervisor
+        run: node build/tools/test_autopilot_supervisor.mjs
+      - name: Episode flow
+        run: npm run test:flow
+      - name: Render bridge
+        run: npm run test:render-bridge
+      - name: Render input
+        run: npm run test:render-input
+      - name: Corpus identity
+        run: npm run test:corpus
+      - name: Review frontier
+        run: npm run test:frontier
+      - name: Phase 3.5 closure
+        run: node build/tools/test_phase35_closure.mjs
