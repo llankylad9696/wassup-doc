@@ -1,0 +1,61 @@
+name: One-shot supervisor dead-code cleanup
+
+on:
+  push:
+    branches:
+      - openai/full-project-hardening-20260819
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: one-shot-dead-code-cleanup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cleanup:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v6
+        with:
+          ref: openai/full-project-hardening-20260819
+          fetch-depth: 0
+      - name: Setup Node 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Remove unreachable duplicate recovery implementation
+        run: node .github/remove_dead_terminal_duplicate.mjs
+      - name: Validate supervisor and downstream contracts
+        shell: pwsh
+        run: |
+          node build/tools/test_autopilot_supervisor.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node build/tools/test_phase35_closure.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node build/tools/test_phase35_defect004.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node build/tools/test_zero_touch_delivery.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Commit only validated production cleanup
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build/tools/lib/autopilot_supervisor.mjs
+          if (git diff --cached --quiet) {
+            Write-Host "Supervisor duplicate already removed."
+          } else {
+            git commit -m "refactor: remove unreachable terminal recovery duplicate"
+            git push origin HEAD:openai/full-project-hardening-20260819
+          }
