@@ -13,6 +13,12 @@ const roundsArg = args.indexOf("--rounds");
 const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");
 
+// Offline regressions are expected to complete in seconds; the historical slowest test is well
+// below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for
+// the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite
+// ceiling because remote services may legitimately take longer.
+const TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
+
 const CRITICAL = [
   "test_provider_contracts.mjs",
   "test_architecture_regressions.mjs",
@@ -75,12 +81,15 @@ function runOne(name, round = null) {
       NODE_NO_WARNINGS: "1",
     },
     stdio: "inherit",
+    timeout: TEST_TIMEOUT_MS,
+    killSignal: "SIGTERM",
   });
   const seconds = (performance.now() - started) / 1000;
   const status = Number.isInteger(result.status) ? result.status : 1;
   const label = round == null ? name : `${name}#${round}`;
-  console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s`);
-  return {name, round, seconds, status, signal: result.signal || null, error: result.error?.message || null};
+  const timedOut = result.error?.code === "ETIMEDOUT";
+  console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${TEST_TIMEOUT_MS}ms` : ""}`);
+  return {name, round, seconds, status, timedOut, signal: result.signal || null, error: result.error?.message || null};
 }
 
 let plan;
@@ -115,8 +124,8 @@ console.log("\nHARDENING_TIMINGS_SLOWEST_FIRST");
 for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
   console.log(`${row.seconds.toFixed(2)}s ${row.name}${row.round == null ? "" : `#${row.round}`}`);
 }
-console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
+console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
 if (failures.length) {
-  console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}`).join(",")}`);
+  console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}`).join(",")}`);
   process.exit(1);
 }
