@@ -1,5 +1,9 @@
 import fs from "node:fs";
 
+// Used only while constructing an exact source-code match below: preserve the target file's own
+// `${relative}` template token rather than evaluating it in this one-shot patcher.
+const relative = "${relative}";
+
 function replaceExact(file, before, after, {all = false} = {}) {
   const source = fs.readFileSync(file, "utf8");
   const count = source.split(before).length - 1;
