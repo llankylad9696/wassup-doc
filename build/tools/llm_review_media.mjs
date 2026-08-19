@@ -41,11 +41,15 @@ import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReview
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
 // See lib/review.mjs for the full incident.
-const actionRequiredFor = (record) => record?.actionRequirement?.mode === undefined || record.actionRequirement.mode === "required";
+const actionRequiredFor = (record) => {
+  const mode = effectiveActionRequirement(record)?.mode;
+  return mode === undefined || mode === "required";
+};
 
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
@@ -89,6 +93,7 @@ let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
 let LEDGER_RECOVERY_ONLY = false;
 let LEDGER_MISS_ONLY = false;
 let ASSIGNMENT_ACTION_ONLY = false;
+let ACTION_ONLY = false;
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
@@ -227,6 +232,10 @@ const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = read(CANDIDATES);
+for (const record of Object.values(sheet.items || {})) {
+  const effective = effectiveActionRequirement(record);
+  if (effective) record.actionRequirement = effective;
+}
 // A provider outage is not a semantic frontier.  The marker is written only by this reviewer
 // after a current-batch row returned a typed transport/rate-limit result, and is consumed once
 // the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
@@ -250,6 +259,7 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     LEDGER_RECOVERY_ONLY = FRONTIER_ONLY && marker?.hydrateLedger === true;
     LEDGER_MISS_ONLY = FRONTIER_ONLY && marker?.reviewScope === "ledger-miss-only";
     ASSIGNMENT_ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "assignment-action-only";
+    ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "action-only";
     sparseMarkerNamesForPrecedence = FRONTIER_ONLY && Array.isArray(marker?.names) ? new Set(marker.names) : null;
   } catch { /* malformed marker remains inert */ }
 }
@@ -2041,7 +2051,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
         };
       })()
-    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY)
+    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY)
       ? (() => {
           const current = solve();
           return {
@@ -2049,7 +2059,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
             rounds: 0,
             judgments: 0,
             beatsExpanded: new Set(),
-            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
+            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
           };
         })()
     : await resolveByExpansion({

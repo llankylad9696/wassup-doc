@@ -1,3 +1,5 @@
+import { effectiveActionRequirement } from "./action_intent.mjs";
+
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
 
@@ -256,11 +258,12 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     // the episode's own words (media_plan actionRequirement.mode, derived per beat) instead of being
     // assumed. A beat with no typed decision is treated as action-required -- fail closed, so an
     // un-migrated or hand-edited plan cannot quietly drop the requirement.
-    const mode = requirements.actionRequirement?.mode;
+    const actionRequirement = effectiveActionRequirement(requirements);
+    const mode = actionRequirement?.mode;
     const actionRequired = mode === undefined ? true : mode === "required";
     const hasWindow = Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil);
     if (actionRequired && (!hasWindow || selection.actionVisibleUntil <= selection.actionVisibleFrom)) {
-      errors.push(`this beat's narration asserts a visible action, so a valid actionVisibleFrom/actionVisibleUntil interval is required${requirements.actionRequirement?.description ? ` (${requirements.actionRequirement.description})` : ""}`);
+      errors.push(`this beat's narration asserts a visible action, so a valid actionVisibleFrom/actionVisibleUntil interval is required${actionRequirement?.description ? ` (${actionRequirement.description})` : ""}`);
     }
     // A window that IS reported must be truthful whether or not it was demanded -- a contextual beat
     // does not get to record an interval running past the end of the clip.
@@ -307,4 +310,3 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (new Set(rejectionIds).size !== rejectionIds.length) errors.push("rejected[] contains duplicate candidate IDs");
   return errors;
 }
-

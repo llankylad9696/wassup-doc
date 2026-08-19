@@ -28,7 +28,7 @@ import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { computeItemHash } from "./lib/batch_hash.mjs";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
-import { actionRequirementFor } from "./lib/action_intent.mjs";
+import { actionRequirementFor, effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { MEDIA_ROLE, assetRole, roleServesItem, rootDeclarations } from "./lib/media_role.mjs";
@@ -601,6 +601,28 @@ check("inflections match, and the noun/verb collision errs toward more evidence"
   // matters. It demands MORE evidence, so the cost is a rejected candidate, never a false accept.
   assert.equal(actionRequirementFor("video", "the packages sit on the shelf", "shelf").mode, "required",
     "if this ever returns contextual, the collision was resolved toward LESS evidence -- check why");
+});
+
+check("idiomatic hold-up and abstract do-that-test cues stay contextual", () => {
+  assert.equal(actionRequirementFor("video", "actually hold up. Let's get into it", "bread aisle").mode, "contextual");
+  assert.equal(actionRequirementFor("video", "options that actually do that test. If this changed", "certification rule").mode, "contextual");
+  assert.equal(actionRequirementFor("video", "hold the bag while the scanner reads it", "the bag").mode, "required");
+  assert.equal(actionRequirementFor("video", "test the loaf in a lab", "the loaf").mode, "required");
+  assert.equal(actionRequirementFor("video", "hold up, then cut the loaf", "the loaf").mode, "required",
+    "an idiom suppresses only its own false-positive verb, not a separate literal action");
+});
+
+check("only recognizable legacy cue-verb decisions are re-derived", () => {
+  const legacy = {
+    mediaType: "video",
+    narrativeContext: 'At 1.0s the narrator says "actually hold up. Let\'s get into it". The edit supports the claim.',
+    actionRequirement: {mode:"required", ownerLayer:"beat", reason:"narration verb(s) hold assert something physically happening on screen", description:"The narration states an action (hold) concerning bread aisle; that action must be genuinely visible, not implied."},
+  };
+  assert.equal(effectiveActionRequirement(legacy).mode, "contextual");
+  assert.equal(effectiveActionRequirement({...legacy, actionRequirement:{...legacy.actionRequirement, ownerLayer:"editor"}}).mode, "required",
+    "externally owned action decisions must never be rewritten by compatibility derivation");
+  assert.equal(effectiveActionRequirement({...legacy, actionRequirement:{mode:"required", ownerLayer:"beat", reason:"custom verified action contract"}}).mode, "required",
+    "unrecognized custom decisions remain fail-closed");
 });
 
 // ---- EXACTLY ONE AUTHORITY ---------------------------------------------------------------------

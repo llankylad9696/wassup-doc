@@ -11,6 +11,7 @@ import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
+import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
@@ -1480,7 +1481,7 @@ async function applySelections() {
       // looping -- that is a fact about the MEDIA's duration, which is what actually protects the
       // edit here, rather than a fact about an action nobody asked for.
       const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-      const mode = record.actionRequirement?.mode;
+      const mode = effectiveActionRequirement(record)?.mode;
       const actionRequired = mode === undefined ? true : mode === "required"; // fail closed on an un-migrated plan
       if (actionRequired) {
         const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);

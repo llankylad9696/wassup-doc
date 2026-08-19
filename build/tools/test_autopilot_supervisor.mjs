@@ -260,6 +260,25 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1}}}},authority).eligible,false,"assignment/action residual recovery is one-shot");
 }
 {
+  const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-action-intent-")),review=path.join(r,"assets","history","_review"),batchHash="current-action-intent-batch";
+  fs.mkdirSync(review,{recursive:true});
+  const legacy=(cue,verb,subject)=>({mediaType:"video",narrativeContext:`At 1.0s the narrator says "${cue}". The edit supports the narration.`,actionRequirement:{mode:"required",ownerLayer:"beat",reason:`narration verb(s) ${verb} assert something physically happening on screen`,description:`The narration states an action (${verb}) concerning ${subject}; that action must be genuinely visible, not implied.`},candidates:[]});
+  const items={hook_shot018_stock:legacy("actually hold up. Let's get into it","hold","bread aisle"),outro_shot007_stock:legacy("options that actually do that test. If this changed","test","certification rule")};
+  fs.writeFileSync(path.join(review,"candidates.json"),JSON.stringify({episode:"EP002",batchHash,items}));
+  fs.writeFileSync(path.join(review,"selections.json"),JSON.stringify({batchHash,assignmentState:{unresolvedDetails:{hook_shot018_stock:{reason:"review_not_completed"},outro_shot007_stock:{reason:"review_not_completed"}}}}));
+  const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",recordedAt:"2026-08-19T10:33:08.218Z",batchHash,gapTaxonomy:{videoActionWindowMissing:2,providerCoverageIncomplete:0,providerDeferred:0}};
+  const job={episode:"EP002",state:{status:"failed-nonretryable",lastProgressStage:"S15",failure,qualityGapRecovery:{batchHash,aggregateBoundary:"REVIEW_RESOURCE_EXHAUSTED",typedRecovery:{status:"exhausted",assignmentActionAttempts:1,actionWindowAttempts:0},terminalMissRecovery:null}}};
+  const authority={ok:true,commit:"action-intent-fix",pinnedAt:Date.parse("2026-08-19T10:34:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test"};
+  assert.equal(terminalRepairEligibility(job,authority,{root:r}).reason,"bounded S15 action-intent correction","the exact two legacy false-positive action rows open one action-only correction");
+  items.hook_shot018_stock=legacy("hold the bag while the scanner reads it","hold","the bag");
+  fs.writeFileSync(path.join(review,"candidates.json"),JSON.stringify({episode:"EP002",batchHash,items}));
+  assert.equal(terminalRepairEligibility(job,authority,{root:r}).eligible,false,"a literal physical action cannot enter the compatibility correction");
+  items.hook_shot018_stock=legacy("actually hold up. Let's get into it","hold","bread aisle");
+  fs.writeFileSync(path.join(review,"candidates.json"),JSON.stringify({episode:"EP002",batchHash,items}));
+  assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1,actionWindowAttempts:1}}}},authority,{root:r}).eligible,false,"the action-intent correction is one-shot");
+  fs.rmSync(r,{recursive:true,force:true});
+}
+{
   const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld"};
   const job={episode:"EP002",state:{status:"failed-nonretryable",lastProgressStage:"S08",failure,materializationRecovery:{stage:"S14"},qualityGapRecovery:{aggregateBoundary:"REVIEW_RESOURCE_EXHAUSTED",gapFile:"assets/history/_review/shortlist_gaps.json",typedRecovery:{status:"exhausted"}}}};
   const cursor={episode:"EP002",stage:{id:"S15"},recovery:{lastValidCompleted:{id:"S14"}}};

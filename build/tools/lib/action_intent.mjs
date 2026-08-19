@@ -30,6 +30,33 @@ const PHYSICAL_ACTION_VERBS = [
   "weigh", "wipe", "wrap",
 ];
 
+const DERIVATION_VERSION = 2;
+
+// A lexical verb is not enough when the cue uses it as an idiom or refers to an already-completed
+// abstract procedure. These two forms were production-proven false positives in the current canary: "hold up"
+// means withstand scrutiny, and "do that test" refers to a certification practice rather than an
+// action the current shot must depict. Keep the exceptions phrase-bound; a literal "hold the bag"
+// or "test the loaf in a lab" remains action-required.
+const NON_VISUAL_ACTION_PHRASES = [
+  {verb:"hold", pattern:/\bhold(?:s|ing|held)? up\b/i},
+  {verb:"test", pattern:/\b(?:do|does|did|doing) (?:that|this|the) test\b/i},
+];
+
+function cueFromLegacyRecord(record) {
+  const context = String(record?.narrativeContext || "");
+  const quoted = context.match(/narrator says "([\s\S]*?)"\.\s*(?:The edit|$)/i);
+  if (quoted?.[1]) return quoted[1];
+  const intended = String(record?.intendedUse || "");
+  const supporting = intended.match(/supporting:\s*([\s\S]*?)\.?$/i);
+  return supporting?.[1] || "";
+}
+
+function subjectFromLegacyRecord(record) {
+  const description = String(record?.actionRequirement?.description || "");
+  const match = description.match(/ concerning ([^;]+);/i);
+  return match?.[1] || String(record?.beatId || record?.allocationId || "the beat");
+}
+
 /** What this beat needs a video to PROVE, as a typed decision the reviewer can gate on.
  *
  *  COMPATIBILITY DERIVATION, NOT THE PERMANENT OWNER (2026-08-07). The TYPE below -- actionRequirement
@@ -54,7 +81,7 @@ const PHYSICAL_ACTION_VERBS = [
  *  mode "none"       -- non-video media has no temporal window at all. */
 export function actionRequirementFor(mediaType, cue, subject) {
   if (mediaType !== "video") {
-    return { mode: "none", ownerLayer: "beat", reason: `${mediaType} media carries no temporal window, so a visible-action interval is not a meaningful requirement` };
+    return { mode: "none", ownerLayer: "beat", derivation: "cue-verb", derivationVersion: DERIVATION_VERSION, reason: `${mediaType} media carries no temporal window, so a visible-action interval is not a meaningful requirement` };
   }
   const narration = String(cue || "").toLowerCase();
   const words = new Set(narration.split(/[^a-z]+/).filter(Boolean));
@@ -68,14 +95,17 @@ export function actionRequirementFor(mediaType, cue, subject) {
   // the interpretation rather than the spelling. Until then the collision is left as-is because it
   // errs toward DEMANDING a visible action, which costs a rejected candidate, never a false one
   // accepted. Do not "fix" it by dropping such verbs from the list: that would err the other way.
-  const matched = PHYSICAL_ACTION_VERBS.filter((verb) =>
+  const nonVisualVerbs = new Set(NON_VISUAL_ACTION_PHRASES.filter(({pattern}) => pattern.test(narration)).map(({verb}) => verb));
+  const matched = PHYSICAL_ACTION_VERBS.filter((verb) => !nonVisualVerbs.has(verb) && (
     words.has(verb) || words.has(`${verb}s`) || words.has(`${verb}ing`) || words.has(`${verb}ed`)
-    || words.has(`${verb}es`) || (verb.endsWith("e") && words.has(`${verb.slice(0, -1)}ing`)));
+    || words.has(`${verb}es`) || (verb.endsWith("e") && words.has(`${verb.slice(0, -1)}ing`))));
 
   if (!matched.length) {
     return {
       mode: "contextual",
       ownerLayer: "beat",
+      derivation: "cue-verb",
+      derivationVersion: DERIVATION_VERSION,
       reason: `this beat's narration ("${String(cue || "").trim().slice(0, 90)}") asserts no physical action, so truthful subject coverage is what the shot must prove`,
     };
   }
@@ -85,6 +115,22 @@ export function actionRequirementFor(mediaType, cue, subject) {
     // candidate for missing an action, the record has to say which action was expected.
     description: `The narration states an action (${matched.join(", ")}) concerning ${subject}; that action must be genuinely visible, not implied.`,
     ownerLayer: "beat",
+    derivation: "cue-verb",
+    derivationVersion: DERIVATION_VERSION,
     reason: `narration verb(s) ${matched.join(", ")} assert something physically happening on screen`,
   };
+}
+
+// Current plans carry a versioned typed decision. Older current-batch records predate that version
+// and may contain the two proven lexical false positives above. Re-derive only the recognizable
+// legacy cue-verb shape; absent or externally-owned decisions remain fail-closed and untouched.
+export function effectiveActionRequirement(record) {
+  const declared = record?.actionRequirement;
+  if (!declared || Number(declared.derivationVersion || 0) >= DERIVATION_VERSION) return declared;
+  const legacyCueVerb = declared.ownerLayer === "beat" &&
+    (/^narration verb\(s\)/i.test(String(declared.reason || "")) || /^this beat's narration/i.test(String(declared.reason || "")));
+  if (!legacyCueVerb) return declared;
+  const cue = cueFromLegacyRecord(record);
+  if (!cue) return declared;
+  return actionRequirementFor(record.mediaType, cue, subjectFromLegacyRecord(record));
 }
