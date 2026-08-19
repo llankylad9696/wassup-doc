@@ -23,7 +23,7 @@ assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignmen
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
-  const jobState = {lastProgressStage:"S14",qualityGapRecovery:{completedStageIds:["S12","S13","S14"],coverageRecovery:{completedAt:"2026-08-19T12:00:00.000Z"}}};
+  const jobState = {lastProgressStage:"S14",qualityGapRecovery:{completedStageIds:["S12","S13","S14"],completedAt:"2026-08-19T12:00:00.000Z",coverageRecovery:{attempts:1,maxAttempts:1}}};
   const journal = {history:[{runId:"interrupted-review",status:"interrupted"}]};
   const eligible = interruptedReviewReconciliationEligibility({episode:"EP002",jobState,candidates,selections,journal});
   assert.deepEqual(eligible?.names,["beat_b"],"an interrupted current-batch checkpoint activates only allocations without durable verdict rows");

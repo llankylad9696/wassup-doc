@@ -90,7 +90,10 @@ export function materializationRecoveryEligibility({root, episode, stage, before
 export function interruptedReviewReconciliationEligibility({episode, jobState = {}, candidates = null, selections = null, journal = null, maxNames = 8} = {}) {
   const quality = jobState?.qualityGapRecovery || {};
   const completed = new Set(Array.isArray(quality.completedStageIds) ? quality.completedStageIds : []);
-  if (!episode || jobState?.lastProgressStage !== "S14" || !quality.coverageRecovery?.completedAt || !["S12", "S13", "S14"].every(id => completed.has(id))) return null;
+  const coverageCompleted = Boolean(quality.coverageRecovery?.completedAt) || (
+    Boolean(quality.completedAt) && Number(quality.coverageRecovery?.attempts || 0) >= Math.max(1, Number(quality.coverageRecovery?.maxAttempts || 1))
+  );
+  if (!episode || jobState?.lastProgressStage !== "S14" || !coverageCompleted || !["S12", "S13", "S14"].every(id => completed.has(id))) return null;
   if (!candidates || candidates.episode !== episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || ""))) return null;
   if (!selections || selections.batchHash !== candidates.batchHash || selections.assignmentState?.status !== "UNKNOWN" || Object.keys(selections.items || {}).length) return null;
   const runId = String(selections.reviewerRunId || "");
