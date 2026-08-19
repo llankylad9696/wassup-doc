@@ -13,6 +13,7 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
+const reviewSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
@@ -20,6 +21,10 @@ assert.match(supervisorSource, /assignmentMaterialization\?\.readyPairs/, "an ov
 assert.match(supervisorSource, /prior\.requestSha256 === materializationRequestBeforeSha/, "legacy materialization follow-up scope is restored only from the exact completed request");
 assert.match(supervisorSource, /reviewScope: "materialization-follow-up"/, "materialization review follow-ups use a distinct one-use sparse scope");
 assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignment continuation"),true,"every accepted distinct-assignment claim is wired through manifest construction and consumption");
+assert.match(reviewSource, /RECONCILIATION_ONLY/, "the interrupted current-batch scope has a dedicated reviewer mode");
+assert.match(reviewSource, /reviewScope === "reconciliation-only"/, "reconciliation-only review scope is explicit and distinct from adaptive typed frontiers");
+assert.match(supervisorSource, /marker\.batchHash === currentCandidates\.batchHash/, "legacy interrupted marker migration is bound to the live candidate batch");
+assert.match(supervisorSource, /job\.state\?\.lastProgressStage === "S14"/, "legacy interrupted marker migration is bound to the S14 boundary");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
@@ -27,7 +32,7 @@ assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignmen
   const journal = {history:[{runId:"interrupted-review",status:"interrupted"}]};
   const eligible = interruptedReviewReconciliationEligibility({episode:"EP002",jobState,candidates,selections,journal});
   assert.deepEqual(eligible?.names,["beat_b"],"an interrupted current-batch checkpoint activates only allocations without durable verdict rows");
-  assert.equal(eligible?.reviewScope,"typed-frontier","interrupted reconciliation is a sparse typed frontier, not adaptive widening");
+  assert.equal(eligible?.reviewScope,"reconciliation-only","interrupted reconciliation is a dedicated sparse scope, not adaptive widening");
   assert.equal(interruptedReviewReconciliationEligibility({episode:"EP002",jobState,candidates,selections,journal:{history:[{runId:"interrupted-review",status:"completed"}]}}),null,"a completed reviewer cannot be reinterpreted as an interrupted reconciliation");
   assert.equal(interruptedReviewReconciliationEligibility({episode:"EP002",jobState:{...jobState,lastProgressStage:"S15"},candidates,selections,journal}),null,"a non-S14 boundary cannot authorize the interrupted reconciliation bridge");
 }

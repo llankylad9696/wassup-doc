@@ -106,7 +106,7 @@ export function interruptedReviewReconciliationEligibility({episode, jobState = 
     batchHash: candidates.batchHash,
     names,
     sourceRunId: runId,
-    reviewScope: "typed-frontier",
+    reviewScope: "reconciliation-only",
     continuation: "interrupted-current-batch-reconciliation",
   };
 }
@@ -3547,6 +3547,19 @@ export class AutopilotSupervisor {
           });
           typedRecoveryState = typed;
         }
+      }
+      // Migrate the marker written by an older revision of this bridge before invoking the
+      // reviewer. The continuation identity is exact, so this cannot broaden an unrelated
+      // typed frontier or revive a historical marker.
+      if (!dryRun && before.id === "S15") {
+        const markerPath = path.join(this.root, "assets/history/_review/typed_frontier_review.json");
+        try {
+          const marker = readJson(markerPath), currentCandidates = readJson(path.join(this.root, "assets/history/_review/candidates.json"));
+          const exactInterruptedMarker = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && job.state?.lastProgressStage === "S14" && typeof currentCandidates?.batchHash === "string" && marker.batchHash === currentCandidates.batchHash && Array.isArray(marker.names) && marker.names.length > 0 && marker.continuation === "interrupted-current-batch-reconciliation";
+          if (exactInterruptedMarker && marker.reviewScope !== "reconciliation-only")
+            atomicJson(markerPath, {...marker, reviewScope: "reconciliation-only", migratedAt: this.timestamp(), migration: "freeze interrupted current-batch scope"});
+          if (exactInterruptedMarker) typedRecoveryState = typedRecoveryState || {status: "frontier-materialized", reconciliationOnly: true, batchHash: marker.batchHash, names: marker.names, sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"), sourceRunId: marker.sourceRunId || null};
+        } catch { /* malformed marker remains fail-closed in the reviewer */ }
       }
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
