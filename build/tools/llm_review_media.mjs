@@ -89,6 +89,7 @@ let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
 let LEDGER_RECOVERY_ONLY = false;
 let LEDGER_MISS_ONLY = false;
 let ASSIGNMENT_ACTION_ONLY = false;
+let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
 const transportRetryClasses = new Map();
@@ -249,11 +250,20 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     LEDGER_RECOVERY_ONLY = FRONTIER_ONLY && marker?.hydrateLedger === true;
     LEDGER_MISS_ONLY = FRONTIER_ONLY && marker?.reviewScope === "ledger-miss-only";
     ASSIGNMENT_ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "assignment-action-only";
+    sparseMarkerNamesForPrecedence = FRONTIER_ONLY && Array.isArray(marker?.names) ? new Set(marker.names) : null;
   } catch { /* malformed marker remains inert */ }
 }
 // A transport retry has strict precedence over any older semantic-frontier marker. The prior
 // marker remains on disk for audit/recovery history, but it must not activate ledger hydration or
 // widen candidate work while provider evidence is the only missing input.
+// When a different sparse recovery is already active, only transport rows inside that exact scope
+// may preempt it. Historical rows from a broader or older attempt remain audit evidence and cannot
+// hijack an assignment/action frontier.
+if (TRANSPORT_ONLY && FRONTIER_ONLY && sparseMarkerNamesForPrecedence) {
+  transportRetryNames = new Set([...transportRetryNames].filter(name => sparseMarkerNamesForPrecedence.has(name)));
+  for (const name of [...transportRetryClasses.keys()]) if (!transportRetryNames.has(name)) transportRetryClasses.delete(name);
+  if (!transportRetryNames.size) TRANSPORT_ONLY = false;
+}
 if (TRANSPORT_ONLY) FRONTIER_ONLY = false;
 
 // shortlist.json is what author_stock_shortlist.mjs authored and --strips actually materialized --
