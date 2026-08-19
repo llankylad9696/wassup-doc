@@ -1,0 +1,77 @@
+name: Dependency security refresh
+
+on:
+  push:
+    branches:
+      - openai/full-project-hardening-20260819
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-refresh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked baseline
+        run: npm ci
+      - name: Apply conservative security and patch upgrades
+        shell: pwsh
+        run: |
+          npm install --save-dev --save-exact hyperframes@0.7.111 undici@8.10.0 @oxlint/plugins@1.79.0 oxlint@1.79.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm install --save-exact @remotion/three@4.0.513 @remotion/transitions@4.0.513
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm audit fix
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm dedupe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ls hyperframes undici oxlint @oxlint/plugins @remotion/three @remotion/transitions sharp hono @hono/node-server nanoid postcss
+      - name: Require no high or critical audit findings
+        run: npm audit --audit-level=high
+      - name: Full offline suite on refreshed dependency graph
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $tests = Get-ChildItem build/tools/test_*.mjs | Sort-Object Name
+          $failed = @()
+          foreach ($test in $tests) {
+            if ($test.Name -eq 'test_execution_blueprint.mjs') {
+              & node $test.FullName '--temp-map-projection'
+            } else {
+              & node $test.FullName
+            }
+            if ($LASTEXITCODE -ne 0) { $failed += $test.Name }
+          }
+          if ($failed.Count) {
+            Write-Host ("FAILED_TESTS=" + ($failed -join ','))
+            exit 1
+          }
+          Write-Host "DEPENDENCY_REFRESH_TESTS passed=$($tests.Count) failed=0"
+      - name: Commit refreshed lock only after validation
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if (git diff --cached --quiet) {
+            Write-Host "Dependency graph already current."
+          } else {
+            git commit -m "build: refresh secure runtime dependencies"
+            git push origin HEAD:openai/full-project-hardening-20260819
+          }
