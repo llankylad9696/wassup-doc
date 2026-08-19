@@ -87,6 +87,7 @@ assert.equal(cycleCalls, 0, "cycle validation must happen before any worker laun
 // Malformed resource/quota numbers fail toward a bounded or zero lane, never NaN/unbounded work.
 assert.equal(resourceLimit("cheap-llm-text", {routing:{maxParallelByResource:{"cheap-llm-text":"not-a-number"}}}), 1);
 assert.equal(resourceLimit("cheap-llm-text", {routing:{maxParallelByResource:{"cheap-llm-text":2.9}}}), 2);
+assert.equal(resourceLimit("cheap-llm-text", policy, 0), 1, "an explicit zero request ceiling must not mean unlimited concurrency");
 assert.equal(effectiveConcurrency({resourceClass:"cheap-llm-text",policy,readyTasks:10,providerConcurrency:"bad"}), 0);
 assert.equal(effectiveConcurrency({resourceClass:"cheap-llm-text",policy,readyTasks:10,remainingTokens:1000,estimatedTokensPerTask:"bad"}), 0);
 
