@@ -3692,13 +3692,29 @@ export class AutopilotSupervisor {
                 return {status: "repair-required", reason: "cursor-refresh-after-materialization-recovery"};
               }
             }
+            // A materialization request is a bounded review frontier, not permission to reopen
+            // every beat in the episode.  Bind the next S15 invocation to the exact names whose
+            // artifacts were just produced.  llm_review_media still solves over every preserved
+            // current-batch verdict, but it may buy new judgements only for this marker's names.
+            const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+            const sparseNames = [...new Set(recovery.pairs.map(row => row?.name).filter(name => typeof name === "string" && name))].sort();
+            atomicJson(sparseReviewFile, {
+              schemaVersion: 1,
+              mode: "frontier",
+              episode: job.episode,
+              batchHash: recovery.batchHash,
+              names: sparseNames,
+              requestedAt: this.timestamp(),
+              reviewScope: "materialization-follow-up",
+              hydrateLedger: false,
+            });
             this.persist(dir, job, {
               status: "claimed",
               counters: { ...(job.state?.counters || {}), [before.id]: {...counters, retries: 0}, [recoveryStage.id]: {...(job.state?.counters?.[recoveryStage.id] || {}), retries: 0, noProgress: 0, retryIdentity: recoveryStage.retryIdentity || null} },
               failure: null,
               deferredWorker: null,
               lastProgressStage: recoveryStage.id,
-              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, completedAt: this.timestamp()},
+              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp()},
             });
             return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
           }
@@ -3710,6 +3726,17 @@ export class AutopilotSupervisor {
             failure: {classification: recoveryClassification, stage: recoveryStage.id, message: materialized?.error || "materialization recovery failed", recordedAt: this.timestamp()},
           });
           return {status: statusForFailure(recoveryClassification), stage: recoveryStage.id, reason: "materialization-recovery-failed"};
+        }
+      }
+      // The one-use materialization marker has served its purpose once S15 returns a durable
+      // result.  A fresh materialization request above replaces it before returning; otherwise
+      // consume it here so historical scope cannot hijack a later typed recovery.
+      if (!dryRun && before.id === "S15" && job.state?.materializationRecovery?.reviewPending === true) {
+        const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+        const marker = (() => { try { return readJson(markerPath); } catch { return null; } })();
+        if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === job.state.materializationRecovery.batchHash && marker.reviewScope === "materialization-follow-up") {
+          try { fs.rmSync(markerPath, {force: true}); } catch { /* marker cleanup is retried from durable job state */ }
+          this.persist(dir, job, {materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: this.timestamp()}});
         }
       }
       // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
