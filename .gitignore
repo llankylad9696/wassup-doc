@@ -16,6 +16,9 @@ build/task_cache/
 build/*.log
 build/production_mode.json
 build/gate_manifest.json
+# Machine-local external gateway discovery/qualification evidence. This is deliberately runtime
+# state: a credential, catalog, balance or benchmark result can change without changing source.
+build/runtime/maintenance/review_gateway_capabilities.json
 
 # Tool-managed skill installs: updated out-of-band by the skills tooling, not by this project.
 # Tracking them produced ~440 files of churn in every diff. Routing is governed by
