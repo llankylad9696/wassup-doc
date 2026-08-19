@@ -41,6 +41,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 action-window frontier activation",
   "bounded S15 action-intent correction",
   "bounded S15 interrupted action-window recovery",
+  "bounded S15 action-window no-provider retry",
   "bounded S15 assignment/action residual recovery",
   "bounded S15 distinct assignment continuation",
   "bounded S15 post-frontier materialization continuation",
@@ -126,8 +127,13 @@ function latestMediaReviewYield(root, episode) {
         providerCalls: Number.isFinite(Number(row.providerRequestAttempts)) ? Number(row.providerRequestAttempts) : 0,
         successfulProviderRequests: Number.isFinite(Number(row.successfulProviderRequests)) ? Number(row.successfulProviderRequests) : 0,
         providerRequestRows: Number.isFinite(Number(row.providerRequestRows)) ? Number(row.providerRequestRows) : 0,
+        providerDispatches: Number.isFinite(Number(row.providerDispatches)) ? Number(row.providerDispatches) : 0,
         transportFailures: Number.isFinite(Number(row.transportFailures)) ? Number(row.transportFailures) : 0,
+        rateLimitedAttempts: Number.isFinite(Number(row.rateLimitedAttempts)) ? Number(row.rateLimitedAttempts) : 0,
         zeroTokenAttempts: Number.isFinite(Number(row.zeroTokenAttempts)) ? Number(row.zeroTokenAttempts) : 0,
+        status: row.status || null,
+        batchHash: row.batchHash || null,
+        failedAllocationNames: Array.isArray(row.failedAllocationNames) ? row.failedAllocationNames.slice() : [],
         newAssets: 0,
         newSearches: 0,
         ledgerHits: Number.isFinite(Number(row.ledgerHits)) ? Number(row.ledgerHits) : 0,
@@ -1895,6 +1901,55 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     !state.deferredWorker &&
     !state.qualityGapRecovery?.transportDeferred &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed";
+  // The first action-only retry can be consumed before the provider scheduler actually emits a
+  // request (for example when all eligible lanes are predicted unavailable). Reopen exactly that
+  // current-batch action scope once, without resetting the action budget or widening any other
+  // queue. A real provider attempt, transport defer, or rate-limit outcome must not use this path.
+  const actionWindowNoProviderRetry = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    (state.lastProgressStage === "S14" || state.lastProgressStage === "S15") &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowNoProviderAttempts || 0) < 1 &&
+    Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) > 0 &&
+    Number(failure.gapTaxonomy?.globalAssignmentConflict || 0) >= 0 &&
+    Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
+    Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
+    Number(failure.gapTaxonomy?.reviewNotCompleted || 0) === 0 &&
+    state.terminalRecovery?.reason === "bounded S15 interrupted action-window recovery" &&
+    state.qualityGapRecovery?.reconciliation?.status === "scope-violation-interrupted" &&
+    state.qualityGapRecovery?.reconciliation?.batchHash === failure.batchHash &&
+    !state.deferredWorker &&
+    !state.qualityGapRecovery?.transportDeferred &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
+    (() => {
+      if (!context.root || !job.episode) return false;
+      try {
+        const yieldEvidence = latestMediaReviewYield(context.root, job.episode);
+        const actionNames = (state.qualityGapRecovery?.typedQueues?.actionWindow || [])
+          .map(row => row?.name).filter(Boolean).sort();
+        const failedNames = [...new Set(yieldEvidence?.failedAllocationNames || [])].sort();
+        const attemptedAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+        const recordedAt = Date.parse(yieldEvidence?.recordedAt || 0);
+        return actionNames.length === Number(failure.gapTaxonomy.videoActionWindowMissing) &&
+          actionNames.length > 0 &&
+          yieldEvidence?.batchHash === failure.batchHash &&
+          yieldEvidence?.status === "exit-1" &&
+          yieldEvidence?.providerDispatches > 0 &&
+          yieldEvidence?.providerCalls === 0 &&
+          yieldEvidence?.providerRequestRows === 0 &&
+          yieldEvidence?.successfulProviderRequests === 0 &&
+          yieldEvidence?.transportFailures === 0 &&
+          yieldEvidence?.rateLimitedAttempts === 0 &&
+          Number.isFinite(attemptedAt) && Number.isFinite(recordedAt) && recordedAt > attemptedAt &&
+          failedNames.length === actionNames.length &&
+          failedNames.every((name, index) => name === actionNames[index]);
+      } catch { return false; }
+    })();
   // A newer action-intent classifier may correct only current-batch legacy cue-verb false
   // positives after the one assignment/action pass. Every current action-window residual must
   // change from required to contextual; otherwise this bridge stays closed.
@@ -2158,6 +2213,12 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "action-window recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 interrupted action-window recovery", failureFingerprint};
+  }
+  if (actionWindowNoProviderRetry && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "action-window no-provider retry requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 action-window no-provider retry", failureFingerprint};
   }
   if (typedLegacyActionIntentRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -3571,7 +3632,7 @@ export class AutopilotSupervisor {
             ...(job.state?.qualityGapRecovery || {}),
             gapTaxonomy: taxonomy,
             typedQueues,
-            typedRecovery: {status: "manifested", manifest: path.relative(this.root, recoveryFile).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 typed frontier activation" ? 1 : 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 frontier-only activation" ? 1 : 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" ? 1 : 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 targeted ledger-miss review" ? 1 : 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" ? 1 : 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-rebuild recovery" ? 1 : 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker correction" ? 1 : 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker replay" ? 1 : 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0) + (typedRecoveryState?.status === "exhausted" && ["bounded S15 action-window frontier activation", "bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery"].includes(terminalRecovery?.reason) ? 1 : 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0) + (typedRecoveryState?.status === "exhausted" && ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason) ? 1 : 0), recordedAt: this.timestamp()},
+            typedRecovery: {status: "manifested", manifest: path.relative(this.root, recoveryFile).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 typed frontier activation" ? 1 : 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 frontier-only activation" ? 1 : 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" ? 1 : 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 targeted ledger-miss review" ? 1 : 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" ? 1 : 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-rebuild recovery" ? 1 : 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker correction" ? 1 : 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 checkpoint-marker replay" ? 1 : 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0) + (typedRecoveryState?.status === "exhausted" && ["bounded S15 action-window frontier activation", "bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery"].includes(terminalRecovery?.reason) ? 1 : 0), actionWindowNoProviderAttempts: Number(typedRecoveryState?.actionWindowNoProviderAttempts || 0) + (typedRecoveryState?.status === "exhausted" && terminalRecovery?.reason === "bounded S15 action-window no-provider retry" ? 1 : 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0) + (typedRecoveryState?.status === "exhausted" && ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason) ? 1 : 0), recordedAt: this.timestamp()},
             recoveryFile: path.relative(this.root, recoveryFile).replaceAll("\\", "/"),
             aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
             terminalMissRecovery: null,
@@ -3671,7 +3732,7 @@ export class AutopilotSupervisor {
         }
         const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction"].includes(terminalRecovery?.reason);
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason);
-        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery"].includes(terminalRecovery?.reason);
+        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
         const requests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
         const frontierPairs = [...requests.assignmentPairs, ...requests.semanticPairs];
@@ -3709,7 +3770,7 @@ export class AutopilotSupervisor {
             return {status: statusForFailure(classification), stage: "S14", reason: "typed-assignment-frontier-failed"};
           }
         }
-        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: manifest.batchHash, typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage?.id || "S15", qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: manifest.batchHash, typedRecovery: {status: "frontier-materialized", repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), actionWindowNoProviderAttempts: Number(typedRecoveryState?.actionWindowNoProviderAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length, frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"), actionFile: path.relative(this.root, actionFile).replaceAll("\\", "/"), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), completedAt: this.timestamp()}}});
         return {status: "progressed", stage: recoveryStage?.id || "S15", nextStage: "S15", typedReviewRecovery: true, assignmentPairs: requests.assignmentPairs.length, semanticPairs: requests.semanticPairs.length, assignmentMaterialization: materializationPlan, actionRows: requests.actionRows.length};
       }
       let result;
@@ -3974,7 +4035,7 @@ export class AutopilotSupervisor {
             ...(job.state?.qualityGapRecovery || {}),
             gapTaxonomy: taxonomy,
             typedQueues,
-            typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), recordedAt: this.timestamp()},
+            typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), repairAttempts: Number(typedRecoveryState?.repairAttempts || 0), frontierOnlyAttempts: Number(typedRecoveryState?.frontierOnlyAttempts || 0), ledgerHydrationAttempts: Number(typedRecoveryState?.ledgerHydrationAttempts || 0), ledgerMissReviewAttempts: Number(typedRecoveryState?.ledgerMissReviewAttempts || 0), ledgerMissScopeCorrectionAttempts: Number(typedRecoveryState?.ledgerMissScopeCorrectionAttempts || 0), checkpointRebuildAttempts: Number(typedRecoveryState?.checkpointRebuildAttempts || 0), checkpointMarkerAttempts: Number(typedRecoveryState?.checkpointMarkerAttempts || 0), checkpointMarkerReplayAttempts: Number(typedRecoveryState?.checkpointMarkerReplayAttempts || 0), actionWindowAttempts: Number(typedRecoveryState?.actionWindowAttempts || 0), actionWindowNoProviderAttempts: Number(typedRecoveryState?.actionWindowNoProviderAttempts || 0), assignmentActionAttempts: Number(typedRecoveryState?.assignmentActionAttempts || 0), recordedAt: this.timestamp()},
             recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
             aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
             terminalMissRecovery: null,
