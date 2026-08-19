@@ -7,8 +7,13 @@
 > cumulative, non-refunding on delete (see `TOOLING_DECISIONS.md`), so it is wired as tier-2
 > arbitration on contested picks rather than as an indexing stage. Read the rows below as "what a
 > local GPU would buy us that a metered cloud call cannot", not as a queue waiting on hardware.
-> The genuinely GPU-only items remain FAISS/SQLite catalog residency, CLAP audio search, and
-> MediaPipe time-indexed face zones.
+>
+> **Status correction, 2026-08-19.** Post-render semantic QA itself is no longer deferred. S27 is
+> the live, independently reviewed `semantic-and-visual-qa` stage: a separate multimodal reviewer
+> inspects current rendered frames against the hash-bound review sheet/storyboard and a deterministic
+> verifier consumes that evidence before delivery may proceed. What remains deferred below is only
+> a *local/GPU-backed replacement or supplement* for that already-live S27 capability. Do not build
+> a second semantic-QA authority from this roadmap.
 
 Source: the 2026-07 architecture review (`C:\Users\munya\Desktop\Architecture upgrade.md`).
 Everything ADOPTABLE on current hardware was adopted 2026-07-13 in cheap-variant form (see
@@ -35,20 +40,21 @@ time the pipeline saves.
 | **LAION CLAP** | semantic audio search ("soft medical interface beep") over assets/bgm + assets/sfx | filename/manifest keyword matching in `fetch_sfx.mjs` + agent listening | audio embedding table in catalog.sqlite; `fetch_sfx.mjs` gains `--semantic` local-first pass before Freesound |
 | **MediaPipe Face Detector** | time-indexed `protected_zones.json` per episode (face boxes per frame window) | static TH zone rectangle (audit_layout zone config / audit_geometry.json) | new `detect_zones.mjs` after slice; `audit_layout.mjs` + gen.mjs consume `build/protected_zones.json` when present, static rect stays fallback |
 | **WhisperX / faster-whisper INT8** | local word-level ASR + alignment | AssemblyAI (stays FIRST choice; local is quota-outage resilience) | `transcribe_fast.py` upgrade path; engine attestation field already distinguishes engines — no gate change needed |
-| **Post-render semantic QA** (VLM over rendered frames) | compare rendered beats against `viewer_takeaway`/`must_show`/`avoid`/`required_action` | audit_visual.mjs pixel/contrast QA + human eyeball | new `audit_semantic.py` gate after render, stamps like visual_qa_pass.json; pipeline.contract gains `semanticqa` step |
+| **Local post-render semantic QA VLM** | optional local replacement/supplement for S27's already-live independent cloud multimodal frame review | metered/cloud S27 reviewer only when a measured canary proves the local route is cheaper/faster without reducing verdict quality | must feed the existing S27 `review_sheet.json` / `semantic_qa_pass.json` contract and remain producer!=reviewer; it may not create a parallel QA authority |
 | **9-subagent roster + MCP plugin packaging** | niche-analyst / script-director / media-retriever / vision-reranker / media-critic / sequence-editor / motion-designer / rights-fact-auditor / semantic-qa as a packaged plugin | single-session direction + the ONE separation that matters most (independent critic subagent, enforced at lock) | `.claude-plugin/` + `agents/*.md`; hooks replace nothing — existing Node gates stay the enforcement |
 
 Migration order when hardware lands: catalog first (PySceneDetect → FAISS/SQLite → Qwen3
 embedder), because every other component reads from it; then reranker; then SmolVLM2
-descriptions; then CLAP; then MediaPipe zones; then semantic QA; subagent roster last (it is
-orchestration, not capability).
+descriptions; then CLAP; then MediaPipe zones; then an evidence-gated local S27 reviewer option;
+subagent roster last (it is orchestration, not capability).
 
 ## 2026-07-14 enforcement clarification
 
 The following are live deterministic safeguards on the current laptop; they are not deferred and
 do not require a GPU: no-repeat b-roll scheduling, fail-closed stock-manifest parsing and media
 duration probing, provenance checks for every asset actually referenced by `data.mjs`, and a
-mandatory generated `render_plan.json` audit. GPU-dependent semantic understanding remains deferred.
+mandatory generated `render_plan.json` audit. GPU-dependent semantic understanding remains deferred
+only as a local implementation option; semantic frame QA itself is live at S27.
 
 ## All 15 sections of the review doc, accounted for
 
@@ -64,8 +70,8 @@ mandatory generated `render_plan.json` audit. GPU-dependent semantic understandi
 | 8 | Whole-video sequence optimization | **Adopted-cheaper**: deterministic audit_sequence.mjs penalties at lock; beam-search sequence optimizer deferred until per-beat top-3 candidates exist (needs catalog) |
 | 9 | Intelligent motion treatment / motion grammar | **Adopted now** (motionGrammar per profile, Ken-Burns default retired, no-zoom-on-camera-motion gate); intrinsic_motion_score via optical flow deferred (cheap ffmpeg heuristic acceptable future add) |
 | 10 | Competitor study upgrade (multi-video, per-section, distributions) | **Adopted now** (EDIT_DNA v2, study_competitor.mjs); full 5-15-video automated reference-set analytics partially manual until catalog exists |
-| 11 | Free/local technology stack | **Deferred-to-roadmap** (this file — hardware) |
+| 11 | Free/local technology stack | **Deferred-to-roadmap** (this file — hardware), except semantic frame QA is already live via the current cloud multimodal S27 route |
 | 12 | "Free" definition / FREE_LOCAL / FREE_TIER_CLOUD / PAID_FAST modes | **Rejected-with-reason**: cost-mode taxonomy adds a second mode axis with no enforcement value today — quota alerts + BLOCKED.md already stop paid-path surprises; superseded by the (agent) production_mode system, which IS enforced. Revisit if a genuinely paid media tier is added |
 | 13 | New files/tools + plugin structure | **Adopted now**: build/schemas/, build/intelligence/, compile_storyboard.mjs, audit_sequence.mjs. **Deferred**: python retrieval tools, media_catalog/, plugin dirs (roadmap) |
 | 14 | Implementation order (steps 1-4) | **Adopted now**: step 1 complete (all eight items). Steps 2-4 map to this roadmap's migration order |
-| 15 | Final priority five | **Adopted now**: 4 of 5 (semantic beats, shot-level inspection via strips, director/critic, scorecard+sequence). Post-render semantic QA deferred (roadmap — needs VLM) |
+| 15 | Final priority five | **Adopted now: 5 of 5 at the capability level** (semantic beats, shot-level inspection via strips, director/critic separation, scorecard+sequence, post-render semantic QA at S27). A local-GPU semantic-QA implementation remains adoption-gated, not the capability itself. |
