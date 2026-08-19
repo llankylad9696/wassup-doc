@@ -278,6 +278,9 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   const authority={ok:true,commit:"assignment-action-fix",pinnedAt:Date.parse("2026-08-19T09:18:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test"};
   assert.equal(terminalRepairEligibility(job,authority).reason,"bounded S15 assignment/action residual recovery","a newer delegated contract opens exactly one assignment/action-only recovery frontier");
   assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1}}}},authority).eligible,false,"assignment/action residual recovery is one-shot");
+  const interruptedLineage={...job,state:{...job.state,terminalRecovery:{reason:"bounded S15 sparse provider-coverage repair"},qualityGapRecovery:{...job.state.qualityGapRecovery,batchHash:"interrupted-batch",reconciliation:{status:"scope-violation-interrupted",batchHash:"interrupted-batch"}},failure:{...failure,batchHash:"interrupted-batch"}}};
+  assert.equal(terminalRepairEligibility(interruptedLineage,authority).reason,"bounded S15 assignment/action residual recovery","interrupted reconciliation may consume the same one-shot assignment/action route without reopening semantic review");
+  assert.equal(terminalRepairEligibility({...interruptedLineage,state:{...interruptedLineage.state,qualityGapRecovery:{...interruptedLineage.state.qualityGapRecovery,reconciliation:{status:"scope-violation-interrupted",batchHash:"different-batch"}}}},authority).eligible,false,"interrupted assignment/action recovery remains bound to its exact current batch");
 }
 {
   const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-distinct-assignment-")),review=path.join(r,"assets","history","_review"),batchHash="distinct-assignment-batch",artifactRel="assets/history/_review/previews/binding_new.jpg",artifact=path.join(r,artifactRel);

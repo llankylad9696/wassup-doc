@@ -1814,7 +1814,10 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
     Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
     Number(failure.gapTaxonomy?.reviewNotCompleted || 0) === 0 &&
-    state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" &&
+    (state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" ||
+      (state.terminalRecovery?.reason === "bounded S15 sparse provider-coverage repair" &&
+        state.qualityGapRecovery?.reconciliation?.status === "scope-violation-interrupted" &&
+        state.qualityGapRecovery?.reconciliation?.batchHash === failure.batchHash)) &&
     !state.deferredWorker &&
     !state.qualityGapRecovery?.transportDeferred &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed";
