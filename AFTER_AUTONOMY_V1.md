@@ -54,6 +54,41 @@ measurement-driven if the measurements were never written down.
 `build/audit/AUTONOMY_REMEDIATION_BASELINE.md` holds the Phase 0 before-numbers this will be
 measured against.
 
+## Post-EP002 efficiency benchmark and optimization pass (deferred V1.1)
+
+Do not run this pass during EP002 or use it to justify reopening a healthy production stage.
+After EP002 reaches S30, freeze the approved V1 engine and run one instrumented clean EP003
+through three benchmark shapes:
+
+    cold episode       no reusable episode evidence
+    warm/restart       an unchanged episode resumed after interruption
+    small change       one bounded input/profile change with maximum safe reuse
+
+For every stage, preserve one comparable scorecard containing wall time, CPU time, productive
+work, provider wait, cooldown, blocked time, model/provider calls, tokens, estimated cost,
+cache/ledger hits and misses, input/output counts, network bytes, model/provider identity,
+reused versus recomputed work, retries, failures, and peak memory. Classify elapsed time as
+`PRODUCTIVE_PRODUCTION`, `PROVIDER_WAIT`, `COOLDOWN`, `BLOCKED_EXTERNAL`, `BLOCKED_USER`,
+`ENGINEERING_REPAIR`, or `IDLE`; keep engineering time separate from production time.
+
+Compute work amplification rather than relying on wall time alone:
+
+    model calls / useful judgments
+    provider queries / selected or rejected assets
+    bytes downloaded / bytes used
+    rendered frames / frames delivered
+    recomputed artifacts / changed inputs
+
+Use stage envelopes as alarm thresholds, not promises. Rank the largest measured bottleneck by
+wall time, cost, amplification, repeated work, and intervention count; change one cause at a
+time; rerun the same benchmark; and require consecutive no-source-edit episodes before calling
+the improvement stable. Audit S01-S14 explicitly for hidden scans, duplicate uploads, repeated
+research, unnecessary probes, plan-call amplification, full rescans, and missed exact reuse.
+Keep the current S12-S14 incremental reuse and checkpoint evidence intact unless telemetry proves
+that a narrower change is required. Do not add a new orchestration framework, database, VLM
+roster, or agent layer merely because it sounds faster; every V1.1 change needs a failing fixture
+or measured canary result and must remain portable across episodes, channels, niches, and projects.
+
 ## The portability requirement is not deferred
 
 It is a Phase 3/4 deliverable and is restated here because the optimisation phase must not erode it:

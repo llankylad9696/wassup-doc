@@ -1760,14 +1760,16 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       return {eligible: false, reason: "reapproval predates mixed-gap terminal reclassification"};
     return {eligible: true, reason: "bounded S15 mixed-gap reclassification", failureFingerprint};
   }
-  const typedFrontierExhaustionRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const noDownstreamResidualRecovery = Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0;
+  const typedFrontierExhaustionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) < 1;
-  const typedFrontierOnlyRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedFrontierOnlyRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) < 1;
-  const typedLedgerHydrationRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedLedgerHydrationRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
@@ -1776,7 +1778,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   // candidates still have a ledger miss afterward, permit one targeted review pass
   // for those rows only. This is not acquisition, widening, or a semantic-budget
   // reset; the existing frontier builder binds the exact candidate identities.
-  const typedLedgerMissReviewRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedLedgerMissReviewRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
@@ -1797,7 +1799,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
       } catch { return false; }
     })();
-  const typedLedgerMissScopeCorrectionRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedLedgerMissScopeCorrectionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
@@ -1820,14 +1822,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
       } catch { return false; }
     })();
-  const typedCheckpointRebuildRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedCheckpointRebuildRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) < 1;
-  const typedCheckpointMarkerRepair = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedCheckpointMarkerRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
@@ -1835,7 +1837,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) < 1;
-  const typedCheckpointMarkerReplay = failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+  const typedCheckpointMarkerReplay = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
