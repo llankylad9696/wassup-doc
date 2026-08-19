@@ -1649,6 +1649,27 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     state.terminalRecovery?.reason === "bounded S15 ledger-hydration frontier activation" &&
     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
     currentFrontierMaterializationContinuation({root: context.root, job, state});
+  const priorPostFrontierContinuation = (state.terminalRecoveryHistory || []).some(entry =>
+    entry?.reason === "bounded S15 post-frontier materialization continuation" ||
+    entry?.reason === "bounded S15 post-frontier materialization follow-up");
+  const typedFrontierMaterializationFollowup = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted === 0 &&
+    state.materializationRecovery?.stage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
+    state.terminalRecovery?.reason === "bounded S15 post-frontier materialization continuation" &&
+    !priorPostFrontierContinuation &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    currentFrontierMaterializationContinuation({root: context.root, job, state});
   // The bounded action-window frontier may already have been consumed when a later canonical
   // plan restoration exposes API pools that were only stale-outcome-bound.  That is a distinct
   // local reconciliation, not permission for another S12/S14 search: require the exact exhausted
@@ -1693,11 +1714,11 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       return {eligible: false, reason: "selective terminal recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 selective terminal residual recovery", failureFingerprint};
   }
-  if (typedFrontierMaterializationContinuation && hasProtectedApprovalAuthority(authority)) {
+  if ((typedFrontierMaterializationContinuation || typedFrontierMaterializationFollowup) && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "reapproval predates post-frontier materialization failure"};
-    return {eligible: true, reason: "bounded S15 post-frontier materialization continuation", failureFingerprint};
+    return {eligible: true, reason: typedFrontierMaterializationFollowup ? "bounded S15 post-frontier materialization follow-up" : "bounded S15 post-frontier materialization continuation", failureFingerprint};
   }
   const knownS15TypedResidualBoundary = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
@@ -2820,7 +2841,7 @@ export class AutopilotSupervisor {
       // surface the aggregate boundary directly; each child queue can then be
       // reopened by its own bounded recovery contract.
       let typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || null;
-      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation"].includes(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation", "bounded S15 post-frontier materialization follow-up"].includes(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; } catch { return {}; } })();
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
@@ -2878,7 +2899,7 @@ export class AutopilotSupervisor {
       // S15 again. Existing verdicts are reused; at most one candidate is activated per assignment
       // or semantic gap, while action-window rows remain bound to their already materialized
       // sources. This prevents the old full-review replay loop.
-      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
+      if (!dryRun && before.id === "S15" && ["bounded S15 mixed-gap reclassification", "bounded S15 typed residual queue boundary", "bounded S15 typed frontier activation", "bounded S15 frontier-only activation", "bounded S15 ledger-hydration frontier activation", "bounded S15 checkpoint-rebuild recovery", "bounded S15 checkpoint-marker correction", "bounded S15 checkpoint-marker replay", "bounded S15 action-window frontier activation", "bounded S15 post-frontier materialization continuation", "bounded S15 post-frontier materialization follow-up"].includes(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
