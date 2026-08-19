@@ -89,6 +89,57 @@ that a narrower change is required. Do not add a new orchestration framework, da
 roster, or agent layer merely because it sounds faster; every V1.1 change needs a failing fixture
 or measured canary result and must remain portable across episodes, channels, niches, and projects.
 
+### S01-S14 optimization audit (added 2026-08-19; post-EP002 only)
+
+Passing a stage proves correctness, not efficiency. After EP002 reaches S30, explicitly profile
+S01-S14 before changing any of them. Treat S12-S14 as provisionally healthy because their current
+batch reuse/checkpoint behavior is already evidenced; optimize them only if the benchmark shows a
+real regression. The audit must cover three comparable runs:
+
+    cold episode       little or no reusable episode-specific evidence
+    warm/restart       interrupt and resume an unchanged run
+    small change       change one bounded input/beat/profile and preserve all safe dependents
+
+For every S01-S14 stage record, at minimum:
+
+    wall/cpu/productive time; provider wait, cooldown, blocked and idle time
+    model/provider/query calls; input/output tokens; estimated cost
+    cache/ledger hits and misses; input/output item counts; retries/failures
+    files read/written; bytes transferred; peak memory; reused/recomputed work
+
+Calculate work amplification as well as elapsed time, including queries per useful beat/claim,
+research calls per accepted claim, upload/transcription repeats, rescanned inventory per changed
+asset, model calls per final plan, and FFmpeg/materialization work per changed candidate. Keep
+`ENGINEERING_REPAIR` separate from production time so diagnosis is not mistaken for runtime cost.
+
+The stage-specific questions are:
+
+* S01-S04: are reconciliation, mode, intake and preflight hash checks deterministic and cheap, or
+  do they rescan trees, rehash unchanged inputs, call the network, or repeat model work?
+* S05: does restart reuse the same unchanged audio/transcript instead of re-uploading or
+  retranscribing it?
+* S06: are research queries, source fetches and claim extraction deduplicated and cached, with
+  bounded model work per accepted claim?
+* S07: does briefing remain a short deterministic/cheap step?
+* S08: are only needed providers probed when the health observation is stale, rather than probing
+  the full suite on every resume?
+* S09: does a plan change regenerate only affected work, without validator churn or full-plan
+  reauthoring?
+* S10-S11: is owned-media inventory/review incremental by asset hash and exact review context,
+  rather than recursively rescanning and re-reviewing the entire library?
+* S12: preserve request deduplication, provider caps, deadlines, circuit breakers, sparse recovery
+  and checkpointing; investigate only measured excess queries or repeated work.
+* S13: rank/reuse only changed candidate evidence and keep shortlist work proportional to the
+  changed pool.
+* S14: keep cost proportional to changed candidates: no repeated downloads, FFmpeg, or artifact
+  rendering when source identity and review evidence are unchanged.
+
+Rank findings by wall time, cost, amplification, repeated work and operator intervention. Change
+one measured cause at a time, rerun the same benchmark, and require consecutive no-source-edit
+episodes before declaring an optimization stable. The deliverable is a portable efficiency
+dashboard and a ranked optimization backlog, not a blind S01-S14 rewrite or another orchestration
+layer.
+
 ## The portability requirement is not deferred
 
 It is a Phase 3/4 deliverable and is restated here because the optimisation phase must not erode it:
