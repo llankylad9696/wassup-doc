@@ -1805,7 +1805,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   const typedDistinctAssignmentContinuation = failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
     failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
-    state.lastProgressStage === "S15" &&
+    state.lastProgressStage === "S14" &&
     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
