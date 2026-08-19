@@ -37,9 +37,9 @@ function capacityOrZero(value) {
 export function resourceLimit(resourceClass, policy, requested) {
   const configuredRaw = policy?.routing?.maxParallelByResource?.[resourceClass];
   const configured = positiveIntegerOr(configuredRaw, 1);
-  const requestedCeiling = requested == null || Number(requested) === 0
-    ? Infinity
-    : positiveIntegerOr(requested, 1);
+  // Omitted means "use policy/machine ceiling". An explicit zero/malformed request is not an
+  // alias for infinity; fail toward the scheduler's minimum bounded lane instead.
+  const requestedCeiling = requested == null ? Infinity : positiveIntegerOr(requested, 1);
   return Math.max(1, Math.min(requestedCeiling, configured, machineConcurrencyLimit(resourceClass)));
 }
 
