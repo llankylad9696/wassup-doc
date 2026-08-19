@@ -177,6 +177,11 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   const requests=buildTypedReviewRecoveryRequests({queues, candidateItems:{assignment:{mediaType:"image",candidates:[{id:"shortlisted",mediaType:"image",relevanceScore:1},{id:"fresh",mediaType:"image",relevanceScore:2,reviewEvidence:{artifactSha256:"a"}},{id:"other",mediaType:"image",relevanceScore:99}]}}, shortlistItems:{assignment:["shortlisted"],action:["action-candidate"]}});
   assert.deepEqual(requests.assignmentPairs,[{name:"assignment",candidateId:"fresh",reason:"typed-global-assignment-conflict",relevance:2}],"assignment recovery requests one best unshortlisted candidate with existing evidence first");
   assert.deepEqual(requests.actionRows,[{name:"action",candidateIds:["action-candidate"],reason:"unusable actionVisibleFrom/actionVisibleUntil window"}],"action recovery preserves already materialized shortlist candidates");
+  const sharedHash="b".repeat(64), bindingQueues={assignmentConflict:["beat-a","beat-b","beat-c"].map(name=>({name,reason:"partial assignment symptom"}))};
+  const bindingItems=Object.fromEntries(["beat-a","beat-b","beat-c"].map((name,index)=>[name,{mediaType:"image",candidates:[{id:`shared-${index}`,mediaType:"image",relevanceScore:10},{id:`fresh-${index}`,mediaType:"image",relevanceScore:9}]}]));
+  const bindingVerdicts=Object.fromEntries(["beat-a","beat-b","beat-c"].map((name,index)=>[name,[{id:`shared-${index}`,contentHash:sharedHash,weighted:90,passesFloor:true}]]));
+  const bindingRequests=buildTypedReviewRecoveryRequests({queues:bindingQueues,candidateItems:bindingItems,shortlistItems:{"beat-a":["shared-0"],"beat-b":["shared-1"],"beat-c":["shared-2"]},candidateVerdicts:bindingVerdicts,includeSemantic:false});
+  assert.deepEqual(bindingRequests.assignmentPairs,[{name:"beat-b",candidateId:"fresh-1",reason:"typed-global-assignment-conflict",relevance:9}],"assignment recovery expands only the exact solver binding beat, not every provisional unresolved symptom");
   const semanticExpansion=buildTypedReviewRecoveryRequests({
     queues:{semantic:[
       {name:"ledger-miss",reason:"no current ledger verdict for provider:exact"},
@@ -215,6 +220,8 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.deepEqual(ledgerMissOnly.assignmentPairs,[],"ledger-miss recovery never reopens assignment conflicts");
   assert.deepEqual(ledgerMissOnly.actionRows,[],"ledger-miss recovery never reopens action-window work");
   assert.deepEqual(ledgerMissOnly.semanticPairs,[{name:"ledger-miss",candidateId:"provider:exact",reason:"typed-semantic-ledger-miss",relevance:1}],"ledger-miss recovery activates only exact missing-ledger candidates");
+  const noSemantic=buildTypedReviewRecoveryRequests({includeSemantic:false,queues:{semantic:[{name:"semantic-gap",reason:"no candidate cleared"}]},candidateItems:{"semantic-gap":{mediaType:"image",candidates:[{id:"fresh",mediaType:"image",relevanceScore:9}]}},shortlistItems:{"semantic-gap":[]},candidateVerdicts:{"semantic-gap":[]}});
+  assert.deepEqual(noSemantic.semanticPairs,[],"assignment/action-only recovery cannot spend another semantic judgement");
   const actionExpansion=buildTypedReviewRecoveryRequests({queues:{actionWindow:[{name:"action",reason:"unusable actionVisibleFrom/actionVisibleUntil window"}]},candidateItems:{action:{mediaType:"video",timelineStartSec:0,timelineEndSec:5,candidates:[{id:"short",mediaType:"video",duration:5,relevanceScore:1},{id:"too-short",mediaType:"video",duration:2,relevanceScore:99},{id:"fresh-action",mediaType:"video",duration:7,relevanceScore:2}]}},shortlistItems:{action:["short"]}});
   assert.deepEqual(actionExpansion.actionRows[0].candidateIds,["fresh-action","short"],"action recovery adds only one deterministic unshortlisted candidate inside the bounded review budget");
   const materialRoot=fs.mkdtempSync(path.join(os.tmpdir(),"assignment-materialization-")),artifact=path.join(materialRoot,"preview.jpg");
@@ -243,6 +250,13 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.equal(terminalReviewGapEligibility({gap:{name:"evidence-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"evidence-gap",mustShow:["named person primary source"]}}).eligible,false,"evidence-required gaps remain fail-closed");
   assert.equal(terminalReviewGapEligibility({gap:{name:"proof-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"proof-gap",productionClass:"product-proof"}}).eligible,false,"proof-class image gaps never enter the generated-residual bridge");
   assert.equal(terminalReviewGapEligibility({gap:{name:"no-generated-rung",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"no-generated-rung",fallbackLadder:["owned-library","stock-api"]}}).eligible,false,"without an explicit generated-last ladder the residual bridge stays closed");
+}
+{
+  const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",recordedAt:"2026-08-19T09:17:37.272Z",gapTaxonomy:{globalAssignmentConflict:15,videoActionWindowMissing:2,providerCoverageIncomplete:0,providerDeferred:0,reviewNotCompleted:0}};
+  const job={state:{status:"failed-nonretryable",lastProgressStage:"S14",failure,terminalRecovery:{reason:"bounded S15 targeted ledger-miss scope correction"},qualityGapRecovery:{aggregateBoundary:"REVIEW_RESOURCE_EXHAUSTED",typedRecovery:{status:"exhausted",assignmentActionAttempts:0},terminalMissRecovery:null}}};
+  const authority={ok:true,commit:"assignment-action-fix",pinnedAt:Date.parse("2026-08-19T09:18:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test"};
+  assert.equal(terminalRepairEligibility(job,authority).reason,"bounded S15 assignment/action residual recovery","a newer delegated contract opens exactly one assignment/action-only recovery frontier");
+  assert.equal(terminalRepairEligibility({...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,typedRecovery:{status:"exhausted",assignmentActionAttempts:1}}}},authority).eligible,false,"assignment/action residual recovery is one-shot");
 }
 {
   const failure={stage:"S15",classification:"review-resourcing-exhausted",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld"};
