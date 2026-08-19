@@ -3128,6 +3128,29 @@ export class AutopilotSupervisor {
       const materializationRequestBeforeSha = materializationRequestFile && fs.existsSync(materializationRequestFile)
         ? (() => { try { return sha(materializationRequestFile); } catch { return null; } })()
         : null;
+      // Compatibility projection for a materialization completed immediately before the
+      // materialization-follow-up marker became part of the protected contract.  Reconstruct only
+      // from the exact current request that the job says S14 completed; never infer names from a
+      // gap count or reopen an older batch.  Once consumed, reviewPending=false makes this inert.
+      if (!dryRun && before.id === "S15" && job.state?.materializationRecovery?.completedAt && job.state.materializationRecovery.reviewPending !== false) {
+        const prior = job.state.materializationRecovery;
+        const request = (() => { try { return materializationRequestFile ? readJson(materializationRequestFile) : null; } catch { return null; } })();
+        const candidates = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")); } catch { return null; } })();
+        const classified = request && candidates ? classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}) : {state: EXPANSION_REQUEST_STATE.INVALID};
+        const exactRequest = classified.state === EXPANSION_REQUEST_STATE.CURRENT &&
+          prior.batchHash === candidates?.batchHash && prior.requestSha256 === materializationRequestBeforeSha &&
+          Array.isArray(request?.pairs) && request.pairs.length === Number(prior.pairs || 0);
+        if (exactRequest) {
+          const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+          const sparseNames = [...new Set(request.pairs.map(row => row?.name).filter(name => typeof name === "string" && name))].sort();
+          const existing = (() => { try { return readJson(markerPath); } catch { return null; } })();
+          const currentMarker = existing?.schemaVersion === 1 && existing.mode === "frontier" && existing.episode === job.episode &&
+            existing.batchHash === candidates.batchHash && existing.reviewScope === "materialization-follow-up" &&
+            JSON.stringify(existing.names || []) === JSON.stringify(sparseNames);
+          if (!currentMarker) atomicJson(markerPath, {schemaVersion: 1, mode: "frontier", episode: job.episode, batchHash: candidates.batchHash, names: sparseNames, requestedAt: this.timestamp(), reviewScope: "materialization-follow-up", hydrateLedger: false, restoration: "exact completed materialization request"});
+          if (prior.reviewPending !== true) this.persist(dir, job, {materializationRecovery: {...prior, sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"), reviewPending: true, restoredAt: this.timestamp()}});
+        }
+      }
       const qualityGapMeta = before.persistentSupervisor?.qualityGapRecovery || null;
       const qualityGapFile = qualityGapMeta?.gapFile
         ? path.join(this.root, String(qualityGapMeta.gapFile).replaceAll("EP###", job.episode))
