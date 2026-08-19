@@ -45,8 +45,9 @@ jobs:
           node -e "import('ffmpeg-static').then(({default:p})=>{const {spawnSync}=require('node:child_process'); const r=spawnSync(p,['-version'],{encoding:'utf8'}); console.log((r.stdout||r.stderr).split(/\r?\n/)[0]); process.exit(r.status??1);})"
       - name: Dependency security audit
         run: npm audit
-      - name: Architecture validation
-        run: npm run lint:architecture
+      # validate_architecture.mjs intentionally checks machine-local Codex/project skill installs.
+      # Those belong to production preflight on the real workstation, not to a hermetic hosted runner.
+      # The exhaustive suite below still executes the architecture regression contract.
       - name: Full offline project suite
         run: node build/tools/verify_project_hardening.mjs --all
 
