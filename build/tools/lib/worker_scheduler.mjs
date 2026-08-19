@@ -21,10 +21,25 @@ export function machineConcurrencyLimit(resourceClass = "cpu-light") {
   return cpus;
 }
 
+function positiveIntegerOr(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.max(1, Math.floor(number)) : fallback;
+}
+
+function capacityOrZero(value) {
+  if (value == null) return Infinity;
+  const number = Number(value);
+  if (number === Infinity) return Infinity;
+  if (!Number.isFinite(number)) return 0;
+  return Math.max(0, Math.floor(number));
+}
+
 export function resourceLimit(resourceClass, policy, requested) {
-  const configured = Number(policy?.routing?.maxParallelByResource?.[resourceClass] || 1);
-  const requestedLimit = Number(requested);
-  const requestedCeiling = Number.isFinite(requestedLimit) && requestedLimit > 0 ? requestedLimit : Infinity;
+  const configuredRaw = policy?.routing?.maxParallelByResource?.[resourceClass];
+  const configured = positiveIntegerOr(configuredRaw, 1);
+  const requestedCeiling = requested == null || Number(requested) === 0
+    ? Infinity
+    : positiveIntegerOr(requested, 1);
   return Math.max(1, Math.min(requestedCeiling, configured, machineConcurrencyLimit(resourceClass)));
 }
 
@@ -38,15 +53,19 @@ export function effectiveConcurrency({
   remainingTokens = Infinity,
   estimatedTokensPerTask = 0,
 } = {}) {
-  const finiteOrInfinity = value => value == null ? Infinity : Number(value);
-  const tokens = Number(estimatedTokensPerTask) > 0
-    ? Math.floor(finiteOrInfinity(remainingTokens) / Number(estimatedTokensPerTask))
-    : Infinity;
+  const estimateRaw = estimatedTokensPerTask;
+  const estimate = Number(estimateRaw);
+  let tokens = Infinity;
+  if (estimateRaw != null && estimateRaw !== 0 && estimateRaw !== "0") {
+    tokens = Number.isFinite(estimate) && estimate > 0
+      ? Math.floor(capacityOrZero(remainingTokens) / estimate)
+      : 0;
+  }
   return Math.max(0, Math.min(
     resourceLimit(resourceClass, policy, requested),
-    finiteOrInfinity(readyTasks),
-    finiteOrInfinity(providerConcurrency),
-    finiteOrInfinity(remainingRequests),
+    capacityOrZero(readyTasks),
+    capacityOrZero(providerConcurrency),
+    capacityOrZero(remainingRequests),
     tokens,
   ));
 }
@@ -55,26 +74,79 @@ function validateDag(tasks) {
   if (!Array.isArray(tasks)) throw new Error("worker DAG tasks must be an array");
   const ids = new Set();
   for (const task of tasks) {
-    const id = String(task?.taskId || "");
-    if (!id) throw new Error("worker DAG task is missing taskId");
+    const id = task?.taskId;
+    if (typeof id !== "string" || !id.trim()) throw new Error("worker DAG task is missing string taskId");
     if (ids.has(id)) throw new Error(`worker DAG contains duplicate taskId ${id}`);
+    if (task.dependencies != null && !Array.isArray(task.dependencies))
+      throw new Error(`worker DAG task ${id} dependencies must be an array`);
     ids.add(id);
   }
+
+  const indegree = new Map([...ids].map(id => [id, 0]));
+  const children = new Map([...ids].map(id => [id, []]));
   for (const task of tasks) {
     for (const dependency of task.dependencies || []) {
       if (dependency === task.taskId) throw new Error(`worker DAG task ${task.taskId} depends on itself`);
       if (!ids.has(dependency)) throw new Error(`worker DAG task ${task.taskId} depends on missing task ${dependency}`);
+      indegree.set(task.taskId, indegree.get(task.taskId) + 1);
+      children.get(dependency).push(task.taskId);
     }
+  }
+
+  // Reject cycles before any worker, reservation, provider call, or cache mutation can start.
+  const queue = [...ids].filter(id => indegree.get(id) === 0).sort();
+  let visited = 0;
+  while (queue.length) {
+    const id = queue.shift();
+    visited += 1;
+    for (const child of children.get(id)) {
+      const next = indegree.get(child) - 1;
+      indegree.set(child, next);
+      if (next === 0) {
+        queue.push(child);
+        queue.sort();
+      }
+    }
+  }
+  if (visited !== ids.size) {
+    const cycle = [...ids].filter(id => indegree.get(id) > 0).sort();
+    throw new Error(`worker DAG contains dependency cycle involving ${cycle.join(", ")}`);
   }
 }
 
-function failureRecord(task, error) {
+function failureRecord(task, error, phase = "run") {
   return {
     taskId: task.taskId,
+    phase,
     name: error instanceof Error ? error.name : "Error",
     message: error instanceof Error ? error.message : String(error),
     code: error && typeof error === "object" && "code" in error ? error.code ?? null : null,
   };
+}
+
+function latestDate(values) {
+  const parsed = values.map(value => Date.parse(value || "")).filter(Number.isFinite);
+  return parsed.length ? new Date(Math.max(...parsed)).toISOString() : null;
+}
+
+function propagateDeferredDependencies(rows, deferred) {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const task of rows.values()) {
+      if (task.status !== "pending") continue;
+      const blocked = (task.dependencies || []).map(id => rows.get(id)).filter(parent => parent?.status === "deferred");
+      if (!blocked.length) continue;
+      task.status = "deferred";
+      const parentRows = deferred.filter(row => blocked.some(parent => parent.taskId === row.taskId));
+      deferred.push({
+        taskId: task.taskId,
+        nextEligibleAt: latestDate(parentRows.map(row => row.nextEligibleAt)),
+        reason: `dependency deferred: ${blocked.map(parent => parent.taskId).sort().join(", ")}`,
+      });
+      changed = true;
+    }
+  }
 }
 
 export async function runWorkerDag({
@@ -98,11 +170,18 @@ export async function runWorkerDag({
   const failures = [];
   const failureErrors = [];
 
+  const markFailure = (task, error, phase) => {
+    task.status = "failed";
+    outputs.delete(task.taskId);
+    const normalized = error instanceof Error ? error : new Error(String(error));
+    failures.push(failureRecord(task, normalized, phase));
+    failureErrors.push(normalized);
+  };
+
   while ([...rows.values()].some(task => !["done", "deferred", "failed"].includes(task.status))) {
-    // Once any worker fails we stop launching new work, but we do not return while already-started
-    // workers are still running. Returning early used to orphan provider work behind the caller,
-    // which could consume quota, mutate caches, or release reservations after the stage had already
-    // reported failure. Drain the bounded in-flight set first, then fail the DAG as one unit.
+    // Once any worker/control-plane operation fails we stop launching new work, but we do not
+    // return while already-started workers are still running. Returning early can orphan provider
+    // calls behind the caller, consuming quota or mutating caches after the stage reported failure.
     if (failures.length) {
       if (running.size) {
         await Promise.race(running);
@@ -115,12 +194,30 @@ export async function runWorkerDag({
       task.status === "pending" && (task.dependencies || []).every(id => rows.get(id)?.status === "done")
     );
 
-    if (!ready.length && !running.size)
-      throw new Error("worker DAG is blocked by a dependency cycle or failed parent");
+    if (!ready.length && !running.size) {
+      if (deferred.length) {
+        propagateDeferredDependencies(rows, deferred);
+        const unresolved = [...rows.values()].filter(task => task.status === "pending");
+        if (!unresolved.length) break;
+      }
+      throw new Error("worker DAG is blocked by unresolved dependency state");
+    }
 
     while (ready.length && !failures.length) {
       const task = ready[0];
-      const quotaState = typeof quota === "function" ? quota(task) : {};
+      let quotaState = {};
+      if (typeof quota === "function") {
+        try {
+          quotaState = quota(task);
+          if (!quotaState || typeof quotaState !== "object" || Array.isArray(quotaState))
+            throw new Error("quota callback returned a non-object state");
+        } catch (error) {
+          ready.shift();
+          markFailure(task, error, "quota");
+          break;
+        }
+      }
+
       const cap = effectiveConcurrency({
         resourceClass,
         policy,
@@ -147,7 +244,15 @@ export async function runWorkerDag({
       }
 
       ready.shift();
-      const reservation = reserve ? reserve(task, quotaState) : null;
+      let reservation = null;
+      if (reserve) {
+        try {
+          reservation = reserve(task, quotaState);
+        } catch (error) {
+          markFailure(task, error, "reserve");
+          break;
+        }
+      }
       if (quotaState.authoritative && !reservation) {
         task.status = "deferred";
         deferred.push({
@@ -161,25 +266,39 @@ export async function runWorkerDag({
       task.status = "running";
       let promise;
       promise = Promise.resolve()
-        .then(() => runTask(task))
-        .then(value => {
-          task.status = "done";
-          outputs.set(task.taskId, value);
+        .then(async () => {
+          try {
+            const value = await runTask(task);
+            task.status = "done";
+            outputs.set(task.taskId, value);
+          } catch (error) {
+            markFailure(task, error, "run");
+          } finally {
+            if (reservation && release) {
+              try {
+                await release(reservation);
+              } catch (error) {
+                markFailure(task, error, "release");
+              }
+            }
+          }
         })
         .catch(error => {
-          task.status = "failed";
-          failures.push(failureRecord(task, error));
-          failureErrors.push(error instanceof Error ? error : new Error(String(error)));
+          // Bookkeeping itself must never create an unobserved rejected promise.
+          markFailure(task, error, "scheduler");
         })
         .finally(() => {
           running.delete(promise);
-          if (reservation && release) release(reservation);
         });
       running.add(promise);
     }
 
     if (running.size) await Promise.race(running);
+    else if (failures.length) continue;
     else if (deferred.length) {
+      propagateDeferredDependencies(rows, deferred);
+      const unresolved = [...rows.values()].filter(task => task.status === "pending");
+      if (unresolved.length) continue;
       wake(deferred);
       break;
     }
@@ -188,7 +307,7 @@ export async function runWorkerDag({
   if (failures.length) {
     const error = new AggregateError(
       failureErrors,
-      `worker DAG failed in ${failures.length} task${failures.length === 1 ? "" : "s"}: ${failures.map(row => row.taskId).join(", ")}`,
+      `worker DAG failed in ${failures.length} operation${failures.length === 1 ? "" : "s"}: ${failures.map(row => `${row.taskId}:${row.phase}`).join(", ")}`,
     );
     error.workerFailures = failures;
     error.tasks = [...rows.values()];
