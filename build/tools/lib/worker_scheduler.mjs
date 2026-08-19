@@ -198,7 +198,13 @@ export async function runWorkerDag({
       if (deferred.length) {
         propagateDeferredDependencies(rows, deferred);
         const unresolved = [...rows.values()].filter(task => task.status === "pending");
-        if (!unresolved.length) break;
+        if (!unresolved.length) {
+          // Independent work may have drained after another branch was already deferred. Emit the
+          // wake handoff here as well as in the immediate-all-deferred path below; otherwise the
+          // scheduler can finish useful sibling work and then silently lose the provider wake.
+          wake(deferred);
+          break;
+        }
       }
       throw new Error("worker DAG is blocked by unresolved dependency state");
     }
