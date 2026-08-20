@@ -115,6 +115,7 @@ for (const gatewayId of gatewayIds) {
     systemText: "Return only strict JSON.",
     userText: 'Return exactly {"probe":"ok"}.',
     maxTokens: 64,
+    responseFormat: {type: "json_object"},
   });
   row.lastTextProbe = textProbe.ok ? {
     requestedModel: textProbe.requestedModel,
@@ -140,7 +141,7 @@ for (const gatewayId of gatewayIds) {
     media.push({mimeType, base64: fs.readFileSync(absolute).toString("base64")});
   }
   if (media.length) {
-    const single = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect this image and return {"visible":true}.', media: media.slice(0, 1), maxTokens: 64});
+    const single = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect this image and return {"visible":true}.', media: media.slice(0, 1), maxTokens: 64, responseFormat: {type: "json_object"}});
     row.lastSingleImageProbe = single.ok ? {actualModel:single.actualModel, requestId:single.requestId, usage:single.usage, actualCostUsd:single.actualCostUsd, latencyMs:single.latencyMs} : {errorClass:single.errorClass,error:single.error,latencyMs:single.latencyMs};
     if (single.ok) {
       if (single.actualModel) servedModels.add(String(single.actualModel));
@@ -148,7 +149,7 @@ for (const gatewayId of gatewayIds) {
       catch { row.errors.push("single-image probe returned invalid JSON"); }
     } else row.errors.push(single.error || "single-image probe failed");
     if (media.length >= 2) {
-      const multi = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect all images and return {"count":N} where N is the number supplied.', media: media.slice(0, 4), maxTokens: 64});
+      const multi = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect all images and return {"count":N} where N is the number supplied.', media: media.slice(0, 4), maxTokens: 64, responseFormat: {type: "json_object"}});
       row.lastMultiImageProbe = multi.ok ? {actualModel:multi.actualModel, requestId:multi.requestId, usage:multi.usage, actualCostUsd:multi.actualCostUsd, latencyMs:multi.latencyMs} : {errorClass:multi.errorClass,error:multi.error,latencyMs:multi.latencyMs};
       if (multi.ok) {
         if (multi.actualModel) servedModels.add(String(multi.actualModel));

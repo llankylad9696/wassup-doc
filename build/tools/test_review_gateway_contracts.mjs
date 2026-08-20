@@ -74,6 +74,7 @@ const response = await callReviewGateway({
   systemText:"strict JSON",
   userText:"inspect",
   media:[{mimeType:"image/png",base64:one}],
+  responseFormat:{type:"json_object"},
   env,
   requestJsonImpl:async (url, options) => {
     body = JSON.parse(options.body);
@@ -83,6 +84,7 @@ const response = await callReviewGateway({
   },
 });
 assert.equal(body.model, "vision-qualified-candidate");
+assert.deepEqual(body.response_format, {type:"json_object"}, "structured JSON contract must be sent to the gateway");
 assert.equal(response.ok, true);
 assert.equal(response.requestedModel, "vision-qualified-candidate");
 assert.equal(response.actualModel, "served-model-v2", "actual served model identity must be preserved separately from requested identity");
@@ -99,7 +101,33 @@ for (const [status, expected] of [[401,"AUTH_FAILED"],[403,"AUTH_FAILED"],[402,"
   const error = new Error(`status ${status}`); error.status = status;
   assert.equal(classifyGatewayError(error), expected);
 }
+const quotaError = new Error("403 insufficient credits");
+quotaError.status = 403;
+quotaError.responseBody = JSON.stringify({error:{code:"insufficient_user_quota",message:"insufficient credits"}});
+assert.equal(classifyGatewayError(quotaError), "CREDIT_EXHAUSTED", "OrcaRouter quota 403 must not be misclassified as authentication failure");
+const freeQuotaError = new Error("403 free quota exhausted");
+freeQuotaError.status = 403;
+freeQuotaError.responseBody = JSON.stringify({error:{code:"free_quota_exhausted",message:"free quota exhausted"}});
+assert.equal(classifyGatewayError(freeQuotaError), "QUOTA_EXHAUSTED", "free-quota exhaustion must remain distinct from paid-credit exhaustion");
 assert.equal(classifyGatewayError(new Error("fetch failed ENETUNREACH")), "TRANSPORT_DEGRADED");
+
+let orcaBody = null;
+const orca = await callReviewGateway({
+  root,
+  gatewayId:"orcarouter",
+  model:"google/gemini-2.5-flash",
+  userText:"strict JSON",
+  env:{ORCAROUTER_API_KEY:"test-orca-secret"},
+  requestJsonImpl:async (url, options) => {
+    orcaBody = JSON.parse(options.body);
+    assert.equal(options.headers["x-orcarouter-include-cost"], "true", "OrcaRouter calls must request provider cost telemetry");
+    return {id:"orca-req-1",model:"google/gemini-2.5-flash",choices:[{message:{content:'{"probe":true}'}}],usage:{prompt_tokens:4,completion_tokens:2,total_tokens:6,cost_usd:0.0001}};
+  },
+});
+assert.equal(orca.ok, true);
+assert.equal(orcaBody.model, "google/gemini-2.5-flash");
+assert.equal(orca.actualCostUsd, 0.0001);
+assert.equal(JSON.stringify(orca).includes("test-orca-secret"), false);
 
 const secretError = new Error("401 unauthorized token=sk_test_abcdefghijklmnopqrstuvwxyz"); secretError.status = 401;
 const failed = await callReviewGateway({root,gatewayId:"bluesminds",model:"vision-qualified-candidate",userText:"x",env,requestJsonImpl:async()=>{throw secretError;}});

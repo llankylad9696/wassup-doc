@@ -48,14 +48,20 @@ export function configuredGatewayCredential(root, gatewayId, env = null) {
   return credential(loaded, gateway.credentialEnv);
 }
 
-function authHeaders(key) {
-  return {authorization: `Bearer ${key}`, "content-type": "application/json"};
+function authHeaders(key, {includeCost = false} = {}) {
+  return {
+    authorization: `Bearer ${key}`,
+    "content-type": "application/json",
+    ...(includeCost ? {"x-orcarouter-include-cost": "true"} : {}),
+  };
 }
 
 export function classifyGatewayError(error) {
   const status = Number(error?.status || 0);
+  const responseBody = String(error?.responseBody || "");
+  if (status === 403 && /free_quota_exhausted/i.test(responseBody)) return "QUOTA_EXHAUSTED";
+  if (status === 402 || (status === 403 && /insufficient_user_quota|pre_consume_token_quota_failed|credit floor|insufficient credits|wallet/i.test(responseBody))) return "CREDIT_EXHAUSTED";
   if (status === 401 || status === 403) return "AUTH_FAILED";
-  if (status === 402) return "CREDIT_EXHAUSTED";
   if (status === 429) return "COOLDOWN";
   if (status >= 500 && status <= 599) return "PROVIDER_UNAVAILABLE";
   const message = String(error?.message || error || "");
@@ -187,7 +193,7 @@ export async function callReviewGateway({
   try {
     const doc = await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: authHeaders(key),
+      headers: authHeaders(key, {includeCost: gatewayId === "orcarouter"}),
       body: JSON.stringify(body),
     }, Number(policy.requestTimeoutMs || 60000), 1);
     const text = extractText(doc);

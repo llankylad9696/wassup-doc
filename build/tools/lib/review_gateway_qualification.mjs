@@ -308,6 +308,7 @@ export async function runGatewayQualificationBenchmark({
       media: [{mimeType: row.mimeType, base64: mediaBytes.toString("base64")}],
       temperature: 0,
       maxTokens: 1200,
+      responseFormat: {type: "json_object"},
     });
     if (response?.ok && response.actualModel) actualModels.add(String(response.actualModel));
     if (response?.actualCostUsd == null) costKnown = false;
