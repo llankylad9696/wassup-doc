@@ -1,0 +1,14 @@
+{
+  "id": "biography",
+  "detect": ["biography", "life of", "rise and fall", "story of", "who was", "who is"],
+  "audience": "general documentary audience 18-70+",
+  "pacing": {"cutsPerMinute": [6, 11], "takeoverHoldMax": 8, "brollSegmentMax": 7},
+  "hook": {"coldOpenMaxSec": 12, "firstPayoffMaxSec": 35, "device": "defining contradiction, turning point or consequence"},
+  "retention": {"openLoops": "turning point -> earlier cause -> later consequence", "patternInterruptEverySec": 34, "midRollReHook": "the decision/event that changes the trajectory", "outro": "legacy with evidence-backed ambiguity preserved"},
+  "sources": {"primary": ["archives", "primary documents", "interviews", "institutional collections", "credible biographies/reporting", "licensed/open footage"], "hardRule": "Dates, quotes, relationships and allegations remain source-bound; visual chronology cannot imply an undocumented event."},
+  "sfx": {"character": "restrained archival texture, document/room foley when motivated", "densityPerMinute": [1, 4], "avoid": ["constant cinematic booms", "fake archival recording effects on modern footage"]},
+  "bgm": "period/character-sensitive instrumental bed with space for narration",
+  "typography": "dates, place stamps, quote/source labels, chapter cards",
+  "structure": ["defining moment", "origins", "formation", "turning point", "conflict", "consequence", "legacy"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "map-route", "lateral-drift", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"], "rules": {"archive": "preserve provenance and period context", "location change": "map/date-place stamp when materially helpful", "quote": "show primary source where available", "transitions": "hard/matched cuts, restrained dissolve for genuine time passage"}}
+}
