@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "retention": {
+    "chapterRestartEverySec": 180,
+    "rule": "Pattern interrupts and re-hooks are profile-guided and must serve narrative information; never inject novelty merely to satisfy a timer."
+  },
+  "transitions": {
+    "default": "hard-cut",
+    "rule": "Use the dominant profile's authored transition grammar. Visible transitions require a semantic reason such as time passage, chapter shift, geography change, evidence reveal or emotional decompression."
+  },
+  "foley": {
+    "rule": "Use sparse diegetic or interface Foley only when it reinforces an on-screen event; never wallpaper the timeline with effects.",
+    "defaultDensityPerMinute": [1, 4]
+  },
+  "cta": {
+    "early": "optional soft engagement only after the first promised payoff; never before value is delivered",
+    "mid": "optional comment/community prompt at a natural chapter boundary after substantive value",
+    "end": "prefer a next-video or next-investigation bridge over a generic subscribe interruption",
+    "maxInterruptiveCtas": 2,
+    "sensitiveContentRule": "Suppress engagement bait on victim-sensitive, grief, allegation, emergency or other dignity-critical beats."
+  },
+  "annotations": {
+    "evidenceSourceLabelsRequired": true,
+    "maxPrimaryWords": 8,
+    "rule": "Annotations label, orient or prove; they must not simply duplicate narration unless the active profile explicitly calls for echoed text."
+  },
+  "geography": {
+    "availablePrimitives": ["map-locator", "map-route", "map-points", "region-highlight", "date-place-stamp", "timeline"],
+    "rule": "Use geographic graphics only when location, movement, jurisdiction or chronology materially improves comprehension. Having a map renderer is never itself a reason to use a map."
+  },
+  "attribution": {
+    "creditedExcerptPolicy": "build/config/credited_excerpt_policy.json",
+    "rule": "Third-party credited excerpts retain legible creator attribution for the full excerpt and are never styled to conceal provenance."
+  }
+}

@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// S07 EPISODE BRIEFING — emit the current production arsenal and write a durable acknowledgement.
-// Normal production reaches this stage through the persistent supervisor. This tool validates
-// the already-established episode mode/profile context; it does not introduce a human stop.
+// S07 EPISODE BRIEFING — emit the current production arsenal, resolve the channel's creative contract,
+// and write a durable acknowledgement. Normal production reaches this stage through the persistent
+// supervisor; this tool validates already-established episode/profile context and never adds a user stop.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {writeCreativeContract} from "./lib/creative_director.mjs";
 verifyGateIntegrity("briefing.mjs");
 
 const ROOT = process.cwd();
+const CHANNEL_PROFILE = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+const CHANNEL_PROFILE_TEMPLATE = path.join(ROOT, "build", "intelligence", "channel_profile.json.template");
+const CREATIVE_CONTRACT = path.join(ROOT, "build", "creative_contract.json");
 const list = (dir, exts = null, max = 60) => {
   const p = path.join(ROOT, dir);
   if (!fs.existsSync(p)) return [];
@@ -45,22 +49,30 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
   }
 }
 
-// CHANNEL PROFILE CONTEXT
-// Keep exactly one template authority. When the active profile is absent, surface the canonical
-// template rather than maintaining a second hard-coded schema in this tool.
+// CHANNEL PROFILE + CREATIVE CONTRACT
+// The profile carries project/channel/audience/format choices as runtime data. S07 resolves those inputs
+// into one deterministic contract for downstream creative tools instead of baking Grocery/documentary
+// assumptions into universal source. Unknown explicit styles fail closed; no silent default is allowed.
+let resolvedCreativeContract = null;
 {
   const intDir = path.join(ROOT, "build", "intelligence");
-  const cpPath = path.join(intDir, "channel_profile.json");
-  const canonicalTemplate = path.join(intDir, "channel_profile.json.template");
-  if (!fs.existsSync(cpPath)) {
+  if (!fs.existsSync(CHANNEL_PROFILE)) {
     fs.mkdirSync(intDir, { recursive: true });
-    if (!fs.existsSync(canonicalTemplate)) {
+    if (!fs.existsSync(CHANNEL_PROFILE_TEMPLATE)) {
       console.error("✘ CHANNEL PROFILE TEMPLATE MISSING: build/intelligence/channel_profile.json.template");
       process.exit(1);
     }
-    console.error("⚠ NO build/intelligence/channel_profile.json — the canonical template is available at:");
+    console.error("✘ NO build/intelligence/channel_profile.json — canonical template:");
     console.error("  build/intelligence/channel_profile.json.template");
-    console.error("  Complete the profile from real channel/project evidence before stages that require it.");
+    console.error("  Complete the profile from real channel/project evidence before S07 can resolve creative behavior.");
+    process.exit(1);
+  }
+  try {
+    resolvedCreativeContract = writeCreativeContract(ROOT, CREATIVE_CONTRACT);
+    console.log(`CREATIVE CONTRACT: ${resolvedCreativeContract.profiles.dominant} (${Object.entries(resolvedCreativeContract.profiles.mix).map(([id,w]) => `${id}=${w}`).join(", ")}) sha=${resolvedCreativeContract.contractSha256.slice(0,12)}`);
+  } catch (error) {
+    console.error(`✘ CREATIVE CONTRACT REFUSED: ${error.message}`);
+    process.exit(1);
   }
 }
 
@@ -87,8 +99,15 @@ for (const f of list("build/style_profiles", [".json"])) {
     console.log(`  ${f.padEnd(18)} ⚠ UNUSABLE — ${error.message}`);
   }
 }
-console.log("  Runtime profile/strategy data should carry channel, niche, audience and format differences;");
+console.log("  Runtime profile/strategy data carries channel, niche, audience and format differences;");
 console.log("  universal engine source must not be edited merely to start a different channel/project.");
+
+H("RESOLVED CREATIVE CONTRACT")
+console.log(`  dominant profile: ${resolvedCreativeContract.profiles.dominant}`);
+console.log(`  pacing: ${(resolvedCreativeContract.pacing.cutsPerMinute || []).join("-")} cuts/min; hook <= ${resolvedCreativeContract.hook.coldOpenMaxSec}s; first payoff <= ${resolvedCreativeContract.hook.firstPayoffMaxSec}s`);
+console.log(`  Foley: ${(resolvedCreativeContract.foley.densityPerMinute || []).join("-")}/min; transition guidance: ${resolvedCreativeContract.transitions.profileGuidance || resolvedCreativeContract.transitions.default}`);
+console.log(`  CTA: ${resolvedCreativeContract.cta.end}`);
+console.log(`  geography: ${resolvedCreativeContract.geography.rule}`);
 
 H("ASSET LIBRARIES (reuse before reacquisition)");
 for (const [dir, label] of [
@@ -144,7 +163,12 @@ console.log("\n✔ S07 briefing complete. The supervisor may continue to S08; st
 
 try {
   fs.writeFileSync(path.join(ROOT, "build", "briefing_ack.json"),
-    `${JSON.stringify({ ranAt: new Date().toISOString() }, null, 2)}\n`);
+    `${JSON.stringify({
+      ranAt: new Date().toISOString(),
+      creativeContractSha256: resolvedCreativeContract.contractSha256,
+      dominantStyleProfile: resolvedCreativeContract.profiles.dominant,
+      profileMix: resolvedCreativeContract.profiles.mix,
+    }, null, 2)}\n`);
 } catch (e) {
   console.error(`⚠ Could not write build/briefing_ack.json (${e.message}) — downstream evidence checks will not find the S07 stamp.`);
 }

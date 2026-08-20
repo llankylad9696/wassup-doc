@@ -6,10 +6,12 @@
   "_domain_strategy": "AGENT: optional explicit strategy key from build/config/domain_strategies.json. Leave null to use a registered niche_id when one exists, otherwise the channel-neutral generic strategy. An explicit unknown value fails closed.",
   "domain_strategy": null,
   "format": null,
+  "_profile_mix": "AGENT: choose one or blend several registered faceless style profiles. Positive weights are normalized at runtime. Built-ins: documentary, explainer, listicle_senior, true_crime. New profiles are data files under build/style_profiles/, not universal-engine forks.",
   "profile_mix": {
     "explainer": null,
     "documentary": null,
-    "listicle_senior": null
+    "listicle_senior": null,
+    "true_crime": null
   },
   "audience": {
     "age_range": null,
