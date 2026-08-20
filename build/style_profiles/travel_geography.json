@@ -1,0 +1,14 @@
+{
+  "id": "travel_geography",
+  "detect": ["travel", "country", "city", "place", "geography", "island", "border", "route"],
+  "audience": "general travel/geography audience 18-70+",
+  "pacing": {"cutsPerMinute": [8, 14], "takeoverHoldMax": 7, "brollSegmentMax": 7},
+  "hook": {"coldOpenMaxSec": 10, "firstPayoffMaxSec": 30, "device": "visual place/stakes question anchored to a real location"},
+  "retention": {"openLoops": "where -> why it is unusual -> how it works/changed", "patternInterruptEverySec": 27, "midRollReHook": "scale, route or boundary reveal", "outro": "what the geography explains"},
+  "sources": {"primary": ["official maps/data", "Wikimedia Commons", "OpenStreetMap/Protomaps where licensed", "tourism/municipal sources", "open footage", "satellite/public imagery where permitted"], "hardRule": "Geography, borders, routes and distances must use verified coordinates/data; decorative maps cannot imply false precision."},
+  "sfx": {"character": "subtle map pings, route draws and environmental foley", "densityPerMinute": [1, 5], "avoid": ["map ping on every label", "stereotyped cultural sound cues"]},
+  "bgm": "light location-sensitive instrumental texture without caricature",
+  "typography": "place names, distances, scale and date/source labels",
+  "structure": ["place hook", "orientation", "scale", "human/natural mechanism", "route/history", "consequence", "takeaway"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "map-route", "lateral-drift", "parallax-2.5d", "contextual-evidence", "collage-build"], "rules": {"orientation": "map-locator before detailed route when needed", "route": "animate only bound coordinates", "landmark": "tracked annotation only with a verified anchor", "transitions": "hard/matched cuts; map morphs only across related geography"}}
+}
