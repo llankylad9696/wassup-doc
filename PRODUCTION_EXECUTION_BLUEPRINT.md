@@ -93,40 +93,40 @@ The universal engine resolves domain behavior through approved runtime profile/c
 
 ## 4. Deterministic episode state machine
 
-The machine map owns exact scripts, evidence, owners, transitions, and conditional branches. This table is a human summary only.
+Each row is a human-readable projection of the machine map. The exact package route, prerequisites, evidence ownership, and next stage must remain semantically aligned with `production/EXECUTION_MAP.json`.
 
-| Stage | Responsibility | Pass boundary / recovery rule |
-| --- | --- | --- |
-| S01 | Resume arbitration | Determine the first incomplete/current stage from durable evidence; never duplicate a fresh owner. |
-| S02 | Production mode | Current episode/mode binding exists and gate baseline verifies. Normal persistent production establishes configured mode; manual `mode` is diagnostic/maintenance. |
-| S03 | Production preflight | Local dependencies, doctrine, architecture, credentials/capabilities and gate integrity pass. |
-| S04 | Intake | Final narration and script are staged with current hashes and episode binding. |
-| S05 | Transcription | AssemblyAI-shaped transcript evidence exists and matches current narration. Reuse unchanged current evidence; no silent engine substitution. |
-| S06 | Script and evidence | **S06 research chain** resolves the current domain strategy, authors/searches evidence without fabrication, binds beats/sources/pronunciations, then validates the script package. Current Grocery filenames are compatibility aliases, not universal semantics. |
-| S07 | Session briefing | Current provider, asset, skill, policy and lesson inventory is acknowledged from real files. |
-| S08 | Media provider preflight | Required live provider capabilities pass with freshness/TTL semantics. Do not reprobe unchanged healthy routes unnecessarily. |
-| S09 | Media plan | Validated schema-v3 complete-duration plan with truthful evidence/search intent. |
-| S10 | Owned-library inventory | Current compatible durable library is hash-inventoried. |
-| S11 | Independent owned-library review | Separate-run current plan/inventory attestation proves picks or local misses. |
-| S12 | Candidate acquisition | Immutable complete candidate batch; `candidate_checkpoint.json` preserves byte-identical completed work after interruption while remaining non-usable until a full current batch is published. |
-| S13 | Global shortlist/assignment | Reuse-aware globally feasible shortlist from current candidate identity graph; minimal genuine comparisons. |
-| S14 | Review artifacts | Only changed/missing current candidates produce previews/strips/waveforms; current batch identity is preserved. |
-| S15 | Independent media review | Actual media is reviewed independently; only a globally valid final assignment unlocks S16. Recovery is typed, bounded, and never falls through to unbounded generic widening. |
-| S16 | Apply final selections | Only current `FINAL_SELECTED`/attested assets are materialized and registered. Provisional selections are not applicable. |
-| S17 | Generated residuals (conditional) | Only explicitly terminal-attested generation-eligible residuals may be generated, registered and independently reviewed. Evidence-bearing factual gaps remain fail-closed/source work. |
-| S18 | Media census | Deterministic current hash-bound gap-free primary coverage. |
-| S19 | Music | Outer supervisor authors/validates plan; candidates and independent review/apply are provenance-bound. Owned/silence paths do not open paid generation unnecessarily. |
-| S20 | SFX | Sparse intentional cue plan; generated cues only when needed, independently reviewed and exact-timed. Zero generated cues is a valid normal path. |
-| S21 | Storyboard convergence | Prepare scaffold -> authored revision -> independent review. Lock after the first clean review; a failed review requires a finding-resolving revision, with 1-3 reviewed revisions maximum. **S21 owns cycle-finalization lock only; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only.** cycle finalization writes only `build/storyboard_cycle_lock.json`. |
-| S22 | Deterministic aggregate bridge | Locked storyboard -> compile -> media geometry -> `render_input.json` -> compatibility `data.mjs` -> verification. No creative invention inside the bridge and no hand-edit of `data.mjs`. |
-| S23 | Composition generation | Generate composition/render plan from the verified S22 package. Renderer executes resolved decisions; it does not invent strategy. |
-| S24 | Slice + structural audit | Canonical episode slice and full structural/sequence/text/layout/media audit pass. Fix producer, not audit. |
-| S25 | Autonomous guarded assembly | Outer/persistent supervisor owned. Only the canonical `run:episode` wrapper may assemble/render/concat and write the current hash-bound run summary/identity. It is not a normal user handoff. |
-| S26 | Deterministic run-summary routing | Route only the current S25 result: semantic QA -> S27; named producer failure -> repair producer then S25; current final pass -> S28. Never retry unchanged failure. |
-| S27 | Independent semantic/visual QA | Current rendered frames are independently reviewed against bound storyboard intent; deterministic verifier requires complete current coverage and zero fails. Repairs invalidate only affected dependents and return through S25. |
-| S28 | Delivery verification | Bind current final MP4, ffprobe/media evidence, semantic/visual QA, audio/meta evidence, run identity and execution-map hash. Filename existence alone is never completion. |
-| S29 | Delivery finalization | Write current delivery completion from S28 evidence; does not emulate destructive user acceptance. |
-| S30 | Non-destructive project close | Record complete retained-evidence handoff and revoke any active build delegation. Reset/deletion remains separate optional user maintenance. |
+| ID | Stage and owner | Required input | Exact action | Evidence/pass condition | Failure and resume rule | Next trigger |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | Resume arbitration; persistent control-plane | durable pipeline state | `npm.cmd run resume` | first incomplete/current stage is derived without duplicating a fresh owner | reconcile stale ownership and resume the smallest still-valid unit | S02 |
+| S02 | Production mode; persistent supervisor | S01 | normal supervisor establishes configured mode; diagnostic route remains `npm.cmd run mode` | current episode/mode binding and gate baseline verify | repair real mode/gate defect; never manufacture state | S03 |
+| S03 | Production preflight; persistent supervisor | S02 | `npm.cmd run preflight` | dependencies, doctrine, architecture, credentials/capabilities and gate integrity pass | repair first failing producer/configuration and rerun | S04 |
+| S04 | Intake; persistent supervisor | S03 | `npm.cmd run prepare:episode -- EP### ...` | narration/script inputs are staged and hash-bound to the episode | correct source/input binding only | S05 |
+| S05 | Transcription; persistent supervisor | S04 | canonical `transcribe` route | current word-level transcript matches narration | bounded remote retry; no silent engine substitution | S06 |
+| S06 | Script and evidence; strategy-dispatched research chain | S05 | resolve domain strategy, author/search evidence, then `script:validate` | beats/sources/pronunciations are evidence-bound and placeholder-free | repair only failed research/evidence step; never fabricate | S07 |
+| S07 | Session briefing; persistent supervisor | S06 | `briefing` | provider/asset/skill/policy inventory is current | refresh stale inputs | S08 |
+| S08 | Media provider preflight; persistent supervisor | S07 | `media:preflight:s08` | required live provider capability stamp is fresh | defer only unavailable dependency; do not reprobe healthy routes | S09 |
+| S09 | Media plan; persistent supervisor | S08 | `media:plan` | schema-v3 complete-duration, gap-free plan with truthful evidence/search intent | fix plan producer, not validator | S10 |
+| S10 | Owned-library inventory; persistent supervisor | S09 | `media:library` | compatible durable library is hash-inventoried | repair roots/config only | S11 |
+| S11 | Independent owned-library review; persistent supervisor reviewer split | S10 | `media:library-review` | separate-run current attestation proves picks or local misses | re-review only affected allocations | S12 |
+| S12 | Candidate acquisition; persistent supervisor | S11 and fresh S08 | `history:candidates` | immutable complete candidate batch is published; partial checkpoint remains non-usable | resume `candidate_checkpoint.json`/progress by matching identity; never restart valid completed work | S13 |
+| S13 | Global shortlist/assignment; deterministic producer | S12 | `media:shortlist` | reuse-aware globally feasible shortlist is bound to the immutable batch | fix only implicated candidate/assignment scope | S14 |
+| S14 | Review artifacts; persistent supervisor | S13 shortlist | `history:strips` materializes current previews/contact strips/waveforms | all changed/missing review artifacts are current and batch-bound | rerun only changed/missing artifact keys | S15 |
+| S15 | Independent media review; independent reviewer | S14 Review artifacts | inspect actual media, draft exact verdicts, then verify with `history:review` | globally valid final assignment, current attestation, typed residual taxonomy | bounded typed recovery only; no fallthrough to unbounded adaptive widening | S16 |
+| S16 | Apply selections; persistent supervisor | S15 final attested assignment | `history:apply` | only current `FINAL_SELECTED` assets are materialized/registered with provenance | fix exact failed pick/source; do not apply provisional selections | S17 |
+| S17 | Generated residuals; conditional producer/reviewer branch | S16 plus terminal-attested eligible misses | author residual plan, generate/register as needed, independently verify with `media:generated-review` | only generation-eligible terminal residuals pass; factual/evidence gaps remain fail-closed | regenerate/review only failed eligible residual | S18 |
+| S18 | Media census; deterministic validator | S16 and S17 if needed | `media:census` | current hash-bound primary coverage is complete and gap-free | repair only uncovered/stale allocations | S19 |
+| S19 | Music; outer-supervisor creative owner with producer/reviewer split | S18 census | author/validate plan, generate or reuse candidates as required, independent review, then `music:apply` | provenance-bound music selection; owned/silence path may require no paid generation | retry/replace only failed candidate or plan element | S20 |
+| S20 | SFX; outer-supervisor plan with producer/reviewer split | S18 census | sparse cue plan; generate only when required; independent verification with `sfx:review` | intentional attested cues only; zero generated cues is valid | replace/review exact failed cue only | S21 |
+| S21 | Storyboard revision/final creative cycle; outer-supervisor author + independent reviewer | S18, S19, S20 | scaffold -> authored revision -> independent review via `storyboard:cycle`; lock after first clean review, maximum three reviewed revisions | S21 owns cycle-finalization lock only; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only. cycle finalization writes only `build/storyboard_cycle_lock.json` | revise named findings only; never force an extra revision after a clean review | S22 |
+| S22 | Aggregate storyboard lock/compile/render-input bridge; deterministic aggregate stage | S21 clean cycle | `storyboard:bridge` | canonical storyboard lock/compile, geometry, render input, serialization and timestamp verification are current | fix owning storyboard/transcript/media input; never hand-edit `data.mjs` | S23 |
+| S23 | Composition generation; outer-supervisor guarded producer | S22 verified bridge | `gen` | verified package produces current composition/render plan | fix generator or owning upstream bridge | S24 |
+| S24 | Slice and structural audit; outer-supervisor | S23 generated package | slice canonical episode, then run `audit` | structural/sequence/text/layout/media audit passes | fix producing artifact, then rerun affected generation/slice/audit | S25 |
+| S25 | Autonomous guarded assembly; outer-supervisor | S24 audited package | canonical `run:episode` wrapper assembles/renders/concats | hash-bound `RUN_SUMMARY.md` and run identity are current | bare render/concat or unchanged failed retry remains refused | S26 |
+| S26 | Run-summary routing; deterministic control-plane | S25 current run summary and identity | `run-summary:route` | Run-summary routing classifies only the current S25 result | semantic evidence -> S27; producer failure -> repair then S25; fresh final pass -> S28; never retry unchanged | dynamic-by-classification |
+| S27 | Semantic frame QA; independent outer-supervisor reviewer | S26 rendered result and bound intents | independent frame review plus `audit:semantic` verification | current-sheet coverage is complete with zero FAILs and reviewer independence | repair affected source and return through guarded S25 assembly | S25 |
+| S28 | Delivery verification; deterministic control-plane | S26 fresh-final-pass | `delivery:verify` | Delivery verification binds final MP4, media/ffprobe, semantic/visual QA, audio/meta, run identity and execution-map hash | no filename-only or stale-final completion claim | S29 |
+| S29 | Delivery finalization; deterministic control-plane | S28 verified delivery | `delivery:finalize` | Delivery finalization writes current `delivery_complete.json` from S28 evidence only | does not emulate destructive user acceptance | S30 |
+| S30 | Project close; deterministic control-plane, non-destructive | S29 completion | `project:close` | Project close records retained-evidence completion and revokes active build delegation | no reset or deletion; destructive maintenance remains separate | Complete |
 
 ## 5. Item-level checkpoints
 
