@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "productionMode": "codex-only",
+  "autoAdvance": true,
   "intakeRoot": "production/inbox",
   "activeRoot": "production/jobs",
   "completedRoot": "production/completed",
