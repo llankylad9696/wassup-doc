@@ -79,6 +79,19 @@ assert.match(genericResearch, /evidenceAuthority:\s*"none"/);
 assert.match(genericResearch, /requiresLiveWebResearch:\s*true/);
 assert.doesNotMatch(genericResearch, /DATA_GOV_API_KEY|FoodData Central|openFDA|grocery_evidence_sources_impl/i, "generic research must not silently inherit grocery-only APIs or their implementation registry");
 
+// Shared provider-query hygiene must be domain-neutral. Historically the universal sourcing helper
+// stripped words such as food, kitchen and product because they were treated as Grocery Verdict
+// filler. Those are legitimate subject terms for other channels (and sometimes for Grocery itself),
+// so the configured shared vocabulary may remove production/filler words only. Specialized query
+// shaping belongs behind an explicit domain strategy instead of in the suite-wide tokenizer.
+const sourcingPolicy = readJson("build/config/documentary_sourcing_policy.json");
+for (const subjectWord of ["food", "foods", "kitchen", "product", "products", "evidence", "official", "filing", "reading", "inspection", "finance", "crime", "health", "science", "travel", "sports"]) {
+  assert.ok(!(sourcingPolicy.queryStopwords || []).includes(subjectWord), `shared queryStopwords must not erase domain subject word ${subjectWord}`);
+  assert.ok(!(sourcingPolicy.queryFiller || []).includes(subjectWord), `shared queryFiller must not erase domain subject word ${subjectWord}`);
+}
+assert.ok((sourcingPolicy.queryStopwords || []).includes("footage"), "shared stopwords may remove media-production words rather than subject vocabulary");
+assert.ok((sourcingPolicy.queryFiller || []).includes("narration"), "shared filler may remove pipeline prose rather than subject vocabulary");
+
 // The active S06 execution map still names grocery_evidence_sources.json for durable-lineage
 // compatibility. That filename must therefore be a semantically inert descriptor, not the provider
 // registry itself. A generic author may see the descriptor, but it can never see or follow the
@@ -132,4 +145,4 @@ const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
 
-console.log("test_domain_portability: PASS (validated domain registry, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
+console.log("test_domain_portability: PASS (validated domain registry, domain-neutral query hygiene, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
