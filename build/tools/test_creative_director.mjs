@@ -40,9 +40,22 @@ assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "documentary", profile_mix: { imaginary_profile: 1 } },
 }), /unknown style profile imaginary_profile/i, "unknown explicit profile IDs must fail closed");
 
+// PORTABILITY: the registry is extensible. The former assertion froze the repository to exactly
+// four profiles and therefore failed whenever a new legitimate channel profile was installed.
+// Assert the invariant instead: core profiles remain present, IDs are unique, and every registered
+// profile resolves to an actual style-profile file.
 const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/style_profile_registry.json"), "utf8"));
-assert.deepEqual(registry.profiles.map((item) => item.id).sort(), ["documentary", "explainer", "listicle_senior", "true_crime"].sort());
+const registeredIds = registry.profiles.map((item) => item.id);
+assert.equal(new Set(registeredIds).size, registeredIds.length, "style-profile registry IDs must be unique");
+for (const core of ["documentary", "explainer", "listicle_senior", "true_crime"])
+  assert.ok(registeredIds.includes(core), `core profile ${core} must remain registered`);
+for (const id of registeredIds)
+  assert.ok(fs.existsSync(path.join(root, "build/style_profiles", `${id}.json`)), `registered profile ${id} must have build/style_profiles/${id}.json`);
+assert.ok(registeredIds.includes("travel_geography"), "travel/geography portability profile should be installed");
+assert.ok(registeredIds.includes("science_tech"), "science/technology portability profile should be installed");
+assert.ok(registeredIds.includes("consumer_investigation"), "consumer investigation portability profile should be installed");
+
 const template = JSON.parse(fs.readFileSync(path.join(root, "build/intelligence/channel_profile.json.template"), "utf8"));
 assert.ok(Object.hasOwn(template.profile_mix, "true_crime"), "canonical template must expose the built-in true-crime profile");
 
-console.log("test_creative_director: PASS (profile registry, hybrid normalization, fail-closed aliases, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (extensible profile registry, hybrid normalization, fail-closed aliases, CTA/geography/attribution contract)");
