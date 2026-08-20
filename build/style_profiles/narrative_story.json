@@ -1,0 +1,14 @@
+{
+  "id": "narrative_story",
+  "detect": ["story", "revenge story", "karma story", "faceless story", "narrative", "what happened next", "confession story"],
+  "audience": "general faceless narrative/story audience 18-70+",
+  "pacing": {"cutsPerMinute": [6, 12], "takeoverHoldMax": 8, "brollSegmentMax": 7},
+  "hook": {"coldOpenMaxSec": 10, "firstPayoffMaxSec": 30, "device": "specific conflict, reversal or consequence that creates one honest unresolved question"},
+  "retention": {"openLoops": "conflict -> escalation -> choice -> reversal -> consequence -> payoff", "patternInterruptEverySec": 30, "midRollReHook": "new obstacle, reveal or choice that materially changes the trajectory", "outro": "earned payoff and aftermath rather than a template moral"},
+  "sources": {"primary": ["author-provided story material", "verified source documents when factual claims are made", "licensed/open contextual visuals", "owned/generated illustrative media where explicitly allowed"], "hardRule": "Factual named-person/place/event claims remain evidence-bound; illustrative storytelling may dramatize mood or generic context but may not fabricate documentary proof."},
+  "sfx": {"character": "motivated environmental foley and restrained transition accents", "densityPerMinute": [1, 5], "avoid": ["sound effect on every sentence", "fake evidence/interface sounds implying documents or messages that do not exist", "overly comic stingers during serious material"]},
+  "bgm": "light story-supporting instrumental arc with dynamic restraint under dialogue and emotional turns",
+  "typography": "minimal chapter/time/place labels and verbatim message/document text only when source-bound",
+  "structure": ["conflict hook", "setup", "escalation", "choice", "reversal", "payoff", "aftermath"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "lateral-drift", "parallax-2.5d", "contextual-evidence", "collage-build", "layered-blur"], "rules": {"reveal": "reserve stronger visual emphasis for genuine story-state changes", "illustration": "keep generated or generic contextual scenes clearly non-evidentiary", "messages": "render only text actually supplied or sourced", "transitions": "hard/matched cuts for momentum; restrained dissolves only for real time/place passage"}}
+}
