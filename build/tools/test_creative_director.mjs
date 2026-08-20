@@ -15,8 +15,8 @@ const documentary = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
-assert.equal(documentary.primaryProfileId, "documentary");
-assert.equal(documentary.profileMix.documentary, 1);
+assert.equal(documentary.profiles.dominant, "documentary");
+assert.equal(documentary.profiles.mix.documentary, 1);
 
 const alias = resolveCreativeContract(root, {
   channelProfile: {
@@ -24,8 +24,8 @@ const alias = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
-assert.equal(alias.primaryProfileId, "explainer");
-assert.equal(alias.profileMix.explainer, 1);
+assert.equal(alias.profiles.dominant, "explainer");
+assert.equal(alias.profiles.mix.explainer, 1);
 
 const hybrid = resolveCreativeContract(root, {
   channelProfile: {
@@ -37,9 +37,9 @@ const hybrid = resolveCreativeContract(root, {
     },
   },
 });
-assert.equal(hybrid.primaryProfileId, "documentary");
-assert.ok(Math.abs(hybrid.profileMix.documentary - 0.5) < 1e-9);
-assert.ok(Math.abs(hybrid.profileMix.explainer - 0.5) < 1e-9);
+assert.equal(hybrid.profiles.dominant, "documentary");
+assert.ok(Math.abs(hybrid.profiles.mix.documentary - 0.5) < 1e-9);
+assert.ok(Math.abs(hybrid.profiles.mix.explainer - 0.5) < 1e-9);
 
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "imaginary-format", profile_mix: {} },
