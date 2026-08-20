@@ -1,18 +1,13 @@
 {
-  "_template": "AGENT: complete every field from REAL evidence, rename to channel_profile.json. storyboard.mjs refuses drafts without it (confidence>=0.6, evidence[] substantive). Schema: build/schemas/channel_profile.schema.json",
+  "_template": "AGENT: complete every field from REAL project/channel evidence, rename to channel_profile.json. S07 resolves this into build/creative_contract.json and downstream gates refuse an unusable profile. Schema: build/schemas/channel_profile.schema.json",
   "primary_niche": null,
-  "_niche_id": "AGENT: the key in build/config/niche_media_semantics.json whose domain vocabulary this channel's media plan should be phrased in. The channel DECLARES its niche; it does not define the niche's wording -- two channels can share a niche and express it differently.",
+  "_niche_id": "AGENT: stable data identifier for this channel/niche. Reuse a registered niche semantics key when one exists; otherwise use a project-owned identifier and the generic domain strategy until a specialized adapter is intentionally registered.",
   "niche_id": null,
   "_domain_strategy": "AGENT: optional explicit strategy key from build/config/domain_strategies.json. Leave null to use a registered niche_id when one exists, otherwise the channel-neutral generic strategy. An explicit unknown value fails closed.",
   "domain_strategy": null,
   "format": null,
-  "_profile_mix": "AGENT: choose one or blend several registered faceless style profiles. Positive weights are normalized at runtime. Built-ins: documentary, explainer, listicle_senior, true_crime. New profiles are data files under build/style_profiles/, not universal-engine forks.",
-  "profile_mix": {
-    "explainer": null,
-    "documentary": null,
-    "listicle_senior": null,
-    "true_crime": null
-  },
+  "_profile_mix": "AGENT: weights may use ANY IDs registered in build/config/style_profile_registry.json. Positive weights are normalized at runtime. New formats are data files under build/style_profiles/ plus a registry entry, never universal-engine forks. Leave {} only when format exactly matches a registered alias and you intentionally want one inferred profile.",
+  "profile_mix": {},
   "audience": {
     "age_range": null,
     "knowledge_level": null,
