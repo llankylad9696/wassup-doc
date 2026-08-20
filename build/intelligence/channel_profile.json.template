@@ -1,12 +1,14 @@
 {
   "_template": "AGENT: complete every field from REAL project/channel evidence, rename to channel_profile.json. S07 resolves this into build/creative_contract.json and downstream gates refuse an unusable profile. Schema: build/schemas/channel_profile.schema.json",
   "primary_niche": null,
-  "_niche_id": "AGENT: stable data identifier for this channel/niche. Reuse a registered niche semantics key when one exists; otherwise use a project-owned identifier and the generic domain strategy until a specialized adapter is intentionally registered.",
+  "_niche_id": "AGENT: stable data identifier for this channel/niche. Reuse a registered niche/domain-strategy key when one exists; otherwise use a project-owned identifier and the generic domain strategy until a specialized adapter is intentionally registered.",
   "niche_id": null,
   "_domain_strategy": "AGENT: optional explicit strategy key from build/config/domain_strategies.json. Leave null to use a registered niche_id when one exists, otherwise the channel-neutral generic strategy. An explicit unknown value fails closed.",
   "domain_strategy": null,
+  "_format_id": "AGENT: optional stable format/style alias from build/config/style_profile_registry.json. Prefer this when the channel has a reusable format identity such as business-finance or sleep-documentary; it is data, not a request to edit universal engine code.",
+  "format_id": null,
   "format": null,
-  "_profile_mix": "AGENT: weights may use ANY IDs registered in build/config/style_profile_registry.json. Positive weights are normalized at runtime. New formats are data files under build/style_profiles/ plus a registry entry, never universal-engine forks. Leave {} only when format exactly matches a registered alias and you intentionally want one inferred profile.",
+  "_profile_mix": "AGENT: weights may use ANY IDs or aliases registered in build/config/style_profile_registry.json. Positive weights are canonicalized, duplicate aliases for the same profile are combined, and weights are normalized at runtime. New formats are data files under build/style_profiles/ plus a registry entry, never universal-engine forks. Leave {} only when format_id/format exactly matches a registered alias and you intentionally want one inferred profile.",
   "profile_mix": {},
   "audience": {
     "age_range": null,
