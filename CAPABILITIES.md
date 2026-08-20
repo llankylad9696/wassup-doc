@@ -39,13 +39,26 @@ has already exercised S16-S30 in production.
 - Chapter boundaries, visual cues, SFX, captions, and render timing bind to the same transcript and
   validated timing authority.
 - Music/SFX/narration plans and review chains are independently validated where applicable.
+- The shared audio-event policy is resolved into the S07 creative contract and is an explicit input
+  to S20. Voice priority, authored-event semantics, ducking and density ceilings therefore travel
+  with project/channel data instead of being copied into a channel implementation.
 - No timing estimate is accepted merely because it is syntactically valid; deterministic validators
   re-check the bound transcript/timeline evidence.
 
 ## Visual and editorial grammar
 
-- Channel/style profiles carry audience, pacing, typography, framing, motion, and editorial choices
-  outside universal engine code so a new channel/project should not require editing a gate.
+- Channel/style profiles carry audience, pacing, typography, framing, motion, presenter mode and
+  editorial choices outside universal engine code so a new channel/project should not require
+  editing a gate.
+- S07 resolves style mix plus the shared transition, audio-event, narrative-intelligence and
+  presenter-mode registries into one provenance-bound `build/creative_contract.json`.
+- S19-S21 explicitly consume that resolved contract and the relevant shared policy source files.
+  Visible transitions require a semantic reason; audio follows authored events instead of cuts;
+  hook/open-loop/payoff promises must close truthfully; presenter behavior is orthogonal to niche
+  and may not obscure evidence.
+- `faceless` is the safe active presenter default. `ai_avatar` and `hybrid_avatar` remain fail-closed
+  as `ADAPTER_REQUIRED`; declaring IDs does not activate an adapter that has not been installed and
+  qualified.
 - Staged storyboard workflow: deterministic scaffold/editorial authoring → independent review →
   bounded revision → lock/compile.
 - Media census, selected-window handling, source reuse/spacing, action intent, still treatment, and
@@ -87,6 +100,9 @@ has already exercised S16-S30 in production.
 - Persistent supervisor, stage journal, leases, canonical resume/cursor resolution, evidence hashes,
   protected gate baselines, delegated build authority, provider preflight, structural/render QA,
   delivery verification, and non-destructive S30 close are implemented.
+- Normal production has no routine user stop in `production/EXECUTION_MAP.json`; the persistent
+  `autopilot --watch` front door owns S01-S30. User-only actions remain exceptional change-control,
+  unavailable-input or destructive-maintenance boundaries rather than per-episode workflow steps.
 - The hardening CI is read-only, runs committed source, dynamically discovers offline tests, has
   finite child timeouts, verifies post-test source cleanliness, and exercises Windows Node 22,
   Windows Node 24, plus repeated concurrency/recovery stress.
@@ -96,11 +112,14 @@ has already exercised S16-S30 in production.
 
 ## Portability
 
-The intended universal boundary is: episode/topic/niche/channel/language/format/media variation is
-runtime/profile/context data, not a reason to edit universal pipeline code. Portability regressions
-cover non-EP002 fixtures and context separation, but the release is not labeled fully
-`PRODUCTION_PROVEN` until the acceptance sequence in the readiness registry is completed across
-multiple real episodes/contexts.
+The intended universal boundary is: episode/topic/niche/channel/language/format/media/presenter
+variation is runtime/profile/context data, not a reason to edit universal pipeline code. Domain
+strategy dispatch separates specialized research/media-plan behavior from the generic engine,
+style-profile aliases resolve cross-format creative envelopes, and explicit unknown identities fail
+closed instead of silently inheriting Grocery Verdict defaults. Portability regressions cover
+non-EP002 fixtures and context separation, but the release is not labeled fully `PRODUCTION_PROVEN`
+until the acceptance sequence in the readiness registry is completed across multiple real
+episodes/contexts.
 
 ## Deliberately adoption-gated — not missing V1 work
 
