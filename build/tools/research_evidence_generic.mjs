@@ -72,8 +72,8 @@ const writeAtomic = (file, value) => {
 };
 writeAtomic(path.join(dir, "evidence_queries.json"), {schemaVersion:1, episode, domainStrategy:strategy.id, items:normalized});
 writeAtomic(path.join(dir, "evidence_research.json"), payload);
-// S06's active EP002 execution-map lineage still names this artifact. Keep a byte-equivalent
-// compatibility alias until the active episode closes; semantics are selected by domain strategy,
+// The active episode's durable execution-map lineage still names this artifact. Keep a byte-equivalent
+// compatibility alias until that episode closes; semantics are selected by domain strategy,
 // so future projects do not inherit grocery research behavior from the filename.
 writeAtomic(path.join(dir, "grocery_evidence.json"), {...payload, compatibilityAlias:"research/<EP>/grocery_evidence.json"});
 console.log(`GENERIC EVIDENCE QUERY PLAN READY: research/${episode}/evidence_research.json (${normalized.length} item(s)); live S06 sourcing remains mandatory`);

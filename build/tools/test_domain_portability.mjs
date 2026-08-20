@@ -10,7 +10,7 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const readJson = file => JSON.parse(read(file));
 
 const current = resolveDomainStrategy(root);
-assert.equal(current.id, "grocery-label-investigation", "current Grocery Verdict profile must stay explicitly pinned to its compatibility strategy so EP002 semantics do not drift");
+assert.equal(current.id, "grocery-label-investigation", "current Grocery Verdict profile must stay explicitly pinned to its compatibility strategy so active-episode semantics do not drift");
 assert.equal(current.mediaPlanMode, "grocery-v1");
 assert.equal(current.researchMode, "grocery-regulatory-v1");
 
@@ -42,9 +42,10 @@ assert.match(genericPlanner, /actionRequirementFor/);
 assert.match(genericPlanner, /domainStrategy/);
 const mediaDispatch = read("build/tools/author_grocery_media_plan.mjs");
 assert.match(mediaDispatch, /resolveDomainStrategy/);
+assert.match(mediaDispatch, /episodeFrom\(ROOT,\s*process\.argv/);
 assert.match(mediaDispatch, /author_grocery_media_plan_impl\.mjs/);
 assert.match(mediaDispatch, /author_media_plan_generic\.mjs/);
-assert.ok(mediaDispatch.length < 2000, "historical media-plan entrypoint must be a thin compatibility dispatcher, not universal grocery logic");
+assert.ok(mediaDispatch.length < 2400, "historical media-plan entrypoint must be a thin compatibility dispatcher, not universal grocery logic");
 assert.ok(fs.existsSync(path.join(root, "build/tools/author_grocery_media_plan_impl.mjs")), "current grocery implementation must remain available behind the explicit strategy boundary");
 
 const researchDispatch = read("build/tools/research_grocery_evidence.mjs");
