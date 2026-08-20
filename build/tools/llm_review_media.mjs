@@ -131,31 +131,12 @@ const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
 if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier) [--episode EPxxx]"); process.exit(2); }
 
-// Qwen media egress is explicitly authorized either for a bounded episode list or for the shared
-// free-quota pool. The runtime authorization is written only after an explicit user authorization
-// and is never inferred from the presence of ALIBABA_KEY.
-const QWEN_AUTHORIZATION_FILE = path.join(ROOT, "build", "runtime", "qwen_media_authorization.json");
+// Media egress is authorized only by the scoped transmission record for this exact episode,
+// purpose and provider. Legacy feature flags and persisted provider-specific switches are not
+// positive authorization mechanisms.
 const standingQwenTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "alibaba"});
-const qwenMediaAuthorized = (episode) => {
-  // Alibaba is retained as a dormant, explicitly re-enableable adapter.  A
-  // persisted historical authorization must not silently reactivate an
-  // exhausted provider on a later episode or checkout; production defaults to
-  // the healthy Gemini/Gemma route unless the operator opts in for one run.
-  // The canonical supervisor launches package children with a minimal inherited
-  // environment; project-scoped feature flags therefore live in .env as well as
-  // process.env. Resolve both sources here so a configured free-quota Qwen lane
-  // is not silently disabled just because the parent shell did not export the
-  // flag. Explicit process.env still wins for emergency disable/override.
-  const env = loadEnv(ROOT);
-  const enabled = process.env.WASSUP_DOC_ENABLE_QWEN_MEDIA ?? env.WASSUP_DOC_ENABLE_QWEN_MEDIA;
-  if (!/^(1|true|yes)$/i.test(String(enabled || ""))) return false;
-  if (standingQwenTransmissionAuthority) return true;
-  try {
-    const doc = JSON.parse(fs.readFileSync(QWEN_AUTHORIZATION_FILE, "utf8"));
-    return doc?.schemaVersion === 1 && doc.freeQuotaOnly === true && (doc.scope === "shared" || (Array.isArray(doc.episodes) && doc.episodes.includes(episode)));
-  } catch { return false; }
-};
-const QWEN_MEDIA_ENABLED = qwenMediaAuthorized(EP);
+const standingGeminiTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "gemini"});
+const QWEN_MEDIA_ENABLED = Boolean(standingQwenTransmissionAuthority);
 const attachTransmissionAuthority = (result) => result?.authoredBy && standingQwenTransmissionAuthority
   ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: standingQwenTransmissionAuthority}}
   : result;
@@ -164,11 +145,11 @@ const attachTransmissionAuthority = (result) => result?.authoredBy && standingQw
 // `media-review` consumer further narrows Gemini to the configured Gemma + Flash-Lite models, so
 // enabling this flag cannot silently spend a flagship/paid route.
 const FREE_GEMINI_MEDIA_FALLBACK = (() => {
+  if (!standingGeminiTransmissionAuthority) return false;
   const env = loadEnv(ROOT);
   const enabled = process.env.WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK ?? env.WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK;
-  // The bridge is on by default because both Gemma and Flash-Lite are the configured free-tier
-  // Gemini lanes.  Set WASSUP_DOC_ENABLE_FREE_GEMINI_MEDIA_FALLBACK=false to disable it for a
-  // controlled Qwen-only run.
+  // The bridge is on by default only after separate Gemini transmission authority is in scope.
+  // This flag can disable an authorized lane but can never enable one.
   return enabled == null ? true : /^(1|true|yes)$/i.test(String(enabled || ""));
 })();
 

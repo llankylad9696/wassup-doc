@@ -7,15 +7,19 @@ import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
 const episode=["EP","002"].join("");
+const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
   const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",episode,reason:"User explicitly delegates protected gate reapproval for the current development build."});
   assert.equal(state.authority,"delegated-by-user");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"}),null,"an active build delegation does not silently imply external transmission authority");
   assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"agent",reason:"Agent attempts to expand its own media transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:["alibaba"]}),/explicit user authorization/);
-  const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["alibaba","gemini"]});
+  const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["alibaba"]});
   assert.equal(transmission.actor,"agent"); assert.equal(transmission.authority,"delegated-by-user"); assert.equal(transmission.delegationId,state.delegationId);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"})?.delegationId,state.delegationId,"matching in-scope media transmission resolves without another prompt");
+  assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"gemini"}),null,"Alibaba scope does not authorize Gemini");
+  assert.equal(mediaReviewTransmissionAuthority(root,{episode:otherEpisode,purpose:"candidate-review",provider:"alibaba"}),null,"an authorization for another episode remains out of scope");
+  assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"media-review",provider:"alibaba"}),null,"an authorization for another purpose remains out of scope");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"unapproved"}),null,"a provider outside the user-authorized scope remains a genuine gate");
   const authority=resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false});
   assert.equal(authority.kind,"delegated"); assert.equal(authority.actor,"agent"); assert.equal(authority.delegation.delegationId,state.delegationId);
