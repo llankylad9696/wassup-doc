@@ -67,8 +67,14 @@ assert.doesNotMatch(render, /const candidates=[^\n]*_rendered\.mp4/, "concat mus
 const pending = read("build/audit/pending_hardcoded_fixes_chunk5.md");
 assert.doesNotMatch(pending, /^# Pending HARDCODED-tier fixes/m, "resolved hardcoded render finding cannot remain marked pending");
 
+const tooling = read("TOOLING_DECISIONS.md");
+const migration = read("MIGRATION_ROADMAP.md");
+assert.match(tooling, /TwelveLabs \| \*\*historical experiment, not current production route\*\*/i, "tooling inventory must keep TwelveLabs out of current production routing");
+assert.match(migration, /TwelveLabs is \*\*not a current production route\*\*/i, "migration roadmap must agree that TwelveLabs is historical unless re-adopted by evidence");
+assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs production-wired wording must not return");
+
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
-console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, package reachability, external-gateway qualification boundary)");
+console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
