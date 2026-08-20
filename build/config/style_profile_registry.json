@@ -1,1 +1,27 @@
-{"version":1}
+{
+  "version": 2,
+  "profiles": [
+    {"id":"documentary","aliases":["documentary","faceless-documentary","history-documentary","archival-documentary"],"category":"documentary","description":"Evidence-led faceless documentary and archival narrative grammar."},
+    {"id":"explainer","aliases":["explainer","faceless-explainer","educational-explainer"],"category":"education","description":"Mechanism-first faceless explainer grammar with diagrams, examples and explicit concept labels."},
+    {"id":"listicle_senior","aliases":["listicle_senior","listicle-senior","senior-listicle"],"category":"listicle","description":"High-clarity ranked/listicle grammar optimized for older audiences without hard-coding a niche."},
+    {"id":"true_crime","aliases":["true_crime","true-crime","truecrime","crime-documentary"],"category":"documentary","description":"Evidence-sensitive true-crime grammar with restrained tension, chronology and victim-dignity rules."},
+    {"id":"general_listicle","aliases":["general_listicle","general-listicle","ranked-listicle","top-list"],"category":"listicle","description":"Fast, general-purpose ranked/listicle grammar with evidence-aware reveals."},
+    {"id":"business_finance","aliases":["business_finance","business-finance","finance-documentary","business-documentary","economics"],"category":"business","description":"Evidence-led business, finance, industry and economics storytelling."},
+    {"id":"science_tech","aliases":["science_tech","science-tech","science-documentary","technology-documentary","tech-explainer"],"category":"education","description":"Mechanism- and evidence-first science, engineering and technology grammar."},
+    {"id":"health_medical","aliases":["health_medical","health-medical","medical-explainer","health-documentary"],"category":"health","description":"Conservative high-clarity health and medical explainer/documentary grammar."},
+    {"id":"biography","aliases":["biography","biographical-documentary","rise-and-fall","life-story"],"category":"documentary","description":"Chronology-led biographical storytelling with archive and source discipline."},
+    {"id":"consumer_investigation","aliases":["consumer_investigation","consumer-investigation","product-investigation","grocery-investigation","buyer-guide-investigation"],"category":"consumer","description":"Consumer/product investigation grammar built around exact proof and practical takeaways."},
+    {"id":"news_analysis","aliases":["news_analysis","news-analysis","current-affairs","breaking-analysis"],"category":"news","description":"Fast-moving current-affairs analysis with explicit chronology, attribution and known/unknown separation."},
+    {"id":"mystery_unsolved","aliases":["mystery_unsolved","mystery-unsolved","unsolved-mystery","mystery-documentary"],"category":"documentary","description":"Evidence-bound mystery/unsolved narrative that preserves uncertainty and dignity."},
+    {"id":"travel_geography","aliases":["travel_geography","travel-geography","geography-documentary","travel-documentary"],"category":"travel","description":"Map-aware travel/geography storytelling with verified routes, scale and place context."},
+    {"id":"sports_story","aliases":["sports_story","sports-story","sports-documentary","athlete-story"],"category":"sports","description":"Fast sports storytelling with exact scores, records, chronology and tactical annotation."},
+    {"id":"video_essay","aliases":["video_essay","video-essay","culture-essay","analysis-essay"],"category":"essay","description":"Thesis-led faceless video essay grammar balancing examples, counterpoints and synthesis."},
+    {"id":"sleep_documentary","aliases":["sleep_documentary","sleep-documentary","bedtime-documentary","relaxing-history"],"category":"slow","description":"Low-arousal long-form documentary grammar for sleep/relaxation without lowering factual standards."},
+    {"id":"narrative_story","aliases":["narrative_story","narrative-story","revenge-story","karma-story","faceless-story"],"category":"story","description":"Story-arc faceless narrative grammar with explicit open-loop/payoff discipline."}
+  ],
+  "hybridPolicy": {
+    "weights": "Channel profile profile_mix values are normalized at runtime; scalar pacing/density targets may be blended, while categorical/editorial constraints come from the dominant profile plus the strictest safety constraints across every active profile.",
+    "extension": "New formats are data: add build/style_profiles/<id>.json plus one registry entry. Presenter mode is orthogonal and must not be implemented by duplicating style profiles.",
+    "recommendedComposition": "Use a dominant profile at 0.6-1.0 and at most two secondary profiles unless a channel-specific benchmark proves a more complex blend useful."
+  }
+}
