@@ -181,6 +181,12 @@ check("timing-bearing stages carry no private cue matcher", () => {
   assert.match(genericDispatch, /author_media_plan_generic_impl\.mjs/);
   assert.doesNotMatch(genericDispatch, /function\s+findCue|const\s+findCue\s*=/);
 });
+check("storyboard scaffold resolves transition defaults from creative contract, not a Grocery compatibility profile", () => {
+  const source = fs.readFileSync(path.join(HERE, "author_storyboard_draft.mjs"), "utf8");
+  assert.match(source, /resolveCreativeContract/);
+  assert.match(source, /build["',\s]+creative_contract\.json/);
+  assert.doesNotMatch(source, /documentaryProfilePath|readJson\(documentaryProfilePath\)/);
+});
 check("spoken-number coverage includes the full two-digit range", () => {
   const spoken = ["twentyone","thirtyseven","fortytwo","fiftyfive","ninetynine"];
   const digits = ["21","37","42","55","99"];
@@ -193,4 +199,4 @@ if (failures) {
   console.error(`\nEPISODE FLOW TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);
 }
-console.log("\nEPISODE FLOW TEST PASS: transcript -> snap -> chapters -> warp -> strategy-specific media planning all remain bound to one fail-closed cue authority.");
+console.log("\nEPISODE FLOW TEST PASS: transcript -> snap -> chapters -> warp -> strategy-specific media planning all remain bound to one fail-closed cue authority, while storyboard transition defaults remain channel-neutral.");
