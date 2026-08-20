@@ -1664,6 +1664,97 @@ export function actionSourceRepairEligibility({root, job, failure = job?.state?.
   } catch { return null; }
 }
 
+// A small number of S15 terminal records were written before failure.engineContract
+// became mandatory. This compatibility route is intentionally narrower than the
+// ordinary committed-engine check: it proves the old lineage and the live S14/S15
+// boundary from independent runtime artifacts, then authorizes only a supervisor-owned
+// retry under the newly committed contract. It never edits or synthesizes the old failure.
+export function legacyS15FailureProvenanceEligibility({root, job, failure = job?.state?.failure, authority} = {}) {
+  const state = job?.state || {};
+  const reject = reason => ({eligible: false, reason});
+  const exactMessage = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+  if (!root || !job?.episode || state.status !== "failed-nonretryable" || state.lastProgressStage !== "S14")
+    return reject("legacy S15 recovery requires the failed S15/S14 boundary");
+  if (failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== exactMessage)
+    return reject("legacy S15 recovery requires the exact typed S15 terminal failure");
+  if (failure.engineContract?.commit)
+    return reject("legacy S15 recovery applies only when engine provenance is absent");
+  if (!hasProtectedApprovalAuthority(authority))
+    return reject("legacy S15 recovery requires explicit current approval authority");
+  const parseTime = value => typeof value === "number" ? value : Date.parse(value || 0);
+  const failureAt = parseTime(failure.recordedAt);
+  const authorityAt = parseTime(authority.pinnedAt);
+  if (!Number.isFinite(failureAt) || !Number.isFinite(authorityAt) || authorityAt <= failureAt)
+    return reject("legacy S15 recovery requires a newer authorized contract");
+
+  const prior = state.terminalRecovery;
+  const priorFailureAt = parseTime(prior?.failureRecordedAt);
+  const priorAuthorityAt = parseTime(prior?.authorityPinnedAt);
+  if (prior?.stage !== "S15" || prior.failureEngineCommit !== null ||
+      !prior.authorityCommit || prior.authorityCommit === authority.commit ||
+      !/^[a-f0-9]{64}$/i.test(String(prior.failureFingerprint || "")) ||
+      !Number.isFinite(priorFailureAt) || !Number.isFinite(priorAuthorityAt) || priorFailureAt >= priorAuthorityAt)
+    return reject("legacy S15 recovery lacks an older provenance-less recovery lineage");
+
+  try {
+    const cursor = readJson(path.join(root, "build", "episode_cursor.json"));
+    const requiredNow = cursor?.contextFiles?.requiredNow;
+    const cursorIsExact = cursor?.episode === job.episode &&
+      cursor.stage?.id === "S15" && cursor.stage?.status === "FAILED_RETRYABLE" &&
+      cursor.stage?.nextStageId === "S16" && cursor.recovery?.lastValidCompleted?.id === "S14" &&
+      cursor.recovery?.episodeEvidenceValid === true && cursor.recovery?.engineGateReady === true &&
+      state.lastProgressStage === "S14" &&
+      Array.isArray(requiredNow) &&
+      requiredNow.includes("assets/history/_review/selections.json") &&
+      requiredNow.includes("assets/history/_review/review_attestation.json");
+    if (!cursorIsExact)
+      return reject("legacy S15 recovery requires current S15 cursor state with valid S14 evidence");
+
+    const candidates = readJson(path.join(root, "assets", "history", "_review", "candidates.json"));
+    const selections = readJson(path.join(root, "assets", "history", "_review", "selections.json"));
+    const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
+    const gaps = readJson(gapFile);
+    const batchHash = String(failure.batchHash || "");
+    if (!/^[a-f0-9]{64}$/i.test(batchHash) || candidates?.episode !== job.episode || candidates?.batchHash !== batchHash ||
+        selections?.episode && selections.episode !== job.episode || selections?.batchHash !== batchHash ||
+        gaps?.episode !== job.episode || gaps?.batchHash !== batchHash || !Array.isArray(gaps?.gaps) ||
+        state.qualityGapRecovery?.batchHash !== batchHash)
+      return reject("legacy S15 recovery requires current hash-bound candidate, selection, and gap evidence");
+
+    // The current cursor/S14 boundary is the authoritative no-downstream-conflict proof.
+    // Historical S15 records may remain in the journal; only active/current progress can
+    // conflict with this recovery claim.
+    const journalFile = path.join(root, "build", "stage_journal.json");
+    if (fs.existsSync(journalFile)) {
+      const journal = readJson(journalFile);
+      const active = journal?.active;
+      if (active && Object.keys(active).length > 0 && active.episode === job.episode && active.stage && active.stage !== "S15")
+        return reject("legacy S15 recovery conflicts with active later-stage evidence");
+    }
+    return {
+      eligible: true,
+      reason: "bounded S15 legacy provenance recovery",
+      failureFingerprint: crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex"),
+      legacyProvenance: {
+        kind: "legacy-s15-failure-provenance",
+        failureFingerprint: crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex"),
+        failureRecordedAt: failure.recordedAt,
+        priorRecoveryFingerprint: prior.failureFingerprint,
+        priorAuthorityCommit: prior.authorityCommit,
+        newAuthorityCommit: authority.commit,
+        authorityPinnedAt: new Date(authorityAt).toISOString(),
+        batchHash,
+        cursorStage: "S15",
+        lastValidCompleted: "S14",
+        s14EvidenceValid: true,
+        noLaterStageConflict: true,
+      },
+    };
+  } catch {
+    return reject("legacy S15 recovery evidence is unavailable or malformed");
+  }
+}
+
 export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {};
   let failure = state.failure || job?.failure;
@@ -1688,6 +1779,9 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
     return {eligible: false, reason: "terminal recovery already attempted for this failure/authority pair"};
+  const legacyS15 = legacyS15FailureProvenanceEligibility({root: context.root, job, failure, authority});
+  if (legacyS15.eligible)
+    return legacyS15;
   const knownS05TranscriptionFailure = failure.stage === "S05" &&
     failure.classification === "nonretryable" &&
     failure.message === "transcribe exit: exit 1";
@@ -3279,6 +3373,10 @@ export class AutopilotSupervisor {
             // a missing object while creating the one-shot recovery receipt.
             failureEngineCommit: previous.engineContract?.commit || null,
             failureFingerprint: eligibility.failureFingerprint,
+            // Legacy S15 recovery is authorized by a new committed supervisor contract.
+            // Keep its proof on the new receipt; never add provenance to the preserved
+            // historical failure object itself.
+            legacyProvenance: eligibility.legacyProvenance || null,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
           // Clear its progress when this newer terminal authority is claimed; otherwise the
