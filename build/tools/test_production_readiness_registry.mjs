@@ -41,9 +41,13 @@ for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "sty
 assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
-  assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
-  assert.equal(registry.capabilities[id].productionProven, false);
+  assert.equal(registry.capabilities[id].state, "TESTED", `${id} must stay wired into the hash-bound creative contract and regression-tested`);
+  assert.equal(registry.capabilities[id].productionProven, false, `${id} is not production-proven until a real current-engine episode exercises it`);
 }
+assert.match(registry.capabilities["transition-policy"].activation, /WIRED_INTO_RESOLVED_CREATIVE_CONTRACT/);
+assert.match(registry.capabilities["audio-event-policy"].activation, /WIRED_INTO_RESOLVED_CREATIVE_CONTRACT/);
+assert.match(registry.capabilities["narrative-intelligence-policy"].activation, /WIRED_INTO_RESOLVED_CREATIVE_CONTRACT/);
+assert.equal(registry.capabilities["presenter-mode-policy"].activation, "FACELESS_WIRED_AVATAR_ADAPTER_REQUIRED");
 
 for (const id of ["bluesminds-review-route", "agentrouter-review-route", "orcarouter-review-route"]) {
   assert.equal(registry.capabilities[id].activation, "UNQUALIFIED", `${id} must stay disabled until live key-bound qualification evidence exists`);
@@ -77,4 +81,4 @@ const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
-console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
+console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, wired/tested dynamic creative policies, truthful portability/tooling lifecycle, package reachability, external-gateway qualification boundary)");
