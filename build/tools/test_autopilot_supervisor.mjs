@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure,classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,createNpmPackageLauncher,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -26,6 +26,8 @@ assert.match(reviewSource, /reviewScope === "reconciliation-only"/, "reconciliat
 assert.match(supervisorSource, /marker\.batchHash === currentCandidates\.batchHash/, "legacy interrupted marker migration is bound to the live candidate batch");
 assert.match(supervisorSource, /job\.state\?\.lastProgressStage === "S14"/, "legacy interrupted marker migration is bound to the S14 boundary");
 assert.match(supervisorSource, /actionWindowPoolMaterializationAttempts/, "existing-pool action recovery has its own bounded counter");
+assert.match(supervisorSource, /legacyS15FailureProvenanceEligibility/, "legacy S15 recovery has a dedicated provenance eligibility proof");
+assert.match(supervisorSource, /legacyProvenance: eligibility\.legacyProvenance \|\| null/, "legacy S15 recovery writes a new receipt without mutating the historical failure");
 assert.match(fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_history_media.mjs"), "utf8"), /ACTION WINDOW RECOVERY: materializing/, "S14 consumes only the exact current-batch action recovery pairs");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
@@ -509,6 +511,85 @@ const addAt=(r,id="proof-job",episode="EP777")=>{writeAt(r,`production/inbox/${i
 const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
+
+// Legacy S15 provenance is recoverable only from the exact preserved lineage and current
+// S14/S15 evidence. These fixtures never touch the real EP002 runtime files.
+{
+  const r = proofRoot();
+  const batchHash = "a".repeat(64);
+  const failure = {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-19T15:10:06.067Z"};
+  const state = {
+    status: "failed-nonretryable",
+    lastProgressStage: "S14",
+    failure,
+    terminalRecovery: {stage: "S15", reason: "bounded S15 action-window existing-pool materialization", authorityCommit: "older-authority", authorityPinnedAt: "2026-08-19T15:05:39.612Z", failureRecordedAt: "2026-08-19T14:46:53.536Z", failureEngineCommit: null, failureFingerprint: "b".repeat(64)},
+    qualityGapRecovery: {batchHash, typedRecovery: {status: "exhausted", assignmentActionAttempts: 1, actionWindowAttempts: 1, actionWindowPoolMaterializationAttempts: 1}},
+  };
+  writeAt(r, "build/episode_cursor.json", {schemaVersion: 2, episode: "EP002", stage: {id: "S15", status: "FAILED_RETRYABLE", nextStageId: "S16", exactCommand: "npm run history:review -- EP002"}, recovery: {lastValidCompleted: {id: "S14", name: "review-artifacts"}, episodeEvidenceValid: true, engineGateReady: true}, contextFiles: {requiredNow: ["assets/history/_review/selections.json", "assets/history/_review/review_attestation.json"]}});
+  writeAt(r, "assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {beat_one: {candidates: []}}});
+  writeAt(r, "assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  writeAt(r, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash, gaps: []});
+  const authority = {ok: true, commit: "new-legacy-s15-contract", pinnedAt: Date.parse("2026-08-20T19:04:51.779Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test"};
+  const job = {episode: "EP002", state};
+  const originalFailure = JSON.parse(JSON.stringify(failure));
+  const eligible = legacyS15FailureProvenanceEligibility({root: r, job, failure, authority});
+  assert.equal(eligible.eligible, true, "qualifying legacy S15 failure is eligible under a newer authorized contract");
+  assert.equal(eligible.reason, "bounded S15 legacy provenance recovery", "legacy S15 recovery has a distinct bounded reason");
+  assert.equal(eligible.legacyProvenance.priorAuthorityCommit, "older-authority", "recovery proof identifies the older authority");
+  assert.equal(eligible.legacyProvenance.newAuthorityCommit, authority.commit, "recovery proof identifies the new contract");
+  assert.equal(eligible.legacyProvenance.s14EvidenceValid, true, "recovery proof records valid S14 evidence");
+  assert.deepEqual(failure, originalFailure, "eligibility does not mutate the preserved historical failure");
+  assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has(eligible.reason), false, "legacy recovery does not enter the generic typed-replay route");
+
+  const contemporary = JSON.parse(JSON.stringify(job));
+  delete contemporary.state.terminalRecovery;
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: contemporary, authority}).eligible, false, "contemporary missing provenance without legacy lineage remains ineligible");
+  assert.equal(terminalRepairEligibility(contemporary, authority, {root: r}).eligible, false, "generic terminal replay remains prohibited when the legacy proof is absent");
+  const nonS15 = JSON.parse(JSON.stringify(job));
+  nonS15.state.failure.stage = "S14";
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: nonS15, authority}).eligible, false, "non-S15 legacy failures do not enter the S15 compatibility route");
+  const invalidS14 = JSON.parse(JSON.stringify(job));
+  writeAt(r, "build/episode_cursor.json", {schemaVersion: 2, episode: "EP002", stage: {id: "S15", status: "FAILED_RETRYABLE", nextStageId: "S16"}, recovery: {lastValidCompleted: {id: "S13", name: "wrong-boundary"}, episodeEvidenceValid: false, engineGateReady: true}, contextFiles: {requiredNow: ["assets/history/_review/selections.json", "assets/history/_review/review_attestation.json"]}});
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: invalidS14, authority}).eligible, false, "invalid S14 evidence prevents legacy S15 recovery");
+  writeAt(r, "build/episode_cursor.json", {schemaVersion: 2, episode: "EP002", stage: {id: "S16", status: "COMPLETED", nextStageId: "S17"}, recovery: {lastValidCompleted: {id: "S15", name: "media-review"}, episodeEvidenceValid: true, engineGateReady: true}, contextFiles: {requiredNow: []}});
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job, authority}).eligible, false, "later-stage cursor evidence prevents legacy S15 recovery");
+  fs.rmSync(r, {recursive: true, force: true});
+}
+
+// The supervisor, rather than a direct S15 command, consumes the legacy authorization and
+// records the new proof on the recovery receipt while preserving the old failure fields.
+{
+  const r = proofRoot();
+  const batchHash = "c".repeat(64);
+  addAt(r, "legacy-s15-supervisor", "EP002");
+  const inbox = path.join(r, "production/inbox", "legacy-s15-supervisor");
+  const dir = path.join(r, "production/jobs", "legacy-s15-supervisor");
+  fs.mkdirSync(path.dirname(dir), {recursive: true});
+  fs.renameSync(inbox, dir);
+  writeAt(r, "build/gate_manifest.json", {schemaVersion: 1, commit: "new-legacy-s15-contract", pinnedAt: "2026-08-20T19:04:51.779Z", pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", reapproval: {kind: "delegated-build"}});
+  writeAt(r, "build/episode_cursor.json", {schemaVersion: 2, episode: "EP002", stage: {id: "S15", status: "FAILED_RETRYABLE", nextStageId: "S16"}, recovery: {lastValidCompleted: {id: "S14"}, episodeEvidenceValid: true, engineGateReady: true}, contextFiles: {requiredNow: ["assets/history/_review/selections.json", "assets/history/_review/review_attestation.json"]}});
+  writeAt(r, "assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {beat_one: {candidates: []}}});
+  writeAt(r, "assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  writeAt(r, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash, gaps: []});
+  const failure = {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-19T15:10:06.067Z"};
+  const job = jobAt(r, "legacy-s15-supervisor");
+  job.episode = "EP002";
+  job.state = {status: "failed-nonretryable", startupComplete: true, lastProgressStage: "S14", failure, terminalRecovery: {stage: "S15", reason: "bounded S15 action-window existing-pool materialization", authorityCommit: "older-authority", authorityPinnedAt: "2026-08-19T15:05:39.612Z", failureRecordedAt: "2026-08-19T14:46:53.536Z", failureEngineCommit: null, failureFingerprint: "d".repeat(64)}, qualityGapRecovery: {batchHash, typedRecovery: {status: "exhausted", assignmentActionAttempts: 1, actionWindowAttempts: 1, actionWindowPoolMaterializationAttempts: 1}}};
+  fs.writeFileSync(path.join(dir, "job.json"), JSON.stringify(job, null, 2));
+  const calls = [];
+  const retryStage = {id: "S15", retryIdentity: "media-review", persistentSupervisor: {workflow: [{id: "review", kind: "provider-review", packageScript: "media:review:llm", args: []}]}};
+  const supervisor = new AutopilotSupervisor({root: r, gitHead: "new-legacy-s15-contract", executor: {resolve: () => retryStage, runPackage: ({script}) => {calls.push(script); return {ok: true};}}, reasoningAdapter: {run: () => ({ok: true})}});
+  const result = supervisor.run();
+  const after = jobAt(r, "legacy-s15-supervisor");
+  assert.equal(result.status, "no-progress", "supervisor consumes legacy authorization and resumes the current S15 boundary");
+  assert.deepEqual(calls, ["media:review:llm"], "legacy recovery invokes S15 through the supervisor exactly once");
+  assert.equal(after.state.terminalRecovery.reason, "bounded S15 legacy provenance recovery", "new recovery receipt records the bounded legacy reason");
+  assert.equal(after.state.terminalRecovery.legacyProvenance.newAuthorityCommit, "new-legacy-s15-contract", "new recovery receipt records the authorizing commit");
+  assert.equal(after.state.failure, null, "successful supervisor retry clears only the current failure");
+  assert.equal(after.state.failureHistory.at(-1).batchHash, batchHash, "historical S15 failure remains in recovery history");
+  assert.equal(after.state.failureHistory.at(-1).message, failure.message, "historical failure message is preserved semantically");
+  fs.rmSync(r, {recursive: true, force: true});
+}
 
 // A host capability blocker is dormant, not a hot retry loop: the same fingerprint is reported
 // once with a bounded next-probe time, and no package/worker is launched until that window opens.
