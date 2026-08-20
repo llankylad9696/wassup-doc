@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "defaultMode": "faceless",
+  "modes": {
+    "faceless": {"label":"Faceless","productionState":"ACTIVE","requires":[],"maxRuntimeShare":1,"rules":["Narration is carried by evidence, sourced media, designed scenes and generated illustrative residuals when eligible.","Do not create a fake host/presenter merely to fill a visual gap."]},
+    "ai_avatar": {"label":"AI avatar presenter","productionState":"ADAPTER_REQUIRED","requires":["presenter.avatar_id","presenter.provider_id","presenter.voice_id"],"maxRuntimeShare":0.7,"rules":["Fail closed when the selected provider/adapter or avatar asset is unavailable; never silently fall back to an invented avatar.","Avatar windows are authored storyboard decisions, not a universal layer over every beat.","Do not cover primary evidence, product labels, charts, documents or source attribution with the presenter.","Lip-sync/provider output must enter the normal asset registration, provenance, review and census path."]},
+    "hybrid_avatar": {"label":"Hybrid avatar + faceless","productionState":"ADAPTER_REQUIRED","requires":["presenter.avatar_id","presenter.provider_id","presenter.voice_id"],"maxRuntimeShare":0.35,"rules":["Reserve presenter windows for hook, chapter orientation, commentary or CTA where the channel profile benefits from a recurring host.","Evidence-first beats remain faceless unless a composed picture-in-picture treatment is explicitly authored and safe.","Presenter use must respect face-safe zones, captions, annotations and source labels."]}
+  },
+  "safeLayout": {"minimumFaceInsetPx1080p":64,"captionCollisionForbidden":true,"sourceLabelCollisionForbidden":true,"trackedAnnotationCollisionForbidden":true,"evidenceOcclusionForbidden":true},
+  "architecture": "Presenter mode is orthogonal to style profile and domain strategy. A finance explainer can be faceless, avatar-led or hybrid without forking the universal engine or duplicating the finance profile."
+}
