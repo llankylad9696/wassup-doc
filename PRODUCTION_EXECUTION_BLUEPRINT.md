@@ -110,7 +110,7 @@ The machine map owns exact scripts, evidence, owners, transitions, and condition
 | S11 | Independent owned-library review | Separate-run current plan/inventory attestation proves picks or local misses. |
 | S12 | Candidate acquisition | Immutable complete candidate batch; `candidate_checkpoint.json` preserves byte-identical completed work after interruption while remaining non-usable until a full current batch is published. |
 | S13 | Global shortlist/assignment | Reuse-aware globally feasible shortlist from current candidate identity graph; minimal genuine comparisons. |
-| S14 | Review artifact materialization | Only changed/missing current candidates produce previews/strips/waveforms; current batch identity is preserved. |
+| S14 | Review artifacts | Only changed/missing current candidates produce previews/strips/waveforms; current batch identity is preserved. |
 | S15 | Independent media review | Actual media is reviewed independently; only a globally valid final assignment unlocks S16. Recovery is typed, bounded, and never falls through to unbounded generic widening. |
 | S16 | Apply final selections | Only current `FINAL_SELECTED`/attested assets are materialized and registered. Provisional selections are not applicable. |
 | S17 | Generated residuals (conditional) | Only explicitly terminal-attested generation-eligible residuals may be generated, registered and independently reviewed. Evidence-bearing factual gaps remain fail-closed/source work. |
