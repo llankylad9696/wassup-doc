@@ -33,6 +33,35 @@ assert.equal(trueCrime.profiles.dominant, "true_crime", "registered exact format
 assert.match(trueCrime.foley.character, /tense|sparse/i);
 assert.ok(trueCrime.safetyConstraints.some((value) => /victims treated with dignity/i.test(value)), "true-crime safety rule must survive resolution");
 
+const finance = resolveCreativeContract(root, {
+  channelProfile: {
+    primary_niche: "macro and industry analysis",
+    niche_id: "macro-industry",
+    domain_strategy: "generic",
+    format_id: "business-finance",
+    profile_mix: { business_finance: 0.75, explainer: 0.25 },
+    audience: { language: "en-GB" },
+    editorial: { evidence_burden: "high" },
+  },
+});
+assert.equal(finance.profiles.dominant, "business_finance");
+assert.deepEqual(Object.keys(finance.profiles.mix).sort(), ["business_finance", "explainer"]);
+assert.ok(finance.pacing.cutsPerMinute.every(Number.isFinite));
+
+const sleep = resolveCreativeContract(root, {
+  channelProfile: {
+    primary_niche: "relaxing history",
+    niche_id: "sleep-history",
+    domain_strategy: "generic",
+    format_id: "sleep-documentary",
+    profile_mix: {},
+    audience: { language: "fr-FR" },
+    editorial: {},
+  },
+});
+assert.equal(sleep.profiles.dominant, "sleep_documentary", "same engine should resolve a slow-format profile from project data");
+assert.notDeepEqual(sleep.pacing.cutsPerMinute, finance.pacing.cutsPerMinute, "different channels/formats must resolve different creative envelopes without source edits");
+
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "unknown-format", profile_mix: {} },
 }), /refuse silent style fallback/i, "unknown formats may not silently inherit documentary/grocery styling");
@@ -40,9 +69,8 @@ assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "documentary", profile_mix: { imaginary_profile: 1 } },
 }), /unknown style profile imaginary_profile/i, "unknown explicit profile IDs must fail closed");
 
-// PORTABILITY: the registry is extensible. The former assertion froze the repository to exactly
-// four profiles and therefore failed whenever a new legitimate channel profile was installed.
-// Assert the invariant instead: core profiles remain present, IDs are unique, and every registered
+// PORTABILITY: the registry is extensible. Assert the invariant rather than freezing this regression
+// to an exact profile count: core profiles remain present, IDs are unique, and every registered
 // profile resolves to an actual style-profile file.
 const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/style_profile_registry.json"), "utf8"));
 const registeredIds = registry.profiles.map((item) => item.id);
@@ -54,8 +82,12 @@ for (const id of registeredIds)
 assert.ok(registeredIds.includes("travel_geography"), "travel/geography portability profile should be installed");
 assert.ok(registeredIds.includes("science_tech"), "science/technology portability profile should be installed");
 assert.ok(registeredIds.includes("consumer_investigation"), "consumer investigation portability profile should be installed");
+assert.ok(registeredIds.includes("narrative_story"), "narrative storytelling portability profile should be installed");
+assert.ok(registeredIds.includes("sleep_documentary"), "sleep/low-arousal portability profile should be installed");
 
 const template = JSON.parse(fs.readFileSync(path.join(root, "build/intelligence/channel_profile.json.template"), "utf8"));
-assert.ok(Object.hasOwn(template.profile_mix, "true_crime"), "canonical template must expose the built-in true-crime profile");
+assert.equal(typeof template.profile_mix, "object");
+assert.equal(Object.keys(template.profile_mix).length, 0, "canonical template must not freeze future projects to a hardcoded subset of registered profiles");
+assert.match(template._profile_mix, /ANY IDs registered in build\/config\/style_profile_registry\.json/i);
 
-console.log("test_creative_director: PASS (extensible profile registry, hybrid normalization, fail-closed aliases, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (registry-driven project profiles, hybrid normalization, cross-format envelopes, fail-closed aliases, CTA/geography/attribution contract)");
