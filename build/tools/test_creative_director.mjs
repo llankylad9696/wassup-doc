@@ -15,8 +15,29 @@ const documentary = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
+assert.equal(documentary.version, 2);
 assert.equal(documentary.profiles.dominant, "documentary");
 assert.equal(documentary.profiles.mix.documentary, 1);
+assert.equal(documentary.presenter.mode, "faceless", "omitting presenter config must resolve through the active policy default rather than hardcoded channel logic");
+assert.ok(documentary.transitions.families["hard-cut"], "transition policy families must be wired into the resolved contract");
+assert.ok(Number(documentary.transitions.ceilings.accentTransitionsPerMinute) > 0, "transition ceilings must be data-driven and present");
+assert.ok(documentary.foley.categories["evidence-tick"], "audio-event categories must be wired into the resolved contract");
+assert.ok(Number(documentary.foley.ceilings.eventsPerBeatMax) >= 1, "audio-event ceilings must be present");
+assert.ok(Array.isArray(documentary.hook.mustDeclare) && documentary.hook.mustDeclare.includes("promise"), "narrative hook contract must be wired");
+assert.equal(documentary.retention.narrative.openLoops.closeBeforeEndRequired, true, "open-loop policy must reach downstream creative data");
+for (const policyKey of ["transitionPolicy", "audioEventPolicy", "narrativeIntelligence", "presenterModes"]) {
+  assert.match(documentary.provenance[policyKey].sha256, /^[a-f0-9]{64}$/i, `${policyKey} must be hash-bound into creative-contract provenance`);
+}
+assert.throws(() => resolveCreativeContract(root, {
+  channelProfile: {
+    format_id: "documentary",
+    profile_mix: {},
+    presenter: {mode: "ai_avatar", avatar_id: "avatar", provider_id: "provider", voice_id: "voice"},
+  },
+}), /adapter must be installed and activated before use/i, "non-active presenter modes must fail closed instead of silently becoming faceless or partially enabled");
+assert.throws(() => resolveCreativeContract(root, {
+  channelProfile: {format_id: "documentary", profile_mix: {}, presenter: {mode: "imaginary-presenter"}},
+}), /unknown presenter mode/i, "unknown presenter identities must fail closed");
 
 const alias = resolveCreativeContract(root, {
   channelProfile: {
@@ -95,5 +116,6 @@ assert.match(
   /ANY IDs(?: or aliases)? registered in build\/config\/style_profile_registry\.json/i,
   "channel template must allow the full registered style-profile namespace, including aliases when supported",
 );
+assert.equal(template.presenter.mode, "faceless", "canonical template should expose the active portable presenter default");
 
-console.log("test_creative_director: PASS (validated registry-owned aliases, canonical hybrid normalization, cross-format envelopes, fail-closed identities, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (registry-owned aliases, hybrid normalization, policy-bound transitions/audio/narrative/presenter data, fail-closed identities, CTA/geography/attribution contract)");
