@@ -7,24 +7,21 @@
 // HARDCODED drift by the next gated tool that runs (e.g. storyboard_cycle.mjs's own gate check
 // on --submit-revision), the same one-run bootstrap exposure production_mode.mjs itself has.
 //
-// PROBLEM THIS SOLVES: S20 (storyboard revision cycles) requires a fully hand-authored beats[]
-// document satisfying build/tools/storyboard.mjs's ~840-line validateBeats() -- per-beat cue,
-// visual_intent, media binding, motion grammar, pacing-plan fit, hero-moment cadence, plus
-// document-level nicheConfirmation/footageResearch/bgmSelection. Hand-typing this for 150-250
-// beats per episode is the single largest manual-authoring bottleneck in the whole pipeline, and
-// every field it needs is ALREADY present in artifacts S08-S19 produced (media_census.json,
-// media_plan.json, history_manifest.json, channel_profile.json, the locked music selection).
-// This tool mechanically assembles the ~90% that is pure data transcription from those artifacts,
-// so the agent only spends effort on the ~10% that is real editorial judgment (hero-moment
-// placement, findings between revisions). Reusable for every future episode unchanged --
-// only the --plan/--census/--manifest inputs differ per episode.
+// PROBLEM THIS SOLVES: S21 (storyboard revision cycles) requires a fully authored beats[] document
+// satisfying build/tools/storyboard.mjs's strict validation -- per-beat cue, visual_intent, media
+// binding, motion grammar, pacing-plan fit, hero-moment cadence, plus document-level editorial
+// structure. Hand-typing this for 150-250 beats per episode is a major authoring bottleneck and
+// most required fields already exist in S08-S20 artifacts. This tool assembles the deterministic
+// scaffold so the author spends effort on genuine editorial judgment. It is reusable across future
+// episodes/projects: behavior comes from channel/style/creative-contract data, not Grocery Verdict
+// source edits.
 //
 // Usage:
 //   node build/tools/author_storyboard_draft.mjs --out build/storyboard/draft_storyboard.json
 //     [--census build/storyboard/media_census.json] [--plan build/media_plan.json]
 //     [--manifest assets/history/history_manifest.json]
 //     [--music-manifest assets/audio/music/music_manifest.json]
-//     [--style-profile listicle_senior]
+//     [--style-profile <registered-profile-id>]
 //
 // Output is the raw storyboard object (episode/styleProfile/.../beats[]) -- NOT wrapped in a
 // storyboard_cycle.mjs revision-input envelope. Wrap it yourself (add revisionSummary,
@@ -34,6 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import { resolveCreativeContract } from "./lib/creative_director.mjs";
 import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
   loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
@@ -44,23 +42,41 @@ const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = (flag, fallback) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : fallback; };
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+const shaFile = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 
 const censusPath = path.resolve(ROOT, value("--census", "build/storyboard/media_census.json"));
 const planPath = path.resolve(ROOT, value("--plan", "build/media_plan.json"));
 const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/history_manifest.json"));
 const musicManifestPath = path.resolve(ROOT, value("--music-manifest", "assets/audio/music/music_manifest.json"));
 const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence.json");
-const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
+const creativeContractPath = path.resolve(ROOT, "build", "creative_contract.json");
 const outPath = path.resolve(ROOT, value("--out", "build/storyboard/draft_storyboard.json"));
 
 const census = readJson(censusPath);
 const plan = readJson(planPath);
 const manifest = readJson(manifestPath);
 const intel = readJson(intelPath);
-const documentaryProfile = readJson(documentaryProfilePath);
-const transitionDefault = documentaryProfile.shotRules?.transitionDefault || "hard-cut";
 const channelProfile = readJson(channelProfilePath);
+
+// TRANSITION DEFAULT IS CREATIVE-CONTRACT OWNED (2026-08-20 portability closeout). The prior
+// scaffold read build/config/documentary_profile.json, a Grocery Verdict-specific compatibility
+// profile, solely to obtain transitionDefault="hard-cut". That made every future channel depend on
+// one project's legacy profile even though S07 already resolves a channel-neutral creative
+// contract. Reuse a current bound contract when possible so an in-flight episode does not need an
+// upstream replay merely because the engine was upgraded; otherwise resolve the contract in-memory
+// from current channel/profile/policy data. The scaffold supplies only the safe default. S21's
+// author may choose a visible transition only for a semantic reason under transition_policy.json.
+let creativeContract = null;
+if (fs.existsSync(creativeContractPath)) {
+  const candidate = readJson(creativeContractPath);
+  if (candidate?.provenance?.channelProfile?.sha256 === shaFile(channelProfilePath) && candidate?.transitions?.default) {
+    creativeContract = candidate;
+  }
+}
+if (!creativeContract) creativeContract = resolveCreativeContract(ROOT, { channelProfile });
+const transitionDefault = creativeContract?.transitions?.default;
+if (!transitionDefault) throw new Error("author_storyboard_draft: resolved creative contract has no transition default");
 
 // STYLE PROFILE IS CHANNEL-DERIVED, NOT A CLI DEFAULT (2026-08-05). This file already computed the
 // dominant profile from channel_profile.json's weighted profile_mix -- but only to write the
@@ -157,15 +173,6 @@ function isLiteralEvidence(manifestEntry) {
   if (!reason || THEMATIC_FALLBACK_RE.test(reason)) return false;
   return LITERAL_EVIDENCE_RE.test(reason);
 }
-// PORTABILITY (2026-08-06): the layered-blur rationale used to index the style profile's rules by
-// the literal key "product/food still", which exists ONLY in listicle_senior.json. Every other
-// profile (documentary, true_crime, explainer -- all shipped in build/style_profiles/) has a rule
-// covering the same treatment under its own niche-appropriate key ("single flattened editorial
-// still", "single flattened location or evidence photo", "single flattened photo"), so a non-food
-// channel emitted the string "undefined -- applied to this ... still" into every such beat's
-// motionRationale. Look the rule up by the TREATMENT it prescribes instead of by one channel's key
-// name; if the profile has no rule mentioning the treatment at all, say so plainly rather than
-// interpolating undefined.
 function ruleTextFor(treatment) {
   const rules = style.motionGrammar?.rules || {};
   for (const [key, text] of Object.entries(rules)) {
@@ -174,16 +181,7 @@ function ruleTextFor(treatment) {
   return `profile "${style.id}" declares no motionGrammar rule mentioning ${treatment}`;
 }
 const MOTION_ALT_IMAGE = ["detail-push", "lateral-drift"];
-// Counts CONSECUTIVE IMAGE beats regardless of productionClass -- resets only when a video or
-// designed-scene beat interrupts the run. This targets the actual same-VISUAL-KIND runs the
-// pattern-fatigue check measures (up to 6 consecutive image beats on EP001's real census), not
-// same-productionClass runs, which are frequently shorter and under-trigger the rotation.
 const _runState = { count: 0 };
-// Short-beat override (2026-08-03, review-3 finding: layered-blur/lateral-drift's dual-layer or
-// larger drift motion is imperceptible on a beat this brief; a beat this short is span-locked to
-// its narration timing, so the fix is treatment choice, not duration). detail-push is the simplest
-// single-axis push in the treatment set and the only one already used as the hero-beat escalation
-// (see the HERO fix above) precisely because it reads fastest at a short hold.
 const SHORT_BEAT_SEC = 3.0;
 function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates, span} = {}) {
   if (!isImage) { _runState.count = 0; return undefined; }
@@ -191,11 +189,6 @@ function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandid
   const cutoutFile = path.join("assets", "cutouts", `${allocationId}.png`);
   if (allocationId && fs.existsSync(path.resolve(ROOT, cutoutFile))) return {treatment: "parallax-2.5d", foregroundFile: cutoutFile};
   if (isLiteralEvidence(manifestEntry)) return {treatment: "contextual-evidence"};
-  // provenance-frame modifier (2026-07-27, image_treatment_policy.json addition): collage-build
-  // beats genuinely stitch 3-5 distinct real images that were sourced independently -- exactly the
-  // mismatched-provenance/resolution case research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md
-  // finding #4 documented a shared vignette/border frame unifying. Auto-attach it here rather than
-  // leaving it as an unused config entry, since every collage-build beat genuinely qualifies.
   if (Array.isArray(collageCandidates) && collageCandidates.length >= 3 && collageCandidates.length <= 5) return {treatment: "collage-build", collageFiles: collageCandidates, motionModifiers: ["provenance-frame"]};
   if (typeof span === "number" && span < SHORT_BEAT_SEC) return {treatment: "detail-push", shortBeatOverride: true};
   if (_runState.count % 3 === 0) return {treatment: MOTION_ALT_IMAGE[(Math.floor(_runState.count / 3) - 1) % MOTION_ALT_IMAGE.length]};
@@ -285,16 +278,9 @@ const beats = allocations.map((allocation, index) => {
   };
 });
 
-// Hero-moment cadence: 1-4 per 5-minute window (intel.timeline.heroMomentsPerFiveMinutes).
 const durationSec = census.durationSec;
 const windows = Math.ceil(durationSec / 300);
 const heroMin = intel.timeline.heroMomentsPerFiveMinutes.min;
-// SPREAD-ACROSS-WINDOW SELECTION (2026-07-19, revision-2 fix): picking the first N candidates in
-// chronological order clusters hero moments right at the window's opening seconds (confirmed on
-// EP001's revision-1 draft: window 3's two hero beats landed 4.9s apart, both within the first 10s
-// of a 278s window) -- a hero moment is meant to ANCHOR its window, which a beat needs real
-// separation to do. Pick evenly spaced positions across the candidate pool's own chronological
-// order instead of the first K.
 function spreadPick(candidates, k) {
   const sorted = [...candidates].sort((a, b) => a.timelineStartSec - b.timelineStartSec);
   if (sorted.length <= k) return sorted;
@@ -316,12 +302,6 @@ for (let w = 0; w < windows; w++) {
   }
 }
 
-// Hero-beat visual differentiation (2026-08-03, independent-review finding): heroMoment is decided
-// AFTER motionTreatment is picked above, so a hero beat previously got the same treatment as any
-// other beat of its type -- no visual signal that this is the anchor moment for its window. Keep
-// timing untouched (it is locked to narration/census timing; stretching it would desync audio,
-// which is a worse defect than a plain hold), but intensify the still treatment to the strongest
-// tier and record why, so hero status is visually legible without changing the cut.
 for (const b of beats) {
   if (!b.heroMoment) continue;
   if (b.media.mediaType === "image" && b.media.motionTreatment && b.media.motionTreatment !== "parallax-2.5d") {
@@ -344,25 +324,6 @@ const beatDecisions = beats.map((b) => ({
 
 for (const b of beats) { delete b._pacing; delete b._productionClass; }
 
-// EDITORIAL LAYER (2026-08-09, Phase 3.0 slice B). This tool assembles what is transcription and
-// leaves what is judgment to the author -- editorialScenes[] is entirely judgment (card copy,
-// placement, chapter grouping), so it is never generated here. Three states stay separate:
-//
-//   authoring scaffold  ->  authored payload  ->  locked valid storyboard
-//
-// --emit-editorial-scaffold writes the REQUIREMENTS (which slots, which item numbers, which field
-// shapes, what may not be authored), derived wholly from legacy_data_contract.json. That file is
-// prompt/worklist input; it is not a storyboard and is never embedded in one.
-// --editorial reads a COMPLETED payload back and embeds it, but only after it passes the same
-// strict slice-A validation the lock gate applies. An incomplete authoring response is a failed
-// run, not a draft to be locked later: this tool refuses it rather than writing a storyboard whose
-// invalidity is meant to be read as a to-do list. Without --editorial the draft simply carries no
-// editorial layer, which is a legitimate pre-authoring draft state (the gate requires the layer at
-// "final", not before) rather than a half-written one.
-// The evidence a stat's NUMBER must come from: the script package's drawable claims and the
-// canonical transcript. Never hardcodes an episode id -- it resolves from the census, per
-// build/tools/CLAUDE.md. Fails closed by construction: if neither source is present the corpus is
-// empty and every authored stat is reported as untraceable, rather than all of them passing.
 const statCorpus = () => {
   const ep = String(census.episode || "");
   const parts = [];
@@ -377,17 +338,6 @@ const statCorpus = () => {
 
 const editorialScaffoldOut = value("--emit-editorial-scaffold");
 const editorialPayloadPath = value("--editorial");
-// THE EPISODE'S ITEM SET, from explicit script structure (2026-08-09, Phase 3.0 slice D).
-//
-// This used to be `beats.map(b => itemNumberForBeat(b.id))` over the STORYBOARD allocation beats, so
-// the scaffold's item list depended on how those ids were spelled. On EP900 (`item_3_shot001`) that
-// regex matched nothing, the scaffold published `itemNumbers: []`, and validateEditorialScenes()'s
-// coverage check would then have rejected every authored item scene as belonging to no item -- a
-// silent empty item set presented to the author as their mistake.
-//
-// The item set is now read from the authored script beats, where the user decision places it, and it
-// FAILS CLOSED: an unreadable item set stops the run here, before any creative authoring happens,
-// rather than becoming the empty one.
 const scriptBeatsFile = path.join(ROOT, "scripts", String(census.episode || ""), "beats.json");
 let itemNumbers;
 try {
@@ -422,17 +372,11 @@ if (editorialPayloadPath) {
   const scenes = Array.isArray(payload) ? payload : payload.editorialScenes;
   if (!Array.isArray(scenes)) { console.error(`author_storyboard_draft: --editorial ${path.relative(ROOT, p)} has no editorialScenes[] array`); process.exit(1); }
   const doc = { editorialScenes: scenes };
-  // Validated at "final" strictness deliberately: an editorial layer that could not lock has no
-  // business being embedded, and catching it here names the missing slot instead of surfacing it
-  // much later as an unguarded gen.mjs dereference.
   const errs = validateEditorialScenes({
     doc, stage: "final", policy: intel.editorialScenes, contract: editorialContract,
     durationSec, continuity: Number(intel.timeline?.continuityToleranceSec || 0.05), hasSubstance,
     expectedItemNumbers: itemNumbers,
   });
-  // Stat values are the one authored field with a sourced half: the number must be SELECTED from
-  // the script or transcript, never composed. Checked here because this is the first stage that
-  // has both the authored payload and the evidence corpus open.
   errs.push(...checkStatTraceability({ doc, contract: editorialContract, corpus: statCorpus() }));
   if (errs.length) {
     for (const e of errs) console.error(`  ✘ ${e}`);
