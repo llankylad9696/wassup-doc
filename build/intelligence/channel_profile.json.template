@@ -10,6 +10,13 @@
   "format": null,
   "_profile_mix": "AGENT: weights may use ANY IDs or aliases registered in build/config/style_profile_registry.json. Positive weights are canonicalized, duplicate aliases for the same profile are combined, and weights are normalized at runtime. New formats are data files under build/style_profiles/ plus a registry entry, never universal-engine forks. Leave {} only when format_id/format exactly matches a registered alias and you intentionally want one inferred profile.",
   "profile_mix": {},
+  "_presenter": "AGENT: presenter mode is independent from niche/style. Use faceless unless a registered ACTIVE presenter adapter is intentionally configured. ai_avatar and hybrid_avatar fail closed while their adapter state is ADAPTER_REQUIRED; never invent or silently substitute a host.",
+  "presenter": {
+    "mode": "faceless",
+    "avatar_id": null,
+    "provider_id": null,
+    "voice_id": null
+  },
   "audience": {
     "age_range": null,
     "knowledge_level": null,
