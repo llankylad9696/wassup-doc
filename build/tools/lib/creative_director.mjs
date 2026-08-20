@@ -7,6 +7,7 @@ const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(
 const uniq = (items) => [...new Set(items.filter(Boolean))];
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
 const round = (value, digits = 3) => Number(Number(value).toFixed(digits));
+const normalizeAliasToken = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, "-");
 
 function weightedScalar(entries, getter) {
   let value = 0;
@@ -30,15 +31,53 @@ function loadRegistry(root) {
   const file = path.join(root, "build", "config", "style_profile_registry.json");
   if (!fs.existsSync(file)) throw new Error("creative-director: missing build/config/style_profile_registry.json");
   const registry = json(file);
+  if (!Number.isInteger(Number(registry.version)) || Number(registry.version) < 1) {
+    throw new Error("creative-director: style profile registry needs a positive integer version");
+  }
   if (!Array.isArray(registry.profiles) || registry.profiles.length < 1) throw new Error("creative-director: style profile registry has no profiles");
+
+  // Portability depends on this registry being an unambiguous data authority. A duplicate profile
+  // id, two profiles claiming the same normalized alias, or a registered profile whose file is
+  // missing would otherwise make a future channel resolve differently depending on array order.
+  // Validate the complete registry up front instead of discovering those defects only when a
+  // particular profile happens to become dominant.
+  const ids = new Set();
+  const aliasOwners = new Map();
+  for (const [index, item] of registry.profiles.entries()) {
+    if (!item || typeof item !== "object") throw new Error(`creative-director: style profile registry row ${index + 1} is not an object`);
+    const id = String(item.id || "").trim();
+    if (!id) throw new Error(`creative-director: style profile registry row ${index + 1} has no id`);
+    if (ids.has(id)) throw new Error(`creative-director: duplicate style profile id ${id}`);
+    ids.add(id);
+    if (item.aliases !== undefined && !Array.isArray(item.aliases)) {
+      throw new Error(`creative-director: style profile ${id} aliases must be an array`);
+    }
+    for (const alias of uniq([id, ...(item.aliases || [])]).map(normalizeAliasToken)) {
+      if (!alias) throw new Error(`creative-director: style profile ${id} contains an empty alias`);
+      const owner = aliasOwners.get(alias);
+      if (owner && owner !== id) {
+        throw new Error(`creative-director: ambiguous style alias ${JSON.stringify(alias)} is registered by both ${owner} and ${id}`);
+      }
+      aliasOwners.set(alias, id);
+    }
+
+    const profileFile = path.join(root, "build", "style_profiles", `${id}.json`);
+    if (!fs.existsSync(profileFile)) {
+      throw new Error(`creative-director: registered style profile ${id} is missing ${path.relative(root, profileFile)}`);
+    }
+    const profile = json(profileFile);
+    if (profile.id !== id) {
+      throw new Error(`creative-director: ${path.relative(root, profileFile)} id=${profile.id} does not match registry id=${id}`);
+    }
+  }
   return { file, registry };
 }
 
 function resolveAlias(registry, value) {
-  const needle = String(value || "").trim().toLowerCase().replace(/\s+/g, "-");
+  const needle = normalizeAliasToken(value);
   if (!needle) return null;
   for (const item of registry.profiles) {
-    const aliases = uniq([item.id, ...(item.aliases || [])]).map((v) => String(v).toLowerCase());
+    const aliases = uniq([item.id, ...(item.aliases || [])]).map(normalizeAliasToken);
     if (aliases.includes(needle)) return item.id;
   }
   return null;
@@ -66,8 +105,16 @@ function normalizeMix(root, channelProfile, registry) {
     selected = [[inferred, 1]];
   }
 
-  const expanded = selected.map(([rawId, weight]) => {
+  // A profile may be named by its canonical id or by a registered alias. If a project supplies both
+  // forms, combine them before normalization. Object.fromEntries on duplicate canonical ids would
+  // otherwise silently overwrite one weight and make the emitted mix no longer sum to one.
+  const canonicalWeights = new Map();
+  for (const [rawId, weight] of selected) {
     const id = resolveAlias(registry, rawId) || rawId;
+    canonicalWeights.set(id, (canonicalWeights.get(id) || 0) + weight);
+  }
+
+  const expanded = [...canonicalWeights.entries()].map(([id, weight]) => {
     const loaded = loadStyleProfile(root, id);
     return { id, weight, ...loaded };
   });
