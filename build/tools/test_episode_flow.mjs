@@ -151,13 +151,13 @@ check("missing and out-of-order cues fail closed", () => {
 
 console.log("\nSTRUCTURAL");
 check("timing-bearing stages carry no private cue matcher", () => {
-  // The strategy dispatcher owns no timing logic. Both concrete planners must share the same cue
+  // The strategy dispatchers own no timing logic. Both concrete planners must share the same cue
   // library as snap and transcript verification, so moving domain logic behind dispatch cannot
   // accidentally reopen the original timing-drift defect.
   const stages = [
     "snap_timestamps.mjs",
     "author_grocery_media_plan_impl.mjs",
-    "author_media_plan_generic.mjs",
+    "author_media_plan_generic_impl.mjs",
     "verify_transcript_sync.mjs",
   ];
   for (const stage of stages) {
@@ -177,6 +177,9 @@ check("timing-bearing stages carry no private cue matcher", () => {
   assert.match(dispatch, /author_grocery_media_plan_impl\.mjs/);
   assert.match(dispatch, /author_media_plan_generic\.mjs/);
   assert.doesNotMatch(dispatch, /function\s+findCue|const\s+findCue\s*=/);
+  const genericDispatch = fs.readFileSync(path.join(HERE, "author_media_plan_generic.mjs"), "utf8");
+  assert.match(genericDispatch, /author_media_plan_generic_impl\.mjs/);
+  assert.doesNotMatch(genericDispatch, /function\s+findCue|const\s+findCue\s*=/);
 });
 check("spoken-number coverage includes the full two-digit range", () => {
   const spoken = ["twentyone","thirtyseven","fortytwo","fiftyfive","ninetynine"];
