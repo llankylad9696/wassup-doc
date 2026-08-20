@@ -92,7 +92,7 @@ Durable project state is the shared memory across agents.
 - Matching item/input identity reuses completed evidence.
 - Changed identity invalidates only dependent work.
 - Long producers must checkpoint partial progress atomically where their contract provides it.
-- A partial candidate checkpoint is resumable evidence but not a usable final candidate batch.
+- `assets/history/_review/candidate_checkpoint.json` is resumable interrupted acquisition evidence; it is not a usable final candidate batch until a complete current `candidates.json` is published.
 - Do not hand-edit job state, cursor, stage journal, lease, preflight stamp, candidate batch, selection/review attestation, terminal attestation or delivery evidence to manufacture progress.
 - A stage is complete only from current evidence/hash/run identity accepted by its real gate.
 - Fix producing artifacts/source code when a gate fails; never weaken a validator to make old output pass.
@@ -168,7 +168,7 @@ S15 is a global, typed, bounded review/assignment boundary.
 
 Episode/topic/audience/niche/channel/format/language/project variation belongs in approved runtime inputs, profiles, context and registered domain strategies/adapters.
 
-`build/config/domain_strategies.json` is the current domain boundary. Historical Grocery filenames may remain as EP002 compatibility identifiers, but specialized Grocery evidence/provider semantics must not leak into the generic route.
+`build/config/domain_strategies.json` is the current domain boundary. Historical Grocery filenames may remain as active-canary compatibility identifiers, but specialized Grocery evidence/provider semantics must not leak into the generic route.
 
 An explicit unknown strategy fails closed. A new ordinary channel/context should not require editing universal engine code.
 
