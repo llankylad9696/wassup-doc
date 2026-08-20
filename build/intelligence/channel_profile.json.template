@@ -3,6 +3,8 @@
   "primary_niche": null,
   "_niche_id": "AGENT: the key in build/config/niche_media_semantics.json whose domain vocabulary this channel's media plan should be phrased in. The channel DECLARES its niche; it does not define the niche's wording -- two channels can share a niche and express it differently.",
   "niche_id": null,
+  "_domain_strategy": "AGENT: optional explicit strategy key from build/config/domain_strategies.json. Leave null to use a registered niche_id when one exists, otherwise the channel-neutral generic strategy. An explicit unknown value fails closed.",
+  "domain_strategy": null,
   "format": null,
   "profile_mix": {
     "explainer": null,

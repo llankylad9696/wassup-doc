@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "defaultStrategy": "generic",
+  "profileField": "domain_strategy",
+  "strategies": {
+    "generic": {
+      "id": "generic",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Channel-neutral fallback. It structures evidence queries without fabricating research and authors a source-first media plan from the canonical script beats, transcript, provider registry, and channel profile.",
+      "mediaPlan": {
+        "openingWindowSec": 45,
+        "openingTargetSec": 3.2,
+        "bodyTargetSec": 5,
+        "minShotSec": 1.5,
+        "maxShotSec": 6
+      }
+    },
+    "grocery-label-investigation": {
+      "id": "grocery-label-investigation",
+      "researchMode": "grocery-regulatory-v1",
+      "mediaPlanMode": "grocery-v1",
+      "description": "Compatibility strategy for the current Grocery Verdict evidence workflow. Domain-specific regulatory lookup and media heuristics live behind the strategy boundary rather than in the universal dispatcher."
+    }
+  },
+  "aliases": {
+    "grocery": "grocery-label-investigation",
+    "grocery-verdict": "grocery-label-investigation",
+    "grocery-label-investigation": "grocery-label-investigation",
+    "generic-documentary": "generic",
+    "documentary": "generic",
+    "explainer": "generic",
+    "true-crime": "generic"
+  }
+}

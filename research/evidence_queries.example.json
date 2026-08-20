@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP###",
+  "items": [
+    {
+      "id": "beat-or-claim-id",
+      "query": "concrete subject, event, product, person, place, policy, or claim to research",
+      "subject": "human-readable subject",
+      "evidenceIntent": "exact fact this query is intended to support",
+      "preferredSourceTypes": ["primary source", "official record", "reputable attributable secondary source"],
+      "sourceUrls": []
+    }
+  ]
+}

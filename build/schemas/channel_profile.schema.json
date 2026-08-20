@@ -7,6 +7,7 @@
   "properties": {
     "primary_niche": { "type": "string" },
     "niche_id": { "type": "string", "description": "Key into build/config/niche_media_semantics.json. The channel DECLARES which niche it is in; the niche owns its own media vocabulary, so two channels sharing a niche cannot drift apart and one channel may later cover several." },
+    "domain_strategy": { "type": ["string", "null"], "description": "Optional explicit key/alias from build/config/domain_strategies.json. When absent/null, a registered niche_id is used; otherwise the channel-neutral default applies. Explicit unknown values fail closed." },
     "format": { "type": "string" },
     "profile_mix": {
       "type": "object",

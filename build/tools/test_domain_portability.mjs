@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+
+const root = process.cwd();
+const read = file => fs.readFileSync(path.join(root, file), "utf8");
+const readJson = file => JSON.parse(read(file));
+
+const current = resolveDomainStrategy(root);
+assert.equal(current.id, "grocery-label-investigation", "current Grocery Verdict profile must stay explicitly pinned to its compatibility strategy so EP002 semantics do not drift");
+assert.equal(current.mediaPlanMode, "grocery-v1");
+assert.equal(current.researchMode, "grocery-regulatory-v1");
+
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-domain-portability-"));
+fs.mkdirSync(path.join(temp, "build", "config"), {recursive:true});
+fs.mkdirSync(path.join(temp, "build", "intelligence"), {recursive:true});
+fs.copyFileSync(path.join(root, "build", "config", "domain_strategies.json"), path.join(temp, "build", "config", "domain_strategies.json"));
+const profileFile = path.join(temp, "build", "intelligence", "channel_profile.json");
+fs.writeFileSync(profileFile, JSON.stringify({
+  primary_niche:"space history documentary",
+  niche_id:"space-history",
+  format:"documentary",
+  audience:{language:"en-US",region:"United States"},
+  editorial:{evidence_burden:"high"}
+}), "utf8");
+const generic = resolveDomainStrategy(temp);
+assert.equal(generic.id, "generic", "an unregistered niche without an explicit strategy must use the channel-neutral default, never grocery logic");
+assert.equal(generic.mediaPlanMode, "generic-v1");
+assert.equal(generic.researchMode, "generic-web-v1");
+fs.writeFileSync(profileFile, JSON.stringify({domain_strategy:"does-not-exist",niche_id:"space-history"}), "utf8");
+assert.throws(() => resolveDomainStrategy(temp), /explicit strategy .* is not registered/i, "an explicit unknown strategy must fail closed instead of silently changing production semantics");
+fs.rmSync(temp, {recursive:true,force:true});
+
+const genericPlanner = read("build/tools/author_media_plan_generic.mjs");
+assert.doesNotMatch(genericPlanner, /\b(?:bread|grocery|food[- ]safety|ingredient label|packaged bread)\b/i, "generic media planning must remain free of Grocery Verdict domain vocabulary");
+assert.match(genericPlanner, /loadEntities/);
+assert.match(genericPlanner, /resolveTranscript/);
+assert.match(genericPlanner, /actionRequirementFor/);
+assert.match(genericPlanner, /domainStrategy/);
+const mediaDispatch = read("build/tools/author_grocery_media_plan.mjs");
+assert.match(mediaDispatch, /resolveDomainStrategy/);
+assert.match(mediaDispatch, /author_grocery_media_plan_impl\.mjs/);
+assert.match(mediaDispatch, /author_media_plan_generic\.mjs/);
+assert.ok(mediaDispatch.length < 2000, "historical media-plan entrypoint must be a thin compatibility dispatcher, not universal grocery logic");
+assert.ok(fs.existsSync(path.join(root, "build/tools/author_grocery_media_plan_impl.mjs")), "current grocery implementation must remain available behind the explicit strategy boundary");
+
+const researchDispatch = read("build/tools/research_grocery_evidence.mjs");
+assert.match(researchDispatch, /resolveDomainStrategy/);
+assert.match(researchDispatch, /research_grocery_evidence_impl\.mjs/);
+assert.match(researchDispatch, /research_evidence_generic\.mjs/);
+assert.ok(researchDispatch.length < 2200, "historical research entrypoint must be a thin compatibility dispatcher");
+assert.ok(fs.existsSync(path.join(root, "build/tools/research_grocery_evidence_impl.mjs")));
+const genericResearch = read("build/tools/research_evidence_generic.mjs");
+assert.match(genericResearch, /evidenceAuthority:\s*"none"/);
+assert.match(genericResearch, /requiresLiveWebResearch:\s*true/);
+assert.doesNotMatch(genericResearch, /DATA_GOV_API_KEY|FoodData Central|openFDA/i, "generic research must not silently inherit grocery-only APIs");
+
+const prepareAlias = read("build/tools/prepare_grocery_episode.mjs");
+assert.match(prepareAlias, /prepare_episode\.mjs/);
+assert.ok(prepareAlias.length < 1000, "historical intake filename must be a compatibility alias only");
+assert.ok(fs.existsSync(path.join(root, "build/tools/prepare_episode.mjs")));
+
+const map = readJson("production/EXECUTION_MAP.json");
+const ids = map.stages.map(stage => stage.id);
+assert.equal(ids.length, 30, "production execution map must retain the complete S01-S30 boundary");
+assert.deepEqual(ids, Array.from({length:30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`));
+const s09 = map.stages.find(stage => stage.id === "S09");
+assert.equal(s09?.persistentSupervisor?.workflow?.[0]?.packageScript, "media:plan:author", "S09 must continue through the strategy-dispatched media-plan package route");
+
+const schema = readJson("build/schemas/channel_profile.schema.json");
+assert.ok(schema.properties?.domain_strategy, "channel profile schema must expose the domain strategy boundary");
+const template = read("build/intelligence/channel_profile.json.template");
+assert.match(template, /domain_strategy/);
+assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
+
+console.log("test_domain_portability: PASS (domain dispatch, current-episode compatibility, generic fail-safe research/media planning, complete S01-S30 map)");
