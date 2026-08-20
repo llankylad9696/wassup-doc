@@ -34,12 +34,20 @@ fs.writeFileSync(profileFile, JSON.stringify({domain_strategy:"does-not-exist",n
 assert.throws(() => resolveDomainStrategy(temp), /explicit strategy .* is not registered/i, "an explicit unknown strategy must fail closed instead of silently changing production semantics");
 fs.rmSync(temp, {recursive:true,force:true});
 
-const genericPlanner = read("build/tools/author_media_plan_generic.mjs");
-assert.doesNotMatch(genericPlanner, /\b(?:bread|grocery|food[- ]safety|ingredient label|packaged bread)\b/i, "generic media planning must remain free of Grocery Verdict domain vocabulary");
+const genericPlannerEntry = read("build/tools/author_media_plan_generic.mjs");
+assert.match(genericPlannerEntry, /author_media_plan_generic_impl\.mjs/);
+assert.ok(genericPlannerEntry.length < 1200, "generic planner entrypoint should remain a thin stable wrapper");
+const genericPlanner = read("build/tools/author_media_plan_generic_impl.mjs");
+assert.doesNotMatch(genericPlanner, /\b(?:bread|grocery|food[- ]safety|ingredient label|packaged bread|grocery-verdict-consumer-expose)\b/i, "generic media planning must remain free of Grocery Verdict domain vocabulary or profile IDs");
 assert.match(genericPlanner, /loadEntities/);
 assert.match(genericPlanner, /resolveTranscript/);
 assert.match(genericPlanner, /actionRequirementFor/);
-assert.match(genericPlanner, /domainStrategy/);
+assert.match(genericPlanner, /resolveCreativeContract/);
+assert.match(genericPlanner, /creativeContractSha256/);
+assert.match(genericPlanner, /cutsPerMinute/);
+assert.doesNotMatch(genericPlanner, /index\s*%\s*[23]|globalIndex\s*%/i, "generic media/provider selection must not be a modulo rotation disconnected from beat intent");
+assert.doesNotMatch(genericPlanner, /documentary_profile\.json/, "generic planner must not inherit the current channel's legacy documentary profile");
+
 const mediaDispatch = read("build/tools/author_grocery_media_plan.mjs");
 assert.match(mediaDispatch, /resolveDomainStrategy/);
 assert.match(mediaDispatch, /episodeFrom\(ROOT,\s*process\.argv/);
@@ -107,4 +115,4 @@ const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
 
-console.log("test_domain_portability: PASS (domain dispatch, strategy-isolated research sources, neutral compatibility inputs, generic fail-safe media/research, complete S01-S30 map)");
+console.log("test_domain_portability: PASS (domain dispatch, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
