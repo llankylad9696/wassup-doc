@@ -5,10 +5,16 @@ This is the exact integration procedure for PR #1 / branch
 workstation after the cloud hardening branch has finished and the GitHub Actions run for the exact
 branch head is green.
 
+The exact release SHA is intentionally read from `origin/openai/full-project-hardening-20260819`
+and checked against PR #1 at handover time rather than hardcoded inside this file: a commit cannot
+truthfully embed its own final SHA, and a copied SHA would become stale on the next documentation
+fix. PR #1's final verification section records the immutable exact head/run pair after CI closes.
+
 Do **not** cherry-pick individual commits from this branch. The branch contains one coherent
 hardening release: CI truthfulness, worker scheduling/failure semantics, runtime/dependency
-compatibility, performance telemetry, regression coverage, and documentation corrections must land
-as one unit so the tests describe the code that is actually installed.
+compatibility, performance telemetry, regression coverage, provider-qualification tooling and
+documentation corrections must land as one unit so the tests describe the code that is actually
+installed.
 
 ## 1. Incident this release closes
 
@@ -65,6 +71,11 @@ present:
 Post-render semantic QA itself is already live at S27. Any future local VLM must feed the existing
 S27 `review_sheet.json` / `semantic_qa_pass.json` contract and preserve independent
 producer-versus-reviewer separation. Do not create another semantic-QA gate.
+
+The external BluesMinds/AgentRouter/OrcaRouter work in this release is also intentionally split at a
+truthful boundary: the adapter and qualification harness exist, but an unbenchmarked gateway is not
+a production reviewer. The readiness registry therefore leaves all three production routes
+`UNQUALIFIED`. See `build/audit/REVIEW_GATEWAY_QUALIFICATION.md`.
 
 ## 4. Pre-merge checks — exact branch, clean machine
 
@@ -158,7 +169,7 @@ Then, from the clean committed merge:
 
 ```powershell
 $env:PRODUCTION_AGENT = 'agent'
-npm run mode -- --reapprove-gates --reason "Integrate full project hardening: immutable CI, worker failure and defer correctness, runtime compatibility, telemetry, and stale deferred-scope cleanup"
+npm run mode -- --reapprove-gates --reason "Integrate full project hardening: immutable CI, worker failure and defer correctness, runtime compatibility, telemetry, provider qualification tooling, and stale deferred-scope cleanup"
 npm run test:gates
 ```
 
@@ -188,7 +199,35 @@ Confirm the repository reports the same `main` SHA. If branch protection require
 do the equivalent merge through PR #1 with the exact reviewed head and then pull `main --ff-only`;
 do not create a second hand-built merge with different bytes.
 
-## 8. Resume the real pipeline without manufacturing work
+## 8. Optional live-only review-gateway qualification
+
+This is maintenance/qualification, not a merge prerequisite and not a reason to replay EP002.
+BluesMinds and AgentRouter have confirmed configured opening credits; OrcaRouter funding is still
+unknown until live billing evidence says otherwise. All three remain production `UNQUALIFIED` at
+handover.
+
+Read `build/audit/REVIEW_GATEWAY_QUALIFICATION.md` before spending credits. The safe sequence is:
+
+1. run the gateway with `--live --gateway <id>` only to inspect that key's current model catalog;
+2. choose an explicit non-`auto` model from the returned catalog;
+3. prepare at least 20 already-adjudicated current-project image cases in the documented benchmark
+   manifest shape;
+4. rerun the same gateway with the explicit `--model`, at least two representative `--image` probes,
+   and `--benchmark-manifest`;
+5. accept an active qualification state only when every required check passes and actual served
+   model identity is stable.
+
+Example after substituting real project-local paths and an exact discovered model ID:
+
+```powershell
+node build/tools/qualify_review_gateways.mjs --live --gateway bluesminds --model <exact-model-id> --image <image-one> --image <image-two> --benchmark-manifest <manifest.json>
+```
+
+Do not infer temporal/video qualification from this image benchmark. Do not mark a gateway funded
+from credential presence. Do not wire a passed maintenance benchmark into S15/S27 by editing runtime
+state; production wiring remains a separate protected, regression-tested change.
+
+## 9. Resume the real pipeline without manufacturing work
 
 After integration, do not infer the production stage from this document. Use the canonical runtime
 state:
@@ -213,7 +252,7 @@ The watcher must remain resident across external cooldowns. A provider cooldown 
 work that actually depends on that provider; independent ready work should continue. Never add an
 arbitrary `Start-Sleep`, `sleep`, `timeout /t`, or polling delay merely to keep a process alive.
 
-## 9. EP002 / S15 safety after the merge
+## 10. EP002 / S15 safety after the merge
 
 Do not use the merge as an excuse for a broad production replay. Existing exact review verdicts,
 materialized aliases, candidate identities, and sparse recovery evidence remain durable unless the
@@ -231,7 +270,7 @@ In particular:
 
 Use the current resolver/journal, not old prose or chat history, to determine the live residual set.
 
-## 10. Rollback if integration fails
+## 11. Rollback if integration fails
 
 If the merge has not been pushed, abort or reset only the unpushed merge commit after preserving any
 unrelated local work. If it has been pushed/shared, revert the merge; do not rewrite shared history:
@@ -249,7 +288,7 @@ A rollback that changes protected bytes also requires the same canonical gate-in
 Never repair a failed integration by weakening a gate, deleting runtime evidence, or hand-editing a
 state file.
 
-## 11. Definition of done
+## 12. Definition of done
 
 The integration is complete only when all of the following are true:
 
@@ -263,5 +302,11 @@ The integration is complete only when all of the following are true:
 7. `main` is pushed and remote SHA matches local.
 8. The canonical resolver can resume the current episode without a manual state edit or an
    unjustified broad replay.
+
+Provider qualification is a separate optional live capability proof and does not alter this merge
+completion definition. Full engine `PRODUCTION_PROVEN` status is also later than integration: the
+readiness registry requires three complete real episodes across two distinct contexts with zero
+manual state edits, normal source edits, unbounded retries or false completion before that label is
+valid.
 
 Anything less is a partial install, not the requested full upgrade.
