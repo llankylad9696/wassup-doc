@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolveCreativeContract } from "./lib/creative_director.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const sha = rel => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, rel))).digest("hex");
 
 // NOTE: this regression intentionally tests the live registry rather than freezing universal
 // engine behavior to one channel. New formats belong in data under build/style_profiles/ and
@@ -15,8 +17,22 @@ const documentary = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
+assert.equal(documentary.version, 2, "resolved creative contract must include shared V1 creative-policy bindings");
 assert.equal(documentary.profiles.dominant, "documentary");
 assert.equal(documentary.profiles.mix.documentary, 1);
+assert.equal(documentary.presenter.mode, "faceless", "missing presenter selection must resolve to the active faceless default");
+assert.equal(documentary.presenter.productionState, "ACTIVE");
+assert.equal(documentary.transitions.default, "hard-cut");
+assert.ok(documentary.transitions.families["matched-cut"], "transition families must be resolved into the contract");
+assert.ok(documentary.transitions.hardRules.some(rule => /semantic reason/i.test(rule)), "visible transitions must retain their semantic-reason hard rule");
+assert.equal(documentary.audioEvents.ducking.voiceAlwaysPriority, true, "voice priority must survive audio-event policy resolution");
+assert.ok(documentary.audioEvents.ceilings.totalEventsPerMinuteDefault > 0, "audio-event density ceiling must be resolved");
+assert.equal(documentary.narrative.openLoops.closeBeforeEndRequired, true, "narrative open loops must be paid before close");
+assert.match(documentary.narrative.chaptering.rule, /not arbitrary retention widgets/i);
+assert.equal(documentary.provenance.policies.transitions.sha256, sha("build/config/transition_policy.json"));
+assert.equal(documentary.provenance.policies.audioEvents.sha256, sha("build/config/audio_event_policy.json"));
+assert.equal(documentary.provenance.policies.narrative.sha256, sha("build/config/narrative_intelligence.json"));
+assert.equal(documentary.provenance.policies.presenter.sha256, sha("build/config/presenter_modes.json"));
 
 const alias = resolveCreativeContract(root, {
   channelProfile: {
@@ -61,6 +77,16 @@ assert.throws(() => resolveCreativeContract(root, {
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "documentary", profile_mix: { imaginary_profile: 1 } },
 }), /unknown style profile imaginary_profile/i, "unknown explicit profile IDs must fail closed");
+assert.throws(() => resolveCreativeContract(root, {
+  channelProfile: { format_id: "documentary", profile_mix: {}, presenter: { mode: "imaginary-host" } },
+}), /presenter mode .* is not registered/i, "unknown presenter identities must fail closed");
+assert.throws(() => resolveCreativeContract(root, {
+  channelProfile: {
+    format_id: "documentary",
+    profile_mix: {},
+    presenter: { mode: "ai_avatar", avatar_id: "demo", provider_id: "demo", voice_id: "demo" },
+  },
+}), /ai_avatar is ADAPTER_REQUIRED/i, "declared avatar configuration cannot activate an adapter that is not installed/qualified");
 
 // PORTABILITY: the registry is extensible. Assert the invariant rather than freezing this regression
 // to an exact profile count: core profiles remain present, IDs and normalized aliases are globally
@@ -95,5 +121,7 @@ assert.match(
   /ANY IDs(?: or aliases)? registered in build\/config\/style_profile_registry\.json/i,
   "channel template must allow the full registered style-profile namespace, including aliases when supported",
 );
+assert.equal(template.presenter.mode, "faceless", "new channels must start from the safe presenter default rather than an invented host");
+assert.match(template._presenter, /fail closed/i);
 
-console.log("test_creative_director: PASS (validated registry-owned aliases, canonical hybrid normalization, cross-format envelopes, fail-closed identities, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (registry aliases, hybrid normalization, shared policy provenance, dynamic channel envelopes, fail-closed presenter identity/adapters)");
