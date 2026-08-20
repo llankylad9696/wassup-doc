@@ -4373,7 +4373,57 @@ export class AutopilotSupervisor {
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason);
         const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
-        const requests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
+        const baseRequests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
+        // Preserve a pending exact frontier emitted by the preceding S15 run. The typed
+        // recovery queues are rebuilt from durable gap evidence, but that reconstruction does
+        // not necessarily select the same candidate/beat pair that S15 just proved requires an
+        // artifact. Replacing frontier_expansion.json before S14 therefore discarded the only
+        // authorized materialization request and caused S15 to rediscover it on every resume.
+        // Accept only a current, episode- and batch-bound request whose candidates are still in
+        // the immutable batch; stale, malformed, foreign, and action-only requests remain inert.
+        const existingFrontier = (() => {
+          if (actionOnly) return null;
+          try {
+            const file = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
+            if (!fs.existsSync(file)) return null;
+            const request = readJson(file);
+            const classified = classifyExpansionRequest({request, batchHash: manifest.batchHash, episode: job.episode});
+            if (classified.state !== EXPANSION_REQUEST_STATE.CURRENT || !Array.isArray(request.pairs)) return null;
+            const valid = row => {
+              const name = String(row?.name || ""), candidateId = String(row?.candidateId || "");
+              return name && candidateId && Array.isArray(candidateItems?.[name]?.candidates) && candidateItems[name].candidates.some(candidate => candidate?.id === candidateId);
+            };
+            const normalize = row => ({
+              name: String(row.name),
+              candidateId: String(row.candidateId),
+              ...(row.reason ? {reason: String(row.reason)} : {}),
+              ...(row.why ? {why: String(row.why)} : {}),
+              ...(Number.isFinite(Number(row.relevance)) ? {relevance: Number(row.relevance)} : {}),
+            });
+            const all = request.pairs.filter(valid).map(normalize);
+            const assignment = (Array.isArray(request.assignmentPairs) ? request.assignmentPairs : []).filter(valid).map(normalize);
+            const semantic = (Array.isArray(request.semanticPairs) ? request.semanticPairs : []).filter(valid).map(normalize);
+            const categorized = new Set([...assignment, ...semantic].map(row => `${row.name}\u0000${row.candidateId}`));
+            for (const row of all) if (!categorized.has(`${row.name}\u0000${row.candidateId}`)) semantic.push(row);
+            return {assignment, semantic, pairs: all};
+          } catch { return null; }
+        })();
+        const mergePairs = (base, preserved) => {
+          const merged = [], seen = new Set();
+          for (const row of [...(Array.isArray(base) ? base : []), ...(Array.isArray(preserved) ? preserved : [])]) {
+            const key = `${row?.name || ""}\u0000${row?.candidateId || ""}`;
+            if (!row?.name || !row?.candidateId || seen.has(key)) continue;
+            seen.add(key); merged.push(row);
+          }
+          return merged;
+        };
+        const requests = existingFrontier
+          ? {
+              ...baseRequests,
+              assignmentPairs: mergePairs(baseRequests.assignmentPairs, existingFrontier.assignment),
+              semanticPairs: mergePairs(baseRequests.semanticPairs, existingFrontier.semantic),
+            }
+          : baseRequests;
         const frontierPairs = [...requests.assignmentPairs, ...requests.semanticPairs];
         const materializationPlan = assignmentRecoveryMaterializationPlan({root: this.root, batchHash: manifest.batchHash, pairs: frontierPairs, candidateItems});
         const actionNeedsMaterialization = actionOnly && requests.actionRows.some(row => (row.candidateIds || []).some(candidateId => {
@@ -4386,7 +4436,7 @@ export class AutopilotSupervisor {
             return !fs.existsSync(artifact) || sha(artifact) !== candidate.reviewEvidence.artifactSha256;
           } catch { return true; }
         }));
-        const recoveryMaterialization = {...materializationPlan, needsMaterialization: materializationPlan.needsMaterialization || actionNeedsMaterialization, actionNeedsMaterialization};
+        const recoveryMaterialization = {...materializationPlan, needsMaterialization: materializationPlan.needsMaterialization || actionNeedsMaterialization, actionNeedsMaterialization, preservedCurrentFrontierPairs: existingFrontier?.pairs?.length || 0};
         const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
         atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: manifest.batchHash, requestedBy: "supervisor typed residual recovery", requestedAt: this.timestamp(), pairs: frontierPairs, assignmentPairs: requests.assignmentPairs, semanticPairs: requests.semanticPairs});
         const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
