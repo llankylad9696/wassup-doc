@@ -10,6 +10,10 @@
   "format": null,
   "_profile_mix": "AGENT: weights may use ANY IDs or aliases registered in build/config/style_profile_registry.json. Positive weights are canonicalized, duplicate aliases for the same profile are combined, and weights are normalized at runtime. New formats are data files under build/style_profiles/ plus a registry entry, never universal-engine forks. Leave {} only when format_id/format exactly matches a registered alias and you intentionally want one inferred profile.",
   "profile_mix": {},
+  "_presenter": "AGENT: presenter mode is independent of niche/style. Omit presenter or use mode=faceless for the active no-presenter path. Other modes come from build/config/presenter_modes.json and fail closed until their required adapter and IDs are installed.",
+  "presenter": {
+    "mode": "faceless"
+  },
   "audience": {
     "age_range": null,
     "knowledge_level": null,
