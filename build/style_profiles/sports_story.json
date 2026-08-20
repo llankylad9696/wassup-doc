@@ -10,5 +10,5 @@
   "bgm": "forward rhythmic bed with space for commentary and genuine event audio when licensed",
   "typography": "score, clock, record, player/team label, date and source annotations",
   "structure": ["stakes", "setup", "first swing", "adjustment", "decisive sequence", "result", "legacy/next consequence"],
-  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "tracked-annotation", "lateral-drift", "contextual-evidence", "collage-build", "map-route"], "rules": {"score": "bind to official score/time context", "tactics": "use tracked annotations only when player/object identity is visually verified", "records": "show governing source/date when material", "transitions": "hard/matched cuts dominate; replays only when the footage and rights permit them"}}
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "lateral-drift", "contextual-evidence", "collage-build", "map-route"], "rules": {"score": "bind to official score/time context", "tactics": "use contextual-evidence or crop-reveal annotations only when player/object identity is visually verified; do not request an unsupported tracking renderer", "records": "show governing source/date when material", "transitions": "hard/matched cuts dominate; replays only when the footage and rights permit them"}}
 }
