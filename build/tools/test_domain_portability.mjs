@@ -17,12 +17,13 @@ assert.equal(current.researchMode, "grocery-regulatory-v1");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-domain-portability-"));
 fs.mkdirSync(path.join(temp, "build", "config"), {recursive:true});
 fs.mkdirSync(path.join(temp, "build", "intelligence"), {recursive:true});
-fs.copyFileSync(path.join(root, "build", "config", "domain_strategies.json"), path.join(temp, "build", "config", "domain_strategies.json"));
+const strategyConfigFile = path.join(temp, "build", "config", "domain_strategies.json");
+fs.copyFileSync(path.join(root, "build", "config", "domain_strategies.json"), strategyConfigFile);
 const profileFile = path.join(temp, "build", "intelligence", "channel_profile.json");
 fs.writeFileSync(profileFile, JSON.stringify({
   primary_niche:"space history documentary",
   niche_id:"space-history",
-  format:"documentary",
+  format_id:"documentary",
   audience:{language:"en-US",region:"United States"},
   editorial:{evidence_burden:"high"}
 }), "utf8");
@@ -30,8 +31,19 @@ const generic = resolveDomainStrategy(temp);
 assert.equal(generic.id, "generic", "an unregistered niche without an explicit strategy must use the channel-neutral default, never grocery logic");
 assert.equal(generic.mediaPlanMode, "generic-v1");
 assert.equal(generic.researchMode, "generic-web-v1");
+assert.equal(generic.profile.format, "documentary", "domain strategy projection must preserve format_id for downstream dynamic planning");
 fs.writeFileSync(profileFile, JSON.stringify({domain_strategy:"does-not-exist",niche_id:"space-history"}), "utf8");
 assert.throws(() => resolveDomainStrategy(temp), /explicit strategy .* is not registered/i, "an explicit unknown strategy must fail closed instead of silently changing production semantics");
+
+// Registry configuration is itself part of the portable control plane. A typo in an alias target
+// must fail when the registry is loaded, not months later when the first channel happens to use it.
+const originalStrategies = JSON.parse(fs.readFileSync(strategyConfigFile, "utf8"));
+const brokenStrategies = JSON.parse(JSON.stringify(originalStrategies));
+brokenStrategies.aliases["broken-alias"] = "missing-strategy";
+fs.writeFileSync(strategyConfigFile, JSON.stringify(brokenStrategies), "utf8");
+fs.writeFileSync(profileFile, JSON.stringify({niche_id:"space-history",format_id:"documentary"}), "utf8");
+assert.throws(() => resolveDomainStrategy(temp), /alias .* targets unregistered strategy/i, "invalid domain aliases must fail before dispatch");
+fs.writeFileSync(strategyConfigFile, JSON.stringify(originalStrategies), "utf8");
 fs.rmSync(temp, {recursive:true,force:true});
 
 const genericPlannerEntry = read("build/tools/author_media_plan_generic.mjs");
@@ -109,10 +121,15 @@ assert.ok(!s06QueryInputs.includes("build/config/grocery_evidence_sources_impl.j
 const s09 = map.stages.find(stage => stage.id === "S09");
 assert.equal(s09?.persistentSupervisor?.workflow?.[0]?.packageScript, "media:plan:author", "S09 must continue through the strategy-dispatched media-plan package route");
 
+const domainConfig = readJson("build/config/domain_strategies.json");
+for (const [alias, target] of Object.entries(domainConfig.aliases || {})) {
+  assert.ok(domainConfig.strategies[target], `domain alias ${alias} must terminate at a registered strategy, got ${target}`);
+}
 const schema = readJson("build/schemas/channel_profile.schema.json");
 assert.ok(schema.properties?.domain_strategy, "channel profile schema must expose the domain strategy boundary");
+assert.ok(schema.properties?.format_id, "channel profile schema must formally expose registry-driven format_id rather than relying on undeclared additional properties");
 const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
 
-console.log("test_domain_portability: PASS (domain dispatch, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
+console.log("test_domain_portability: PASS (validated domain registry, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
