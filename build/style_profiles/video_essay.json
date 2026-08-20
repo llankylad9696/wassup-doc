@@ -1,0 +1,14 @@
+{
+  "id": "video_essay",
+  "detect": ["video essay", "essay", "analysis", "culture", "media", "argument", "thesis", "critique"],
+  "audience": "general analytical video-essay audience 16-70+",
+  "pacing": {"cutsPerMinute": [7, 13], "takeoverHoldMax": 7, "brollSegmentMax": 7},
+  "hook": {"coldOpenMaxSec": 12, "firstPayoffMaxSec": 32, "device": "specific contradiction, surprising example or thesis question"},
+  "retention": {"openLoops": "claim -> example -> complication -> counterpoint -> synthesis", "patternInterruptEverySec": 30, "midRollReHook": "counterexample or reframing that changes the thesis", "outro": "synthesis that answers the opening claim without pretending uncertainty is resolved"},
+  "sources": {"primary": ["primary works/documents", "creator/subject statements", "credible criticism/reporting", "official data", "licensed/open excerpts and contextual media"], "hardRule": "Interpretation must remain distinguishable from factual claim; quoted or excerpted works require exact attribution and the visual must not imply evidence beyond the cited source."},
+  "sfx": {"character": "minimal editorial accents and motivated interface/page texture", "densityPerMinute": [1, 4], "avoid": ["constant meme stingers", "ironic sound cues that distort a sensitive claim", "effect on every on-screen label"]},
+  "bgm": "subtle thematic instrumental bed that supports argument shifts without dictating conclusions",
+  "typography": "thesis cards, concise chapter labels, quote/source captions, evidence callouts",
+  "structure": ["thesis hook", "context", "first example", "mechanism", "counterpoint", "synthesis", "implication"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "lateral-drift", "parallax-2.5d", "contextual-evidence", "collage-build", "layered-blur"], "rules": {"example": "show the exact example where available rather than generic illustration", "quote": "keep wording and source visible when materially disputed", "counterpoint": "visually distinguish evidence from editorial framing", "transitions": "hard/matched cuts with restrained dissolves for conceptual or temporal shifts"}}
+}
