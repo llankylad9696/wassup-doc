@@ -46,7 +46,7 @@ Manual mode, preflight, individual stage commands, `run:episode`, and destructiv
 - A gate or validator failure is repaired at its producing source; validators are never weakened to make existing output pass.
 - Provider cooldown/failure blocks only the dependent work. Run unrelated ready work immediately; preserve the blocked chain and its exact `nextEligibleAt`/typed handoff rather than globally sleeping.
 
-## 3. Complete-episode media contract
+## 3. Complete-episode media and recovery contract
 
 Sourcing is sized from the complete narration timeline before acquisition:
 
@@ -57,7 +57,7 @@ Sourcing is sized from the complete narration timeline before acquisition:
 5. One clip may not be silently looped to satisfy a longer allocation.
 6. Storyboarding remains locked until the media census proves complete current primary coverage.
 
-## 4. Autonomous segment-level coverage recovery
+### Autonomous segment-level coverage recovery
 
 When review exposes an undersupplied or invalid allocation, recover only the affected scope:
 
@@ -78,7 +78,7 @@ When review exposes an undersupplied or invalid allocation, recover only the aff
 9. Never stretch a static still beyond the active profile's maximum treatment interval.
 10. Do not fabricate evidence to make the census or review pass.
 
-## 5. Domain/channel portability boundary
+### Domain/channel portability boundary
 
 The universal engine resolves domain behavior through approved runtime profile/context rather than protected source edits.
 
@@ -87,11 +87,11 @@ The universal engine resolves domain behavior through approved runtime profile/c
 - An explicit unknown strategy fails closed.
 - `generic` is the channel-neutral route.
 - `grocery-label-investigation` is the current Grocery Verdict compatibility strategy.
-- Historical Grocery filenames in active EP002 lineage are compatibility identifiers only; they do not make Grocery semantics universal.
+- Historical Grocery filenames in the active canary lineage are compatibility identifiers only; they do not make Grocery semantics universal.
 - The S06 research chain must dispatch through the resolved strategy. The generic path must never receive Grocery-specific USDA/openFDA implementation configuration.
 - A new episode changes episode inputs; a new channel changes approved profile/context; a new niche uses a registered adapter/strategy. None of those should require editing universal engine code.
 
-## 6. Canonical S01-S30 state machine
+## 4. Deterministic episode state machine
 
 The machine map owns exact scripts, evidence, owners, transitions, and conditional branches. This table is a human summary only.
 
@@ -108,7 +108,7 @@ The machine map owns exact scripts, evidence, owners, transitions, and condition
 | S09 | Media plan | Validated schema-v3 complete-duration plan with truthful evidence/search intent. |
 | S10 | Owned-library inventory | Current compatible durable library is hash-inventoried. |
 | S11 | Independent owned-library review | Separate-run current plan/inventory attestation proves picks or local misses. |
-| S12 | Candidate acquisition | Immutable complete candidate batch; candidate checkpoint/resume preserves byte-identical completed work after interruption. |
+| S12 | Candidate acquisition | Immutable complete candidate batch; `candidate_checkpoint.json` preserves byte-identical completed work after interruption while remaining non-usable until a full current batch is published. |
 | S13 | Global shortlist/assignment | Reuse-aware globally feasible shortlist from current candidate identity graph; minimal genuine comparisons. |
 | S14 | Review artifact materialization | Only changed/missing current candidates produce previews/strips/waveforms; current batch identity is preserved. |
 | S15 | Independent media review | Actual media is reviewed independently; only a globally valid final assignment unlocks S16. Recovery is typed, bounded, and never falls through to unbounded generic widening. |
@@ -117,18 +117,34 @@ The machine map owns exact scripts, evidence, owners, transitions, and condition
 | S18 | Media census | Deterministic current hash-bound gap-free primary coverage. |
 | S19 | Music | Outer supervisor authors/validates plan; candidates and independent review/apply are provenance-bound. Owned/silence paths do not open paid generation unnecessarily. |
 | S20 | SFX | Sparse intentional cue plan; generated cues only when needed, independently reviewed and exact-timed. Zero generated cues is a valid normal path. |
-| S21 | Storyboard convergence | Prepare scaffold -> authored revision -> independent review. Lock after the **first clean review**; a failed review requires a finding-resolving revision, with **1-3 reviewed revisions maximum**. |
+| S21 | Storyboard convergence | Prepare scaffold -> authored revision -> independent review. Lock after the first clean review; a failed review requires a finding-resolving revision, with 1-3 reviewed revisions maximum. **S21 owns cycle-finalization lock only; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only.** Cycle finalization writes only `build/storyboard_cycle_lock.json`. |
 | S22 | Deterministic aggregate bridge | Locked storyboard -> compile -> media geometry -> `render_input.json` -> compatibility `data.mjs` -> verification. No creative invention inside the bridge and no hand-edit of `data.mjs`. |
 | S23 | Composition generation | Generate composition/render plan from the verified S22 package. Renderer executes resolved decisions; it does not invent strategy. |
 | S24 | Slice + structural audit | Canonical episode slice and full structural/sequence/text/layout/media audit pass. Fix producer, not audit. |
-| S25 | Autonomous guarded assembly | **Outer/persistent supervisor owned.** Only the canonical `run:episode` wrapper may assemble/render/concat and write the current hash-bound run summary/identity. It is not a normal user handoff. |
+| S25 | Autonomous guarded assembly | Outer/persistent supervisor owned. Only the canonical `run:episode` wrapper may assemble/render/concat and write the current hash-bound run summary/identity. It is not a normal user handoff. |
 | S26 | Deterministic run-summary routing | Route only the current S25 result: semantic QA -> S27; named producer failure -> repair producer then S25; current final pass -> S28. Never retry unchanged failure. |
 | S27 | Independent semantic/visual QA | Current rendered frames are independently reviewed against bound storyboard intent; deterministic verifier requires complete current coverage and zero fails. Repairs invalidate only affected dependents and return through S25. |
 | S28 | Delivery verification | Bind current final MP4, ffprobe/media evidence, semantic/visual QA, audio/meta evidence, run identity and execution-map hash. Filename existence alone is never completion. |
 | S29 | Delivery finalization | Write current delivery completion from S28 evidence; does not emulate destructive user acceptance. |
 | S30 | Non-destructive project close | Record complete retained-evidence handoff and revoke any active build delegation. Reset/deletion remains separate optional user maintenance. |
 
-## 7. S15 bounded recovery invariant
+## 5. Item-level checkpoints
+
+Long work must survive process/agent changes:
+
+| Work | Durable progress identity |
+| --- | --- |
+| Whole episode | `build/episode_cursor.json` plus stage journal/heartbeat and execution-map hash |
+| Candidate acquisition | `assets/history/_review/candidate_checkpoint.json` plus current candidate progress/plan/item identity; interrupted checkpoints are non-usable until a full immutable batch is published |
+| S14 artifacts | current candidate batch/review-evidence hash plus intact artifact bytes |
+| S15 review | allocation + candidate/shortlist/review contract + reviewer/model/artifact identity |
+| Apply | manifest record and selected content hash per allocation |
+| Storyboard | revision/reviewer findings, census hash and lock hash |
+| Render/assembly | per-chapter render/provenance plus current `RUN_SUMMARY.md` and `run_summary_identity.json` |
+
+Atomic final artifacts replace progress only when complete.
+
+## 6. S15 bounded recovery invariant
 
 S15 is intentionally stricter than ordinary retry logic because review work is expensive and previously became an engineering loop.
 
@@ -145,23 +161,7 @@ S15 is intentionally stricter than ordinary retry logic because review work is e
 - Action-required video remains a temporal/window problem; do not collapse it into generic semantic widening.
 - When bounded recovery lineage has no explicit next frontier, the result is reconcile-or-stop. It must never silently fall through to ordinary adaptive widening.
 
-## 8. Long-stage checkpoint contract
-
-Long work must survive process/agent changes:
-
-| Work | Durable progress identity |
-| --- | --- |
-| Whole episode | `build/episode_cursor.json` plus stage journal/heartbeat and execution-map hash |
-| Candidate acquisition | current `candidate_progress.json`/checkpoint with plan/item identity; interrupted checkpoints are non-usable until a full immutable batch is published |
-| S14 artifacts | current candidate batch/review-evidence hash plus intact artifact bytes |
-| S15 review | allocation + candidate/shortlist/review contract + reviewer/model/artifact identity |
-| Apply | manifest record and selected content hash per allocation |
-| Storyboard | revision/reviewer findings, census hash and lock hash |
-| Render/assembly | per-chapter render/provenance plus current `RUN_SUMMARY.md` and `run_summary_identity.json` |
-
-Atomic final artifacts replace progress only when complete.
-
-## 9. Recovery decision tree
+## 7. Recovery decision tree
 
 1. Fresh heartbeat + live process -> do not duplicate; observe bounded progress.
 2. Fresh heartbeat + no owning process -> allow one heartbeat reconciliation, then classify interrupted.
@@ -175,7 +175,7 @@ Atomic final artifacts replace progress only when complete.
 10. Gate/validator failure -> repair the producing artifact/engine; never weaken the gate.
 11. Repeated identical failure without new evidence -> circuit/typed stop; no unchanged retry loop.
 
-## 10. New-episode and cross-project isolation
+## 8. New-episode and cross-project isolation
 
 Normal jobs enter through the production inbox/persistent supervisor. Episode identity is never inherited from filenames or an old final.
 
@@ -186,7 +186,7 @@ Normal jobs enter through the production inbox/persistent supervisor. Episode id
 - Stale artifacts cannot satisfy a new episode gate by renaming/copying them.
 - A new project/channel may reuse the universal engine only through its approved profiles/config/adapters and separate project runtime state.
 
-## 11. What V1 completion means
+## 9. What V1 completion means
 
 A green offline fixture is necessary but not sufficient. The readiness registry remains authoritative:
 
