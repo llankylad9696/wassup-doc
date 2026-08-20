@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "purpose": "Channel-neutral narrative/retention contract consumed by the creative director and storyboard stages. It coordinates hooks, open loops, proof, payoffs and audience fit without turning retention into timer-driven novelty.",
+  "hook": {"mustDeclare":["promise","stakes","firstPayoffBeat"],"forbid":["unrelated shock open","promise with no authored payoff","engagement CTA before first substantive payoff"],"rule":"The hook may create curiosity, but every material promise must map to a concrete payoff beat or be removed before storyboard lock."},
+  "openLoops": {"maxConcurrentDefault":3,"maxConcurrentSensitive":2,"mustHave":["loopId","openedAtBeat","promise","payoffBeat","payoffWindowSec","status"],"status":["planned","opened","paid","cancelled"],"closeBeforeEndRequired":true,"rule":"A loop is an editorial dependency, not decorative teasing. Re-hooks may remind or deepen a live loop but cannot endlessly defer the promised answer."},
+  "payoff": {"minimumEvidenceRelation":"direct-or-clearly-illustrative","allowMultiStep":true,"rule":"Payoff visuals, narration and evidence must answer the actual promise. A generic montage does not count as a payoff."},
+  "audienceFit": {"inputs":["audience.age_range","audience.knowledge_level","audience.region","audience.language","audience.reading_speed","audience.visual_sensitivity","editorial.visual_density"],"rule":"Reading load, jargon, pace, caption density, transition intensity and sound density are resolved from the active channel/episode context rather than global constants."},
+  "chaptering": {"restartPurpose":["new question","new causal layer","new ranked block","time/place shift","counterargument","practical turn"],"forbid":["chapter reset solely because a timer elapsed"],"rule":"Chapter markers exist to reduce cognitive load and refresh the promise; they are not arbitrary retention widgets."},
+  "sensitiveContent": {"disableEngagementBait":true,"avoidArtificialSuspense":true,"rule":"Victim-sensitive, health, emergency, allegation and grief beats prioritize dignity and evidentiary clarity over cliffhangers."}
+}
