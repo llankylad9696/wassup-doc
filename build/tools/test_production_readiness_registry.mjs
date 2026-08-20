@@ -14,6 +14,9 @@ const gateways = readJson("build/config/review_gateway_policy.json");
 const expectedIds = Array.from({length: 30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
 assert.deepEqual((map.stages || []).map(stage => stage.id), expectedIds, "execution map must remain a contiguous S01-S30 contract");
 assert.equal(new Set(map.stages.map(stage => stage.id)).size, 30, "S01-S30 stage IDs must be unique");
+assert.equal(map.project, "Wassup Doc", "universal execution map must identify the engine, not one channel project");
+assert.equal(map.normalOperation, "persistent-autopilot-zero-touch");
+assert.deepEqual(map.userStops, [], "normal S01-S30 production must not encode obsolete routine human stops");
 
 const packageScripts = new Set(Object.keys(pkg.scripts || {}));
 const missing = [];
@@ -41,9 +44,22 @@ for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "sty
 assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
-  assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
-  assert.equal(registry.capabilities[id].productionProven, false);
+  assert.equal(registry.capabilities[id].state, "TESTED", `${id} is resolved by S07 and supplied to its declared downstream authoring stage(s)`);
+  assert.equal(registry.capabilities[id].productionProven, false, `${id} cannot become production-proven before real episode evidence exists`);
 }
+
+const s19 = map.stages.find(stage => stage.id === "S19")?.outerSupervisor?.workflow?.find(step => step.id === "author-music-plan");
+const s20 = map.stages.find(stage => stage.id === "S20")?.outerSupervisor?.workflow?.find(step => step.id === "author-generated-sfx-plan-if-needed");
+const s21 = map.stages.find(stage => stage.id === "S21")?.outerSupervisor?.workflow?.find(step => step.id === "author-storyboard-revision");
+for (const required of ["build/creative_contract.json", "build/config/narrative_intelligence.json"])
+  assert.ok(s19?.inputs?.includes(required), `S19 must consume ${required}`);
+for (const required of ["build/creative_contract.json", "build/config/audio_event_policy.json", "build/config/transition_policy.json"])
+  assert.ok(s20?.inputs?.includes(required), `S20 must consume ${required}`);
+for (const required of ["build/creative_contract.json", "build/config/transition_policy.json", "build/config/audio_event_policy.json", "build/config/narrative_intelligence.json", "build/config/presenter_modes.json"])
+  assert.ok(s21?.inputs?.includes(required), `S21 must consume ${required}`);
+assert.match(s21?.instruction || "", /visible transitions need a semantic reason/i);
+assert.match(s21?.instruction || "", /sound follows authored events rather than cuts/i);
+assert.match(s21?.instruction || "", /presenter use must match the resolved ACTIVE mode/i);
 
 for (const id of ["bluesminds-review-route", "agentrouter-review-route", "orcarouter-review-route"]) {
   assert.equal(registry.capabilities[id].activation, "UNQUALIFIED", `${id} must stay disabled until live key-bound qualification evidence exists`);
@@ -77,4 +93,4 @@ const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
-console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
+console.log("test_production_readiness_registry: PASS (contiguous zero-touch S01-S30 routes, wired creative policies, truthful lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
