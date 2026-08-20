@@ -43,6 +43,7 @@ import { channelFraming } from "./lib/channel_framing.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
+import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility } from "./lib/review_provider_pool.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -137,9 +138,14 @@ if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mj
 const standingQwenTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "alibaba"});
 const standingGeminiTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "gemini"});
 const QWEN_MEDIA_ENABLED = Boolean(standingQwenTransmissionAuthority);
-const attachTransmissionAuthority = (result) => result?.authoredBy && standingQwenTransmissionAuthority
-  ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: standingQwenTransmissionAuthority}}
-  : result;
+const attachTransmissionAuthority = (result) => {
+  if (!result?.authoredBy) return result;
+  const provider = String(result.authoredBy.provider || "").toLowerCase();
+  const authority = provider === "alibaba" ? standingQwenTransmissionAuthority
+    : provider === "gemini" ? standingGeminiTransmissionAuthority
+    : result.authoredBy.transmissionAuthority;
+  return authority ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: authority}} : result;
+};
 // Gemini/Gemma bridge is free-tier-only.  The normal route remains Qwen; this is only useful when
 // every authorized Qwen lane is in a persisted cooldown.  The
 // `media-review` consumer further narrows Gemini to the configured Gemma + Flash-Lite models, so
@@ -378,6 +384,9 @@ const reviewMetrics = {
   providerDispatches: 0,
   comparativeBatches: 0,
   ledgerHits: 0,
+  gatewayPoolDispatches: 0,
+  gatewaySchemaAdmitted: 0,
+  gatewaySchemaRejected: 0,
   qwenRunCircuits: [],
   allocations: [],
 };
@@ -508,6 +517,9 @@ function writeReviewMetrics(status = "exit") {
       providerLatencyMs: spend.latencyMs,
       comparativeBatches: reviewMetrics.comparativeBatches,
       ledgerHits: reviewMetrics.ledgerHits,
+      gatewayPoolDispatches: reviewMetrics.gatewayPoolDispatches,
+      gatewaySchemaAdmitted: reviewMetrics.gatewaySchemaAdmitted,
+      gatewaySchemaRejected: reviewMetrics.gatewaySchemaRejected,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,
       batchHash: sheet?.batchHash || null,
       failedAllocationNames: reviewMetrics.allocations.filter((row) => row?.status === "failed" && row?.name).map((row) => row.name),
@@ -592,6 +604,42 @@ async function runMediaReviewTask(input) {
   const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.runUnavailable && !row.cooling && !row.hot).map((row) => row.taskName);
   const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 &&
     (qwenRunnableTaskNames.length === 0 || qwenProviderHot());
+  // Qualified paid gateways join the same visual work pool as the existing Gemini/Qwen lanes. The
+  // pool is intentionally activated only when a gateway has current benchmark evidence AND scoped
+  // transmission authority; catalog presence, credentials, or a prior HTTP success cannot open it.
+  // Each candidate work order receives one lane, while the outer review pool runs independent
+  // candidates concurrently. A lane cooldown or repeated invalid JSON removes only that lane.
+  const gatewayLanes = visualOnly ? eligibleReviewGatewayLanes(ROOT, {
+    episode: EP,
+    purpose: "candidate-review",
+    media,
+  }) : [];
+  const poolTaskNames = QWEN_MEDIA_ENABLED
+    ? [...qwenRunnableTaskNames, ...(FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : [])]
+    : (FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []);
+  const poolLanes = [
+    ...gatewayLanes,
+    ...poolTaskNames.map(taskName => ({kind: "llm-task", laneId: `task/${taskName}`, taskName})),
+  ];
+  if (visualOnly && gatewayLanes.length > 0) {
+    let last = null;
+    const ordered = workConservingLaneOrder(poolLanes, `${EP}:candidate-review`);
+    for (const lane of ordered) {
+      reviewMetrics.reviewTaskCalls += 1;
+      reviewMetrics.providerDispatches += 1;
+      if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
+      const result = lane.kind === "review-gateway"
+        ? await dispatchReviewGatewayLane({root: ROOT, lane, userText: input.userText, media, jsonMode: input.jsonMode, maxTokens: 4000})
+        : await runLlmTask(ROOT, lane.taskName, input);
+      last = result;
+      if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
+      if (!result?.fallback) return attachTransmissionAuthority(result);
+      // Retryable failure is confined to this lane. Do not turn it into a global S15 defer while any
+      // other authorized/qualified lane remains available in this same work-conserving pool.
+      if (lane.kind !== "review-gateway" && !result.retryable && !isRetryableVisualFailure(result)) return result;
+    }
+    if (last) return last;
+  }
   const qwenNextEligibleAt = qwenPoolDeferred
     ? (qwenBackoff("*").nextEligibleAt || new Date(Date.now() + 90_000).toISOString())
     : null;
@@ -1069,7 +1117,16 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     return result;
   });
   if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback, errorClass: attempted.errorClass, retryable: attempted.retryable };
-  if (!attempted.ok) return { ok: false, candidate, errorClass: attempted.errorClass, retryable: attempted.retryable, error: attempted.error };
+  const gatewayLane = attempted.result?.reviewLane || attempted.lastResult?.reviewLane || null;
+  const markGatewayAdmissibility = (value, admissible, reason) => {
+    if (gatewayLane) {
+      recordReviewGatewayAdmissibility(ROOT, gatewayLane, {admissible, reason});
+      if (admissible) reviewMetrics.gatewaySchemaAdmitted += 1;
+      else reviewMetrics.gatewaySchemaRejected += 1;
+    }
+    return value;
+  };
+  if (!attempted.ok) return markGatewayAdmissibility({ ok: false, candidate, errorClass: attempted.errorClass, retryable: attempted.retryable, error: attempted.error }, false, attempted.errorClass || "MODEL_OUTPUT_SCHEMA_INVALID");
   const parsed = attempted.parsed;
   // The reply that actually parsed -- cost, cache state, and authorship below must describe the
   // attempt whose verdict is being used, not an earlier malformed one.
@@ -1116,7 +1173,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   if (candidate.relevanceWarning) {
     const override = String(parsed.relevanceOverride || "").trim();
     if (override.length < 40) {
-      return { ok: false, candidate, error: `candidate ${candidate.id} is a relevance-warning (weak query-match) result but the model did not supply a 40+ char relevanceOverride proving the exact requested subject is visible -- either the model should have scored this too low to win, or it must justify the override` };
+      return markGatewayAdmissibility({ ok: false, candidate, error: `candidate ${candidate.id} is a relevance-warning (weak query-match) result but the model did not supply a 40+ char relevanceOverride proving the exact requested subject is visible -- either the model should have scored this too low to win, or it must justify the override` }, false, "relevance-contract-invalid");
     }
     selection.relevanceOverride = override;
   }
@@ -1144,7 +1201,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
 
     if (!usableWindow && actionRequiredFor(record)) {
-      return { ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration}) for a beat whose narration asserts a visible action` };
+      return markGatewayAdmissibility({ ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration}) for a beat whose narration asserts a visible action` }, false, "action-window-invalid");
     }
 
     if (!usableWindow) {
@@ -1152,7 +1209,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       // still fill the slot; that check simply moves from the window to the clip's own duration.
       const duration = Number(candidate.duration);
       if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && Number.isFinite(duration) && duration + 0.25 < requiredSeconds) {
-        return { ok: false, candidate, error: `candidate duration (${duration}s) does not cover the ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
+        return markGatewayAdmissibility({ ok: false, candidate, error: `candidate duration (${duration}s) does not cover the ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` }, false, "duration-contract-invalid");
       }
       selection.actionVisibleFrom = null;
       selection.actionVisibleUntil = null;
@@ -1163,7 +1220,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       // too-short pick fails honestly at review time instead of surviving to history:apply.
       const usableSeconds = until - from;
       if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && usableSeconds + 0.25 < requiredSeconds) {
-        return { ok: false, candidate, error: `model's usable window (${usableSeconds.toFixed(3)}s) does not cover the full ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` };
+        return markGatewayAdmissibility({ ok: false, candidate, error: `model's usable window (${usableSeconds.toFixed(3)}s) does not cover the full ${requiredSeconds.toFixed(3)}s timeline allocation for "${name}" -- this candidate cannot fill the slot regardless of score` }, false, "action-window-coverage-invalid");
       }
       selection.actionVisibleFrom = from; selection.actionVisibleUntil = until; selection.hasCameraMotion = parsed.hasCameraMotion;
     }
@@ -1186,7 +1243,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     verdict: { selection, weighted, passesFloor, passesTolerance }, episodeId: EP || null,
     authoredBy: result.authoredBy || null,
   });
-  return { ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit };
+  return markGatewayAdmissibility({ ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit }, true, "ledger-admitted");
 }
 
 // BOUNDED COMPARATIVE IMAGE FUNNEL (2026-08-17). This is deliberately a thin transport

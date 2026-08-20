@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  dispatchReviewGatewayLane,
+  eligibleReviewGatewayLanes,
+  gatewayQualificationStatus,
+  laneHealthy,
+  loadReviewGatewayHealth,
+  recordReviewGatewayAdmissibility,
+  recordReviewGatewayTransport,
+  workConservingLaneOrder,
+} from "./lib/review_provider_pool.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-pool-"));
+fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
+fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
+fs.mkdirSync(path.join(root, "build", "analytics"), {recursive: true});
+
+const qualifiedRow = (gatewayId, model, routeState = "ACTIVE_FUNDED") => ({
+  gatewayId,
+  credentialPresent: true,
+  routeState,
+  selectedModel: model,
+  actualModel: model,
+  actualModelStable: true,
+  benchmarkQualified: true,
+  checks: {strictReviewSchema: true, benchmark: true},
+});
+const capabilities = {
+  schemaVersion: 1,
+  gateways: {
+    bluesminds: qualifiedRow("bluesminds", "vision-a"),
+    orcarouter: qualifiedRow("orcarouter", "vision-b", "ACTIVE_FREE"),
+    agentrouter: {...qualifiedRow("agentrouter", "vision-c"), routeState: "AUTH_FAILED"},
+  },
+};
+const authority = (_root, {provider}) => provider === "bluesminds" || provider === "orcarouter"
+  ? {authority: "delegated-by-user", provider, purpose: "candidate-review", minimumNecessaryPayload: true, secretsAllowed: false}
+  : null;
+const media = [{mimeType: "image/png", base64: Buffer.from("synthetic-image").toString("base64")}];
+
+assert.equal(gatewayQualificationStatus(root, "agentrouter", {capabilities, requireCurrentEvidence: false}).qualified, false);
+assert.match(gatewayQualificationStatus(root, "agentrouter", {capabilities, requireCurrentEvidence: false}).reasons.join(","), /route-state-AUTH_FAILED/);
+const lanes = eligibleReviewGatewayLanes(root, {
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  media,
+  capabilities,
+  requireCurrentEvidence: false,
+  transmissionAuthority: authority,
+});
+assert.deepEqual(lanes.map(lane => lane.gatewayId), ["bluesminds", "orcarouter"]);
+assert.equal(eligibleReviewGatewayLanes(root, {episode: "EPTEST", purpose: "candidate-review", media: [{mimeType: "video/mp4", base64: "x"}], capabilities, requireCurrentEvidence: false, transmissionAuthority: authority}).length, 0, "image-only gateways must not receive temporal media");
+
+const firstOrder = workConservingLaneOrder(lanes, "pool-test");
+const secondOrder = workConservingLaneOrder(lanes, "pool-test");
+assert.equal(firstOrder.length, 2);
+assert.notEqual(firstOrder[0].laneId, secondOrder[0].laneId, "independent work should rotate across healthy lanes");
+
+const success = await dispatchReviewGatewayLane({
+  root,
+  lane: lanes[0],
+  media,
+  userText: "return the strict review object",
+  callReviewGatewayImpl: async () => ({
+    ok: true,
+    actualModel: "vision-a",
+    requestId: "request-a",
+    text: JSON.stringify({ok: true}),
+    usage: {inputTokens: 3, outputTokens: 4, totalTokens: 7},
+    actualCostUsd: 0.0001,
+    latencyMs: 8,
+  }),
+});
+assert.equal(success.fallback, undefined);
+assert.equal(success.authoredBy.provider, "bluesminds");
+assert.equal(success.authoredBy.model, "vision-a");
+assert.equal(success.authoredBy.transmissionAuthority.secretsAllowed, false);
+let health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
+assert.equal(health.transport.successes, 1);
+assert.equal(health.admissibility.rejectedResponses, 0, "transport success must not imply admissibility");
+
+recordReviewGatewayAdmissibility(root, lanes[0], {admissible: false, reason: "invalid-json-schema"});
+health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
+assert.equal(health.transport.state, "healthy");
+assert.equal(health.admissibility.state, "cooldown");
+assert.equal(laneHealthy(health), false);
+recordReviewGatewayAdmissibility(root, lanes[0], {admissible: false, reason: "invalid-json-schema"});
+health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
+assert.equal(health.admissibility.state, "open", "repeated inadmissible output must circuit only the offending lane");
+assert.equal(laneHealthy(loadReviewGatewayHealth(root).lanes[lanes[1].laneId]), true, "another lane remains eligible");
+
+const invalid = await dispatchReviewGatewayLane({
+  root,
+  lane: lanes[1],
+  media,
+  callReviewGatewayImpl: async () => ({ok: true, actualModel: "vision-b", text: "prose instead of JSON", latencyMs: 4}),
+});
+assert.equal(invalid.fallback, undefined, "raw provider output remains visible to the strict parser");
+health = loadReviewGatewayHealth(root).lanes[lanes[1].laneId];
+assert.equal(health.transport.successes, 1);
+assert.equal(health.admissibility.rejectedResponses, 1);
+
+recordReviewGatewayTransport(root, lanes[1], {ok: false, errorClass: "COOLDOWN", retryAfterMs: 60000});
+const afterCooldown = loadReviewGatewayHealth(root).lanes[lanes[1].laneId];
+assert.equal(afterCooldown.transport.state, "cooldown");
+assert.equal(afterCooldown.admissibility.state, "cooldown", "transport and admissibility health remain separately observable");
+const metrics = fs.readFileSync(path.join(root, "build", "analytics", "review_gateway_metrics.jsonl"), "utf8");
+assert.ok(metrics.includes("transport-success"));
+assert.ok(!metrics.includes("synthetic-secret"));
+
+fs.rmSync(root, {recursive: true, force: true});
+console.log("test_review_provider_pool: PASS (qualification gating, AgentRouter quarantine, scoped image lanes, work-conserving rotation, separate transport/admissibility health, telemetry redaction)");

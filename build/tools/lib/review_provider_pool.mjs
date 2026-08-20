@@ -1,0 +1,399 @@
+import fs from "node:fs";
+import path from "node:path";
+import {callReviewGateway, classifyGatewayError} from "./openai_review_gateway.mjs";
+import {benchmarkEvidenceIsCurrent} from "./review_gateway_qualification.mjs";
+import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+
+// This module is the provider-pool boundary for image-capable independent review.  It deliberately
+// does not know about S15 candidate names, selection graphs, or work-order persistence.  Callers give
+// it a scoped purpose plus media and receive only explicitly qualified, currently healthy lanes.
+// S15 remains the evidence/assignment authority; this module only chooses where an independent unit
+// of review may run.
+
+export const REVIEW_GATEWAY_IDS = Object.freeze(["bluesminds", "orcarouter"]);
+export const ACTIVE_ROUTE_STATES = Object.freeze(["ACTIVE_FUNDED", "ACTIVE_FREE"]);
+const HEALTH_SCHEMA_VERSION = 1;
+const HEALTH_FILE = path.join("build", "runtime", "review_gateway_health.json");
+const METRICS_FILE = path.join("build", "analytics", "review_gateway_metrics.jsonl");
+const HEALTH_LOCK_STALE_MS = 60_000;
+const HEALTH_LOCK_WAIT_MS = 15_000;
+const INVALID_RESPONSE_COOLDOWN_MS = 30_000;
+const INVALID_RESPONSE_CIRCUIT_MS = 5 * 60_000;
+const TRANSPORT_COOLDOWN_MS = 60_000;
+
+const nowIso = () => new Date().toISOString();
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const safeLaneId = value => String(value || "").replace(/[^a-z0-9._:/-]+/gi, "_").slice(0, 180);
+
+function readJson(file, fallback = null) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+
+function atomicWrite(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${cryptoRandom()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, {encoding: "utf8"});
+  fs.renameSync(temp, file);
+}
+
+function cryptoRandom() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function withLock(file, fn) {
+  const lock = `${file}.lock`;
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const deadline = Date.now() + HEALTH_LOCK_WAIT_MS;
+  for (;;) {
+    try { fs.mkdirSync(lock); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      try {
+        if (Date.now() - fs.statSync(lock).mtimeMs > HEALTH_LOCK_STALE_MS) fs.rmdirSync(lock);
+      } catch { /* another writer may be replacing the lock */ }
+      if (Date.now() > deadline) throw new Error("review gateway health lock held past 15s");
+      sleep(10);
+    }
+  }
+  try { return fn(); }
+  finally { try { fs.rmdirSync(lock); } catch { /* advisory cleanup */ } }
+}
+
+function healthFile(root) { return path.join(root, HEALTH_FILE); }
+function metricsFile(root) { return path.join(root, METRICS_FILE); }
+
+function emptyHealth() {
+  return {
+    schemaVersion: HEALTH_SCHEMA_VERSION,
+    updatedAt: nowIso(),
+    lanes: {},
+  };
+}
+
+function emptyLane(laneId) {
+  return {
+    laneId,
+    transport: {
+      state: "healthy",
+      successes: 0,
+      failures: 0,
+      consecutiveFailures: 0,
+      cooldownUntil: null,
+      lastSuccessAt: null,
+      lastFailureAt: null,
+      lastFailureClass: null,
+    },
+    admissibility: {
+      state: "healthy",
+      parsedResponses: 0,
+      admittedResponses: 0,
+      rejectedResponses: 0,
+      consecutiveRejected: 0,
+      cooldownUntil: null,
+      lastAdmittedAt: null,
+      lastRejectedAt: null,
+      lastRejectedClass: null,
+    },
+  };
+}
+
+export function loadReviewGatewayHealth(root = process.cwd()) {
+  const value = readJson(healthFile(root), null);
+  if (!value || value.schemaVersion !== HEALTH_SCHEMA_VERSION || !value.lanes || typeof value.lanes !== "object") return emptyHealth();
+  return value;
+}
+
+function laneHealth(doc, laneId) {
+  const prior = doc.lanes?.[laneId];
+  return {
+    ...emptyLane(laneId),
+    ...(prior || {}),
+    transport: {...emptyLane(laneId).transport, ...(prior?.transport || {})},
+    admissibility: {...emptyLane(laneId).admissibility, ...(prior?.admissibility || {})},
+  };
+}
+
+function cooldownActive(value, at = Date.now()) {
+  const parsed = Date.parse(String(value || ""));
+  return Number.isFinite(parsed) && parsed > at;
+}
+
+export function laneHealthy(health, at = Date.now()) {
+  const transport = health?.transport || {};
+  const admissibility = health?.admissibility || {};
+  return !["quarantined", "open"].includes(String(transport.state || "").toLowerCase())
+    && !["quarantined", "open"].includes(String(admissibility.state || "").toLowerCase())
+    && !cooldownActive(transport.cooldownUntil, at)
+    && !cooldownActive(admissibility.cooldownUntil, at);
+}
+
+function gatewayCapabilityFile(root) {
+  return path.join(root, "build", "runtime", "maintenance", "review_gateway_capabilities.json");
+}
+
+export function gatewayQualificationStatus(root = process.cwd(), gatewayId, {
+  capabilities = readJson(gatewayCapabilityFile(root), null),
+  requireCurrentEvidence = true,
+} = {}) {
+  const row = capabilities?.gateways?.[gatewayId];
+  const reasons = [];
+  if (!row) reasons.push("qualification-state-missing");
+  if (row && row.credentialPresent !== true) reasons.push("credential-not-present");
+  if (row && !ACTIVE_ROUTE_STATES.includes(String(row.routeState || ""))) reasons.push(`route-state-${row.routeState || "unknown"}`);
+  if (row && (!String(row.selectedModel || "").trim() || /^(?:auto|automatic|router)$/i.test(String(row.selectedModel || "")))) reasons.push("explicit-model-missing");
+  if (row && row.actualModelStable !== true) reasons.push("actual-model-unstable");
+  if (row && !String(row.actualModel || "").trim()) reasons.push("actual-model-missing");
+  if (row && row.benchmarkQualified !== true) reasons.push("benchmark-not-qualified");
+  if (row && row.checks?.strictReviewSchema !== true) reasons.push("strict-review-schema-not-passed");
+  if (row && row.checks?.benchmark !== true) reasons.push("benchmark-check-not-passed");
+  if (row && requireCurrentEvidence) {
+    let current = false;
+    try { current = benchmarkEvidenceIsCurrent(row.benchmarkEvidence, {root, gatewayId, model: row.selectedModel}); } catch { current = false; }
+    if (!current) reasons.push("qualification-evidence-stale");
+  }
+  return {qualified: reasons.length === 0, gatewayId, row: row || null, reasons};
+}
+
+export function isImageReviewMedia(media = []) {
+  return Array.isArray(media) && media.length > 0 && media.every(item => /^image\/(?:jpeg|png|webp|gif)$/i.test(String(item?.mimeType || "")));
+}
+
+export function eligibleReviewGatewayLanes(root = process.cwd(), {
+  episode,
+  purpose = "candidate-review",
+  media = [],
+  capabilities = undefined,
+  requireCurrentEvidence = true,
+  transmissionAuthority = mediaReviewTransmissionAuthority,
+} = {}) {
+  if (!isImageReviewMedia(media)) return [];
+  const health = loadReviewGatewayHealth(root);
+  const lanes = [];
+  for (const gatewayId of REVIEW_GATEWAY_IDS) {
+    const status = gatewayQualificationStatus(root, gatewayId, {capabilities, requireCurrentEvidence});
+    if (!status.qualified) continue;
+    const authority = transmissionAuthority(root, {episode, purpose, provider: gatewayId});
+    if (!authority) continue;
+    const laneId = `${gatewayId}/${status.row.selectedModel}`;
+    const currentHealth = laneHealth(health, laneId);
+    if (!laneHealthy(currentHealth)) continue;
+    lanes.push({
+      laneId,
+      kind: "review-gateway",
+      gatewayId,
+      model: status.row.selectedModel,
+      actualModel: status.row.actualModel,
+      fundingState: status.row.fundingState || null,
+      authority,
+      health: currentHealth,
+    });
+  }
+  return lanes.sort((a, b) => a.laneId.localeCompare(b.laneId));
+}
+
+const laneCursors = new Map();
+export function workConservingLaneOrder(lanes = [], key = "review") {
+  const available = Array.isArray(lanes) ? lanes.filter(Boolean) : [];
+  if (available.length < 2) return available.slice();
+  const ordered = available.slice().sort((a, b) => String(a.laneId || "").localeCompare(String(b.laneId || "")));
+  const prior = Number(laneCursors.get(key) || 0);
+  const offset = prior % ordered.length;
+  laneCursors.set(key, prior + 1);
+  return [...ordered.slice(offset), ...ordered.slice(0, offset)];
+}
+
+function appendMetric(root, row) {
+  try {
+    const file = metricsFile(root);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.appendFileSync(file, `${JSON.stringify({schemaVersion: 1, at: nowIso(), ...row})}\n`, {encoding: "utf8"});
+  } catch { /* metrics never grant authority and never stop evidence production */ }
+}
+
+function updateHealth(root, laneId, updater) {
+  const file = healthFile(root);
+  return withLock(file, () => {
+    const doc = loadReviewGatewayHealth(root);
+    const current = laneHealth(doc, laneId);
+    const next = updater(current) || current;
+    doc.lanes[laneId] = next;
+    doc.updatedAt = nowIso();
+    atomicWrite(file, doc);
+    return next;
+  });
+}
+
+function retryAfterIso(ms) {
+  return new Date(Date.now() + Math.max(1_000, Number(ms) || TRANSPORT_COOLDOWN_MS)).toISOString();
+}
+
+function normalizedGatewayError(value) {
+  const key = String(value || "").toUpperCase();
+  if (key === "COOLDOWN") return "rate-limit";
+  if (key === "QUOTA_EXHAUSTED" || key === "CREDIT_EXHAUSTED") return "quota";
+  if (key === "AUTH_FAILED") return "auth";
+  if (key === "PROVIDER_UNAVAILABLE") return "provider-unavailable";
+  if (key === "TRANSPORT_DEGRADED") return "network";
+  return key ? key.toLowerCase() : "provider-error";
+}
+
+export function recordReviewGatewayTransport(root = process.cwd(), lane, response) {
+  if (!lane?.laneId) return null;
+  const gatewayError = response?.ok ? null : String(response?.errorClass || classifyGatewayError(response || {}));
+  const next = updateHealth(root, lane.laneId, current => {
+    if (response?.ok === true) {
+      current.transport.successes += 1;
+      current.transport.consecutiveFailures = 0;
+      current.transport.state = "healthy";
+      current.transport.cooldownUntil = null;
+      current.transport.lastSuccessAt = nowIso();
+      current.transport.lastFailureClass = null;
+      return current;
+    }
+    const errorClass = String(gatewayError || "REQUEST_FAILED").toUpperCase();
+    current.transport.failures += 1;
+    current.transport.consecutiveFailures += 1;
+    current.transport.lastFailureAt = nowIso();
+    current.transport.lastFailureClass = errorClass;
+    if (["AUTH_FAILED", "CREDIT_EXHAUSTED"].includes(errorClass)) {
+      current.transport.state = "quarantined";
+      current.transport.cooldownUntil = null;
+    } else {
+      current.transport.state = "cooldown";
+      current.transport.cooldownUntil = retryAfterIso(response?.retryAfterMs || (errorClass === "COOLDOWN" ? 90_000 : TRANSPORT_COOLDOWN_MS));
+    }
+    return current;
+  });
+  appendMetric(root, {
+    laneId: lane.laneId,
+    gatewayId: lane.gatewayId,
+    model: lane.model,
+    actualModel: response?.actualModel || null,
+    outcome: response?.ok === true ? "transport-success" : "transport-failure",
+    errorClass: gatewayError,
+    latencyMs: Number(response?.latencyMs || 0) || null,
+    usage: response?.usage || null,
+    costUsd: response?.actualCostUsd ?? null,
+    costKnown: response?.actualCostUsd != null,
+  });
+  return next;
+}
+
+export function recordReviewGatewayAdmissibility(root = process.cwd(), laneOrResult, {
+  admissible = false,
+  reason = "schema-invalid",
+} = {}) {
+  const lane = laneOrResult?.reviewLane || laneOrResult;
+  if (!lane?.laneId) return null;
+  const rejectedClass = String(reason || "schema-invalid").replace(/[^a-z0-9._-]+/gi, "_").slice(0, 80);
+  const next = updateHealth(root, lane.laneId, current => {
+    if (admissible) {
+      current.admissibility.parsedResponses += 1;
+      current.admissibility.admittedResponses += 1;
+      current.admissibility.consecutiveRejected = 0;
+      current.admissibility.state = "healthy";
+      current.admissibility.cooldownUntil = null;
+      current.admissibility.lastAdmittedAt = nowIso();
+      current.admissibility.lastRejectedClass = null;
+      return current;
+    }
+    current.admissibility.parsedResponses += 1;
+    current.admissibility.rejectedResponses += 1;
+    current.admissibility.consecutiveRejected += 1;
+    current.admissibility.lastRejectedAt = nowIso();
+    current.admissibility.lastRejectedClass = rejectedClass;
+    if (current.admissibility.consecutiveRejected >= 2) {
+      current.admissibility.state = "open";
+      current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_CIRCUIT_MS);
+    } else {
+      current.admissibility.state = "cooldown";
+      current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_COOLDOWN_MS);
+    }
+    return current;
+  });
+  appendMetric(root, {
+    laneId: lane.laneId,
+    gatewayId: lane.gatewayId,
+    model: lane.model,
+    outcome: admissible ? "schema-admitted" : "schema-rejected",
+    admissibility: admissible ? "admissible" : "inadmissible",
+    reason: rejectedClass,
+  });
+  return next;
+}
+
+function stripJsonFence(text) {
+  return String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+}
+
+function rawJsonObject(text) {
+  try {
+    const value = JSON.parse(stripJsonFence(text));
+    return Boolean(value && typeof value === "object" && !Array.isArray(value));
+  } catch { return false; }
+}
+
+export async function dispatchReviewGatewayLane({
+  root = process.cwd(),
+  lane,
+  systemText = "",
+  userText = "",
+  media = [],
+  jsonMode = true,
+  maxTokens = 4000,
+  callReviewGatewayImpl = callReviewGateway,
+} = {}) {
+  if (!lane?.gatewayId || !lane?.model) throw new Error("review gateway lane requires gatewayId and explicit model");
+  const response = await callReviewGatewayImpl({
+    root,
+    gatewayId: lane.gatewayId,
+    model: lane.model,
+    systemText,
+    userText,
+    media,
+    temperature: 0,
+    maxTokens,
+    responseFormat: jsonMode ? {type: "json_object"} : null,
+  });
+  recordReviewGatewayTransport(root, lane, response);
+  if (!response?.ok) {
+    return {
+      fallback: true,
+      reason: `${lane.gatewayId} call failed`,
+      errorClass: normalizedGatewayError(response?.errorClass),
+      retryable: !["AUTH_FAILED", "CREDIT_EXHAUSTED"].includes(String(response?.errorClass || "").toUpperCase()),
+      retryAfterMs: response?.retryAfterMs || undefined,
+      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
+      text: "",
+      usage: {},
+      costUsd: 0,
+    };
+  }
+  const actualModel = response.actualModel || lane.actualModel || lane.model;
+  const result = {
+    text: stripJsonFence(response.text),
+    finishReason: "stop",
+    usage: response.usage || {},
+    costUsd: response.actualCostUsd == null ? 0 : Number(response.actualCostUsd || 0),
+    authoredBy: {
+      provider: lane.gatewayId,
+      model: actualModel,
+      requestedModel: lane.model,
+      requestId: response.requestId || "",
+      priced: response.actualCostUsd != null,
+      transmissionAuthority: lane.authority,
+    },
+    cacheHit: false,
+    reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model, actualModel},
+  };
+  if (jsonMode && !rawJsonObject(result.text)) recordReviewGatewayAdmissibility(root, result, {admissible: false, reason: "invalid-json-object"});
+  return result;
+}
+
+export function gatewayPoolHealthSummary(root = process.cwd()) {
+  const doc = loadReviewGatewayHealth(root);
+  return Object.fromEntries(Object.entries(doc.lanes).map(([laneId, row]) => [laneId, {
+    transport: {state: row.transport?.state, successes: row.transport?.successes || 0, failures: row.transport?.failures || 0, cooldownUntil: row.transport?.cooldownUntil || null},
+    admissibility: {state: row.admissibility?.state, parsedResponses: row.admissibility?.parsedResponses || 0, admittedResponses: row.admissibility?.admittedResponses || 0, rejectedResponses: row.admissibility?.rejectedResponses || 0, cooldownUntil: row.admissibility?.cooldownUntil || null},
+  }]));
+}

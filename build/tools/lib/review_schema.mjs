@@ -41,14 +41,16 @@ export function describeSchemaFailure(value, parseError) {
  */
 export async function parseVerdictWithRetry(attempt, maxRetries = REVIEW_SCHEMA_MAX_RETRIES) {
   let schemaError = null;
+  let lastResult = null;
   let attempts = 0;
   for (let index = 0; index <= maxRetries; index += 1) {
     const retryNote = schemaError
       ? `\n\nYour previous reply could not be used: ${schemaError}. Reply with ONLY the JSON object described above -- no prose, no markdown fence, no array wrapper.`
       : "";
     const result = await attempt(retryNote, index);
+    lastResult = result;
     attempts += 1;
-    if (result?.fallback) return { ok: false, fallback: result.reason, errorClass: result.errorClass, retryable: result.retryable, attempts };
+    if (result?.fallback) return { ok: false, fallback: result.reason, errorClass: result.errorClass, retryable: result.retryable, attempts, lastResult: result };
     let value;
     try { value = JSON.parse(result?.text); }
     catch (error) { schemaError = describeSchemaFailure(undefined, error); continue; }
@@ -64,5 +66,6 @@ export async function parseVerdictWithRetry(attempt, maxRetries = REVIEW_SCHEMA_
     retryable: true,
     error: `model did not return a verdict object after ${attempts} attempt(s): ${schemaError}`,
     attempts,
+    lastResult,
   };
 }

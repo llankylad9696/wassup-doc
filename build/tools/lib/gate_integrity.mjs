@@ -490,6 +490,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/ai33_client.mjs",
   "build/tools/lib/llm_client.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
+  "build/tools/lib/review_provider_pool.mjs",
+  "build/tools/test_review_provider_pool.mjs",
   "build/tools/llm_review_media.mjs",
   "build/tools/resolve_review_gaps.mjs",
   "build/tools/repair_terminal_review_state.mjs",
