@@ -7,6 +7,16 @@
   "evidencePreference": ["primary-source-film", "primary-source-photograph", "government-record", "newspaper-or-periodical", "map", "document-or-letter", "museum-object", "licensed-contextual-media"],
   "connectiveFallbackOrder": ["open-media-api", "stock-api", "designed-scene", "generated-last"],
   "requiredSelectionEvidence": ["recordUrl", "title", "creator", "date", "rightsEvidence", "factSupported", "storyFunction"],
+  "queryStopwords": [
+    "about", "after", "again", "against", "before", "between", "close", "context", "contextual",
+    "during", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos",
+    "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos",
+    "visual", "with"
+  ],
+  "queryFiller": [
+    "and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were",
+    "showing", "editorial", "still", "narration", "supporting"
+  ],
   "generatedReconstructionDisclosure": "Recreated with AI",
-  "policy": "Documentary beats search named facts across subject, entities, date or era, location, primary-source artifacts, archival audiovisual records, and truthful contextual substitutes. Every applicable archival provider is attempted before open media, stock, designed scenes, or generated reconstruction. Articles and newspapers are evidence sources only when citation, date, rights, and media provenance are retained."
+  "policy": "Documentary/evidence-first beats search named facts across subject, entities, date or era, location, primary-source artifacts, archival audiovisual records, and truthful contextual substitutes. Search-vocabulary cleanup removes only channel-neutral production/filler terms; subject words such as food, kitchen, product, evidence, filing, official, reading, inspection, health, finance, crime, science, travel, sport, or other niche vocabulary must remain searchable unless an explicit domain strategy supplies its own shaping. Every applicable archival provider is attempted before open media, stock, designed scenes, or generated reconstruction. Articles and newspapers are evidence sources only when citation, date, rights, and media provenance are retained."
 }
