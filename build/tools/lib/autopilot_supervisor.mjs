@@ -902,6 +902,115 @@ const atomicJson = (file, value) => {
   fs.renameSync(temp, file);
 };
 
+// A provider-coverage repair can finish with a mixed S15 result: the source-search
+// frontier remains incomplete, but the reviewer itself reached its providers and flushed
+// current-batch verdicts before the global solve stopped.  The old recovery projection
+// treated that state as an S15 transport defer and then had no transport marker to restore.
+// Reconstruct only the exact typed residual pairs from durable current-batch state.  This
+// helper never changes candidates/selections, never invents verdicts, and refuses a run whose
+// telemetry proves that every provider request failed in transport.
+export function durableS15FrontierRecoveryEligibility({root, job, authorityCommit = null, nowMs = Date.now()} = {}) {
+  const reject = reason => ({eligible: false, reason});
+  const state = job?.state || {};
+  const quality = state.qualityGapRecovery || {};
+  const failure = state.failure || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" ||
+      failure.stage !== "S15" || failure.classification !== "blocked-recovery-evidence" ||
+      failure.message !== "provider-coverage defer has no reconstructable current-batch transport frontier")
+    return reject("durable S15 frontier recovery requires the exact blocked transport-projection state");
+  if (state.terminalRecovery?.reason !== "bounded S15 provider-coverage defer" ||
+      !state.terminalRecovery?.authorityCommit ||
+      !authorityCommit || authorityCommit === state.terminalRecovery.authorityCommit)
+    return reject("durable S15 frontier recovery requires a newer committed recovery authority");
+  if (quality.exhausted !== true || quality.coverageIncomplete !== true ||
+      !/^[a-f0-9]{64}$/i.test(String(quality.batchHash || "")) || !Array.isArray(quality.gaps))
+    return reject("durable S15 frontier recovery requires an exhausted current typed gap boundary");
+  try {
+    const cursor = readJson(path.join(root, "build", "episode_cursor.json"));
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const selectionsFile = path.join(root, "assets", "history", "_review", "selections.json");
+    const shortlistFile = path.join(root, "assets", "history", "_review", "shortlist.json");
+    const candidates = readJson(candidatesFile);
+    const selections = readJson(selectionsFile);
+    const shortlist = fs.existsSync(shortlistFile) ? readJson(shortlistFile) : {};
+    const currentBatchHash = String(quality.batchHash);
+    const cursorIsExact = cursor?.episode === job.episode && cursor.stage?.id === "S15" &&
+      cursor.stage?.status === "FAILED_RETRYABLE" && cursor.stage?.nextStageId === "S16" &&
+      cursor.recovery?.lastValidCompleted?.id === "S14" && cursor.recovery?.episodeEvidenceValid === true &&
+      cursor.recovery?.engineGateReady === true;
+    if (!cursorIsExact || candidates?.episode !== job.episode || candidates?.batchHash !== currentBatchHash ||
+        selections?.episode && selections.episode !== job.episode || selections?.batchHash !== currentBatchHash ||
+        selections?.assignmentState?.status !== "INCOMPLETE" || !Array.isArray(selections?.assignmentState?.unresolved))
+      return reject("durable S15 frontier recovery requires current hash-bound S14/S15 evidence");
+
+    const journalFile = path.join(root, "build", "stage_journal.json");
+    if (fs.existsSync(journalFile)) {
+      const journal = readJson(journalFile);
+      const active = Object.values(journal?.active || {}).filter(row => row?.episode === job.episode);
+      if (active.length) return reject("durable S15 frontier recovery conflicts with active stage evidence");
+    }
+
+    // Only a mixed/semantic reviewer outcome may use this bridge.  An all-transport
+    // exit-75 run remains on the dedicated transport marker path and fails closed here.
+    const reviewYield = latestMediaReviewYield(root, job.episode);
+    if (!reviewYield || reviewYield.batchHash !== currentBatchHash || reviewYield.providerCalls <= 0 ||
+        reviewYield.successfulProviderRequests <= 0 || reviewYield.transportFailures >= reviewYield.providerCalls)
+      return reject("durable S15 frontier recovery requires mixed reviewer telemetry with usable transport");
+
+    const selected = new Set(Object.entries(candidates.items || {})
+      .filter(([, record]) => record?.outcome === "selected")
+      .map(([name]) => name));
+    const unresolved = new Set(selections.assignmentState.unresolved.filter(name => typeof name === "string"));
+    const currentGaps = quality.gaps
+      .filter(gap => gap?.source === "review-quality" && typeof gap.name === "string" && selected.has(gap.name) && unresolved.has(gap.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!currentGaps.length) return reject("durable S15 frontier recovery has no current unresolved typed gaps");
+    const candidateItems = candidates.items || {};
+    const queues = buildTypedReviewGapQueues(currentGaps, candidateItems);
+    const candidateVerdicts = selections.candidateVerdicts && typeof selections.candidateVerdicts === "object" ? selections.candidateVerdicts : {};
+    const requests = buildTypedReviewRecoveryRequests({
+      queues,
+      candidateItems,
+      shortlistItems: shortlist.items || {},
+      candidateVerdicts,
+      includeSemantic: true,
+    });
+    const frontierPairs = [...requests.assignmentPairs, ...requests.semanticPairs];
+    const names = [...new Set([
+      ...frontierPairs.map(row => row.name),
+      ...requests.actionRows.map(row => row.name),
+    ])].filter(name => unresolved.has(name)).sort();
+    if (!names.length) return reject("durable S15 frontier recovery produced no admissible typed review pairs");
+    return {
+      eligible: true,
+      reason: "bounded S15 typed frontier activation",
+      batchHash: currentBatchHash,
+      names,
+      requests,
+      queues,
+      unresolvedNames: [...unresolved].sort(),
+      excludedProviderCoverageNames: queues.providerCoverage.map(row => row.name).sort(),
+      gapSha256: (() => {
+        try {
+          const gapFile = path.isAbsolute(String(quality.gapFile))
+            ? String(quality.gapFile)
+            : path.join(root, String(quality.gapFile));
+          return sha(gapFile);
+        } catch {
+          return null;
+        }
+      })(),
+      candidatesSha256: sha(candidatesFile),
+      selectionsSha256: sha(selectionsFile),
+      sourceRunId: reviewYield.stageRunId || null,
+      previousFailureFingerprint: state.terminalRecovery.failureFingerprint || null,
+      reconstructedAt: new Date(nowMs).toISOString(),
+    };
+  } catch {
+    return reject("durable S15 frontier recovery evidence is unavailable or malformed");
+  }
+}
+
 // A prior terminal-gap conversion can leave an API candidate pool marked
 // `documented-miss` even after the canonical plan is restored to `selected`.
 // Re-running S12 for that metadata-only disagreement wastes provider quota and
@@ -3623,6 +3732,135 @@ export class AutopilotSupervisor {
           nowMs: this.now(),
         }) || mediaReviewDeferEvidence(this.root, {episode: job.episode, batchHash: job.state?.qualityGapRecovery?.batchHash || null});
         if (!restored) {
+          const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+          const reconstructed = authority?.ok
+            ? durableS15FrontierRecoveryEligibility({
+                root: this.root,
+                job,
+                authorityCommit: authority.commit,
+                nowMs: this.now(),
+              })
+            : {eligible: false, reason: "no machine-authorized committed frontier-recovery contract"};
+          if (reconstructed?.eligible) {
+            const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+            const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
+            const actionFile = path.join(this.root, "assets", "history", "_review", "action_window_recovery.json");
+            const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+            const priorRecovery = job.state?.terminalRecovery || null;
+            const recoveryHistory = [...(job.state?.terminalRecoveryHistory || [])];
+            if (priorRecovery && !recoveryHistory.some(row => row?.attemptedAt === priorRecovery.attemptedAt && row?.failureFingerprint === priorRecovery.failureFingerprint))
+              recoveryHistory.push(priorRecovery);
+            const typedQueues = reconstructed.queues;
+            const requests = reconstructed.requests;
+            atomicJson(recoveryPath, {
+              schemaVersion: 1,
+              episode: job.episode,
+              batchHash: reconstructed.batchHash,
+              gapSha256: reconstructed.gapSha256,
+              source: "supervisor-reconstructed-current-batch-frontier",
+              createdAt: this.timestamp(),
+              sourceRunId: reconstructed.sourceRunId,
+              queues: typedQueues,
+              reconstruction: {
+                authorityCommit: authority.commit,
+                previousAuthorityCommit: priorRecovery?.authorityCommit || null,
+                previousFailureFingerprint: reconstructed.previousFailureFingerprint,
+                candidatesSha256: reconstructed.candidatesSha256,
+                selectionsSha256: reconstructed.selectionsSha256,
+                unresolvedNames: reconstructed.unresolvedNames,
+                excludedProviderCoverageNames: reconstructed.excludedProviderCoverageNames,
+                reason: "mixed S15 reviewer telemetry had usable transport but the prior provider-coverage projection had no transport frontier",
+              },
+            });
+            atomicJson(frontierFile, {
+              schemaVersion: 1,
+              episode: job.episode,
+              batchHash: reconstructed.batchHash,
+              requestedBy: "supervisor durable S15 frontier reconstruction",
+              requestedAt: this.timestamp(),
+              pairs: [...requests.assignmentPairs, ...requests.semanticPairs],
+              assignmentPairs: requests.assignmentPairs,
+              semanticPairs: requests.semanticPairs,
+            });
+            atomicJson(actionFile, {
+              schemaVersion: 1,
+              episode: job.episode,
+              batchHash: reconstructed.batchHash,
+              requestedBy: "supervisor durable S15 frontier reconstruction",
+              requestedAt: this.timestamp(),
+              rows: requests.actionRows,
+            });
+            atomicJson(sparseReviewFile, {
+              schemaVersion: 1,
+              mode: "frontier",
+              episode: job.episode,
+              batchHash: reconstructed.batchHash,
+              names: reconstructed.names,
+              requestedAt: this.timestamp(),
+              reviewScope: "typed-frontier",
+              hydrateLedger: false,
+              continuation: "durable-current-batch-review-frontier",
+              sourceRunId: reconstructed.sourceRunId,
+              excludedProviderCoverageNames: reconstructed.excludedProviderCoverageNames,
+            });
+            const nextRecovery = {
+              ...priorRecovery,
+              attemptedAt: this.timestamp(),
+              reason: reconstructed.reason,
+              authorityCommit: authority.commit,
+              authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
+              frontierReconstruction: {
+                status: "materialized",
+                batchHash: reconstructed.batchHash,
+                names: reconstructed.names,
+                excludedProviderCoverageNames: reconstructed.excludedProviderCoverageNames,
+                recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+                frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"),
+                reconstructedAt: this.timestamp(),
+                sourceRunId: reconstructed.sourceRunId,
+              },
+            };
+            this.persist(dir, job, {
+              status: "claimed",
+              failure: null,
+              deferredWorker: null,
+              terminalRecoveryHistory: recoveryHistory,
+              terminalRecovery: nextRecovery,
+              terminalRecoveryProgress: {
+                failedStage: "S15",
+                failedReason: "durable-review-frontier-reconstructed",
+                reconstructedAt: this.timestamp(),
+                reconstructedNames: reconstructed.names,
+              },
+              qualityGapRecovery: {
+                ...(job.state?.qualityGapRecovery || {}),
+                typedQueues,
+                typedRecovery: {
+                  status: "manifested",
+                  manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+                  frontierFile: path.relative(this.root, frontierFile).replaceAll("\\", "/"),
+                  sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"),
+                  assignmentPairs: requests.assignmentPairs.length,
+                  semanticPairs: requests.semanticPairs.length,
+                  actionRows: requests.actionRows.length,
+                  recordedAt: this.timestamp(),
+                },
+                frontierReconstruction: {
+                  status: "materialized",
+                  authorityCommit: authority.commit,
+                  previousAuthorityCommit: priorRecovery?.authorityCommit || null,
+                  batchHash: reconstructed.batchHash,
+                  names: reconstructed.names,
+                  excludedProviderCoverageNames: reconstructed.excludedProviderCoverageNames,
+                  candidatesSha256: reconstructed.candidatesSha256,
+                  selectionsSha256: reconstructed.selectionsSha256,
+                  sourceRunId: reconstructed.sourceRunId,
+                  recordedAt: this.timestamp(),
+                },
+              },
+            });
+            return {status: "progressed", stage: "S15", nextStage: "S15", durableS15FrontierReconstructed: true, names: reconstructed.names, excludedProviderCoverageNames: reconstructed.excludedProviderCoverageNames};
+          }
           this.persist(dir, job, {
             status: "repair-required",
             deferredWorker: null,

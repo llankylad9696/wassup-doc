@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -103,6 +103,44 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   const restored=restoreMediaReviewTransportFrontier(recoveryRoot,{episode:"EP002",deferredAt:now,nowMs:Date.parse(now)+1000});
   assert.equal(restored?.deferClass,"network-transport","same-batch zero-success transport telemetry restores its sparse frontier");
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(recoveryRoot,"assets/history/_review/transport_review_frontier.json"),"utf8")).names,["beat_transport"],"restored frontier contains only named failed allocations");
+  fs.rmSync(recoveryRoot,{recursive:true,force:true});
+}
+// A mixed S15 result must reconstruct only the current typed residual pairs when the prior
+// provider-coverage projection has no transport marker. Provider-coverage rows stay excluded,
+// and an all-transport exit-75 record remains on the dedicated fail-closed path.
+{
+  const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"durable-s15-frontier-recovery-")), batchHash="b".repeat(64), gapFile="assets/history/_review/shortlist_gaps.json";
+  const put=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));};
+  const assignment="beat_assignment", semantic="beat_semantic", provider="beat_provider";
+  const candidate=(id)=>({id,mediaType:"image",relevanceScore:50});
+  put("build/episode_cursor.json",{episode:"EP002",stage:{id:"S15",status:"FAILED_RETRYABLE",nextStageId:"S16"},recovery:{lastValidCompleted:{id:"S14"},episodeEvidenceValid:true,engineGateReady:true}});
+  put("build/stage_journal.json",{active:{},history:[]});
+  put("assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{
+    [assignment]:{outcome:"selected",mediaType:"image",candidates:[candidate("fixture:current"),candidate("fixture:assignment-extra")]},
+    [semantic]:{outcome:"selected",mediaType:"image",candidates:[candidate("fixture:semantic"),candidate("fixture:semantic-extra")],visualIntent:"specific subject"},
+    [provider]:{outcome:"selected",mediaType:"image",candidates:[candidate("fixture:provider")]},
+  }});
+  put("assets/history/_review/shortlist.json",{batchHash,items:{[assignment]:["fixture:current"],[semantic]:["fixture:semantic"],[provider]:["fixture:provider"]}});
+  put("assets/history/_review/selections.json",{batchHash,assignmentState:{status:"INCOMPLETE",unresolved:[assignment,semantic,provider]},candidateVerdicts:{}});
+  put(gapFile,{episode:"EP002",batchHash,gaps:[]});
+  put("build/analytics/media_review_metrics.jsonl",JSON.stringify({schemaVersion:1,at:"2026-08-20T20:15:47.904Z",episode:"EP002",stageRunId:"mixed-review",status:"exit-1",batchHash,providerRequestAttempts:2,successfulProviderRequests:2,transportFailures:0,rateLimitedAttempts:0}));
+  const job={episode:"EP002",state:{status:"repair-required",lastProgressStage:"S14",failure:{stage:"S15",classification:"blocked-recovery-evidence",message:"provider-coverage defer has no reconstructable current-batch transport frontier"},terminalRecovery:{reason:"bounded S15 provider-coverage defer",authorityCommit:"old-authority",failureFingerprint:"failure-proof"},qualityGapRecovery:{exhausted:true,coverageIncomplete:true,batchHash,gapFile,gaps:[
+    {name:assignment,source:"review-quality",reason:"no final assignment",classification:{kind:"assignment-or-reuse"}},
+    {name:semantic,source:"review-quality",reason:"semantic floor remains",classification:{kind:"semantic-gap"}},
+    {name:provider,source:"review-quality",reason:"provider/query failed",classification:{kind:"provider-coverage-incomplete"}},
+  ]}}};
+  const eligible=durableS15FrontierRecoveryEligibility({root:recoveryRoot,job,authorityCommit:"new-authority",nowMs:Date.parse("2026-08-20T20:16:00.000Z")});
+  assert.equal(eligible.eligible,true,"mixed reviewer telemetry reconstructs a durable current-batch S15 frontier");
+  assert.deepEqual(eligible.names,[assignment,semantic],"only unresolved assignment/semantic pairs enter the reconstructed frontier");
+  assert.deepEqual(eligible.excludedProviderCoverageNames,[provider],"source-coverage residuals remain outside S15 review reconstruction");
+  assert.equal(eligible.requests.assignmentPairs.length,1,"assignment reconstruction remains one bounded pair");
+  assert.equal(eligible.requests.semanticPairs.length,1,"semantic reconstruction remains one bounded pair");
+  assert.equal(durableS15FrontierRecoveryEligibility({root:recoveryRoot,job,authorityCommit:"old-authority"}).eligible,false,"the same recovery authority cannot replay the frontier");
+  put("build/analytics/media_review_metrics.jsonl",JSON.stringify({schemaVersion:1,at:"2026-08-20T20:15:47.904Z",episode:"EP002",stageRunId:"transport-only",status:"exit-75",batchHash,providerRequestAttempts:2,successfulProviderRequests:0,transportFailures:2,rateLimitedAttempts:0}));
+  assert.equal(durableS15FrontierRecoveryEligibility({root:recoveryRoot,job,authorityCommit:"new-authority"}).eligible,false,"all-transport telemetry cannot bypass the transport frontier path");
+  put("build/analytics/media_review_metrics.jsonl",JSON.stringify({schemaVersion:1,at:"2026-08-20T20:15:47.904Z",episode:"EP002",stageRunId:"mixed-review",status:"exit-1",batchHash,providerRequestAttempts:2,successfulProviderRequests:2,transportFailures:0,rateLimitedAttempts:0}));
+  put("build/stage_journal.json",{active:{later:{episode:"EP002",stage:"S16",status:"running"}},history:[]});
+  assert.equal(durableS15FrontierRecoveryEligibility({root:recoveryRoot,job,authorityCommit:"new-authority"}).eligible,false,"later-stage active evidence blocks frontier reconstruction");
   fs.rmSync(recoveryRoot,{recursive:true,force:true});
 }
 {
