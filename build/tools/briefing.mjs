@@ -50,9 +50,10 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
 }
 
 // CHANNEL PROFILE + CREATIVE CONTRACT
-// The profile carries project/channel/audience/format choices as runtime data. S07 resolves those inputs
-// into one deterministic contract for downstream creative tools instead of baking Grocery/documentary
-// assumptions into universal source. Unknown explicit styles fail closed; no silent default is allowed.
+// The profile carries project/channel/audience/format/presenter choices as runtime data. S07 resolves
+// those inputs plus the shared narrative, transition and audio policies into one deterministic contract
+// for downstream creative tools instead of baking Grocery/documentary assumptions into universal source.
+// Unknown explicit styles or unavailable presenter modes fail closed; no silent default is allowed.
 let resolvedCreativeContract = null;
 {
   const intDir = path.join(ROOT, "build", "intelligence");
@@ -104,8 +105,12 @@ console.log("  universal engine source must not be edited merely to start a diff
 
 H("RESOLVED CREATIVE CONTRACT")
 console.log(`  dominant profile: ${resolvedCreativeContract.profiles.dominant}`);
+console.log(`  presenter: ${resolvedCreativeContract.presenter.mode} (${resolvedCreativeContract.presenter.productionState})`);
 console.log(`  pacing: ${(resolvedCreativeContract.pacing.cutsPerMinute || []).join("-")} cuts/min; hook <= ${resolvedCreativeContract.hook.coldOpenMaxSec}s; first payoff <= ${resolvedCreativeContract.hook.firstPayoffMaxSec}s`);
-console.log(`  Foley: ${(resolvedCreativeContract.foley.densityPerMinute || []).join("-")}/min; transition guidance: ${resolvedCreativeContract.transitions.profileGuidance || resolvedCreativeContract.transitions.default}`);
+console.log(`  narrative: max open loops ${resolvedCreativeContract.narrative.openLoops.maxConcurrentDefault}; chapter resets must be semantic, not timer-only`);
+console.log(`  transitions: default ${resolvedCreativeContract.transitions.default}; accent ceiling ${resolvedCreativeContract.transitions.ceilings.accentTransitionsPerMinute}/min`);
+console.log(`  audio events: default ceiling ${resolvedCreativeContract.audioEvents.ceilings.totalEventsPerMinuteDefault}/min; voice priority=${resolvedCreativeContract.audioEvents.ducking.voiceAlwaysPriority}`);
+console.log(`  Foley profile: ${(resolvedCreativeContract.foley.densityPerMinute || []).join("-")}/min; transition guidance: ${resolvedCreativeContract.transitions.profileGuidance || resolvedCreativeContract.transitions.default}`);
 console.log(`  CTA: ${resolvedCreativeContract.cta.end}`);
 console.log(`  geography: ${resolvedCreativeContract.geography.rule}`);
 
@@ -148,6 +153,7 @@ H("HARD RULES")
 console.log("  No fabricated evidence · no provisional media application · no hidden broad recovery");
 console.log("  Hash/provenance bind final assets · generated media is residual-only · deterministic gates decide");
 console.log("  S21 converges in 1-3 reviews · S25 is supervisor-owned · S27 semantic QA precedes delivery");
+console.log("  Shared transition/audio/narrative/presenter policies constrain profiles; project data may be stricter, never less safe");
 
 H("LESSONS")
 for (const [file, label] of [["SUITE_LESSONS.md", "suite-wide"], ["LESSONS.md", "channel-local"]]) {
@@ -166,8 +172,10 @@ try {
     `${JSON.stringify({
       ranAt: new Date().toISOString(),
       creativeContractSha256: resolvedCreativeContract.contractSha256,
+      creativeContractVersion: resolvedCreativeContract.version,
       dominantStyleProfile: resolvedCreativeContract.profiles.dominant,
       profileMix: resolvedCreativeContract.profiles.mix,
+      presenterMode: resolvedCreativeContract.presenter.mode,
     }, null, 2)}\n`);
 } catch (e) {
   console.error(`⚠ Could not write build/briefing_ack.json (${e.message}) — downstream evidence checks will not find the S07 stamp.`);
