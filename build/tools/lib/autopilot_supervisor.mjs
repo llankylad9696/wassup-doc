@@ -712,6 +712,24 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
   } catch { return null; }
 }
+
+// A completed quality-recovery route must close every one-shot sub-budget it consumed.
+// Coverage repair is otherwise mistaken for an available plan on the next S15 poll because
+// eligibility keys its budget to coverageRecovery.completedAt rather than to the parent receipt.
+export function completeQualityGapRecovery(qualityRecovery, completedStageIds = [], completedAt = new Date().toISOString()) {
+  const completed = {
+    ...(qualityRecovery || {}),
+    completedStageIds: [...completedStageIds],
+    completedAt,
+  };
+  if (qualityRecovery?.coverageRecovery?.attempts > 0 && !qualityRecovery.coverageRecovery.completedAt) {
+    completed.coverageRecovery = {
+      ...qualityRecovery.coverageRecovery,
+      completedAt,
+    };
+  }
+  return completed;
+}
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
@@ -4684,7 +4702,8 @@ export class AutopilotSupervisor {
             }
           }
           if (lastRecoveryStage || completed.size === qualityRecovery.stageIds.length) {
-            this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: lastRecoveryStage?.id || job.state?.lastProgressStage, qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], completedAt: this.timestamp()}});
+            const completedQualityRecovery = completeQualityGapRecovery(qualityRecovery, [...completed], this.timestamp());
+            this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: lastRecoveryStage?.id || job.state?.lastProgressStage, qualityGapRecovery: completedQualityRecovery});
             return {status: "progressed", stage: lastRecoveryStage?.id || before.id, nextStage: before.id, qualityGapRecovery: true, widenedGaps: qualityRecovery.gaps.length};
           }
         }
