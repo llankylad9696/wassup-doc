@@ -21,6 +21,7 @@ if (benchmarkManifest && !LIVE) throw new Error("--benchmark-manifest requires -
 if (benchmarkManifest && !explicitModel) throw new Error("--benchmark-manifest requires an explicit --model");
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const qualificationToolSha256 = sha256(fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "review_gateway_qualification.mjs")));
 const readPrior = () => { try { return JSON.parse(fs.readFileSync(outputFile, "utf8")); } catch { return {schemaVersion: 1, gateways: {}}; } };
 const write = doc => {
   fs.mkdirSync(path.dirname(outputFile), {recursive: true});
@@ -40,7 +41,9 @@ for (const gatewayId of gatewayIds) {
   const credentialPresent = Boolean(configuredGatewayCredential(ROOT, gatewayId));
   const prior = doc.gateways[gatewayId] || {};
   const selectedModel = explicitModel || prior.selectedModel || null;
-  const priorBenchmarkCurrent = selectedModel && benchmarkEvidenceIsCurrent(prior.benchmarkEvidence, {root:ROOT, gatewayId, model:selectedModel});
+  const priorBenchmarkCurrent = Boolean(selectedModel)
+    && benchmarkEvidenceIsCurrent(prior.benchmarkEvidence, {root:ROOT, gatewayId, model:selectedModel})
+    && prior.benchmarkEvidence?.qualificationToolSha256 === qualificationToolSha256;
   const row = {
     gatewayId,
     credentialEnv: config.credentialEnv,
