@@ -69,6 +69,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/model_worker_pool.mjs",
   "build/tools/lib/worker_scheduler.mjs",
   "build/tools/test_worker_orchestration.mjs",
+  "build/tools/lib/work_orders.mjs",
+  "build/tools/test_work_orders.mjs",
   "build/tools/phase35_worker_bridge.mjs",
   // The episode bridge constructs hash-bound model prompts and the boundary test proves that
   // returned artifacts cannot escape their declared paths. Both are production authority.

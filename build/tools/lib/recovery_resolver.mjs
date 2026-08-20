@@ -39,9 +39,44 @@ const journalEventEligible=(stage,event)=>{
   const command=Array.isArray(event?.command)?event.command.map(String):[];
   return !excluded.some(value=>command.includes(String(value)));
 };
-const eventFor = (stage, journal, episode) => {
+// The active supervisor job is authoritative for the current terminal state, while the stage
+// journal remains the source of historical producer events.  A supervisor-owned stage can fail
+// after its child workflow has written only a substage event; in that case the old stage-runner
+// alias is not a current projection of job.json.  Derive a non-mutating projection event from the
+// unique active job so the cursor cannot rewind to an older retryable failure.  Never copy the
+// historical failure object into the journal or cursor: only the minimum state needed to classify
+// the current recovery frontier is projected.
+const authoritativeJobFailureEvent = (root, episode, stage) => {
+  const jobsRoot = path.join(root, "production", "jobs");
+  if (!fs.existsSync(jobsRoot)) return null;
+  const matches = fs.readdirSync(jobsRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => path.join(jobsRoot, entry.name))
+    .map(dir => {
+      try { return { dir, job: json(path.join(dir, "job.json")) }; }
+      catch { return null; }
+    })
+    .filter(item => item?.job?.episode === episode && item.job?.state?.failure?.stage === stage.id);
+  if (matches.length !== 1) return null;
+  const { dir, job } = matches[0], status = String(job.state?.status || "");
+  if (status !== "failed-nonretryable" && status !== "failed-retryable") return null;
+  const failure = job.state?.failure || {}, updatedAt = failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt;
+  if (!Number.isFinite(Date.parse(updatedAt || ""))) return null;
+  return {
+    stage: stage.stageRunnerName || stage.name,
+    event: "failed",
+    status: "failed",
+    episode,
+    updatedAt,
+    nonretryable: status === "failed-nonretryable",
+    error: failure.message || failure.classification || "authoritative supervisor job failure",
+    projectionSource: "active-supervisor-job",
+    jobId: job.jobId || path.basename(dir),
+  };
+};
+const eventFor = (stage, journal, episode, jobEvent = null) => {
   const names=journalNames(stage), indexed=names.map(name=>indexedTerminalEvent(journal,episode,name)).filter(event=>event&&journalEventEligible(stage,event));
-  return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)&&journalEventEligible(stage,x)),...indexed]
+  return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)&&journalEventEligible(stage,x)),...indexed, ...(jobEvent ? [jobEvent] : [])]
     .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
     .at(-1) || null;
 };
@@ -369,7 +404,7 @@ export function resolveRecovery({
   const rows = [];
   for (const stage of map.stages || []) {
     if (stage.recoveryExcluded === true) continue;
-    const event = eventFor(stage, journal, episode),
+    const event = eventFor(stage, journal, episode, authoritativeJobFailureEvent(root, episode, stage)),
       active = Object.values(journal.active || {}).find(
         (x) => x.episode === episode && journalNames(stage).includes(x.stage) && journalEventEligible(stage,x),
       );

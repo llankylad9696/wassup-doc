@@ -14,6 +14,7 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
+import { syncS15WorkOrders, syncWorkflowWorkOrders } from "./work_orders.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -3264,6 +3265,16 @@ export class AutopilotSupervisor {
         classification: "engineering-repair-required",
         error: "persistent workflow is missing",
       };
+    // Persist the declared execution units before any child work starts.  The stage state machine
+    // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
+    // units restart-reconstructible and auditable instead of leaving them in a transient queue.
+    syncWorkflowWorkOrders({
+      root: this.root,
+      episode: job.episode,
+      jobId: job.jobId,
+      stage: stage.id || stage.stageRunnerName || "workflow",
+      workflow: contract.workflow,
+    });
     for (const step of contract.workflow) {
       this.heartbeat(dir);
       let args, stepEnv;
@@ -4709,6 +4720,21 @@ export class AutopilotSupervisor {
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
         const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
+        const typedFailureAuthority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+        const frontierPairs = (() => {
+          try {
+            const frontier = readJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"));
+            return frontier?.episode === job.episode && frontier?.batchHash === (currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash) && Array.isArray(frontier.pairs) ? frontier.pairs : [];
+          } catch { return []; }
+        })();
+        const workOrderStore = syncS15WorkOrders({
+          root: this.root,
+          episode: job.episode,
+          jobId: job.jobId,
+          batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+          frontierPairs,
+          queues: typedQueues,
+        });
         atomicJson(recoveryPath, {
           schemaVersion: 1,
           episode: job.episode,
@@ -4717,6 +4743,11 @@ export class AutopilotSupervisor {
           source: "supervisor-issued-typed-review-boundary",
           exhaustedAt: this.timestamp(),
           queues: typedQueues,
+          workOrders: {
+            path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
+            orderCount: Object.keys(workOrderStore.orders || {}).length,
+            readyCount: Object.values(workOrderStore.orders || {}).filter(order => order.status === "ready").length,
+          },
         });
         this.persist(dir, job, {
           status: "failed-nonretryable",
@@ -4728,8 +4759,15 @@ export class AutopilotSupervisor {
             batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
             gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"),
             recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+            workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
             gapTaxonomy: taxonomy,
             recordedAt: this.timestamp(),
+            // Typed terminal failures are contemporary supervisor evidence and must carry the
+            // current protected engine contract.  This is new provenance for future failures;
+            // it never backfills or mutates the preserved failure object already on disk.
+            engineContract: typedFailureAuthority?.manifest?.commit
+              ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null}
+              : null,
           },
           qualityGapRecovery: {
             ...(job.state?.qualityGapRecovery || {}),

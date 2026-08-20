@@ -193,6 +193,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
 "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
+  "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
 "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
   "build/tools/phase35_closure_audit.mjs", // source-level assertion that the reserved EP900 canary is refused before execution

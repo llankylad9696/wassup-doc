@@ -84,6 +84,7 @@
     "script:validate": "node build/tools/stage_runner.mjs script-validation --evidence scripts/EP###/script.md --evidence scripts/EP###/narration.txt --evidence scripts/EP###/beats.json --evidence scripts/EP###/sources.json --evidence scripts/EP###/pronunciations.json --next \"compile semantic beats and media plan\" -- node build/tools/validate_script_package.mjs",
     "state": "node build/tools/stage_runner.mjs pipeline-state --next \"continue from the recorded next incomplete stage\" -- node build/tools/state.mjs",
     "test:providers": "node build/tools/test_provider_contracts.mjs",
+    "test:work-orders": "node build/tools/test_work_orders.mjs",
     "test:architecture": "node build/tools/test_architecture_regressions.mjs",
     "test:zero-touch": "node build/tools/test_zero_touch_delivery.mjs",
     "autopilot": "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs",

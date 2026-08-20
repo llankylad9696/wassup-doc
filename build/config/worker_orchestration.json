@@ -12,6 +12,19 @@
   "deferredTaskFile": "build/runtime/deferred_worker_tasks.json",
   "cacheRoot": "build/runtime/worker_cache",
   "reviewPacketRoot": "build/runtime/review_packets",
+  "workOrders": {
+    "schemaVersion": 1,
+    "filePattern": "production/jobs/{jobId}/work_orders.json",
+    "reconcileOnSupervisorBoundary": true,
+    "defaultAttemptLimit": 2,
+    "types": [
+      "MATERIALIZE_CANDIDATE",
+      "REVIEW_CANDIDATE",
+      "RESOLVE_SEMANTIC_GAP",
+      "RESOLVE_ASSIGNMENT_CONFLICT",
+      "RUN_STAGE_WORKFLOW"
+    ]
+  },
   "classes": {
     "bulk-cheap": {"rank": 10, "maxConcurrent": 3, "resourceClass": "cheap-llm-text"},
     "stronger-cheap": {"rank": 20, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"},

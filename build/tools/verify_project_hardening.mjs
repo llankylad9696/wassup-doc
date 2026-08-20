@@ -31,6 +31,7 @@ const CRITICAL = [
   "test_review_gateway_contracts.mjs",
   "test_review_gateway_qualification.mjs",
   "test_worker_orchestration.mjs",
+  "test_work_orders.mjs",
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
@@ -43,6 +44,7 @@ const CRITICAL = [
 
 const STRESS = [
   "test_worker_orchestration.mjs",
+  "test_work_orders.mjs",
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",

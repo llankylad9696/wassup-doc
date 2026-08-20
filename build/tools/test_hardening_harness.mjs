@@ -50,6 +50,7 @@ assert.match(verifier, /\^test_\.\*\\\.mjs\$/i, "full offline verification must 
 assert.match(verifier, /test_execution_blueprint\.mjs/);
 assert.match(verifier, /--temp-map-projection/);
 assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
+assert.match(verifier, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
 assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");

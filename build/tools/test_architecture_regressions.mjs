@@ -99,7 +99,7 @@ assert(/maintenance refuses inherited PRODUCTION_AGENT=user authority/.test(main
 assert(/runtime.*maintenance.*provider_docs/.test(providerDocsRefresh)&&!/stampFreshness\(DOCS_AUDIT/.test(providerDocsRefresh),"provider-doc refresh must not mutate protected provider_docs_audit.json merely to update freshness");
 assert(!/build["'],\s*["']config["'],\s*["']skill_freshness\.json/.test(preflightSource),"preflight must not write routine skill freshness into config source");
 assert(!GATE_FILES.includes("build/runtime/provider_rate_limit_state.json")&&!GATE_FILES.includes("build/runtime/provider_limits_catalog.json"),"runtime provider limit state/catalog must not be HARDCODED");
-const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),workerExecutorSource=read("build/tools/lib/opencode_worker_executor.mjs"),workerBridgeSource=read("build/tools/phase35_worker_bridge.mjs"),workerPolicy=JSON.parse(read("build/config/worker_orchestration.json")),schedulerSource=read("build/tools/lib/worker_scheduler.mjs");
+const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),workerExecutorSource=read("build/tools/lib/opencode_worker_executor.mjs"),workerBridgeSource=read("build/tools/phase35_worker_bridge.mjs"),workerPolicy=JSON.parse(read("build/config/worker_orchestration.json")),schedulerSource=read("build/tools/lib/worker_scheduler.mjs"),workOrderSource=read("build/tools/lib/work_orders.mjs");
 for(const episodeWorkerControl of ["build/tools/episode_worker_bridge.mjs","build/tools/test_episode_worker_boundary.mjs"])assert(GATE_FILES_HARDCODED.includes(episodeWorkerControl),`${episodeWorkerControl} controls bounded episode artifact authority and must be HARDCODED`);
 assert(GATE_FILES_AUTO.includes("build/tools/lib/opencode_worker_executor.mjs"),"OpenCode Go transport adapter must be gate-tracked AUTO while routing policy remains HARDCODED");
 for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["phase35_worker_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
@@ -111,6 +111,11 @@ assert(/isLocalOnlyModel/.test(workerPoolSource)&&/localOnlyFamilies/.test(worke
 assert(!/rateLimitCooldownSeconds/.test(workerPoolSource),"fixed rate-limit cooldown reappeared in worker pool");
 assert(/fallbackEligibility/.test(workerPoolSource)&&/fallback-backoff/.test(read("build/tools/lib/provider_rate_limits.mjs"))&&/eligibleAt/.test(workerPoolSource),"provider reset/fallback eligibility is not persisted");
 assert(/effectiveConcurrency/.test(schedulerSource),"scheduler lost quota-aware concurrency reducer");
+for(const workOrderControl of ["build/tools/lib/work_orders.mjs","build/tools/test_work_orders.mjs"])assert(GATE_FILES_HARDCODED.includes(workOrderControl),`${workOrderControl} controls durable work-order execution and must be HARDCODED`);
+assert.equal(workerPolicy.workOrders?.schemaVersion,1,"durable work-order schema must be explicit");
+assert(/WORK_ORDER_SCHEMA_VERSION/.test(workOrderSource)&&/immutableHash/.test(workOrderSource)&&/input drift/.test(workOrderSource),"durable work orders must bind immutable inputs and refuse drift");
+assert(/runWorkerDag/.test(workOrderSource)&&/syncS15WorkOrders/.test(workOrderSource)&&/syncWorkflowWorkOrders/.test(workOrderSource),"durable work orders must reuse the existing DAG and cover S15 plus declared workflows");
+assert(/redact/.test(workOrderSource)&&/evidenceProof/.test(workOrderSource),"work-order state must redact secrets and retain hash-bound completion evidence");
 assert(/deferred-rate-limit/.test(workerPoolSource),"rate limits must defer rather than become production failures");
 assert(/requiredCapabilities/.test(workerPoolSource)&&/capabilities\.has\(cap\)/.test(workerPoolSource),"OpenCode worker selection must filter by declared modality capability before dispatch");
 assert(/openCodeImageContent/.test(workerExecutorSource)&&/image_url/.test(workerExecutorSource),"external image triage must use validated image_url attachments");
@@ -209,7 +214,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
