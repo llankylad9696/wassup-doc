@@ -24,8 +24,8 @@ const alias = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
-assert.equal(alias.profiles.dominant, "explainer");
-assert.equal(alias.profiles.mix.explainer, 1);
+assert.equal(alias.profiles.dominant, "business_finance");
+assert.equal(alias.profiles.mix.business_finance, 1);
 
 const hybrid = resolveCreativeContract(root, {
   channelProfile: {
@@ -39,7 +39,21 @@ const hybrid = resolveCreativeContract(root, {
 });
 assert.equal(hybrid.profiles.dominant, "documentary");
 assert.ok(Math.abs(hybrid.profiles.mix.documentary - 0.5) < 1e-9);
-assert.ok(Math.abs(hybrid.profiles.mix.explainer - 0.5) < 1e-9);
+assert.ok(Math.abs(hybrid.profiles.mix.business_finance - 0.25) < 1e-9);
+assert.ok(Math.abs(hybrid.profiles.mix.explainer - 0.25) < 1e-9);
+assert.ok(Math.abs(Object.values(hybrid.profiles.mix).reduce((sum, value) => sum + value, 0) - 1) < 1e-9);
+
+const duplicateAliasWeight = resolveCreativeContract(root, {
+  channelProfile: {
+    format_id: "business-finance",
+    profile_mix: {
+      business_finance: 1,
+      "business-finance": 2,
+    },
+  },
+});
+assert.equal(duplicateAliasWeight.profiles.dominant, "business_finance");
+assert.equal(duplicateAliasWeight.profiles.mix.business_finance, 1, "canonical IDs and aliases for the same profile must combine before normalization");
 
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "imaginary-format", profile_mix: {} },
@@ -82,4 +96,4 @@ assert.match(
   "channel template must allow the full registered style-profile namespace, including aliases when supported",
 );
 
-console.log("test_creative_director: PASS (validated registry, alias-safe hybrid normalization, cross-format envelopes, fail-closed aliases, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (validated registry-owned aliases, canonical hybrid normalization, cross-format envelopes, fail-closed identities, CTA/geography/attribution contract)");
