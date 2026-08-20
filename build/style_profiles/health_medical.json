@@ -1,0 +1,15 @@
+{
+  "id": "health_medical",
+  "detect": ["health", "medical", "doctor", "disease", "heart", "brain", "nutrition"],
+  "audience": "general health audience 18-75+",
+  "pacing": {"cutsPerMinute": [6, 12], "takeoverHoldMax": 8, "brollSegmentMax": 6},
+  "hook": {"coldOpenMaxSec": 12, "firstPayoffMaxSec": 35, "device": "specific practical question without alarmism"},
+  "retention": {"openLoops": "symptom/question -> mechanism -> what evidence supports -> practical next step", "patternInterruptEverySec": 32, "midRollReHook": "what changes the risk or interpretation", "outro": "bounded takeaway and when professional care is appropriate"},
+  "sources": {"primary": ["clinical guidelines", "systematic reviews", "public health agencies", "peer-reviewed research", "medical institutions"], "hardRule": "Never convert correlation, preliminary evidence or generic imagery into a diagnosis, treatment promise or causal claim."},
+  "sfx": {"character": "minimal soft evidence/interface accents", "densityPerMinute": [0, 3], "avoid": ["heartbeat wallpaper", "alarm sirens", "dramatic diagnosis stings"]},
+  "bgm": "restrained neutral bed; silence preferred under sensitive claims",
+  "typography": "high-legibility labels, units, risk framing and source/date",
+  "structure": ["question", "what is known", "mechanism", "evidence quality", "exceptions/limits", "practical takeaway"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "contextual-evidence", "parallax-2.5d", "collage-build"], "rules": {"anatomy/mechanism": "labeled diagram build with no fabricated pathology", "study result": "show source and denominator/context", "sensitive imagery": "restrained and audience-appropriate", "transitions": "hard cuts or gentle chapter reset; no sensational flashes"}},
+  "compliance": "Medical/health content requires conservative claim language and source-faithful context; the creative layer never upgrades the certainty of evidence."
+}
