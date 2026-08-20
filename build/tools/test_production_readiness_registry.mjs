@@ -31,6 +31,20 @@ assert.equal(registry.pipeline.executionMapIsAuthority, true);
 assert.equal(registry.pipeline.offlineContractState, "TESTED");
 assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
 assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
+
+// Portability foundations that are already code-backed must not be mislabeled as the future
+// analytics-learning adaptive director. The latter remains canary-gated, while the former are part
+// of the current release and have dedicated regressions.
+for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "style-profile-registry", "multilingual-language-routing", "spatial-visual-policy", "cross-context-portability"]) {
+  assert.equal(registry.capabilities[id].state, "TESTED", `${id} is an installed/tested V1 foundation, not a merely declared future idea`);
+}
+assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
+assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
+for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
+  assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
+  assert.equal(registry.capabilities[id].productionProven, false);
+}
+
 for (const id of ["bluesminds-review-route", "agentrouter-review-route", "orcarouter-review-route"]) {
   assert.equal(registry.capabilities[id].activation, "UNQUALIFIED", `${id} must stay disabled until live key-bound qualification evidence exists`);
 }
@@ -45,6 +59,8 @@ assert.equal(gateways.authoritativeAutoRouting, false);
 // that same protected wiring commit rather than pretending an unwired catalog is production state.
 assert.equal(registry.capabilities["external-review-gateway-adapter"].state, "IMPLEMENTED");
 assert.equal(registry.capabilities["external-review-gateway-adapter"].productionProven, false);
+assert.equal(registry.capabilities["external-review-gateway-qualification"].state, "TESTED");
+assert.equal(registry.capabilities["external-review-gateway-qualification"].activation, "LIVE_EVIDENCE_REQUIRED");
 
 const render = read("build/tools/prepare_concat.mjs");
 assert.doesNotMatch(render, /const candidates=[^\n]*_rendered\.mp4/, "concat must not accept the dead flat render convention");
@@ -55,4 +71,4 @@ const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
-console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, package reachability, truthful proof state, external-gateway qualification boundary)");
+console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, package reachability, external-gateway qualification boundary)");
