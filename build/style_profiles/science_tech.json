@@ -1,0 +1,14 @@
+{
+  "id": "science_tech",
+  "detect": ["science", "technology", "engineering", "ai", "space", "physics", "computer"],
+  "audience": "curious general audience 16-65+",
+  "pacing": {"cutsPerMinute": [8, 14], "takeoverHoldMax": 7, "brollSegmentMax": 6},
+  "hook": {"coldOpenMaxSec": 10, "firstPayoffMaxSec": 30, "device": "counterintuitive mechanism, scale comparison or concrete consequence"},
+  "retention": {"openLoops": "question -> mechanism layers -> consequence", "patternInterruptEverySec": 26, "midRollReHook": "scale change or misconception flip", "outro": "plain-language model plus unresolved frontier"},
+  "sources": {"primary": ["peer-reviewed/open research", "official technical documentation", "NASA/NOAA/USGS and equivalents", "institutional diagrams", "open footage"], "hardRule": "Scientific mechanisms and measurements must stay within the cited evidence; visual simplification cannot change causality or scale."},
+  "sfx": {"character": "subtle interface, mechanism and spatial accents", "densityPerMinute": [2, 5], "avoid": ["sci-fi bleeps on every graphic", "fake machine sounds presented as real recording"]},
+  "bgm": "light modern texture with space for explanation",
+  "typography": "clean labels, units, dimensional callouts and diagram legends",
+  "structure": ["question", "mental model", "mechanism", "evidence/example", "scale-up", "implication", "frontier"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "map-route", "lateral-drift", "parallax-2.5d", "contextual-evidence", "layered-blur", "collage-build"], "rules": {"mechanism": "prefer bound diagram/process build to generic b-roll", "scale": "use labeled comparisons with units", "technical evidence": "trace the exact source region", "transitions": "hard/matched cuts; motion accents only when they preserve comprehension"}}
+}
