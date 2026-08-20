@@ -11,6 +11,8 @@ EP002 already has durable stage-journal, gate, retry, and evidence lineage that 
 - `author_grocery_media_plan.mjs`
 - `research/<EP>/grocery_queries.json`
 - `research/<EP>/grocery_evidence.json`
+- `research/grocery_queries.example.json`
+- `build/config/grocery_evidence_sources.json`
 
 Renaming those identifiers during the active episode would create a false control-plane change and could authorize or force broad replay. Therefore V1 retains them as **compatibility aliases only**. They no longer own universal semantics:
 
@@ -20,6 +22,8 @@ Renaming those identifiers during the active episode would create a false contro
 - the current Grocery Verdict implementation is preserved behind `grocery-label-investigation` so EP002 output semantics do not change;
 - an unregistered explicit strategy fails closed;
 - a channel without a specialized strategy uses the channel-neutral generic research/media-plan path.
+
+The S06 compatibility input `research/grocery_queries.example.json` now carries only a neutral `entity` / `subject` / `query` envelope. `build/config/grocery_evidence_sources.json` is likewise only a fail-closed strategy descriptor: it contains no provider endpoints or credentials and explicitly refuses generic use. The proven USDA/openFDA configuration lives behind that boundary in `build/config/grocery_evidence_sources_impl.json`, and only `research_grocery_evidence_impl.mjs` may follow the descriptor after independently resolving `grocery-label-investigation`. This keeps the active S06 lineage stable without teaching future domains grocery-specific research semantics.
 
 The compatibility filenames may be renamed after the active episode is closed and its durable lineage is no longer an input to recovery. That rename is cosmetic and is not required for cross-project execution.
 

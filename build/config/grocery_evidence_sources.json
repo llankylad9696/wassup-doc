@@ -1,31 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAt": "2026-07-18",
-  "sources": {
-    "usdaFoodDataCentral": {
-      "enabled": true,
-      "purpose": "Exact branded-food identity, ingredient and nutrient context; not a safety verdict.",
-      "endpoint": "https://api.nal.usda.gov/fdc/v1/foods/search",
-      "credential": "DATA_GOV_API_KEY",
-      "officialDocs": "https://fdc.nal.usda.gov/api-guide/",
-      "license": "CC0-1.0",
-      "pageSize": 10
-    },
-    "openFdaFoodEnforcement": {
-      "enabled": true,
-      "purpose": "FDA recall enforcement records; verify status and wording against the current FDA record before narration.",
-      "endpoint": "https://api.fda.gov/food/enforcement.json",
-      "credential": "DATA_GOV_API_KEY",
-      "officialDocs": "https://open.fda.gov/apis/food/enforcement/",
-      "limit": 10
-    },
-    "fsisRecallApi": {
-      "enabled": false,
-      "status": "documented-not-live-fixtured",
-      "purpose": "USDA meat, poultry, and egg-product recalls and public-health alerts.",
-      "endpoint": "https://www.fsis.usda.gov/fsis/api/recall/v/1",
-      "officialDocs": "https://www.fsis.usda.gov/science-data/developer-resources/recall-api",
-      "activationRule": "Enable only after a live response fixture and field contract pass."
-    }
-  }
+  "kind": "domain-strategy-source-config",
+  "domainStrategy": "grocery-label-investigation",
+  "implementationConfig": "build/config/grocery_evidence_sources_impl.json",
+  "usableByGenericStrategy": false,
+  "description": "Compatibility descriptor retained because the active S06 workflow names this path. It carries no provider endpoints or credentials. Only the grocery-label-investigation strategy may follow implementationConfig; generic research must ignore this specialized source registry and use its own live-web evidence path."
 }

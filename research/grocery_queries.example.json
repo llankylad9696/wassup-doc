@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "episode": "EP001",
+  "episode": "EP000",
   "items": [
     {
-      "id": "bread-example",
-      "brand": "Example Brand",
-      "product": "Whole Wheat Bread",
-      "query": "Example Brand Whole Wheat Bread"
+      "id": "example-claim",
+      "entity": "Example Organization",
+      "subject": "Example Subject",
+      "query": "Example Organization Example Subject primary source"
     }
   ]
 }

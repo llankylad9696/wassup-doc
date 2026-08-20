@@ -5,9 +5,14 @@ import path from "node:path";
 import {asUrl, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {credential, loadEnv} from "./lib/env.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 
 const ROOT = process.cwd();
 verifyGateIntegrity("research_grocery_evidence.mjs");
+const strategy = resolveDomainStrategy(ROOT);
+if (strategy.id !== "grocery-label-investigation" || strategy.researchMode !== "grocery-regulatory-v1") {
+  throw new Error(`grocery evidence implementation received incompatible domain strategy ${strategy.id}`);
+}
 const args = process.argv.slice(2);
 const inputArg = args.indexOf("--input");
 const inputFile = path.resolve(ROOT, inputArg >= 0 ? args[inputArg + 1] || "" : "");
@@ -15,7 +20,36 @@ if (inputArg < 0 || !fs.existsSync(inputFile)) {
   throw new Error("usage: node build/tools/research_grocery_evidence.mjs --input research/grocery_queries.example.json");
 }
 
-const config = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "grocery_evidence_sources.json"), "utf8"));
+// S06 still names grocery_evidence_sources.json as an active-episode compatibility input. Keep that
+// path semantically inert for generic channels: it is only a descriptor saying which explicit
+// domain strategy may follow the implementationConfig pointer. Provider endpoints/credentials live
+// in the specialized implementation config and are never exposed as universal S06 authoring input.
+const SOURCE_DESCRIPTOR_REL = "build/config/grocery_evidence_sources.json";
+const descriptorFile = path.join(ROOT, SOURCE_DESCRIPTOR_REL);
+const sourceDescriptor = JSON.parse(fs.readFileSync(descriptorFile, "utf8"));
+if (
+  sourceDescriptor.schemaVersion !== 1 ||
+  sourceDescriptor.kind !== "domain-strategy-source-config" ||
+  sourceDescriptor.domainStrategy !== strategy.id ||
+  sourceDescriptor.usableByGenericStrategy !== false
+) {
+  throw new Error("grocery evidence source descriptor is invalid or not strategy-isolated");
+}
+const sourceConfigRel = String(sourceDescriptor.implementationConfig || "").replaceAll("\\", "/");
+if (!sourceConfigRel.startsWith("build/config/") || path.isAbsolute(sourceConfigRel) || sourceConfigRel.includes("..")) {
+  throw new Error("grocery evidence implementationConfig must be a relative build/config path");
+}
+const sourceConfigFile = path.resolve(ROOT, sourceConfigRel);
+const config = JSON.parse(fs.readFileSync(sourceConfigFile, "utf8"));
+if (
+  config.schemaVersion !== 1 ||
+  config.domainStrategy !== strategy.id ||
+  !config.sources?.usdaFoodDataCentral ||
+  !config.sources?.openFdaFoodEnforcement
+) {
+  throw new Error("grocery evidence implementation config is invalid or belongs to another strategy");
+}
+
 const input = JSON.parse(fs.readFileSync(inputFile, "utf8"));
 if (!/^EP\d{3}$/.test(String(input.episode || "")) || !Array.isArray(input.items) || !input.items.length) {
   throw new Error("input needs episode EP### and non-empty items[]");
@@ -107,9 +141,9 @@ const results = [];
 for (const row of input.items) {
   const item = {
     id:concrete(row.id),
-    brand:concrete(row.brand),
-    product:concrete(row.product),
-    query:concrete(row.query || `${row.brand || ""} ${row.product || ""}`),
+    brand:concrete(row.brand || row.entity),
+    product:concrete(row.product || row.subject),
+    query:concrete(row.query || `${row.brand || row.entity || ""} ${row.product || row.subject || ""}`),
   };
   if (!item.id || item.query.length < 5) throw new Error("every item needs id and a concrete query");
   const [foodDataCentral, openFdaEnforcement] = await Promise.all([foodData(item), openFda(item)]);
@@ -122,8 +156,11 @@ const output = {
   generatedAt:new Date().toISOString(),
   inputFile:path.relative(ROOT,inputFile).replaceAll("\\","/"),
   inputSha256:crypto.createHash("sha256").update(fs.readFileSync(inputFile)).digest("hex"),
-  sourceConfig:"build/config/grocery_evidence_sources.json",
+  sourceConfig:sourceConfigRel,
   sourceConfigHash:hashObject(config),
+  sourceConfigDescriptor:SOURCE_DESCRIPTOR_REL,
+  sourceConfigDescriptorHash:hashObject(sourceDescriptor),
+  domainStrategy:strategy.id,
   disclaimer:"API results are research leads, not narration-ready claims. Verify exact product identity, date, recall status, and current primary-source wording before use.",
   results,
 };

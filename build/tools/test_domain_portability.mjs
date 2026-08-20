@@ -57,7 +57,33 @@ assert.ok(fs.existsSync(path.join(root, "build/tools/research_grocery_evidence_i
 const genericResearch = read("build/tools/research_evidence_generic.mjs");
 assert.match(genericResearch, /evidenceAuthority:\s*"none"/);
 assert.match(genericResearch, /requiresLiveWebResearch:\s*true/);
-assert.doesNotMatch(genericResearch, /DATA_GOV_API_KEY|FoodData Central|openFDA/i, "generic research must not silently inherit grocery-only APIs");
+assert.doesNotMatch(genericResearch, /DATA_GOV_API_KEY|FoodData Central|openFDA|grocery_evidence_sources_impl/i, "generic research must not silently inherit grocery-only APIs or their implementation registry");
+
+// The active S06 execution map still names grocery_evidence_sources.json for durable-lineage
+// compatibility. That filename must therefore be a semantically inert descriptor, not the provider
+// registry itself. A generic author may see the descriptor, but it can never see or follow the
+// specialized endpoints; only the explicit grocery strategy implementation may do that.
+const sourceDescriptor = readJson("build/config/grocery_evidence_sources.json");
+assert.equal(sourceDescriptor.kind, "domain-strategy-source-config");
+assert.equal(sourceDescriptor.domainStrategy, "grocery-label-investigation");
+assert.equal(sourceDescriptor.usableByGenericStrategy, false);
+assert.equal(sourceDescriptor.implementationConfig, "build/config/grocery_evidence_sources_impl.json");
+assert.ok(!Object.hasOwn(sourceDescriptor, "sources"), "compatibility source descriptor must not expose specialized provider endpoints to the universal S06 author");
+const specializedSources = readJson(sourceDescriptor.implementationConfig);
+assert.equal(specializedSources.domainStrategy, "grocery-label-investigation");
+assert.ok(specializedSources.sources?.usdaFoodDataCentral && specializedSources.sources?.openFdaFoodEnforcement, "specialized strategy must retain its proven regulator/product source configuration");
+const specializedResearch = read("build/tools/research_grocery_evidence_impl.mjs");
+assert.match(specializedResearch, /grocery_evidence_sources\.json/);
+assert.match(specializedResearch, /implementationConfig/);
+assert.match(specializedResearch, /resolveDomainStrategy/);
+assert.match(specializedResearch, /row\.brand\s*\|\|\s*row\.entity/);
+assert.match(specializedResearch, /row\.product\s*\|\|\s*row\.subject/);
+
+const neutralQueryExample = read("research/grocery_queries.example.json");
+assert.doesNotMatch(neutralQueryExample, /\b(?:bread|grocery|food[- ]safety|ingredient|nutrition|recall|supermarket)\b/i, "compatibility query example must not teach a future domain author Grocery Verdict semantics");
+const neutralQueryDoc = JSON.parse(neutralQueryExample);
+assert.match(neutralQueryDoc.episode, /^EP\d{3}$/);
+assert.ok(neutralQueryDoc.items?.[0]?.entity && neutralQueryDoc.items?.[0]?.subject && neutralQueryDoc.items?.[0]?.query, "compatibility query example must expose a channel-neutral entity/subject/query envelope");
 
 const prepareAlias = read("build/tools/prepare_grocery_episode.mjs");
 assert.match(prepareAlias, /prepare_episode\.mjs/);
@@ -68,6 +94,10 @@ const map = readJson("production/EXECUTION_MAP.json");
 const ids = map.stages.map(stage => stage.id);
 assert.equal(ids.length, 30, "production execution map must retain the complete S01-S30 boundary");
 assert.deepEqual(ids, Array.from({length:30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`));
+const s06 = map.stages.find(stage => stage.id === "S06");
+const s06QueryInputs = s06?.persistentSupervisor?.workflow?.[0]?.inputs || [];
+assert.ok(s06QueryInputs.includes("build/config/grocery_evidence_sources.json"), "active S06 compatibility lineage must keep the descriptor path until the episode closes");
+assert.ok(!s06QueryInputs.includes("build/config/grocery_evidence_sources_impl.json"), "universal S06 author must never receive the specialized provider implementation registry");
 const s09 = map.stages.find(stage => stage.id === "S09");
 assert.equal(s09?.persistentSupervisor?.workflow?.[0]?.packageScript, "media:plan:author", "S09 must continue through the strategy-dispatched media-plan package route");
 
@@ -77,4 +107,4 @@ const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
 
-console.log("test_domain_portability: PASS (domain dispatch, current-episode compatibility, generic fail-safe research/media planning, complete S01-S30 map)");
+console.log("test_domain_portability: PASS (domain dispatch, strategy-isolated research sources, neutral compatibility inputs, generic fail-safe media/research, complete S01-S30 map)");
