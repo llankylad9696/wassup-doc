@@ -7,13 +7,9 @@
       "id": "generic",
       "researchMode": "generic-web-v1",
       "mediaPlanMode": "generic-v1",
-      "description": "Channel-neutral fallback. It structures evidence queries without fabricating research and authors a source-first media plan from the canonical script beats, transcript, provider registry, and channel profile.",
+      "description": "Channel-neutral fallback. It structures evidence queries without fabricating research and authors a source-first media plan from the canonical script beats, transcript, provider registry, channel profile, and resolved creative contract.",
       "mediaPlan": {
-        "openingWindowSec": 45,
-        "openingTargetSec": 3.2,
-        "bodyTargetSec": 5,
-        "minShotSec": 1.5,
-        "maxShotSec": 6
+        "minShotSec": 1.5
       }
     },
     "grocery-label-investigation": {
