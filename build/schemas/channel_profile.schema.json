@@ -1,17 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "channel_profile",
-  "description": "Weighted channel/audience profile (2026-07-13 architecture upgrade). SCHEMA is suite-shared; the DATA file build/intelligence/channel_profile.json is per-project and NOT synced. storyboard.mjs requires it at draft; briefing.mjs writes a template when missing.",
+  "description": "Per-project channel/audience/creative profile. The schema is suite-shared; build/intelligence/channel_profile.json is project data. S07 resolves it into the provenance-bound creative contract, while domain strategy and style-profile registries keep niche/format changes out of universal engine source.",
   "type": "object",
   "required": ["profile_mix", "audience", "editorial", "confidence", "evidence"],
   "properties": {
     "primary_niche": { "type": "string" },
-    "niche_id": { "type": "string", "description": "Key into build/config/niche_media_semantics.json. The channel DECLARES which niche it is in; the niche owns its own media vocabulary, so two channels sharing a niche cannot drift apart and one channel may later cover several." },
+    "niche_id": { "type": "string", "description": "Stable project/channel niche identifier. It may match a registered niche/domain strategy, but an unregistered niche is valid and uses the channel-neutral domain strategy unless domain_strategy explicitly selects a registered adapter." },
     "domain_strategy": { "type": ["string", "null"], "description": "Optional explicit key/alias from build/config/domain_strategies.json. When absent/null, a registered niche_id is used; otherwise the channel-neutral default applies. Explicit unknown values fail closed." },
-    "format": { "type": "string" },
+    "format": { "type": "string", "description": "Human-readable format name retained for compatibility. When profile_mix is empty, it may resolve only if it exactly matches a registered style-profile alias." },
+    "format_id": { "type": "string", "description": "Optional stable format/style alias from build/config/style_profile_registry.json. It takes precedence over format for style inference when profile_mix is intentionally empty." },
     "profile_mix": {
       "type": "object",
-      "description": "Weights over build/style_profiles/ ids; must sum to 1.0 (±0.05). Hybrid formats are the point — a medical documentary is not forced to be either a generic documentary or a generic listicle.",
+      "description": "Positive weights over any IDs or aliases registered in build/config/style_profile_registry.json. Runtime resolution canonicalizes aliases, combines duplicate canonical profiles, and normalizes positive weights to 1.0; an empty object is allowed only when format_id/format resolves exactly to a registered alias.",
       "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
     },
     "audience": {
@@ -30,7 +31,7 @@
         "sensationalism": { "type": "string" }, "visual_density": { "type": "string" }
       }
     },
-    "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "storyboard.mjs refuses drafts when < 0.6" },
-    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "REAL signals: script terminology, host framing, competitor set, audience metadata" }
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Project evidence confidence; downstream briefing/creative gates enforce their configured minimum." },
+    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Real project signals such as script terminology, host framing, reference set, audience metadata or channel performance evidence." }
   }
 }
