@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "policyId": "spatial-visual-policy-v1",
+  "purpose": "Allow maps, globes, terrain, orbital views, scientific Earth imagery, and rights-qualified 3D/specimen models when they materially improve comprehension without turning decorative availability into editorial authority.",
+  "modes": [
+    "MAP_2D",
+    "GLOBE_3D",
+    "TERRAIN_3D",
+    "EARTH_IMAGERY",
+    "ORBITAL",
+    "OBJECT_3D",
+    "SPECIMEN_3D"
+  ],
+  "selection": {
+    "defaultMode": null,
+    "minimumEditorialUtility": 0.62,
+    "minimumFactualFit": 0.7,
+    "maximumSpatialBeatsPerFiveMinutes": 3,
+    "minimumSecondsBetweenSameMode": 45,
+    "preferSimplestSufficientMode": true,
+    "neverForceBecauseAvailable": true,
+    "allowFallbackToConventionalVisual": true,
+    "rankingWeights": {
+      "editorialUtility": 0.3,
+      "factualFit": 0.25,
+      "sourceAuthority": 0.15,
+      "rightsClarity": 0.15,
+      "renderReliability": 0.1,
+      "costEfficiency": 0.05
+    }
+  },
+  "intentRouting": [
+    {
+      "mode": "MAP_2D",
+      "intents": ["location", "where", "range", "route", "migration", "distribution", "boundary", "regional-comparison"]
+    },
+    {
+      "mode": "GLOBE_3D",
+      "intents": ["global", "intercontinental", "planet-scale", "great-circle", "hemisphere", "worldwide-distribution"]
+    },
+    {
+      "mode": "TERRAIN_3D",
+      "intents": ["elevation", "landform", "topography", "watershed", "relief", "mountain", "canyon", "volcano"]
+    },
+    {
+      "mode": "EARTH_IMAGERY",
+      "intents": ["satellite", "earth-observation", "weather", "wildfire", "storm", "ice", "vegetation", "ocean", "environmental-change"]
+    },
+    {
+      "mode": "ORBITAL",
+      "intents": ["orbit", "trajectory", "planetary-motion", "spacecraft-path", "celestial-geometry"]
+    },
+    {
+      "mode": "OBJECT_3D",
+      "intents": ["shape", "mechanism", "structure", "orientation", "exploded-view", "spacecraft", "artifact"]
+    },
+    {
+      "mode": "SPECIMEN_3D",
+      "intents": ["animal", "specimen", "morphology", "anatomy", "fossil", "skeletal", "biological-structure"]
+    }
+  ],
+  "truth": {
+    "geometryAloneCannotSubstantiateNarration": true,
+    "factualClaimsRequireIndependentEvidence": true,
+    "syntheticGeographyCannotBePresentedAsObservedFact": true,
+    "uncertainOrDisputedGeographyMustBeLabeled": true,
+    "modelReconstructionMustBeLabeledWhenNotDirectScan": true,
+    "itemLevelRightsVerificationRequired": true,
+    "sourceAndAttributionMustSurviveIntoRenderProvenance": true,
+    "unknownModeFailsClosed": true
+  },
+  "assetProvenanceRequired": [
+    "providerId",
+    "sourceUrl",
+    "sourceAssetId",
+    "sourceVersion",
+    "retrievedAt",
+    "contentSha256",
+    "rightsStatus",
+    "licenseOrUsageBasis",
+    "attribution",
+    "mediaKind"
+  ],
+  "materialization": {
+    "contentAddressedCache": true,
+    "crossEpisodeReuseByHash": true,
+    "networkRequiredOnlyOnCacheMiss": true,
+    "preserveOriginalBytesWhenPractical": true,
+    "derivedAssetMustBindParentHash": true,
+    "derivedAssetMustRecordTransform": true
+  },
+  "render": {
+    "deterministicCameraContractRequired": true,
+    "deterministicTimelineRequired": true,
+    "reducedMotionFallbackRequired": true,
+    "noUnboundedRuntimeNetworkFetch": true,
+    "preMaterializeRemoteAssetsBeforeS23": true
+  }
+}
