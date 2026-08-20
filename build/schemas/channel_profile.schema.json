@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "channel_profile",
-  "description": "Per-project channel/audience/creative profile. The schema is suite-shared; build/intelligence/channel_profile.json is project data. S07 resolves it into the provenance-bound creative contract, while domain strategy and style-profile registries keep niche/format changes out of universal engine source.",
+  "description": "Per-project channel/audience/creative profile. The schema is suite-shared; build/intelligence/channel_profile.json is project data. S07 resolves it into the provenance-bound creative contract, while domain strategy, style-profile and presenter registries keep niche/format/presenter changes out of universal engine source.",
   "type": "object",
   "required": ["profile_mix", "audience", "editorial", "confidence", "evidence"],
   "properties": {
@@ -14,6 +14,17 @@
       "type": "object",
       "description": "Positive weights over any IDs or aliases registered in build/config/style_profile_registry.json. Runtime resolution canonicalizes aliases, combines duplicate canonical profiles, and normalizes positive weights to 1.0; an empty object is allowed only when format_id/format resolves exactly to a registered alias.",
       "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+    },
+    "presenter": {
+      "type": "object",
+      "description": "Optional presenter configuration. Mode is resolved from build/config/presenter_modes.json and is orthogonal to niche/style. Omit it for the policy default (currently faceless). Non-active modes fail closed until their adapter is installed.",
+      "properties": {
+        "mode": { "type": "string" },
+        "avatar_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "voice_id": { "type": "string" }
+      },
+      "additionalProperties": true
     },
     "audience": {
       "type": "object",
