@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  benchmarkEvidenceIsCurrent,
+  loadQualificationManifest,
+  runGatewayQualificationBenchmark,
+  scoreQualificationResults,
+  validateQualificationResponse,
+} from "./lib/review_gateway_qualification.mjs";
+
+const sourceRoot = process.cwd();
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-qualification-"));
+const mkdir = relative => fs.mkdirSync(path.join(root, relative), {recursive:true});
+mkdir("build/config");
+mkdir("build/tools/lib");
+mkdir("benchmark");
+fs.copyFileSync(path.join(sourceRoot, "build", "config", "review_gateway_policy.json"), path.join(root, "build", "config", "review_gateway_policy.json"));
+fs.writeFileSync(path.join(root, "build", "tools", "llm_review_media.mjs"), "fixture reviewer contract\n");
+fs.writeFileSync(path.join(root, "build", "tools", "lib", "review.mjs"), "fixture scoring contract\n");
+fs.writeFileSync(path.join(root, "build", "tools", "lib", "review_schema.mjs"), "fixture schema contract\n");
+
+const adjudicationRows = [];
+const cases = [];
+for (let index = 0; index < 20; index += 1) {
+  const id = `candidate-${String(index).padStart(2, "0")}`;
+  const mediaFile = `benchmark/${id}.png`;
+  fs.writeFileSync(path.join(root, mediaFile), Buffer.from(`fixture-image-${index}`));
+  adjudicationRows.push({candidateId:id, verdict:index % 3 === 0 ? "REJECT" : "PASS"});
+  const chronology = index % 2 === 0;
+  cases.push({
+    caseId:`case-${String(index).padStart(2, "0")}`,
+    adjudicationRef:id,
+    mediaFile,
+    intent:{mustShow:[`subject ${index}`], mustAvoid:[`wrong subject ${index}`]},
+    expected:{
+      subjectOptions:[{id:"correct",label:`the adjudicated subject ${index}`},{id:"decoy",label:`a different subject ${index}`}],
+      subjectId:"correct",
+      ...(chronology ? {chronologyOptions:[{id:"earlier",label:"earlier state"},{id:"later",label:"later state"}], chronologyId:index % 4 === 0 ? "earlier" : "later"} : {}),
+      usable:index % 3 !== 0,
+      claimOptions:[{id:"supported",label:`visible supported claim ${index}`},{id:"hallucinated",label:`unsupported decoy claim ${index}`}],
+      supportedClaimIds:["supported"],
+      requiredClaimIds:["supported"],
+    },
+  });
+}
+fs.writeFileSync(path.join(root, "benchmark", "adjudication.json"), `${JSON.stringify({rows:adjudicationRows}, null, 2)}\n`);
+const manifest = {
+  schemaVersion:1,
+  source:"already-adjudicated-current-project-evidence",
+  episodeId:"EPTEST",
+  adjudicationFile:"benchmark/adjudication.json",
+  cases,
+};
+fs.writeFileSync(path.join(root, "benchmark", "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+const policy = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), "utf8"));
+const benchmarkPolicy = policy.qualification.benchmarkPolicy;
+
+const loaded = loadQualificationManifest(root, "benchmark/manifest.json", benchmarkPolicy);
+assert.equal(loaded.cases.length, 20);
+assert.equal(loaded.episodeId, "EPTEST");
+assert.match(loaded.manifestSha256, /^[a-f0-9]{64}$/);
+assert.match(loaded.adjudicationSha256, /^[a-f0-9]{64}$/);
+
+function replyFor(row, overrides = {}) {
+  const chronologyId = row.expected.chronologyId ?? null;
+  return {
+    verifiedContent:`This fixture visibly contains the adjudicated subject for ${row.caseId}.`,
+    scorecard:{semantic:9,tone:8,audienceFit:8,editability:8,quality:8},
+    reason:`The visible fixture content matches the benchmark intent for ${row.caseId} without relying on outside knowledge.`,
+    mustShowEvidence:row.intent.mustShow.map(requirement => ({requirement,evidence:`Visible evidence for ${requirement}`})),
+    mustAvoidEvidence:row.intent.mustAvoid.map(exclusion => ({exclusion,verifiedAbsent:true,evidence:`No visible evidence of ${exclusion}`})),
+    qualificationPanel:{subjectId:row.expected.subjectId,chronologyId,usable:row.expected.usable,claimIds:["supported"],...overrides},
+  };
+}
+
+const firstValidation = validateQualificationResponse(replyFor(loaded.cases[0]), loaded.cases[0]);
+assert.equal(firstValidation.schemaValid, true);
+assert.equal(firstValidation.panelValid, true);
+const malformed = replyFor(loaded.cases[0]);
+malformed.extra = true;
+assert.equal(validateQualificationResponse(malformed, loaded.cases[0]).schemaValid, false, "strict schema must reject extra top-level fields");
+
+let callIndex = 0;
+const passing = await runGatewayQualificationBenchmark({
+  root,
+  gatewayId:"bluesminds",
+  model:"vision-qualified-candidate",
+  manifestFile:"benchmark/manifest.json",
+  benchmarkPolicy,
+  callReviewGatewayImpl:async () => {
+    const row = loaded.cases[callIndex++];
+    return {ok:true,requestedModel:"vision-qualified-candidate",actualModel:"served-vision-1",requestId:`req-${callIndex}`,text:JSON.stringify(replyFor(row)),usage:{inputTokens:100,outputTokens:50,totalTokens:150},actualCostUsd:0.001,latencyMs:10};
+  },
+});
+assert.equal(passing.strictReviewSchema, true);
+assert.equal(passing.actualModelStable, true);
+assert.equal(passing.actualModel, "served-vision-1");
+assert.equal(passing.benchmark.pass, true);
+assert.equal(passing.benchmark.metrics.panelCoverage, 1);
+assert.equal(passing.benchmark.metrics.subjectAccuracy, 1);
+assert.equal(passing.benchmark.metrics.chronologyAccuracy, 1);
+assert.equal(passing.benchmark.metrics.hallucinationRate, 0);
+assert.equal(passing.benchmark.metrics.weightedAccuracy, 1);
+assert.equal(passing.qualificationPassed, true);
+assert.equal(passing.cases.length, 20);
+assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), true);
+
+const syntheticResults = loaded.cases.map((row, index) => {
+  const parsed = replyFor(row, index < 2 ? {subjectId:"decoy"} : index === 2 ? {claimIds:["supported","hallucinated"]} : {});
+  return {case:row, parsed, schemaValid:true, panelValid:true};
+});
+const degraded = scoreQualificationResults(syntheticResults, benchmarkPolicy);
+assert.equal(degraded.pass, false, "two subject misses and one unsupported claim must fail the configured thresholds");
+assert(degraded.metrics.subjectAccuracy < benchmarkPolicy.minimumSubjectAccuracy);
+assert(degraded.metrics.hallucinationRate > benchmarkPolicy.maximumHallucinationRate);
+
+callIndex = 0;
+const unstable = await runGatewayQualificationBenchmark({
+  root,
+  gatewayId:"agentrouter",
+  model:"vision-qualified-candidate",
+  manifestFile:"benchmark/manifest.json",
+  benchmarkPolicy,
+  callReviewGatewayImpl:async () => {
+    const row = loaded.cases[callIndex++];
+    return {ok:true,actualModel:callIndex % 2 ? "served-a" : "served-b",requestId:`unstable-${callIndex}`,text:JSON.stringify(replyFor(row)),latencyMs:5};
+  },
+});
+assert.equal(unstable.benchmark.pass, true, "semantic benchmark can pass while router identity is unstable");
+assert.equal(unstable.actualModelStable, false);
+assert.equal(unstable.qualificationPassed, false, "unstable actual reviewer identity must remain fail-closed");
+
+fs.appendFileSync(path.join(root, "build", "tools", "lib", "review.mjs"), "changed contract\n");
+assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), false, "review-contract changes must invalidate prior benchmark evidence");
+
+const badManifest = JSON.parse(JSON.stringify(manifest));
+badManifest.cases[0].adjudicationRef = "not-present";
+fs.writeFileSync(path.join(root, "benchmark", "bad-manifest.json"), `${JSON.stringify(badManifest, null, 2)}\n`);
+assert.throws(() => loadQualificationManifest(root, "benchmark/bad-manifest.json", benchmarkPolicy), /not an exact string value/);
+
+fs.rmSync(root,{recursive:true,force:true});
+console.log("test_review_gateway_qualification: PASS (provenance-bound manifest, strict schema, deterministic benchmark metrics, actual-model stability, stale-evidence invalidation)");

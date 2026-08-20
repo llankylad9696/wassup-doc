@@ -1,0 +1,15 @@
+{
+  "id": "news_analysis",
+  "detect": ["news", "breaking", "what happened", "analysis", "today", "this week", "current affairs"],
+  "audience": "general current-affairs audience 18-70+",
+  "pacing": {"cutsPerMinute": [9, 16], "takeoverHoldMax": 6, "brollSegmentMax": 5},
+  "hook": {"coldOpenMaxSec": 8, "firstPayoffMaxSec": 22, "device": "what changed, why it matters, and what is verified"},
+  "retention": {"openLoops": "event -> verified facts -> competing explanations -> what happens next", "patternInterruptEverySec": 24, "midRollReHook": "new verified development or consequence", "outro": "known/unknown split and next watchpoint"},
+  "sources": {"primary": ["primary statements/documents", "official data", "wire services", "credible contemporaneous reporting", "licensed/open footage"], "hardRule": "Timestamp every fast-moving claim; clearly separate verified fact, allegation, interpretation and unknowns."},
+  "sfx": {"character": "minimal clean news/interface accents", "densityPerMinute": [1, 4], "avoid": ["siren wallpaper", "dramatic booms implying guilt or catastrophe", "fake breaking-news stingers"]},
+  "bgm": "restrained pulse; silence under sensitive or contested evidence",
+  "typography": "time/date/location/source labels, quote cards, concise stat callouts",
+  "structure": ["what changed", "verified timeline", "context", "competing explanations", "consequence", "known vs unknown", "next watchpoint"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "map-route", "lateral-drift", "contextual-evidence", "collage-build"], "rules": {"breaking claim": "show timestamp/source where available", "location": "map only when geography explains the event", "quote": "verbatim bound excerpt with speaker/date", "transitions": "hard cuts dominate; no sensational transition on contested claims"}},
+  "compliance": "Contested current-affairs claims must preserve attribution, uncertainty and chronology; visuals may not imply guilt, causation or consensus beyond evidence."
+}

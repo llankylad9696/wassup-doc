@@ -1,0 +1,15 @@
+{
+  "id": "mystery_unsolved",
+  "detect": ["mystery", "unsolved", "disappearance", "what really happened", "unknown", "case"],
+  "audience": "mystery/documentary audience 18-65+",
+  "pacing": {"cutsPerMinute": [6, 11], "takeoverHoldMax": 8, "brollSegmentMax": 7},
+  "hook": {"coldOpenMaxSec": 12, "firstPayoffMaxSec": 35, "device": "specific unanswered contradiction grounded in the record"},
+  "retention": {"openLoops": "known fact -> unresolved contradiction -> evidence ladder", "patternInterruptEverySec": 34, "midRollReHook": "new primary-source detail or timeline conflict", "outro": "separate established facts, plausible hypotheses and unknowns"},
+  "sources": {"primary": ["official records", "archives", "maps", "contemporaneous reporting", "primary documents", "credible secondary reporting"], "hardRule": "Unknowns stay unknown; reenactments, generated visuals and mood footage must never be presented as documentary evidence."},
+  "sfx": {"character": "sparse environmental/archival texture", "densityPerMinute": [0, 3], "avoid": ["horror stingers", "heartbeat wallpaper", "sounds implying unseen events occurred"]},
+  "bgm": "restrained atmospheric bed with frequent silence",
+  "typography": "timeline/date/place/source labels, restrained hypothesis cards",
+  "structure": ["central unknown", "timeline", "evidence", "contradiction", "hypotheses", "what can be ruled out", "remaining unknowns"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "map-route", "lateral-drift", "contextual-evidence", "layered-blur"], "rules": {"timeline": "bind only real dates", "location": "map verified places/routes", "hypothesis": "visually label as hypothesis", "transitions": "restrained; no horror-template effects"}},
+  "compliance": "For real people, preserve dignity and attribution; do not visually or narratively upgrade speculation into accusation."
+}

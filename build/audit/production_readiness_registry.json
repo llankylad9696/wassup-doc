@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Truthful lifecycle inventory for the universal S01-S30 engine and deferred/adoption-gated capabilities. This file is observational; production gates remain authoritative.",
+  "lifecycle": [
+    "DECLARED",
+    "IMPLEMENTED",
+    "WIRED",
+    "CONSUMED",
+    "TESTED",
+    "PRODUCTION_PROVEN",
+    "MEASURED",
+    "CLOSED"
+  ],
+  "pipeline": {
+    "expectedStageRange": [1, 30],
+    "executionMapIsAuthority": true,
+    "offlineContractState": "TESTED",
+    "fullEpisodeProductionState": "NOT_YET_PROVEN",
+    "reason": "EP002 is currently stopped at the S15 terminal-quality/resourcing boundary; downstream contracts are regression-tested but a complete current-engine S01-S30 real episode has not yet closed S30.",
+    "requiredProofBeforeProductionProven": {
+      "completeEpisodes": 3,
+      "distinctContexts": 2,
+      "manualStateEdits": 0,
+      "normalSourceEdits": 0,
+      "unboundedRetries": 0,
+      "falseCompletion": 0
+    }
+  },
+  "capabilities": {
+    "persistent-supervisor": {"state": "TESTED", "productionProven": false},
+    "typed-sparse-recovery": {"state": "TESTED", "productionProven": false},
+    "candidate-checkpoint-resume": {"state": "TESTED", "productionProven": false},
+    "independent-media-review": {"state": "PRODUCTION_PROVEN", "productionProven": true},
+    "global-selection-solver": {"state": "PRODUCTION_PROVEN", "productionProven": true},
+    "canonical-render-provenance-contract": {"state": "TESTED", "productionProven": false},
+    "semantic-frame-qa-s27": {"state": "TESTED", "productionProven": false},
+    "zero-touch-delivery-contract": {"state": "TESTED", "productionProven": false},
+    "domain-strategy-dispatch": {"state": "TESTED", "productionProven": false},
+    "resolved-creative-contract": {"state": "TESTED", "productionProven": false},
+    "style-profile-registry": {"state": "TESTED", "productionProven": false},
+    "multilingual-language-routing": {"state": "TESTED", "productionProven": false},
+    "spatial-visual-policy": {"state": "TESTED", "productionProven": false},
+    "cross-context-portability": {"state": "TESTED", "productionProven": false},
+    "transition-policy": {"state": "IMPLEMENTED", "activation": "CONTRACT_DATA_READY_NOT_YET_PRODUCTION_PROVEN", "productionProven": false},
+    "audio-event-policy": {"state": "IMPLEMENTED", "activation": "CONTRACT_DATA_READY_NOT_YET_PRODUCTION_PROVEN", "productionProven": false},
+    "narrative-intelligence-policy": {"state": "IMPLEMENTED", "activation": "CONTRACT_DATA_READY_NOT_YET_PRODUCTION_PROVEN", "productionProven": false},
+    "presenter-mode-policy": {"state": "IMPLEMENTED", "activation": "FACELESS_ACTIVE_AVATAR_ADAPTER_REQUIRED", "productionProven": false},
+    "external-review-gateway-adapter": {"state": "IMPLEMENTED", "productionProven": false},
+    "external-review-gateway-qualification": {"state": "TESTED", "activation": "LIVE_EVIDENCE_REQUIRED", "productionProven": false},
+    "bluesminds-review-route": {"state": "IMPLEMENTED", "activation": "UNQUALIFIED", "productionProven": false},
+    "agentrouter-review-route": {"state": "IMPLEMENTED", "activation": "UNQUALIFIED", "productionProven": false},
+    "orcarouter-review-route": {"state": "IMPLEMENTED", "activation": "UNQUALIFIED", "productionProven": false},
+    "local-faiss-shot-catalog": {"state": "DECLARED", "activation": "ADOPTION_GATED", "productionProven": false},
+    "local-vlm-reviewer": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
+    "local-clap-audio-search": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
+    "local-face-zone-stack": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
+    "adaptive-creative-director": {"state": "DECLARED", "activation": "POST_V1_MEASURED_CANARY_GATED", "productionProven": false, "note": "The current resolved creative-contract/style-profile foundation is implemented and tested separately above. This row refers to the later analytics/competitor/performance-learning adaptive director described in AFTER_AUTONOMY_V1.md."},
+    "second-orchestration-framework": {"state": "CLOSED", "activation": "REJECTED_DUPLICATIVE", "productionProven": false},
+    "second-database": {"state": "CLOSED", "activation": "REJECTED_WITHOUT_MEASURED_NEED", "productionProven": false},
+    "parallel-semantic-qa-authority": {"state": "CLOSED", "activation": "REJECTED_DUPLICATIVE", "productionProven": false}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "sleep_documentary",
+  "detect": ["sleep documentary", "bedtime documentary", "relaxing history", "sleep history", "calm documentary", "fall asleep"],
+  "audience": "adult sleep/relaxation audience requiring low-arousal but factually rigorous long-form narration",
+  "pacing": {"cutsPerMinute": [3, 7], "takeoverHoldMax": 12, "brollSegmentMax": 12},
+  "hook": {"coldOpenMaxSec": 18, "firstPayoffMaxSec": 55, "device": "gentle curiosity, place, object or historical question without urgency or alarm"},
+  "retention": {"openLoops": "setting -> slow discovery -> context -> consequence -> reflective close", "patternInterruptEverySec": 55, "midRollReHook": "quiet change of place, period or question", "outro": "resolved context with no high-arousal cliffhanger"},
+  "sources": {"primary": ["archives", "museum/institutional collections", "primary documents", "official historical data", "credible scholarship", "licensed/open ambience and footage"], "hardRule": "Low-arousal presentation never relaxes evidence standards; chronology, quotations, geography and named events remain source-bound."},
+  "sfx": {"character": "sparse natural ambience and quiet motivated foley", "densityPerMinute": [0, 2], "avoid": ["stingers", "booms", "sharp notification sounds", "sudden loud transitions", "constant foley"]},
+  "bgm": "very low-energy continuous instrumental or ambience with conservative dynamics and long fades",
+  "typography": "minimal large calm labels for place/date/source only when useful",
+  "structure": ["gentle orientation", "setting", "context", "slow development", "detail", "consequence", "quiet reflection"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "lateral-drift", "parallax-2.5d", "contextual-evidence", "layered-blur", "map-route"], "rules": {"motion": "prefer long continuous movement and stable framing over repeated cuts", "contrast": "avoid abrupt luminance or scale jumps", "archive": "preserve source/period truth even when presentation is softened", "transitions": "slow matched cuts or restrained dissolves; never use startling transition effects"}}
+}

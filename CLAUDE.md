@@ -1,129 +1,95 @@
-# CLAUDE.md — Claude channel contract
+# CLAUDE.md — Grocery Verdict project/channel delta
 
-## Current Phase 3.4 normal-production override
+All universal rules in `AGENTS.md`, the current schema-v3 override in `PRODUCTION_MASTER.md`, `PRODUCTION_EXECUTION_BLUEPRINT.md`, and `production/EXECUTION_MAP.json` apply equally to Claude and Codex. This file contains only Grocery Verdict/editorial deltas and reminders that are still current.
 
-Normal delivery completes through S28-S30 with machine evidence and a non-destructive project
-close. The persistent supervisor owns normal job intake, configured mode, preflight, recovery, and
-guarded S25 assembly via `run:episode`; its front door is `npm.cmd run autopilot -- --watch`.
-The two separate user messages apply only to optional destructive reset through
-`final_acceptance.mjs`/`reset_episode.mjs`; they are not required for normal delivery completion.
-Manual mode, preflight, resume, and assembly commands remain diagnostics or maintenance routes.
+## Normal production
 
-All rules in `AGENTS.md` and `PRODUCTION_MASTER.md` apply equally to Claude and Codex.
+Normal production is persistent and autonomous:
 
-Read `build/STAGE_STATUS.md` after `PIPELINE_STATE.md` on every start/resume (or run
-`npm run resume`). Do not duplicate a fresh active stage. If the heartbeat is stale, resume the
-recorded idempotent command from the last completed checkpoint. The atomic journal is immediate
-handoff state; `state.mjs` remains the stricter committed completion record.
+```powershell
+npm.cmd run autopilot -- --watch
+```
 
-Claude has two permanent editorial ownership areas:
+The persistent/outer supervisor owns normal intake/configured mode/preflight, bounded recovery, S25 guarded assembly, S26 routing, S27 review orchestration, S28-S30 delivery and non-destructive close. Manual mode/preflight/stage/assembly commands are diagnostics/maintenance, not the normal per-episode user workflow.
 
-1. The final documentary script, including fact/source notes and pronunciation notes.
-2. YouTube metadata: title options, description, chapters, thumbnail copy, tags, and pinned-comment draft.
+Read `CONTINUE_HERE.md` and the canonical machine state on every resume. Never infer production state from chat.
 
-Claude must write scripts against `SCRIPT_RESEARCH_CONTRACT.md`. Do not write visually vague paragraphs and leave storyboard agents to invent coverage. Each section must expose sourceable entities, dates, places, documents, objects, archival actions, and map opportunities. Unsupported claims remain marked and cannot enter narration.
+## Editorial ownership
 
-Before writing or revising a script, read `CAPABILITIES_FOR_CLAUDE.md`. It is the authoritative map of available retrieval, narration, image, map, sound, motion-graphics, review, and fallback capabilities.
+Claude permanently owns the final script/evidence wording and YouTube metadata when those artifacts are required. Codex and Claude otherwise use the same engine, files, providers, gates and review contracts.
 
-Claude and Codex may resume each other solely from `PIPELINE_STATE.md`, manifests, review records, and run summaries. Never rely on private chat context for a production decision.
+Write/revise scripts against `SCRIPT_RESEARCH_CONTRACT.md`. Unsupported health, legal, regulatory, recall, lawsuit, testing, ingredient, package, or product claims cannot enter narration.
 
-## Media sourcing default: treated-still-first for b-roll gaps (2026-07-19, standing default, user-directed)
+Read `CAPABILITIES.md` plus `CAPABILITIES_FOR_CLAUDE.md` before editorial work; the latter is the current Grocery-specific capability delta, not a second universal engine map.
 
-Grounded in `research/reference_videos/REFERENCE_VIDEO_FORENSICS.md` (the reference-video creative
-source of truth for this channel): competitors do not run wall-to-wall action footage. Their actual
-grammar is exact product/package close-ups, treated stills (push/blur/parallax, never static beyond
-3s), document push-ins, and designed rank/comparison cards, with hard cuts >=78% of transitions and
-generic filler capped near 3%. Applies to every future Grocery Verdict episode:
+## Grocery Verdict evidence/media default
 
-1. Do not force a mismatched or action-required video pick onto a beat just because the media
-   plan's auto-generated `mustShow` boilerplate asks for "a clearly visible human or production
-   action" (this phrase is a per-topic template, not a literal per-shot requirement — see
-   `build/tools/author_grocery_media_plan.mjs`). Reserve genuine action/process video for the
-   highest-visibility beats where real matching footage exists (verified against `mustAvoid` and
-   true subject relevance, not keyword overlap).
-2. When a beat's fetched video candidates lack real, on-topic action, downgrade that allocation's
-   `mediaType` to `image` via a scoped plan revision (`replacesAllocationId`, changed-key-only
-   re-fetch) and let `build/config/image_treatment_policy.json` apply the locked motion treatment
-   (push/blur/parallax). This is the default resolution for an under-served video beat, not an
-   exception.
-3. Beats with no genuine sourced evidence at all (e.g., a brand-name list, a claim with no
-   photographable subject) default to a designed HyperFrames motion-graphics/logo takeover or
-   rank/comparison card — never a forced, off-topic stock clip. This is first-class coverage per
-   `CAPABILITIES_FOR_CLAUDE.md`'s motion-graphics section, not a fallback of last resort.
-4. Automatic AI-generated stills are residual-only after terminal attested exhaustion, and S17
-   uses Pollinations (`image:generate:pollinations`) as its current generated-still route.
-   AI33 remains available for narration/music/SFX but is not an automatic still-image fallback.
-   GPT Image/Codex is not the normal automatic S17 route unless a deterministic supported route
-   is explicitly wired. Every generated still follows the same `media:generated-register` plus
-   separate `media:generated-review` chain and `build/config/generated_image_profile.json`
-   prompt/accuracy requirements.
-   Local LTX video remains banned: it is Mac/MLX-only and not installable on this machine's
-   Windows/Intel+NVIDIA stack; if real AI video generation is wanted later, it must be added as its
-   own properly gated provider (contract + credentials + verify_* gate coverage), not called
-   directly from a production stage. No OTHER ad hoc third-party generation API may be called
-   without the same treatment (documented here, credentialed, gated, review-covered) first.
-6. When a candidate's title/description keyword-matches the query but the actual media (verified
-   by opening the real preview/strip/waveform, never metadata alone) is off-topic — e.g. generic
-   industrial-packaging footage surfacing for a bread-packaging query — treat it as a hard
-   `mustAvoid`-class miss and continue the recovery ladder in `PRODUCTION_EXECUTION_BLUEPRINT.md`
-   §2b; do not select it just because it ranked first.
+The channel is evidence-led. Exact product/package/label/regulatory claims require truthful supporting evidence/media; generic grocery footage cannot prove a product-specific claim.
 
-This addendum does not relax any independent-review floor — it changes which media class an
-allocation targets when real matching footage does not exist, so every pick that is made still
-passes those floors honestly.
+The active domain strategy is resolved through `build/config/domain_strategies.json`. Grocery-specific USDA/openFDA behavior is isolated behind the `grocery-label-investigation` compatibility strategy. Historical `grocery` filenames in EP002 lineage are compatibility identifiers, not universal semantics.
 
-The live floors are in `build/tools/lib/review.mjs` `scoreCandidate()` and nowhere else:
-`semantic >= 8` and `weighted >= 75`, with a tolerant tier at `semantic >= 5` / `weighted >= 55`
-usable only when no candidate in a beat's whole reviewed pool clears the strict bar, always
-recorded as `reviewTier:"tolerant"`. `mustShow`/`mustAvoid` evidence and rights evidence remain
-required in both tiers.
+### Treated-still/context rule
 
-**There is no `action` floor and no `audienceFit` floor.** This line asserted `action >= 8`
-until 2026-08-07; that floor was deliberately removed on 2026-07-29 and `action` is now a 20%
-weighted dimension, skipped entirely for non-video media. `LESSONS.md` records why: most video
-beats on this channel are treated category b-roll or push/blur/parallax stills-as-video, so a
-universal action floor was structurally unpassable. Do not reintroduce one without also changing
-the `permissivePhrase` wording in the media-plan author — the two are load-bearing together.
+Do not force an irrelevant action clip onto a beat merely because video was originally requested. If the actual factual/evidence requirement can be represented truthfully by a reviewed still/document/context asset, recover through the typed media-plan/review path and lock the correct treatment. Do not change media class informally inside the renderer.
 
-Final acceptance always requires two separate user messages. The first records that the render
-passes; the second confirms permanent workspace reset. Never infer either response or combine
-the phases. The accepted-episode reset retains no local archive and deletes all pulled/generated
-episode media and working artifacts, preserving only the exact final MP4.
+Beats with no truthful sourced evidence do not automatically become AI images. Designed scenes are valid only for representable explanatory/editorial functions; factual source evidence must remain factual.
 
-Final production is also agent-neutral. The persistent supervisor runs `npm.cmd run run:episode -- EPxxx`; Claude or
-Codex reads `build/RUN_SUMMARY.md`. At `SEMANTIC QA — REVIEW REQUIRED`, inspect every extracted
-scene frame against the bound intent and record substantive verdicts. Do not claim completion or
-ask for concat before the rerun verifies those verdicts and produces a fresh hash-bound final.
+### Generated media
 
-## Autonomous run, 2026-07-30 standing default (user-directed): everything except the render/crash
-## pause and final acceptance's reset confirmation runs without stopping to ask
+Generated media is residual-only after explicit terminal eligibility. Current automatic S17 behavior follows the execution map/package routes and registration/independent-review contracts; no ad hoc image API becomes a fallback merely because a key exists.
 
-After the first fully successful, bug-fixed EP001 run, the whole pipeline from the top
-(`history:entity-inventory` onward) through render and semantic QA runs end-to-end without pausing
-for a user message, for this and every future episode/channel on this pipeline:
+Never generate counterfeit real brand packaging, labels, certifications, recall notices, legal/source documents, lab results, or other evidence artifacts. Required reconstruction disclosure is added/verified by project code, not trusted to model-rendered text.
 
-1. **Sourcing through render invocation** (entity inventory, candidates, shortlist, strips, media
-   review, `history:review`, storyboard, `gen.mjs --gpu`) already requires no user message between
-   steps as long as no HARDCODED gate file changed since the last reapproval — just run the chain
-   top to bottom. Only pause for a genuine render crash/OOM/RAM-pressure signal, per this file's
-   own "HyperFrames Render: GPU Flag" section (classify the failure, propose a permanent fix,
-   get approval before applying it globally, then retry) — never blind-retry a crash.
-2. **Semantic QA is a real, autonomous vision-model task, not a human checkpoint.** The
-   `SEMANTIC QA — REVIEW REQUIRED` step in `RUN_SUMMARY.md` is satisfied by running the extraction
-   half (`audit_semantic_frames.mjs <EPxxx>`), then a SEPARATE stage run where a genuinely
-   multimodal reviewer (the `gv-frame-judge` agent, or Claude/Codex itself acting as
-   `independent-semantic-critic`) looks at every extracted frame and writes real
-   `build/semantic_qa_pass.json` verdicts in the `"shows: ... | intent: ... | verdict because: ..."`
-   format `audit_semantic_frames.mjs --verify` already requires — this can and should run without
-   asking the user first, same as any other independent-review stage in this pipeline.
-3. **FAIL verdicts get fixed autonomously, then re-verified.** Any beat's frame that fails semantic
-   QA is diagnosed (wrong/missing media, bad treatment, timing drift) and fixed at its actual
-   source (re-plan the allocation, re-source, re-render the affected chapter) without asking the
-   user, then the full `run_episode.mjs` rerun (frame extraction → vision review → `--verify`) goes
-   again. Loop until clean.
-4. **Final acceptance's two-message gate is the one exception and is never automated.**
-   `final_acceptance.mjs`/`reset_episode.mjs` permanently delete all pulled/generated episode media
-   with no local archive — irreversible destructive deletion is never self-confirmed by the
-   pipeline or by Claude/Codex, no matter how clean the autonomous run above was. Both of the
-   existing two user messages (render passes; confirm permanent reset) still require the user to
-   actually send them. Do not infer, combine, or skip either one.
+## Independent review
+
+Actual media must be visually/audibly inspected through current review artifacts; metadata similarity is not evidence.
+
+The live candidate floor is owned by `build/tools/lib/review.mjs`. There is **no universal hard action floor and no audienceFit floor**. Do not reintroduce either from old prose. `mustShow`/`mustAvoid`, rights, semantic and current review-contract evidence still remain mandatory.
+
+`PROVISIONAL_SELECTED` is not `FINAL_SELECTED`. S16 may apply only the current globally valid final assignment.
+
+## S15 bounded recovery
+
+S15 must not become an unbounded engineering/review loop.
+
+- Keep transport/cooldown, coverage, semantic, action-window, assignment, rights and ledger/cache causes typed separately.
+- Prefer deterministic conflict-core/solver-only reassignment before buying new vision judgments.
+- Review/materialize only the minimum exact current alternatives capable of relieving the proven deficit.
+- Open sparse acquisition only when the current pools genuinely lack a required resource class.
+- Action-required video remains a temporal/window problem.
+- Consumed bounded recovery may not fall through to ordinary adaptive widening.
+- No explicit next frontier means reconcile-or-stop.
+
+## Storyboard and rendering
+
+S21 is bounded convergence, not a mandatory three-pass ritual: lock after the first clean independent review; failed reviews require finding-resolving changed revisions; maximum three reviewed revisions.
+
+S22 owns the deterministic lock/compile/geometry/render-input/compatibility-serialization bridge. Never hand-edit `build/data.mjs` and never make the bridge invent creative copy, evidence meaning or scene placement.
+
+The renderer executes resolved decisions. It does not choose media, infer editorial strategy, invent treatment rules, or substitute assets because they are easier to render.
+
+## Semantic QA and delivery
+
+S25 guarded assembly is supervisor-owned. S26 routes the current run. S27 is a real autonomous independent multimodal review of current rendered frames against bound storyboard intent. FAILs are repaired at their producer/source and returned through S25 with valid unchanged work reused.
+
+S28-S30 verify/finalize/close the real current delivery non-destructively. Optional destructive final-acceptance/reset maintenance remains separate and user-only; it is not required before a normal S30 delivery is complete.
+
+## Gate and delegated-build authority
+
+Never impersonate the user. Normal production verifies the approved protected baseline; it does not reapprove itself.
+
+During an explicitly user-authorized development build only, the canonical durable delegation may permit `PRODUCTION_AGENT=agent` to re-pin genuinely changed committed protected bytes with `authority=delegated-by-user` and a real delegation ID. This is change control, not production approval. The delegation must be revoked before normal/final production and final preflight/S30 must fail if it improperly remains active.
+
+## Provider/cost behavior
+
+Deterministic/local work first, then the cheapest qualified capable worker. Sol is not a routine production/review/monitoring model. Additional gateways (BluesMinds, AgentRouter, OrcaRouter) are not authoritative until their explicit models pass live qualification/benchmark policy.
+
+A provider cooldown blocks only dependent work; continue unrelated ready work. Do not add arbitrary global sleeps or unchanged retries.
+
+## Continuity and anti-fake-completion
+
+- `PIPELINE_STATE.md`, stage journal/status, cursor, manifests, hashes, review attestations and run/delivery evidence are the cross-agent memory.
+- Never hand-edit runtime evidence to make the cursor move.
+- Never mark a stage done from prose/chat alone.
+- Fix the producer/source when a gate fails; do not weaken the gate.
+- A green fixture/CI run is not a full real-episode production proof. Use `build/audit/production_readiness_registry.json` for the production-proven boundary.

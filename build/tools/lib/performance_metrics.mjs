@@ -3,6 +3,11 @@
 // Callers may pass already-redacted event summaries from stage/provider/model
 // workers. This module deliberately does not read the stage journal, prompts,
 // media, ledgers, or credentials, and does not write runtime artifacts.
+//
+// Important: this module only aggregates fields a producer explicitly measured.
+// It never infers a provider call, token count, byte count, or cost from a model
+// name/status. Unknown is kept distinct from zero so an efficiency dashboard
+// cannot accidentally report unmeasured work as free/absent work.
 
 const finite = value => Number.isFinite(Number(value)) ? Number(value) : null;
 
@@ -29,13 +34,29 @@ function queueWaitMs(event) {
   return queued !== null && started !== null && started >= queued ? started - queued : null;
 }
 
+function percentile(sorted, fraction) {
+  if (!sorted.length) return null;
+  if (sorted.length === 1) return sorted[0];
+  const position = (sorted.length - 1) * fraction;
+  const lower = Math.floor(position), upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  const weight = position - lower;
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * weight;
+}
+
 function stats(values) {
   const usable = values.filter(value => Number.isFinite(value) && value >= 0);
-  if (!usable.length) return {count: 0, totalMs: 0, meanMs: null, p50Ms: null, maxMs: null};
+  if (!usable.length) return {count: 0, totalMs: 0, meanMs: null, p50Ms: null, p95Ms: null, maxMs: null};
   const sorted = [...usable].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const p50 = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  return {count: usable.length, totalMs: usable.reduce((sum, value) => sum + value, 0), meanMs: usable.reduce((sum, value) => sum + value, 0) / usable.length, p50Ms: p50, maxMs: sorted[sorted.length - 1]};
+  const totalMs = usable.reduce((sum, value) => sum + value, 0);
+  return {
+    count: usable.length,
+    totalMs,
+    meanMs: totalMs / usable.length,
+    p50Ms: percentile(sorted, 0.5),
+    p95Ms: percentile(sorted, 0.95),
+    maxMs: sorted[sorted.length - 1],
+  };
 }
 
 function criticalPathMs(events) {
@@ -56,18 +77,43 @@ function criticalPathMs(events) {
 
 const increment = (map, key) => { const name = String(key || "unknown"); map[name] = (map[name] || 0) + 1; };
 
-function metricValue(event, keys) {
-  for (const key of keys) {
-    const direct = typeof event?.[key] === "boolean" ? null : finite(event?.[key]);
-    if (direct !== null && direct >= 0) return direct;
-    const funnel = typeof event?.funnel?.[key] === "boolean" ? null : finite(event?.funnel?.[key]);
-    if (funnel !== null && funnel >= 0) return funnel;
+function containers(event) {
+  return [event, event?.metrics, event?.funnel, event?.usage, event?.tokenUsage].filter(value => value && typeof value === "object" && !Array.isArray(value));
+}
+
+function metricFirst(event, keys) {
+  for (const object of containers(event)) {
+    for (const key of keys) {
+      if (typeof object?.[key] === "boolean") continue;
+      const value = finite(object?.[key]);
+      if (value !== null && value >= 0) return value;
+    }
   }
-  return 0;
+  return null;
+}
+
+function metricValue(event, keys) {
+  return metricFirst(event, keys) ?? 0;
 }
 
 function booleanMetric(event, keys) {
-  return keys.some(key => event?.[key] === true || event?.funnel?.[key] === true);
+  return containers(event).some(object => keys.some(key => object?.[key] === true));
+}
+
+function sumExplicit(events, keys) {
+  let total = 0, measuredEvents = 0;
+  for (const event of events) {
+    const value = metricFirst(event, keys);
+    if (value === null) continue;
+    total += value;
+    measuredEvents += 1;
+  }
+  return {total, measuredEvents};
+}
+
+function maxExplicit(events, keys) {
+  const values = events.map(event => metricFirst(event, keys)).filter(value => value !== null);
+  return {max: values.length ? Math.max(...values) : null, measuredEvents: values.length};
 }
 
 /** Aggregate already-redacted S15 narrowing summaries without changing review authority. */
@@ -100,6 +146,133 @@ function summarizeReviewFunnel(events) {
   };
 }
 
+function summarizeTokens(events) {
+  const inputKeys = ["inputTokens", "promptTokens", "input_tokens", "prompt_tokens"];
+  const outputKeys = ["outputTokens", "completionTokens", "output_tokens", "completion_tokens"];
+  const cachedKeys = ["cachedTokens", "cacheReadTokens", "cached_tokens", "cache_read_tokens"];
+  const totalKeys = ["totalTokens", "total_tokens"];
+  const input = sumExplicit(events, inputKeys);
+  const output = sumExplicit(events, outputKeys);
+  const cached = sumExplicit(events, cachedKeys);
+  let tokenEvidenceEvents = 0, totalMeasuredEvents = 0, providerTotalMeasuredEvents = 0, total = 0;
+
+  // Aggregate a total per event. A provider's explicit total is authoritative for that event;
+  // otherwise a total is derivable only when both input and output counts were actually measured.
+  // Mixing one explicit provider total with unrelated input/output-only events used to silently
+  // undercount the episode by dropping the latter events from totalTokens.
+  for (const event of events) {
+    const inputValue = metricFirst(event, inputKeys);
+    const outputValue = metricFirst(event, outputKeys);
+    const cachedValue = metricFirst(event, cachedKeys);
+    const explicitTotal = metricFirst(event, totalKeys);
+    if ([inputValue, outputValue, cachedValue, explicitTotal].every(value => value === null)) continue;
+    tokenEvidenceEvents += 1;
+    if (explicitTotal !== null) {
+      total += explicitTotal;
+      totalMeasuredEvents += 1;
+      providerTotalMeasuredEvents += 1;
+    } else if (inputValue !== null && outputValue !== null) {
+      total += inputValue + outputValue;
+      totalMeasuredEvents += 1;
+    }
+  }
+
+  const totalComplete = tokenEvidenceEvents > 0 && totalMeasuredEvents === tokenEvidenceEvents;
+  return {
+    inputTokens: input.measuredEvents ? input.total : null,
+    outputTokens: output.measuredEvents ? output.total : null,
+    cachedTokens: cached.measuredEvents ? cached.total : null,
+    totalTokens: totalComplete ? total : null,
+    measuredEvents: tokenEvidenceEvents,
+    inputMeasuredEvents: input.measuredEvents,
+    outputMeasuredEvents: output.measuredEvents,
+    cachedMeasuredEvents: cached.measuredEvents,
+    totalMeasuredEvents,
+    providerTotalMeasuredEvents,
+    totalComplete,
+  };
+}
+
+function summarizeSpend(events) {
+  let knownPricedUsd = 0, pricedEvents = 0, unpricedEvents = 0, explicitlyFreeEvents = 0;
+  for (const event of events) {
+    const priced = containers(event).find(object => typeof object.priced === "boolean")?.priced;
+    const costUsd = metricFirst(event, ["costUsd", "estimatedCostUsd", "usd"]);
+    if (priced === false) {
+      unpricedEvents += 1;
+      continue;
+    }
+    if (costUsd === null) continue;
+    pricedEvents += 1;
+    knownPricedUsd += costUsd;
+    if (costUsd === 0 && priced === true) explicitlyFreeEvents += 1;
+  }
+  const measuredEvents = pricedEvents + unpricedEvents;
+  const fullyPriced = measuredEvents ? unpricedEvents === 0 : null;
+  return {
+    totalUsd: fullyPriced === true ? knownPricedUsd : null,
+    knownPricedUsd,
+    pricedEvents,
+    unpricedEvents,
+    explicitlyFreeEvents,
+    measuredEvents,
+    fullyPriced,
+  };
+}
+
+function summarizeTimeClasses(events) {
+  const byClass = {};
+  for (const event of events) {
+    const name = event?.timeClass || event?.elapsedClass || event?.executionClass;
+    if (!name) continue;
+    const value = durationMs(event);
+    if (value === null) continue;
+    (byClass[String(name)] ||= []).push(value);
+  }
+  return Object.fromEntries(Object.entries(byClass).sort(([a], [b]) => a.localeCompare(b)).map(([name, values]) => [name, stats(values)]));
+}
+
+function summarizeWork(events, reviewFunnel) {
+  const definitions = {
+    providerCalls: ["providerCalls", "providerRequestAttempts", "providerDispatches"],
+    modelCalls: ["modelCalls", "llmCalls"],
+    queryCalls: ["queryCalls", "providerQueries", "searchCalls"],
+    inputItems: ["inputItems", "itemsIn"],
+    outputItems: ["outputItems", "itemsOut"],
+    filesRead: ["filesRead"],
+    filesWritten: ["filesWritten"],
+    bytesTransferred: ["bytesTransferred", "transferBytes"],
+    bytesDownloaded: ["bytesDownloaded", "downloadBytes"],
+    bytesUsed: ["bytesUsed", "consumedBytes"],
+    reusedWork: ["reusedWork", "reusedItems", "reusedArtifacts"],
+    recomputedWork: ["recomputedWork", "recomputedItems", "recomputedArtifacts"],
+    materializations: ["materializations", "materializationCalls"],
+    ffmpegCalls: ["ffmpegCalls", "ffmpegInvocations"],
+    renderedFrames: ["renderedFrames"],
+    deliveredFrames: ["deliveredFrames"],
+  };
+  const counters = {};
+  for (const [name, keys] of Object.entries(definitions)) counters[name] = sumExplicit(events, keys);
+  const peakMemory = maxExplicit(events, ["peakMemoryBytes", "rssPeakBytes", "peakRssBytes"]);
+  const resolved = reviewFunnel.resolvedAllocations;
+  const recomputeDenominator = counters.reusedWork.total + counters.recomputedWork.total;
+  return {
+    counters,
+    peakMemoryBytes: peakMemory.max,
+    peakMemoryMeasuredEvents: peakMemory.measuredEvents,
+    amplification: {
+      providerCallsPerResolvedAllocation: resolved && counters.providerCalls.measuredEvents ? counters.providerCalls.total / resolved : null,
+      modelCallsPerResolvedAllocation: resolved && counters.modelCalls.measuredEvents ? counters.modelCalls.total / resolved : null,
+      queriesPerResolvedAllocation: resolved && counters.queryCalls.measuredEvents ? counters.queryCalls.total / resolved : null,
+      reuseFraction: recomputeDenominator ? counters.reusedWork.total / recomputeDenominator : null,
+      byteUtilization: counters.bytesTransferred.measuredEvents && counters.bytesUsed.measuredEvents && counters.bytesTransferred.total > 0
+        ? counters.bytesUsed.total / counters.bytesTransferred.total : null,
+      deliveredFrameFraction: counters.renderedFrames.measuredEvents && counters.deliveredFrames.measuredEvents && counters.renderedFrames.total > 0
+        ? counters.deliveredFrames.total / counters.renderedFrames.total : null,
+    },
+  };
+}
+
 /**
  * Summarize redacted telemetry events. Event fields are intentionally loose so
  * this can consume stage, provider, and model-worker summaries without wiring
@@ -127,14 +300,24 @@ export function summarizePerformanceMetrics(events = []) {
     const provider = String(event.provider || "unknown");
     (byProvider[provider] ||= []).push(durationMs(event));
   }
+  const reviewFunnel = summarizeReviewFunnel(events);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     eventCount: events.length,
-    stage: {eventCount: stageEvents.length, criticalPathMs: criticalPathMs(stageEvents), duration: stats(stageEvents.map(durationMs)), queueWait: stats(stageEvents.map(queueWaitMs))},
+    stage: {
+      eventCount: stageEvents.length,
+      criticalPathMs: criticalPathMs(stageEvents),
+      duration: stats(stageEvents.map(durationMs)),
+      queueWait: stats(stageEvents.map(queueWaitMs)),
+    },
     providerLatency: Object.fromEntries(Object.entries(byProvider).map(([provider, values]) => [provider, stats(values)])),
+    timeClasses: summarizeTimeClasses(events),
+    tokens: summarizeTokens(events),
+    spend: summarizeSpend(events),
     cache,
     retries: {total: retries.reduce((sum, value) => sum + value, 0), eventsWithRetry: retries.filter(value => value > 0).length},
     resultClasses,
-    reviewFunnel: summarizeReviewFunnel(events),
+    reviewFunnel,
+    work: summarizeWork(events, reviewFunnel),
   };
 }

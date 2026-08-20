@@ -152,7 +152,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/audit_semantic_frames.mjs", // comment citing a specific EP001 render outcome
   "build/gen.mjs", // multiple comments explicitly warning AGAINST hardcoding to EP001, citing it only as the incident that taught the lesson
   "build/tools/audit_text.mjs", // comment citing a specific EP001-confirmed false-positive fix
-  "build/tools/author_grocery_media_plan.mjs", // header comments describing the PRIOR (fixed) author's failure mode; logic itself now resolves the episode dynamically
+  "build/tools/author_grocery_media_plan_impl.mjs", // compatibility strategy implementation; EP001 mentions are historical incident/measurement prose, while episode identity is resolved dynamically
   "build/data.mjs", // header comment noting this generated file's origin script for its current content
   "build/tools/audit_visual.mjs", // comment citing a specific EP001-confirmed defect
   "build/tools/prepare_grocery_episode.mjs", // usage-string EXAMPLE argument in help text, not a hardcoded default

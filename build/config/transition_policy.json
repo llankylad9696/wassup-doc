@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "default": "hard-cut",
+  "families": {
+    "hard-cut": {"semanticUses":["default","pace","evidence-to-evidence","dialogue/narration continuity"],"accent":false},
+    "matched-cut": {"semanticUses":["shape match","motion continuation","before/after","same-subject chronology"],"accent":false},
+    "audio-j-cut": {"semanticUses":["chapter lead-in","location/subject lead-in"],"accent":false},
+    "audio-l-cut": {"semanticUses":["thought continuation","decompression"],"accent":false},
+    "soft-dissolve": {"semanticUses":["time passage","memory/archive transition","decompression"],"accent":true},
+    "dip-to-black": {"semanticUses":["major chapter close","sensitive pause","time jump"],"accent":true},
+    "light-leak-accent": {"semanticUses":["rare energetic chapter reset","warm archival/time passage"],"accent":true},
+    "radial-zoom-blur": {"semanticUses":["rare rank/category reset","explicit re-hook"],"accent":true},
+    "whip-motion": {"semanticUses":["directionally matched action only"],"accent":true},
+    "speed-ramp": {"semanticUses":["action compression in already-moving footage only"],"accent":true}
+  },
+  "ceilings": {"accentTransitionsPerMinute":0.6,"lightLeakPerFiveMinutes":1,"radialZoomPerFiveMinutes":1,"dipToBlackPerFiveMinutes":2,"whipMotionPerFiveMinutes":1,"speedRampPerFiveMinutes":1,"minimumAccentSeparationSec":25,"hardCutShareFloorNormal":0.72},
+  "hardRules": ["Visible transitions require an authored semantic reason; never add one merely because a transition slot exists.","No transition may obscure source labels, product labels, chart values, citations, faces required for comprehension, or the evidence region being discussed.","Do not add camera zoom/push to video that already has authored camera motion unless an explicit crop/reframe correction requires it.","Flash/white-frame transitions are forbidden for photosensitive-safe profiles and sensitive content."],
+  "profileOverride": "Profiles may reduce ceilings or prefer/forbid families. They may not exceed safety/evidence hard rules."
+}

@@ -1,0 +1,14 @@
+{
+  "id": "sports_story",
+  "detect": ["sports", "game", "match", "athlete", "team", "season", "record", "tournament", "championship", "playoffs"],
+  "audience": "general sports-story audience 16-70+",
+  "pacing": {"cutsPerMinute": [10, 18], "takeoverHoldMax": 5, "brollSegmentMax": 5},
+  "hook": {"coldOpenMaxSec": 8, "firstPayoffMaxSec": 22, "device": "decisive moment, record, rivalry or tactical question anchored to a verified event"},
+  "retention": {"openLoops": "stakes -> turning point -> adjustment -> result -> consequence", "patternInterruptEverySec": 22, "midRollReHook": "score swing, tactical change or record implication", "outro": "what the result changed and what remains contested"},
+  "sources": {"primary": ["league/team records", "official scorebooks", "box scores", "governing-body statistics", "press conferences/interviews", "licensed/open sports footage"], "hardRule": "Scores, records, lineups, dates and tactical claims must remain source-bound; generic crowd or training footage may not impersonate a specific match event."},
+  "sfx": {"character": "restrained impact and arena texture tied to real visual events", "densityPerMinute": [2, 6], "avoid": ["fake whistle/crowd reactions implying an event not shown", "impact hit on every statistic", "broadcast-audio imitation without rights"]},
+  "bgm": "forward rhythmic bed with space for commentary and genuine event audio when licensed",
+  "typography": "score, clock, record, player/team label, date and source annotations",
+  "structure": ["stakes", "setup", "first swing", "adjustment", "decisive sequence", "result", "legacy/next consequence"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "lateral-drift", "contextual-evidence", "collage-build", "map-route"], "rules": {"score": "bind to official score/time context", "tactics": "use contextual-evidence or crop-reveal annotations only when player/object identity is visually verified; do not request an unsupported tracking renderer", "records": "show governing source/date when material", "transitions": "hard/matched cuts dominate; replays only when the footage and rights permit them"}}
+}

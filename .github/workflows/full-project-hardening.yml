@@ -1,0 +1,117 @@
+name: Full project hardening
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-project-hardening-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-regression:
+    name: Windows Node 22 full regression
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Setup Node 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Runtime versions
+        shell: pwsh
+        run: |
+          node --version
+          npm --version
+          node -e "import('ffmpeg-static').then(({default:p})=>{const {spawnSync}=require('node:child_process'); const r=spawnSync(p,['-version'],{encoding:'utf8'}); console.log((r.stdout||r.stderr).split(/\r?\n/)[0]); process.exit(r.status??1);})"
+      - name: Dependency security audit
+        run: npm audit
+      # validate_architecture.mjs intentionally checks machine-local Codex/project skill installs.
+      # Those belong to production preflight on the real workstation, not to a hermetic hosted runner.
+      # The exhaustive suite below still executes the architecture regression contract.
+      - name: Full offline project suite
+        run: node build/tools/verify_project_hardening.mjs --all
+      - name: Prove regression suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Offline regression mutated or created repository source. Tests must use isolated/ignored runtime state.'
+          }
+
+  windows-stress:
+    name: Windows concurrency and recovery stress
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup Node 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Five-round concurrency, recovery, and restart stress
+        run: node build/tools/verify_project_hardening.mjs --stress --rounds 5
+      - name: Prove stress suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Stress regression mutated or created repository source.'
+          }
+
+  node24-compatibility:
+    name: Windows Node 24 compatibility
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Dependency security audit
+        run: npm audit
+      - name: Critical compatibility suite
+        run: node build/tools/verify_project_hardening.mjs --critical
+      - name: Prove compatibility suite did not mutate source
+        shell: pwsh
+        run: |
+          $status = git status --porcelain=v1 --untracked-files=all
+          if ($status) {
+            Write-Host $status
+            throw 'Node 24 compatibility regression mutated or created repository source.'
+          }

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "registryId": "spatial-source-registry-v1",
+  "policy": "Every asset is rights-qualified at item level. Registry membership is discovery authority, not automatic permission for a specific item.",
+  "providers": [
+    {
+      "id": "nasa-3d-resources",
+      "displayName": "NASA 3D Resources",
+      "authority": "official-government",
+      "homepage": "https://science.nasa.gov/3d-resources/",
+      "usageGuidance": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "mediaKinds": ["3d-model", "3d-printable", "texture", "image"],
+      "preferredModes": ["OBJECT_3D", "ORBITAL", "GLOBE_3D"],
+      "discovery": {
+        "type": "catalog",
+        "requiresCredential": false
+      },
+      "rights": {
+        "itemLevelVerificationRequired": true,
+        "doNotUseProtectedIdentifiersAsDecoration": true,
+        "doNotImplyEndorsement": true,
+        "thirdPartyContentRequiresSeparateCheck": true
+      }
+    },
+    {
+      "id": "nasa-earthdata-gibs",
+      "displayName": "NASA Earthdata Global Imagery Browse Services",
+      "authority": "official-government",
+      "homepage": "https://www.earthdata.nasa.gov/data/tools/worldview",
+      "capabilitiesUrl": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/WMTSCapabilities.xml",
+      "mediaKinds": ["earth-observation-raster", "tile-layer"],
+      "preferredModes": ["EARTH_IMAGERY", "MAP_2D", "GLOBE_3D"],
+      "discovery": {
+        "type": "wmts-capabilities",
+        "requiresCredential": false,
+        "projection": "EPSG:4326"
+      },
+      "rights": {
+        "itemLevelVerificationRequired": true,
+        "datasetCreditsMustBePreserved": true,
+        "doNotImplyEndorsement": true
+      }
+    },
+    {
+      "id": "smithsonian-open-access",
+      "displayName": "Smithsonian Open Access / Smithsonian 3D",
+      "authority": "official-institution",
+      "homepage": "https://www.si.edu/openaccess",
+      "mediaKinds": ["3d-model", "specimen-scan", "image", "collection-data"],
+      "preferredModes": ["SPECIMEN_3D", "OBJECT_3D"],
+      "discovery": {
+        "type": "catalog",
+        "requiresCredential": false
+      },
+      "rights": {
+        "itemLevelVerificationRequired": true,
+        "cc0MustBeExplicitOnSelectedItem": true,
+        "nonCc0ItemsRequireTheirOwnUsageBasis": true
+      }
+    },
+    {
+      "id": "usgs",
+      "displayName": "U.S. Geological Survey",
+      "authority": "official-government",
+      "homepage": "https://www.usgs.gov/",
+      "mediaKinds": ["terrain", "elevation", "geospatial-data", "image", "scientific-visual"],
+      "preferredModes": ["TERRAIN_3D", "MAP_2D", "EARTH_IMAGERY"],
+      "discovery": {
+        "type": "catalog-or-service",
+        "requiresCredential": false
+      },
+      "rights": {
+        "itemLevelVerificationRequired": true,
+        "thirdPartyContentRequiresSeparateCheck": true,
+        "creditRequestedWhenApplicable": true,
+        "doNotUseAgencyIdentifierAsDecoration": true
+      }
+    },
+    {
+      "id": "natural-earth",
+      "displayName": "Natural Earth",
+      "authority": "public-cartographic-dataset",
+      "homepage": "https://www.naturalearthdata.com/",
+      "usageGuidance": "https://www.naturalearthdata.com/about/terms-of-use/",
+      "mediaKinds": ["vector-map", "raster-map", "boundary", "physical-geography"],
+      "preferredModes": ["MAP_2D", "GLOBE_3D"],
+      "discovery": {
+        "type": "download-catalog",
+        "requiresCredential": false
+      },
+      "rights": {
+        "itemLevelVerificationRequired": true,
+        "registryDefaultBasis": "public-domain",
+        "disputedBoundaryPolicyMustBeRespected": true
+      }
+    }
+  ],
+  "providerPreference": {
+    "SPECIMEN_3D": ["smithsonian-open-access"],
+    "OBJECT_3D": ["nasa-3d-resources", "smithsonian-open-access"],
+    "ORBITAL": ["nasa-3d-resources"],
+    "EARTH_IMAGERY": ["nasa-earthdata-gibs", "usgs"],
+    "TERRAIN_3D": ["usgs"],
+    "MAP_2D": ["natural-earth", "usgs", "nasa-earthdata-gibs"],
+    "GLOBE_3D": ["natural-earth", "nasa-earthdata-gibs", "nasa-3d-resources"]
+  }
+}

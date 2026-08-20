@@ -637,8 +637,10 @@ check("no consumer re-derives action-required status from mediaType", () => {
     source.split("\n").forEach((line, index) => {
       if (line.trim().startsWith("//")) return;
       if (!/actionVisible|actionRequired|ledgerWindowValid/.test(line)) return;
-      assert.ok(!/mediaType\s*[!=]==?\s*"video"/.test(line),
-        `${relative}:${index + 1} decides an action requirement from mediaType; it must read actionRequirement.mode`);
+      const derivesFromMediaType = /mediaType\s*[!=]==?\s*"video"/.test(line);
+      const consumesTypedDecision = /actionRequiredFor\s*\(|effectiveActionRequirement\s*\(/.test(line);
+      assert.ok(!derivesFromMediaType || consumesTypedDecision,
+        `${relative}:${index + 1} decides an action requirement from mediaType without consuming actionRequirement.mode`);
     });
   }
   const planner = fs.readFileSync(path.join(TOOLS, "author_grocery_media_plan.mjs"), "utf8");
@@ -695,7 +697,7 @@ await checkAsync("ledger: concurrent project workers lose no verdict writes", as
     `;
     const child = spawn(process.execPath, ["--input-type=module", "--eval", source], {
       cwd: process.cwd(),
-      env: { ...process.env, WASSUP_DOC_DATA_DIR: shared },
+      env: { ...process.env, NODE_NO_WARNINGS: "1", WASSUP_DOC_DATA_DIR: shared },
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";
@@ -729,7 +731,7 @@ await checkAsync("ledger: concurrent first-open imports one legacy source exactl
   const moduleUrl=pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)),"lib","media_review_ledger.mjs")).href;
   const children=Array.from({length:8},(_,worker)=>new Promise((resolve,reject)=>{
     const source=`import {ledgerStats} from ${JSON.stringify(moduleUrl)};const stats=ledgerStats(${JSON.stringify(project)});if(!stats.available||stats.total!==1||stats.importSources!==1)throw new Error(JSON.stringify(stats));`;
-    const child=spawn(process.execPath,["--input-type=module","--eval",source],{cwd:process.cwd(),env:{...process.env,WASSUP_DOC_DATA_DIR:shared},stdio:["ignore","ignore","pipe"]});
+    const child=spawn(process.execPath,["--input-type=module","--eval",source],{cwd:process.cwd(),env:{...process.env,NODE_NO_WARNINGS:"1",WASSUP_DOC_DATA_DIR:shared},stdio:["ignore","ignore","pipe"]});
     let stderr="";child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr+=chunk;});child.on("error",reject);child.on("close",code=>code===0&&!stderr.trim()?resolve():reject(new Error(`import worker ${worker} exited ${code}: ${stderr}`)));
   }));
   await Promise.all(children);

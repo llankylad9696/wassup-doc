@@ -1,0 +1,14 @@
+{
+  "id": "general_listicle",
+  "detect": ["top [0-9]+", "best .* ranked", "worst .* ranked", "things you should know"],
+  "audience": "general 18-65+",
+  "pacing": {"cutsPerMinute": [10, 18], "takeoverHoldMax": 5, "brollSegmentMax": 5},
+  "hook": {"coldOpenMaxSec": 8, "firstPayoffMaxSec": 22, "device": "immediate value promise plus strongest non-final example"},
+  "retention": {"openLoops": "preview one later surprise without withholding the current answer", "patternInterruptEverySec": 22, "midRollReHook": "rank reset or contrast", "outro": "clear winner/lesson plus next-video bridge"},
+  "sources": {"primary": ["primary evidence", "licensed/owned footage", "open media", "transformative excerpts when policy permits"], "hardRule": "Rank order never lowers the evidence burden for factual claims."},
+  "sfx": {"character": "clean restrained rank ticks and section accents", "densityPerMinute": [2, 6], "avoid": ["effect on every rank change", "comedic boings unless the channel explicitly calls for comedy"]},
+  "bgm": "steady light pulse with chapter-level variation",
+  "typography": "large rank numerals, short labels, readable proof callouts",
+  "structure": ["fast promise", "ranking criteria", "ranked body", "midpoint re-hook", "top ranks", "practical takeaway"],
+  "motionGrammar": {"treatments": ["hold", "slow-push", "detail-push", "crop-reveal", "lateral-drift", "contextual-evidence", "collage-build"], "rules": {"rank reveal": "hard cut or short designed rank card", "proof": "hold/crop-reveal long enough to read", "transitions": "hard cuts dominate; accents only at meaningful resets"}}
+}

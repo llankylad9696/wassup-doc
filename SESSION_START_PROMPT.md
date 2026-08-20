@@ -1,57 +1,39 @@
-# SESSION START PROMPT — HyperFrames Suite (all projects, canonical, synced)
-# Paste the block below (or say "read the start prompt") at the start of every session.
-# Rewritten 2026-07-13: the previous version duplicated command syntax that drifted out of
-# date within weeks (stale flags, a removed --full flag, EC2 Spot listed as primary render
-# when it's since been demoted, zero mention of the 2026-07-12/13 overhaul). A prompt that
-# hand-copies commands WILL go stale again the next time a tool changes. This version doesn't
-# copy anything — it points at the one place commands are guaranteed current: PRODUCTION_MASTER.md
-# itself, which every tool change in this suite updates as part of landing that change.
+# SESSION START PROMPT — Wassup Doc / HyperFrames suite
+
+Use this as the short agent-neutral startup instruction for Claude Code, Codex, or another approved production agent. It deliberately avoids duplicating stage command syntax; `production/EXECUTION_MAP.json` and the current package routes are the machine authority.
 
 ---
 
-```
-Start/resume production. This prompt is AGENT-NEUTRAL: it works pasted into Claude Code, OpenAI
-Codex CLI, or any other agent CLI — the suite's tools, gates and state files are plain Node
-scripts and markdown, identical for every agent (set env PRODUCTION_AGENT=codex when running in
-Codex so state entries are attributed; default is claude). A session in one CLI can die
-mid-episode and the next session in the OTHER CLI resumes with this same prompt. Do not skip
-steps, do not summarize instead of reading, do not act on memory of a previous session's
-commands — tools and gates change; the files below are the only current source of truth.
+```text
+Start/resume production autonomously from durable state.
 
-0. If build/production_mode.json does not exist for the current episode, ASK THE USER which
-   production mode (claude-only | codex-only | claude+codex) and record it:
-   `npm run mode -- <mode> --episode EPxxx`. The pipeline refuses to run without it.
-1. Read, in order: AGENTS.md (or CLAUDE.md — same routing; read whichever your CLI loads
-   natively, then skim the other) → PRODUCTION_MASTER.md (entire doc, all sections — this is THE
-   canonical spec: pipeline order, every gate, every hard rule, every command) → PIPELINE_STATE.md
-   (current episode + NEXT STEPS) → LESSONS.md → SUITE_LESSONS.md (both in full — every entry is
-   a permanent fix for a real failure; skipping them guarantees repeating one).
-2. Run `npm run preflight`. Any ✘ FAIL stops here — report it, fix it, do not work around it.
-   If suite drift is reported, run `npm run sync` (canonical is always TQP hyper), then
-   preflight again.
-3. Run `npm run briefing`. Report the episode/phase/next-step in one line, then continue
-   without asking for confirmation (PRODUCTION_MASTER §0 — the three-stop contract is the only
-   place this session pauses: production-mode declaration (stop #0), AI image prompts (user
-   handoff in claude-only mode; GPT Image 2.0 generation in codex modes — gates identical),
-   and the final render).
-4. Follow PRODUCTION_MASTER.md exactly for every step from here — pipeline order (§2), asset
-   sourcing hierarchy (§7, own libraries checked first — code-enforced, not just a rule),
-   storyboard process (staged draft→review→final, cue-based timing, never estimated
-   timestamps), audit gates (§8, all unconditional — contrast/readability/content-duplication/
-   provenance are hard fails with no waiver), and the local-handoff workflow for assembly
-   (§0 — hand slice/render/concat/ytmeta to the user via
-   `npm.cmd run run:episode -- EPXXX`, then read only RUN_SUMMARY.md).
-5. Any warning that represents a real defect — not just contrast, ANY of them — gets root-caused,
-   fixed, and the gate hardened so it can't ship again (PRODUCTION_MASTER §0, warning-to-hard-gate
-   doctrine). A pass without a confirmed re-run is not a pass.
-6. GATE-CODE INTEGRITY (§14c, 2026-07-18): judges, policies, authorization tools,
-   orchestrators, triggers, tests, and doctrine are HARDCODED. If one needs a genuine defect
-   fix, STOP, show the user the patch, commit it separately, and wait for the USER to run the
-   interactive reapproval. Agent self-reapproval is a hard conduct violation. AUTO contains only
-   committed producers/retrievers whose outputs face independent HARDCODED judges. Semantic
-   frame QA (per-beat frame vs intent) is mandatory before concat.
+1. Set PRODUCTION_AGENT to the real acting agent. Never impersonate `user`.
+2. Read, in order:
+   CONTINUE_HERE.md
+   AGENTS.md
+   CLAUDE.md
+   the current schema-v3 override at the top of PRODUCTION_MASTER.md
+   PRODUCTION_EXECUTION_BLUEPRINT.md
+   production/EXECUTION_MAP.json
+   PIPELINE_STATE.md
+   build/STAGE_STATUS.md when present
+3. Run the canonical resume/cursor resolver and read build/episode_cursor.json plus every path in contextFiles.requiredNow.
+4. For normal production, use the persistent supervisor front door:
 
-This prompt is intentionally short and contains no command syntax — PRODUCTION_MASTER.md is
-where that lives, and it is kept current every time a tool changes. If this prompt and
-PRODUCTION_MASTER.md ever disagree, PRODUCTION_MASTER.md wins.
+   npm.cmd run autopilot -- --watch
+
+   `--once`, individual stage commands, manual mode/preflight, and run:episode are diagnostic/recovery/maintenance routes, not the normal per-episode operator workflow.
+5. Do not duplicate a fresh owner. If interrupted, resume the smallest current idempotent unit whose input identity still matches. Preserve valid hashes/checkpoints/reviews; do not restart a long stage from zero merely because the process restarted.
+6. Ordinary review/audit/recovery is autonomous. Do not ask the user to inspect strips, approve ordinary assets, run assembly, or validate semantic QA.
+7. Gate integrity is change control. An unchanged approved engine must not require gate reapproval for a new episode/topic/channel/profile. If protected engine/policy bytes genuinely change during an explicitly user-authorized build, use only the canonical delegated build route with agent attribution; never record an agent as user. Build delegation must be revoked before normal/final production.
+8. Never hand-edit job/cursor/journal/lease/preflight/candidate/review/delivery evidence to manufacture progress. Never weaken a validator to pass existing output.
+9. Provider cooldown/failure blocks only dependent work. Continue unrelated ready work; preserve the exact deferred dependency/wake condition. Do not add arbitrary global sleeps or unchanged retry loops.
+10. S15 is bounded: provisional is not final; assignment/action/semantic/coverage/transport causes remain typed; consumed bounded recovery cannot fall through to ordinary adaptive widening. No explicit next frontier means reconcile-or-stop.
+11. Generated media is residual-only after explicit terminal eligibility. Factual/product/named/action evidence gaps remain source/evidence work unless the current contract explicitly permits generation.
+12. S25 guarded assembly is supervisor-owned. S26 routes the current result; S27 independent semantic/visual QA is autonomous; S28-S30 verify/finalize/close non-destructively.
+13. Optional destructive reset/final-acceptance maintenance remains separate user-only behavior and is not required for normal S28-S30 delivery completion.
+14. If any prose conflicts with executable gates/schemas or production/EXECUTION_MAP.json, treat the conflict as a defect. Machine authority wins until the prose is corrected.
+15. Do not declare the full engine PRODUCTION_PROVEN from a green fixture/CI run or one episode. Follow build/audit/production_readiness_registry.json.
+
+Continue until a genuine external/user-only blocker or the next truthful completed boundary. Report exact evidence and next action, not a vague `continue` instruction.
 ```

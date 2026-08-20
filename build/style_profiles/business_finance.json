@@ -1,0 +1,14 @@
+{
+  "id": "business_finance",
+  "detect": ["business", "company", "market", "money", "economy", "industry", "stock", "finance"],
+  "audience": "general/business-curious 20-65+",
+  "pacing": {"cutsPerMinute": [7, 13], "takeoverHoldMax": 7, "brollSegmentMax": 6},
+  "hook": {"coldOpenMaxSec": 11, "firstPayoffMaxSec": 35, "device": "concrete money/stakes question supported by a real number"},
+  "retention": {"openLoops": "company/problem -> mechanism -> consequence", "patternInterruptEverySec": 30, "midRollReHook": "the number or constraint that changes the interpretation", "outro": "what changes next and what would invalidate the thesis"},
+  "sources": {"primary": ["company filings", "regulators", "earnings materials", "official statistics", "credible reporting", "licensed/open footage"], "hardRule": "Market, revenue, valuation and financial claims require dated source evidence; graphics may explain but never manufacture figures."},
+  "sfx": {"character": "restrained ticks, document stamps and chart accents", "densityPerMinute": [1, 4], "avoid": ["cash-register clichés", "casino sounds", "constant whooshes"]},
+  "bgm": "subtle modern pulse, lower under dense evidence",
+  "typography": "editorial sans, precise figures, date/source labels",
+  "structure": ["stakes hook", "business context", "mechanism", "evidence", "counterpoint", "implication", "next-watch bridge"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "contextual-evidence", "collage-build", "map-route", "lateral-drift"], "rules": {"financial document": "crop-reveal/trace exact line with source and date visible", "chart": "sequential build from bound values only", "company relationship": "ownership/supply-chain graph where bound", "transitions": "hard and matched cuts dominate; light-leak forbidden on evidence"}}
+}

@@ -22,7 +22,12 @@ const languages = [
 ];
 for (const [input, expected] of languages) assert.equal(normalizeAssemblyAiLanguage(input), expected, `${input} adapts to ${expected}`);
 assert.equal(normalizeAssemblyAiLanguage(), "en_us", "omitted language preserves AssemblyAI default");
-assert.throws(() => normalizeAssemblyAiLanguage("fr-FR"), /invalid local language configuration/);
+assert.equal(normalizeAssemblyAiLanguage("fr-FR"), "fr", "multilingual channel portability normalizes a supported locale at the provider boundary");
+assert.throws(
+  () => normalizeAssemblyAiLanguage("xx-YY"),
+  /invalid local language configuration|unsupported AssemblyAI language locale/i,
+  "unsupported provider language still fails locally before upload",
+);
 
 const transcribe = fs.readFileSync(path.join(process.cwd(), "build/tools/transcribe_aai.mjs"), "utf8");
 assert(transcribe.includes('from "./lib/assemblyai_language.mjs"'), "transcriber imports the shared provider helper");
@@ -85,4 +90,4 @@ fs.writeFileSync(jobFile, JSON.stringify(reopened, null, 2));
 assert.equal(terminalRepairEligibility(reopened, authority).eligible, false, "a second failure remains terminal");
 
 fs.rmSync(root, {recursive: true, force: true});
-console.log("test_phase35_defect008: PASS (shared locale boundary, lease-owned one-shot recovery, no network)");
+console.log("test_phase35_defect008: PASS (shared multilingual locale boundary, lease-owned one-shot recovery, no network)");
