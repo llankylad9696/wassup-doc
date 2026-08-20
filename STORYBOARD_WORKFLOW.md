@@ -1,51 +1,50 @@
-# Media-first storyboard workflow
+# Storyboard workflow — compatibility pointer
 
-Claude and Codex follow this same file sequence. Chat memory is not evidence, and no stage may infer that an earlier stage probably happened.
+This file is retained only because older tooling/docs may link to it. It is **not** a second storyboard doctrine.
 
-## 1. Discover before drafting
+Authoritative current contracts:
 
-Create `build/media_plan.json` from the semantic beats. Every visual allocation has one `allocationId`, a named fallback ladder, consecutive `rung` numbers, and one of two outcomes:
+1. `production/EXECUTION_MAP.json` — machine authority for S18-S24 ownership, scripts, evidence, transitions and recovery.
+2. `PRODUCTION_EXECUTION_BLUEPRINT.md` — human summary of that map.
+3. `build/config/storyboard_intelligence.json` and the current storyboard schemas/gates — detailed validation policy.
 
-- `selected`: this rung produced the independently reviewed final media asset.
-- `documented-miss`: the relevant provider suite was searched and the strongest current candidates were materially reviewed and rejected before the next rung was attempted.
+## Current production sequence
 
-Run the complete provider search, write the batch-bound shortlist, create strips/previews/waveforms, and inspect them. Video review records the visible action interval. Audio review requires listening to the review file and records the audible interval. Images/documents/maps require a real visual preview. Then write `selections.json` for selected rungs and `misses.json` for failed rungs.
+Storyboarding begins only after S18 has a current gap-free media census and S19/S20 have completed their required audio work.
 
-`misses.json` cannot be a sentence saying nothing was found. It binds the current candidate batch, identifies the independent critic, covers the current top five candidates when five exist, records what was actually seen/heard, and identifies the failed acceptance dimensions. A genuine all-provider zero result uses `verifiedZeroResult: true` only after every provider/query attempt completed successfully.
+### S21 — bounded creative convergence
 
-Apply selections, then run `npm run media:census`. The census blocks on any missing provider/query attempt, unavailable relevant provider, stale batch, missing review artifact, missing selection, unverified miss, wrong media type, changed file, or malformed fallback chain.
+- Prepare the deterministic storyboard/editorial scaffold.
+- The outer supervisor authors the remaining creative decisions in a revision envelope without inventing sources or changing locked media/timing bindings.
+- Submit the revision through the canonical `storyboard:cycle` route.
+- A separate independent reviewer produces the current review evidence.
+- If the review is clean, **lock immediately**.
+- If it fails, submit a finding-resolving changed revision and re-review.
+- The current contract allows **1-3 reviewed revisions maximum**; it does not require three failed/revised passes merely to satisfy a count.
+- A revision that changes only prose metadata/author IDs without resolving the actual findings is not convergence.
 
-## 2. Fallback endings
+S21 owns the cycle-finalization lock only. It does not hand-author canonical render input or `build/data.mjs`.
 
-A chain normally ends in exactly one `selected` rung. If all real-media rungs miss, the final miss may declare `fallbackTerminal: "generated"` or `"designed"`.
+### S22 — deterministic aggregate bridge
 
-- Generated terminal: the storyboard uses `allocationMode: "generated-fallback"`; every primary asset is a registered, independently reviewed GPT Image 2 reconstruction with the full-beat `Recreated with AI` disclosure.
-- Designed terminal: the storyboard uses `allocationMode: "designed-fallback"`; every primary asset is a materialized HyperFrames design specification.
-- Planned branded takeovers, explainers, and other intentional broadcast moments use `allocationMode: "designed-first"`. They require a substantive rationale and a real design specification; they are not a loophole for missing b-roll.
+After a clean S21 lock, the canonical aggregate bridge performs:
 
-## 3. Three real storyboard passes
+`storyboard lock -> compile -> media geometry -> render_input.json -> compatibility data.mjs -> compile/timestamp verification`
 
-Start only from a `ready` census.
+The bridge is deterministic. It must not invent missing editorial copy, sources, treatment strategy, or scene placement. Fix the owning storyboard/transcript/media input when it fails; never hand-edit `build/data.mjs`.
 
-1. Write a draft input from `production/storyboard/REVISION_INPUT.example.json`, then run `npm run storyboard:cycle -- --submit-revision <file>`.
-2. A separate critic run reviews every scene using `REVIEW_INPUT.example.json`, then runs `npm run storyboard:cycle -- --submit-review <file>`.
-3. Revise the actual scene graph, resolve every finding ID, and submit again.
-4. Repeat until at least three distinct scene-graph hashes and three bound reviews exist. The final review must be a clean PASS with every scene covered exactly once and zero findings.
-5. Run `npm run storyboard:cycle -- --lock`. This validates and locks `build/storyboard/final.json` (the real beats[] artifact — the legacy `production/SCENES.json` scenes[] subsystem was deleted 2026-07-27, see PIPELINE_STATE.md P2f), writes an immutable hash chain, and runs `npm run storyboard -- lock` + `storyboard:compile`. A failed validation rolls the lock and compiled file back.
+### S23-S24
 
-Changing only summaries, timestamps, author IDs, or review prose does not count as a revision. The scene graph itself must change.
+S23 generates the composition/render plan from the verified S22 package. S24 slices and runs the full structural/sequence/text/layout/media audit. Renderer/audit code executes already-resolved creative decisions; it does not create a parallel creative policy.
 
-## 4. What the final validator proves
+## Media/fallback boundary
 
-- continuous scene and primary-visual timelines with no uncovered frames;
-- adaptive shot lengths based on narrative function and information density;
-- source edits stay inside decoded duration and independently verified usable intervals;
-- no loops and no asset reuse except a separated, justified callback (maximum twice);
-- no excessive consecutive or runtime share for one visual type;
-- sourced media exactly matches the current applied manifest and candidate batch;
-- generated and designed fallbacks match the completed census route;
-- still-image treatment inputs are real, and no static still is used as a motion treatment;
-- cold open, early payoff, turning point, ending resolution, hero moments, pattern interrupts, and runtime-scaled broadcast-design floors/ceilings are satisfied;
-- every transition has a narrative reason, not merely an effect name.
+Media selection and fallback eligibility are owned upstream by S15-S18, not by storyboard convenience:
 
-After lock, music/SFX planning and HyperFrames composition use these exact timings. They may not silently replace a selected asset, shorten a verified interval beyond usability, introduce a loop, or substitute a different treatment.
+- a real sourced pick must be independently reviewed and applied before census;
+- a documented miss must be backed by current provider/review evidence;
+- generation is residual-only after explicit terminal eligibility and the S17 registration/independent-review chain;
+- factual/product/named/action evidence may not be replaced by invented media merely because a storyboard needs coverage;
+- planned designed scenes are valid only when the current media/scene contracts classify them as designed work rather than counterfeit evidence.
+
+For all current details, follow the machine map. If this pointer ever disagrees with it, update or delete this pointer rather than changing production to match stale prose.
