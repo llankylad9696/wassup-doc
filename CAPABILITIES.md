@@ -41,11 +41,26 @@ has already exercised S16-S30 in production.
 - Music/SFX/narration plans and review chains are independently validated where applicable.
 - No timing estimate is accepted merely because it is syntactically valid; deterministic validators
   re-check the bound transcript/timeline evidence.
+- The resolved creative contract now consumes the shared audio-event policy: cue categories,
+  per-minute/per-beat ceilings, intentional-silence rules, ducking/voice priority, reuse guidance,
+  and evidence-safe foley restrictions are profile/context data rather than a renderer guess.
 
 ## Visual and editorial grammar
 
 - Channel/style profiles carry audience, pacing, typography, framing, motion, and editorial choices
   outside universal engine code so a new channel/project should not require editing a gate.
+- S07 resolves the active channel profile plus the style-profile registry into a hash-bound creative
+  contract. That contract now also binds the transition, narrative-intelligence, audio-event and
+  presenter-mode policy versions/hashes so downstream authoring can vary by project without silently
+  changing universal source.
+- Transition families/ceilings are semantic and bounded: hard cuts remain the default, while matched
+  cuts, audio J/L cuts, dissolves and rare accent transitions are chosen for authored reasons and may
+  not obscure evidence, labels, charts or required faces.
+- Narrative intelligence carries hook promises/stakes/payoffs, bounded open-loop closure, audience-fit
+  inputs, semantic chapter resets and sensitive-content constraints into the resolved contract.
+- Presenter mode is orthogonal to niche/style. `faceless` is the active default. `ai_avatar` and
+  `hybrid_avatar` are explicit fail-closed modes until a real presenter adapter and the required
+  project IDs are installed; the engine never invents an avatar or silently falls back.
 - Staged storyboard workflow: deterministic scaffold/editorial authoring → independent review →
   bounded revision → lock/compile.
 - Media census, selected-window handling, source reuse/spacing, action intent, still treatment, and
@@ -98,7 +113,8 @@ has already exercised S16-S30 in production.
 
 The intended universal boundary is: episode/topic/niche/channel/language/format/media variation is
 runtime/profile/context data, not a reason to edit universal pipeline code. Portability regressions
-cover non-EP002 fixtures and context separation, but the release is not labeled fully
+cover non-EP002 fixtures, generic-vs-specialized domain dispatch, style aliases/mixes, language
+routing, and the fail-closed presenter boundary. The release is not labeled fully
 `PRODUCTION_PROVEN` until the acceptance sequence in the readiness registry is completed across
 multiple real episodes/contexts.
 
