@@ -12,9 +12,9 @@ fix. PR #1's final verification section records the immutable exact head/run pai
 
 Do **not** cherry-pick individual commits from this branch. The branch contains one coherent
 hardening release: CI truthfulness, worker scheduling/failure semantics, runtime/dependency
-compatibility, performance telemetry, regression coverage, provider-qualification tooling and
-documentation corrections must land as one unit so the tests describe the code that is actually
-installed.
+compatibility, performance telemetry, regression coverage, provider-qualification tooling,
+dynamic cross-channel creative policy, portability boundaries and documentation corrections must
+land as one unit so the tests describe the code that is actually installed.
 
 ## 1. Incident this release closes
 
@@ -57,6 +57,13 @@ completed item. A terminal failure still refuses to publish a usable `candidates
 run may reuse byte-identical completed item records from the checkpoint. Do not delete that
 checkpoint just because the failed batch itself was correctly marked unusable.
 
+The cross-channel creative plane is now data-driven. S07 resolves the active channel/domain/style
+profile into a hash-bound creative contract and also consumes the versioned transition,
+audio-event, narrative-intelligence and presenter-mode policies. That means pacing, transition
+families/ceilings, foley density/ducking, hook/open-loop/payoff rules and presenter mode can vary by
+project data rather than universal source edits. `faceless` is active by default; registered avatar
+modes remain fail-closed until a real adapter and required IDs exist.
+
 ## 3. What is deliberately **not** being installed
 
 Do not turn this merge into a speculative architecture rewrite. The following remain adoption-gated
@@ -66,7 +73,8 @@ present:
 - local FAISS/vector residency and local multimodal embedding/reranking stack;
 - local CLAP and GPU face-zone stack;
 - a local VLM replacement for semantic QA;
-- a second orchestration framework, second database, or parallel QA authority.
+- a second orchestration framework, second database, or parallel QA authority;
+- the later analytics/performance-learning adaptive creative director.
 
 Post-render semantic QA itself is already live at S27. Any future local VLM must feed the existing
 S27 `review_sheet.json` / `semantic_qa_pass.json` contract and preserve independent
@@ -77,7 +85,7 @@ truthful boundary: the adapter and qualification harness exist, but an unbenchma
 a production reviewer. The readiness registry therefore leaves all three production routes
 `UNQUALIFIED`. See `build/audit/REVIEW_GATEWAY_QUALIFICATION.md`.
 
-## 4. Pre-merge checks — exact branch, clean machine
+## 4. Pre-merge checks — exact branch, preserved local state
 
 Open PowerShell in the repository root and run:
 
@@ -86,8 +94,19 @@ $ErrorActionPreference = 'Stop'
 $env:PRODUCTION_AGENT = 'agent'
 
 git status --short
-if (git status --porcelain) { throw 'Worktree is not clean. Preserve or commit local work before integration.' }
+```
 
+The production workstation may contain intentionally local runtime/episode state. **Do not delete,
+reset, clean, or commit runtime artifacts merely to make Git clean.** If `git status --porcelain`
+shows tracked/untracked engineering changes that would interfere with the merge, inventory them and
+preserve them outside the merge before proceeding. For tracked local source changes, save a named
+patch or stash only those engineering paths; for runtime paths that are ignored, leave them in
+place. Never use `git clean -fdx` and never commit `.env`, episode databases/state, leases, provider
+runtime evidence or generated media just to satisfy this step.
+
+After the engineering worktree is safe for a merge:
+
+```powershell
 git fetch --prune origin
 git switch main
 git pull --ff-only origin main
@@ -111,7 +130,7 @@ SHA that has not passed its own checks.
 
 ## 5. Integrate the branch as one release
 
-On a still-clean, up-to-date `main`:
+On a still-safe, up-to-date `main`:
 
 ```powershell
 git merge --no-ff origin/openai/full-project-hardening-20260819 -m "Merge full project hardening"
@@ -143,10 +162,36 @@ if (git status --porcelain) {
 here, not in hosted CI. If it fails because a required local tool/skill is genuinely absent, fix the
 machine installation; do not weaken the architecture validator.
 
+### Optional dependency-bloat cleanup before protected re-pin
+
+The repository audit found four direct packages documented as staged/unconsumed rather than current
+capabilities: `d3`, `@remotion/transitions`, `@remotion/three`, and `@types/d3`. The cloud branch does
+not hand-edit `package-lock.json` to remove them. On the workstation, before the protected baseline
+is re-pinned, verify each package with both repository import search and `npm why`.
+
+If and only if a package is still a direct unused dependency with no required transitive/runtime
+consumer, remove it through normal npm tooling, for example:
+
+```powershell
+npm why d3
+npm why @remotion/transitions
+npm why @remotion/three
+npm why @types/d3
+# After confirming unused direct dependencies:
+# npm uninstall d3 @remotion/transitions @remotion/three @types/d3
+```
+
+If anything is removed, commit the npm-generated `package.json` + `package-lock.json` change as a
+single dependency-hygiene commit, then rerun `npm ci`, `npm audit`, `verify_project_hardening --all`,
+`--critical`, and the five-round stress suite before re-pinning. If `npm why` or import search shows a
+real consumer, keep the package and document that evidence instead. Never manually prune the
+lockfile and never remove a renderer dependency merely to reduce package count.
+
 ## 6. Re-establish the protected gate baseline exactly once
 
-This merge changes engine/test/package files that participate in protected change control. Do not
-hand-edit `build/gate_manifest.json`.
+This merge (and any verified dependency-hygiene commit made immediately above) changes engine/test/
+package files that participate in protected change control. Do not hand-edit
+`build/gate_manifest.json`.
 
 First inspect durable delegation state:
 
@@ -169,7 +214,7 @@ Then, from the clean committed merge:
 
 ```powershell
 $env:PRODUCTION_AGENT = 'agent'
-npm run mode -- --reapprove-gates --reason "Integrate full project hardening: immutable CI, worker failure and defer correctness, runtime compatibility, telemetry, provider qualification tooling, and stale deferred-scope cleanup"
+npm run mode -- --reapprove-gates --reason "Integrate full project hardening: immutable CI, worker failure/defer correctness, runtime compatibility, telemetry, dynamic cross-channel creative policy, provider qualification tooling, portability, and stale deferred-scope cleanup"
 npm run test:gates
 ```
 
@@ -296,11 +341,13 @@ The integration is complete only when all of the following are true:
 2. `main` contains the branch as one coherent merge.
 3. `npm ci`, `npm audit`, full offline, five-round stress, critical, architecture, gate, blueprint,
    and workstation architecture checks pass on the real machine.
-4. Verification leaves the worktree clean.
-5. Protected baseline is re-pinned once through the canonical audited authority path.
-6. Build delegation is revoked before ordinary production.
-7. `main` is pushed and remote SHA matches local.
-8. The canonical resolver can resume the current episode without a manual state edit or an
+4. Verification leaves tracked source clean and preserves local runtime state.
+5. Any optional dependency cleanup was performed only through npm after proving the direct package
+   unused, committed, and re-tested.
+6. Protected baseline is re-pinned once through the canonical audited authority path.
+7. Build delegation is revoked before ordinary production.
+8. `main` is pushed and remote SHA matches local.
+9. The canonical resolver can resume the current episode without a manual state edit or an
    unjustified broad replay.
 
 Provider qualification is a separate optional live capability proof and does not alter this merge
