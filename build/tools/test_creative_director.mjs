@@ -62,6 +62,19 @@ const sleep = resolveCreativeContract(root, {
 assert.equal(sleep.profiles.dominant, "sleep_documentary", "same engine should resolve a slow-format profile from project data");
 assert.notDeepEqual(sleep.pacing.cutsPerMinute, finance.pacing.cutsPerMinute, "different channels/formats must resolve different creative envelopes without source edits");
 
+const mergedAliasMix = resolveCreativeContract(root, {
+  channelProfile: {
+    primary_niche: "history",
+    niche_id: "history",
+    domain_strategy: "generic",
+    format_id: "documentary",
+    profile_mix: { documentary: 0.4, "faceless-documentary": 0.6 },
+    audience: { language: "en-US" },
+    editorial: {},
+  },
+});
+assert.deepEqual(mergedAliasMix.profiles.mix, {documentary:1}, "canonical id + alias weights must merge before normalization instead of silently overwriting one another");
+
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "unknown-format", profile_mix: {} },
 }), /refuse silent style fallback/i, "unknown formats may not silently inherit documentary/grocery styling");
@@ -70,11 +83,20 @@ assert.throws(() => resolveCreativeContract(root, {
 }), /unknown style profile imaginary_profile/i, "unknown explicit profile IDs must fail closed");
 
 // PORTABILITY: the registry is extensible. Assert the invariant rather than freezing this regression
-// to an exact profile count: core profiles remain present, IDs are unique, and every registered
-// profile resolves to an actual style-profile file.
+// to an exact profile count: core profiles remain present, IDs and normalized aliases are globally
+// unambiguous, and every registered profile resolves to an actual style-profile file.
 const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/style_profile_registry.json"), "utf8"));
 const registeredIds = registry.profiles.map((item) => item.id);
 assert.equal(new Set(registeredIds).size, registeredIds.length, "style-profile registry IDs must be unique");
+const aliasOwners = new Map();
+for (const item of registry.profiles) {
+  const aliases = new Set([item.id, ...(item.aliases || [])].map(value => String(value).trim().toLowerCase().replace(/\s+/g, "-")));
+  for (const alias of aliases) {
+    const owner = aliasOwners.get(alias);
+    assert.ok(!owner || owner === item.id, `normalized style alias ${alias} cannot belong to both ${owner} and ${item.id}`);
+    aliasOwners.set(alias, item.id);
+  }
+}
 for (const core of ["documentary", "explainer", "listicle_senior", "true_crime"])
   assert.ok(registeredIds.includes(core), `core profile ${core} must remain registered`);
 for (const id of registeredIds)
@@ -90,4 +112,4 @@ assert.equal(typeof template.profile_mix, "object");
 assert.equal(Object.keys(template.profile_mix).length, 0, "canonical template must not freeze future projects to a hardcoded subset of registered profiles");
 assert.match(template._profile_mix, /ANY IDs registered in build\/config\/style_profile_registry\.json/i);
 
-console.log("test_creative_director: PASS (registry-driven project profiles, hybrid normalization, cross-format envelopes, fail-closed aliases, CTA/geography/attribution contract)");
+console.log("test_creative_director: PASS (validated registry, alias-safe hybrid normalization, cross-format envelopes, fail-closed aliases, CTA/geography/attribution contract)");
