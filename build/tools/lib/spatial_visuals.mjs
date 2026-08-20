@@ -43,7 +43,10 @@ export function routeSpatialIntent(intent, {policy} = loadSpatialPolicy()) {
       const exact = normalized === key || normalized.includes(key);
       const tokenMatch = words.every(word => tokens.has(word));
       if (exact || tokenMatch) {
-        score += exact ? 2 : 1;
+        // Specific multi-token intents outrank a generic single-token overlap. This is what makes
+        // "worldwide animal distribution" prefer a globe over the generic map "distribution"
+        // route while remaining deterministic and vocabulary-configurable.
+        score += exact ? 2 * words.length : words.length;
         matched.push(configured);
       }
     }
@@ -116,7 +119,8 @@ export function validateSpatialAssetProvenance(provenance, context = {}) {
 }
 
 export function validateSpatialContract(contract, context = {}) {
-  const {policy} = context.policy ? context : loadSpatialPolicy(context.root);
+  const loaded = context.policy && context.sources ? context : loadSpatialPolicy(context.root);
+  const {policy, sources} = loaded;
   if (!contract || typeof contract !== "object" || Array.isArray(contract)) throw new Error("spatial contract must be an object");
   if (contract.schemaVersion !== 1) throw new Error("spatial contract schemaVersion must be 1");
   requireString(contract, "mode", "spatialContract");
@@ -131,7 +135,7 @@ export function validateSpatialContract(contract, context = {}) {
   for (const asset of contract.assets) {
     requireString(asset, "assetId", "spatialContract.assets[]");
     requireString(asset, "localFile", "spatialContract.assets[]");
-    validateSpatialAssetProvenance(asset.provenance, {policy, sources: context.sources || loadSpatialPolicy(context.root).sources});
+    validateSpatialAssetProvenance(asset.provenance, {policy, sources});
   }
   if (contract.claimSupportRequired === true) {
     if (!Array.isArray(contract.supports) || !contract.supports.length) throw new Error("claim-bearing spatial contract requires supports[] evidence bindings");
