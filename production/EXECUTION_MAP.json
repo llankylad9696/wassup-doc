@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "project": "Grocery Verdict",
+  "project": "Wassup Doc",
   "episodePattern": "^EP\\d{3}$",
   "humanRunbook": "PRODUCTION_EXECUTION_BLUEPRINT.md",
+  "normalOperation": "persistent-autopilot-zero-touch",
   "liveCursor": {
     "refreshCommand": "node build/tools/refresh_episode_cursor.mjs EP###",
     "path": "build/episode_cursor.json",
@@ -73,11 +74,7 @@
     "PIPELINE_STATE.md",
     "build/STAGE_STATUS.md"
   ],
-  "userStops": [
-    "production-mode",
-    "claude-only-image-generation",
-    "final-mp4-and-two-phase-acceptance"
-  ],
+  "userStops": [],
   "skills": {
     "entry": "hyperframes",
     "media": "media-use",
@@ -212,25 +209,25 @@
             "packageScript": "research:grocery",
             "args": ["--input", "research/EP###/grocery_queries.json"]
           },
-                                                  {
-                                                      "id": "author-script-evidence",
-                                                      "kind": "author",
-                                                      "owner": "persistent-supervisor",
-                                                      "artifacts": [
-                                                        "scripts/EP###/beats.json",
-                                                        "scripts/EP###/sources.json",
-                                                        "scripts/EP###/pronunciations.json"
-                                                      ],
-                                                      "inputs": [
-                                                        "scripts/EP###/script.md",
-                                                        "scripts/EP###/narration.txt",
-                                                        "videos/EP###/build/transcript/audio.json",
-                                                        "research/EP###/grocery_queries.json",
-                                                        "research/EP###/grocery_evidence.json"
-                                                      ],
-                                                      "webSearch": "live",
-                                                      "noFabrication": true
-                                                  },
+          {
+            "id": "author-script-evidence",
+            "kind": "author",
+            "owner": "persistent-supervisor",
+            "artifacts": [
+              "scripts/EP###/beats.json",
+              "scripts/EP###/sources.json",
+              "scripts/EP###/pronunciations.json"
+            ],
+            "inputs": [
+              "scripts/EP###/script.md",
+              "scripts/EP###/narration.txt",
+              "videos/EP###/build/transcript/audio.json",
+              "research/EP###/grocery_queries.json",
+              "research/EP###/grocery_evidence.json"
+            ],
+            "webSearch": "live",
+            "noFabrication": true
+          },
           {
             "id": "validate-script-evidence",
             "kind": "deterministic-validator",
@@ -472,28 +469,28 @@
       "stageRunnerName": "independent-media-review",
       "script": "history:review",
       "requires": ["S14"],
-    "evidence": [
-      "assets/history/_review/selections.json",
-      "assets/history/_review/review_attestation.json"
-    ],
-    "recoveryValidator": "media-review-current-v1",
-    "next": "S16",
+      "evidence": [
+        "assets/history/_review/selections.json",
+        "assets/history/_review/review_attestation.json"
+      ],
+      "recoveryValidator": "media-review-current-v1",
+      "next": "S16",
       "independentReview": true,
-    "persistentSupervisor": {
-      "owner": "persistent-supervisor",
-      "classification": "persistent-supervisor-owned-stage",
-      "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
-      "outcomeRebind": {
-        "kind": "candidate-outcome-rebind",
-        "from": "documented-miss",
-        "to": "selected",
-        "maxRecords": 32,
-        "requiresCurrentPlanBinding": true,
-        "requiresComparativeFloor": true,
-        "providerQueries": 0,
-        "description": "Restore only a current-plan outcome binding when candidate identities, pools, and sourcing fields are unchanged; preserve the existing review verdict graph and re-enter one S15 reconciliation."
-      },
-      "materializationRecovery": {
+      "persistentSupervisor": {
+        "owner": "persistent-supervisor",
+        "classification": "persistent-supervisor-owned-stage",
+        "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
+        "outcomeRebind": {
+          "kind": "candidate-outcome-rebind",
+          "from": "documented-miss",
+          "to": "selected",
+          "maxRecords": 32,
+          "requiresCurrentPlanBinding": true,
+          "requiresComparativeFloor": true,
+          "providerQueries": 0,
+          "description": "Restore only a current-plan outcome binding when candidate identities, pools, and sourcing fields are unchanged; preserve the existing review verdict graph and re-enter one S15 reconciliation."
+        },
+        "materializationRecovery": {
           "stageId": "S14",
           "requestFile": "assets/history/_review/frontier_expansion.json",
           "maxAttempts": 1,
@@ -698,6 +695,8 @@
               "videos/EP###/build/transcript/audio.json",
               "build/storyboard/media_census.json",
               "build/intelligence/channel_profile.json",
+              "build/creative_contract.json",
+              "build/config/narrative_intelligence.json",
               "production/FORMAT_DNA.json",
               "build/config/music_scoring_policy.json"
             ],
@@ -705,6 +704,8 @@
               "transcript-script-structure",
               "FORMAT_DNA",
               "channel-framing",
+              "resolved-creative-contract",
+              "narrative-intelligence-policy",
               "music-plan-validation-policy"
             ]
           },
@@ -770,10 +771,16 @@
               "build/storyboard/media_census.json",
               "assets/history/_review/review_attestation.json",
               "production/OWNED_SFX_LIBRARY.json",
-              "build/music_plan.json"
+              "build/music_plan.json",
+              "build/creative_contract.json",
+              "build/config/audio_event_policy.json",
+              "build/config/transition_policy.json"
             ],
             "constraints": [
               "beat-and-transition-intents",
+              "audio-event-policy",
+              "voice-always-priority",
+              "no-sfx-solely-because-a-cut-occurred",
               "last-resort-miss-evidence",
               "exact-startSec-and-volume-for-every-generated-cue",
               "empty-cues-is-the-canonical-zero-generation-path"
@@ -863,13 +870,18 @@
               "scripts/EP###/beats.json",
               "videos/EP###/build/transcript/audio.json",
               "build/intelligence/channel_profile.json",
+              "build/creative_contract.json",
+              "build/config/transition_policy.json",
+              "build/config/audio_event_policy.json",
+              "build/config/narrative_intelligence.json",
+              "build/config/presenter_modes.json",
               "production/CHANNEL_PROFILE.md",
               "production/AUDIENCE_STYLE.md",
               "production/BRAND_SYSTEM.md",
               "production/FORMAT_DNA.json",
               "build/config/storyboard_intelligence.json"
             ],
-            "instruction": "Write the exact storyboard_cycle revision-input envelope: revisionSummary, resolvesFindingIds, required skillsInvoked, and storyboard. Start from the deterministic scaffold. On repair, change only decisions required by every finding in the prior review; preserve all census media/timing bindings and never invent sources. Complete the editorial scaffold with channel-appropriate sourced copy. If the prior review is clean, do not rewrite the artifact because the cycle must lock."
+            "instruction": "Write the exact storyboard_cycle revision-input envelope: revisionSummary, resolvesFindingIds, required skillsInvoked, and storyboard. Start from the deterministic scaffold, then make only evidence-supported editorial decisions that obey build/creative_contract.json plus the shared transition, audio-event, narrative-intelligence and presenter-mode policies. Visible transitions need a semantic reason; sound follows authored events rather than cuts; hook/open-loop/payoff promises must close truthfully; presenter use must match the resolved ACTIVE mode and may never obscure evidence. On repair, change only decisions required by every finding in the prior review; preserve all census media/timing bindings and never invent sources. Complete the editorial scaffold with channel-appropriate sourced copy. If the prior review is clean, do not rewrite the artifact because the cycle must lock."
           },
           {
             "id": "submit-storyboard-revision",
