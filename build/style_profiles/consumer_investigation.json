@@ -1,0 +1,14 @@
+{
+  "id": "consumer_investigation",
+  "detect": ["investigation", "tested", "truth about", "what brands don't", "consumer", "product", "grocery", "scam"],
+  "audience": "consumer/practical audience 25-75+",
+  "pacing": {"cutsPerMinute": [7, 13], "takeoverHoldMax": 8, "brollSegmentMax": 6},
+  "hook": {"coldOpenMaxSec": 10, "firstPayoffMaxSec": 28, "device": "specific consumer stake plus verifiable proof target"},
+  "retention": {"openLoops": "claim -> proof -> comparison -> buying rule", "patternInterruptEverySec": 28, "midRollReHook": "unexpected label/ownership/price comparison", "outro": "clear buying rule and next investigation"},
+  "sources": {"primary": ["product labels", "manufacturer pages", "regulators", "retailer listings", "public records", "credible reporting", "owned/open product footage"], "hardRule": "Product identity, label text, price/date and safety/regulatory claims require exact matching evidence; generic stock never substitutes for proof."},
+  "sfx": {"character": "evidence ticks, barcode/UI taps and restrained comparison accents", "densityPerMinute": [2, 5], "avoid": ["cash-register wallpaper", "alarm effects on ordinary caveats"]},
+  "bgm": "light investigative pulse with breathing room for labels/documents",
+  "typography": "large practical labels, price/stat chips, exact-source callouts",
+  "structure": ["consumer stake", "criteria", "evidence", "comparison", "surprise", "safe/better choice", "buying rule"],
+  "motionGrammar": {"treatments": ["hold", "detail-push", "crop-reveal", "contextual-evidence", "collage-build", "lateral-drift"], "rules": {"label proof": "detail-push/crop-reveal exact text with source/date", "product comparison": "side-by-side matched framing when possible", "ownership": "bound ownership graph", "transitions": "hard cuts dominate; evidence never obscured"}}
+}
