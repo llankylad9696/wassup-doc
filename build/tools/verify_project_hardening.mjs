@@ -26,6 +26,7 @@ const CRITICAL = [
   "test_execution_blueprint.mjs",
   "test_production_readiness_registry.mjs",
   "test_review_gateway_contracts.mjs",
+  "test_review_gateway_qualification.mjs",
   "test_worker_orchestration.mjs",
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
