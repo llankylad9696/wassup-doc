@@ -36,11 +36,6 @@ function loadRegistry(root) {
   }
   if (!Array.isArray(registry.profiles) || registry.profiles.length < 1) throw new Error("creative-director: style profile registry has no profiles");
 
-  // Portability depends on this registry being an unambiguous data authority. A duplicate profile
-  // id, two profiles claiming the same normalized alias, or a registered profile whose file is
-  // missing would otherwise make a future channel resolve differently depending on array order.
-  // Validate the complete registry up front instead of discovering those defects only when a
-  // particular profile happens to become dominant.
   const ids = new Set();
   const aliasOwners = new Map();
   for (const [index, item] of registry.profiles.entries()) {
@@ -71,6 +66,16 @@ function loadRegistry(root) {
     }
   }
   return { file, registry };
+}
+
+function loadPolicy(root, relativePath, label) {
+  const file = path.join(root, ...relativePath.split("/"));
+  if (!fs.existsSync(file)) throw new Error(`creative-director: missing ${relativePath}`);
+  const policy = json(file);
+  if (!Number.isInteger(Number(policy.version)) || Number(policy.version) < 1) {
+    throw new Error(`creative-director: ${label} needs a positive integer version`);
+  }
+  return { file, policy };
 }
 
 function resolveAlias(registry, value) {
@@ -105,9 +110,6 @@ function normalizeMix(root, channelProfile, registry) {
     selected = [[inferred, 1]];
   }
 
-  // A profile may be named by its canonical id or by a registered alias. If a project supplies both
-  // forms, combine them before normalization. Object.fromEntries on duplicate canonical ids would
-  // otherwise silently overwrite one weight and make the emitted mix no longer sum to one.
   const canonicalWeights = new Map();
   for (const [rawId, weight] of selected) {
     const id = resolveAlias(registry, rawId) || rawId;
@@ -133,11 +135,59 @@ function profileSafety(entries) {
   return uniq(constraints);
 }
 
+function getPath(object, dotted) {
+  return String(dotted || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
+}
+
+function resolvePresenter(channelProfile, presenterPolicy) {
+  if (!presenterPolicy?.modes || typeof presenterPolicy.modes !== "object" || Array.isArray(presenterPolicy.modes)) {
+    throw new Error("creative-director: presenter modes policy has no modes registry");
+  }
+  const requested = String(channelProfile?.presenter?.mode || presenterPolicy.defaultMode || "faceless").trim().toLowerCase();
+  const mode = presenterPolicy.modes[requested];
+  if (!mode) throw new Error(`creative-director: presenter mode ${JSON.stringify(requested)} is not registered`);
+  if (mode.productionState !== "ACTIVE") {
+    throw new Error(`creative-director: presenter mode ${requested} is ${mode.productionState || "INACTIVE"}; install and qualify its adapter before selecting it`);
+  }
+  const missing = (mode.requires || []).filter((required) => {
+    const value = getPath(channelProfile, required);
+    return value == null || String(value).trim() === "";
+  });
+  if (missing.length) throw new Error(`creative-director: presenter mode ${requested} is missing required channel profile fields: ${missing.join(", ")}`);
+  return {
+    mode: requested,
+    label: mode.label || requested,
+    productionState: mode.productionState,
+    maxRuntimeShare: finite(mode.maxRuntimeShare),
+    rules: [...(mode.rules || [])],
+    safeLayout: presenterPolicy.safeLayout || {},
+    configuration: requested === "faceless" ? {} : {
+      avatarId: channelProfile.presenter?.avatar_id || null,
+      providerId: channelProfile.presenter?.provider_id || null,
+      voiceId: channelProfile.presenter?.voice_id || null,
+    },
+  };
+}
+
 export function resolveCreativeContract(root = process.cwd(), options = {}) {
   const defaultsFile = path.join(root, "build", "config", "creative_contract_defaults.json");
   if (!fs.existsSync(defaultsFile)) throw new Error("creative-director: missing build/config/creative_contract_defaults.json");
   const defaults = json(defaultsFile);
   const { file: registryFile, registry } = loadRegistry(root);
+  const { file: transitionPolicyFile, policy: transitionPolicy } = loadPolicy(root, "build/config/transition_policy.json", "transition policy");
+  const { file: audioEventPolicyFile, policy: audioEventPolicy } = loadPolicy(root, "build/config/audio_event_policy.json", "audio-event policy");
+  const { file: narrativePolicyFile, policy: narrativePolicy } = loadPolicy(root, "build/config/narrative_intelligence.json", "narrative-intelligence policy");
+  const { file: presenterPolicyFile, policy: presenterPolicy } = loadPolicy(root, "build/config/presenter_modes.json", "presenter-mode policy");
+
+  if (!transitionPolicy.default || !transitionPolicy.families?.[transitionPolicy.default]) {
+    throw new Error("creative-director: transition policy default must name a registered transition family");
+  }
+  if (!audioEventPolicy.categories || !audioEventPolicy.ceilings || !audioEventPolicy.hardRules) {
+    throw new Error("creative-director: audio-event policy is missing categories/ceilings/hardRules");
+  }
+  if (!narrativePolicy.hook || !narrativePolicy.openLoops || !narrativePolicy.payoff) {
+    throw new Error("creative-director: narrative-intelligence policy is missing hook/openLoops/payoff");
+  }
 
   const channelProfileFile = options.channelProfilePath || path.join(root, "build", "intelligence", "channel_profile.json");
   const channelProfile = options.channelProfile || (fs.existsSync(channelProfileFile) ? json(channelProfileFile) : null);
@@ -147,10 +197,11 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
   const dominant = [...entries].sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))[0];
   const excerptPolicyFile = path.join(root, "build", "config", "credited_excerpt_policy.json");
   const excerptPolicy = fs.existsSync(excerptPolicyFile) ? json(excerptPolicyFile) : null;
+  const presenter = resolvePresenter(channelProfile, presenterPolicy);
 
   const patternInterruptEverySec = weightedScalar(entries, (p) => p.retention?.patternInterruptEverySec);
   const contract = {
-    version: 1,
+    version: 2,
     kind: "resolved-creative-contract",
     channel: {
       primaryNiche: channelProfile.primary_niche || null,
@@ -178,6 +229,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       coldOpenMaxSec: weightedScalar(entries, (p) => p.hook?.coldOpenMaxSec),
       firstPayoffMaxSec: weightedScalar(entries, (p) => p.hook?.firstPayoffMaxSec),
       device: dominant.profile.hook?.device || null,
+      policy: narrativePolicy.hook,
     },
     retention: {
       patternInterruptEverySec,
@@ -187,10 +239,21 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       chapterRestartEverySec: defaults.retention?.chapterRestartEverySec || null,
       rule: defaults.retention?.rule || null,
     },
+    narrative: {
+      openLoops: narrativePolicy.openLoops,
+      payoff: narrativePolicy.payoff,
+      audienceFit: narrativePolicy.audienceFit,
+      chaptering: narrativePolicy.chaptering,
+      sensitiveContent: narrativePolicy.sensitiveContent,
+    },
     transitions: {
-      default: defaults.transitions?.default || "hard-cut",
+      default: transitionPolicy.default,
       profileGuidance: dominant.profile.motionGrammar?.rules?.transitions || null,
       rule: defaults.transitions?.rule || null,
+      families: transitionPolicy.families,
+      ceilings: transitionPolicy.ceilings,
+      hardRules: transitionPolicy.hardRules,
+      profileOverrideRule: transitionPolicy.profileOverride || null,
     },
     motion: {
       allowedTreatments: uniq(entries.flatMap((item) => item.profile.motionGrammar?.treatments || [])),
@@ -202,6 +265,13 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       avoid: uniq(entries.flatMap((item) => item.profile.sfx?.avoid || [])),
       rule: defaults.foley?.rule || null,
     },
+    audioEvents: {
+      categories: audioEventPolicy.categories,
+      ceilings: audioEventPolicy.ceilings,
+      ducking: audioEventPolicy.ducking,
+      hardRules: audioEventPolicy.hardRules,
+    },
+    presenter,
     cta: {
       ...defaults.cta,
       profileOutro: dominant.profile.retention?.outro || null,
@@ -223,10 +293,21 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       } : null,
     },
     structure: dominant.profile.structure || [],
-    safetyConstraints: profileSafety(entries),
+    safetyConstraints: uniq([
+      ...profileSafety(entries),
+      ...(transitionPolicy.hardRules || []),
+      ...(audioEventPolicy.hardRules || []),
+      presenterPolicy.architecture ? `Presenter architecture: ${presenterPolicy.architecture}` : null,
+    ]),
     provenance: {
       registry: { path: path.relative(root, registryFile).replaceAll("\\", "/"), sha256: sha256File(registryFile) },
       defaults: { path: path.relative(root, defaultsFile).replaceAll("\\", "/"), sha256: sha256File(defaultsFile) },
+      policies: {
+        transitions: { path: path.relative(root, transitionPolicyFile).replaceAll("\\", "/"), sha256: sha256File(transitionPolicyFile) },
+        audioEvents: { path: path.relative(root, audioEventPolicyFile).replaceAll("\\", "/"), sha256: sha256File(audioEventPolicyFile) },
+        narrative: { path: path.relative(root, narrativePolicyFile).replaceAll("\\", "/"), sha256: sha256File(narrativePolicyFile) },
+        presenter: { path: path.relative(root, presenterPolicyFile).replaceAll("\\", "/"), sha256: sha256File(presenterPolicyFile) },
+      },
       channelProfile: options.channelProfile ? { path: null, sha256: crypto.createHash("sha256").update(JSON.stringify(channelProfile)).digest("hex") } : {
         path: path.relative(root, channelProfileFile).replaceAll("\\", "/"),
         sha256: sha256File(channelProfileFile),
