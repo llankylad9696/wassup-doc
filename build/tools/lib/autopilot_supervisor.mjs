@@ -2070,6 +2070,10 @@ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?
 export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {};
   let failure = state.failure || job?.failure;
+  if (state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up") {
+    const reconstructedFollowupFailure = targetedSourceRefreshFollowupFailure({job});
+    if (reconstructedFollowupFailure?.batchHash || reconstructedFollowupFailure?.stage === "S14") failure = reconstructedFollowupFailure;
+  }
   let reconstructedManifestFailure = false;
   // A typed-recovery claim can fail closed after preserving the real current-batch S15
   // failure in history. Reconstruct only that exact prior failure when the live candidate
