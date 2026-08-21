@@ -517,6 +517,14 @@
           "source": "review-quality",
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
+        "targetedSourceRefresh": {
+          "stageIds": ["S12", "S13", "S14"],
+          "requestFile": "assets/history/_review/targeted_source_refresh.json",
+          "maxAttempts": 1,
+          "maxGaps": 6,
+          "source": "current-batch-review-quality",
+          "reason": "A current-batch source insufficiency proof may open one exact, gap-scoped source refresh for at most six named constraints; accepted candidates/evidence remain preserved and no generic S15 replay or provider transmission authority is inferred."
+        },
         "terminalMissRecovery": {
           "packageScript": "media:review:resolve-gaps-terminal",
           "repairPackageScript": "media:review:repair-terminal",

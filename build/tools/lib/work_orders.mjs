@@ -250,8 +250,22 @@ export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner,
 export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, classification = "worker-failure", message = "work order failed"} = {}) {
   return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedAt = null; }});
 }
-export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}} = {}) {
+export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = []} = {}) {
   const orders = [], materializations = new Map();
+  for (const row of sourceRefreshRows || []) {
+    if (!row?.name || !row?.provider || !row?.queryHash) continue;
+    orders.push(makeWorkOrder({
+      episode,
+      stage,
+      type: "ACQUIRE_SOURCE_CANDIDATES",
+      inputs: {beat: row.name, provider: row.provider, queryHash: row.queryHash, batchHash},
+      inputHashes: row.inputHashes || {},
+      dependencies: [],
+      allowedCapabilities: ["source-acquisition"],
+      completionContract: {validation: "candidate-source-refresh-v1", preserveAcceptedEvidence: true, deduplicateCanonicalIdentity: true},
+      attemptPolicy: {maxAttempts: 1},
+    }));
+  }
   for (const pair of frontierPairs || []) {
     if (!pair?.name || !pair?.candidateId) continue;
     const materialize = makeWorkOrder({episode, stage, type: "MATERIALIZE_CANDIDATE", inputs: {beat: pair.name, candidateId: pair.candidateId, batchHash}, dependencies: [], allowedCapabilities: ["artifact-materialization"], completionContract: {validation: "candidate-materialization-v2", artifactRequired: true}, attemptPolicy: {maxAttempts: 1}});
@@ -265,8 +279,8 @@ export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPai
   for (const row of queues.assignmentConflict || []) if (row?.name) orders.push(makeWorkOrder({episode, stage, type: "RESOLVE_ASSIGNMENT_CONFLICT", inputs: {beat: row.name, candidateIds: row.shortlistCandidateIds || [], batchHash}, dependencies: [], allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "assignment-solver-v2", finalSelectionRequired: true}, attemptPolicy: {maxAttempts: 1}}));
   return orders;
 }
-export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues} = {}) {
-  return ensureWorkOrders({root, episode, jobId, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues})});
+export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows} = {}) {
+  return ensureWorkOrders({root, episode, jobId, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
 }
 export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {}) {
   const orders = [];

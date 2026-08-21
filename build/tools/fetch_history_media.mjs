@@ -485,6 +485,36 @@ const actionSourceRepairDoc = (() => {
   } catch { return null; }
 })();
 const actionSourceRepairByName = actionSourceRepairDoc?.byName || new Map();
+// TARGETED SOURCE REFRESH (2026-08-21). A terminal S15 result may prove that a small,
+// current-batch set of semantic/assignment constraints needs genuinely different source media.
+// This manifest is deliberately separate from provider-coverage and action-window repair: it
+// names only the exact beat/provider/query rows authorized by the supervisor, preserves the
+// prior candidate pool, and is inert unless it is bound to the immutable current batch.
+const targetedSourceRefreshFile = path.join(REVIEW, "targeted_source_refresh.json");
+const targetedSourceRefreshDoc = (() => {
+  if (!fs.existsSync(targetedSourceRefreshFile) || !priorCandidates?.batchHash) return null;
+  try {
+    const value = readJson(targetedSourceRefreshFile);
+    if (value?.schemaVersion !== 1 || value.episode !== plan.episode ||
+        value.requestBatchHash !== priorCandidates.batchHash || value.refreshState !== "pending" ||
+        Number(value.attempt) !== 1 || Number(value.maxAttempts) !== 1 ||
+        !Array.isArray(value.rows) || !value.rows.length || value.rows.length > 24) return null;
+    const rows = value.rows.filter(row => row && typeof row.name === "string" && row.name &&
+      typeof row.provider === "string" && row.provider && typeof row.query === "string" &&
+      row.query.trim().length >= 12 && Number(row.queryPass) === 4 && row.queryRole === "targeted-source-refresh");
+    if (!rows.length || rows.length !== value.rows.length) return null;
+    const byName = new Map();
+    for (const row of rows) {
+      const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider: row.provider, query: row.query, queryRole: row.queryRole})).digest("hex");
+      if (row.queryHash && row.queryHash !== queryHash) return null;
+      const list = byName.get(row.name) || [];
+      list.push({...row, queryHash});
+      byName.set(row.name, list);
+    }
+    return byName.size ? {...value, rows, byName} : null;
+  } catch { return null; }
+})();
+const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map();
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
   if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
@@ -880,12 +910,16 @@ const gapNames = coverageRepairByName.size
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
     const coverageRepair = coverageRepairByName.get(item.name);
     const actionSourceRepair = actionSourceRepairByName.get(item.name);
-    if (coverageRepair && actionSourceRepair) throw new Error(`${item.name}: coverage and action-source repair scopes cannot overlap`);
+    const targetedSourceRefresh = targetedSourceRefreshByName.get(item.name);
+    if ([coverageRepair, actionSourceRepair, targetedSourceRefresh].filter(Boolean).length > 1)
+      throw new Error(`${item.name}: source repair scopes cannot overlap`);
     const repairBatchBound = Boolean(coverageRepair && coverageRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const actionSourceBatchBound = Boolean(actionSourceRepair && actionSourceRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
+    const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh && targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const retryKeys = new Set([
       ...(coverageRepair?.missingAttempts || []),
       ...(actionSourceRepair || []),
+      ...(targetedSourceRefresh || []),
     ].map(attemptKey));
     const currentSourcingKey = sourcingKeyOf(item);
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
@@ -915,9 +949,14 @@ const gapNames = coverageRepairByName.size
     // same six authored strings. Keep the required three passes intact and add at most one
     // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
     // eligible for the normal incremental reuse path.
-    const recoveryQuery = coverageRepair || actionSourceRepair ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
+    const recoveryQuery = coverageRepair || actionSourceRepair || targetedSourceRefresh ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
     const actionQueries = actionSourceRepair ? [...new Set(actionSourceRepair.map(row => row.query))] : [];
-    const searchPasses = actionQueries.length && authoredSearchPasses.length === 3
+    const targetedSourceRefreshQueries = targetedSourceRefresh ? [...new Set(targetedSourceRefresh.map(row => row.query))] : [];
+    const searchPasses = targetedSourceRefreshQueries.length && authoredSearchPasses.length === 3
+      ? authoredSearchPasses.map((pass, index) => index === 2
+        ? {...pass, queries: [...pass.queries, ...targetedSourceRefreshQueries.filter(query => !pass.queries.includes(query))]}
+        : pass)
+      : actionQueries.length && authoredSearchPasses.length === 3
       ? authoredSearchPasses.map((pass, index) => index === 1
         ? {...pass, queries: [...pass.queries, ...actionQueries.filter(query => !pass.queries.includes(query))]}
         : pass)
@@ -949,21 +988,27 @@ const gapNames = coverageRepairByName.size
         .filter(Boolean)
         .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
       : null;
-    const fallbackProviderEntries = !coverageRepair && !actionSourceRepair && gapNames.has(item.name)
+    const targetedSourceRefreshProviders = targetedSourceRefresh
+      ? [...new Set(targetedSourceRefresh.map(row => row.provider))]
+        .map(id => providerMap.get(id))
+        .filter(Boolean)
+        .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
+      : null;
+    const fallbackProviderEntries = !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
       ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
           relevantProviders({...item, mediaType: fallbackMediaType})
             .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
             .map(provider => ({provider, fallbackMediaType})))
       : [];
     const providers = [
-      ...(actionSourceProviders || primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
+      ...(targetedSourceRefreshProviders?.length ? targetedSourceRefreshProviders : actionSourceProviders?.length ? actionSourceProviders : primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
       ...fallbackProviderEntries,
     ];
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
-    const preservedCandidates = (repairBatchBound || actionSourceBatchBound) ? [...(priorRecord.candidates || [])] : [];
-    const preservedAttempts = (repairBatchBound || actionSourceBatchBound)
+    const preservedCandidates = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.candidates || [])] : [];
+    const preservedAttempts = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound)
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
     const record = {
@@ -979,17 +1024,17 @@ const gapNames = coverageRepairByName.size
       actionRequirement: item.actionRequirement, minWidth: item.minWidth ?? null,
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
       brandName: item.brandName || undefined,
-      expectedProviders: (repairBatchBound || actionSourceBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
+      expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
         : providers.map(({provider}) => provider.id),
       providersAttempted: preservedAttempts,
-      unavailableProviders: repairBatchBound ? [...(priorRecord.unavailableProviders || [])] : [],
+      unavailableProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.unavailableProviders || [])] : [],
       candidates: preservedCandidates,
     };
     // A sparse repair must not silently change the local/entity candidate universe while retrying
     // one missing remote tuple. Those candidates were already part of the bound batch or remain
     // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
-    if (!coverageRepair && !actionSourceRepair) {
+    if (!coverageRepair && !actionSourceRepair && !targetedSourceRefresh) {
       const libraryTags = [...new Set([
         ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
       ])];
@@ -1012,7 +1057,10 @@ const gapNames = coverageRepairByName.size
         localHardFailures++;
         continue;
       }
-      const providerJobs = actionSourceRepair
+      const providerJobs = targetedSourceRefresh
+        ? targetedSourceRefresh.filter(row => row.provider === provider.id)
+          .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
+        : actionSourceRepair
         ? actionSourceRepair.filter(row => row.provider === provider.id)
           .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : providerQueryJobs(provider,record,searchPasses);
@@ -1025,7 +1073,7 @@ const gapNames = coverageRepairByName.size
         });
       }
     }
-    if (coverageRepair || actionSourceRepair) preservedRepairNames.add(item.name);
+    if (coverageRepair || actionSourceRepair || targetedSourceRefresh) preservedRepairNames.add(item.name);
     pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures});
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }

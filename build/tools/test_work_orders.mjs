@@ -60,10 +60,14 @@ assert.equal(ran.status,"complete","ready work orders execute through the existi
 assert.equal(loadWorkOrderStore({root,episode,jobId}).orders[runnable.id].status,WorkOrderState.COMPLETED,"DAG completion is reconciled into durable state");
 
 const s15Root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s15-"));
-const s15Plan=syncS15WorkOrders({root:s15Root,episode,jobId:"s15-job",batchHash:"b".repeat(64),frontierPairs:[{name:"beat_one",candidateId:"provider:item"}],queues:{semantic:[{name:"semantic_one",normalizedReason:"SEMANTIC_FLOOR_FAILURE"}],assignmentConflict:[{name:"conflict_one",shortlistCandidateIds:["provider:item"]}]}});
-assert.equal(Object.values(s15Plan.orders).length,4,"S15 sync creates materialization, review, semantic, and assignment work orders");
+const s15Plan=syncS15WorkOrders({root:s15Root,episode,jobId:"s15-job",batchHash:"b".repeat(64),sourceRefreshRows:[{name:"source_gap",provider:"pexels",queryHash:"q".repeat(64),query:"new source query",queryRole:"targeted-source-refresh"}],frontierPairs:[{name:"beat_one",candidateId:"provider:item"}],queues:{semantic:[{name:"semantic_one",normalizedReason:"SEMANTIC_FLOOR_FAILURE"}],assignmentConflict:[{name:"conflict_one",shortlistCandidateIds:["provider:item"]}]}});
+assert.equal(Object.values(s15Plan.orders).length,5,"S15 sync creates source acquisition, materialization, review, semantic, and assignment work orders");
 assert(Object.values(s15Plan.orders).some(order=>order.type==="MATERIALIZE_CANDIDATE"),"S15 frontier materialization is represented as a typed order");
 assert(Object.values(s15Plan.orders).some(order=>order.type==="RESOLVE_ASSIGNMENT_CONFLICT"),"S15 assignment residual is represented as a typed order");
+const sourceOrder=Object.values(s15Plan.orders).find(order=>order.type==="ACQUIRE_SOURCE_CANDIDATES");
+assert(sourceOrder,"targeted source replenishment is represented as a durable acquisition order");
+assert.deepEqual(sourceOrder.allowedCapabilities,["source-acquisition"],"source acquisition does not imply media transmission authority");
+assert.equal(sourceOrder.transmissionAuthority,undefined,"source work orders never carry provider egress permission");
 const workflowRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-workflow-"));
 const workflowPlan=syncWorkflowWorkOrders({root:workflowRoot,episode,jobId:"workflow-job",stage:"S19",workflow:[{id:"music",kind:"audio-worker",packageScript:"run:music"},{id:"sfx",kind:"audio-worker",packageScript:"run:sfx"}]});
 const workflowOrders=Object.values(workflowPlan.orders);
