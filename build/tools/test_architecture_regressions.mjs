@@ -111,6 +111,9 @@ assert(GATE_FILES_AUTO.includes("build/tools/lib/opencode_worker_executor.mjs"),
 for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["phase35_worker_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
 assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1","OpenCode Go worker discovery must use the approved direct API base");
 assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
+assert.equal(workerPolicy.director?.model,"opencode-go/ox-alpha-free","the primary build director must be the configured free Ox route");
+assert.equal(workerPolicy.director?.readOnly,true,"the Ox director must remain read-only");
+assert.deepEqual(workerPolicy.director?.delegatesTo,["gpt-5.6-luna","gpt-5.6-terra"],"Ox must delegate bounded repair work to the existing Luna repair lane");
 assert(/OPENCODE_API_KEY/.test(workerPoolSource)&&/OPENCODE_API_KEY/.test(workerExecutorSource),"OpenCode Go discovery/execution must use the existing project API-key contract");
 assert(!/bulkCheapMaxCost/.test(JSON.stringify(workerPolicy.routing||{}))&&Number(workerPolicy.routing?.bulkCheapMaxCombinedUsdPerMillion)>0,"worker cost threshold must declare its USD-per-million unit explicitly");
 assert(/isLocalOnlyModel/.test(workerPoolSource)&&/localOnlyFamilies/.test(workerPoolSource),"OpenCode Go Luna must remain local-subscription-only and fail closed in the OpenCode worker pool");

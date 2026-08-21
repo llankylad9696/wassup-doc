@@ -12,6 +12,17 @@
   "deferredTaskFile": "build/runtime/deferred_worker_tasks.json",
   "cacheRoot": "build/runtime/worker_cache",
   "reviewPacketRoot": "build/runtime/review_packets",
+  "director": {
+    "adapter": "opencode-go",
+    "model": "opencode-go/ox-alpha-free",
+    "role": "primary-build-orchestrator",
+    "freeOnly": true,
+    "readOnly": true,
+    "preferredModels": ["opencode-go/ox-alpha-free"],
+    "delegatesTo": ["gpt-5.6-luna", "gpt-5.6-terra"],
+    "fallbackFamilies": ["mimo", "deepseek"],
+    "uses": ["architecture-diagnosis", "regression-planning", "work-order-planning"]
+  },
   "workOrders": {
     "schemaVersion": 1,
     "filePattern": "production/jobs/{jobId}/work_orders.json",

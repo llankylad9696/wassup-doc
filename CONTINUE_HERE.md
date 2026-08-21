@@ -18,21 +18,24 @@ npm.cmd run autopilot -- --watch
 
 `--once` and `--dry-run` are diagnostic/testing modes. The manual commands in the legacy section below are engineering/recovery diagnostics, not normal per-project lifecycle instructions.
 
-## Optional OpenCode/Ox orchestration adoption
+## OpenCode/Ox primary build director
 
-OpenCode/Ox is an optional engineering orchestrator, not a second concurrent production writer.
-When it is wired into this checkout, qualify it read-only first against the live repository and
-the current <EPxxx> handoff. The qualification must discover the current OpenCode model catalog,
-including any free-preview models, and record model identity, provider, capabilities, limits,
-and intended role before using one.
+Ox Alpha Free is wired through the existing direct OpenCode Go adapter as the read-only primary
+build director for architecture diagnosis, regression planning, and durable work-order planning.
+The live model catalog is refreshed by `npm.cmd run workers:refresh`; the current route records the
+model identity, zero-cost metadata, structured-output capability, and chat-completions transport.
 
-Ox may use newly discovered free models as read-only architecture, regression, or adversarial
-subagents alongside the existing approved setup when their routes are available. A model being
-listed as free is not provider qualification or <EPxxx> transmission authority: production provider
-pool admission still requires the repository qualification contract, lane health, exact work-order
-capability, and scoped episode/purpose/provider transmission authorization. Only one primary agent
-may write this checkout at a time; Luna and other subagents remain advisory unless a future
-reviewed architecture explicitly changes that boundary.
+The director does not write the checkout, change gates, authorize recovery, or transmit media. Its
+bounded plan is handed to the existing isolated Luna repair path (`gpt-5.6-luna`, then the bounded
+secondary repair model where permitted). Ox is preferred when its free route is available; the
+configured cheap fallback families remain available if the route is unavailable. Newly discovered
+free OpenCode models may be added as read-only architecture, regression, or adversarial subagents
+only after catalog discovery and focused qualification.
+
+A free model listing is not provider qualification or <EPxxx> transmission authority: production
+provider-pool admission still requires the repository qualification contract, lane health, exact
+work-order capability, and scoped episode/purpose/provider transmission authorization. Only one
+primary agent may write this checkout at a time.
 
 ## Legacy manual diagnostic/recovery routes
 
