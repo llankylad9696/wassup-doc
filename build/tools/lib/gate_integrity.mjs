@@ -34,7 +34,7 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
-import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
+import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing approval flow. Direct user approval remains interactive; the only agent
@@ -657,6 +657,8 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     timestamp:new Date().toISOString(),
     affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
     validationEvidence,
+    grantedCapabilities:[...(authority.delegation.capabilities || [])],
+    recoveryCapabilities:(authority.delegation.capabilities || []).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
   }:null;
   const doc = {
     pinnedAt: new Date().toISOString(),
@@ -672,6 +674,10 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     // and the audit trail must remain append-only across delegated/user approvals.
     autoApprovals: Array.isArray(prior?.autoApprovals) ? prior.autoApprovals : [],
     delegatedApprovals: [...(prior?.delegatedApprovals||[]),...(delegatedRecord?[delegatedRecord]:[])],
+    ...(delegatedRecord ? {
+      grantedCapabilities: delegatedRecord.grantedCapabilities,
+      recoveryCapabilities: delegatedRecord.recoveryCapabilities,
+    } : {}),
   };
   writeManifestAtomic(doc);
   if(delegatedRecord){

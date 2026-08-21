@@ -70,6 +70,7 @@ const callAudio = async (taskName, promptText, audioFile, episode, textField) =>
       media: [{ mimeType: audioMimeType(audioFile), base64: readB64(audioFile) }],
       jsonMode: true,
       episode,
+      transmissionPurpose: "audio-review",
     });
     if (result.fallback) { console.error(`llm_review_audio: ${result.reason} -- falling back to Claude/manual review`); process.exit(3); }
     let parsed;

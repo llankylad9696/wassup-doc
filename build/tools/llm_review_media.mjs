@@ -578,6 +578,7 @@ const currentTransportFailure = (value) => Boolean(
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
 // and unknown failures remain fail-closed.
 async function runMediaReviewTask(input) {
+  input = {...input, transmissionPurpose: "candidate-review"};
   reviewMetrics.logicalReviewTasks += 1;
   if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
   const media = Array.isArray(input.media) ? input.media : [];
@@ -629,7 +630,7 @@ async function runMediaReviewTask(input) {
       reviewMetrics.providerDispatches += 1;
       if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
       const result = lane.kind === "review-gateway"
-        ? await dispatchReviewGatewayLane({root: ROOT, lane, userText: input.userText, media, jsonMode: input.jsonMode, maxTokens: 4000})
+        ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, userText: input.userText, media, jsonMode: input.jsonMode, maxTokens: 4000})
         : await runLlmTask(ROOT, lane.taskName, input);
       last = result;
       if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);

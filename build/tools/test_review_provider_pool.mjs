@@ -36,7 +36,7 @@ const capabilities = {
     agentrouter: {...qualifiedRow("agentrouter", "vision-c"), routeState: "AUTH_FAILED"},
   },
 };
-const authority = (_root, {provider}) => provider === "bluesminds" || provider === "orcarouter"
+const authority = (_root, {episode, purpose, provider}) => episode === "EPTEST" && purpose === "candidate-review" && (provider === "bluesminds" || provider === "orcarouter")
   ? {authority: "delegated-by-user", provider, purpose: "candidate-review", minimumNecessaryPayload: true, secretsAllowed: false}
   : null;
 const media = [{mimeType: "image/png", base64: Buffer.from("synthetic-image").toString("base64")}];
@@ -62,6 +62,9 @@ assert.notEqual(firstOrder[0].laneId, secondOrder[0].laneId, "independent work s
 const success = await dispatchReviewGatewayLane({
   root,
   lane: lanes[0],
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  transmissionAuthority: authority,
   media,
   userText: "return the strict review object",
   callReviewGatewayImpl: async () => ({
@@ -95,6 +98,9 @@ assert.equal(laneHealthy(loadReviewGatewayHealth(root).lanes[lanes[1].laneId]), 
 const invalid = await dispatchReviewGatewayLane({
   root,
   lane: lanes[1],
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  transmissionAuthority: authority,
   media,
   callReviewGatewayImpl: async () => ({ok: true, actualModel: "vision-b", text: "prose instead of JSON", latencyMs: 4}),
 });
@@ -102,6 +108,22 @@ assert.equal(invalid.fallback, undefined, "raw provider output remains visible t
 health = loadReviewGatewayHealth(root).lanes[lanes[1].laneId];
 assert.equal(health.transport.successes, 1);
 assert.equal(health.admissibility.rejectedResponses, 1);
+
+let deniedCalls = 0;
+const denied = await dispatchReviewGatewayLane({
+  root,
+  lane: lanes[0],
+  episode: "EPTEST",
+  purpose: "wrong-purpose",
+  transmissionAuthority: authority,
+  media,
+  callReviewGatewayImpl: async () => { deniedCalls += 1; return {ok: true, text: "should not be sent"}; },
+});
+assert.equal(denied.authorizationRequired, true, "direct gateway dispatch rechecks exact transmission scope");
+assert.equal(denied.errorClass, "authorization-required");
+assert.equal(deniedCalls, 0, "denied gateway dispatch does not invoke the provider transport");
+assert.equal(denied.costUsd, 0, "denied gateway dispatch has zero cost");
+assert.match(fs.readFileSync(path.join(root, "build", "analytics", "review_gateway_metrics.jsonl"), "utf8"), /transmission-denied/);
 
 recordReviewGatewayTransport(root, lanes[1], {ok: false, errorClass: "COOLDOWN", retryAfterMs: 60000});
 const afterCooldown = loadReviewGatewayHealth(root).lanes[lanes[1].laneId];

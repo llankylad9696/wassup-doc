@@ -50,6 +50,14 @@ The live candidate floor is owned by `build/tools/lib/review.mjs`. There is **no
 
 ## S15 bounded recovery
 
+Build/stabilization authority, terminal production recovery, provider qualification, and media
+transmission are independent capabilities. A delegated gate re-pin may not reopen a terminal S15
+frontier unless the commit-bound authority snapshot explicitly grants `production-recovery`; a
+work order may describe required review without granting egress. Every multimodal adapter and
+paid review lane must fail closed immediately before transport unless exact episode, purpose, and
+provider transmission authority is active.
+
+
 S15 must not become an unbounded engineering/review loop.
 
 - Keep transport/cooldown, coverage, semantic, action-window, assignment, rights and ledger/cache causes typed separately.

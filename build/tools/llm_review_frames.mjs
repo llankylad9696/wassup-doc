@@ -114,7 +114,7 @@ const run = async () => {
     if (!fs.existsSync(framePath)) { console.error(`llm_review_frames: frame missing for beat ${frame.beat}: ${frame.frame}`); process.exit(1); }
     const b64 = fs.readFileSync(framePath).toString("base64");
     const result = await runLlmTask(ROOT, "semantic-frame-review", {
-      userText: promptFor(frame), media: [{ mimeType: "image/png", base64: b64 }], jsonMode: true, episode: EP,
+      userText: promptFor(frame), media: [{ mimeType: "image/png", base64: b64 }], jsonMode: true, episode: EP, transmissionPurpose: "semantic-frame-review",
     });
     if (result.fallback) { console.error(`llm_review_frames: ${result.reason} for beat ${frame.beat} -- falling back to Claude/manual review`); process.exit(3); }
     let parsed;

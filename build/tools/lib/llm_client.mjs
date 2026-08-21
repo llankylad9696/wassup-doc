@@ -13,6 +13,7 @@ import {request, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -568,18 +569,6 @@ export function alibabaMediaContent(media = []) {
  * pin the wire requirement without credentials or network access. */
 export function alibabaContentRequiresStreaming(content = []) {
   return Array.isArray(content) && content.some((item) => item?.type === "input_audio" || item?.type === "video_url");
-}
-
-function qwenMediaEpisodeAuthorized(root, episode, model = "") {
-  if (!episode) return false;
-  try {
-    const file = path.join(root, "build", "runtime", "qwen_media_authorization.json");
-    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
-    const shared = doc?.scope === "shared";
-    const episodeBound = Array.isArray(doc?.episodes) && doc.episodes.includes(episode);
-    const allowedModels = Array.isArray(doc?.models) && doc.models.length ? doc.models : [doc?.model];
-    return doc?.schemaVersion === 1 && doc.provider === "alibaba" && allowedModels.includes(model) && doc.freeQuotaOnly === true && (shared || episodeBound);
-  } catch { return false; }
 }
 
 export function parseAlibabaStream(text) {
@@ -1217,6 +1206,34 @@ export function estimateCost(root, provider, model, usage) {
 }
 
 /**
+ * Decide whether a media-bearing production task may cross the provider boundary. Provider
+ * qualification and durable work-order capability are deliberately not inputs to this decision:
+ * only the exact current episode/purpose/provider transmission authorization can grant egress.
+ * Exported as a pure boundary helper so denial can be regression-tested without credentials or
+ * network access.
+ */
+export function mediaTransmissionDecision({
+  root = process.cwd(),
+  episode = "",
+  purpose = "",
+  provider = "",
+  media = [],
+  authorityResolver = mediaReviewTransmissionAuthority,
+} = {}) {
+  if (!Array.isArray(media) || media.length === 0) return {allowed: true, reason: "no-media"};
+  const normalizedEpisode = String(episode || "").trim().toUpperCase();
+  const normalizedPurpose = String(purpose || "").trim().toLowerCase();
+  const normalizedProvider = String(provider || "").trim().toLowerCase();
+  if (!normalizedEpisode || !normalizedPurpose || !normalizedProvider)
+    return {allowed: false, reason: "media transmission requires episode, purpose, and provider scope"};
+  let authority = null;
+  try { authority = authorityResolver(root, {episode: normalizedEpisode, purpose: normalizedPurpose, provider: normalizedProvider}); }
+  catch { authority = null; }
+  if (!authority) return {allowed: false, reason: "media transmission authorization is not active for the exact episode, purpose, and provider"};
+  return {allowed: true, authority};
+}
+
+/**
  * Run a routed LLM task.
  * @param {string} root - project root (process.cwd() from the calling tool)
  * @param {string} taskName - a key in build/config/llm_routing.json's tasks{}
@@ -1271,6 +1288,28 @@ export async function runLlmTask(root, taskName, input = {}) {
   const cached = input.disableCache ? null : readCache(file);
   if (cached) return { ...cached, cacheHit: true };
 
+  const transmission = mediaTransmissionDecision({
+    root,
+    episode,
+    purpose: input.transmissionPurpose,
+    provider: spec.provider,
+    media: input.media,
+  });
+  if (!transmission.allowed) {
+    return {
+      fallback: true,
+      authorizationRequired: true,
+      errorClass: "authorization-required",
+      retryable: false,
+      provider: spec.provider,
+      model: spec.model,
+      reason: `${spec.provider} media dispatch denied: ${transmission.reason}`,
+      text: "",
+      usage: {},
+      costUsd: 0,
+    };
+  }
+
   let result;
   try {
     if (spec.provider === "deepseek") {
@@ -1280,8 +1319,6 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
-      if (/^media-review-qwen(?:-|$)/.test(taskName) && !qwenMediaEpisodeAuthorized(root, episode, spec.model))
-        throw new Error("llm_client: Qwen media review is not authorized for this episode or shared free-quota scope");
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
         systemText: input.systemText, userText: input.userText,

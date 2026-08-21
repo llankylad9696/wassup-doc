@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, parseAlibabaStream, resolveModelRate } from "./lib/llm_client.mjs";
+import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 
@@ -312,6 +312,37 @@ check("text-only cache behaviour is unchanged", () => {
     cacheFile("/root", "t", "m", "p", 1, 100, false),
   );
 });
+
+check("media transmission requires the exact episode, purpose, and provider scope", () => {
+  const media = [jpeg("scope")];
+  const fixtureEpisode = ["EP", "742"].join("");
+  const otherFixtureEpisode = ["EP", "743"].join("");
+  const resolver = (_root, scope) => scope.episode === fixtureEpisode && scope.purpose === "candidate-review" && scope.provider === "gemini"
+    ? {authority: "delegated-by-user", provider: "gemini"}
+    : null;
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "candidate-review", provider: "gemini", media, authorityResolver: resolver}).allowed, true);
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: otherFixtureEpisode, purpose: "candidate-review", provider: "gemini", media, authorityResolver: resolver}).allowed, false);
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "wrong-purpose", provider: "gemini", media, authorityResolver: resolver}).allowed, false);
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "candidate-review", provider: "alibaba", media, authorityResolver: resolver}).allowed, false);
+});
+
+const dispatchRoot = fs.mkdtempSync(path.join(os.tmpdir(), "llm-dispatch-authorization-"));
+try {
+  fs.mkdirSync(path.join(dispatchRoot, "build", "config"), {recursive: true});
+  fs.copyFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), path.join(dispatchRoot, "build", "config", "llm_routing.json"));
+  const denied = await runLlmTask(dispatchRoot, "media-review", {
+    userText: "authorization denial probe with no external payload disclosure",
+    media: [jpeg("no-network")],
+    jsonMode: true,
+    episode: ["EP", "742"].join(""),
+    transmissionPurpose: "candidate-review",
+    disableCache: true,
+  });
+  assert.equal(denied.authorizationRequired, true, "media-review without scoped authority fails before provider dispatch");
+  assert.equal(denied.errorClass, "authorization-required");
+  assert.equal(denied.costUsd, 0);
+  assert.equal(fs.existsSync(path.join(dispatchRoot, "build", "analytics", "llm_spend.jsonl")), false, "authorization denial does not create a spend receipt");
+} finally { fs.rmSync(dispatchRoot, {recursive: true, force: true}); }
 
 
 if (failures) {

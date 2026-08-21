@@ -712,6 +712,10 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   assert.equal(eligible.legacyProvenance.s14EvidenceValid, true, "recovery proof records valid S14 evidence");
   assert.deepEqual(failure, originalFailure, "eligibility does not mutate the preserved historical failure");
   assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has(eligible.reason), false, "legacy recovery does not enter the generic typed-replay route");
+  const gateOnlyAuthority = {...authority, recoveryCapabilities: []};
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job, failure, authority: gateOnlyAuthority}).eligible, false, "delegated gate-repin authority alone cannot reopen legacy S15");
+  const explicitRecoveryAuthority = {...authority, recoveryCapabilities: ["production-recovery"]};
+  assert.equal(legacyS15FailureProvenanceEligibility({root: r, job, failure, authority: explicitRecoveryAuthority}).eligible, true, "an explicit production-recovery capability can reopen the exact legacy S15 boundary");
 
   const contemporary = JSON.parse(JSON.stringify(job));
   delete contemporary.state.terminalRecovery;
@@ -743,7 +747,7 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   const dir = path.join(r, "production/jobs", "legacy-s15-supervisor");
   fs.mkdirSync(path.dirname(dir), {recursive: true});
   fs.renameSync(inbox, dir);
-  writeAt(r, "build/gate_manifest.json", {schemaVersion: 1, commit: "new-legacy-s15-contract", pinnedAt: "2026-08-20T19:04:51.779Z", pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", reapproval: {kind: "delegated-build"}});
+  writeAt(r, "build/gate_manifest.json", {schemaVersion: 1, commit: "new-legacy-s15-contract", pinnedAt: "2026-08-20T19:04:51.779Z", pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"], reapproval: {kind: "delegated-build"}});
   writeAt(r, "build/episode_cursor.json", {schemaVersion: 2, episode: "EP002", stage: {id: "S15", status: "FAILED_RETRYABLE", nextStageId: "S16"}, recovery: {lastValidCompleted: {id: "S14"}, episodeEvidenceValid: true, engineGateReady: true}, contextFiles: {requiredNow: ["assets/history/_review/selections.json", "assets/history/_review/review_attestation.json"]}});
   writeAt(r, "assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {beat_one: {candidates: []}}});
   writeAt(r, "assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});

@@ -16,6 +16,8 @@ let store=ensureWorkOrders({root,episode,jobId,orders:[first,second]});
 assert.equal(fs.existsSync(workOrderPath(root,jobId)),true,"work-order store is durably created");
 assert.equal(store.orders[first.id].status,WorkOrderState.READY,"dependency-free order is immediately ready");
 assert.equal(store.orders[second.id].status,WorkOrderState.PENDING,"dependent order waits for its parent");
+assert.equal(store.orders[second.id].transmissionAuthority,undefined,"a work order may describe multimodal review without carrying transmission permission");
+assert.equal(store.orders[second.id].allowedCapabilities.includes("multimodal-review"),true,"the work order retains its execution capability description");
 assert.equal(JSON.stringify(store).includes("sk-secret-value"),false,"work-order state redacts credential-shaped values");
 assert.deepEqual(readyWorkOrders({root,episode,jobId}).map(order=>order.id),[first.id],"ready list contains only dependency-ready work");
 claimWorkOrder({root,episode,jobId,id:first.id,owner:"worker-a"});

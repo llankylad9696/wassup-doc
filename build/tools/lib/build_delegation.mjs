@@ -11,8 +11,10 @@ export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
   "protected-validation",
   "protected-gate-repin",
   "production-resume",
+  "production-recovery",
 ]);
 export const GATE_REPIN_CAPABILITY = "protected-gate-repin";
+export const PRODUCTION_RECOVERY_CAPABILITY = "production-recovery";
 const stateFile = root => path.join(root || process.cwd(), STATE_RELATIVE);
 const lockFile = root => `${stateFile(root)}.lock`;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -254,7 +256,10 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
       validationEvidence: approval.validationEvidence,
-      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence }),
+      grantedCapabilities: normalizeCapabilities(state.capabilities),
+      recoveryCapabilities: normalizeCapabilities(state.capabilities)
+        .filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
+      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

@@ -50,6 +50,7 @@ Gate integrity is **change control**, not routine run control.
 - The sole development exception is an explicit durable build delegation already authorized by the user.
 - Under a valid build delegation, an agent may re-pin only a genuinely changed, clean committed protected baseline through the canonical route.
 - Such records must say `pinnedBy=agent`, `authority=delegated-by-user`, and carry the real delegation ID.
+- `protected-gate-repin`, `production-recovery`, and media transmission are separate capabilities. A gate re-pin or ordinary production resume never grants terminal-stage recovery or external media egress; delegated recovery requires its own commit-bound capability snapshot, and every multimodal adapter rechecks exact episode + purpose + provider transmission authority immediately before dispatch.
 - An agent may not mint its own user authorization, expand delegation scope, weaken validators, or carry build delegation into normal/final production.
 - Final preflight/project close must refuse an improperly active build delegation.
 

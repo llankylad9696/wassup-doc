@@ -336,14 +336,42 @@ function rawJsonObject(text) {
 export async function dispatchReviewGatewayLane({
   root = process.cwd(),
   lane,
+  episode = "",
+  purpose = "candidate-review",
   systemText = "",
   userText = "",
   media = [],
   jsonMode = true,
   maxTokens = 4000,
+  transmissionAuthority = mediaReviewTransmissionAuthority,
   callReviewGatewayImpl = callReviewGateway,
 } = {}) {
   if (!lane?.gatewayId || !lane?.model) throw new Error("review gateway lane requires gatewayId and explicit model");
+  let authority = null;
+  try { authority = transmissionAuthority(root, {episode, purpose, provider: lane.gatewayId}); } catch { authority = null; }
+  if (!authority) {
+    appendMetric(root, {
+      laneId: lane.laneId,
+      gatewayId: lane.gatewayId,
+      model: lane.model,
+      outcome: "transmission-denied",
+      purpose: String(purpose || "").toLowerCase() || null,
+      reason: "exact episode/purpose/provider transmission authority is not active",
+      costUsd: 0,
+      costKnown: true,
+    });
+    return {
+      fallback: true,
+      authorizationRequired: true,
+      errorClass: "authorization-required",
+      retryable: false,
+      reason: `${lane.gatewayId} media transmission denied for the exact episode, purpose, and provider scope`,
+      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
+      text: "",
+      usage: {},
+      costUsd: 0,
+    };
+  }
   const response = await callReviewGatewayImpl({
     root,
     gatewayId: lane.gatewayId,
@@ -381,7 +409,7 @@ export async function dispatchReviewGatewayLane({
       requestedModel: lane.model,
       requestId: response.requestId || "",
       priced: response.actualCostUsd != null,
-      transmissionAuthority: lane.authority,
+      transmissionAuthority: authority,
     },
     cacheHit: false,
     reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model, actualModel},

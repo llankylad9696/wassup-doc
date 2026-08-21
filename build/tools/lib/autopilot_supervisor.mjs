@@ -15,6 +15,7 @@ import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { syncS15WorkOrders, syncWorkflowWorkOrders } from "./work_orders.mjs";
+import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -1674,7 +1675,7 @@ export function resolveTerminalRepairAuthority({root = null, manifest, head, gat
   const pinnedAt = Date.parse(manifest.pinnedAt || 0);
   if (!Number.isFinite(pinnedAt)) return {ok: false, reason: "gate baseline has no valid pinnedAt", manifest, head};
   if (manifest.commit === head)
-    return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null), delegationId: manifest.delegationId || null, reason: manifest.reason || "", manifest, head};
+    return {ok: true, commit: manifest.commit, pinnedAt, pinnedBy: manifest.pinnedBy, authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null), delegationId: manifest.delegationId || null, recoveryCapabilities: Array.isArray(manifest.recoveryCapabilities) ? manifest.recoveryCapabilities : [], reason: manifest.reason || "", manifest, head};
   if (!gate || gate.driftedHardcoded?.length || gate.driftedAuto?.length || gate.ok !== true)
     return {ok: false, reason: "gate baseline is not a current committed reapproval", manifest, head};
   let autoApproval = (Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals : [])
@@ -1692,6 +1693,7 @@ export function resolveTerminalRepairAuthority({root = null, manifest, head, gat
       pinnedBy: manifest.pinnedBy,
       authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null),
       delegationId: manifest.delegationId || null,
+      recoveryCapabilities: Array.isArray(manifest.recoveryCapabilities) ? manifest.recoveryCapabilities : [],
       reason: manifest.reason || "",
       manifest,
       head,
@@ -1713,6 +1715,7 @@ export function resolveTerminalRepairAuthority({root = null, manifest, head, gat
     pinnedBy: manifest.pinnedBy,
     authority: manifest.authority || (manifest.pinnedBy === "user" ? "user" : null),
     delegationId: manifest.delegationId || null,
+    recoveryCapabilities: Array.isArray(manifest.recoveryCapabilities) ? manifest.recoveryCapabilities : [],
     reason: manifest.reason || "",
     manifest,
     head,
@@ -1722,9 +1725,26 @@ export function resolveTerminalRepairAuthority({root = null, manifest, head, gat
   };
 }
 
-function hasProtectedApprovalAuthority(authority) {
+function hasProtectedGateAuthority(authority) {
   return authority?.pinnedBy === "user" ||
     (authority?.pinnedBy === "agent" && authority?.authority === "delegated-by-user" && authority?.delegationId);
+}
+
+function hasProductionRecoveryAuthority(authority) {
+  if (authority?.pinnedBy === "user") return true;
+  if (!hasProtectedGateAuthority(authority)) return false;
+  // The canonical manifest resolver always normalizes this field.  Keep direct in-memory
+  // compatibility objects working for older unit fixtures, while every persisted delegated
+  // authority is fail-closed unless its commit-bound capability snapshot explicitly grants
+  // production recovery.
+  if (!Array.isArray(authority.recoveryCapabilities)) return !authority.manifest;
+  return authority.recoveryCapabilities.includes(PRODUCTION_RECOVERY_CAPABILITY);
+}
+
+// Terminal recovery branches historically called this predicate. Keep the name as a local
+// compatibility alias, but make the required capability explicit at the implementation boundary.
+function hasProtectedApprovalAuthority(authority) {
+  return hasProductionRecoveryAuthority(authority);
 }
 
 // A control-plane cursor projection repair is intentionally not S15 recovery authority.
@@ -1817,8 +1837,8 @@ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?
     return reject("legacy S15 recovery requires the exact typed S15 terminal failure");
   if (failure.engineContract?.commit)
     return reject("legacy S15 recovery applies only when engine provenance is absent");
-  if (!hasProtectedApprovalAuthority(authority))
-    return reject("legacy S15 recovery requires explicit current approval authority");
+  if (!hasProductionRecoveryAuthority(authority))
+    return reject("legacy S15 recovery requires explicit production-recovery capability");
   const parseTime = value => typeof value === "number" ? value : Date.parse(value || 0);
   const failureAt = parseTime(failure.recordedAt);
   const authorityAt = parseTime(authority.pinnedAt);

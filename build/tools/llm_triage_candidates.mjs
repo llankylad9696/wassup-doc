@@ -183,7 +183,7 @@ const run = async () => {
       const b64 = await fetchPreviewBase64(row);
       if (!b64) return { id: row.id, onTopic: true, observed: "(no preview available, kept by default)", reason: "no preview media to triage", authoredBy: null };
       const visResult = await runLlmTask(ROOT, "media-triage-visual", {
-        userText: visualPrompt(name, record, row), media: [{ mimeType: b64.mimeType, base64: b64.base64 }], jsonMode: true, episode: EP || record.episode || "",
+        userText: visualPrompt(name, record, row), media: [{ mimeType: b64.mimeType, base64: b64.base64 }], jsonMode: true, episode: EP || record.episode || "", transmissionPurpose: "candidate-triage",
       });
       if (visResult.fallback) return { id: row.id, onTopic: true, observed: "(visual triage fell back, kept by default)", reason: visResult.reason, authoredBy: null };
       let visParsed;
