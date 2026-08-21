@@ -34,6 +34,7 @@ assert.equal(packageFailure({status: 76}, "media:review:llm", {packageScript: "m
 assert.equal(statusForFailure("transmission-authorization-required"), "blocked-infrastructure", "missing transmission authority blocks infrastructure without becoming a provider cooldown or semantic miss");
 assert.match(supervisorSource, /Transmission authorization is a scoped permission boundary/, "authorization failure is handled before typed frontier exhaustion");
 assert.match(supervisorSource, /bounded S15 action-window transmission recovery/, "authorization-gated action recovery has an explicit bounded route");
+assert.match(supervisorSource, /bounded S15 action-window admissibility repair/, "native action-window schema repair has an explicit bounded route");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
@@ -1090,6 +1091,79 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(terminalRepairEligibility(transmissionRecovery, {...transmissionAuthority, commit: "prior-action-engine"}).eligible, false, "same engine cannot reopen the authorization-gated action frontier");
   assert.equal(terminalRepairEligibility({...transmissionRecovery, state: {...transmissionRecovery.state, failure: {...transmissionRecovery.state.failure, engineContract: undefined}}}, transmissionAuthority).eligible, false, "missing authorization-recovery provenance remains closed");
   assert.equal(terminalRepairEligibility({...transmissionRecovery, state: {...transmissionRecovery.state, terminalRecoveryHistory: [{reason: "bounded S15 action-window transmission recovery"}]}}, transmissionAuthority).eligible, false, "authorization-gated action recovery remains one-shot");
+
+  const admissibilityRoot = proofRoot();
+  const admissibilityNames = ["action_one", "action_two"];
+  writeAt(admissibilityRoot, "build/analytics/media_review_metrics.jsonl", `${JSON.stringify({
+    schemaVersion: 1,
+    at: "2026-08-21T17:31:12.179Z",
+    episode: "EP002",
+    status: "exit-1",
+    batchHash,
+    providerDispatches: 16,
+    providerRequestRows: 16,
+    providerRequestAttempts: 16,
+    successfulProviderRequests: 16,
+    transportFailures: 0,
+    rateLimitedAttempts: 0,
+    failedAllocationNames: admissibilityNames,
+  })}\n`);
+  const admissibilityFailure = {
+    classification: "review-resourcing-exhausted",
+    stage: "S15",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    recordedAt: "2026-08-21T17:31:12.525Z",
+    batchHash,
+    engineContract: {commit: "prior-action-engine"},
+    gapTaxonomy: {
+      videoActionWindowMissing: 2,
+      globalAssignmentConflict: 13,
+      providerCoverageIncomplete: 0,
+      providerDeferred: 0,
+      reviewNotCompleted: 0,
+      rawKinds: {review_not_completed: 2},
+    },
+  };
+  const admissibilityJob = {
+    episode: "EP002",
+    state: {
+      status: "failed-nonretryable",
+      lastProgressStage: "S14",
+      failure: admissibilityFailure,
+      terminalRecovery: {
+        attemptedAt: "2026-08-21T16:44:15.206Z",
+        authorityCommit: "prior-action-engine",
+        reason: "bounded S15 action-window transmission recovery",
+      },
+      qualityGapRecovery: {
+        aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+        batchHash,
+        typedQueues: {actionWindow: admissibilityNames.map(name => ({name})), assignmentConflict: [], semantic: []},
+        typedRecovery: {status: "exhausted", assignmentActionAttempts: 1, actionWindowAttempts: 1, actionWindowNoProviderAttempts: 0, staleActionCheckpointAttempts: 0},
+        terminalMissRecovery: null,
+      },
+    },
+  };
+  const admissibilityAuthority = {...transmissionAuthority, commit: "native-action-schema-fix", pinnedAt: Date.parse("2026-08-21T17:40:18.050Z")};
+  assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 action-window admissibility repair"), true, "schema-bound action repair is wired through the typed manifest route");
+  assert.equal(terminalRepairEligibility(admissibilityJob, admissibilityAuthority, {root: admissibilityRoot}).reason, "bounded S15 action-window admissibility repair", "a newer schema-bound engine may reopen only the exact action rows that reached transport but remained inadmissible");
+  assert.equal(terminalRepairEligibility({...admissibilityJob, state: {...admissibilityJob.state, failure: {...admissibilityFailure, engineContract: {commit: admissibilityAuthority.commit}}}}, admissibilityAuthority, {root: admissibilityRoot}).eligible, false, "the same engine cannot reopen its own action admissibility failure");
+  writeAt(admissibilityRoot, "build/analytics/media_review_metrics.jsonl", `${JSON.stringify({
+    schemaVersion: 1,
+    at: "2026-08-21T17:31:12.179Z",
+    episode: "EP002",
+    status: "exit-1",
+    batchHash,
+    providerDispatches: 16,
+    providerRequestRows: 0,
+    providerRequestAttempts: 0,
+    successfulProviderRequests: 0,
+    transportFailures: 0,
+    rateLimitedAttempts: 0,
+    failedAllocationNames: admissibilityNames,
+  })}\n`);
+  assert.equal(terminalRepairEligibility(admissibilityJob, admissibilityAuthority, {root: admissibilityRoot}).eligible, false, "transport-only evidence cannot authorize an admissibility repair");
+  fs.rmSync(admissibilityRoot, {recursive: true, force: true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

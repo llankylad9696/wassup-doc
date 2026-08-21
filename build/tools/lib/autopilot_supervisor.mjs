@@ -47,6 +47,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 action-window cache-bypass retry",
   "bounded S15 action-window existing-pool materialization",
   "bounded S15 action-window transmission recovery",
+  "bounded S15 action-window admissibility repair",
   "bounded S15 assignment/action residual recovery",
   "bounded S15 distinct assignment continuation",
   "bounded S15 post-frontier materialization continuation",
@@ -2384,6 +2385,56 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     typeof failure.batchHash === "string" && /^[a-f0-9]{64}$/i.test(failure.batchHash) &&
     failure.batchHash === state.qualityGapRecovery?.batchHash &&
     !(state.terminalRecoveryHistory || []).some(entry => entry?.reason === "bounded S15 action-window transmission recovery");
+  // A provider-backed action-window recovery can reach the provider successfully while the
+  // pre-repair native schema still admits an unusable interval. After the schema-bound repair,
+  // reopen exactly that current action scope once. This is a recovery contract for the proven
+  // admissibility defect, not a generic provider retry: the batch, action names, successful
+  // transport receipt, and prior transmission-recovery lineage must all agree.
+  const actionWindowAdmissibilityRepair = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowNoProviderAttempts || 0) === 0 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.staleActionCheckpointAttempts || 0) === 0 &&
+    Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) > 0 &&
+    Number(failure.gapTaxonomy?.rawKinds?.review_not_completed || 0) === Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) &&
+    Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
+    Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
+    Number(failure.gapTaxonomy?.reviewNotCompleted || 0) === 0 &&
+    state.terminalRecovery?.reason === "bounded S15 action-window transmission recovery" &&
+    !state.deferredWorker &&
+    !state.qualityGapRecovery?.transportDeferred &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    typeof failure.batchHash === "string" && /^[a-f0-9]{64}$/i.test(failure.batchHash) &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
+    !(state.terminalRecoveryHistory || []).some(entry => entry?.reason === "bounded S15 action-window admissibility repair") &&
+    (() => {
+      if (!context.root || !job.episode) return false;
+      try {
+        const yieldEvidence = latestMediaReviewYield(context.root, job.episode);
+        const actionNames = (state.qualityGapRecovery?.typedQueues?.actionWindow || [])
+          .map(row => row?.name).filter(Boolean).sort();
+        const failedNames = [...new Set(yieldEvidence?.failedAllocationNames || [])].sort();
+        const attemptedAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+        const recordedAt = Date.parse(yieldEvidence?.recordedAt || 0);
+        return actionNames.length === Number(failure.gapTaxonomy.videoActionWindowMissing) &&
+          actionNames.length > 0 &&
+          actionNames.length === failedNames.length &&
+          failedNames.every((name, index) => name === actionNames[index]) &&
+          yieldEvidence?.batchHash === failure.batchHash &&
+          yieldEvidence?.status === "exit-1" &&
+          yieldEvidence?.providerDispatches > 0 &&
+          yieldEvidence?.providerRequestRows > 0 &&
+          yieldEvidence?.successfulProviderRequests > 0 &&
+          yieldEvidence?.transportFailures === 0 &&
+          yieldEvidence?.rateLimitedAttempts === 0 &&
+          Number.isFinite(attemptedAt) && Number.isFinite(recordedAt) && recordedAt > attemptedAt;
+      } catch { return false; }
+    })();
   // A newer action-intent classifier may correct only current-batch legacy cue-verb false
   // positives after the one assignment/action pass. Every current action-window residual must
   // change from required to contextual; otherwise this bridge stays closed.
@@ -2705,6 +2756,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "action-window transmission recovery requires a distinct engine commit"};
     return {eligible: true, reason: "bounded S15 action-window transmission recovery", failureFingerprint};
+  }
+  if (actionWindowAdmissibilityRepair && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "action-window admissibility repair requires a newer engine commit"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "action-window admissibility repair requires distinct prior-attempt provenance"};
+    return {eligible: true, reason: "bounded S15 action-window admissibility repair", failureFingerprint};
   }
   if (actionWindowNoProviderRetry && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -4566,7 +4625,7 @@ export class AutopilotSupervisor {
         }
         const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction"].includes(terminalRecovery?.reason);
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason);
-        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery"].includes(terminalRecovery?.reason);
+        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery", "bounded S15 action-window admissibility repair"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
         const baseRequests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
         // Preserve a pending exact frontier emitted by the preceding S15 run. The typed
