@@ -619,6 +619,66 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   assert.equal(projectionAfter.state.projectionFailure.classification, "cursor-projection-failed", "projection failure is recorded separately");
   assert.equal(projectionAfter.state.projectionFailure.underlyingClassification, "engine-not-ready", "projection failure retains its underlying typed cause");
   fs.rmSync(projectionFailureRoot, {recursive: true, force: true});
+
+  const terminalResumeRoot = proofRoot();
+  addAt(terminalResumeRoot, "terminal-resume-reconcile", "EP002");
+  const terminalResumeInbox = path.join(terminalResumeRoot, "production/inbox/terminal-resume-reconcile");
+  const terminalResumeDir = path.join(terminalResumeRoot, "production/jobs/terminal-resume-reconcile");
+  fs.mkdirSync(path.dirname(terminalResumeDir), {recursive: true});
+  fs.renameSync(terminalResumeInbox, terminalResumeDir);
+  const terminalResumeJob = jobAt(terminalResumeRoot, "terminal-resume-reconcile");
+  terminalResumeJob.state = {
+    status: "failed-nonretryable",
+    lastProgressStage: "S14",
+    failure: {
+      classification: "review-resourcing-exhausted",
+      stage: "S15",
+      message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+      recordedAt: "2026-08-21T09:20:30.953Z",
+    },
+    qualityGapRecovery: {
+      aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+      typedRecovery: {status: "exhausted"},
+    },
+    terminalRecovery: {reason: "bounded S15 legacy provenance recovery"},
+  };
+  fs.writeFileSync(path.join(terminalResumeDir, "job.json"), JSON.stringify(terminalResumeJob, null, 2));
+  writeAt(terminalResumeRoot, "build/episode_cursor.json", {
+    schemaVersion: 2,
+    episode: "EP002",
+    stage: {id: "S15", status: "FAILED_RETRYABLE", nextStageId: "S16"},
+    recovery: {lastValidCompleted: {id: "S14"}, episodeEvidenceValid: true, engineGateReady: true},
+  });
+  let terminalResumeRefreshes = 0;
+  let terminalResumeProviders = 0;
+  const terminalResumeExecutor = {
+    refreshCursor: () => {
+      terminalResumeRefreshes++;
+      const cursor = JSON.parse(fs.readFileSync(path.join(terminalResumeRoot, "build/episode_cursor.json"), "utf8"));
+      cursor.stage.status = "FAILED_NONRETRYABLE";
+      cursor.stage.nextStageId = null;
+      fs.writeFileSync(path.join(terminalResumeRoot, "build/episode_cursor.json"), JSON.stringify(cursor, null, 2));
+      return {ok: true};
+    },
+    runPackage: () => { terminalResumeProviders++; return {ok: false, error: "provider must not run"}; },
+    resolve: () => ({...stage("S15"), persistentSupervisor: {workflow: [{id: "review", kind: "provider-review", packageScript: "media:review:llm", args: []}]}}),
+  };
+  const terminalResumeSupervisor = new AutopilotSupervisor({root: terminalResumeRoot, gitHead: "fixture", executor: terminalResumeExecutor, reasoningAdapter: {run: () => ({ok: true})}});
+  const firstTerminalResume = terminalResumeSupervisor.run();
+  const firstCursor = JSON.parse(fs.readFileSync(path.join(terminalResumeRoot, "build/episode_cursor.json"), "utf8"));
+  const firstJob = jobAt(terminalResumeRoot, "terminal-resume-reconcile");
+  const secondTerminalResume = terminalResumeSupervisor.run();
+  const secondCursor = JSON.parse(fs.readFileSync(path.join(terminalResumeRoot, "build/episode_cursor.json"), "utf8"));
+  const secondJob = jobAt(terminalResumeRoot, "terminal-resume-reconcile");
+  assert.equal(firstCursor.stage.status, "FAILED_NONRETRYABLE", "canonical terminal resume reconciles the stale cursor projection");
+  assert.equal(secondCursor.stage.status, "FAILED_NONRETRYABLE", "restart preserves the terminal cursor projection");
+  assert.equal(firstTerminalResume.status, "failed-nonretryable", "terminal resume stops without recovery authority");
+  assert.equal(secondTerminalResume.status, "failed-nonretryable", "restart stops at the same truthful terminal boundary");
+  assert.equal(terminalResumeRefreshes, 2, "each canonical resume performs one deterministic cursor reconciliation");
+  assert.equal(terminalResumeProviders, 0, "cursor reconciliation cannot create provider work");
+  assert.equal(firstJob.state.failure.message, terminalResumeJob.state.failure.message, "reconciliation preserves the primary terminal failure");
+  assert.equal(secondJob.state.failure.message, terminalResumeJob.state.failure.message, "restart does not rewrite the primary terminal failure");
+  fs.rmSync(terminalResumeRoot, {recursive: true, force: true});
 }
 
 // Legacy S15 provenance is recoverable only from the exact preserved lineage and current

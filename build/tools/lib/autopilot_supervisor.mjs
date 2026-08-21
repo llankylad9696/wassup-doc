@@ -3028,6 +3028,27 @@ export class AutopilotSupervisor {
     });
     return {status: "progressed", stage: before.id, nextStage: before.id, terminalReviewQualityRecovery: true, convertedGaps: terminalGapRows.length, preservedGapNames};
   }
+  refreshCursorBeforeTerminalEligibility({dir, job} = {}) {
+    if (typeof this.executor.refreshCursor !== "function") return {ok: true};
+    const refreshed = this.executor.refreshCursor({root: this.root, episode: job?.episode, boundary: null});
+    if (refreshed?.ok) return {ok: true};
+    const primary = job?.state?.failure || job?.failure || {};
+    this.persist(dir, job, {
+      status: "failed-nonretryable",
+      projectionFailure: {
+        classification: refreshed?.classification || "engine-not-ready",
+        stage: primary.stage || job?.state?.lastProgressStage || null,
+        message: refreshed?.error || "episode cursor refresh before terminal recovery eligibility failed",
+        primaryFailure: {
+          classification: primary.classification || null,
+          stage: primary.stage || null,
+          message: primary.message || null,
+        },
+        recordedAt: this.timestamp(),
+      },
+    });
+    return {ok: false, reason: "cursor-refresh-before-terminal-recovery", ...refreshed};
+  }
   normalizeFailedStageOnDisk(dir, job) {
     if (job?.state?.status !== "failed-nonretryable") return job;
     let cursor = null;
@@ -3066,10 +3087,11 @@ export class AutopilotSupervisor {
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
-            job = this.normalizeFailedStageOnDisk(dir, job);
-            const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
-            const eligibility = terminalRepairEligibility(job, authority, {root: this.root});
-            return eligibility.eligible;
+            if (job.state?.failure?.classification === "invalid-manifest" ||
+                job.failure?.classification === "invalid-manifest") return false;
+            // Terminal reconciliation is deliberately deferred until after run() acquires
+            // the lease; claim() must not write cursor or job state while merely scanning.
+            return true;
           }
           return job.state?.status !== "completed";
         } catch {
@@ -3522,6 +3544,12 @@ export class AutopilotSupervisor {
     try {
       job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
+        const cursorProjection = this.refreshCursorBeforeTerminalEligibility({dir, job});
+        if (!cursorProjection.ok) {
+          this.releaseLease(dir, "cursor-refresh-before-terminal-recovery");
+          return {status: "failed-nonretryable", reason: cursorProjection.reason};
+        }
+        job = json(path.join(dir, "job.json"));
         // Repair only the exact hash-bound cursor/quality shape before evaluating terminal
         // authority; never hand-edit runtime state or generalize this to arbitrary stages.
         job = this.normalizeFailedStageOnDisk(dir, job);
