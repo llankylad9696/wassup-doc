@@ -67,7 +67,7 @@ assert.match(sourcingSource, /const gapNames = targetedSourceRefreshByName\.size
   }}});
   writeFixture("assets/history/_review/targeted_source_refresh.json", {schemaVersion:1,episode:"EP002",requestBatchHash:"a".repeat(64),refreshState:"completed",resultingBatchHash:batchHash,freshNames:[name],freshCandidateCount:1,rows:[{name,provider:"pexels",priorCandidateIds:["old-candidate"]}]});
   writeFixture("assets/history/_review/frontier_expansion.json", {episode:"EP002",batchHash,pairs:[{name,candidateId:"fresh-candidate"}]});
-  const followup=targetedSourceRefreshFollowupEligibility({root:fixtureRoot,job:{...fixtureJob,state:{...fixtureJob.state,terminalRecoveryProgress:{targetedSourceRefresh:true,completedAt:"2026-08-21T00:00:00.000Z"},qualityGapRecovery:{...fixtureJob.state.qualityGapRecovery,targetedSourceRefresh:{status:"completed",resultingBatchHash:batchHash,freshNames:[name],freshCandidateCount:1}}}},failure});
+  const followup=targetedSourceRefreshFollowupEligibility({root:fixtureRoot,job:{...fixtureJob,state:{...fixtureJob.state,terminalRecoveryProgress:null,qualityGapRecovery:{...fixtureJob.state.qualityGapRecovery,targetedSourceRefresh:{status:"completed",resultingBatchHash:batchHash,freshNames:[name],freshCandidateCount:1}}}},failure:{...failure,message:"targeted source-refresh artifact follow-up is no longer current"}});
   assert.deepEqual(followup?.pairs,[{name,candidateId:"fresh-candidate"}],"targeted refresh follow-up consumes only fresh current-batch pairs");
   fs.rmSync(fixtureRoot, {recursive:true, force:true});
 }

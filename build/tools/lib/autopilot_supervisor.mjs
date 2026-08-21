@@ -1921,12 +1921,11 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {};
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
       failure?.classification !== "review-resourcing-exhausted" ||
-      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
+      !["typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", "targeted source-refresh artifact follow-up is no longer current"].includes(failure?.message) ||
       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
       targeted.status !== "completed" || targeted.resultingBatchHash !== failure.batchHash ||
-      state.terminalRecoveryProgress?.targetedSourceRefresh !== true ||
-      !state.terminalRecoveryProgress?.completedAt || state.deferredWorker || quality.transportDeferred ||
+      state.deferredWorker || quality.transportDeferred ||
       Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
       Number(failure.gapTaxonomy?.reviewNotCompleted || 0) !== 0) return null;
   try {
