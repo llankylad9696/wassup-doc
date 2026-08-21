@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 
@@ -56,6 +56,17 @@ check("a free tier is PRICED at zero, which is a different fact from unpriced", 
   // budget check loses the ability to distinguish a genuinely free call from an unmeasured one.
   const { priced } = resolveModelRate(ROOT, "gemini", "gemini-3.6-flash");
   assert.equal(priced, true, "an explicit zero rate is knowledge, not absence of knowledge");
+});
+
+check("Gemini JSON-mode requests carry the native S15 response schema without changing non-JSON calls", () => {
+  const schema = {type: "object", required: ["actionVisibleFrom", "actionVisibleUntil"]};
+  assert.deepEqual(geminiGenerationConfig({jsonMode: true, maxTokens: 1200, responseJsonSchema: schema}), {
+    maxOutputTokens: 1200,
+    responseMimeType: "application/json",
+    responseJsonSchema: schema,
+  });
+  assert.deepEqual(geminiGenerationConfig({jsonMode: false, maxTokens: 1200, responseJsonSchema: schema}), {maxOutputTokens: 1200},
+    "a schema must not silently change a text-mode request");
 });
 
 check("Qwen image/audio/video attachments use the documented OpenAI-compatible blocks", () => {

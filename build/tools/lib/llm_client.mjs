@@ -571,6 +571,21 @@ export function alibabaContentRequiresStreaming(content = []) {
   return Array.isArray(content) && content.some((item) => item?.type === "input_audio" || item?.type === "video_url");
 }
 
+/** Build Gemini's native generation configuration without letting a caller silently request
+ * structured output through prompt wording alone.  responseJsonSchema is optional because some
+ * legacy JSON callers only need the provider's object-mode guarantee; S15 passes its exact
+ * response schema when the repository can describe the contract. */
+export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, responseJsonSchema = null} = {}) {
+  const generationConfig = {maxOutputTokens: maxTokens || 2000};
+  if (jsonMode) {
+    generationConfig.responseMimeType = "application/json";
+    if (responseJsonSchema && typeof responseJsonSchema === "object" && !Array.isArray(responseJsonSchema)) {
+      generationConfig.responseJsonSchema = responseJsonSchema;
+    }
+  }
+  return generationConfig;
+}
+
 export function parseAlibabaStream(text) {
   const chunks = String(text || "").split(/\r?\n/)
     .filter((line) => line.startsWith("data:"))
@@ -846,7 +861,7 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, attemptCap, maxPhysicalAttempts }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseJsonSchema, attemptCap, maxPhysicalAttempts }) {
   const keys = geminiKeys(env);
   const buckets = geminiQuotaBuckets(env);
   const allowSharedQuotaInference = geminiSharedQuotaInferenceEnabled(env);
@@ -860,11 +875,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // jsonMode was previously accepted by callLlm() but never threaded through to the actual Gemini
   // request -- callers relied entirely on prompt wording to get JSON back. Flash models mostly
   // complied anyway, which hid the gap; Gemma (much smaller, wired in 2026-07-30 for triage) does
-  // not, producing near-constant "response did not parse as JSON" retries. responseMimeType is the
-  // API's native JSON-mode field (generateContent, all Gemini/Gemma models) -- use it whenever the
-  // caller actually wants JSON instead of leaving it to the model's own discretion.
-  const generationConfig = { maxOutputTokens: maxTokens || 2000 };
-  if (jsonMode) generationConfig.responseMimeType = "application/json";
+  // not, producing near-constant "response did not parse as JSON" retries. responseMimeType and
+  // responseJsonSchema are Gemini's native structured-output fields; use the schema when the
+  // caller has a concrete contract instead of leaving shape enforcement to prompt wording.
+  const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseJsonSchema});
   const body = { contents: [{ parts }], generationConfig };
 
   const allCombos = [];
@@ -1373,6 +1387,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
+        responseJsonSchema: input.responseJsonSchema,
         attemptCap: taskName === "media-review" ? 1 : undefined,
         // One logical review may use at most two physical project buckets.  This gives a
         // genuinely independent sibling a chance without walking all 19 keys/models after a

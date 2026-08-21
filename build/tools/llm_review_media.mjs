@@ -1058,6 +1058,54 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
 }
 
+// Gemini's native responseJsonSchema is an output-shape guard, not an evidence admission rule.
+// Keep the repository parser and review.mjs validator authoritative, but describe the exact S15
+// fields for the current candidate so a conforming provider does not spend a call on prose/fences.
+function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
+  const mustShowCount = Array.isArray(record.mustShow) ? record.mustShow.length : 0;
+  const mustAvoidCount = Array.isArray(record.mustAvoid) ? record.mustAvoid.length : 0;
+  const required = ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"];
+  const properties = {
+    verifiedContent: {type: "string", minLength: 20},
+    scorecard: {
+      type: "object", additionalProperties: false,
+      required: ["semantic", ...(isVideo ? ["action"] : []), "tone", "audienceFit", "editability", "quality"],
+      properties: {
+        semantic: {type: "number", minimum: 0, maximum: 10},
+        ...(isVideo ? {action: {type: "number", minimum: 0, maximum: 10}} : {}),
+        tone: {type: "number", minimum: 0, maximum: 10},
+        audienceFit: {type: "number", minimum: 0, maximum: 10},
+        editability: {type: "number", minimum: 0, maximum: 10},
+        quality: {type: "number", minimum: 0, maximum: 10},
+      },
+    },
+    reason: {type: "string", minLength: 20},
+    mustShowEvidence: {
+      type: "array", minItems: mustShowCount, maxItems: mustShowCount,
+      items: {type: "object", additionalProperties: false, required: ["requirement", "evidence"], properties: {requirement: {type: "string"}, evidence: {type: "string", minLength: 10}}},
+    },
+    mustAvoidEvidence: {
+      type: "array", minItems: mustAvoidCount, maxItems: mustAvoidCount,
+      items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}},
+    },
+  };
+  if (isVideo) {
+    required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
+    properties.actionVisibleFrom = {type: "number", minimum: 0};
+    properties.actionVisibleUntil = {type: "number", minimum: 0};
+    properties.hasCameraMotion = {type: "boolean"};
+  }
+  if (isAudio) {
+    required.push("auditioned", "audibleFrom", "audibleUntil");
+    properties.auditioned = {type: "boolean"};
+    properties.audibleFrom = {type: "number", minimum: 0};
+    properties.audibleUntil = {type: "number", minimum: 0};
+  }
+  if (candidate.provider === "youtube") properties.transformativeUseNote = {type: "string", minLength: 40};
+  if (candidate.relevanceWarning) properties.relevanceOverride = {type: "string", minLength: 40};
+  return {type: "object", additionalProperties: false, required, properties};
+}
+
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
 async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
   const built = buildReview(record, candidate);
@@ -1131,8 +1179,9 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
+  const responseJsonSchema = reviewResponseJsonSchema({record, candidate, isVideo, isAudio});
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record) }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record) }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
