@@ -1064,6 +1064,8 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
 function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   const mustShowCount = Array.isArray(record.mustShow) ? record.mustShow.length : 0;
   const mustAvoidCount = Array.isArray(record.mustAvoid) ? record.mustAvoid.length : 0;
+  const candidateDuration = Number(candidate.duration);
+  const maxActionSecond = Number.isFinite(candidateDuration) && candidateDuration > 0 ? candidateDuration + 0.25 : null;
   const required = ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"];
   const properties = {
     verifiedContent: {type: "string", minLength: 20},
@@ -1091,8 +1093,8 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   };
   if (isVideo) {
     required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
-    properties.actionVisibleFrom = {type: "number", minimum: 0};
-    properties.actionVisibleUntil = {type: "number", minimum: 0};
+    properties.actionVisibleFrom = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
+    properties.actionVisibleUntil = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
     properties.hasCameraMotion = {type: "boolean"};
   }
   if (isAudio) {
