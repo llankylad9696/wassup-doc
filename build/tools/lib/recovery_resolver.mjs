@@ -614,8 +614,14 @@ export function resolveRecovery({
   if (projectedFailureIndex >= 0) {
     const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
       priorId = projectedFailure.event?.lastProgressStage || null,
-      priorIndex = priorId ? rows.findIndex(row => row.id === priorId) : -1;
-    if (prior && priorIndex === projectedFailureIndex - 1) {
+      priorIndex = priorId ? rows.findIndex(row => row.id === priorId) : -1,
+      // Deterministic S15 hydration records progress in the failed stage while retaining the
+      // fingerprinted terminal-recovery history as the authoritative projection anchor. Keep
+      // this compatibility path narrower than ordinary same-stage terminal failures.
+      currentStageProgress = projectedFailure.id === "S15" &&
+        projectedFailure.event?.projectionSource === "active-supervisor-terminal-recovery-history" &&
+        priorId === projectedFailure.id;
+    if (prior && (priorIndex === projectedFailureIndex - 1 || currentStageProgress)) {
       first = projectedFailure;
       last = {
         ...prior,
