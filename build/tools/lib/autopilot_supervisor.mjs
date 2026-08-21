@@ -1732,7 +1732,7 @@ function hasProtectedApprovalAuthority(authority) {
 // create a new review/provider contract or authorize another bounded provider cycle.
 function isCursorProjectionOnlyAuthority(authority) {
   const reason = String(authority?.reason || "");
-  return /canonical cursor/i.test(reason) &&
+  return /\bcursor\b/i.test(reason) &&
     /projection/i.test(reason) &&
     !/provider|review contract|recovery contract|frontier|materialization/i.test(reason);
 }
