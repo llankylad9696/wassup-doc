@@ -11,7 +11,7 @@ import { GATE_FILES_HARDCODED } from "./gate_integrity.mjs";
 export const OX_PRIMARY_MODEL = "opencode-go/ox-alpha-free";
 const FORBIDDEN = /(?:^|\/)(?:runtime|jobs|reservations|inbox|completed|node_modules|\.git)(?:\/|$)|(?:^|\/)(?:\.env|.*\.key|.*\.pem)$/i;
 const NEVER_WRITE = new Set(["build/tools/lib/gate_integrity.mjs","build/tools/lib/build_delegation.mjs","build/tools/production_mode.mjs","build/gate_manifest.json"]);
-const RUNTIME_STATE = /^build\/(?:episode_cursor|stage_journal|STAGE_STATUS|production_mode|preflight(?:_|\.)|project_close|delivery_complete|RUN_SUMMARY|tool_invocation_log|analytics(?:\/|$))/i;
+const RUNTIME_STATE = /^build\/(?:episode_cursor|stage_journal|STAGE_STATUS|production_mode|media_plan|preflight(?:_|\.)|project_close|delivery_complete|RUN_SUMMARY|briefing_ack|tool_invocation_log|analytics(?:\/|$)|intake(?:\/|$)|recovery_failures(?:\/|$)|repair_briefs(?:\/|$)|runtime(?:\/|$)|.*\.tmp$)/i;
 const ALLOWED_ROOTS = ["build/", "production/", "scripts/"];
 const norm = value => String(value || "").replaceAll("\\", "/");
 const hashBytes = value => crypto.createHash("sha256").update(value).digest("hex");

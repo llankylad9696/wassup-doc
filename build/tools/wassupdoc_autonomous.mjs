@@ -53,8 +53,9 @@ export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
   const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
-  const npmCommand=process.platform==="win32"?"npm.cmd":"npm";
-  const result=spawn(npmCommand,["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
+  const npmScript=process.env.npm_execpath&&fs.existsSync(process.env.npm_execpath)?process.env.npm_execpath:path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
+  const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason];
+  const result=spawn(npmCommand,npmArgs,{cwd:root,encoding:"utf8",windowsHide:true,shell:!useNodeNpm&&process.platform==="win32",env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
   if(result.status!==0) throw new Error("delegated protected gate re-pin failed: "+String(result.stderr||result.stdout||"").trim());
   return {ok:true,commit,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
 }
