@@ -23,7 +23,8 @@ const packet=createReviewPacket({root:process.cwd(),task:workerTask,auditFinding
 let result={ok:false};
 try {
   const r=await runModelTask({root:process.cwd(),task:workerTask,callModel:async({model,metadata})=>{const raw=(await executeOpenCodeWorker({root:process.cwd(),model,metadata,prompt,maxTokens:Math.min(6000,Number(task.model?.maxTokens||4000))})).value; const parsed=JSON.parse(String(raw).trim()); if(parsed.refusal) throw new Error(parsed.refusal); return parsed;}});
-  if(r.ok){const proposal=r.results?.[0]?.value; result={ok:true,proposal,model:r.results?.[0]?.model||null,selectedModels:(r.selected||r.results||[]).map(x=>x.model).filter(Boolean)};}
+  if(r.ok && r.agreement!==false){const proposal=r.results?.[0]?.value; result={ok:true,proposal,model:r.results?.[0]?.model||null,selectedModels:(r.selected||r.results||[]).map(x=>x.model).filter(Boolean),agreement:r.agreement===true||r.selected?.length===1};}
+  else if(r.status==="worker-disagreement"){result={ok:false,status:r.status,error:r.reason||"independent worker results disagree",classification:"worker-disagreement",selectedModels:(r.selected||[]).map(x=>x.model).filter(Boolean)};}
   else result={ok:false,status:r.status,error:r.error||r.reason,nextEligibleAt:r.nextEligibleAt||null,classification:r.status==="deferred-rate-limit"?"provider-deferred":"nonretryable"};
 } catch(error){ result={ok:false,error:String(error.message||error),classification:"nonretryable"}; }
 const infrastructureAfter=runtimeSnapshot(), infrastructureWrites=[...new Set([...infrastructureBefore.keys(),...infrastructureAfter.keys()])].filter(rel=>infrastructureBefore.get(rel)!==infrastructureAfter.get(rel)).sort().map(rel=>({path:rel,beforeSha256:infrastructureBefore.get(rel)||null,afterSha256:infrastructureAfter.get(rel)||null}));

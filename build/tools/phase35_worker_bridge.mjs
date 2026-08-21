@@ -22,7 +22,8 @@ The current OpenCode catalog may contain other zero-cost models. When one is rel
 TASK PACKET (task.json):
 ${packetJson}`;
   const taskResult=await runModelTask({root,task,callModel:async({model,metadata})=>parseWorkerJson((await executeOpenCodeWorker({root,model,metadata,prompt})).value)});
-  if(taskResult.ok){const value=taskResult.results?.[0]?.value||{};result={...result,...value,usedModel:taskResult.results?.[0]?.model||null,selectedModels:(taskResult.selected||taskResult.results||[]).map(x=>x.model).filter(Boolean),degraded:false};}
+  if(taskResult.ok && taskResult.agreement!==false){const value=taskResult.results?.[0]?.value||{};result={...result,...value,usedModel:taskResult.results?.[0]?.model||null,selectedModels:(taskResult.selected||taskResult.results||[]).map(x=>x.model).filter(Boolean),agreement:taskResult.agreement===true||taskResult.selected?.length===1,degraded:false};}
+  else if(taskResult.status==="worker-disagreement") result={...result,ok:false,status:taskResult.status,reason:taskResult.reason||"independent worker results disagree",selectedModels:(taskResult.selected||[]).map(x=>x.model).filter(Boolean),degraded:true};
   else if(String(taskResult.status||"").startsWith("deferred")){result={...result,ok:false,status:taskResult.status,nextEligibleAt:taskResult.nextEligibleAt||null,provider:taskResult.provider||"opencode-go",reason:taskResult.reason||"provider rate limit",degraded:true};}
   else if(taskResult.error) result.error=taskResult.error;
 }

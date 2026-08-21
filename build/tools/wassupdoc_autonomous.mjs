@@ -45,12 +45,16 @@ export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,
   const suites=[runSuite({root,mode:"critical",args:["--critical"]}),runSuite({root,mode:"all",args:["--all"]}),runSuite({root,mode:"stress",args:["--stress","--rounds","5"]})];
   const head=git(root,["rev-parse","HEAD"]);
   if(head!==commit) throw new Error("protected validation ran against a different committed HEAD");
+  const dirtyProtected=git(root,["diff","--name-only","HEAD","--",...GATE_FILES_HARDCODED]).trim();
+  const statusProtected=git(root,["status","--porcelain=v1","--untracked-files=all","--",...GATE_FILES_HARDCODED]).trim();
+  if(dirtyProtected || statusProtected) throw new Error("delegated protected gate re-pin requires every protected source file to match the validated HEAD");
   const evidence={schemaVersion:1,status:"passed",commit,generatedAt:new Date().toISOString(),suites,protectedFiles:hashGateFiles(root)};
   validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
   const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
-  const result=spawn(process.execPath,[path.join(root,"build/tools/production_mode.mjs"),"--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
+  const npmCommand=process.platform==="win32"?"npm.cmd":"npm";
+  const result=spawn(npmCommand,["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
   if(result.status!==0) throw new Error("delegated protected gate re-pin failed: "+String(result.stderr||result.stdout||"").trim());
   return {ok:true,commit,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
 }
@@ -126,6 +130,10 @@ export async function repairSourceIsolated({root=process.cwd(),files=[],edit,val
     const changed=unique.filter(rel=>sha(path.join(root,rel))!==sha(path.join(workspace,rel)));
     const hardcoded=changed.filter(rel=>GATE_FILES_HARDCODED.includes(rel));
     if(!changed.length) return {ok:true,status:"no-source-change",changed,hardcoded:[],committed:null};
+    if(gitBacked) {
+      const patch=runGit(workspace,["diff","--binary","--no-ext-diff","--",...unique]);
+      return {ok:false,status:"specialist-proposal",specialist:true,changed,hardcoded,proposal:{schemaVersion:1,files:unique,changed,patch},reason:"specialist changes remain isolated for Ox review; canonical checkout was not modified"};
+    }
     for(const rel of changed) fs.copyFileSync(path.join(workspace,rel),path.join(root,rel));
     let committed;
     try {

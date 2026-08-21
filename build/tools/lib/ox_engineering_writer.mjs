@@ -11,6 +11,7 @@ import { GATE_FILES_HARDCODED } from "./gate_integrity.mjs";
 export const OX_PRIMARY_MODEL = "opencode-go/ox-alpha-free";
 const FORBIDDEN = /(?:^|\/)(?:runtime|jobs|reservations|inbox|completed|node_modules|\.git)(?:\/|$)|(?:^|\/)(?:\.env|.*\.key|.*\.pem)$/i;
 const NEVER_WRITE = new Set(["build/tools/lib/gate_integrity.mjs","build/tools/lib/build_delegation.mjs","build/tools/production_mode.mjs","build/gate_manifest.json"]);
+const RUNTIME_STATE = /^build\/(?:episode_cursor|stage_journal|STAGE_STATUS|production_mode|preflight(?:_|\.)|project_close|delivery_complete|RUN_SUMMARY|tool_invocation_log|analytics(?:\/|$))/i;
 const ALLOWED_ROOTS = ["build/", "production/", "scripts/"];
 const norm = value => String(value || "").replaceAll("\\", "/");
 const hashBytes = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -18,7 +19,7 @@ const hashFile = file => fs.existsSync(file) && fs.statSync(file).isFile() ? has
 
 function safeRelative(value) {
   const rel = norm(value).replace(/^\.\//, "");
-  if (!rel || path.posix.isAbsolute(rel) || rel.split("/").includes("..") || FORBIDDEN.test(rel) || NEVER_WRITE.has(rel) || !ALLOWED_ROOTS.some(prefix => rel.startsWith(prefix)))
+  if (!rel || path.posix.isAbsolute(rel) || rel.split("/").includes("..") || FORBIDDEN.test(rel) || RUNTIME_STATE.test(rel) || NEVER_WRITE.has(rel) || !ALLOWED_ROOTS.some(prefix => rel.startsWith(prefix)))
     throw new Error("Ox writer rejected unsafe source path " + (rel || "<empty>"));
   return rel;
 }

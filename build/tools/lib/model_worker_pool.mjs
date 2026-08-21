@@ -48,12 +48,13 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
     const value = await deterministic(task);
     if (value !== undefined) return {ok:true,deterministic:true,value,modelCalls:0};
   }
-  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task);
-  if (!force && s.taskFailures?.[base]) return {ok:false,degraded:true,error:"unchanged failed request is not retried"};
+  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
+  if (!force && !dynamicPoolTask && s.taskFailures?.[base]) return {ok:false,degraded:true,error:"unchanged failed request is not retried"};
   const sel=selectWorkers({root,task});
-  if (!sel.selected.length) return {ok:false,degraded:true,error:"OpenCode Go unavailable or no capable model is available",reason:sel.reason};
-  const results=[];
-  for (const pick of sel.selected) {
+  const selected=sel.selected.filter(pick=>force||!dynamicPoolTask||!s.taskFailures?.[taskFingerprint(task,pick.model)]);
+  if (!selected.length) return {ok:false,degraded:true,error:"OpenCode Go unavailable or no capable model is available",reason:sel.reason};
+  const results=[],failures=[];
+  for (const pick of selected) {
     const file=cacheFile(root,p,taskFingerprint(task,pick.model));
     if (!force && usable(file,task)) { results.push({...readJson(file,null),cacheHit:true,model:pick.model}); continue; }
     const row=s.models[pick.model] ||= {calls:0,failures:0,rateLimits:0,successRate:0,transportSuccesses:0,transportFailures:0,admissibleResponses:0,admissibilityFailures:0,admissibilityStatus:"unknown",contractHealthy:true};
@@ -68,10 +69,18 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
           const dim=observed.dimensions?.find(x=>x.kind===kind), amount=kind==="tokens"?Number(task.estimatedTokens||task.estimatedTokensPerTask||0):1;
           if (!dim || amount<=0 && kind==="tokens") continue;
           const reservation=reserveQuota(limits,{scopeKey:key,kind,amount:amount||1});
-          if (!reservation) { for (const held of reservations) releaseQuota(limits,held.reservationId); saveLimitState(root,limits,p.rateLimitStateFile); return {ok:false,status:"deferred-rate-limit",provider:"opencode-go",reason:kind+" quota reservation unavailable",nextEligibleAt:observed.eligibleAt||null}; }
+          if (!reservation) {
+            for (const held of reservations) releaseQuota(limits,held.reservationId);
+            saveLimitState(root,limits,p.rateLimitStateFile);
+            failures.push({ok:false,status:"deferred-rate-limit",provider:"opencode-go",model:pick.model,reason:kind+" quota reservation unavailable",nextEligibleAt:observed.eligibleAt||null});
+            reservations=[];
+            break;
+          }
           reservations.push(reservation);
         }
+        if (failures.at(-1)?.model===pick.model && failures.at(-1)?.status==="deferred-rate-limit") break;
       }
+      if (failures.at(-1)?.model===pick.model && failures.at(-1)?.status==="deferred-rate-limit") continue;
       saveLimitState(root,limits,p.rateLimitStateFile);
       const value=await callModel({model:pick.model,metadata:pick.metadata,task});
       row.transportSuccesses=(row.transportSuccesses||0)+1;
@@ -80,7 +89,8 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
         const contractFailureThreshold=Math.max(1,Number(p.routing?.dynamicPool?.contractFailureThreshold||3));
         row.admissibilityStatus=row.admissibilityFailures>=contractFailureThreshold?"unhealthy":"degraded"; row.contractHealthy=row.admissibilityFailures<contractFailureThreshold;
         saveState(root,p,s);
-        return {ok:false,status:row.contractHealthy?"provider-contract-invalid":"provider-contract-unhealthy",provider:"opencode-go",model:pick.model,reason:"worker response failed the declared output schema"};
+        failures.push({ok:false,status:row.contractHealthy?"provider-contract-invalid":"provider-contract-unhealthy",provider:"opencode-go",model:pick.model,reason:"worker response failed the declared output schema"});
+        continue;
       }
       row.admissibleResponses=(row.admissibleResponses||0)+1; row.admissibilityStatus="healthy"; row.contractHealthy=true;
       const out={ok:true,value,model:pick.model,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,modelCalls:1};
@@ -92,15 +102,32 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
       if (observation?.retryable) {
         row.rateLimits++;
         const e=observation.eligibleAt?{eligibleAt:observation.eligibleAt,source:observation.source,providerResetAt:null}:{...fallbackEligibility(row.rateLimits,now(),p.routing)};
-        if (e.terminal) { s.taskFailures[base]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model:pick.model,attempt:row.rateLimits}}; saveState(root,p,s); return {ok:false,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,provider,reason:"fallback retry budget exhausted"}; }
-        recordLimitObservation(root,{...observation,...e},{file:p.rateLimitStateFile}); saveState(root,p,s); return {ok:false,status:"deferred-rate-limit",nextEligibleAt:e.eligibleAt,provider,model:pick.model,reason:observation.classification};
+        if (e.terminal) {
+          const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
+          s.taskFailures[key]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model:pick.model,attempt:row.rateLimits}};
+          failures.push({ok:false,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,provider,model:pick.model,reason:"fallback retry budget exhausted"});
+          saveState(root,p,s);
+          continue;
+        }
+        recordLimitObservation(root,{...observation,...e},{file:p.rateLimitStateFile});
+        failures.push({ok:false,status:"deferred-rate-limit",nextEligibleAt:e.eligibleAt,provider,model:pick.model,reason:observation.classification});
+        saveState(root,p,s);
+        continue;
       }
-      s.taskFailures[base]={error:String(error.message)}; saveState(root,p,s); return {ok:false,error:String(error.message),provider,model:pick.model};
+      const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
+      s.taskFailures[key]={error:String(error.message)};
+      failures.push({ok:false,error:String(error.message),provider,model:pick.model});
+      saveState(root,p,s);
     } finally {
       if (reservations.length) { const limits=loadLimitState(root,p.rateLimitStateFile); for (const reservation of reservations) releaseQuota(limits,reservation.reservationId); saveLimitState(root,limits,p.rateLimitStateFile); }
     }
   }
   saveState(root,p,s);
-  return {ok:results.length===sel.selected.length,results,selected:sel.selected,agreement:results.length>1&&results.every(x=>JSON.stringify(x.value)===JSON.stringify(results[0].value)),escalate:false};
+  const agreement=results.length<=1||results.every(x=>JSON.stringify(x.value)===JSON.stringify(results[0].value));
+  const agreementRequired=selected.length>1&&(task.agreementRequired===true||task.risk==="high"||task.risk==="ambiguous");
+  if (results.length===selected.length && agreementRequired && !agreement) return {ok:false,status:"worker-disagreement",results,selected,failures,agreement:false,reason:"independent worker results disagree; no result was reduced arbitrarily",escalate:true};
+  if (results.length===selected.length) return {ok:true,results,selected,failures,agreement,escalate:false};
+  const first=failures[0]||{status:"worker-quorum-unmet",reason:"not every selected worker produced an admissible result"};
+  return {ok:false,status:results.length?"worker-quorum-unmet":first.status||"worker-failed",results,selected,failures,agreement,provider:first.provider,model:first.model,nextEligibleAt:first.nextEligibleAt||null,error:first.error||first.reason||"selected worker lanes did not produce an admissible result",escalate:true};
 }
 export function createWorkerPoolStatus(root=process.cwd()){const p=loadWorkerPolicy(root),c=loadModelCatalog(root),s=policyState(root,p),dir=path.join(root,p.cacheRoot),metadata=new Map((c.modelMetadata||[]).map(x=>[x.id,x]));return sanitizeSerialized({discoveredModelIds:c.models||[],authoritative:c.authoritative===true,stale:c.stale===true,metadataComplete:c.metadataComplete!==false,metadataMissingModelIds:c.metadataMissingModelIds||[],refreshError:c.refreshError||null,models:(c.models||[]).map(x=>{const m=typeof x==="string"?(metadata.get(x)||normalizeModelMetadata(x)):x;return{model:m.id,class:modelClass(m.id,p,m),inputCost:m.inputCost,outputCost:m.outputCost,costUnit:m.costUnit,apiStyle:m.apiStyle,enabled:modelClass(m.id,p,m)!=="unclassified",cooldownUntil:s.models?.[m.id]?.cooldownUntil||null};}),cacheStats:{entries:fs.existsSync(dir)?fs.readdirSync(dir).filter(x=>x.endsWith(".json")).length:0},concurrencyPolicy:p.routing.maxParallelByResource});}
