@@ -3087,8 +3087,8 @@ export class AutopilotSupervisor {
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
-            if (job.state?.failure?.classification === "invalid-manifest" ||
-                job.failure?.classification === "invalid-manifest") return false;
+            const terminalFailure = job.state?.failure || job.failure || {};
+            if (terminalFailure.classification === "invalid-manifest") return false;
             // Terminal reconciliation is deliberately deferred until after run() acquires
             // the lease; claim() must not write cursor or job state while merely scanning.
             return true;

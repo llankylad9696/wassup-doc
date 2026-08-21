@@ -642,6 +642,9 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
     },
     terminalRecovery: {reason: "bounded S15 legacy provenance recovery"},
   };
+  // Older intake reconciliation left a top-level invalid-manifest envelope behind; the
+  // current state.failure is authoritative once a valid terminal production result exists.
+  terminalResumeJob.failure = {classification: "invalid-manifest", message: "stale intake envelope"};
   fs.writeFileSync(path.join(terminalResumeDir, "job.json"), JSON.stringify(terminalResumeJob, null, 2));
   writeAt(terminalResumeRoot, "build/episode_cursor.json", {
     schemaVersion: 2,
