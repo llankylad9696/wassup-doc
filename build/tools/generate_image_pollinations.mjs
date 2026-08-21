@@ -28,6 +28,7 @@ import crypto from "node:crypto";
 import {download} from "./lib/http.mjs";
 import {loadEnv, requireCredential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
+import {assertTransparentRouteSupported, isTransparentImageArtifact, loadTransparentImagePolicy} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 
 const ROOT = process.cwd();
@@ -38,6 +39,7 @@ const packetFile = path.resolve(ROOT, value("--packet"));
 if (!value("--packet") || !fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:pollinations -- --packet build/image_prompts/<EPxxx>_b001.json");
 const packet = readJson(packetFile);
 if (packet.generationRoute !== "pollinations-api") throw new Error("Prompt packet is not approved for the Pollinations route");
+if (isTransparentImageArtifact(packet)) assertTransparentRouteSupported("pollinations-api", loadTransparentImagePolicy(ROOT));
 
 const env = loadEnv(ROOT);
 const useUnified = Boolean(String(env.POLLINATIONS_UNIFIED_API_KEY || "").trim());

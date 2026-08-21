@@ -378,6 +378,13 @@ export const GATE_FILES_HARDCODED = [
   "build/config/legacy_data_contract.json",
   "build/config/provider_registry.json",
   "build/config/generated_image_profile.json",
+  // Transparent image artifacts carry evidence-bearing alpha floors, route capability declarations,
+  // and durable completion semantics. Keep the contract and its regression together in the
+  // hardcoded tier so a future route cannot silently claim alpha support or relax the raster proof.
+  "build/config/transparent_image_artifact.json",
+  "build/tools/lib/image_artifacts.mjs",
+  "build/tools/lib/image_work_orders.mjs",
+  "build/tools/test_transparent_image_artifacts.mjs",
   "build/config/codex_image_routing.json",
   "build/tools/run_generated_residuals.mjs",
   "build/tools/test_codex_image_route.mjs",

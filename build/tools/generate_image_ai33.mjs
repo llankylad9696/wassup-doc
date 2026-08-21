@@ -4,6 +4,7 @@ import path from "node:path";
 import {createAi33Client} from "./lib/ai33_client.mjs";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson,writeJson,safeName,timestamp} from "./lib/files.mjs";
+import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 
 const ROOT=process.cwd();requireProductionReady(ROOT,"full");
@@ -38,7 +39,9 @@ if(!modelId){
 // landscape and made a shorts/portrait run require hand-editing this shared tool.
 const target=packet.target||{};
 if(!target.aspectRatio) throw new Error("Prompt packet has no target.aspectRatio — regenerate it with npm.cmd run image:prepare");
-const created=await client.postForm("/v1i/task/generate-image",{prompt:packet.prompt,model_id:modelId,generations_count:"1",model_parameters:{aspect_ratio:String(target.aspectRatio),resolution:String(target.resolution||"4K")}});
+const modelParameters={aspect_ratio:String(target.aspectRatio),resolution:String(target.resolution||"4K")};
+if(isTransparentImageArtifact(packet)) modelParameters.background="transparent";
+const created=await client.postForm("/v1i/task/generate-image",{prompt:packet.prompt,model_id:modelId,generations_count:"1",model_parameters:modelParameters});
 const completed=await client.poll(created,{timeoutMs:45*60*1000});
 const urls=client.imageOutputUrls(completed.task);
 if(!urls.length) throw new Error(`AI33 image task ${completed.taskId} completed without a downloadable image URL`);

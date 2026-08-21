@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "transparent-image",
+  "formats": ["png", "webp"],
+  "alpha": {
+    "decoded": true,
+    "minTransparentFraction": 0.005,
+    "minOpaqueFraction": 0.01
+  },
+  "preserveAlpha": true,
+  "compositor": "native-alpha-v1",
+  "minimumLongEdge": 1024,
+  "minimumShortEdge": 512,
+  "defaultTarget": {
+    "aspectRatio": "1:1",
+    "width": 1024,
+    "height": 1024
+  },
+  "generationRoutes": {
+    "codex-in-house": {
+      "supportsAlpha": true,
+      "requestMode": "prompt-and-png"
+    },
+    "ai33-api": {
+      "supportsAlpha": true,
+      "requestMode": "background-transparent"
+    },
+    "pollinations-api": {
+      "supportsAlpha": false,
+      "requestMode": "opaque-raster-only"
+    }
+  }
+}

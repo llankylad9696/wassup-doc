@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
+import {assertTransparentRouteSupported, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 
 const ROOT=process.cwd();
@@ -18,9 +19,12 @@ if(!Array.isArray(brief.factualConstraints)) throw new Error("Image brief factua
 if(/\b(TBD|TODO|PLACEHOLDER)\b/i.test(JSON.stringify(brief))) throw new Error("Image brief contains unresolved placeholders");
 if(!Array.isArray(brief.priorMissEvidence)||brief.priorMissEvidence.length<2) throw new Error("Generated reconstruction is last-resort: priorMissEvidence must record at least two completed relevant retrieval/designed-scene attempts");
 const profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
+const transparentPolicy=loadTransparentImagePolicy(ROOT);
 const agent=process.env.PRODUCTION_AGENT||"unknown";
 const route=value("--route")||(agent==="claude"?"ai33-api":agent==="codex"?"codex-in-house":"");
 if(!profile.routes[route]) throw new Error("Image route is unresolved. Set PRODUCTION_AGENT=claude|codex or pass --route ai33-api|pollinations-api|codex-in-house.");
+const transparent=isTransparentImageArtifact(brief);
+if(transparent) assertTransparentRouteSupported(route,transparentPolicy);
 for(const [index,evidence] of brief.priorMissEvidence.entries()) {
   if(!evidence||typeof evidence!=="object") throw new Error(`priorMissEvidence[${index}] must be an evidence object, not a claim string`);
   if(!evidence.provider||!["searched-zero-candidates","candidates-rejected","designed-scene-rejected"].includes(evidence.outcome)) throw new Error(`priorMissEvidence[${index}] requires provider and an audited outcome`);
@@ -36,8 +40,11 @@ if(new Set(brief.priorMissEvidence.map(item=>item.provider)).size<2) throw new E
 const style=String(profile.style||"").trim();
 const promptRequirements=Array.isArray(profile.promptRequirements)?profile.promptRequirements.filter(Boolean):[];
 if(!style||!promptRequirements.length) throw new Error("generated_image_profile.json must declare style and a non-empty promptRequirements[]");
-const target=profile.target||{};
+const target=transparent?(brief.target||transparentPolicy.defaultTarget||{}):(profile.target||{});
 if(!target.aspectRatio||!(Number(target.width)>0)||!(Number(target.height)>0)) throw new Error("generated_image_profile.json target must declare aspectRatio, width, and height");
+const transparentInstruction=transparent
+  ? "Generate a reusable floating overlay/cutout with a real decoded transparent alpha channel. Do not draw a checkerboard, gray matte, white matte, border, or background color into the pixels; the background must be transparent in the delivered PNG/WebP bytes. Preserve fine subject edges and internal semi-transparent edges."
+  : "";
 const prompt=[
   `${brief.scene}.`,
   `Historical setting: ${brief.dateOrEra}, ${brief.location}.`,
@@ -47,10 +54,13 @@ const prompt=[
   brief.weatherOrLighting?`Weather and lighting: ${brief.weatherOrLighting}.`:"",
   `House style: ${style}.`,
   promptRequirements.join(" "),
+  transparentInstruction,
   (brief.prohibitedElements||[]).join(". "),
-  `Compose full-frame ${target.aspectRatio} at ${profile.quality||"high"} quality for a ${target.width}x${target.height} production master.`
+  transparent
+    ? `Compose an isolated subject for a ${target.width}x${target.height} reusable overlay artifact at ${target.aspectRatio}.`
+    : `Compose full-frame ${target.aspectRatio} at ${profile.quality||"high"} quality for a ${target.width}x${target.height} production master.`
 ].filter(Boolean).join(" ");
-const packet={schemaVersion:1,modelFamily:profile.modelFamily,generationRoute:route,routeProvider:profile.routes[route].provider,quality:profile.quality,target:profile.target,episode:brief.episode,beatId:brief.beatId,intendedUse:brief.intendedUse,sourceType:"ai-reconstruction",historicalConstraints:brief.factualConstraints,sourceNotes:brief.sourceNotes,priorMissEvidence:brief.priorMissEvidence,prompt,disclosure:profile.disclosure,preparedAt:timestamp(),preparedBy:agent,status:"ready-for-generation"};
+const packet={schemaVersion:1,modelFamily:profile.modelFamily,generationRoute:route,routeProvider:profile.routes[route].provider,quality:profile.quality,target,episode:brief.episode,beatId:brief.beatId,intendedUse:brief.intendedUse,sourceType:"ai-reconstruction",historicalConstraints:brief.factualConstraints,sourceNotes:brief.sourceNotes,priorMissEvidence:brief.priorMissEvidence,prompt,disclosure:profile.disclosure,preparedAt:timestamp(),preparedBy:agent,status:"ready-for-generation",...(transparent?{artifactType:"transparent-image",artifactContract:transparentImageContract({artifactType:"transparent-image"},transparentPolicy)}:{})};
 const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${safeName(brief.beatId)}.json`);
 writeJson(out,packet);
 fs.writeFileSync(out.replace(/\.json$/, ".txt"),`${prompt}\n`);

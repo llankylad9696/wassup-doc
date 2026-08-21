@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
+import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -44,6 +45,26 @@ function youtubeCreditFor(assetPath) {
   const entry = HISTORY_MANIFEST_BY_FILE.get(String(assetPath).replaceAll("\\", "/"));
   if (!entry || entry.source !== "youtube") return null;
   return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
+}
+
+// A `story` prop is an ordinary secondary image unless its own artifact metadata proves that it
+// is a transparent cutout.  Do not label legacy opaque story assets as alpha artifacts merely
+// because they happen to use the same visual slot.  Registered generated-image metadata is the
+// canonical downstream proof; an explicit story contract is also accepted for future producers.
+const GENERATED_IMAGE_MANIFEST_FILE = path.join(ROOT, "assets", "generated", "generated_image_manifest.json");
+const GENERATED_IMAGE_ARTIFACT_BY_FILE = new Map();
+if (fs.existsSync(GENERATED_IMAGE_MANIFEST_FILE)) {
+  const generatedAssets = JSON.parse(fs.readFileSync(GENERATED_IMAGE_MANIFEST_FILE, "utf8")).assets || [];
+  for (const entry of generatedAssets) {
+    const key = String(entry.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
+    if (key) GENERATED_IMAGE_ARTIFACT_BY_FILE.set(key, entry);
+  }
+}
+function transparentStoryArtifact(item) {
+  const explicit = item?.storyArtifactContract || item?.storyArtifact || (item?.storyArtifactType ? {artifactType: item.storyArtifactType} : null);
+  if (isTransparentImageArtifact(explicit)) return true;
+  const key = `assets/${String(item?.story || "").replaceAll("\\", "/").replace(/^\.\//, "")}`;
+  return isTransparentImageArtifact(GENERATED_IMAGE_ARTIFACT_BY_FILE.get(key));
 }
 // DIMENSION-AWARE FRAMING (2026-08-06). Every media host in this file used to be a flat
 // `width:1920px;height:1080px;object-fit:cover`, which centre-crops any source that is not 16:9.
@@ -1814,9 +1835,15 @@ export function buildChapter(ch){
     }
     // story prop — secondary cutout floats opposite side briefly (data-driven via it.story + it.storyAt)
     if(it.story){ const ss=it.storyAt+0.0; const sv=Math.min(7, Q(next-ss-0.5));
+      const storyAsset = `assets/${String(it.story).replaceAll("\\", "/")}`;
+      const transparent = transparentStoryArtifact(it);
+      const artifactContract = transparent ? ' data-artifact-contract="transparent-image-v1"' : "";
+      const storyImageStyle = transparent
+        ? transparentArtifactCss(storyAsset)
+        : `background:url('${esc(storyAsset)}') center/contain no-repeat;`;
       const h=host(`story${it.n}`, rel(ss), sv, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="story${it.n}"><div style="position:absolute;left:192px;top:120px;width:560px;height:620px">
-        <div data-el="si" style="position:absolute;inset:0;background:url('assets/${it.story}') center/contain no-repeat;filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
+        <div data-el="si"${artifactContract} style="position:absolute;inset:0;${storyImageStyle}filter:drop-shadow(16px 28px 32px rgba(44,24,16,0.4))"></div>
       </div></div>`);
       life(h,0.5,0.6);
       tlines.push(`tl.fromTo('${h.csel} [data-el="si"]',{scale:0.9,opacity:0,y:30},{scale:1,opacity:1,y:0,duration:0.8,ease:'power2.out'},${A(h.e+0.1)});`);
