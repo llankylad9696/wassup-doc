@@ -342,6 +342,7 @@ export async function dispatchReviewGatewayLane({
   userText = "",
   media = [],
   jsonMode = true,
+  responseJsonSchema = null,
   maxTokens = 4000,
   transmissionAuthority = mediaReviewTransmissionAuthority,
   callReviewGatewayImpl = callReviewGateway,
@@ -372,6 +373,11 @@ export async function dispatchReviewGatewayLane({
       costUsd: 0,
     };
   }
+  const responseFormat = jsonMode
+    ? (responseJsonSchema && typeof responseJsonSchema === "object"
+      ? {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}}
+      : {type: "json_object"})
+    : null;
   const response = await callReviewGatewayImpl({
     root,
     gatewayId: lane.gatewayId,
@@ -381,7 +387,7 @@ export async function dispatchReviewGatewayLane({
     media,
     temperature: 0,
     maxTokens,
-    responseFormat: jsonMode ? {type: "json_object"} : null,
+    responseFormat,
   });
   recordReviewGatewayTransport(root, lane, response);
   if (!response?.ok) {

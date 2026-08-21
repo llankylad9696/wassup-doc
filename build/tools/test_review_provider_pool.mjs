@@ -59,6 +59,7 @@ const secondOrder = workConservingLaneOrder(lanes, "pool-test");
 assert.equal(firstOrder.length, 2);
 assert.notEqual(firstOrder[0].laneId, secondOrder[0].laneId, "independent work should rotate across healthy lanes");
 
+let successResponseFormat = null;
 const success = await dispatchReviewGatewayLane({
   root,
   lane: lanes[0],
@@ -66,8 +67,9 @@ const success = await dispatchReviewGatewayLane({
   purpose: "candidate-review",
   transmissionAuthority: authority,
   media,
+  responseJsonSchema: {type: "object", required: ["verdict"], properties: {verdict: {type: "string"}}, additionalProperties: false},
   userText: "return the strict review object",
-  callReviewGatewayImpl: async () => ({
+  callReviewGatewayImpl: async (request) => { successResponseFormat = request.responseFormat; return {
     ok: true,
     actualModel: "vision-a",
     requestId: "request-a",
@@ -75,12 +77,13 @@ const success = await dispatchReviewGatewayLane({
     usage: {inputTokens: 3, outputTokens: 4, totalTokens: 7},
     actualCostUsd: 0.0001,
     latencyMs: 8,
-  }),
+  }; },
 });
 assert.equal(success.fallback, undefined);
 assert.equal(success.authoredBy.provider, "bluesminds");
 assert.equal(success.authoredBy.model, "vision-a");
 assert.equal(success.authoredBy.transmissionAuthority.secretsAllowed, false);
+assert.deepEqual(successResponseFormat, {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: {type: "object", required: ["verdict"], properties: {verdict: {type: "string"}}, additionalProperties: false}}}, "the exact S15 schema must reach OpenAI-compatible gateway adapters");
 let health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
 assert.equal(health.transport.successes, 1);
 assert.equal(health.admissibility.rejectedResponses, 0, "transport success must not imply admissibility");
