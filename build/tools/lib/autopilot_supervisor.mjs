@@ -2613,7 +2613,36 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   }
   if (typedAssignmentActionRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
-    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+    // The ledger-miss scope correction is the immediately preceding bounded route for this
+    // current-batch residual. When the resulting failure carries the exact same committed
+    // engine contract and receipt lineage, continue once under that already-authorized
+    // production-recovery claim. Keep the newer-commit requirement as the default for every
+    // unbound, provenance-less, cross-authority, wrong-batch, or otherwise unrelated case.
+    const priorScopeCorrectionAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+    const terminalRecoveryHistory = [
+      ...(Array.isArray(state.terminalRecoveryHistory) ? state.terminalRecoveryHistory : []),
+      state.terminalRecovery,
+    ].filter(entry => entry && Number.isFinite(Date.parse(entry.attemptedAt || 0)));
+    const interveningRecovery = terminalRecoveryHistory.some(entry => {
+      const attemptedAt = Date.parse(entry.attemptedAt);
+      return entry !== state.terminalRecovery && attemptedAt > priorScopeCorrectionAt && attemptedAt < terminalFailureAt;
+    });
+    const currentBatchHash = failure.batchHash;
+    const hasCurrentBatch = typeof currentBatchHash === "string" && /^[a-f0-9]{64}$/i.test(currentBatchHash) &&
+      currentBatchHash === state.qualityGapRecovery?.batchHash;
+    const latestRecoveryAt = terminalRecoveryHistory.reduce((latest, entry) => Math.max(latest, Date.parse(entry.attemptedAt)), 0);
+    const sameEngineCurrentBatchContinuation =
+      failure.engineContract?.commit === authority.commit &&
+      state.terminalRecovery?.authorityCommit === authority.commit &&
+      state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" &&
+      Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 0 &&
+      Number.isFinite(priorScopeCorrectionAt) && Number.isFinite(terminalFailureAt) &&
+      terminalFailureAt > priorScopeCorrectionAt &&
+      !interveningRecovery &&
+      priorScopeCorrectionAt === latestRecoveryAt &&
+      hasCurrentBatch;
+    if (!sameEngineCurrentBatchContinuation &&
+        (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "assignment/action recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 assignment/action residual recovery", failureFingerprint};
   }

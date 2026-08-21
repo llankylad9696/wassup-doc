@@ -1008,5 +1008,48 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 typed residual queue boundary"}}}, authority).eligible, false, "unrelated typed recovery reason remains closed");
   assert.equal(terminalRepairEligibility({...job, state: {...job.state, failure: {...failure, engineContract: undefined}}}, authority).eligible, false, "missing current engine provenance remains closed");
 }
+// Assignment/action residual recovery may continue once under the exact same current engine
+// contract after the immediately preceding ledger-miss scope correction. The exception is
+// lineage- and batch-bound; it must not turn a generic same-commit resume into recovery authority.
+{
+  const batchHash = "c".repeat(64), failure = {
+    classification: "review-resourcing-exhausted",
+    stage: "S15",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    batchHash,
+    recordedAt: "2026-08-21T15:54:53.663Z",
+    engineContract: {commit: "current-assignment-engine"},
+    gapTaxonomy: {globalAssignmentConflict: 13, videoActionWindowMissing: 4, providerCoverageIncomplete: 0, providerDeferred: 0, reviewNotCompleted: 0},
+  };
+  const job = {episode: "EP002", state: {
+    status: "failed-nonretryable",
+    lastProgressStage: "S14",
+    failure,
+    terminalRecovery: {
+      attemptedAt: "2026-08-21T15:54:00.000Z",
+      authorityCommit: "current-assignment-engine",
+      reason: "bounded S15 targeted ledger-miss scope correction",
+    },
+    qualityGapRecovery: {
+      batchHash,
+      aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+      typedRecovery: {status: "exhausted", repairAttempts: 1, frontierOnlyAttempts: 1, ledgerHydrationAttempts: 1, ledgerMissReviewAttempts: 1, ledgerMissScopeCorrectionAttempts: 1, assignmentActionAttempts: 0, actionWindowAttempts: 0},
+    },
+  }};
+  const authority = {ok: true, commit: "current-assignment-engine", pinnedAt: Date.parse("2026-08-21T15:53:27.925Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority).reason, "bounded S15 assignment/action residual recovery", "exact same-engine ledger-miss lineage opens one assignment/action pass");
+  assert.equal(terminalRepairEligibility(job, authority).eligible, true, "same-engine assignment/action continuation is eligible");
+  assert.equal(terminalRepairEligibility(job, {...authority, recoveryCapabilities: []}).eligible, false, "build-only authority cannot use same-engine continuation");
+  assert.equal(terminalRepairEligibility(job, {...authority, commit: "other-engine"}).eligible, false, "different authority commit cannot use same-engine continuation");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, failure: {...failure, engineContract: undefined}}}, authority).eligible, false, "missing provenance remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, authorityCommit: "other-engine"}}}, authority).eligible, false, "cross-authority receipt remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 typed residual queue boundary"}}}, authority).eligible, false, "wrong prior recovery reason remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, attemptedAt: "2026-08-21T15:55:00.000Z"}}}, authority).eligible, false, "non-chronological receipt remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: "d".repeat(64)}}}, authority).eligible, false, "wrong current batch remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, assignmentActionAttempts: 1}}}}, authority).eligible, false, "assignment/action continuation remains one-shot");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, failure: {...failure, batchHash: undefined}, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: undefined}}}, authority).eligible, false, "missing batch provenance remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, attemptedAt: undefined}}}, authority).eligible, false, "missing receipt timestamp remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecoveryHistory: [{attemptedAt: "2026-08-21T15:54:30.000Z", reason: "intervening recovery"}]}}, authority).eligible, false, "intervening recovery history remains closed");
+}
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");
