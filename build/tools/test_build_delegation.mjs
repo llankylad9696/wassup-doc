@@ -36,7 +36,7 @@ try {
   const authorizedMedia=readBuildDelegation(root).mediaReviewTransmission;
   assert.throws(()=>revokeMediaReviewTransmission({root,actor:"user",reason:"User actor must not directly perform delegated revocation."}),/PRODUCTION_AGENT=agent/,"media transmission revocation remains agent-attributed");
   assert.throws(()=>revokeMediaReviewTransmission({root,actor:"agent",reason:"too short"}),/substantive/,"media transmission revocation requires an auditable reason");
-  const revokedMedia=revokeMediaReviewTransmission({root,actor:"agent",reason:"Bounded EP002 S15 review outcome recorded; close transmission scope now."});
+  const revokedMedia=revokeMediaReviewTransmission({root,actor:"agent",reason:`Bounded ${episode} S15 review outcome recorded; close transmission scope now.`});
   assert.equal(revokedMedia.revoked,true,"temporary media transmission authorization is revoked explicitly");
   const revokedState=readBuildDelegation(root),revokedAuthorization=revokedState.mediaReviewTransmission;
   assert.equal(revokedState.status,"active","revoking media transmission does not revoke standing build authority");
@@ -46,9 +46,9 @@ try {
   assert.deepEqual(revokedAuthorization.episodeScope,authorizedMedia.episodeScope,"media revocation preserves episode scope");
   assert.deepEqual(revokedAuthorization.allowedPurposes,authorizedMedia.allowedPurposes,"media revocation preserves purpose scope");
   assert.deepEqual(revokedAuthorization.allowedProviders,authorizedMedia.allowedProviders,"media revocation preserves provider scope");
-  assert.equal(revokedAuthorization.revokedBy,"agent"); assert.match(revokedAuthorization.revokeReason,/Bounded EP002/);
+  assert.equal(revokedAuthorization.revokedBy,"agent"); assert.match(revokedAuthorization.revokeReason,/Bounded EP\d{3}/);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"}),null,"revoked transmission is denied at the authority boundary");
-  assert.equal(revokeMediaReviewTransmission({root,actor:"agent",reason:"Repeat bounded EP002 S15 transmission revocation safely."}).revoked,false,"media transmission revocation is idempotent");
+  assert.equal(revokeMediaReviewTransmission({root,actor:"agent",reason:`Repeat bounded ${episode} S15 transmission revocation safely.`}).revoked,false,"media transmission revocation is idempotent");
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/requires an explicit episode scope/,"scoped delegated gate authority requires an explicit episode");
   const authority=resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode});
   assert.equal(authority.kind,"delegated"); assert.equal(authority.actor,"agent"); assert.equal(authority.delegation.delegationId,state.delegationId);
