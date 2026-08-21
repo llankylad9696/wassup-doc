@@ -82,7 +82,25 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
       }
       catch { return null; }
     })
-    .filter(item => item?.job?.episode === episode && item.failure?.stage === stage.id);
+    .filter(item => {
+      if (item?.job?.episode !== episode) return false;
+      if (item.failure?.stage === stage.id) return true;
+      // Targeted source-refresh completion advances the deterministic S14 boundary while
+      // retaining the fingerprinted S15 failure as its recovery anchor.  Do not discard that
+      // valid mixed-stage projection merely because the historical failure belongs to S15.
+      const state = item.job?.state || {}, targeted = state.qualityGapRecovery?.targetedSourceRefresh || {};
+      return stage.id === "S14" &&
+        (state.status === "claimed" || state.status === "repair-required") &&
+        state.lastProgressStage === "S14" &&
+        state.terminalRecovery?.stage === "S15" &&
+        state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" &&
+        targeted.status === "completed" &&
+        /^[a-f0-9]{64}$/i.test(String(targeted.resultingBatchHash || "")) &&
+        Array.isArray(targeted.freshNames) && targeted.freshNames.length > 0 &&
+        Number(targeted.freshCandidateCount) >= targeted.freshNames.length &&
+        Number.isFinite(Date.parse(targeted.completedAt || "")) &&
+        !state.terminalRecoveryProgress?.failedStage;
+    });
   if (matches.length !== 1) return null;
   const { dir, job, failure, recoveryFailure } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
@@ -93,7 +111,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
   const targetedSourceRefreshProgress = stage.id === "S14" &&
     (status === "claimed" || status === "repair-required") &&
     job.state?.lastProgressStage === "S14" &&
-    job.state?.terminalRecovery?.stage === "S14" &&
+    ["S14", "S15"].includes(String(job.state?.terminalRecovery?.stage || "")) &&
     job.state?.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" &&
     targeted.status === "completed" &&
     /^[a-f0-9]{64}$/i.test(String(targeted.resultingBatchHash || "")) &&
