@@ -1925,10 +1925,11 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
     failure?.message === "history:strips exit: exit 1" &&
     state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" &&
     state.terminalRecoveryProgress?.failedStage === "targeted-source-refresh-artifacts";
+  const batchHash = artifactMaterializationFailure ? targeted.resultingBatchHash : failure?.batchHash;
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || (!priorFrontierFailure && !artifactMaterializationFailure) ||
-      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(batchHash || "")) ||
       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
-      targeted.status !== "completed" || targeted.resultingBatchHash !== failure.batchHash ||
+      targeted.status !== "completed" || targeted.resultingBatchHash !== batchHash ||
       state.deferredWorker || quality.transportDeferred ||
       Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
       Number(failure.gapTaxonomy?.reviewNotCompleted || 0) !== 0) return null;
@@ -1936,9 +1937,9 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
     const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
     const frontier = readJson(path.join(root, "assets/history/_review/frontier_expansion.json"));
     const manifest = readJson(path.join(root, "assets/history/_review/targeted_source_refresh.json"));
-    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
-        frontier?.episode !== job.episode || frontier.batchHash !== failure.batchHash ||
-        manifest?.episode !== job.episode || manifest.resultingBatchHash !== failure.batchHash ||
+    if (candidates?.episode !== job.episode || candidates.batchHash !== batchHash ||
+        frontier?.episode !== job.episode || frontier.batchHash !== batchHash ||
+        manifest?.episode !== job.episode || manifest.resultingBatchHash !== batchHash ||
         manifest.refreshState !== "completed" || !Array.isArray(frontier.pairs) || !frontier.pairs.length) return null;
     const preservedByName = new Map((manifest.rows || []).map(row => [row.name, new Set(row.priorCandidateIds || [])]));
     const pairs = frontier.pairs.filter(pair => pair?.name && pair?.candidateId && preservedByName.has(pair.name) && !preservedByName.get(pair.name).has(pair.candidateId));
@@ -1947,7 +1948,7 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
     if (!pairs.every(pair => candidateIds.has(pair.candidateId))) return null;
     const names = [...new Set(pairs.map(pair => pair.name))].sort();
     if (JSON.stringify(names) !== JSON.stringify([...(targeted.freshNames || [])].sort())) return null;
-    return {batchHash: failure.batchHash, names, pairs, manifest: path.relative(root, "assets/history/_review/targeted_source_refresh.json").replaceAll("\\", "/")};
+    return {batchHash, names, pairs, manifest: path.relative(root, "assets/history/_review/targeted_source_refresh.json").replaceAll("\\", "/")};
   } catch { return null; }
 }
 
@@ -4437,7 +4438,7 @@ export class AutopilotSupervisor {
         if (deferred || !materialized?.ok) {
           const classification = deferred ? "provider-retryable" : (materialized?.classification || "nonretryable");
           const deferredAt = deferred ? (materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: materialized.nextEligibleAt, provider: materialized.provider, nowMs: this.now()})) : null;
-          this.persist(dir, job, {status: deferred ? "claimed" : statusForFailure(classification), deferredWorker: deferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: materialized.provider || null, reason: materialized.reason || "provider cooldown during targeted source-refresh artifact follow-up", recordedAt: this.timestamp()} : null, failure: deferred ? null : {classification, stage: "S14", message: materialized?.error || "targeted source-refresh artifact follow-up failed", recordedAt: this.timestamp()}, terminalRecoveryProgress: {failedStage: "targeted-source-refresh-artifacts"}});
+          this.persist(dir, job, {status: deferred ? "claimed" : statusForFailure(classification), deferredWorker: deferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: materialized.provider || null, reason: materialized.reason || "provider cooldown during targeted source-refresh artifact follow-up", recordedAt: this.timestamp()} : null, failure: deferred ? null : {classification, stage: "S14", message: materialized?.error || "targeted source-refresh artifact follow-up failed", batchHash: followup.batchHash, recordedAt: this.timestamp()}, terminalRecoveryProgress: {failedStage: "targeted-source-refresh-artifacts"}});
           return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: "targeted-source-refresh-followup-artifacts-failed", nextEligibleAt: deferredAt || null};
         }
         const owner = "autopilot-supervisor";

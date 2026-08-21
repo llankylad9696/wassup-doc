@@ -73,6 +73,11 @@ assert.match(sourcingSource, /const gapNames = targetedSourceRefreshByName\.size
   const artifactFollowup=targetedSourceRefreshFollowupEligibility({root:fixtureRoot,job:artifactFailureJob,failure:{stage:"S14",classification:"nonretryable",message:"history:strips exit: exit 1",batchHash,gapTaxonomy:{videoActionWindowMissing:0,reviewNotCompleted:0}}});
   assert.deepEqual(artifactFollowup?.pairs,[{name,candidateId:"fresh-candidate"}],"targeted refresh follow-up can resume its exact failed artifact materialization boundary");
   assert.deepEqual(targetedSourceRefreshFollowupEligibility({root:fixtureRoot,job:artifactFailureJob,failure:{stage:"S14",classification:"nonretryable",message:"history:strips exit: exit 1",batchHash,gapTaxonomy:{videoActionWindowMissing:0,reviewNotCompleted:0}}}),artifactFollowup,"artifact follow-up eligibility is deterministic for the same durable failure receipt");
+  const artifactTerminalJob={...artifactFailureJob,state:{...artifactFailureJob.state,status:"failed-nonretryable",failure:{stage:"S14",classification:"nonretryable",message:"history:strips exit: exit 1",batchHash,recordedAt:"2026-08-20T00:00:00.000Z",gapTaxonomy:{videoActionWindowMissing:0,reviewNotCompleted:0}}}};
+  const targetedAuthority={ok:true,commit:"new-targeted-refresh-contract",pinnedAt:Date.parse("2026-08-21T00:00:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test"};
+  assert.equal(terminalRepairEligibility(artifactTerminalJob,targetedAuthority,{root:fixtureRoot}).reason,"bounded S15 targeted source-refresh artifact follow-up","targeted artifact failure is selected before generic S14 terminal handling");
+  const legacyArtifactTerminalJob={...artifactFailureJob,state:{...artifactFailureJob.state,status:"failed-nonretryable",failure:{stage:"S14",classification:"nonretryable",message:"history:strips exit: exit 1",recordedAt:"2026-08-20T00:00:00.000Z",gapTaxonomy:{videoActionWindowMissing:0,reviewNotCompleted:0}}}};
+  assert.equal(terminalRepairEligibility(legacyArtifactTerminalJob,targetedAuthority,{root:fixtureRoot}).reason,"bounded S15 targeted source-refresh artifact follow-up","artifact follow-up derives its batch from the immutable refresh receipt when the child failure predates batch propagation");
   fs.rmSync(fixtureRoot, {recursive:true, force:true});
 }
 {
