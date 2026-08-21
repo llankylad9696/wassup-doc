@@ -30,7 +30,14 @@ const terminalRecoveryFailure = (state) => {
   return [...state.failureHistory].reverse().find(entry =>
     entry?.stage === recovery.stage &&
     entry?.recordedAt === recovery.failureRecordedAt &&
-    failureFingerprint(entry) === recovery.failureFingerprint
+    (failureFingerprint(entry) === recovery.failureFingerprint || (() => {
+      // The supervisor appends preservation metadata after recording the immutable failure
+      // fingerprint. Remove only that known envelope field; arbitrary history reshaping remains
+      // ineligible and therefore fail-closed.
+      if (!Object.prototype.hasOwnProperty.call(entry, "preservedAt")) return false;
+      const {preservedAt: _preservedAt, ...historicalFailure} = entry;
+      return failureFingerprint(historicalFailure) === recovery.failureFingerprint;
+    })())
   ) || null;
 };
 const evidenceFor = (stage, episode) =>
