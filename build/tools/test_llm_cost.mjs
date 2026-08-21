@@ -28,6 +28,16 @@ const check = (name, fn) => {
 
 console.log("LLM COST TELEMETRY");
 
+check("media review keeps Lite primary but has a bounded stronger Gemini contract route", () => {
+  const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+  assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite");
+  assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash");
+  assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
+  assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);
+  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
+  assert.match(source, /taskName === "media-review"[\s\S]*?JSON\.parse[\s\S]*?media-review-strong/, "invalid JSON must escalate once to the stronger route");
+});
+
 check("host capability probe proves write/rename and lock paths without provider calls", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-host-capability-"));
   try {

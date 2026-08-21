@@ -691,6 +691,19 @@ async function runMediaReviewTask(input) {
     reviewMetrics.providerDispatches += 1;
     primary = await runLlmTask(ROOT, taskName, input);
     const model = ROUTING.tasks?.[taskName]?.model || "";
+    // A successful Lite transport response that is not JSON is a lane-level contract failure,
+    // not a semantic miss.  Use the one qualified stronger Gemini route before the bounded parser
+    // retry asks the same model again; the strict parser and ledger remain the admission authority.
+    if (taskName === "media-review" && !primary?.fallback && input.jsonMode) {
+      let strictJson = false;
+      try { const value = JSON.parse(String(primary?.text || "")); strictJson = Boolean(value && typeof value === "object"); }
+      catch { strictJson = false; }
+      if (!strictJson) {
+        reviewMetrics.reviewTaskCalls += 1;
+        reviewMetrics.providerDispatches += 1;
+        primary = await runLlmTask(ROOT, "media-review-strong", input);
+      }
+    }
     if (QWEN_MEDIA_ENABLED && nativeMedia) {
       if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
       else noteQwenSuccess(taskName, model, primary);
