@@ -1727,6 +1727,16 @@ function hasProtectedApprovalAuthority(authority) {
     (authority?.pinnedBy === "agent" && authority?.authority === "delegated-by-user" && authority?.delegationId);
 }
 
+// A control-plane cursor projection repair is intentionally not S15 recovery authority.
+// The gate pin proves that the projection fix is committed and reviewed, but it does not
+// create a new review/provider contract or authorize another bounded provider cycle.
+function isCursorProjectionOnlyAuthority(authority) {
+  const reason = String(authority?.reason || "");
+  return /canonical cursor/i.test(reason) &&
+    /projection/i.test(reason) &&
+    !/provider|review contract|recovery contract|frontier|materialization/i.test(reason);
+}
+
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {
   const file = path.join(root, "build", "gate_manifest.json");
   if (!fs.existsSync(file)) return {ok: false, reason: "missing gate manifest"};
@@ -1903,6 +1913,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
+  if (isCursorProjectionOnlyAuthority(authority))
+    return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))

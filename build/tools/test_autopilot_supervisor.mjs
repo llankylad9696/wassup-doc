@@ -654,6 +654,9 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   delete contemporary.state.terminalRecovery;
   assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: contemporary, authority}).eligible, false, "contemporary missing provenance without legacy lineage remains ineligible");
   assert.equal(terminalRepairEligibility(contemporary, authority, {root: r}).eligible, false, "generic terminal replay remains prohibited when the legacy proof is absent");
+  const cursorProjectionAuthority = {...authority, reason: "Refresh the canonical cursor after durable terminal supervisor failures while preserving primary S15 failure provenance as a secondary projection condition."};
+  assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).eligible, false, "cursor projection repair cannot reopen an unchanged S15 terminal failure");
+  assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).reason, "cursor projection repair does not authorize terminal recovery", "cursor-only authority reports a typed non-recovery boundary");
   const nonS15 = JSON.parse(JSON.stringify(job));
   nonS15.state.failure.stage = "S14";
   assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: nonS15, authority}).eligible, false, "non-S15 legacy failures do not enter the S15 compatibility route");
