@@ -89,6 +89,44 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(terminalRepairEligibility(legacyArtifactTerminalJob,targetedAuthority,{root:fixtureRoot}).reason,"bounded S15 targeted source-refresh artifact follow-up","artifact follow-up derives its batch from the immutable refresh receipt when the child failure predates batch propagation");
   fs.rmSync(fixtureRoot, {recursive:true, force:true});
 }
+// A consumed assignment/action pass must not strand an independent, current-batch
+// review-not-completed checkpoint frontier. The checkpoint route remains bounded and must
+// refuse active action rows, over-consumed counters, or a foreign candidate batch.
+{
+  const checkpointRoot = fs.mkdtempSync(path.join(os.tmpdir(), "checkpoint-frontier-recovery-"));
+  const batchHash = "e".repeat(64);
+  const candidateFile = path.join(checkpointRoot, "assets", "history", "_review", "candidates.json");
+  fs.mkdirSync(path.dirname(candidateFile), {recursive: true});
+  fs.writeFileSync(candidateFile, JSON.stringify({schemaVersion: 1, episode: "EP002", batchHash, items: {}}));
+  const failure = {
+    stage: "S15",
+    classification: "review-resourcing-exhausted",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    batchHash,
+    recordedAt: "2026-08-21T22:07:21.390Z",
+    engineContract: {commit: "prior-review-frontier-engine"},
+    gapTaxonomy: {reviewNotCompleted: 189, globalAssignmentConflict: 1, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0},
+  };
+  const job = {episode: "EP002", state: {
+    status: "failed-nonretryable",
+    lastProgressStage: "S14",
+    failure,
+    qualityGapRecovery: {
+      aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+      gapFile: "assets/history/_review/shortlist_gaps.json",
+      batchHash,
+      typedQueues: {actionWindow: [], assignmentConflict: [{name: "assignment-residual"}], ambiguousReview: [{name: "review-residual"}]},
+      typedRecovery: {status: "exhausted", repairAttempts: 1, frontierOnlyAttempts: 1, ledgerHydrationAttempts: 1, checkpointRebuildAttempts: 0, checkpointMarkerAttempts: 0, checkpointMarkerReplayAttempts: 0, assignmentActionAttempts: 1, actionWindowAttempts: 1},
+    },
+  }};
+  const authority = {ok: true, commit: "current-review-frontier-engine", pinnedAt: Date.parse("2026-08-21T23:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root: checkpointRoot}).reason, "bounded S15 checkpoint-rebuild recovery", "independent review checkpoint can continue after a separate assignment/action pass");
+  assert.equal(terminalRepairEligibility(job, authority, {root: checkpointRoot}).eligible, true, "current-batch review checkpoint recovery is eligible exactly once");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedQueues: {actionWindow: [{name: "active-action"}]}}}}, authority, {root: checkpointRoot}).eligible, false, "active action rows keep checkpoint recovery closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, assignmentActionAttempts: 2}}}}, authority, {root: checkpointRoot}).eligible, false, "over-consumed assignment/action lineage keeps checkpoint recovery closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: "f".repeat(64)}}}, authority, {root: checkpointRoot}).eligible, false, "foreign current batch keeps checkpoint recovery closed");
+  fs.rmSync(checkpointRoot, {recursive: true, force: true});
+}
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};

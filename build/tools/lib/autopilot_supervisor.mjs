@@ -2253,6 +2253,43 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   }
   const noDownstreamResidualRecovery = Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 0 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0;
+  // Checkpoint recovery is an independent continuation for a still-open, current-batch
+  // REVIEW_NOT_COMPLETED frontier.  A prior bounded assignment/action pass may have consumed
+  // its own queue while leaving this review frontier untouched; treating those counters as a
+  // global veto strands the exact checkpoint behind a truthful terminal stop.  Keep the
+  // reopened scope one-shot, current-batch, provider-free and action-free so this cannot become
+  // generic S15 replay or erase the separate assignment residual.
+  const checkpointReviewFrontierRecovery = (
+    noDownstreamResidualRecovery &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted >= 100
+  ) || (
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+    Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) === 0 &&
+    Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
+    Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) < 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) < 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) < 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) <= 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) <= 1 &&
+    (!Array.isArray(state.qualityGapRecovery?.typedQueues?.actionWindow) || state.qualityGapRecovery.typedQueues.actionWindow.length === 0) &&
+    !state.deferredWorker &&
+    !state.qualityGapRecovery?.transportDeferred &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
+    (() => {
+      if (!context.root || !job.episode || !state.qualityGapRecovery?.batchHash) return false;
+      try {
+        const candidates = readJson(path.join(context.root, "assets", "history", "_review", "candidates.json"));
+        return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
+      } catch { return false; }
+    })()
+  );
   const typedFrontierExhaustionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) < 1;
@@ -2313,23 +2350,20 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
       } catch { return false; }
     })();
-  const typedCheckpointRebuildRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
-    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+  const typedCheckpointRebuildRepair = checkpointReviewFrontierRecovery &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) < 1;
-  const typedCheckpointMarkerRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
-    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+  const typedCheckpointMarkerRepair = checkpointReviewFrontierRecovery &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) < 1;
-  const typedCheckpointMarkerReplay = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
-    failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+  const typedCheckpointMarkerReplay = checkpointReviewFrontierRecovery &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
