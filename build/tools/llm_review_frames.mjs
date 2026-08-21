@@ -14,9 +14,14 @@ import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
-import { REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { loadEnv } from "./lib/env.mjs";
+import { configuredGeminiKeyCount, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
+const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
+  keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
+  sharedScope: recentGeminiSharedScopeSignal(ROOT),
+});
 const argv = process.argv.slice(2);
 const EP = (argv.find((a) => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "").toUpperCase();
 if (!EP) { console.error("usage: llm_review_frames.mjs <EPxxx>"); process.exit(2); }
@@ -123,7 +128,7 @@ const run = async () => {
     verdicts[index] = { beat: frame.beat, frame: frame.frame, frameSha256: frame.frameSha256, reviewInputSha256:inputHashFor(frame), verdict: parsed.verdict, note: parsed.note, authoredBy: result.authoredBy };
     console.log(`  ${parsed.verdict === "PASS" ? "✓" : "✘"} ${frame.beat}: ${String(parsed.note || "").slice(0, 90)}...`);
     flush();
-  }, REVIEW_CONCURRENCY);
+  }, MEDIA_REVIEW_LANES);
 
   flush();
   console.log(`\nllm_review_frames: wrote ${verdicts.filter(Boolean).length} verdict(s) to ${path.relative(ROOT, PASS)}. Run: node build/tools/audit_semantic_frames.mjs ${EP} --verify`);
