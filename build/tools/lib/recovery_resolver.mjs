@@ -58,8 +58,12 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     })
     .filter(item => item?.job?.episode === episode && item.job?.state?.failure?.stage === stage.id);
   if (matches.length !== 1) return null;
-  const { dir, job } = matches[0], status = String(job.state?.status || "");
-  if (status !== "failed-nonretryable" && status !== "failed-retryable") return null;
+  const { dir, job } = matches[0], status = String(job.state?.status || ""),
+    terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
+      job.state?.terminalRecovery?.stage === stage.id &&
+      Boolean(job.state?.terminalRecovery?.authorityCommit) &&
+      Number.isFinite(Date.parse(job.state?.terminalRecovery?.attemptedAt || ""));
+  if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection) return null;
   const failure = job.state?.failure || {}, updatedAt = failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt;
   if (!Number.isFinite(Date.parse(updatedAt || ""))) return null;
   return {
@@ -68,7 +72,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     status: "failed",
     episode,
     updatedAt,
-    nonretryable: status === "failed-nonretryable",
+    nonretryable: status === "failed-nonretryable" || terminalRecoveryProjection,
     error: failure.message || failure.classification || "authoritative supervisor job failure",
     projectionSource: "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
