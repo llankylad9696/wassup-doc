@@ -32,6 +32,8 @@ assert.match(fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_h
 assert.equal(classifyPackageFailure({status: 76}, {packageScript: "media:review:llm"}), "transmission-authorization-required", "missing media transmission authority is a distinct package failure");
 assert.equal(packageFailure({status: 76}, "media:review:llm", {packageScript: "media:review:llm"})?.transmissionAuthorizationRequired, true, "authorization-required review failure remains typed through the package boundary");
 assert.equal(statusForFailure("transmission-authorization-required"), "blocked-infrastructure", "missing transmission authority blocks infrastructure without becoming a provider cooldown or semantic miss");
+assert.match(supervisorSource, /Transmission authorization is a scoped permission boundary/, "authorization failure is handled before typed frontier exhaustion");
+assert.match(supervisorSource, /bounded S15 action-window transmission recovery/, "authorization-gated action recovery has an explicit bounded route");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};
@@ -1073,6 +1075,21 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(terminalRepairEligibility(actionContinuation, {...authority, commit: "other-engine"}).eligible, false, "cross-engine action continuation remains closed");
   assert.equal(terminalRepairEligibility({...actionContinuation, state: {...actionContinuation.state, failure: {...actionContinuation.state.failure, engineContract: undefined}}}, authority).eligible, false, "missing action continuation provenance remains closed");
   assert.equal(terminalRepairEligibility({...actionContinuation, state: {...actionContinuation.state, terminalRecoveryHistory: [{attemptedAt: "2026-08-21T15:56:30.000Z", reason: "intervening recovery"}]}}, authority).eligible, false, "intervening action continuation recovery remains closed");
+
+  const transmissionRecovery = {
+    ...actionContinuation,
+    state: {
+      ...actionContinuation.state,
+      failure: {...actionContinuation.state.failure, recordedAt: "2026-08-21T16:00:00.000Z", engineContract: {commit: "prior-action-engine"}},
+      terminalRecovery: {...actionContinuation.state.terminalRecovery, attemptedAt: "2026-08-21T15:59:00.000Z", authorityCommit: "prior-action-engine", reason: "bounded S15 interrupted action-window recovery"},
+      qualityGapRecovery: {...actionContinuation.state.qualityGapRecovery, typedRecovery: {...actionContinuation.state.qualityGapRecovery.typedRecovery, actionWindowAttempts: 1}},
+    },
+  };
+  const transmissionAuthority = {...authority, commit: "new-transmission-engine", pinnedAt: Date.parse("2026-08-21T16:01:00.000Z")};
+  assert.equal(terminalRepairEligibility(transmissionRecovery, transmissionAuthority).reason, "bounded S15 action-window transmission recovery", "a newer contract may reopen only the exact action frontier after an authorization-gated terminal projection");
+  assert.equal(terminalRepairEligibility(transmissionRecovery, {...transmissionAuthority, commit: "prior-action-engine"}).eligible, false, "same engine cannot reopen the authorization-gated action frontier");
+  assert.equal(terminalRepairEligibility({...transmissionRecovery, state: {...transmissionRecovery.state, failure: {...transmissionRecovery.state.failure, engineContract: undefined}}}, transmissionAuthority).eligible, false, "missing authorization-recovery provenance remains closed");
+  assert.equal(terminalRepairEligibility({...transmissionRecovery, state: {...transmissionRecovery.state, terminalRecoveryHistory: [{reason: "bounded S15 action-window transmission recovery"}]}}, transmissionAuthority).eligible, false, "authorization-gated action recovery remains one-shot");
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

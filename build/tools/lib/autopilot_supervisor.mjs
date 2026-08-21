@@ -46,6 +46,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 action-window no-provider retry",
   "bounded S15 action-window cache-bypass retry",
   "bounded S15 action-window existing-pool materialization",
+  "bounded S15 action-window transmission recovery",
   "bounded S15 assignment/action residual recovery",
   "bounded S15 distinct assignment continuation",
   "bounded S15 post-frontier materialization continuation",
@@ -2359,6 +2360,30 @@ export function terminalRepairEligibility(job, authority, context = {}) {
           failedNames.length === actionNames.length && failedNames.every((name, index) => name === actionNames[index]);
       } catch { return false; }
     })();
+  // A prior exact action-window recovery can be consumed by the authorization boundary before
+  // the reviewer reaches a provider. A newer protected contract may reopen that same current
+  // action scope once, but only with the original batch/lineage and never as generic replay.
+  const actionWindowTransmissionRecovery = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
+    Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 1 &&
+    Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) > 0 &&
+    Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
+    Number(failure.gapTaxonomy?.providerDeferred || 0) === 0 &&
+    Number(failure.gapTaxonomy?.reviewNotCompleted || 0) === 0 &&
+    state.terminalRecovery?.reason === "bounded S15 interrupted action-window recovery" &&
+    state.qualityGapRecovery?.reconciliation?.status === "scope-violation-interrupted" &&
+    state.qualityGapRecovery?.reconciliation?.batchHash === failure.batchHash &&
+    !state.deferredWorker &&
+    !state.qualityGapRecovery?.transportDeferred &&
+    state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed" &&
+    typeof failure.batchHash === "string" && /^[a-f0-9]{64}$/i.test(failure.batchHash) &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
+    !(state.terminalRecoveryHistory || []).some(entry => entry?.reason === "bounded S15 action-window transmission recovery");
   // A newer action-intent classifier may correct only current-batch legacy cue-verb false
   // positives after the one assignment/action pass. Every current action-window residual must
   // change from required to contextual; otherwise this bridge stays closed.
@@ -2672,6 +2697,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "action-window recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 interrupted action-window recovery", failureFingerprint};
+  }
+  if (actionWindowTransmissionRecovery && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "action-window transmission recovery requires a newer engine commit"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "action-window transmission recovery requires a distinct engine commit"};
+    return {eligible: true, reason: "bounded S15 action-window transmission recovery", failureFingerprint};
   }
   if (actionWindowNoProviderRetry && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -4533,7 +4566,7 @@ export class AutopilotSupervisor {
         }
         const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction"].includes(terminalRecovery?.reason);
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason);
-        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization"].includes(terminalRecovery?.reason);
+        const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
         const baseRequests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
         // Preserve a pending exact frontier emitted by the preceding S15 run. The typed
@@ -4760,6 +4793,35 @@ export class AutopilotSupervisor {
         };
       }
       const initialProviderDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
+      // Transmission authorization is a scoped permission boundary, not review exhaustion.
+      // Preserve the exact durable frontier and park the job as blocked infrastructure so a
+      // later authorized resume can continue without consuming a typed action attempt.
+      if (!result?.ok && (result?.transmissionAuthorizationRequired === true || result?.classification === "transmission-authorization-required")) {
+        const quality = job.state?.qualityGapRecovery || {};
+        const typed = quality.typedRecovery;
+        this.persist(dir, job, {
+          status: "blocked-infrastructure",
+          deferredWorker: null,
+          failure: {
+            classification: "transmission-authorization-required",
+            stage: before.id,
+            message: result.error || "scoped media-review transmission authorization is required",
+            batchHash: quality.batchHash || null,
+            gapFile: quality.gapFile || null,
+            recordedAt: this.timestamp(),
+          },
+          qualityGapRecovery: {
+            ...quality,
+            typedRecovery: typed ? {
+              ...typed,
+              status: typed.status === "frontier-materialized" ? typed.status : "frontier-materialized",
+              transmissionAuthorizationAttempts: Number(typed.transmissionAuthorizationAttempts || 0) + 1,
+              recordedAt: this.timestamp(),
+            } : typed,
+          },
+        });
+        return {status: "blocked-infrastructure", stage: before.id, reason: "transmission-authorization-required"};
+      }
       // A provider-deferred review may still have emitted a current, hash-bound
       // frontier_expansion request. Materialize that request before waiting on
       // the review provider; otherwise the next retry repeats S15 against the
