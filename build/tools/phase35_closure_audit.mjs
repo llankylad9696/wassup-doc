@@ -109,7 +109,7 @@ if (map && pkg) {
   const mapReport = Object.fromEntries([...identityMap].map(([k, v]) => [k, v]));
   // Expose the collision map for operators and tests without making it an input to recovery.
   globalThis.identityMap = mapReport;
-  if (!gate.includes("reset_episode.mjs") || !gate.includes("--reapprove-gates")) add("USER_ONLY_PROTECTION", "blocker", "S29-S30", "authorization", "user-only reapproval/reset protections are not present", ["build/tools/lib/gate_integrity.mjs"]);
+  if (!gate.includes("reset_episode.mjs") || !gate.includes("--reapprove-gates")) add("GATE_PROTECTION", "blocker", "S29-S30", "authorization", "direct-user and delegated-build reapproval/reset protections are not present", ["build/tools/lib/gate_integrity.mjs"]);
   if (!exists("build/tools/lib/recovery_resolver.mjs") || !read("build/tools/lib/recovery_resolver.mjs").includes("firstRequired")) add("LEAPFROG_CONTRACT", "error", "S05-S30", "recovery", "ordered-prefix recovery contract is missing", ["build/tools/lib/recovery_resolver.mjs"]);
   if (!read("build/tools/lib/stage_journal.mjs").includes("hashPath") || !read("build/tools/lib/recovery_resolver.mjs").includes("hashPath")) add("HASH_ALGORITHM", "error", "S14", "hashing", "stage journal and recovery do not share hashPath", ["build/tools/lib/stage_journal.mjs", "build/tools/lib/recovery_resolver.mjs"]);
   for (const f of ["build/config/autonomous_recovery.json", "build/tools/wassupdoc_autonomous.mjs", "build/tools/test_wassupdoc_autonomous.mjs"]) if (!gate.includes(f)) add("AUTONOMOUS_GATE_CLASSIFICATION", "error", "S01-S18", "hardcoded", `${f} is not listed as HARDCODED`, ["build/tools/lib/gate_integrity.mjs"]);

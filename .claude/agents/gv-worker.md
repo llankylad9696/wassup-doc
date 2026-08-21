@@ -18,8 +18,11 @@ is to carry it out exactly and report precisely what you did.
    - `build/tools/lib/gate_integrity.mjs`, `build/tools/lib/production_mode.mjs`,
      `build/tools/stage_runner.mjs`, `build/tools/lib/stage_context.mjs`,
      `build/tools/final_acceptance.mjs`, `build/tools/reset_episode.mjs`
-3. **Never run `npm run mode -- --reapprove-gates`.** Gate reapproval is user-only. If a command fails with
-   `GATE INTEGRITY FAIL`, that is expected during this work — report it, do not try to clear it.
+3. **Never run `npm run mode -- --reapprove-gates` from this worker.** Gate reapproval is a
+   change-control operation owned by the orchestrator: direct user approval remains interactive,
+   while an explicitly delegated stabilization build may use the canonical capability- and
+   validation-bound agent route. If a command fails with `GATE INTEGRITY FAIL`, report it unless
+   the orchestrator's exact spec explicitly assigns that audited delegated route.
 4. **After editing any `.mjs` file, run `node --check <file>`.** A syntax error you did not catch is a
    failed task. After editing any `.json`, verify it parses:
    `node -e "JSON.parse(require('fs').readFileSync('<file>','utf8'))"`.

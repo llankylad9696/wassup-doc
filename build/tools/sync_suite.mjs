@@ -140,11 +140,11 @@ if (isMain) {
       let ep = "?"; try { ep = JSON.parse(fs.readFileSync(mp, "utf8")).episode; } catch {}
       console.error(`\n⚠⚠ ${path.basename(proj)} has an ACTIVE production (${ep}) — this sync changed gate code MID-PRODUCTION there.`);
       console.error(`   Its gate-integrity manifest will hard-stop every gate until the USER reviews the diff and runs, in that project:`);
-      console.error(`     npm run mode -- --reapprove-gates --reason "suite sync <date>: <what changed and why>"`);
+      console.error(`     npm run mode -- --reapprove-gates --episode ${ep === "?" ? "EPxxx" : ep} --validation-evidence <repo-local-json> --reason "suite sync <date>: <what changed and why>"`);
     }
   }
   console.log(copied ? `\n✔ synced ${copied} item(s) from canonical. Re-run preflight in siblings.`
                      : "\n✔ suite already in parity — nothing to sync.");
-  if (copied) console.log(`  gate manifests: siblings re-pin automatically at their next \`npm run mode\` (new episode); an in-flight episode needs the user re-approval above.`);
+  if (copied) console.log(`  gate manifests: siblings re-pin automatically at their next \`npm run mode\` (new episode); an in-flight episode needs direct user approval or an active scoped delegated-build re-pin with fresh validation evidence.`);
   process.exit(warns ? 1 : 0);
 }

@@ -6,11 +6,43 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
+export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
+  "protected-engineering-repair",
+  "protected-validation",
+  "protected-gate-repin",
+  "production-resume",
+]);
+export const GATE_REPIN_CAPABILITY = "protected-gate-repin";
 const stateFile = root => path.join(root || process.cwd(), STATE_RELATIVE);
 const lockFile = root => `${stateFile(root)}.lock`;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
 const isoNow = () => new Date().toISOString();
+const normalizeCapabilities = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
+
+export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null} = {}) {
+  if (!evidence || typeof evidence !== "object") throw new Error("delegated gate re-pin requires protected validation evidence");
+  if (evidence.schemaVersion !== 1) throw new Error("delegated validation evidence has an unsupported schemaVersion");
+  if (evidence.status !== "passed") throw new Error("delegated validation evidence is not marked passed");
+  if (evidence.commit !== commit || !/^[0-9a-f]{40}$/i.test(String(evidence.commit || "")))
+    throw new Error("delegated validation evidence commit does not match the committed protected baseline");
+  if (!evidence.generatedAt || !Number.isFinite(Date.parse(evidence.generatedAt)))
+    throw new Error("delegated validation evidence requires a valid generatedAt timestamp");
+  if (!Array.isArray(evidence.suites) || !["critical", "all", "stress"].every(mode => evidence.suites.some(suite => {
+    const row = typeof suite === "string" ? {mode: suite, status: "passed"} : suite;
+    return row?.mode === mode && row?.status === "passed" && Number(row?.failed || 0) === 0;
+  })))
+    throw new Error("delegated gate re-pin requires passed critical, all, and stress protected validation suites");
+  if (!evidence.protectedFiles || typeof evidence.protectedFiles !== "object")
+    throw new Error("delegated validation evidence must bind protected file hashes");
+  if (protectedFiles) {
+    for (const [file, hash] of Object.entries(protectedFiles)) {
+      if (evidence.protectedFiles[file] !== hash)
+        throw new Error(`delegated validation evidence does not match protected file ${file}`);
+    }
+  }
+  return evidence;
+}
 
 function atomicWrite(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -42,6 +74,9 @@ function validateState(raw) {
     throw new Error("build delegation state lacks explicit user delegation provenance");
   if (!["active", "revoked", "expired"].includes(raw.status)) throw new Error("build delegation state has an invalid status");
   if (!Array.isArray(raw.approvals)) throw new Error("build delegation approvals must be an array");
+  if (raw.capabilities !== undefined && !Array.isArray(raw.capabilities)) throw new Error("build delegation capabilities must be an array");
+  if (raw.capabilities?.some(value => !BUILD_DELEGATION_CAPABILITIES.includes(String(value).toLowerCase())))
+    throw new Error("build delegation contains an unknown capability");
   return raw;
 }
 
@@ -62,10 +97,21 @@ export function buildDelegationPath(root = process.cwd()) { return stateFile(roo
 export function readBuildDelegation(root = process.cwd()) { return readRaw(root); }
 export function isBuildDelegationActive(root = process.cwd()) { return Boolean(activeState(root)); }
 
-export function requireActiveBuildDelegation(root = process.cwd(), actor = process.env.PRODUCTION_AGENT || "") {
+export function hasBuildDelegationCapability(state, capability) {
+  const wanted = String(capability || "").trim().toLowerCase();
+  return Boolean(wanted && normalizeCapabilities(state?.capabilities || state?.scope?.capabilities || []).includes(wanted));
+}
+
+export function requireActiveBuildDelegation(root = process.cwd(), actor = process.env.PRODUCTION_AGENT || "", {capability = null, episode = null} = {}) {
   if (String(actor).toLowerCase() !== "agent") throw new Error("delegated gate authority requires PRODUCTION_AGENT=agent");
   const state = activeState(root);
   if (!state) throw new Error("no active user-delegated build authority");
+  if (capability && !hasBuildDelegationCapability(state, capability))
+    throw new Error(`active build delegation lacks capability ${String(capability)}`);
+  const scopedEpisode = String(state.scope?.episode || "").trim().toUpperCase();
+  const requestedEpisode = String(episode || "").trim().toUpperCase();
+  if (requestedEpisode && scopedEpisode && requestedEpisode !== scopedEpisode)
+    throw new Error(`active build delegation is scoped to ${scopedEpisode}, not ${requestedEpisode}`);
   return state;
 }
 
@@ -144,10 +190,15 @@ export function activateBuildDelegation({
   episode = null,
   expiresAt = null,
   completionArtifact = "build/project_close.json",
+  capabilities = [],
 } = {}) {
   if (String(actor).toLowerCase() !== "agent") throw new Error("activation must be performed by the delegated agent, never as user");
   if (authorizedBy !== "user") throw new Error("build delegation requires explicit user authorization");
   if (String(reason || "").trim().length < 20) throw new Error("build delegation reason must be substantive (>=20 chars)");
+  const normalizedCapabilities = normalizeCapabilities(capabilities);
+  if (!normalizedCapabilities.length) throw new Error("build delegation requires explicit capability scope");
+  if (normalizedCapabilities.some(value => !BUILD_DELEGATION_CAPABILITIES.includes(value)))
+    throw new Error("build delegation contains an unknown capability");
   return withLock(root, () => {
     const prior = readRaw(root);
     if (prior?.status === "active") throw new Error(`build delegation ${prior.delegationId} is already active`);
@@ -163,6 +214,7 @@ export function activateBuildDelegation({
       expiresAt,
       reason: String(reason).trim(),
       scope: { kind: "video-agent-development-build", episode: episode ? String(episode).toUpperCase() : null },
+      capabilities: normalizedCapabilities,
       completion: { trigger: "project-close", artifact: completionArtifact, episode: episode ? String(episode).toUpperCase() : null },
       approvals: [],
       revokedAt: null,
@@ -180,21 +232,29 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
     if (!state || state.status !== "active") throw new Error("cannot log approval without an active build delegation");
     if (approval.actor !== "agent" || approval.authority !== "delegated-by-user" || approval.delegationId !== state.delegationId)
       throw new Error("delegated approval provenance is invalid");
+    if (!hasBuildDelegationCapability(state, GATE_REPIN_CAPABILITY))
+      throw new Error(`active build delegation lacks capability ${GATE_REPIN_CAPABILITY}`);
+    const scopedEpisode = String(state.scope?.episode || "").trim().toUpperCase();
+    const approvalEpisode = String(approval.episode || "").trim().toUpperCase();
+    if (approvalEpisode && scopedEpisode && approvalEpisode !== scopedEpisode)
+      throw new Error(`delegated approval is scoped to ${scopedEpisode}, not ${approvalEpisode}`);
     if (!approval.commit || !/^[0-9a-f]{40}$/i.test(approval.commit)) throw new Error("delegated approval requires a full commit hash");
     if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
       throw new Error("delegated approval must name changed protected state");
+    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit);
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {
       approvalId: `approval-${crypto.randomUUID()}`,
       actor: "agent",
       authority: "delegated-by-user",
       delegationId: state.delegationId,
+      episode: approvalEpisode || scopedEpisode || null,
       commit: approval.commit,
       reason: String(approval.reason || state.reason).trim(),
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
-      validationEvidence: approval.validationEvidence || null,
-      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence || null }),
+      validationEvidence: approval.validationEvidence,
+      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

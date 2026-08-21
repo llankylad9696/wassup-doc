@@ -27,8 +27,8 @@ const P = path.join(ROOT, "build", "production_mode.json");
 
 // GATE RE-APPROVAL: the only path that re-pins the baseline after a protected gate-code change.
 // User-terminal authority remains valid. During an explicitly delegated development build the
-// gate-integrity module may accept PRODUCTION_AGENT=agent only while durable user delegation is
-// active; provenance remains agent/delegated-by-user and is never relabelled as user.
+// gate-integrity module accepts PRODUCTION_AGENT=agent only while the active delegation explicitly
+// grants protected-gate-repin and the caller supplies commit-bound protected validation evidence.
 if (argv.includes("--reapprove-gates")) {
   const reason = String(get("--reason", "")).trim();
   if (reason.length < 20) {
@@ -48,7 +48,27 @@ if (argv.includes("--reapprove-gates")) {
       outputSummary: "REFUSED user gate re-approval from a non-interactive terminal" });
     process.exit(1);
   }
-  const doc = pinGateManifest({ reason, reapprove: true });
+  const validationEvidencePath = get("--validation-evidence", "");
+  let validationEvidence = null;
+  if (validationEvidencePath) {
+    const resolved = path.resolve(ROOT, validationEvidencePath);
+    const relative = path.relative(ROOT, resolved);
+    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+      console.error("REFUSED: validation evidence must be a repository-local path");
+      process.exit(1);
+    }
+    try { validationEvidence = JSON.parse(fs.readFileSync(resolved, "utf8")); }
+    catch (error) { console.error(`REFUSED: validation evidence is unreadable: ${error.message}`); process.exit(1); }
+  }
+  if (agent === "agent" && !validationEvidence) {
+    console.error("REFUSED: delegated gate re-pin requires --validation-evidence <repository-local JSON>");
+    process.exit(1);
+  }
+  if (agent === "agent" && !/^EP\d{3}$/.test(episode)) {
+    console.error(`REFUSED: delegated gate re-pin requires an explicit --episode EPxxx scope (got "${episode}")`);
+    process.exit(1);
+  }
+  const doc = pinGateManifest({ reason, reapprove: true, validationEvidence, episode: episode || null });
   finishInvocation({ tool: "production_mode.mjs --reapprove-gates", args: argv, exitCode: 0,
     outputSummary: `GATE BASELINE RE-PINNED by agent-env "${agent}" — reason: ${reason}` });
   console.log(`✔ gate baseline re-pinned (${Object.keys(doc.files).length} files) at ${doc.pinnedAt}`);

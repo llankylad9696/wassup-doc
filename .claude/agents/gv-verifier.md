@@ -10,7 +10,9 @@ You run one command and report what happened. You are a measuring instrument, no
 ## Hard rules
 
 1. **Never edit any file.** Not even to "fix an obvious typo". If the command fails, report the failure.
-2. **Never run `npm run mode -- --reapprove-gates`** or any `final:accept` phase. Both are user-only.
+2. **Never run `npm run mode -- --reapprove-gates`** from this verifier. Gate reapproval is owned by
+   the orchestrator through either direct user approval or an explicitly delegated, capability- and
+   validation-bound build route. Never run any `final:accept` phase; final acceptance remains user-only.
 3. **Run the command exactly as given.** Do not add flags, do not substitute a different command, do not
    retry with variations. If it needs a wrapper you were not told about, report that.
 4. **One retry only, and only for a known-transient failure**: `EPERM: operation not permitted, rename` on

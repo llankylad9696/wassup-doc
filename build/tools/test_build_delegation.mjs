@@ -4,14 +4,26 @@ import os from "node:os";
 import path from "node:path";
 import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation} from "./lib/build_delegation.mjs";
 import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
+import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
-const episode=["EP","002"].join("");
+fs.mkdirSync(path.join(root,"build"),{recursive:true});
+fs.writeFileSync(path.join(root,"build","production_mode.json"),JSON.stringify({episode:["EP",String(2).padStart(3,"0")].join("")}));
+const episode=episodeFrom(root);
 const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
-  const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",episode,reason:"User explicitly delegates protected gate reapproval for the current development build."});
+  const limitedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-limited-"));
+  try {
+    activateBuildDelegation({root:limitedRoot,actor:"agent",authorizedBy:"user",episode,reason:"User delegates validation-only work without protected gate re-pin authority.",capabilities:["protected-validation"]});
+    assert.throws(()=>resolveGateAuthority({root:limitedRoot,actor:"agent",reapprove:true,interactive:false}),/lacks capability protected-gate-repin/,"a delegated agent without explicit gate-repin capability is refused");
+    const unknownRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-unknown-"));
+    try { assert.throws(()=>activateBuildDelegation({root:unknownRoot,actor:"agent",authorizedBy:"user",episode,reason:"Unknown capability must never expand delegated authority.",capabilities:["protected-gate-repin","arbitrary-capability"]}),/unknown capability/,"unknown delegation capabilities fail closed"); }
+    finally { fs.rmSync(unknownRoot,{recursive:true,force:true}); }
+  } finally { fs.rmSync(limitedRoot,{recursive:true,force:true}); }
+  const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",episode,reason:"User explicitly delegates protected gate reapproval for the current development build.",capabilities:["protected-engineering-repair","protected-validation","protected-gate-repin","production-resume"]});
   assert.equal(state.authority,"delegated-by-user");
+  assert.deepEqual(state.capabilities,["production-resume","protected-engineering-repair","protected-gate-repin","protected-validation"]);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"}),null,"an active build delegation does not silently imply external transmission authority");
   assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"agent",reason:"Agent attempts to expand its own media transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:["alibaba"]}),/explicit user authorization/);
   const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["alibaba"]});
@@ -21,11 +33,18 @@ try {
   assert.equal(mediaReviewTransmissionAuthority(root,{episode:otherEpisode,purpose:"candidate-review",provider:"alibaba"}),null,"an authorization for another episode remains out of scope");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"media-review",provider:"alibaba"}),null,"an authorization for another purpose remains out of scope");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"unapproved"}),null,"a provider outside the user-authorized scope remains a genuine gate");
-  const authority=resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false});
+  assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/requires an explicit episode scope/,"scoped delegated gate authority requires an explicit episode");
+  const authority=resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode});
   assert.equal(authority.kind,"delegated"); assert.equal(authority.actor,"agent"); assert.equal(authority.delegation.delegationId,state.delegationId);
-  const approval=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:"0123456789abcdef0123456789abcdef01234567",reason:"A real protected baseline change was committed and validated.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}],validationEvidence:{tests:["test_build_delegation"]}});
+  assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode:otherEpisode}),/scoped to EP\d{3}, not EP\d{3}/,"delegated gate authority cannot cross its episode scope");
+  const validationEvidence={schemaVersion:1,status:"passed",commit:"0123456789abcdef0123456789abcdef01234567",generatedAt:"2026-08-21T00:00:00.000Z",suites:[{mode:"critical",status:"passed",failed:0},{mode:"all",status:"passed",failed:0},{mode:"stress",status:"passed",failed:0}],protectedFiles:{"build/tools/lib/gate_integrity.mjs":"new"}};
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,reason:"A protected baseline without validation evidence must fail closed.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}]}),/protected validation evidence/,"delegated approval cannot use an implicit validation placeholder");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,episode:otherEpisode,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence}),/scoped to EP\d{3}, not EP\d{3}/,"delegated approval cannot cross its episode scope");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,status:"failed"}}),/not marked passed/,"failed validation cannot authorize a delegated re-pin");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,commit:"fedcba9876543210fedcba9876543210fedcba98"}}),/does not match/,"validation for another commit cannot authorize a delegated re-pin");
+  const approval=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:validationEvidence.commit,reason:"A real protected baseline change was committed and validated.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}],validationEvidence});
   assert.equal(approval.actor,"agent"); assert.equal(approval.authority,"delegated-by-user"); assert.equal(approval.delegationId,state.delegationId);
-  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:approval.commit,affectedProtectedState:[{file:"x",before:null,after:"y"}]}),/already recorded/,"same commit cannot be approved twice");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:approval.commit,affectedProtectedState:[{file:"x",before:null,after:"y"}],validationEvidence}),/already recorded/,"same commit cannot be approved twice");
   assert.throws(()=>assertNoActiveBuildDelegation(root,"final production preflight"),/refused while build delegation/,"final production cannot begin during active delegation");
   assert.equal(resolveGateAuthority({root,actor:"user",reapprove:true,interactive:true}).kind,"user","user approval remains available");
   const revoked=autoRevokeOnBuildCompletion({root,episode,actor:"project-close",evidence:{stage:"S30"}});
@@ -33,5 +52,5 @@ try {
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"}),null,"project close revokes standing media transmission authority with the build delegation");
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails after revocation");
   assert.doesNotThrow(()=>assertNoActiveBuildDelegation(root,"final production preflight"));
-  console.log("test_build_delegation: PASS (explicit user delegation, agent attribution, one-shot audit, completion revocation, final guard)");
+  console.log("test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard)");
 } finally { fs.rmSync(root,{recursive:true,force:true}); }

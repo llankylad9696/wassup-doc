@@ -46,7 +46,7 @@ try{
 if(/export function pinGateManifest/.test(gate)&&!/requireStageContext\(["']pinGateManifest["']/.test(gate)){
   fail(
     "GATE-PIN-DIRECT",
-    "pinGateManifest is directly callable by an untracked script without a machine-issued stage capability or user-only reapproval proof.",
+    "pinGateManifest is directly callable by an untracked script without a machine-issued stage capability or valid direct-user/delegated reapproval proof.",
     "A temporary direct-import probe successfully wrote a 96-file reapproval manifest.",
   );
 }

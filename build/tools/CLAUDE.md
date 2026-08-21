@@ -8,8 +8,17 @@ Every file here is tracked in `lib/gate_integrity.mjs`, in one of two tiers:
   hard-exit until the user reapproves. That is intended. Never try to clear it.
 - **AUTO** — self-repins with a ledger entry after the HARDCODED block is clean.
 
-**Never run `npm run mode -- --reapprove-gates`.** It is user-only and enforced by a TTY check
-(`gate_integrity.mjs` `requireInteractiveUser`). Present the diff and stop.
+Normal agents must not invent gate authority or clear a drift failure. Direct user reapproval is
+interactive, but an explicitly active user-delegated stabilization build may use the canonical
+delegated route when its capability scope includes `protected-gate-repin`:
+
+`npm.cmd run mode -- --reapprove-gates --episode EPxxx --validation-evidence <repo-local-json> --reason "<substantive defect and repair>"`
+
+The delegated route requires `PRODUCTION_AGENT=agent`, active unexpired user provenance, the exact
+episode/capability scope, a clean committed protected baseline, and validation evidence bound to
+that full commit and the changed protected-file hashes. It records `pinnedBy=agent`,
+`authority=delegated-by-user`, the delegation ID, reason, timestamp and evidence. It is not a
+general bypass and must be revoked at S30 or when stabilization ends.
 
 New file here? Register it in `lib/gate_integrity.mjs` in the correct tier, or
 `test_architecture_regressions.mjs` will fail. Judges and orchestrators (`audit_*`, `verify_*`,

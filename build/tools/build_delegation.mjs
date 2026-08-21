@@ -11,7 +11,8 @@ try {
   if (argv.includes("--status")) { console.log(JSON.stringify(readBuildDelegation(),null,2)); finish({tool:"build_delegation.mjs --status",exitCode:0,outputSummary:"delegation status read"}); process.exit(0); }
   if (argv.includes("--activate")) {
     if (!argv.includes("--user-authorized")) throw new Error("activation requires the explicit --user-authorized decision");
-    const state=activateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null});
+    const capabilities=get("--capabilities","").split(",").map(value=>value.trim()).filter(Boolean);
+    const state=activateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null,capabilities});
     finish({tool:"build_delegation.mjs --activate",args:argv,exitCode:0,outputSummary:`build delegation ${state.delegationId} activated; authority=delegated-by-user`});
     console.log(`BUILD DELEGATION ACTIVE: ${state.delegationId}`); process.exit(0);
   }
@@ -27,7 +28,7 @@ try {
     finish({tool:"build_delegation.mjs --revoke",args:argv,exitCode:0,outputSummary:`build delegation ${state?.delegationId||"none"} revoked`});
     console.log(`BUILD DELEGATION REVOKED: ${state?.delegationId||"none"}`); process.exit(0);
   }
-  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --status | --revoke");
+  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --status | --revoke");
 } catch (error) {
   finish({tool:"build_delegation.mjs",args:argv,exitCode:1,outputSummary:`delegation operation refused: ${error.message}`});
   console.error(`BUILD DELEGATION REFUSED: ${error.message}`); process.exit(1);

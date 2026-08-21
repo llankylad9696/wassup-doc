@@ -15,11 +15,12 @@
 // THE MECHANISM (unchanged for HARDCODED): `npm run mode` (production_mode.mjs) computes sha256
 // of every gate-class file and pins them in build/gate_manifest.json. Every gate entrypoint calls
 // verifyGateIntegrity() on startup. HARDCODED-tier drift = hard exit(1) naming the drifted
-// file(s); the normal remediation is the USER (human) re-approving via:
+// file(s); normal remediation is either the USER (human) re-approving via:
 //     npm run mode -- --reapprove-gates --reason "<substantive reason citing the gate change>"
-// An agent running --reapprove-gates is refused by default. The only exception is the explicit
-// user-delegated development-build state in build/runtime/build_delegation.json; that path records
-// agent/delegation provenance and is revoked automatically at the defined build completion.
+// or the explicit user-delegated development-build state in build/runtime/build_delegation.json.
+// The delegated path records agent/delegation provenance, requires the explicit
+// protected-gate-repin capability plus a commit-bound validation attestation, and is revoked
+// automatically at the defined build completion. It does not make the agent a user.
 // AUTO-tier drift instead self-repins immediately and logs.
 // Git is the second layer for HARDCODED changes: every such edit must be a commit citing the
 // motivating defect.
@@ -33,10 +34,12 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
-import {appendDelegatedApproval,requireActiveBuildDelegation} from "./build_delegation.mjs";
+import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
-// require the existing human reapproval flow. No exceptions, ever — this list is itself in the
+// require the existing approval flow. Direct user approval remains interactive; the only agent
+// exception is the explicit, capability-scoped delegated build authority. No other exceptions —
+// this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
   "package.json",
@@ -619,41 +622,41 @@ function requireInteractiveUser(action){
   }
 }
 
-export function resolveGateAuthority({root=process.cwd(),actor=process.env.PRODUCTION_AGENT||"",reapprove=false,interactive=(process.stdin.isTTY===true&&process.stdout.isTTY===true)}={}){
+export function resolveGateAuthority({root=process.cwd(),actor=process.env.PRODUCTION_AGENT||"",reapprove=false,interactive=(process.stdin.isTTY===true&&process.stdout.isTTY===true),episode=null}={}){
   actor=String(actor||"").toLowerCase();
   if(actor==="user"){
     if(!interactive) throw new Error("user gate re-approval requires an interactive terminal with PRODUCTION_AGENT=user");
     return {kind:"user",actor};
   }
   if(reapprove && actor==="agent"){
-    const delegation=requireActiveBuildDelegation(root,actor);
+    const delegation=requireActiveBuildDelegation(root,actor,{capability:GATE_REPIN_CAPABILITY,episode});
+    if(!episode && delegation.scope?.episode) throw new Error("delegated gate re-approval requires an explicit episode scope");
     return {kind:"delegated",actor,delegation};
   }
   throw new Error("gate re-approval requires PRODUCTION_AGENT=user or an active user-delegated build authority with PRODUCTION_AGENT=agent");
 }
 
-function requireGateAuthority(action, reapprove){
-  try { return resolveGateAuthority({reapprove}); }
-  catch(error){ throw new Error(`${action} ${error.message}`); }
-}
-
-export function pinGateManifest({ reason, reapprove = false, validationEvidence = null } = {}) {
+export function pinGateManifest({ reason, reapprove = false, validationEvidence = null, episode = null } = {}) {
   requireStageContext("pinGateManifest");
-  const authority=requireGateAuthority(reapprove?"gate reapproval":"initial gate baseline",reapprove);
+  const authority=resolveGateAuthority({reapprove,episode});
   const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
   if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
     throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
+  if(authority.kind==="delegated") {
+    validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
+  }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
     authority:"delegated-by-user",
     delegationId:authority.delegation.delegationId,
+    episode:episode || authority.delegation.scope?.episode || null,
     commit,
     reason:String(reason||"").trim(),
     timestamp:new Date().toISOString(),
     affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
-    validationEvidence:validationEvidence||{cleanCommittedFiles:true,protectedFileCount:affected.length},
+    validationEvidence,
   }:null;
   const doc = {
     pinnedAt: new Date().toISOString(),
@@ -742,7 +745,7 @@ export function verifyGateIntegrity(toolName = "gate") {
     console.error(
       `\n■ GATE INTEGRITY FAIL (${toolName}): production mode is declared but build/gate_manifest.json is missing.\n` +
       `  The gate-code baseline was never pinned (or was deleted — deletion is itself drift).\n` +
-      `  REMEDIATION (USER ONLY): npm run mode -- --reapprove-gates --reason "<substantive>"\n`);
+      `  REMEDIATION (USER, or active delegated build authority): npm run mode -- --reapprove-gates --episode EPxxx --validation-evidence <repo-local-json> --reason "<substantive>"\n`);
     process.exit(1);
   }
   let man;
