@@ -1919,9 +1919,13 @@ export function mergeTargetedSourceRefreshShortlist({shortlist, episode, batchHa
 // review frontier, and every pair must be absent from the refresh manifest's preserved ids.
 export function targetedSourceRefreshFollowupEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {};
-  if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
-      failure?.classification !== "review-resourcing-exhausted" ||
-      !["typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", "targeted source-refresh artifact follow-up is no longer current"].includes(failure?.message) ||
+  const priorFrontierFailure = failure?.stage === "S15" && failure?.classification === "review-resourcing-exhausted" &&
+    ["typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", "targeted source-refresh artifact follow-up is no longer current", "targeted source-refresh artifact follow-up failed"].includes(failure?.message);
+  const artifactMaterializationFailure = failure?.stage === "S14" && failure?.classification === "nonretryable" &&
+    failure?.message === "history:strips exit: exit 1" &&
+    state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" &&
+    state.terminalRecoveryProgress?.failedStage === "targeted-source-refresh-artifacts";
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" || (!priorFrontierFailure && !artifactMaterializationFailure) ||
       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
       targeted.status !== "completed" || targeted.resultingBatchHash !== failure.batchHash ||
@@ -4424,7 +4428,10 @@ export class AutopilotSupervisor {
         atomicJson(shortlistFile, mergedShortlist);
         const materialized = this.executeWorkflow({
           id: "S14-targeted-source-refresh-artifacts-follow-up",
-          persistentSupervisor: {workflow: [{id: "targeted-source-refresh-artifacts-follow-up", kind: "media-review-artifacts", packageScript: "history:strips", args: []}]},
+          persistentSupervisor: {workflow: [
+            {id: "targeted-source-refresh-preflight-follow-up", kind: "provider-preflight", packageScript: "media:preflight:s14-refresh", args: []},
+            {id: "targeted-source-refresh-artifacts-follow-up", kind: "media-review-artifacts", packageScript: "history:strips", args: []},
+          ]},
         }, job, dir, policy);
         const deferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75;
         if (deferred || !materialized?.ok) {
