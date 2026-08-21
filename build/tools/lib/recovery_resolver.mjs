@@ -103,6 +103,8 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     projectionSource: recoveryFailure ? "active-supervisor-terminal-recovery-history" : "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
     lastProgressStage: job.state?.lastProgressStage || null,
+    terminalRecoveryStage: job.state?.terminalRecovery?.stage || null,
+    terminalRecoveryReason: job.state?.terminalRecovery?.reason || null,
   };
 };
 const eventFor = (stage, journal, episode, jobEvent = null) => {
@@ -621,7 +623,12 @@ export function resolveRecovery({
       currentStageProgress = projectedFailure.id === "S15" &&
         projectedFailure.event?.projectionSource === "active-supervisor-terminal-recovery-history" &&
         priorId === projectedFailure.id;
-    if (prior && (priorIndex === projectedFailureIndex - 1 || currentStageProgress)) {
+    const targetedSourceRefreshArtifactFollowup = projectedFailure.id === "S14" &&
+      ["active-supervisor-terminal-recovery-history", "active-supervisor-job"].includes(projectedFailure.event?.projectionSource) &&
+      projectedFailure.event?.terminalRecoveryStage === "S14" &&
+      projectedFailure.event?.terminalRecoveryReason === "bounded S15 targeted source-refresh artifact follow-up" &&
+      priorId === projectedFailure.id;
+    if (prior && (priorIndex === projectedFailureIndex - 1 || currentStageProgress || targetedSourceRefreshArtifactFollowup)) {
       first = projectedFailure;
       last = {
         ...prior,
