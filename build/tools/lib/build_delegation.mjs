@@ -184,6 +184,32 @@ export function mediaReviewTransmissionAuthority(root = process.cwd(), {episode,
   };
 }
 
+export function revokeMediaReviewTransmission({
+  root = process.cwd(),
+  actor = process.env.PRODUCTION_AGENT || "",
+  reason,
+} = {}) {
+  if (String(actor).toLowerCase() !== "agent") throw new Error("media-review transmission revocation requires PRODUCTION_AGENT=agent");
+  if (String(reason || "").trim().length < 20) throw new Error("media-review transmission revocation reason must be substantive (>=20 chars)");
+  return withLock(root, () => {
+    const state = activeState(root);
+    if (!state) throw new Error("cannot revoke media-review transmission without an active build delegation");
+    const authorization = state.mediaReviewTransmission;
+    if (!authorization || authorization.enabled !== true)
+      return {revoked: false, delegationId: state.delegationId, reason: "no-active-media-review-transmission"};
+    const revokedAt = isoNow();
+    state.mediaReviewTransmission = {
+      ...authorization,
+      enabled: false,
+      revokedAt,
+      revokedBy: "agent",
+      revokeReason: String(reason).trim(),
+    };
+    atomicWrite(stateFile(root), state);
+    return {revoked: true, delegationId: state.delegationId, revokedAt};
+  });
+}
+
 export function activateBuildDelegation({
   root = process.cwd(),
   actor = process.env.PRODUCTION_AGENT || "",
