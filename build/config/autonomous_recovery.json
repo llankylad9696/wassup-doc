@@ -6,6 +6,9 @@
     "maxStages": 13
   },
   "repair": {
+    "primaryModel": "opencode-go/ox-alpha-free",
+    "primaryWriter": "canonical-checkout",
+    "specialistModels": ["gpt-5.6-luna", "gpt-5.6-terra"],
     "models": ["gpt-5.6-luna", "gpt-5.6-terra"]
   }
 }

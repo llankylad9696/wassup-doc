@@ -9,10 +9,13 @@ import { pathToFileURL } from "node:url";
 import { ensureMaintenance } from "./lib/maintenance.mjs";
 import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
 import { createAutopilotExecutor, createReasoningAdapter, runBoundedCanary } from "./autopilot.mjs";
-import { GATE_FILES_HARDCODED } from "./lib/gate_integrity.mjs";
+import { GATE_FILES_HARDCODED, hashGateFiles } from "./lib/gate_integrity.mjs";
+import { requireActiveBuildDelegation, validateDelegatedValidationEvidence } from "./lib/build_delegation.mjs";
+import { OX_PRIMARY_MODEL, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
 
 export const MAX_CANARY_STAGES = 13;
 export const STOP_BEFORE = "S19";
+export const PRIMARY_REPAIR_MODEL = OX_PRIMARY_MODEL;
 export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
 // path only after a deterministic caller has labelled it an engineering defect and supplied
@@ -26,12 +29,44 @@ const norm = value => String(value || "").replaceAll("\\", "/");
 const sha = file => fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
 const atomicJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive:true}); const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(value,null,2)}\n`); fs.renameSync(temp,file); };
 
+export function runProtectedValidationSuite({root=process.cwd(),mode,args=[],spawn=spawnSync}={}) {
+  const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:900000,killSignal:"SIGTERM"});
+  const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
+  if(result.status!==0) throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown"));
+  const match=output.match(new RegExp("HARDENING_SUMMARY mode="+mode+" executions=(\\d+) passed=(\\d+) failed=(\\d+) timedOut=(\\d+) skippedLive=(\\d+) totalSeconds=([0-9.]+)"));
+  if(!match) throw new Error("protected "+mode+" validation did not emit a machine-readable summary");
+  return {mode,status:"passed",executions:Number(match[1]),passed:Number(match[2]),failed:Number(match[3]),timedOut:Number(match[4]),skippedLive:Number(match[5]),totalSeconds:Number(match[6])};
+}
+
+export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {
+  if(!repair?.committed?.commit) throw new Error("delegated protected re-pin requires the accepted repair commit");
+  const delegation=requireActiveBuildDelegation(root,process.env.PRODUCTION_AGENT||"",{capability:"protected-gate-repin",episode});
+  const commit=String(repair.committed.commit);
+  const suites=[runSuite({root,mode:"critical",args:["--critical"]}),runSuite({root,mode:"all",args:["--all"]}),runSuite({root,mode:"stress",args:["--stress","--rounds","5"]})];
+  const head=git(root,["rev-parse","HEAD"]);
+  if(head!==commit) throw new Error("protected validation ran against a different committed HEAD");
+  const evidence={schemaVersion:1,status:"passed",commit,generatedAt:new Date().toISOString(),suites,protectedFiles:hashGateFiles(root)};
+  validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
+  const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
+  atomicJson(evidenceFile,evidence);
+  const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
+  const result=spawn(process.execPath,[path.join(root,"build/tools/production_mode.mjs"),"--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
+  if(result.status!==0) throw new Error("delegated protected gate re-pin failed: "+String(result.stderr||result.stdout||"").trim());
+  return {ok:true,commit,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
+}
+
 export function parseEpisode(args) { const i=args.indexOf("--episode"); return i < 0 ? null : String(args[i+1] || "").toUpperCase(); }
 export function validateControllerRequest(episode) { if(!/^EP\d{3,}$/.test(String(episode||""))) throw new Error("--episode must be EPxxx"); if(episode === "EP900") throw new Error("EP900 is not an allowed live canary"); return episode; }
 export function loadPolicy(root=process.cwd()) {
   const file=path.join(root,"build/config/autonomous_recovery.json");
   const policy=JSON.parse(fs.readFileSync(file,"utf8"));
-  if(policy.schemaVersion!==1 || policy.stateFile!=="build/runtime/autonomous_recovery.json" || policy.canary?.stopBefore!==STOP_BEFORE || policy.canary?.maxStages!==MAX_CANARY_STAGES || JSON.stringify(policy.repair?.models)!==JSON.stringify(REPAIR_MODELS)) throw new Error("autonomous_recovery policy is invalid or unsafe");
+  if(policy.schemaVersion!==1 || policy.stateFile!=="build/runtime/autonomous_recovery.json" || policy.canary?.stopBefore!==STOP_BEFORE || policy.canary?.maxStages!==MAX_CANARY_STAGES || policy.repair?.primaryModel!==PRIMARY_REPAIR_MODEL || policy.repair?.primaryWriter!=="canonical-checkout" || JSON.stringify(policy.repair?.models)!==JSON.stringify(REPAIR_MODELS)) throw new Error("autonomous_recovery policy is invalid or unsafe");
+  const workerPolicyFile=path.join(root,"build/config/worker_orchestration.json");
+  if(fs.existsSync(workerPolicyFile)) {
+    const workerPolicy=JSON.parse(fs.readFileSync(workerPolicyFile,"utf8")), director=workerPolicy.director||{};
+    if(director.model!==PRIMARY_REPAIR_MODEL || director.canonicalWriter!==true || director.writesCanonicalCheckout!==true || director.readOnly!==false || director.directRepairDefault!==true)
+      throw new Error("Ox canonical-writer orchestration policy is invalid or unsafe");
+  }
   return policy;
 }
 export function classifyRepair({episodeRepair=false,engineeringRepair=false,gateChanged=false}={}) { return gateChanged ? "awaiting-user-gate" : engineeringRepair ? "engineering-source-repair" : episodeRepair ? "episode-repair" : "normal-recovery"; }
@@ -47,6 +82,7 @@ const sameSnapshot=(a,b)=>JSON.stringify([...a])===JSON.stringify([...b]);
 const protectedSnapshot = root => new Map(GATE_FILES_HARDCODED.map(rel=>[rel,sha(path.join(root,rel))]));
 const copySource = (root, workspace, files) => files.forEach(rel=>{const src=path.join(root,rel),dst=path.join(workspace,rel); if(!fs.existsSync(src)) throw new Error(`repair source is missing: ${rel}`); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.copyFileSync(src,dst);});
 const sourceClean = (root, files, runGit=git) => !String(runGit(root,["status","--porcelain=v1","--",...files])||"").trim();
+const hasGitCheckout = (root, runGit=git) => { try { runGit(root,["rev-parse","--show-toplevel"]); return true; } catch { return false; } };
 function git(root,args) { const result=spawnSync("git",["-c",`safe.directory=${path.resolve(root)}`,...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false}); if(result.status!==0) throw new Error(`git ${args.join(" ")} failed: ${[result.error?.message,result.stderr,result.stdout].filter(Boolean).join("\n").trim()}`); return String(result.stdout||"").trim(); }
 export function commitAcceptedRepair({root=process.cwd(),files=[],message="fix(autonomy): apply accepted bounded engineering repair",runGit=git}={}) {
   if(!files.length) return {commit:null,clean:true};
@@ -66,15 +102,21 @@ export function commitAcceptedRepair({root=process.cwd(),files=[],message="fix(a
   }
 }
 
-// The editor receives only a temporary copy of declared engineering files. No runtime path is copied,
+// Specialists receive a detached Git worktree when the canonical checkout is a repository. The
+// fixture-copy fallback exists only for non-Git unit-test roots. No runtime path is copied,
 // exposed, deleted, or restored. A failed model proposal therefore cannot touch production state.
-export async function repairSourceIsolated({root=process.cwd(),files=[],edit,validate,commit}={}) {
+export async function repairSourceIsolated({root=process.cwd(),files=[],edit,validate,commit,runGit=git}={}) {
   const unique=[...new Set(files.map(norm))]; if(!unique.length) throw new Error("isolated repair requires declared source files");
   if(unique.some(rel=>rel.startsWith("build/runtime/") || rel.startsWith("production/jobs/") || rel.startsWith("production/reservations/") || !rel.startsWith("build/"))) throw new Error("repair scope must be declared build source only");
-  const beforeRuntime=runtimeSnapshot(root), beforeProtected=protectedSnapshot(root), workspace=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-source-repair-")), backup=path.join(workspace,"before");
+  const gitBacked=hasGitCheckout(root,runGit);
+  if(gitBacked&&!sourceClean(root,unique,runGit)) throw new Error("isolated specialist repair refuses a pre-existing dirty declared source slice");
+  const beforeRuntime=runtimeSnapshot(root), beforeProtected=protectedSnapshot(root);
+  const workspace=gitBacked?path.join(os.tmpdir(),"wassupdoc-source-worktree-"+crypto.randomUUID()):fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-source-repair-"));
+  const backupRoot=gitBacked?fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-source-backup-")):workspace, backup=path.join(backupRoot,"before");
+  if(gitBacked) runGit(root,["worktree","add","--detach",workspace,"HEAD"]);
   try {
     copySource(root,backup,unique);
-    copySource(root,workspace,unique);
+    if(!gitBacked) copySource(root,workspace,unique);
     // The caller's diagnosis/edit adapter is deliberately constrained to this throwaway source
     // tree.  It never receives the production root, runtime files, leases, or credentials.
     const proposed=await edit?.({workspace,files:unique,models:REPAIR_MODELS});
@@ -96,7 +138,10 @@ export async function repairSourceIsolated({root=process.cwd(),files=[],edit,val
     }
     if(hardcoded.length) return {ok:true,status:"awaiting-user-gate",changed,hardcoded,committed};
     return {ok:true,status:"accepted-engineering-repair",changed,hardcoded:[],committed};
-  } finally { fs.rmSync(workspace,{recursive:true,force:true}); }
+  } finally {
+    if(gitBacked) { try { runGit(root,["worktree","remove","--force",workspace]); } catch {} fs.rmSync(backupRoot,{recursive:true,force:true}); }
+    else fs.rmSync(workspace,{recursive:true,force:true});
+  }
 }
 export function engineeringFailure(boundary,result) {
   const failure=boundary?.job?.state?.failure || null;
@@ -136,18 +181,28 @@ export async function runEngineeringCaller({root=process.cwd(),boundary,result,r
   const diagnosis=await (repair||diagnoseWithOpenCode)({root,kind:"deterministic-opencode-diagnosis",contract:failure.repairContract,files:contract.files,boundary,result,failure});
   if(diagnosis?.status === "deferred-rate-limit") return {ok:false,engineeringRepair:true,status:"deferred-rate-limit",nextEligibleAt:diagnosis.nextEligibleAt||null,diagnosis};
   if(diagnosis?.ok===false) return {ok:false,engineeringRepair:true,status:"engineering-diagnosis-rejected",diagnosis};
-  const outcome=await runEngineeringRepair({root,files:contract.files,repair:async()=>diagnosis||{ok:true,degraded:true},edit:edit||editWithIsolatedRepairModel,validate:validate||validateIsolatedRepair,commit:commit||commitAcceptedRepair});
+  const outcome=await runEngineeringRepair({root,files:contract.files,repair:async()=>diagnosis||{ok:true,degraded:true},edit,primary:typeof edit!=="function",validate:validate||validateIsolatedRepair,commit:commit||commitAcceptedRepair});
   return {...outcome,engineeringRepair:true,contract:failure.repairContract};
 }
-export async function runEngineeringRepair({root=process.cwd(),repair,files,edit,validate,commit}={}) {
+export async function runEngineeringRepair({root=process.cwd(),repair,files,edit=null,primary=true,allowSpecialistImplementation=false,validate,commit}={}) {
   let last=null;
   // Diagnosis is deterministic/OpenCode-owned; model output is only an untrusted proposal.
   const diagnosis=await repair?.({kind:"deterministic-opencode-diagnosis",files:[...new Set(files||[]) ]});
   if(diagnosis?.ok===false) return {ok:false,restored:true,reason:diagnosis.reason||"deterministic diagnosis rejected repair",diagnosis};
-  for(const model of REPAIR_MODELS) { last=await repairSourceIsolated({root,files,edit:ctx=>edit?.({...ctx,model,diagnosis}),validate,commit}); if(last.ok || model===REPAIR_MODELS.at(-1)) return {...last,model,diagnosis}; }
+  if(primary && typeof edit!=="function") {
+    try {
+      const outcome=await runOxCanonicalRepair({root,files,diagnosis,commit});
+      return {...outcome,diagnosis};
+    } catch(error) {
+      last={ok:false,restored:true,reason:"Ox canonical writer failed: "+String(error?.message||error),model:PRIMARY_REPAIR_MODEL,diagnosis};
+      if(!allowSpecialistImplementation) return {...last,status:"specialist-delegate-required"};
+    }
+  }
+  const specialistEdit=typeof edit==="function"?edit:editWithIsolatedRepairModel;
+  for(const model of REPAIR_MODELS) { last=await repairSourceIsolated({root,files,edit:ctx=>specialistEdit({...ctx,model,diagnosis}),validate,commit}); if(last.ok || model===REPAIR_MODELS.at(-1)) return {...last,model,diagnosis}; }
   return last;
 }
-export async function runAutonomous({root=process.cwd(),episode,maintenance=ensureMaintenance,preflight,supervisor,canary=runBoundedCanary,now=Date.now,engineeringCaller=runEngineeringCaller,repair,edit,validate,commit,revalidate}={}) {
+export async function runAutonomous({root=process.cwd(),episode,maintenance=ensureMaintenance,preflight,supervisor,canary=runBoundedCanary,now=Date.now,engineeringCaller=runEngineeringCaller,repair,edit,validate,commit,revalidate,repin=revalidateAndRepinProtectedBaseline}={}) {
   // This ordering intentionally makes the EP900 fixture rejection a zero-side-effect CLI regression.
   const requested=validateControllerRequest(episode);
   if(process.env.PRODUCTION_AGENT === "user") throw new Error("autonomous controller refuses inherited PRODUCTION_AGENT=user authority");
@@ -174,10 +229,12 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   if(repairResult?.status === "deferred-rate-limit") { const out={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:repairResult.nextEligibleAt||null,canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,out); return out; }
   if(repairResult?.ok && repairResult.status === "awaiting-user-gate") { const out={schemaVersion:1,episode:requested,status:"awaiting-user-gate",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"awaiting-user-gate"}; atomicJson(stateFile,out); return out; }
   if(repairResult?.ok && repairResult.status === "accepted-engineering-repair") {
-    const checked=await (revalidate||revalidateEngineeringRepair)({root,episode:requested,boundary,repair:repairResult});
+    const checked=repairResult.hardcoded?.length
+      ? await (repin||revalidateAndRepinProtectedBaseline)({root,episode:requested,boundary,repair:repairResult})
+      : await (revalidate||revalidateEngineeringRepair)({root,episode:requested,boundary,repair:repairResult});
     if(checked?.ok===false) throw new Error(checked.error||"post-repair deterministic revalidation failed");
     const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
-    const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
+    const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,repin:checked,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
   }
   const out={schemaVersion:1,episode:requested,status:result?.status||"failed",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:classifyRepair({episodeRepair:failure,engineeringRepair:Boolean(repairResult?.engineeringRepair),gateChanged:Boolean(boundary?.gateChanged)})};
   atomicJson(stateFile,out); return out;

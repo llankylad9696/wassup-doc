@@ -18,7 +18,7 @@ assert.equal(typeof wiredSupervisor.reasoningAdapter?.run,"function","default au
 assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default autonomous supervisor must retain its package executor");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
 const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{models:REPAIR_MODELS}}));
+write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{primaryModel:"opencode-go/ox-alpha-free",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
 write("build/tools/sample.mjs","old\n"); write("build/tools/wassupdoc_autonomous.mjs","old controller\n"); write("build/tools/test_wassupdoc_autonomous.mjs","old test\n");
 write("build/runtime/protected.json","runtime\n"); write("production/jobs/existing.json","job\n"); write("production/reservations/existing.json","reservation\n");
 const committed=async()=>({commit:"synthetic-commit",clean:true});
@@ -77,10 +77,13 @@ assert.equal(deferredRepair.status,"deferred-rate-limit");assert.equal(deferredR
 let revalidated=0, resumedCanary=0;
 const nongated=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode}})},canary:()=>({status:resumedCanary++===0?"failed":"stopped"}),engineeringCaller:async()=>({ok:true,status:"accepted-engineering-repair",engineeringRepair:true}),revalidate:async()=>{revalidated++;return{ok:true};}});
 assert.equal(nongated.status,"stopped");assert.equal(revalidated,1);assert.equal(resumedCanary,2,"accepted non-gated repair revalidates before one justified recovery transition");
+let repinCalls=0, oxResumeCanary=0;
+const oxGated=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode}})},canary:()=>({status:oxResumeCanary++===0?"failed":"stopped"}),engineeringCaller:async()=>({ok:true,status:"accepted-engineering-repair",engineeringRepair:true,hardcoded:["build/config/worker_orchestration.json"],committed:{commit:"synthetic-ox-commit",clean:true}}),repin:async({repair})=>{repinCalls++;assert.equal(repair.model,undefined);assert.equal(repair.committed.commit,"synthetic-ox-commit");return{ok:true,commit:repair.committed.commit,pinnedBy:"agent"};}});
+assert.equal(oxGated.status,"stopped");assert.equal(repinCalls,1,"Ox protected repairs use the delegated repin path");assert.equal(oxResumeCanary,2,"a successfully repinned Ox repair resumes once");
 const old=process.env.PRODUCTION_AGENT;process.env.PRODUCTION_AGENT="user";await assert.rejects(()=>runAutonomous({root:temp,episode,maintenance:async()=>({})}),/refuses inherited/);if(old===undefined)delete process.env.PRODUCTION_AGENT;else process.env.PRODUCTION_AGENT=old;
 
 const child=spawnSync(process.execPath,[path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"--episode","EP900"],{cwd:root,encoding:"utf8",env:{...process.env,PRODUCTION_AGENT:"codex"}});
 assert.notEqual(child.status,0,"real CLI entrypoint must execute and reject EP900");assert.match(child.stderr,/EP900 is not an allowed live canary/);assert(!/maintenance|preflight|autonomous_recovery\.json/i.test(child.stdout+child.stderr.replace(/EP900[^\n]*/,"")),"EP900 rejection precedes maintenance/preflight/production");
-console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
+console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, delegated Ox re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
 
 function writeFile(workspace,relative,value){const file=path.join(workspace,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);}

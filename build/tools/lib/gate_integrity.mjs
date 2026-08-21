@@ -72,6 +72,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/model_worker_pool.mjs",
   "build/tools/lib/worker_scheduler.mjs",
   "build/tools/test_worker_orchestration.mjs",
+  // Ox is the canonical integrating engineering writer. Its allowlist, delegated-authority
+  // check, atomic application and rollback boundary are protected production controls.
+  "build/tools/lib/ox_engineering_writer.mjs",
+  "build/tools/test_ox_engineering_writer.mjs",
   "build/tools/lib/work_orders.mjs",
   "build/tools/test_work_orders.mjs",
   "build/tools/phase35_worker_bridge.mjs",
@@ -475,6 +479,7 @@ export const GATE_FILES_AUTO = [
   // OpenCode Go transport adapter: API protocol/auth plumbing is AUTO, while model selection,
   // cost classification, catalog normalization, and orchestration policy remain HARDCODED.
   "build/tools/lib/opencode_worker_executor.mjs",
+  "build/tools/qualify_opencode_workers.mjs",
   "build/tools/lib/env.mjs",
   "build/tools/lib/files.mjs",
   "build/tools/lib/batch_hash.mjs",

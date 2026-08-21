@@ -8,6 +8,7 @@
     "requestTimeoutMs": 20000
   },
   "stateFile": "build/runtime/worker_pool_state.json",
+  "qualificationFile": "build/runtime/opencode_go_qualification.json",
   "rateLimitStateFile": "build/runtime/provider_rate_limit_state.json",
   "deferredTaskFile": "build/runtime/deferred_worker_tasks.json",
   "cacheRoot": "build/runtime/worker_cache",
@@ -16,17 +17,24 @@
     "adapter": "opencode-go",
     "model": "opencode-go/ox-alpha-free",
     "role": "primary-build-orchestrator",
-    "freeOnly": true,
-    "readOnly": true,
+    "canonicalWriter": true,
+    "writesCanonicalCheckout": true,
+    "directRepairDefault": true,
+    "freeOnly": false,
+    "readOnly": false,
+    "preferZeroCost": true,
     "preferredModels": ["opencode-go/ox-alpha-free"],
-    "delegatesTo": ["gpt-5.6-luna", "gpt-5.6-terra"],
+    "delegatesTo": ["dynamic-opencode-catalog-workers", "luna-xhigh-specialist"],
     "fallbackFamilies": ["mimo", "deepseek"],
     "freeModelDiscovery": {
       "enabled": true,
       "catalogOnly": true,
-      "allowAsReadOnlySubagents": true,
+      "allowAsEngineeringSpecialists": true,
+      "allowPaidCatalogModels": false,
+      "allowIncludedSubscriptionModels": true,
+      "excludedModels": ["opencode-go/muse-spark-1.2-contributor"],
       "requiresFocusedQualification": true,
-      "selectionRule": "zero-cost-catalog-entry-plus-capability-and-health"
+      "selectionRule": "zero-cost-or-explicit-included-catalog-entry-plus-capability-and-health"
     },
     "uses": ["architecture-diagnosis", "regression-planning", "work-order-planning"]
   },
@@ -50,6 +58,18 @@
     "luna": {"rank": 5, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"}
   },
   "routing": {
+    "dynamicPool": {
+      "enabled": true,
+      "catalogAuthorityRequired": true,
+      "qualificationRequired": true,
+      "preferZeroCost": true,
+      "allowZeroCost": true,
+      "allowIncludedSubscription": true,
+      "allowPaidCatalogModels": false,
+      "excludedModels": ["opencode-go/muse-spark-1.2-contributor"],
+      "specialistsMustUseIsolatedWorktree": true
+    },
+    "excludedModels": ["opencode-go/muse-spark-1.2-contributor"],
     "defaultBulkFamilies": ["mimo", "deepseek"],
     "localOnlyFamilies": ["luna"],
     "strongerFamilies": ["mimo", "kimi", "deepseek"],

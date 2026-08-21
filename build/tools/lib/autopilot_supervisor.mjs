@@ -1463,7 +1463,9 @@ export function taskFor(step, stage, job, jobDir, model) {
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
       safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "luna"] : ["luna-source-writer"],
+      canonicalWriter: "ox-alpha-free",
+      specialistBoundary: "isolated-worktree-only",
+      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"],
     },
     restrictions: [
       "Never commit.",
@@ -3455,8 +3457,10 @@ export class AutopilotSupervisor {
       if (isolateParentHeartbeat && !controlBefore) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]};
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
         before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
-        result = this.reasoningAdapter.run(task),
-        proposalCheck = result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true};
+        result = this.reasoningAdapter.run(task);
+      if (result?.status === "deferred-rate-limit") return result;
+      if (!result?.ok) return { ok: false, ...result };
+      const proposalCheck = result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true};
       if (!proposalCheck.ok) return {ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]};
       let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
       if (isolateParentHeartbeat && !controlAfter) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))};
@@ -3484,13 +3488,12 @@ export class AutopilotSupervisor {
           unauthorized: forbidden,
         };
       }
-      if (result?.status === "deferred-rate-limit") return result;
-      if (!result?.ok) return { ok: false, ...result };
       runs.push({
         kind: task.kind,
         step: step.id,
         runId: task.runId,
-        model,
+        model: result.model || model,
+        selectedModels: result.selectedModels || [result.model || model].filter(Boolean),
         changedFiles: changed,
         inputEvidence: task.inputEvidence,
       });
