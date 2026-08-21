@@ -89,9 +89,39 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
       Number.isFinite(Date.parse(job.state?.terminalRecovery?.attemptedAt || ""));
-  if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection) return null;
-  const updatedAt = failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt;
+  const targeted = job.state?.qualityGapRecovery?.targetedSourceRefresh || {};
+  const targetedSourceRefreshProgress = stage.id === "S14" &&
+    (status === "claimed" || status === "repair-required") &&
+    job.state?.lastProgressStage === "S14" &&
+    job.state?.terminalRecovery?.stage === "S14" &&
+    job.state?.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" &&
+    targeted.status === "completed" &&
+    /^[a-f0-9]{64}$/i.test(String(targeted.resultingBatchHash || "")) &&
+    Array.isArray(targeted.freshNames) && targeted.freshNames.length > 0 &&
+    Number(targeted.freshCandidateCount) >= targeted.freshNames.length &&
+    Number.isFinite(Date.parse(targeted.completedAt || "")) &&
+    !job.state?.terminalRecoveryProgress?.failedStage;
+  if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection && !targetedSourceRefreshProgress) return null;
+  const updatedAt = targetedSourceRefreshProgress
+    ? (job.state?.updatedAt || job.state?.heartbeatAt || targeted.completedAt)
+    : (failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt);
   if (!Number.isFinite(Date.parse(updatedAt || ""))) return null;
+  if (targetedSourceRefreshProgress) {
+    return {
+      stage: stage.stageRunnerName || stage.name,
+      event: "completed",
+      status: "completed",
+      episode,
+      updatedAt,
+      projectionSource: "active-supervisor-targeted-source-refresh-progress",
+      jobId: job.jobId || path.basename(dir),
+      lastProgressStage: "S14",
+      targetedSourceRefreshBatchHash: targeted.resultingBatchHash,
+      targetedSourceRefreshCompletedAt: targeted.completedAt,
+      terminalRecoveryStage: "S14",
+      terminalRecoveryReason: "bounded S15 targeted source-refresh artifact follow-up",
+    };
+  }
   return {
     stage: stage.stageRunnerName || stage.name,
     event: "failed",
@@ -635,6 +665,30 @@ export function resolveRecovery({
         state: RecoveryState.COMPLETED_VALID,
         reason: "authoritative supervisor job last-progress boundary projected over stale journal rows",
         projectionSource: projectedFailure.event?.projectionSource || "active-supervisor-job",
+      };
+      episodeEvidenceValid = true;
+    }
+  }
+  // A successful targeted source-refresh artifact follow-up is a deterministic S14 boundary,
+  // not a new provider/recovery authorization.  Project only this exact receipt over stale
+  // journal bindings so the cursor advances to the existing S15 frontier without fabricating
+  // earlier-stage evidence or replaying accepted candidates.
+  const targetedSourceRefreshProgressIndex = rows.findIndex(row =>
+    row.id === "S14" &&
+    row.event?.event === "completed" &&
+    row.event?.projectionSource === "active-supervisor-targeted-source-refresh-progress" &&
+    row.event?.lastProgressStage === "S14" &&
+    row.event?.terminalRecoveryReason === "bounded S15 targeted source-refresh artifact follow-up"
+  );
+  if (targetedSourceRefreshProgressIndex >= 0) {
+    const projectedProgress = rows[targetedSourceRefreshProgressIndex], next = rows[targetedSourceRefreshProgressIndex + 1];
+    if (next) {
+      first = next;
+      last = {
+        ...projectedProgress,
+        state: RecoveryState.COMPLETED_VALID,
+        reason: "authoritative targeted source-refresh artifact progress projected over stale journal rows",
+        projectionSource: projectedProgress.event.projectionSource,
       };
       episodeEvidenceValid = true;
     }
