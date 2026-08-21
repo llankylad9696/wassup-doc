@@ -2920,6 +2920,32 @@ export class AutopilotSupervisor {
     };
     atomicJson(path.join(dir, "job.json"), job);
   }
+  refreshCursorAfterTerminalFailure({dir, job, boundary, reason = "terminal failure"} = {}) {
+    if (typeof this.executor.refreshCursor !== "function") return {ok: true};
+    const refreshed = this.executor.refreshCursor({
+      root: this.root,
+      episode: job.episode,
+      boundary,
+    });
+    if (refreshed?.ok) return refreshed;
+    const priorFailure = job.state?.failure || null;
+    this.persist(dir, job, {
+      // Keep the production failure as the primary stop reason. The cursor problem is a
+      // secondary control-plane failure and must never overwrite or demote the S15 cause.
+      status: "failed-nonretryable",
+      projectionFailure: {
+        classification: "cursor-projection-failed",
+        underlyingClassification: refreshed?.classification || "engine-not-ready",
+        stage: boundary?.id || priorFailure?.stage || null,
+        message: refreshed?.error || `episode cursor refresh after ${reason} failed`,
+        primaryFailure: priorFailure
+          ? {classification: priorFailure.classification || null, stage: priorFailure.stage || null, message: priorFailure.message || null, recordedAt: priorFailure.recordedAt || null}
+          : null,
+        recordedAt: this.timestamp(),
+      },
+    });
+    return {ok: false, ...refreshed, reason: "cursor-refresh-after-terminal-failure"};
+  }
   runTerminalReviewQualityRecovery({dir, job, before, qualityRecovery, terminalMeta, terminalGapRows, preservedGapNames = []} = {}) {
     if (!terminalMeta?.packageScript || !terminalMeta?.verifyPackageScript || !qualityRecovery?.batchHash || !Array.isArray(terminalGapRows) || !terminalGapRows.length)
       return {status: "repair-required", stage: before?.id || "S15", reason: "terminal-review-quality-recovery-contract-missing"};
@@ -4779,6 +4805,8 @@ export class AutopilotSupervisor {
             terminalMissRecovery: null,
           },
         });
+        const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
+        if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: "typed-review-frontier-exhausted"};
         return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
       }
       // A semantic review can fail after the bounded frontier has exhausted its current pool.
@@ -5145,6 +5173,10 @@ export class AutopilotSupervisor {
             : null,
           },
         });
+        if (!providerRetry) {
+          const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "supervisor terminal failure"});
+          if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: "supervisor terminal failure"};
+        }
         if (providerRetry) {
           return {
             status: "deferred-rate-limit",

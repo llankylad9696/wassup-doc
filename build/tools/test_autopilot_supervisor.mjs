@@ -554,6 +554,73 @@ const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
 
+// A terminal supervisor result must refresh the derived cursor after the job failure is durable.
+// This keeps the cursor from advertising a stale retryable state while preserving the exact
+// terminal failure and does not run a second provider or generic replay.
+{
+  const r = proofRoot();
+  addAt(r, "terminal-cursor-projection", "EP002");
+  const inbox = path.join(r, "production/inbox/terminal-cursor-projection");
+  const dir = path.join(r, "production/jobs/terminal-cursor-projection");
+  fs.mkdirSync(path.dirname(dir), {recursive: true});
+  fs.renameSync(inbox, dir);
+  writeAt(r, "assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: "terminal-batch", items: {beat_one: {candidates: [{id: "fixture:one"}]}}});
+  writeAt(r, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", gaps: [{name: "beat_one", source: "review-quality", reason: "semantic residual"}]});
+  writeAt(r, "assets/history/_review/typed_review_gap_recovery.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", queues: {semantic: [{name: "beat_one"}]}});
+  writeAt(r, "assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", pairs: []});
+  const job = jobAt(r, "terminal-cursor-projection");
+  job.state = {
+    status: "claimed",
+    startupComplete: true,
+    lastProgressStage: "S14",
+    failure: null,
+    terminalRecovery: {reason: "bounded S15 legacy provenance recovery"},
+    qualityGapRecovery: {batchHash: "terminal-batch", aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", gapFile: "assets/history/_review/shortlist_gaps.json", typedRecovery: {status: "frontier-materialized"}},
+  };
+  fs.writeFileSync(path.join(dir, "job.json"), JSON.stringify(job, null, 2));
+  let refreshCount = 0;
+  const cursorStatuses = [];
+  const retryStage = {
+    ...stage("S15"),
+    persistentSupervisor: {
+      workflow: [{id: "review", kind: "provider-review", packageScript: "media:review:llm", args: []}],
+      qualityGapRecovery: {gapFile: "assets/history/_review/shortlist_gaps.json", stageIds: []},
+    },
+  };
+  const executor = {
+    resolve: () => retryStage,
+    refreshCursor: () => { refreshCount++; cursorStatuses.push(jobAt(r, "terminal-cursor-projection").state.status); return {ok: true}; },
+    runPackage: () => ({ok: false, classification: "nonretryable", error: "invalid provider output"}),
+  };
+  const result = new AutopilotSupervisor({root: r, gitHead: "fixture", executor, reasoningAdapter: {run: () => ({ok: true})}}).run();
+  const after = jobAt(r, "terminal-cursor-projection");
+  assert.equal(result.reason, "typed-review-frontier-exhausted", "typed S15 exhaustion remains the truthful supervisor boundary");
+  assert.equal(refreshCount, 2, "terminal failure refreshes the cursor after the pre-boundary refresh");
+  assert.deepEqual(cursorStatuses, ["claimed", "failed-nonretryable"], "post-failure cursor refresh observes the durable terminal job state");
+  assert.equal(after.state.status, "failed-nonretryable", "terminal job status remains durable");
+  assert.equal(after.state.failure.message, "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", "terminal failure evidence remains unchanged");
+  fs.rmSync(r, {recursive: true, force: true});
+
+  const projectionFailureRoot = proofRoot();
+  addAt(projectionFailureRoot, "terminal-cursor-refresh-failure", "EP002");
+  const projectionFailureInbox = path.join(projectionFailureRoot, "production/inbox/terminal-cursor-refresh-failure");
+  const projectionFailureDir = path.join(projectionFailureRoot, "production/jobs/terminal-cursor-refresh-failure");
+  fs.mkdirSync(path.dirname(projectionFailureDir), {recursive: true});
+  fs.renameSync(projectionFailureInbox, projectionFailureDir);
+  const projectionFailureJob = jobAt(projectionFailureRoot, "terminal-cursor-refresh-failure");
+  projectionFailureJob.state = {status: "failed-nonretryable", failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "primary S15 stop", recordedAt: "2026-08-21T09:00:00.000Z"}};
+  fs.writeFileSync(path.join(projectionFailureDir, "job.json"), JSON.stringify(projectionFailureJob, null, 2));
+  const projectionSupervisor = new AutopilotSupervisor({root: projectionFailureRoot, executor: {refreshCursor: () => ({ok: false, classification: "engine-not-ready", error: "cursor unavailable"})}, reasoningAdapter: {run: () => ({ok: true})}});
+  const projectionResult = projectionSupervisor.refreshCursorAfterTerminalFailure({dir: projectionFailureDir, job: projectionFailureJob, boundary: stage("S15"), reason: "typed S15 frontier exhaustion"});
+  const projectionAfter = jobAt(projectionFailureRoot, "terminal-cursor-refresh-failure");
+  assert.equal(projectionResult.ok, false, "cursor refresh failure is surfaced as a typed control-plane failure");
+  assert.equal(projectionAfter.state.status, "failed-nonretryable", "cursor refresh failure does not reopen or roll back the terminal job");
+  assert.equal(projectionAfter.state.failure.message, "primary S15 stop", "cursor refresh failure cannot replace the primary production cause");
+  assert.equal(projectionAfter.state.projectionFailure.classification, "cursor-projection-failed", "projection failure is recorded separately");
+  assert.equal(projectionAfter.state.projectionFailure.underlyingClassification, "engine-not-ready", "projection failure retains its underlying typed cause");
+  fs.rmSync(projectionFailureRoot, {recursive: true, force: true});
+}
+
 // Legacy S15 provenance is recoverable only from the exact preserved lineage and current
 // S14/S15 evidence. These fixtures never touch the real EP002 runtime files.
 {
