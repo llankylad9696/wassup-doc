@@ -36,7 +36,7 @@ const capabilities = {
     agentrouter: {...qualifiedRow("agentrouter", "vision-c"), routeState: "AUTH_FAILED"},
   },
 };
-const authority = (_root, {episode, purpose, provider}) => episode === "EPTEST" && purpose === "candidate-review" && (provider === "bluesminds" || provider === "orcarouter")
+const authority = (_root, {episode, purpose, provider}) => episode === "EPTEST" && purpose === "candidate-review" && ["agentrouter", "bluesminds", "orcarouter"].includes(provider)
   ? {authority: "delegated-by-user", provider, purpose: "candidate-review", minimumNecessaryPayload: true, secretsAllowed: false}
   : null;
 const media = [{mimeType: "image/png", base64: Buffer.from("synthetic-image").toString("base64")}];
@@ -52,6 +52,17 @@ const lanes = eligibleReviewGatewayLanes(root, {
   transmissionAuthority: authority,
 });
 assert.deepEqual(lanes.map(lane => lane.gatewayId), ["bluesminds", "orcarouter"]);
+capabilities.gateways.agentrouter.routeState = "ACTIVE_FUNDED";
+const agentRouterLanes = eligibleReviewGatewayLanes(root, {
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  media,
+  capabilities,
+  requireCurrentEvidence: false,
+  transmissionAuthority: authority,
+});
+assert.deepEqual(agentRouterLanes.map(lane => lane.gatewayId), ["agentrouter", "bluesminds", "orcarouter"], "a repaired AgentRouter credential may enter the same qualified pool without a source edit");
+capabilities.gateways.agentrouter.routeState = "AUTH_FAILED";
 assert.equal(eligibleReviewGatewayLanes(root, {episode: "EPTEST", purpose: "candidate-review", media: [{mimeType: "video/mp4", base64: "x"}], capabilities, requireCurrentEvidence: false, transmissionAuthority: authority}).length, 0, "image-only gateways must not receive temporal media");
 
 const firstOrder = workConservingLaneOrder(lanes, "pool-test");

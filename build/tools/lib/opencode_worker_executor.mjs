@@ -78,7 +78,7 @@ function openCodeImageContent(media = []) {
   return parts;
 }
 
-export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,media=[],requestJsonImpl=requestJson,maxTokens=16000}={}) {
+export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,media=[],requestJsonImpl=requestJson,maxTokens=16000,responseFormat=null}={}) {
   if (!model) throw new Error("executeOpenCodeWorker requires model");
   if (!prompt) throw new Error("executeOpenCodeWorker requires prompt");
   const workerPolicy=policy(root), raw=rawModelId(model), localFamilies=(workerPolicy.routing?.localOnlyFamilies||[]).map(value=>String(value).toLowerCase()), family=raw.toLowerCase().split(/[-.]/)[0];
@@ -101,7 +101,7 @@ export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=n
   const content = imageParts ? [{ type: "text", text: prompt }, ...imageParts] : prompt;
   const body=apiStyle==="messages"
     ? {model:raw,max_tokens:maxTokens,messages:[{role:"user",content}]}
-    : {model:raw,max_tokens:maxTokens,messages:[{role:"user",content}]};
+    : {model:raw,max_tokens:maxTokens,messages:[{role:"user",content}],...(responseFormat ? {response_format:responseFormat} : {})};
   try {
     // One HTTP attempt only: runModelTask owns provider defer/resume semantics. Generic requestJson
     // retries would otherwise hammer a shared Go subscription before the scheduler can persist reset state.

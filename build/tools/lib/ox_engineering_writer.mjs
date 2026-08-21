@@ -9,6 +9,30 @@ import { requireActiveBuildDelegation } from "./build_delegation.mjs";
 import { GATE_FILES_HARDCODED } from "./gate_integrity.mjs";
 
 export const OX_PRIMARY_MODEL = "opencode-go/ox-alpha-free";
+const OX_PROPOSAL_RESPONSE_FORMAT = Object.freeze({
+  type: "json_schema",
+  json_schema: {
+    name: "ox_engineering_repair",
+    strict: true,
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["rationale", "edits"],
+      properties: {
+        rationale: {type: "string", minLength: 1},
+        edits: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["path", "content"],
+            properties: {path: {type: "string", minLength: 1}, content: {type: "string"}},
+          },
+        },
+      },
+    },
+  },
+});
 const FORBIDDEN = /(?:^|\/)(?:runtime|jobs|reservations|inbox|completed|node_modules|\.git)(?:\/|$)|(?:^|\/)(?:\.env|.*\.key|.*\.pem)$/i;
 const NEVER_WRITE = new Set(["build/tools/lib/gate_integrity.mjs","build/tools/lib/build_delegation.mjs","build/tools/production_mode.mjs","build/gate_manifest.json"]);
 const RUNTIME_STATE = /^build\/(?:episode_cursor|stage_journal|STAGE_STATUS|production_mode|media_plan|preflight(?:_|\.)|project_close|delivery_complete|RUN_SUMMARY|briefing_ack|tool_invocation_log|analytics(?:\/|$)|intake(?:\/|$)|recovery_failures(?:\/|$)|repair_briefs(?:\/|$)|runtime(?:\/|$)|.*\.tmp$)/i;
@@ -100,7 +124,7 @@ async function defaultPropose({root, files, source, diagnosis}) {
   const catalog = loadModelCatalog(root);
   const metadata = (catalog.modelMetadata || []).find(row => row.id === OX_PRIMARY_MODEL) || normalizeModelMetadata(OX_PRIMARY_MODEL);
   if (!metadata?.apiStyle) throw new Error("Ox Alpha Free is not currently qualified with a validated API style");
-  const response = await executeOpenCodeWorker({root, model: OX_PRIMARY_MODEL, metadata, prompt: defaultPrompt({files, source, diagnosis}), maxTokens: 12000});
+  const response = await executeOpenCodeWorker({root, model: OX_PRIMARY_MODEL, metadata, prompt: defaultPrompt({files, source, diagnosis}), maxTokens: 12000, responseFormat: OX_PROPOSAL_RESPONSE_FORMAT});
   return parseOxWriterProposal(response.value, files);
 }
 

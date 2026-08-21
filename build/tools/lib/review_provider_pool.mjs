@@ -10,7 +10,11 @@ import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 // S15 remains the evidence/assignment authority; this module only chooses where an independent unit
 // of review may run.
 
-export const REVIEW_GATEWAY_IDS = Object.freeze(["bluesminds", "orcarouter"]);
+// Keep every configured OpenAI-compatible gateway in the pool's discovery boundary.  Qualification,
+// exact transmission authority, and lane health remain the activation gates; a credential that is
+// currently AUTH_FAILED (such as AgentRouter on this workstation) is still excluded without making
+// a future credential repair require another source change.
+export const REVIEW_GATEWAY_IDS = Object.freeze(["agentrouter", "bluesminds", "orcarouter"]);
 export const ACTIVE_ROUTE_STATES = Object.freeze(["ACTIVE_FUNDED", "ACTIVE_FREE"]);
 const HEALTH_SCHEMA_VERSION = 1;
 const HEALTH_FILE = path.join("build", "runtime", "review_gateway_health.json");
