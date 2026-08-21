@@ -72,6 +72,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     error: failure.message || failure.classification || "authoritative supervisor job failure",
     projectionSource: "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
+    lastProgressStage: job.state?.lastProgressStage || null,
   };
 };
 const eventFor = (stage, journal, episode, jobEvent = null) => {
@@ -566,16 +567,41 @@ export function resolveRecovery({
   // Recovery is an ordered frontier, not a search from the last valid row.
   // A later authoritative checkpoint may recover its own legacy producer
   // record, but it cannot hide an invalid required predecessor.
-  const first = rows.find((x) => x.state !== RecoveryState.COMPLETED_VALID) || null,
+  let first = rows.find((x) => x.state !== RecoveryState.COMPLETED_VALID) || null,
     last = first
       ? rows[rows.findIndex((x) => x.id === first.id) - 1] || null
-      : rows.at(-1) || null;
+      : rows.at(-1) || null,
+    episodeEvidenceValid = !!last;
+  // A unique supervisor-owned terminal job is the current production boundary.  An older
+  // journal binding before that boundary may be stale after a protected source change, but it
+  // must not rewind the cursor ahead of the authoritative job failure.  Keep those row states
+  // untouched for diagnostics and project only the job's immediately preceding last-progress
+  // stage as the current completed boundary.  Ambiguous/malformed/non-terminal jobs never enter
+  // authoritativeJobFailureEvent, so the ordinary ordered resolver remains fail-closed there.
+  const projectedFailureIndex = rows.findIndex(row =>
+    row.event?.projectionSource === "active-supervisor-job" &&
+    (row.state === RecoveryState.FAILED_NONRETRYABLE || row.state === RecoveryState.FAILED_RETRYABLE));
+  if (projectedFailureIndex >= 0) {
+    const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
+      priorId = projectedFailure.event?.lastProgressStage || null,
+      priorIndex = priorId ? rows.findIndex(row => row.id === priorId) : -1;
+    if (prior && priorIndex === projectedFailureIndex - 1) {
+      first = projectedFailure;
+      last = {
+        ...prior,
+        state: RecoveryState.COMPLETED_VALID,
+        reason: "authoritative supervisor job last-progress boundary projected over stale journal rows",
+        projectionSource: "active-supervisor-job",
+      };
+      episodeEvidenceValid = true;
+    }
+  }
   return {
     episode,
     stages: rows,
     lastValidCompleted: last,
     firstRequired: first,
-    episodeEvidenceValid: !!last,
+    episodeEvidenceValid,
     engineGateReady: gateState.ok === true,
     gateState,
     mapSha256: crypto
