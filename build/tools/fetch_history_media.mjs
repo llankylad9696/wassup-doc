@@ -701,11 +701,13 @@ async function buildCandidates() {
   // A valid sparse coverage manifest supersedes the broader review-gap hint for this pass.  The
   // other semantic/assignment gaps remain untouched and are reused verbatim; only the manifest's
   // named beats are allowed to invalidate reuse and enter the S12 repair route.
-const gapNames = coverageRepairByName.size
-  ? new Set(coverageRepairByName.keys())
-  : actionSourceRepairByName.size
-    ? new Set(actionSourceRepairByName.keys())
-    : reviewGapNames;
+const gapNames = targetedSourceRefreshByName.size
+  ? new Set(targetedSourceRefreshByName.keys())
+  : coverageRepairByName.size
+    ? new Set(coverageRepairByName.keys())
+    : actionSourceRepairByName.size
+      ? new Set(actionSourceRepairByName.keys())
+      : reviewGapNames;
   const checkpointFile = path.join(REVIEW, "candidate_checkpoint.json");
   const priorCheckpoint = fs.existsSync(checkpointFile) ? (() => {
     try {

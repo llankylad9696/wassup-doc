@@ -40,6 +40,7 @@ assert.match(supervisorSource, /targetedSourceRefreshEligibility/, "current-batc
 assert.match(supervisorSource, /bounded S15 targeted source refresh/, "targeted source replenishment is distinct from generic S15 replay");
 assert.match(supervisorSource, /ACQUIRE_SOURCE_CANDIDATES/, "targeted source replenishment is represented as a durable source-acquisition work order");
 assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows carry a distinct non-replay query role");
+assert.match(sourcingSource, /const gapNames = targetedSourceRefreshByName\.size/, "targeted source refresh takes precedence over the broader historical gap hint");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
   const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
