@@ -479,6 +479,14 @@
     "recoveryValidator": "media-review-current-v1",
     "next": "S16",
       "independentReview": true,
+      "unattended": {
+        "safe": true,
+        "reason": "bounded independent review uses scoped provider authorization and durable S15 work-order reconciliation"
+      },
+      "recovery": {
+        "retrySafe": true,
+        "reason": "retry consumes only the current typed S15 frontier; accepted evidence and historical failures remain immutable"
+      },
     "persistentSupervisor": {
       "owner": "persistent-supervisor",
       "classification": "persistent-supervisor-owned-stage",
