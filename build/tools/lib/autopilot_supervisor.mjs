@@ -1733,8 +1733,7 @@ function hasProtectedApprovalAuthority(authority) {
 function isCursorProjectionOnlyAuthority(authority) {
   const reason = String(authority?.reason || "");
   return /\bcursor\b/i.test(reason) &&
-    /projection/i.test(reason) &&
-    !/provider|review contract|recovery contract|frontier|materialization/i.test(reason);
+    /projection/i.test(reason);
 }
 
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {
