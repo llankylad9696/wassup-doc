@@ -2648,7 +2648,28 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   }
   if (interruptedActionWindowRepair && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
-    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+    const priorAssignmentActionAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+    const terminalRecoveryHistory = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
+    const interveningRecovery = terminalRecoveryHistory.some(entry => {
+      const attemptedAt = Date.parse(entry?.attemptedAt || 0);
+      return entry !== state.terminalRecovery && attemptedAt > priorAssignmentActionAt && attemptedAt < terminalFailureAt;
+    });
+    const latestRecoveryAt = terminalRecoveryHistory.reduce((latest, entry) => Math.max(latest, Date.parse(entry?.attemptedAt || 0)), 0);
+    const currentBatchHash = failure.batchHash;
+    const sameEngineCurrentBatchContinuation =
+      failure.engineContract?.commit === authority.commit &&
+      state.terminalRecovery?.authorityCommit === authority.commit &&
+      state.terminalRecovery?.reason === "bounded S15 assignment/action residual recovery" &&
+      Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) === 1 &&
+      Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) === 0 &&
+      typeof currentBatchHash === "string" && /^[a-f0-9]{64}$/i.test(currentBatchHash) &&
+      currentBatchHash === state.qualityGapRecovery?.batchHash &&
+      Number.isFinite(priorAssignmentActionAt) && Number.isFinite(terminalFailureAt) &&
+      terminalFailureAt > priorAssignmentActionAt &&
+      priorAssignmentActionAt === latestRecoveryAt &&
+      !interveningRecovery;
+    if (!sameEngineCurrentBatchContinuation &&
+        (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt))
       return {eligible: false, reason: "action-window recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 interrupted action-window recovery", failureFingerprint};
   }

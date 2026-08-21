@@ -1050,6 +1050,29 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(terminalRepairEligibility({...job, state: {...job.state, failure: {...failure, batchHash: undefined}, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: undefined}}}, authority).eligible, false, "missing batch provenance remains closed");
   assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, attemptedAt: undefined}}}, authority).eligible, false, "missing receipt timestamp remains closed");
   assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecoveryHistory: [{attemptedAt: "2026-08-21T15:54:30.000Z", reason: "intervening recovery"}]}}, authority).eligible, false, "intervening recovery history remains closed");
+
+  const actionContinuation = {
+    ...job,
+    state: {
+      ...job.state,
+      failure: {...failure, recordedAt: "2026-08-21T15:57:00.000Z"},
+      terminalRecovery: {
+        attemptedAt: "2026-08-21T15:56:00.000Z",
+        authorityCommit: "current-assignment-engine",
+        reason: "bounded S15 assignment/action residual recovery",
+      },
+      qualityGapRecovery: {
+        ...job.state.qualityGapRecovery,
+        reconciliation: {status: "scope-violation-interrupted", batchHash},
+        typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, assignmentActionAttempts: 1, actionWindowAttempts: 0},
+      },
+    },
+  };
+  assert.equal(terminalRepairEligibility(actionContinuation, authority).reason, "bounded S15 interrupted action-window recovery", "same-engine assignment/action lineage opens the exact next action-window frontier");
+  assert.equal(terminalRepairEligibility(actionContinuation, {...authority, recoveryCapabilities: []}).eligible, false, "build-only authority cannot use same-engine action continuation");
+  assert.equal(terminalRepairEligibility(actionContinuation, {...authority, commit: "other-engine"}).eligible, false, "cross-engine action continuation remains closed");
+  assert.equal(terminalRepairEligibility({...actionContinuation, state: {...actionContinuation.state, failure: {...actionContinuation.state.failure, engineContract: undefined}}}, authority).eligible, false, "missing action continuation provenance remains closed");
+  assert.equal(terminalRepairEligibility({...actionContinuation, state: {...actionContinuation.state, terminalRecoveryHistory: [{attemptedAt: "2026-08-21T15:56:30.000Z", reason: "intervening recovery"}]}}, authority).eligible, false, "intervening action continuation recovery remains closed");
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");
