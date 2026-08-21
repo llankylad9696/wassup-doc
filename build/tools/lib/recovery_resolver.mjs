@@ -23,6 +23,16 @@ export const ResumeAction = Object.freeze({
 const sha = (file) => hashPath(file);
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const normal = (value) => String(value || "").replaceAll("\\", "/");
+const failureFingerprint = (failure) => crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+const terminalRecoveryFailure = (state) => {
+  const recovery = state?.terminalRecovery;
+  if (!recovery?.stage || !recovery?.failureFingerprint || !recovery?.failureRecordedAt || !Array.isArray(state?.failureHistory)) return null;
+  return [...state.failureHistory].reverse().find(entry =>
+    entry?.stage === recovery.stage &&
+    entry?.recordedAt === recovery.failureRecordedAt &&
+    failureFingerprint(entry) === recovery.failureFingerprint
+  ) || null;
+};
 const evidenceFor = (stage, episode) =>
   (stage.evidence || []).map((x) => normal(x).replaceAll("EP###", episode));
 const namesFor = (stage) => [stage.stageRunnerName, stage.name].filter(Boolean);
@@ -53,18 +63,27 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     .filter(entry => entry.isDirectory())
     .map(entry => path.join(jobsRoot, entry.name))
     .map(dir => {
-      try { return { dir, job: json(path.join(dir, "job.json")) }; }
+      try {
+        const job = json(path.join(dir, "job.json")), state = job.state || {};
+        const stateFailure = state.failure && typeof state.failure === "object" ? state.failure : null;
+        const recoveryFailure = terminalRecoveryFailure(state);
+        // A bounded terminal-recovery route may clear the transient failure while it is making
+        // deterministic progress. Prefer the exact fingerprinted history entry over the stale
+        // intake envelope, and otherwise keep the normal state.failure-first legacy fallback.
+        const failure = stateFailure || recoveryFailure || job.failure;
+        return { dir, job, failure, recoveryFailure };
+      }
       catch { return null; }
     })
-    .filter(item => item?.job?.episode === episode && item.job?.state?.failure?.stage === stage.id);
+    .filter(item => item?.job?.episode === episode && item.failure?.stage === stage.id);
   if (matches.length !== 1) return null;
-  const { dir, job } = matches[0], status = String(job.state?.status || ""),
+  const { dir, job, failure, recoveryFailure } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
       Number.isFinite(Date.parse(job.state?.terminalRecovery?.attemptedAt || ""));
   if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection) return null;
-  const failure = job.state?.failure || {}, updatedAt = failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt;
+  const updatedAt = failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt;
   if (!Number.isFinite(Date.parse(updatedAt || ""))) return null;
   return {
     stage: stage.stageRunnerName || stage.name,
@@ -74,7 +93,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     updatedAt,
     nonretryable: status === "failed-nonretryable" || terminalRecoveryProjection,
     error: failure.message || failure.classification || "authoritative supervisor job failure",
-    projectionSource: "active-supervisor-job",
+    projectionSource: recoveryFailure ? "active-supervisor-terminal-recovery-history" : "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
     lastProgressStage: job.state?.lastProgressStage || null,
   };
@@ -583,7 +602,7 @@ export function resolveRecovery({
   // stage as the current completed boundary.  Ambiguous/malformed/non-terminal jobs never enter
   // authoritativeJobFailureEvent, so the ordinary ordered resolver remains fail-closed there.
   const projectedFailureIndex = rows.findIndex(row =>
-    row.event?.projectionSource === "active-supervisor-job" &&
+    ["active-supervisor-job", "active-supervisor-terminal-recovery-history"].includes(row.event?.projectionSource) &&
     (row.state === RecoveryState.FAILED_NONRETRYABLE || row.state === RecoveryState.FAILED_RETRYABLE));
   if (projectedFailureIndex >= 0) {
     const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
@@ -595,7 +614,7 @@ export function resolveRecovery({
         ...prior,
         state: RecoveryState.COMPLETED_VALID,
         reason: "authoritative supervisor job last-progress boundary projected over stale journal rows",
-        projectionSource: "active-supervisor-job",
+        projectionSource: projectedFailure.event?.projectionSource || "active-supervisor-job",
       };
       episodeEvidenceValid = true;
     }
