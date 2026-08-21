@@ -3458,9 +3458,9 @@ export class AutopilotSupervisor {
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
         before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
         result = this.reasoningAdapter.run(task);
-      if (result?.status === "deferred-rate-limit") return result;
-      if (!result?.ok) return { ok: false, ...result };
-      const proposalCheck = result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true};
+      const deferredResult = result?.status === "deferred-rate-limit";
+      if (!result?.ok && !deferredResult) return { ok: false, ...result };
+      const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
       if (!proposalCheck.ok) return {ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]};
       let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
       if (isolateParentHeartbeat && !controlAfter) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))};
@@ -3488,6 +3488,7 @@ export class AutopilotSupervisor {
           unauthorized: forbidden,
         };
       }
+      if (deferredResult) return result;
       runs.push({
         kind: task.kind,
         step: step.id,
