@@ -1541,6 +1541,7 @@ export function classifyPackageFailure(result, step) {
     Number(result?.status) === 4294967295 || Number(result?.status) === -1073741510;
   if (interrupted) return "interrupted";
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
+  if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
   if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
@@ -1600,6 +1601,7 @@ export function packageFailure(result, packageScript, step) {
     // the finite engineering retry budget.
     providerDeferred: classification === "provider-retryable" && result?.status === 75,
     quotaBlocked: classification === "quota-blocked" && result?.status === 74,
+    transmissionAuthorizationRequired: classification === "transmission-authorization-required" && result?.status === 76,
     exitCode: result?.status ?? null,
     launcher: error
       ? {
@@ -1619,6 +1621,7 @@ export function statusForFailure(classification) {
       "engine-not-ready",
       "credential-blocked",
       "quota-blocked",
+      "transmission-authorization-required",
       "budget-blocked",
       "blocked-recovery-evidence",
     ].includes(classification)

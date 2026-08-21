@@ -29,6 +29,9 @@ assert.match(supervisorSource, /actionWindowPoolMaterializationAttempts/, "exist
 assert.match(supervisorSource, /legacyS15FailureProvenanceEligibility/, "legacy S15 recovery has a dedicated provenance eligibility proof");
 assert.match(supervisorSource, /legacyProvenance: eligibility\.legacyProvenance \|\| null/, "legacy S15 recovery writes a new receipt without mutating the historical failure");
 assert.match(fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_history_media.mjs"), "utf8"), /ACTION WINDOW RECOVERY: materializing/, "S14 consumes only the exact current-batch action recovery pairs");
+assert.equal(classifyPackageFailure({status: 76}, {packageScript: "media:review:llm"}), "transmission-authorization-required", "missing media transmission authority is a distinct package failure");
+assert.equal(packageFailure({status: 76}, "media:review:llm", {packageScript: "media:review:llm"})?.transmissionAuthorizationRequired, true, "authorization-required review failure remains typed through the package boundary");
+assert.equal(statusForFailure("transmission-authorization-required"), "blocked-infrastructure", "missing transmission authority blocks infrastructure without becoming a provider cooldown or semantic miss");
 {
   const batchHash = "a".repeat(64), candidates = {episode:"EP002",batchHash,items:{beat_a:{outcome:"selected"},beat_b:{outcome:"selected"}}};
   const selections = {batchHash,reviewerRunId:"interrupted-review",items:{},assignmentState:{status:"UNKNOWN"},candidateVerdicts:{beat_a:[{id:"fixture:a"}]}};

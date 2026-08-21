@@ -43,7 +43,7 @@ import { channelFraming } from "./lib/channel_framing.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
-import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility } from "./lib/review_provider_pool.mjs";
+import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -138,6 +138,18 @@ if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mj
 const standingQwenTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "alibaba"});
 const standingGeminiTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "gemini"});
 const QWEN_MEDIA_ENABLED = Boolean(standingQwenTransmissionAuthority);
+const configuredMediaReviewProviders = [...new Set([
+  "alibaba",
+  "gemini",
+  ...REVIEW_GATEWAY_IDS,
+  ...Object.values(ROUTING.tasks || {})
+    .filter(spec => spec?.requiresVision || spec?.requiresAudio)
+    .map(spec => String(spec?.provider || "").trim().toLowerCase())
+    .filter(Boolean),
+])];
+const hasCandidateReviewTransmissionAuthority = () => configuredMediaReviewProviders.some(provider =>
+  Boolean(mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider})));
+const NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY = !hasCandidateReviewTransmissionAuthority();
 const attachTransmissionAuthority = (result) => {
   if (!result?.authoredBy) return result;
   const provider = String(result.authoredBy.provider || "").toLowerCase();
@@ -250,7 +262,7 @@ for (const record of Object.values(sheet.items || {})) {
 // A provider outage is not a semantic frontier.  The marker is written only by this reviewer
 // after a current-batch row returned a typed transport/rate-limit result, and is consumed once
 // the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
-if (!FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
+if (!NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
   try {
     const marker = read(TRANSPORT_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.mode === "transport" && marker.episode === EP && marker.batchHash === sheet.batchHash && Array.isArray(marker.names)) {
@@ -388,6 +400,7 @@ const reviewMetrics = {
   gatewaySchemaAdmitted: 0,
   gatewaySchemaRejected: 0,
   qwenRunCircuits: [],
+  authorizationRequired: false,
   allocations: [],
 };
 
@@ -520,6 +533,7 @@ function writeReviewMetrics(status = "exit") {
       gatewayPoolDispatches: reviewMetrics.gatewayPoolDispatches,
       gatewaySchemaAdmitted: reviewMetrics.gatewaySchemaAdmitted,
       gatewaySchemaRejected: reviewMetrics.gatewaySchemaRejected,
+      authorizationRequired: reviewMetrics.authorizationRequired,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,
       batchHash: sheet?.batchHash || null,
       failedAllocationNames: reviewMetrics.allocations.filter((row) => row?.status === "failed" && row?.name).map((row) => row.name),
@@ -530,6 +544,11 @@ function writeReviewMetrics(status = "exit") {
   } catch { /* metrics are diagnostic only; never change review authority */ }
 }
 process.on("exit", () => writeReviewMetrics(process.exitCode === 0 ? "pass" : `exit-${process.exitCode ?? 1}`));
+if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
+  reviewMetrics.authorizationRequired = true;
+  console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
+  process.exit(76);
+}
 // Shared quota-state failures are local infrastructure failures. Stop the review frontier after
 // the first one so a restricted worker cannot emit hundreds of identical lock errors.
 let quotaStateBlocked = null;

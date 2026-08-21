@@ -18,6 +18,22 @@ npm.cmd run autopilot -- --watch
 
 `--once` and `--dry-run` are diagnostic/testing modes. The manual commands in the legacy section below are engineering/recovery diagnostics, not normal per-project lifecycle instructions.
 
+## Optional OpenCode/Ox orchestration adoption
+
+OpenCode/Ox is an optional engineering orchestrator, not a second concurrent production writer.
+When it is wired into this checkout, qualify it read-only first against the live repository and
+the current EP002 handoff. The qualification must discover the current OpenCode model catalog,
+including any free-preview models, and record model identity, provider, capabilities, limits,
+and intended role before using one.
+
+Ox may use newly discovered free models as read-only architecture, regression, or adversarial
+subagents alongside the existing approved setup when their routes are available. A model being
+listed as free is not provider qualification or EP002 transmission authority: production provider
+pool admission still requires the repository qualification contract, lane health, exact work-order
+capability, and scoped episode/purpose/provider transmission authorization. Only one primary agent
+may write this checkout at a time; Luna and other subagents remain advisory unless a future
+reviewed architecture explicitly changes that boundary.
+
 ## Legacy manual diagnostic/recovery routes
 
 1. Read `AGENTS.md`, `PRODUCTION_MASTER.md`, `PIPELINE_STATE.md`, then
