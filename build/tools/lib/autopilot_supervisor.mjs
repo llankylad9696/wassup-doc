@@ -1913,6 +1913,30 @@ export function mergeTargetedSourceRefreshShortlist({shortlist, episode, batchHa
   return next;
 }
 
+// A deterministic follow-up can clear state.failure after it advances the boundary, while the
+// next supervisor process still needs the immutable S15 receipt to recognize the same exact
+// current-batch follow-up. Reconstruct only the known typed messages and resulting batch; never
+// select arbitrary historical or stale intake failures.
+export function targetedSourceRefreshFollowupFailure({job} = {}) {
+  const state = job?.state || {};
+  const targeted = state.qualityGapRecovery?.targetedSourceRefresh || {};
+  const current = Object.prototype.hasOwnProperty.call(state, "failure") ? state.failure : (job?.failure || null);
+  if (current?.batchHash || (current?.stage === "S14" && current?.message === "history:strips exit: exit 1")) return current;
+  const messages = new Set([
+    "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    "targeted source-refresh artifact follow-up is no longer current",
+    "targeted source-refresh artifact follow-up failed",
+  ]);
+  const batchHash = targeted.resultingBatchHash;
+  if (!/^[a-f0-9]{64}$/i.test(String(batchHash || ""))) return current || null;
+  return [...(state.failureHistory || [])].reverse().find(entry =>
+    entry?.stage === "S15" &&
+    entry?.classification === "review-resourcing-exhausted" &&
+    messages.has(entry?.message) &&
+    entry?.batchHash === batchHash
+  ) || current || null;
+}
+
 // Once a targeted refresh has produced a new batch, a later review stop may expose that the
 // fresh ids never reached the strip producer. This follow-up is a one-shot, current-batch
 // artifact-materialization contract only: it can never issue another source search or widen the
@@ -4404,7 +4428,7 @@ export class AutopilotSupervisor {
       // Complete only the current targeted refresh's missing artifact materialization. This
       // follow-up consumes the already-published fresh frontier and never searches or replays it.
       if (!dryRun && terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up" && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
-        const followupFailure = job.state?.failure || job.failure || null;
+        const followupFailure = targetedSourceRefreshFollowupFailure({job});
         const followup = targetedSourceRefreshFollowupEligibility({root: this.root, job, failure: followupFailure});
         if (!followup) {
           this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "targeted source-refresh artifact follow-up is no longer current", batchHash: followupFailure?.batchHash || null, recordedAt: this.timestamp()}});
