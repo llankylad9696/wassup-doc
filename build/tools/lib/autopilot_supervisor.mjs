@@ -14,7 +14,7 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore } from "./work_orders.mjs";
 import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 
 const iso = () => new Date().toISOString();
@@ -4440,7 +4440,11 @@ export class AutopilotSupervisor {
         }
         const candidatesFile = path.join(this.root, "assets/history/_review/candidates.json");
         const candidates = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
-        const candidatesById = new Map(Object.values(candidates?.items || {}).flatMap(record => (record?.candidates || []).map(candidate => [candidate?.id, candidate]).filter(entry => entry[0])));
+         const candidateArtifactPath = candidate => candidate?.mediaType === "video" ? candidate.localStrip : candidate?.mediaType === "audio" ? candidate.localWaveform : candidate?.localPreview;
+         const candidatesById = new Map();
+         for (const candidate of Object.values(candidates?.items || {}).flatMap(record => record?.candidates || [])) {
+           if (!candidate?.id || !candidatesById.has(candidate.id) || (!candidateArtifactPath(candidatesById.get(candidate.id)) && candidateArtifactPath(candidate))) candidatesById.set(candidate.id, candidate);
+         }
         const freshByName = {};
         for (const pair of followup.pairs) {
           const candidate = candidatesById.get(pair.candidateId);
@@ -4469,11 +4473,23 @@ export class AutopilotSupervisor {
           this.persist(dir, job, {status: deferred ? "claimed" : statusForFailure(classification), deferredWorker: deferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: materialized.provider || null, reason: materialized.reason || "provider cooldown during targeted source-refresh artifact follow-up", recordedAt: this.timestamp()} : null, failure: deferred ? null : {classification, stage: "S14", message: materialized?.error || "targeted source-refresh artifact follow-up failed", batchHash: followup.batchHash, recordedAt: this.timestamp()}, terminalRecoveryProgress: {failedStage: "targeted-source-refresh-artifacts"}});
           return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: "targeted-source-refresh-followup-artifacts-failed", nextEligibleAt: deferredAt || null};
         }
-        const owner = "autopilot-supervisor";
-        for (const order of readyWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId}).filter(candidate => candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && candidatesById.has(candidate.inputs?.candidateId))) {
-          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
-          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, result: {status: "materialized", batchHash: followup.batchHash, candidateId: order.inputs.candidateId}, evidence: ["assets/history/_review/shortlist.json", "assets/history/_review/strips", "assets/history/_review/candidates.json"]});
-        }
+         const owner = "autopilot-supervisor";
+         const materializationOrders = Object.values(loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders || {})
+           .filter(candidate => ["ready", "claimed"].includes(candidate.status) && (!candidate.claimedBy || candidate.claimedBy === owner) && candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && candidatesById.has(candidate.inputs?.candidateId));
+         for (const order of materializationOrders) {
+           if (order.status === "ready") claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
+           const candidate = candidatesById.get(order.inputs.candidateId);
+           const artifact = candidateArtifactPath(candidate);
+           if (!artifact || !fs.existsSync(path.resolve(this.root, artifact))) {
+             if (candidate?.reviewSkipped) {
+               failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, classification: "materialization-rejected", message: `history:strips rejected ${candidate.id}: ${candidate.reviewSkipped}`});
+               continue;
+             }
+             this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S14", message: `targeted source-refresh artifact is missing for ${candidate?.id || order.inputs.candidateId}`, recordedAt: this.timestamp()}, terminalRecoveryProgress: {failedStage: "targeted-source-refresh-artifacts"}});
+             return {status: "repair-required", stage: "S14", reason: "targeted-source-refresh-followup-artifact-missing"};
+           }
+           completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, result: {status: "materialized", batchHash: followup.batchHash, candidateId: order.inputs.candidateId}, evidence: [artifact, "assets/history/_review/shortlist.json", "assets/history/_review/candidates.json"]});
+         }
         this.persist(dir, job, {status: "claimed", deferredWorker: null, failure: null, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: ["S12", "S13", "S14"], completedAt: this.timestamp(), targetedSourceRefresh: true, sourceNames: followup.names, freshNames: followup.names}});
         if (typeof this.executor.refreshCursor === "function") {
           const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: before});
