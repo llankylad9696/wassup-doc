@@ -2671,6 +2671,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number.isFinite(Date.parse(failure.recordedAt || "")) &&
     Date.parse(failure.recordedAt) > Date.parse(state.terminalRecovery.attemptedAt) &&
     (state.terminalRecovery?.authorityCommit === authority.commit ||
+      // A no-dispatch/current-engine typed frontier stop can leave the recovery receipt bound
+      // to the older authority that activated it. Permit only the exact frontier-only or its
+      // immediately following ledger-hydration route to continue when the current failure
+      // proves it was produced by this pinned engine; the explicit production-recovery
+      // capability check below still keeps build-only re-pins out.
+      ((typedFrontierOnlyRepair || typedLedgerHydrationRepair) &&
+        state.terminalRecovery?.reason === "bounded S15 frontier-only activation" &&
+        failure.engineContract?.commit === authority.commit) ||
       (typedActionWindowRepair &&
         state.terminalRecovery?.reason === "bounded S15 targeted ledger-miss scope correction" &&
         !failure.engineContract?.commit &&

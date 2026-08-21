@@ -952,5 +952,61 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(actionSourceRepairEligibility({root: r, job: {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {status: "exhausted", actionSourceRepairAttempts: 1}}}}, failure}), null, "action-source repair is one-shot");
   fs.rmSync(r, {recursive: true, force: true});
 }
+// A current-engine S15 frontier-only stop may follow a no-dispatch authorization boundary.
+// It can continue only through explicit production-recovery authority and the exact prior
+// frontier receipt; build-only, mismatched-engine, unrelated-reason and unbound cases remain closed.
+{
+  const failure = {
+    classification: "review-resourcing-exhausted",
+    stage: "S15",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    batchHash: "b".repeat(64),
+    recordedAt: "2026-08-21T14:40:51.062Z",
+    engineContract: {commit: "current-frontier-engine"},
+    gapTaxonomy: {providerCoverageIncomplete: 0, providerDeferred: 0, reviewNotCompleted: 0},
+  };
+  const job = {
+    episode: "EP002",
+    state: {
+      status: "failed-nonretryable",
+      lastProgressStage: "S14",
+      failure,
+      terminalRecovery: {
+        reason: "bounded S15 frontier-only activation",
+        attemptedAt: "2026-08-21T14:06:23.855Z",
+        authorityCommit: "older-frontier-authority",
+      },
+      qualityGapRecovery: {
+        aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+        gapFile: "assets/history/_review/shortlist_gaps.json",
+        typedRecovery: {
+          status: "exhausted",
+          repairAttempts: 1,
+          frontierOnlyAttempts: 1,
+          ledgerHydrationAttempts: 0,
+          assignmentActionAttempts: 0,
+          actionWindowAttempts: 0,
+        },
+      },
+    },
+  };
+  const authority = {
+    ok: true,
+    commit: "current-frontier-engine",
+    pinnedAt: Date.parse("2026-08-21T14:40:38.304Z"),
+    pinnedBy: "agent",
+    authority: "delegated-by-user",
+    delegationId: "build-delegation-test",
+    recoveryCapabilities: ["production-recovery"],
+  };
+  const before = JSON.stringify(job.state.failure);
+  assert.equal(terminalRepairEligibility(job, authority).reason, "bounded S15 ledger-hydration frontier activation", "same-engine frontier-only stop resumes into the exact next typed route under explicit recovery authority");
+  assert.equal(terminalRepairEligibility(job, authority).eligible, true, "same-engine typed continuation is eligible");
+  assert.equal(JSON.stringify(job.state.failure), before, "frontier eligibility does not mutate the current failure");
+  assert.equal(terminalRepairEligibility(job, {...authority, recoveryCapabilities: []}).eligible, false, "build-only authority cannot reopen the frontier");
+  assert.equal(terminalRepairEligibility(job, {...authority, commit: "different-engine"}).eligible, false, "different engine authority cannot reopen the frontier");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 typed residual queue boundary"}}}, authority).eligible, false, "unrelated typed recovery reason remains closed");
+  assert.equal(terminalRepairEligibility({...job, state: {...job.state, failure: {...failure, engineContract: undefined}}}, authority).eligible, false, "missing current engine provenance remains closed");
+}
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");
