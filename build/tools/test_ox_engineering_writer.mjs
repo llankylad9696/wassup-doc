@@ -17,6 +17,9 @@ const commit = async ({files, model, hardcoded}) => ({commit: "01234567890123456
 
 const parsed = parseOxWriterProposal("{\"rationale\":\"bounded\",\"edits\":[{\"path\":\"build/config/sample.json\",\"content\":\"{\\\"after\\\":true}\\n\"}]}", [file]);
 assert.equal(parsed.edits[0].path, file);
+const aliased = parseOxWriterProposal({rationale:"bounded provider alias",edits:[{file,content:"{\"after\":true}\n"}]}, [file]);
+assert.equal(aliased.edits[0].path, file);
+assert.throws(() => parseOxWriterProposal({rationale:"conflicting aliases",edits:[{path:file,file:"build/config/other.json",content:"x"}]}, [file,"build/config/other.json"]), /conflicting/);
 assert.throws(() => parseOxWriterProposal({rationale:"bad",edits:[{path:"build/runtime/evidence.json",content:"x"}]}, [file]), /unsafe|undeclared/);
 for (const runtimePath of ["build/episode_cursor.json","build/stage_journal.json","build/STAGE_STATUS.md","build/production_mode.json","build/media_plan.json","build/analytics/llm_spend.json","build/intake/EPxxx.json"]) assert.throws(() => parseOxWriterProposal({rationale:"bad",edits:[{path:runtimePath,content:"x"}]}, [runtimePath]), /unsafe/, `${runtimePath} must remain outside the canonical writer scope`);
 assert.throws(() => parseOxWriterProposal({rationale:"bad",edits:[{path:"build/tools/lib/gate_integrity.mjs",content:"x"}]}, ["build/tools/lib/gate_integrity.mjs"]), /unsafe/);

@@ -81,7 +81,8 @@ export function parseOxWriterProposal(raw, allowedFiles = []) {
   const allowed = new Set(allowedFiles.map(safeRelative));
   const seen = new Set();
   const edits = proposal.edits.map(edit => {
-    const rel = safeRelative(edit?.path);
+    if (edit?.path != null && edit?.file != null && norm(edit.path) !== norm(edit.file)) throw new Error("Ox writer returned conflicting path and file fields");
+    const rel = safeRelative(edit?.path ?? edit?.file);
     if (!allowed.has(rel)) throw new Error("Ox writer attempted an undeclared source edit: " + rel);
     if (seen.has(rel)) throw new Error("Ox writer returned duplicate edit: " + rel);
     seen.add(rel);
