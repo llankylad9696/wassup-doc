@@ -720,6 +720,8 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   const cursorProjectionAuthority = {...authority, reason: "Refresh the canonical cursor after durable terminal supervisor failures while preserving primary S15 failure provenance as a secondary projection condition."};
   assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).eligible, false, "cursor projection repair cannot reopen an unchanged S15 terminal failure");
   assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).reason, "cursor projection repair does not authorize terminal recovery", "cursor-only authority reports a typed non-recovery boundary");
+  const cursorReconciliationAuthority = {...authority, reason: "State.failure-first terminal cursor reconciliation remains control-plane-only and grants no S15 recovery capability."};
+  assert.equal(terminalRepairEligibility(job, cursorReconciliationAuthority, {root: r}).eligible, false, "explicit control-plane cursor reconciliation cannot reopen an unchanged S15 terminal failure");
   const nonS15 = JSON.parse(JSON.stringify(job));
   nonS15.state.failure.stage = "S14";
   assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: nonS15, authority}).eligible, false, "non-S15 legacy failures do not enter the S15 compatibility route");

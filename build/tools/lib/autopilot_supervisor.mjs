@@ -1732,8 +1732,9 @@ function hasProtectedApprovalAuthority(authority) {
 // create a new review/provider contract or authorize another bounded provider cycle.
 function isCursorProjectionOnlyAuthority(authority) {
   const reason = String(authority?.reason || "");
-  return /\bcursor\b/i.test(reason) &&
-    /projection/i.test(reason);
+  const cursor = /\bcursor\b/i.test(reason);
+  return cursor && (/projection/i.test(reason) ||
+    (/reconcil/i.test(reason) && /control-plane-only/i.test(reason)));
 }
 
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {
