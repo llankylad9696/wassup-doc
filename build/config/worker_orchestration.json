@@ -67,7 +67,8 @@
       "allowIncludedSubscription": true,
       "allowPaidCatalogModels": false,
       "excludedModels": ["opencode-go/muse-spark-1.2-contributor"],
-      "specialistsMustUseIsolatedWorktree": true
+      "specialistsMustUseIsolatedWorktree": true,
+      "contractFailureThreshold": 3
     },
     "excludedModels": ["opencode-go/muse-spark-1.2-contributor"],
     "defaultBulkFamilies": ["mimo", "deepseek"],
