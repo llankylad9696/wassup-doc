@@ -10,12 +10,14 @@ const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return
 const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
 if(!input||!output) throw new Error("phase35_worker_bridge requires --findings and --output");
 const findings=JSON.parse(fs.readFileSync(input,"utf8")), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8")); fs.mkdirSync(path.join(os.tmpdir(),"phase35-review-packets"),{recursive:true});
-const director=workerPolicy.director||{}, task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversarial-diff-review":"repair-plan",risk:"high",modality:"text",inputHashes:{findings:requireHash(input)},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],preferredFamilies:director.fallbackFamilies||["mimo","deepseek"],preferredModels:director.preferredModels||[],outputSchema:{type:"object",required:["findings","recommendation"]},promptVersion:"phase35-worker-v1"};
+const director=workerPolicy.director||{}, task={taskId:`phase35-${mode}-${Date.now()}`,role:mode==="review"?"adversarial-diff-review":"repair-plan",risk:"high",modality:"text",inputHashes:{findings:requireHash(input)},dependencies:[],requiredCapabilities:["text"],allowedModelClasses:["bulk-cheap","stronger-cheap"],freeOnly:director.freeOnly===true,preferredFamilies:director.fallbackFamilies||["mimo","deepseek"],preferredModels:director.preferredModels||[],outputSchema:{type:"object",required:["findings","recommendation"]},promptVersion:"phase35-worker-v1"};
 const packet=createReviewPacket({root,task,auditFindings:findings,packetRoot:path.join(os.tmpdir(),"phase35-review-packets")});
 let result={schemaVersion:1,ok:true,mode,usedModel:null,packet:packet.dir,findings:[],recommendation:"No director worker was available; retain the existing Luna repair path.",orchestration:{role:director.role||"primary-build-orchestrator",delegatesTo:director.delegatesTo||["gpt-5.6-luna"],freeOnly:director.freeOnly===true},degraded:true};
 if(process.env.PHASE35_DISABLE_OPENCODE!=="1"){
   const packetJson=fs.readFileSync(packet.taskFile,"utf8");
-  const prompt=`You are reviewing an isolated, read-only task packet. Return ONLY a JSON object with findings (array of concrete defects) and recommendation (bounded repair/review guidance). Do not claim to edit files and do not request live-repository access.
+  const prompt=`You are reviewing an isolated, read-only task packet as the primary build director. Return ONLY a JSON object with findings (array of concrete defects) and recommendation (bounded repair/review guidance). Do not claim to edit files and do not request live-repository access.
+
+The current OpenCode catalog may contain other zero-cost models. When one is relevant, record a finding with kind "free-model-candidate", its exact catalog model id, observed capabilities and API style, and the focused qualification needed. Treat catalog presence as a candidate only: do not call it qualified, authorized, or production-ready. Ox is the preferred director; any Luna/Terra work remains a separately delegated isolated repair task.
 
 TASK PACKET (task.json):
 ${packetJson}`;

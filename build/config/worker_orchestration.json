@@ -21,6 +21,13 @@
     "preferredModels": ["opencode-go/ox-alpha-free"],
     "delegatesTo": ["gpt-5.6-luna", "gpt-5.6-terra"],
     "fallbackFamilies": ["mimo", "deepseek"],
+    "freeModelDiscovery": {
+      "enabled": true,
+      "catalogOnly": true,
+      "allowAsReadOnlySubagents": true,
+      "requiresFocusedQualification": true,
+      "selectionRule": "zero-cost-catalog-entry-plus-capability-and-health"
+    },
     "uses": ["architecture-diagnosis", "regression-planning", "work-order-planning"]
   },
   "workOrders": {

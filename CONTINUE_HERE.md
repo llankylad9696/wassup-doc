@@ -28,9 +28,10 @@ model identity, zero-cost metadata, structured-output capability, and chat-compl
 The director does not write the checkout, change gates, authorize recovery, or transmit media. Its
 bounded plan is handed to the existing isolated Luna repair path (`gpt-5.6-luna`, then the bounded
 secondary repair model where permitted). Ox is preferred when its free route is available; the
-configured cheap fallback families remain available if the route is unavailable. Newly discovered
-free OpenCode models may be added as read-only architecture, regression, or adversarial subagents
-only after catalog discovery and focused qualification.
+director's fallback selection is also free-only and catalog/health/capability constrained. During
+each bounded planning task Ox should identify useful zero-cost OpenCode models from the refreshed
+catalog as candidate read-only subagents. Newly discovered free models may be used only after
+focused transport/structured-output qualification; discovery never grants production authority.
 
 A free model listing is not provider qualification or <EPxxx> transmission authority: production
 provider-pool admission still requires the repository qualification contract, lane health, exact
