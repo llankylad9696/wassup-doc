@@ -18,6 +18,7 @@ import path from "node:path";
 import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
+import { matchesRequiredJsonShape } from "./lib/review_schema.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -34,8 +35,13 @@ check("media review keeps Lite primary but has a bounded stronger Gemini contrac
   assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);
+  const required = {required: ["verifiedContent", "scorecard", "reason"]};
+  assert.equal(matchesRequiredJsonShape(JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "y"}), required), true);
+  assert.equal(matchesRequiredJsonShape(JSON.stringify({verifiedContent: "x", scorecard: {}}), required), false);
+  assert.equal(matchesRequiredJsonShape("not-json", required), false);
+  assert.equal(matchesRequiredJsonShape(JSON.stringify([{}]), required), false);
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
-  assert.match(source, /taskName === "media-review"[\s\S]*?JSON\.parse[\s\S]*?media-review-strong/, "invalid JSON must escalate once to the stronger route");
+  assert.match(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "invalid or wrong-shaped JSON must escalate once to the stronger route");
 });
 
 check("host capability probe proves write/rename and lock paths without provider calls", () => {

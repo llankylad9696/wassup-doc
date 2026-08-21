@@ -29,6 +29,19 @@ export function describeSchemaFailure(value, parseError) {
 }
 
 /**
+ * Detect the narrow output-shape failure that justifies a bounded stronger-model attempt.
+ * Full schema, evidence, action-window and ledger admission remain caller-owned checks.
+ */
+export function matchesRequiredJsonShape(text, schema) {
+  let value;
+  try { value = JSON.parse(String(text || "")); }
+  catch { return false; }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const required = Array.isArray(schema?.required) ? schema.required : [];
+  return required.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+
+/**
  * Call `attempt(retryNote, attemptIndex)` until it yields a verdict OBJECT or the retries run out.
  *
  * `attempt` returns whatever the LLM client returned; this only inspects `.fallback` (a transport

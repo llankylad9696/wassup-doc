@@ -28,7 +28,7 @@ import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewCon
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { parseVerdictWithRetry } from "./lib/review_schema.mjs";
+import { matchesRequiredJsonShape, parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
@@ -695,10 +695,8 @@ async function runMediaReviewTask(input) {
     // not a semantic miss.  Use the one qualified stronger Gemini route before the bounded parser
     // retry asks the same model again; the strict parser and ledger remain the admission authority.
     if (taskName === "media-review" && !primary?.fallback && input.jsonMode) {
-      let strictJson = false;
-      try { const value = JSON.parse(String(primary?.text || "")); strictJson = Boolean(value && typeof value === "object"); }
-      catch { strictJson = false; }
-      if (!strictJson) {
+      const schemaShapeValid = matchesRequiredJsonShape(primary?.text, input.responseJsonSchema);
+      if (!schemaShapeValid) {
         reviewMetrics.reviewTaskCalls += 1;
         reviewMetrics.providerDispatches += 1;
         primary = await runLlmTask(ROOT, "media-review-strong", input);
