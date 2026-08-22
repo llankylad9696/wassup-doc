@@ -42,6 +42,20 @@ export function matchesRequiredJsonShape(text, schema) {
 }
 
 /**
+ * Give a configured stronger JSON-capable lane one bounded chance after a primary lane
+ * transport-successfully returns the wrong shape. Transport failures remain the primary
+ * lane's typed result and do not trigger an unrelated escalation.
+ */
+export async function runJsonShapeEscalation({primary, stronger, schema} = {}) {
+  if (typeof primary !== "function" || typeof stronger !== "function")
+    throw new Error("runJsonShapeEscalation requires primary and stronger attempt functions");
+  const first = await primary();
+  if (first?.fallback || matchesRequiredJsonShape(first?.text, schema))
+    return {result: first, escalated: false};
+  return {result: await stronger(), escalated: true, primary: first};
+}
+
+/**
  * Call `attempt(retryNote, attemptIndex)` until it yields a verdict OBJECT or the retries run out.
  *
  * `attempt` returns whatever the LLM client returned; this only inspects `.fallback` (a transport

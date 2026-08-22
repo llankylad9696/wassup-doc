@@ -28,7 +28,7 @@ import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewCon
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { matchesRequiredJsonShape, parseVerdictWithRetry } from "./lib/review_schema.mjs";
+import { matchesRequiredJsonShape, parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
@@ -543,6 +543,19 @@ function noteQwenSuccess(taskName, model, result) {
   qwenRunFailureStreak.delete(`${taskName}\0${model}`);
 }
 
+async function runGeminiMediaReviewWithShapeEscalation(input) {
+  const outcome = await runJsonShapeEscalation({
+    primary: () => runLlmTask(ROOT, "media-review", input),
+    stronger: () => runLlmTask(ROOT, "media-review-strong", input),
+    schema: input.responseJsonSchema,
+  });
+  if (outcome.escalated) {
+    reviewMetrics.reviewTaskCalls += 1;
+    reviewMetrics.providerDispatches += 1;
+  }
+  return outcome.result;
+}
+
 let reviewMetricsWritten = false;
 function writeReviewMetrics(status = "exit") {
   if (reviewMetricsWritten) return;
@@ -730,7 +743,7 @@ async function runMediaReviewTask(input) {
     return base64 && Buffer.byteLength(base64, "base64") >= ALIBABA_MAX_INLINE_MEDIA_BYTES;
   });
   if (qwenPayloadTooLarge) {
-    const fallback = await runLlmTask(ROOT, "media-review", input);
+    const fallback = await runGeminiMediaReviewWithShapeEscalation(input);
     return { ...fallback, qwenDeferred: true, qwenPayloadUnsupported: true };
   }
   let primary = qwenPoolDeferred ? {
@@ -775,7 +788,7 @@ async function runMediaReviewTask(input) {
       if (FREE_GEMINI_MEDIA_FALLBACK) {
         reviewMetrics.reviewTaskCalls += 1;
         reviewMetrics.providerDispatches += 1;
-        const gemini = await runLlmTask(ROOT, "media-review", input);
+        const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
         if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
       }
       return { ...primary, qwenDeferred: true, qwenTransportUnavailable: qwenRunUnavailable.has(taskName) };
@@ -794,7 +807,7 @@ async function runMediaReviewTask(input) {
     if (FREE_GEMINI_MEDIA_FALLBACK) {
       reviewMetrics.reviewTaskCalls += 1;
       reviewMetrics.providerDispatches += 1;
-      const gemini = await runLlmTask(ROOT, "media-review", input);
+      const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
       if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
     }
     return { ...primary, qwenDeferred: true, qwenTransportUnavailable: true };
@@ -807,7 +820,7 @@ async function runMediaReviewTask(input) {
   if (FREE_GEMINI_MEDIA_FALLBACK) {
     reviewMetrics.reviewTaskCalls += 1;
     reviewMetrics.providerDispatches += 1;
-    const gemini = await runLlmTask(ROOT, "media-review", input);
+    const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
     if (!gemini?.fallback || !isRateLimitFailure(gemini)) {
       return { ...gemini, qwenDeferred: true, freeGeminiFallback: true };
     }

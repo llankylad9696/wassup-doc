@@ -18,7 +18,7 @@ import path from "node:path";
 import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, alibabaResponseFormat, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { matchesRequiredJsonShape } from "./lib/review_schema.mjs";
+import { matchesRequiredJsonShape, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -28,6 +28,32 @@ const check = (name, fn) => {
 };
 
 console.log("LLM COST TELEMETRY");
+
+{
+  const bridgeSchema = {required: ["verifiedContent", "scorecard", "reason"]};
+  let strongerCalls = 0;
+  let escalation = await runJsonShapeEscalation({
+    primary: async () => ({text: JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "y"})}),
+    stronger: async () => { strongerCalls += 1; return {text: "must not run"}; },
+    schema: bridgeSchema,
+  });
+  assert.equal(escalation.escalated, false, "valid primary JSON shape must not invoke the stronger lane");
+  assert.equal(strongerCalls, 0);
+  escalation = await runJsonShapeEscalation({
+    primary: async () => ({text: "not-json"}),
+    stronger: async () => { strongerCalls += 1; return {text: JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "strong"})}; },
+    schema: bridgeSchema,
+  });
+  assert.equal(escalation.escalated, true, "invalid primary JSON shape must invoke the stronger lane once");
+  assert.equal(strongerCalls, 1);
+  escalation = await runJsonShapeEscalation({
+    primary: async () => ({fallback: true, errorClass: "rate-limit"}),
+    stronger: async () => { strongerCalls += 1; return {text: "must not run"}; },
+    schema: bridgeSchema,
+  });
+  assert.equal(escalation.escalated, false, "primary transport failure must not trigger shape escalation");
+  assert.equal(strongerCalls, 1);
+}
 
 check("media review keeps Lite primary but has a bounded stronger Gemini contract route", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
@@ -42,6 +68,7 @@ check("media review keeps Lite primary but has a bounded stronger Gemini contrac
   assert.equal(matchesRequiredJsonShape(JSON.stringify([{}]), required), false);
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
   assert.match(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "invalid or wrong-shaped JSON must escalate once to the stronger route");
+  assert.match(source, /runGeminiMediaReviewWithShapeEscalation/, "direct Gemini bridge must use the shape-aware helper");
 });
 
 check("host capability probe proves write/rename and lock paths without provider calls", () => {
