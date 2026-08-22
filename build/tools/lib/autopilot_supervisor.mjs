@@ -1957,11 +1957,15 @@ export function targetedSourceRefreshLedgerMissEligibility({root, job, failure =
     const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
     const shortlist = readJson(path.join(root, "assets/history/_review/shortlist.json"));
     const gaps = readJson(path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/")));
+    const sourceManifest = readJson(path.join(root, "assets/history/_review/targeted_source_refresh.json"));
     const selectionsPath = path.join(root, "assets/history/_review/selections.json");
     const selections = fs.existsSync(selectionsPath) ? readJson(selectionsPath) : null;
     if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
         shortlist?.episode !== job.episode || shortlist.batchHash !== failure.batchHash ||
-        gaps?.episode !== job.episode || gaps.batchHash !== failure.batchHash || !Array.isArray(gaps.gaps)) return null;
+        gaps?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(gaps.batchHash || "")) ||
+        sourceManifest?.episode !== job.episode || sourceManifest.requestBatchHash !== gaps.batchHash ||
+        sourceManifest.resultingBatchHash !== failure.batchHash || sourceManifest.refreshState !== "completed" ||
+        !Array.isArray(gaps.gaps)) return null;
     const allowedNames = new Set(Array.isArray(targeted.names) ? targeted.names : []);
     const pairs = [];
     for (const gap of gaps.gaps) {
