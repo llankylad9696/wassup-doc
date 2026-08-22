@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -407,6 +407,37 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   put(requestPath,{schemaVersion:1,episode:"EP999",batchHash,pairs:[{name:"beat_one",candidateId}]});
   assert.equal(materializationRecoveryEligibility({root:recoveryRoot,episode:"EP002",stage,beforeSha256:currentSha}),null,"a foreign-episode request is inert");
   fs.rmSync(recoveryRoot,{recursive:true,force:true});
+}
+// A current S15 attempt may publish and materialize a new exact frontier after an older S14
+// receipt was consumed. Reconcile only that changed request and reject reviewed or missing
+// candidates; the historical failure and accepted verdict graph remain untouched.
+{
+  const r = fs.mkdtempSync(path.join(os.tmpdir(), "post-frontier-materialization-"));
+  const batchHash = "e".repeat(64), name = "frontier-beat", candidateId = "pixabay:frontier";
+  const artifactRel = "assets/history/_review/previews/frontier-beat_pixabay_frontier.jpg";
+  const put = (relative, value) => { const file = path.join(r, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value, null, 2)); };
+  put(artifactRel, "fixture-artifact");
+  const artifactSha = sha256File(r, artifactRel);
+  put("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {
+    [name]: {outcome: "selected", candidates: [{id: candidateId, mediaType: "image", localPreview: artifactRel, reviewEvidence: {batchHash, candidateId, artifactSha256: artifactSha}}]},
+  }});
+  put("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  put("assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash, requestedAt: "2026-08-22T04:47:14.000Z", pairs: [{name, candidateId}]});
+  const failure = {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, recordedAt: "2026-08-22T04:47:14.900Z", engineContract: {commit: "old-engine"}, gapTaxonomy: {providerCoverageIncomplete: 0, providerDeferred: 0, reviewNotCompleted: 1}};
+  const job = {episode: "EP002", state: {
+    status: "failed-nonretryable", lastProgressStage: "S14", failure,
+    terminalRecovery: {reason: "bounded S15 source-refresh gap projection repair", authorityCommit: "old-engine", attemptedAt: "2026-08-22T04:23:04.000Z"},
+    materializationRecovery: {stage: "S14", batchHash, requestSha256: "old-request", completedAt: "2026-08-22T04:00:00.000Z", reviewPending: false},
+    qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: {status: "pending"}, typedRecovery: {status: "exhausted"}},
+  }};
+  const authority = {ok: true, commit: "new-engine", pinnedAt: Date.parse("2026-08-22T05:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  const scope = postFrontierMaterializationEligibility({root: r, job, failure});
+  assert.equal(scope?.pairs.length, 1, "current post-frontier scope accepts only the exact materialized pair");
+  assert.equal(terminalRepairEligibility(job, authority, {root: r}).reason, "bounded S15 post-frontier materialization continuation", "post-frontier materialization receives a distinct bounded recovery reason");
+  const reviewed = {...job, state: {...job.state, failure: {...failure}, terminalRecovery: {...job.state.terminalRecovery}, qualityGapRecovery: {...job.state.qualityGapRecovery}}};
+  put("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {[name]: [{id: candidateId}]} });
+  assert.equal(postFrontierMaterializationEligibility({root: r, job: reviewed, failure}), null, "already-reviewed frontier pairs cannot be replayed");
+  fs.rmSync(r, {recursive: true, force: true});
 }
 // A semantic-quality gap requests one bounded S12->S13->S14 widening cycle.  Foreign, stale,
 // unchanged, and already-completed batch hints are inert so a failed review cannot create a loop.

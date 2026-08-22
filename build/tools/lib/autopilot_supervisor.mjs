@@ -1800,6 +1800,83 @@ function currentFrontierMaterializationContinuation({root, job, state} = {}) {
   } catch { return false; }
 }
 
+// A failed S15 attempt can publish a conflict-directed frontier and the deterministic S14
+// producer can finish it just before the terminal record is persisted.  If that producer was
+// invoked outside the supervisor (for example after an interrupted handoff), the durable job
+// may still carry the previous materialization receipt and leave the exact current work orders
+// stranded as ready.  Reconcile only that newer, current-batch frontier: every pair must be
+// selected, artifact/hash-bound, not already reviewed, and represented by a changed request
+// hash.  This is a deterministic work-order continuation, never generic S15 replay or provider
+// transmission authority.
+export function postFrontierMaterializationEligibility({root, job, failure = job?.state?.failure, recovery = null} = {}) {
+  const state = job?.state || {};
+  const exactMessage = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+  if (!root || !job?.episode || !failure || failure.stage !== "S15" ||
+      failure.classification !== "review-resourcing-exhausted" || failure.message !== exactMessage ||
+      state.lastProgressStage !== "S14" ||
+      state.qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+      state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" ||
+      state.qualityGapRecovery?.terminalMissRecovery?.status === "completed" ||
+      state.deferredWorker || state.qualityGapRecovery?.transportDeferred ||
+      Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+      Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
+  const priorMaterialization = state.materializationRecovery || null;
+  const claimed = recovery && typeof recovery === "object" ? recovery : null;
+  if (!claimed && state.status !== "failed-nonretryable") return null;
+  const priorReason = state.terminalRecovery?.reason;
+  if (!claimed && !TYPED_MANIFEST_RECOVERY_REASONS.has(priorReason)) return null;
+  const recoveryHistory = [
+    ...(Array.isArray(state.terminalRecoveryHistory) ? state.terminalRecoveryHistory : []),
+    state.terminalRecovery,
+  ].filter(Boolean);
+  try {
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const selectionsFile = path.join(root, "assets", "history", "_review", "selections.json");
+    const requestFile = path.join(root, "assets", "history", "_review", "frontier_expansion.json");
+    const candidates = readJson(candidatesFile);
+    const selections = readJson(selectionsFile);
+    const request = readJson(requestFile);
+    const requestSha256 = sha(requestFile);
+    const requestAt = Date.parse(request.requestedAt || 0);
+    const failureAt = Date.parse(failure.recordedAt || 0);
+    const priorAttemptAt = Date.parse(state.terminalRecovery?.attemptedAt || 0);
+    const priorRequestSha = priorMaterialization?.requestSha256 || null;
+    if (candidates?.episode !== job.episode || selections?.episode && selections.episode !== job.episode ||
+        request?.episode !== job.episode || candidates?.batchHash !== failure.batchHash ||
+        selections?.batchHash !== failure.batchHash || request?.batchHash !== failure.batchHash ||
+        !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+        !Array.isArray(request.pairs) || request.pairs.length < 1 || request.pairs.length > 32 ||
+        !Number.isFinite(requestAt) || !Number.isFinite(failureAt)) return null;
+    if (!claimed && recoveryHistory.some(entry => {
+      if (![
+        "bounded S15 post-frontier materialization continuation",
+        "bounded S15 post-frontier materialization follow-up",
+      ].includes(entry?.reason)) return false;
+      const scope = entry?.postFrontierMaterialization;
+      return scope?.batchHash === candidates.batchHash && scope?.requestSha256 === requestSha256;
+    })) return null;
+    if (claimed) {
+      if (claimed.batchHash !== candidates.batchHash || claimed.requestSha256 !== requestSha256 ||
+          !Array.isArray(claimed.pairs) || claimed.pairs.length !== request.pairs.length) return null;
+    } else if (!priorMaterialization?.completedAt || priorMaterialization.batchHash !== candidates.batchHash ||
+        priorMaterialization.reviewPending === true || priorRequestSha === requestSha256 ||
+        !Number.isFinite(priorAttemptAt) || requestAt <= priorAttemptAt || requestAt > failureAt) return null;
+    const seen = new Set();
+    const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+    for (const row of pairs) {
+      const key = `${row.name}\u0000${row.candidateId}`;
+      if (!row.name || !row.candidateId || seen.has(key)) return null;
+      seen.add(key);
+    }
+    const candidateVerdicts = selections?.candidateVerdicts || {};
+    if (pairs.some(row => (candidateVerdicts[row.name] || []).some(verdict => verdict?.id === row.candidateId))) return null;
+    const plan = assignmentRecoveryMaterializationPlan({root, batchHash: candidates.batchHash, pairs, candidateItems: candidates.items || {}});
+    if (plan.needsMaterialization || plan.readyPairs.length !== pairs.length) return null;
+    const names = [...new Set(pairs.map(row => row.name))].sort();
+    return {batchHash: candidates.batchHash, requestSha256, pairs, names, readyPairs: plan.readyPairs};
+  } catch { return null; }
+}
+
 // One-shot source acquisition is allowed only for a current, typed physical-action residual
 // whose already-materialized pool was proven insufficient. It is deliberately not a coverage
 // repair and never authorizes semantic widening or a generic S12 replay.
@@ -3336,6 +3413,15 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       return {eligible: false, reason: "exact frontier scope recovery requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 exact frontier scope recovery", failureFingerprint, exactFrontierScope};
   }
+  const postFrontierMaterialization = postFrontierMaterializationEligibility({root: context.root, job, failure});
+  if (postFrontierMaterialization && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "post-frontier materialization continuation requires a newer engine commit"};
+    if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "post-frontier materialization continuation requires a distinct recovery contract"};
+    return {eligible: true, reason: "bounded S15 post-frontier materialization continuation", failureFingerprint, postFrontierMaterialization};
+  }
   if ((typedFrontierMaterializationContinuation || typedFrontierMaterializationFollowup) && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
@@ -4299,6 +4385,10 @@ export class AutopilotSupervisor {
             // Keep its proof on the new receipt; never add provenance to the preserved
             // historical failure object itself.
             legacyProvenance: eligibility.legacyProvenance || null,
+            // A deterministic post-frontier continuation carries its exact request scope
+            // forward so the next supervisor pass can reconcile work orders without trying
+            // to infer the scope again from a changed terminal record.
+            postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
           // Clear its progress when this newer terminal authority is claimed; otherwise the
@@ -4405,6 +4495,123 @@ export class AutopilotSupervisor {
       const terminalRecoveryProgress = job.state?.terminalRecoveryProgress || {};
       const recoveryProgressIsCurrent = terminalRecoveryProgress.completedAt && terminalRecovery?.attemptedAt &&
         Date.parse(terminalRecoveryProgress.completedAt) >= Date.parse(terminalRecovery.attemptedAt);
+      // Reconcile a deterministic frontier that was materialized before the supervisor could
+      // record its S14 receipt.  The receipt stores the exact request scope; the helper rechecks
+      // every candidate artifact/hash and refuses any changed, reviewed, foreign, or missing row.
+      // Provider transmission is not touched here; only the materialization work orders move.
+      const postFrontierRecovery = terminalRecovery?.reason === "bounded S15 post-frontier materialization continuation"
+        ? postFrontierMaterializationEligibility({
+            root: this.root,
+            job,
+            failure: job.state?.failure || job.failure,
+            recovery: terminalRecovery.postFrontierMaterialization,
+          })
+        : null;
+      if (!dryRun && postFrontierRecovery && !recoveryProgressIsCurrent) {
+        const candidatesFile = path.join(this.root, "assets", "history", "_review", "candidates.json");
+        const frontierFile = path.join(this.root, "assets", "history", "_review", "frontier_expansion.json");
+        const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
+        const candidates = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
+        const materialization = assignmentRecoveryMaterializationPlan({
+          root: this.root,
+          batchHash: postFrontierRecovery.batchHash,
+          pairs: postFrontierRecovery.pairs,
+          candidateItems: candidates?.items || {},
+        });
+        if (!candidates || materialization.needsMaterialization || materialization.readyPairs.length !== postFrontierRecovery.pairs.length) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            deferredWorker: null,
+            failure: {
+              classification: "engine-not-ready",
+              stage: "S14",
+              message: "post-frontier materialization receipt no longer proves every exact artifact",
+              recordedAt: this.timestamp(),
+            },
+            terminalRecoveryProgress: {failedStage: "post-frontier-materialization-reconcile"},
+          });
+          return {status: "repair-required", stage: "S14", reason: "post-frontier-materialization-artifact-missing"};
+        }
+        const workOrderStore = syncS15WorkOrders({
+          root: this.root,
+          episode: job.episode,
+          jobId: job.jobId,
+          batchHash: postFrontierRecovery.batchHash,
+          frontierPairs: postFrontierRecovery.pairs,
+          queues: {semantic: [], assignmentConflict: []},
+        });
+        const owner = "autopilot-supervisor";
+        const exactOrders = postFrontierRecovery.pairs.map(pair =>
+          Object.values(workOrderStore.orders || {}).find(order =>
+            order?.type === "MATERIALIZE_CANDIDATE" &&
+            order?.inputs?.batchHash === postFrontierRecovery.batchHash &&
+            order?.inputs?.beat === pair.name &&
+            order?.inputs?.candidateId === pair.candidateId));
+        if (exactOrders.some(order => !order || (!["ready", "claimed", "completed"].includes(order.status)) ||
+            (order.status === "claimed" && order.claimedBy !== owner))) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            deferredWorker: null,
+            failure: {classification: "engine-not-ready", stage: "S14", message: "post-frontier materialization work orders are not safely claimable", recordedAt: this.timestamp()},
+            terminalRecoveryProgress: {failedStage: "post-frontier-materialization-work-orders"},
+          });
+          return {status: "repair-required", stage: "S14", reason: "post-frontier-materialization-work-order-boundary"};
+        }
+        for (const [index, order] of exactOrders.entries()) {
+          const pair = postFrontierRecovery.pairs[index];
+          const ready = materialization.readyPairs.find(row => row.name === pair.name && row.candidateId === pair.candidateId);
+          if (order.status === "ready") claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
+          if (order.status !== "completed") completeWorkOrder({
+            root: this.root,
+            episode: job.episode,
+            jobId: job.jobId,
+            id: order.id,
+            owner,
+            result: {status: "materialized", batchHash: postFrontierRecovery.batchHash, candidateId: pair.candidateId},
+            evidence: [
+              {path: ready.artifact, sha256: ready.artifactSha256},
+              {path: "assets/history/_review/candidates.json", sha256: sha(candidatesFile)},
+              {path: "assets/history/_review/frontier_expansion.json", sha256: sha(frontierFile)},
+            ],
+          });
+        }
+        atomicJson(markerPath, {
+          schemaVersion: 1,
+          mode: "frontier",
+          episode: job.episode,
+          batchHash: postFrontierRecovery.batchHash,
+          names: postFrontierRecovery.names,
+          requestedAt: this.timestamp(),
+          reviewScope: "materialization-follow-up",
+          hydrateLedger: false,
+          restoration: "supervisor-reconciled-post-frontier-materialization",
+        });
+        const priorMaterialization = job.state?.materializationRecovery || {};
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          deferredWorker: null,
+          lastProgressStage: "S14",
+          materializationRecovery: {
+            stage: "S14",
+            batchHash: postFrontierRecovery.batchHash,
+            pairs: postFrontierRecovery.pairs.length,
+            requestSha256: postFrontierRecovery.requestSha256,
+            attempts: Number(priorMaterialization.attempts || 0) + 1,
+            maxAttempts: Number(priorMaterialization.maxAttempts || 1),
+            sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"),
+            reviewPending: true,
+            completedAt: this.timestamp(),
+            source: "supervisor-reconciled-post-frontier-materialization",
+          },
+          terminalRecoveryProgress: {
+            completedStageIds: ["S14"],
+            completedAt: this.timestamp(),
+            postFrontierMaterialization: true,
+          },
+        });
+        return {status: "progressed", stage: "S14", nextStage: "S15", postFrontierMaterialization: true, materializedPairs: postFrontierRecovery.pairs.length};
+      }
       if (!dryRun && terminalRecoveryMeta?.reason && terminalRecovery?.reason === terminalRecoveryMeta.reason &&
           !recoveryProgressIsCurrent) {
         const completed = new Set(terminalRecoveryProgress.completedStageIds || []);
