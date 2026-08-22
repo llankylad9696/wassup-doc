@@ -147,6 +147,9 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   };
   const withoutProjection = targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure});
   assert.deepEqual(withoutProjection.pairs.map(row => row.candidateId), pairs.map(row => row.candidateId), "valid durable completion selects exact review continuation without progress projection");
+  const frontierMaterializedState = {...baseState, status: "failed-nonretryable", lastProgressStage: "S15", terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority"}, qualityGapRecovery: {typedRecovery: {status: "frontier-materialized"}}};
+  const frontierMaterialized = targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: frontierMaterializedState}, failure});
+  assert.deepEqual(frontierMaterialized.pairs, withoutProjection.pairs, "frontier-materialized S15 state resumes the exact review continuation without source reacquisition");
   assert.equal(targetedSourceReplenishmentContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), null, "completed durable source work does not reopen source continuation");
   assert.equal(withoutProjection.requiresTransmissionAuthorization, undefined, "review continuation does not grant transmission authority");
   const authority = {ok: true, commit: "new-authority", pinnedAt: Date.parse("2026-08-22T11:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
@@ -195,6 +198,9 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(review?.pairs.length, 15, "exact current continuation batch exposes all fifteen named fresh candidates");
   const authority = {ok: true, commit: "new-review-authority", pinnedAt: Date.parse("2026-08-22T12:05:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "test-delegation", recoveryCapabilities: ["production-recovery"]};
   assert.equal(terminalRepairEligibility(job, authority, {root}).reason, "bounded S15 targeted source review continuation", "wrapper recovery selects bounded review continuation");
+  const frontierJob = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S15", failure: {...original, message: "bounded targeted source replenishment is no longer current", recordedAt: "2026-08-22T12:01:00.000Z"}, failureHistory: [original], terminalRecovery: {stage: "S15", reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority"}, qualityGapRecovery: {typedRecovery: {status: "frontier-materialized"}}}};
+  assert.deepEqual(reconstructTargetedSourceReplenishmentFailure({job: frontierJob, root}), original, "frontier-materialized wrapper reconstructs the preserved typed S15 failure without reopening source acquisition");
+  assert.equal(terminalRepairEligibility(frontierJob, authority, {root}).reason, "bounded S15 targeted source review continuation", "frontier-materialized terminal recovery selects review-only continuation");
   assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, failure: {...job.state.failure, batchHash: "d".repeat(64)}}}, root}), null, "foreign wrapper batch is rejected");
   assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 targeted source review continuation"}}}, root}), null, "foreign wrapper recovery reason is rejected");
   assert.match(supervisorSource, /\) && !exactReviewContinuation && before\.id === "S15"/, "exact review continuation suppresses the source-replenishment branch");
@@ -628,7 +634,7 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(operation?.recoveryId, initial.recoveryId, "exact fifteen-candidate initial receipt wins over a foreign continuation receipt");
   assert.equal(operation?.recoveryFile, TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE, "resolver selects the receipt whose persisted pairs match the active frontier");
   assert.equal(operation?.relation, "frontier-rebound", "older receipt is accepted only as an exact current-frontier rebound");
-  const typedJob = {jobId: "typed-frontier-job", episode: "EP002", state: {status: "claimed", lastProgressStage: "S15", terminalRecovery: {reason: "bounded S15 targeted source replenishment"}, qualityGapRecovery: {typedRecovery: {status: "frontier-materialized", assignmentMaterialization: {requested: 15, preservedCurrentFrontierPairs: 15, readyPairs: initialPairs.map(row => ({name: row.gapId, candidateId: row.candidateId}))}}}}};
+  const typedJob = {jobId: "typed-frontier-job", episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S15", terminalRecovery: {reason: "bounded S15 targeted source replenishment"}, qualityGapRecovery: {typedRecovery: {status: "frontier-materialized", assignmentMaterialization: {requested: 15, preservedCurrentFrontierPairs: 15, readyPairs: initialPairs.map(row => ({name: row.gapId, candidateId: row.candidateId}))}}}}};
   write("production/jobs/typed-frontier-job/job.json", typedJob);
   const typedMarker = {...marker, reviewScope: "typed-frontier"}; delete typedMarker.candidateIdsByName;
   write("assets/history/_review/typed_frontier_review.json", typedMarker);

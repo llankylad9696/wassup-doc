@@ -2081,6 +2081,10 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   const state = job?.state || {};
   const progress = state.terminalRecoveryProgress || {};
   const quality = state.qualityGapRecovery || {};
+  const typedFrontierMaterialized =
+    ["claimed", "failed-nonretryable", "repair-required"].includes(state.status) &&
+    state.lastProgressStage === "S15" &&
+    quality.typedRecovery?.status === "frontier-materialized";
   const completedSourceReplenishment = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
     ((progress.targetedSourceReplenishment && progress.completedAt) || quality.targetedSourceReplenishment?.status === "completed");
   const completedSourceReplenishmentContinuation = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation"].includes(state.terminalRecovery?.reason) &&
@@ -2089,14 +2093,14 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   const completedReviewContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
     [S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract) &&
     (quality.targetedSourceReplenishment?.status === "completed" || quality.targetedSourceReplenishmentContinuation?.status === "completed");
-  if (!root || !job?.episode || state.lastProgressStage !== "S14" || state.deferredWorker || quality.transportDeferred ||
-      (!completedSourceReplenishment && !completedSourceReplenishmentContinuation && !completedReviewContinuation) ||
+  if (!root || !job?.episode || (state.lastProgressStage !== "S14" && !typedFrontierMaterialized) || state.deferredWorker || quality.transportDeferred ||
+      (!completedSourceReplenishment && !completedSourceReplenishmentContinuation && !completedReviewContinuation && !typedFrontierMaterialized) ||
       failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
       failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
       Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
-      quality.typedRecovery?.status !== "exhausted") return null;
+      !["exhausted", "frontier-materialized"].includes(quality.typedRecovery?.status)) return null;
   const operation = resolveActiveTargetedSourceReviewOperation({root, episode: job.episode, currentBatchHash: failure?.batchHash || null});
   if (!operation) return null;
   try {
@@ -2382,10 +2386,15 @@ export function reconstructTargetedSourceReplenishmentFailure({job, root = null}
   // frontier, then recover only its preserved typed S15 predecessor. This is deliberately
   // operation-shaped rather than message-shaped: an unrelated engine error has no exact
   // current operation and remains ineligible.
-  const activeReviewOperation = root && current?.stage === "S15" && current?.classification === "engine-not-ready" &&
-    state.lastProgressStage === "S14" &&
-    ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
-    state.qualityGapRecovery?.typedRecovery?.status === "exhausted"
+  const activeReviewOperation = root &&
+    ((current?.stage === "S15" && current?.classification === "engine-not-ready" &&
+      state.lastProgressStage === "S14" &&
+      ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
+      state.qualityGapRecovery?.typedRecovery?.status === "exhausted") ||
+      (state.lastProgressStage === "S15" &&
+       state.terminalRecovery?.stage === "S15" &&
+       ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
+       state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized"))
     ? resolveActiveTargetedSourceReviewOperation({root, episode: job?.episode})
     : null;
   if (activeReviewOperation) {

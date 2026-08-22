@@ -98,7 +98,7 @@ export function resolveActiveTargetedSourceReviewOperation({root = process.cwd()
 
     const typedRecovery = job?.state?.qualityGapRecovery?.typedRecovery;
     const typedReadyPairs = typedRecovery?.status === "frontier-materialized" &&
-      ["claimed", "repair-required"].includes(job?.state?.status) && job?.state?.lastProgressStage === "S15" &&
+      ["claimed", "repair-required", "failed-nonretryable"].includes(job?.state?.status) && job?.state?.lastProgressStage === "S15" &&
       ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job?.state?.terminalRecovery?.reason) &&
       Array.isArray(typedRecovery.assignmentMaterialization?.readyPairs) &&
       Number(typedRecovery.assignmentMaterialization.preservedCurrentFrontierPairs || 0) === typedRecovery.assignmentMaterialization.readyPairs.length &&
