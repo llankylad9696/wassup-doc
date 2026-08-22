@@ -517,9 +517,12 @@ const readTargetedSourceManifest = (file, acceptedRole) => {
 const targetedSourceRefreshDoc = readTargetedSourceManifest(targetedSourceRefreshFile, "targeted-source-refresh");
 const targetedSourceReplenishmentFile = path.join(REVIEW, "targeted_source_replenishment.json");
 const targetedSourceReplenishmentDoc = readTargetedSourceManifest(targetedSourceReplenishmentFile, "targeted-source-replenishment");
+const targetedSourceReplenishmentContinuationFile = path.join(REVIEW, "targeted_source_replenishment_continuation.json");
+const targetedSourceReplenishmentContinuationDoc = readTargetedSourceManifest(targetedSourceReplenishmentContinuationFile, "targeted-source-replenishment-continuation");
 const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map();
 const targetedSourceReplenishmentByName = targetedSourceReplenishmentDoc?.byName || new Map();
-const targetedSourceRequestByName = targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentByName;
+const targetedSourceReplenishmentContinuationByName = targetedSourceReplenishmentContinuationDoc?.byName || new Map();
+const targetedSourceRequestByName = targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
   if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
@@ -706,8 +709,8 @@ async function buildCandidates() {
   // A valid sparse coverage manifest supersedes the broader review-gap hint for this pass.  The
   // other semantic/assignment gaps remain untouched and are reused verbatim; only the manifest's
   // named beats are allowed to invalidate reuse and enter the S12 repair route.
-const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmentByName.size)
-  ? new Set((targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentByName).keys())
+const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmentContinuationByName.size || targetedSourceReplenishmentByName.size)
+  ? new Set((targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName).keys())
   : coverageRepairByName.size
     ? new Set(coverageRepairByName.keys())
     : actionSourceRepairByName.size
@@ -923,7 +926,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const repairBatchBound = Boolean(coverageRepair && coverageRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const actionSourceBatchBound = Boolean(actionSourceRepair && actionSourceRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh &&
-      (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
+      (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentContinuationDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
     const retryKeys = new Set([
       ...(coverageRepair?.missingAttempts || []),
       ...(actionSourceRepair || []),

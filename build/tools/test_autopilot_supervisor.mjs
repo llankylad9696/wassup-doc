@@ -285,7 +285,9 @@ assert.match(supervisorSource, /const boundedTargetedFrontierConsumed = typedFro
 assert.match(supervisorSource, /ACQUIRE_SOURCE_CANDIDATES/, "targeted source replenishment is represented as a durable source-acquisition work order");
 assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows carry a distinct non-replay query role");
 assert.match(sourcingSource, /targeted-source-replenishment/, "source replenishment rows use a distinct query role and manifest");
-assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.size \|\| targetedSourceReplenishmentByName\.size\)/, "targeted source scopes take precedence over the broader historical gap hint");
+assert.match(sourcingSource, /targetedSourceReplenishmentContinuationDoc/, "source producer recognizes the continuation manifest");
+assert.match(sourcingSource, /targeted-source-replenishment-continuation/, "source producer accepts the continuation query role");
+assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.size \|\| targetedSourceReplenishmentContinuationByName\.size \|\| targetedSourceReplenishmentByName\.size\)/, "targeted source scopes take precedence over the broader historical gap hint");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
   const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
