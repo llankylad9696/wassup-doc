@@ -4,6 +4,7 @@ import path from "node:path";
 
 export const TARGETED_SOURCE_REPLENISHMENT_RECOVERY_SCHEMA_VERSION = 1;
 export const TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE = "assets/history/_review/targeted_source_replenishment_recovery.json";
+export const TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE = "assets/history/_review/targeted_source_replenishment_continuation_recovery.json";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const nowIso = () => new Date().toISOString();
@@ -36,12 +37,12 @@ function identityOf(record) {
   };
 }
 
-export function targetedSourceReplenishmentRecoveryPath(root = process.cwd()) {
-  return path.join(root, TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE);
+export function targetedSourceReplenishmentRecoveryPath(root = process.cwd(), recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE) {
+  return path.join(root, recoveryFile);
 }
 
-export function readTargetedSourceReplenishmentRecovery(root = process.cwd()) {
-  const file = targetedSourceReplenishmentRecoveryPath(root);
+export function readTargetedSourceReplenishmentRecovery(root = process.cwd(), recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE) {
+  const file = targetedSourceReplenishmentRecoveryPath(root, recoveryFile);
   if (!fs.existsSync(file)) return null;
   try { return readJson(file); } catch { return null; }
 }
@@ -94,10 +95,11 @@ export function createOrResumeTargetedSourceReplenishmentRecovery({
   authorityPinnedAt = null,
   predecessorRefs = [],
   createdAt = nowIso(),
+  recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,
 } = {}) {
   if (!episode || !scope?.batchHash || !scope?.fingerprint || !Array.isArray(scope.names) || !scope.names.length) return null;
-  const file = targetedSourceReplenishmentRecoveryPath(root);
-  const existing = readTargetedSourceReplenishmentRecovery(root);
+  const file = targetedSourceReplenishmentRecoveryPath(root, recoveryFile);
+  const existing = readTargetedSourceReplenishmentRecovery(root, recoveryFile);
   if (existing) {
     if (!validateTargetedSourceReplenishmentRecovery(existing)) throw new Error("targeted source replenishment recovery record is malformed");
     const expected = {episode, batchHash: scope.batchHash, fingerprint: scope.fingerprint};
@@ -135,20 +137,20 @@ export function createOrResumeTargetedSourceReplenishmentRecovery({
   return record;
 }
 
-export function updateTargetedSourceReplenishmentRecovery({root = process.cwd(), recoveryId, patch = {}} = {}) {
-  const current = readTargetedSourceReplenishmentRecovery(root);
+export function updateTargetedSourceReplenishmentRecovery({root = process.cwd(), recoveryId, patch = {}, recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE} = {}) {
+  const current = readTargetedSourceReplenishmentRecovery(root, recoveryFile);
   if (!current || current.recoveryId !== recoveryId || !validateTargetedSourceReplenishmentRecovery(current))
     throw new Error("targeted source replenishment recovery identity is unavailable");
   const immutable = ["recoveryId", "episode", "originatingS15BatchHash", "originatingS15Fingerprint", "gapIds", "sourceQueries", "attempt", "maxAttempts", "createdAt", "immutablePredecessorReceiptRefs"];
   for (const key of immutable) if (key in patch && JSON.stringify(patch[key]) !== JSON.stringify(current[key])) throw new Error(`targeted source replenishment recovery field is immutable: ${key}`);
   const next = {...current, ...patch};
   if (!validateTargetedSourceReplenishmentRecovery(next)) throw new Error("targeted source replenishment recovery update is malformed");
-  atomicJson(targetedSourceReplenishmentRecoveryPath(root), next);
+  atomicJson(targetedSourceReplenishmentRecoveryPath(root, recoveryFile), next);
   return next;
 }
 
-export function claimTargetedSourceReplenishmentRecovery({root = process.cwd(), recoveryId, claimedAt = nowIso()} = {}) {
-  const current = readTargetedSourceReplenishmentRecovery(root);
+export function claimTargetedSourceReplenishmentRecovery({root = process.cwd(), recoveryId, claimedAt = nowIso(), recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE} = {}) {
+  const current = readTargetedSourceReplenishmentRecovery(root, recoveryFile);
   if (!current || current.recoveryId !== recoveryId) throw new Error("targeted source replenishment recovery identity is unavailable");
-  return updateTargetedSourceReplenishmentRecovery({root, recoveryId, patch: {claimedAt: current.claimedAt || claimedAt, currentPhase: current.currentPhase === "authorized" ? "claimed" : current.currentPhase}});
+  return updateTargetedSourceReplenishmentRecovery({root, recoveryId, recoveryFile, patch: {claimedAt: current.claimedAt || claimedAt, currentPhase: current.currentPhase === "authorized" ? "claimed" : current.currentPhase}});
 }
