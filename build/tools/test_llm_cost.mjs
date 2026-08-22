@@ -76,7 +76,8 @@ check("media review keeps Lite primary but has a bounded stronger Gemini contrac
   assert.equal(matchesRequiredJsonShape("not-json", required), false);
   assert.equal(matchesRequiredJsonShape(JSON.stringify([{}]), required), false);
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
-  assert.match(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "the existing Qwen path retains its bounded stronger route");
+  assert.doesNotMatch(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "the main Gemini path must not use a shallow top-level check");
+  assert.match(source, /taskName === "media-review" && input\.jsonMode && input\.responseJsonSchema[\s\S]*?runGeminiMediaReviewWithShapeEscalation/, "the main Gemini path must use the full-schema helper");
   assert.match(source, /runGeminiMediaReviewWithShapeEscalation/, "direct Gemini bridge must use the shape-aware helper");
 });
 

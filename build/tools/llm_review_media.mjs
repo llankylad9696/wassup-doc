@@ -28,7 +28,7 @@ import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewCon
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { matchesRequiredJsonShape, parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
+import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
@@ -759,19 +759,10 @@ async function runMediaReviewTask(input) {
     const taskName = dispatchTaskNames[index];
     reviewMetrics.reviewTaskCalls += 1;
     reviewMetrics.providerDispatches += 1;
-    primary = await runLlmTask(ROOT, taskName, input);
+    primary = (taskName === "media-review" && input.jsonMode && input.responseJsonSchema)
+      ? await runGeminiMediaReviewWithShapeEscalation(input)
+      : await runLlmTask(ROOT, taskName, input);
     const model = ROUTING.tasks?.[taskName]?.model || "";
-    // A successful Lite transport response that is not JSON is a lane-level contract failure,
-    // not a semantic miss.  Use the one qualified stronger Gemini route before the bounded parser
-    // retry asks the same model again; the strict parser and ledger remain the admission authority.
-    if (taskName === "media-review" && !primary?.fallback && input.jsonMode) {
-      const schemaShapeValid = matchesRequiredJsonShape(primary?.text, input.responseJsonSchema);
-      if (!schemaShapeValid) {
-        reviewMetrics.reviewTaskCalls += 1;
-        reviewMetrics.providerDispatches += 1;
-        primary = await runLlmTask(ROOT, "media-review-strong", input);
-      }
-    }
     if (QWEN_MEDIA_ENABLED && nativeMedia) {
       if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
       else noteQwenSuccess(taskName, model, primary);
