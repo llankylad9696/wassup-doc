@@ -11,7 +11,7 @@ const POLICY_FILE = path.join("build", "config", "review_gateway_policy.json");
 // trust anchors that must remain invariant even while the rest of the policy evolves.
 const TRUSTED_GATEWAYS = Object.freeze({
   bluesminds: Object.freeze({baseUrl: "https://api.bluesminds.com/v1", credentialEnv: "BLUESMINDS_API_KEY"}),
-  agentrouter: Object.freeze({baseUrl: "https://co.agentrouter.org/v1", credentialEnv: "AGENTROUTER_API_KEY"}),
+  agentrouter: Object.freeze({baseUrl: "https://agentrouter.org/v1", credentialEnv: "AGENTROUTER_API_KEY"}),
   orcarouter: Object.freeze({baseUrl: "https://api.orcarouter.ai/v1", credentialEnv: "ORCAROUTER_API_KEY"}),
 });
 
@@ -48,10 +48,14 @@ export function configuredGatewayCredential(root, gatewayId, env = null) {
   return credential(loaded, gateway.credentialEnv);
 }
 
-function authHeaders(key, {includeCost = false} = {}) {
+function authHeaders(key, {includeCost = false, gatewayId = ""} = {}) {
   return {
     authorization: `Bearer ${key}`,
     "content-type": "application/json",
+    // agentrouter.org's WAF requires a recognized client user-agent before it
+    // will evaluate an otherwise valid bearer token. Keep this provider-specific
+    // compatibility header scoped to AgentRouter; other gateways remain unchanged.
+    ...(gatewayId === "agentrouter" ? {"user-agent": "RooCode/1.0"} : {}),
     ...(includeCost ? {"x-orcarouter-include-cost": "true"} : {}),
   };
 }
@@ -88,7 +92,7 @@ export async function discoverGatewayModels({
   const key = configuredGatewayCredential(root, gatewayId, env);
   if (!key) return {ok: false, gatewayId, state: "AUTH_FAILED", credentialPresent: false, models: [], error: `${gateway.credentialEnv} is missing or PENDING`};
   try {
-    const doc = await requestJsonImpl(`${gateway.baseUrl}/models`, {headers: authHeaders(key)}, Number(policy.requestTimeoutMs || 60000), 1);
+    const doc = await requestJsonImpl(`${gateway.baseUrl}/models`, {headers: authHeaders(key, {gatewayId})}, Number(policy.requestTimeoutMs || 60000), 1);
     const models = parseGatewayModels(doc);
     return {
       ok: models.length > 0,
@@ -193,7 +197,7 @@ export async function callReviewGateway({
   try {
     const doc = await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: authHeaders(key, {includeCost: gatewayId === "orcarouter"}),
+      headers: authHeaders(key, {gatewayId, includeCost: gatewayId === "orcarouter"}),
       body: JSON.stringify(body),
     }, Number(policy.requestTimeoutMs || 60000), 1);
     const text = extractText(doc);

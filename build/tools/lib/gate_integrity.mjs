@@ -503,6 +503,15 @@ export const GATE_FILES_AUTO = [
   "build/tools/tts_ai33.mjs",
   "build/tools/credentials_status.mjs",
   "build/tools/lib/ai33_client.mjs",
+  // Free-first multimodal routing and the repository-owned temporal contract are protected
+  // because llm_client.mjs and review workers consume them as capability/policy inputs. Keeping
+  // these files outside the gate would allow an unpinned route or reducer change to alter review
+  // behavior without a commit-bound attestation.
+  "build/config/free_first_routing.json",
+  "build/tools/lib/free_first_router.mjs",
+  "build/tools/lib/gemini_live_temporal.mjs",
+  "build/tools/test_free_first_routing.mjs",
+  "build/tools/test_gemini_live_temporal.mjs",
   "build/tools/lib/llm_client.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/lib/review_provider_pool.mjs",

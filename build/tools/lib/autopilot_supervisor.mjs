@@ -14,7 +14,7 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 
@@ -4612,14 +4612,45 @@ export class AutopilotSupervisor {
     // Persist the declared execution units before any child work starts.  The stage state machine
     // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
     // units restart-reconstructible and auditable instead of leaving them in a transient queue.
-    syncWorkflowWorkOrders({
+    const workflowStore = syncWorkflowWorkOrders({
       root: this.root,
       episode: job.episode,
       jobId: job.jobId,
       stage: stage.id || stage.stageRunnerName || "workflow",
       workflow: contract.workflow,
+      at: this.now(),
     });
+    const workflowStage = stage.id || stage.stageRunnerName || "workflow";
+    const workflowOrders = new Map(Object.values(workflowStore.orders)
+      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
+      .map(order => [String(order.inputs?.stepId || ""), order]));
+    const workflowOwner = `autopilot-supervisor-${this.processId}`;
     for (const step of contract.workflow) {
+      const stepId = step.id || `step-${contract.workflow.indexOf(step) + 1}`;
+      const workflowOrder = workflowOrders.get(String(stepId));
+      if (!workflowOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order missing for ${stepId}`};
+      const currentOrder = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
+      if (!currentOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order disappeared for ${stepId}`};
+      // A durable completed unit is the restart checkpoint. Never rerun it merely because the
+      // outer stage was interrupted after the package boundary.
+      if (currentOrder.status === WorkOrderState.COMPLETED) {
+        if (step.kind === "producer" && step.artifact) lastArtifactAuthor = step;
+        runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
+        continue;
+      }
+      if (currentOrder.status !== WorkOrderState.READY) {
+        if (currentOrder.status === WorkOrderState.DEFERRED) {
+          return {ok: false, status: "deferred-rate-limit", classification: "provider-retryable", nextEligibleAt: currentOrder.nextEligibleAt, error: `workflow order ${workflowOrder.id} is deferred`};
+        }
+        return {ok: false, classification: currentOrder.status === WorkOrderState.BLOCKED ? "blocked-work-order" : "workflow-order-not-ready", error: `workflow order ${workflowOrder.id} is ${currentOrder.status}`};
+      }
+      try {
+        claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner});
+      } catch (error) {
+        return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
+      }
+      let stepOutcome = null;
+      try {
       this.heartbeat(dir);
       let args, stepEnv;
       try {
@@ -4709,19 +4740,24 @@ export class AutopilotSupervisor {
           const retry = this.executor.runPackage({
             root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
-          if (!retry?.ok) return {ok: false, ...retry};
-          runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
-          continue;
-        }
-        if (!result?.ok) return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
-        runs.push({
+           if (!retry?.ok) return {ok: false, ...retry};
+           runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
+           stepOutcome = {ok: true, result: {kind: "episode-artifact-repair", step: stepId, packageScript: step.packageScript, changedFiles: changed}};
+           continue;
+         }
+         if (!result?.ok) {
+           if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable") stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || result.error};
+           return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
+         }
+         runs.push({
           kind: "package",
           step: step.id,
           runId: null,
           args,
-          packageScript: step.packageScript,
-        });
-        continue;
+           packageScript: step.packageScript,
+         });
+         stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
+         continue;
       }
       const task = taskFor(step, stage, job, dir, model);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
@@ -4765,7 +4801,10 @@ export class AutopilotSupervisor {
           unauthorized: forbidden,
         };
       }
-      if (deferredResult) return result;
+       if (deferredResult) {
+         stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || "workflow reasoning deferred"};
+         return result;
+       }
       runs.push({
         kind: task.kind,
         step: step.id,
@@ -4776,6 +4815,19 @@ export class AutopilotSupervisor {
         inputEvidence: task.inputEvidence,
       });
       if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
+      stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
+    } finally {
+        const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
+        if (current?.status === WorkOrderState.CLAIMED) {
+          if (stepOutcome?.status === "deferred-rate-limit") {
+            deferWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, nextEligibleAt: stepOutcome.nextEligibleAt || new Date(this.now() + 5 * 60 * 1000).toISOString(), reason: stepOutcome.reason || "workflow step deferred"});
+          } else if (stepOutcome?.ok) {
+            completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, result: stepOutcome.result || {ok: true}, evidence: []});
+          } else {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
+          }
+        }
+      }
     }
     return { ok: true, reasoningRuns: runs };
   }

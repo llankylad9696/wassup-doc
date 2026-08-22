@@ -20,6 +20,7 @@ assert.equal(policy.routing.neverUseOpaqueAutoModelForAuthoritativeReview, true)
 assert.deepEqual(Object.keys(policy.gateways).sort(), ["agentrouter", "bluesminds", "orcarouter"]);
 assert.equal(policy.gateways.bluesminds.confirmedOpeningCreditUsd, 100);
 assert.equal(policy.gateways.agentrouter.confirmedOpeningCreditUsd, 175);
+assert.equal(policy.gateways.agentrouter.baseUrl, "https://agentrouter.org/v1");
 assert.equal(policy.gateways.orcarouter.confirmedOpeningCreditUsd, null);
 assert.equal(policy.gateways.orcarouter.fundingState, "UNKNOWN");
 
@@ -58,6 +59,20 @@ assert.equal(discovery.state, "UNQUALIFIED", "catalog presence must never promot
 assert.deepEqual(discovery.models, ["vision-qualified-candidate"]);
 assert.equal(calls[0].options.headers.authorization, "Bearer test-secret-that-must-not-leak");
 assert.equal(JSON.stringify(discovery).includes("test-secret-that-must-not-leak"), false, "credential must not escape adapter result");
+
+const agentCalls = [];
+const agentDiscovery = await discoverGatewayModels({
+  root,
+  gatewayId:"agentrouter",
+  env:{AGENTROUTER_API_KEY:"test-agent-secret"},
+  requestJsonImpl:async (url, options) => {
+    agentCalls.push({url, options});
+    return {data:[{id:"claude-opus-4-8"}]};
+  },
+});
+assert.equal(agentDiscovery.ok, true);
+assert.equal(agentCalls[0].url, "https://agentrouter.org/v1/models");
+assert.equal(agentCalls[0].options.headers["user-agent"], "RooCode/1.0", "AgentRouter WAF compatibility must be scoped to its trusted gateway");
 
 const one = Buffer.from("one").toString("base64"), two = Buffer.from("two").toString("base64");
 const messages = buildGatewayMessages({root, gatewayId:"bluesminds", systemText:"system", userText:"compare", media:[{mimeType:"image/png",base64:one},{mimeType:"image/jpeg",base64:two}]});

@@ -18,7 +18,7 @@
       "allowedPurposes": ["qualification", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
     },
     "agentrouter": {
-      "baseUrl": "https://co.agentrouter.org/v1",
+      "baseUrl": "https://agentrouter.org/v1",
       "credentialEnv": "AGENTROUTER_API_KEY",
       "protocol": "openai-chat-completions",
       "fundingState": "CONFIRMED_CREDIT",

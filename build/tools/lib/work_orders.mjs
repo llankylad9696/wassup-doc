@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { runWorkerDag } from "./worker_scheduler.mjs";
+import { selectFreeFirstRoute } from "./free_first_router.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -13,6 +14,11 @@ export const WorkOrderState = Object.freeze({
   FAILED: "failed",
   BLOCKED: "blocked",
 });
+
+// A claim is a control-plane lease, not proof that a worker is still alive. Keep the
+// reclamation window bounded and conservative: a fresh claim, or an old claim whose
+// owner cannot be disproved as alive, is never stolen.
+export const WORK_ORDER_CLAIM_TTL_MS = 15 * 60 * 1000;
 
 const now = () => new Date().toISOString();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -108,6 +114,26 @@ function inputDrift(root, order) {
     return null;
   } catch (error) { return error.message; }
 }
+
+function ownerPid(order = {}) {
+  const explicit = Number(order.claimedPid);
+  if (Number.isInteger(explicit) && explicit > 0) return explicit;
+  const match = String(order.claimedBy || "").match(/(?:^|[-_:])([0-9]+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function ownerLiveness(order = {}) {
+  const pid = ownerPid(order);
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM means the process exists but is not probeable from this token. Treat it as
+    // alive so a permission boundary can never turn into a duplicate execution.
+    return error?.code === "ESRCH" ? false : true;
+  }
+}
 function evidenceProof(root, evidence = []) {
   return evidence.map(value => {
     const relative = typeof value === "string" ? value : value?.path;
@@ -162,7 +188,7 @@ function assertDag(orders) {
   const visit = id => { if (visiting.has(id)) throw new Error(`work-order dependency cycle at ${id}`); if (visited.has(id)) return; visiting.add(id); for (const dependency of orders[id].dependencies || []) visit(dependency); visiting.delete(id); visited.add(id); };
   for (const id of ids) visit(id);
 }
-function reconcileRows(root, store, at = Date.now()) {
+function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
   for (const order of Object.values(store.orders)) {
     const drift = inputDrift(root, order);
@@ -171,6 +197,44 @@ function reconcileRows(root, store, at = Date.now()) {
       order.failure = {classification: "input-drift", message: drift};
       order.updatedAt = now();
       continue;
+    }
+    if (order.status === WorkOrderState.CLAIMED) {
+      const claimedAt = Date.parse(order.claimedAt || "");
+      const stale = Number.isFinite(claimedAt) && at - claimedAt >= Math.max(1, Number(claimTtlMs || WORK_ORDER_CLAIM_TTL_MS));
+      const alive = stale ? ownerLiveness(order) : null;
+      if (stale && alive === false) {
+        const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+        const priorOwner = order.claimedBy || null;
+        order.claimedBy = null;
+        order.claimedAt = null;
+        order.claimedPid = null;
+        order.nextEligibleAt = null;
+        if (Number(order.attempts || 0) < maxAttempts) {
+          order.status = WorkOrderState.READY;
+          order.failure = {classification: "stale-claim-recovered", message: `reclaimed after owner ${priorOwner || "unknown"} exited`};
+          store.history.push({at: now(), event: "stale-claim-recovered", orderId: order.id, owner: priorOwner});
+        } else {
+          order.status = WorkOrderState.FAILED;
+          order.failure = {classification: "stale-claim-attempt-exhausted", message: `owner ${priorOwner || "unknown"} exited after the attempt ceiling`};
+          store.history.push({at: now(), event: "stale-claim-failed", orderId: order.id, owner: priorOwner});
+        }
+      }
+    }
+    // S15 batches are immutable. Once a newer current batch is explicitly supplied, old
+    // non-terminal frontier orders become typed superseded records and can never re-enter the
+    // ready queue. A fresh/live claim is left alone until its owner releases it.
+    const orderBatchHash = order.inputs?.batchHash;
+    if (activeBatchHash && order.stage === "S15" && orderBatchHash && orderBatchHash !== activeBatchHash && ![WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) {
+      if (order.status !== WorkOrderState.CLAIMED || ownerLiveness(order) === false) {
+        const priorStatus = order.status;
+        order.status = WorkOrderState.BLOCKED;
+        order.claimedBy = null;
+        order.claimedAt = null;
+        order.claimedPid = null;
+        order.nextEligibleAt = null;
+        order.failure = {classification: "superseded-batch", message: `immutable S15 order belongs to obsolete batch ${orderBatchHash}`};
+        store.history.push({at: now(), event: "superseded-batch", orderId: order.id, priorStatus, batchHash: orderBatchHash, activeBatchHash});
+      }
     }
     if (order.status === WorkOrderState.DEFERRED && (!order.nextEligibleAt || Date.parse(order.nextEligibleAt) <= at)) {
       order.status = WorkOrderState.PENDING;
@@ -193,7 +257,7 @@ export function workOrderPath(root, jobId) { return workOrderFile(root, jobId); 
 export function loadWorkOrderStore({root = process.cwd(), episode, jobId} = {}) { return loadUnlocked(root, episode, jobId); }
 export function workOrderId(order) { return `WO-${assertEpisode(order.episode)}-${safe(order.stage)}-${safe(order.type)}-${digest(orderCore({...order, episode: assertEpisode(order.episode)})).slice(0, 16)}`; }
 export function makeWorkOrder({root = process.cwd(), ...order} = {}) { return normalizeOrder(root, {...order, id: order.id || workOrderId(order)}); }
-export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = []} = {}) {
+export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, at = Date.now()} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     for (const raw of orders) {
       const next = normalizeOrder(root, raw), prior = store.orders[next.id];
@@ -205,16 +269,44 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
       store.history.push({at: now(), event: "created", orderId: next.id, type: next.type, stage: next.stage});
     }
     assertDag(store.orders);
-    reconcileRows(root, store);
+    reconcileRows(root, store, at, {activeBatchHash});
     return store;
   });
 }
-export function reconcileWorkOrders({root = process.cwd(), episode, jobId} = {}) {
-  return withStoreLock(root, episode, jobId, store => reconcileRows(root, store));
+export function reconcileWorkOrders({root = process.cwd(), episode, jobId, activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
+  return withStoreLock(root, episode, jobId, store => reconcileRows(root, store, Date.now(), {activeBatchHash, claimTtlMs}));
 }
-export function readyWorkOrders({root = process.cwd(), episode, jobId} = {}) {
-  const store = reconcileWorkOrders({root, episode, jobId});
+export function readyWorkOrders({root = process.cwd(), episode, jobId, activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
+  const store = reconcileWorkOrders({root, episode, jobId, activeBatchHash, claimTtlMs});
   return Object.values(store.orders).filter(order => order.status === WorkOrderState.READY).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function routeCapabilityTask(order = {}) {
+  const capabilities = new Set((order.allowedCapabilities || []).map(value => String(value || "").trim().toLowerCase()));
+  const identity = `${String(order.type || "")} ${(order.stage || "")} ${[...capabilities].join(" ")}`.toLowerCase();
+  if (capabilities.has("temporal-video-review") || /temporal|video|action-window/.test(identity)) {
+    return {modality: "video", temporalRequired: true, authoritativeRequired: true};
+  }
+  if (capabilities.has("multimodal-review") || capabilities.has("image-semantic") || /visual|image|frame|review/.test(identity)) {
+    return {modality: "image", authoritativeRequired: true};
+  }
+  return {operation: "deterministic", modality: "local", authoritativeRequired: true};
+}
+
+/**
+ * Plan a route for a durable work order without granting provider authority or mutating the
+ * order store. The caller supplies current lane qualification/health/authorization; a work order
+ * may describe review work even when the route plan is currently empty or denied.
+ */
+export function planWorkOrderRoute({root = process.cwd(), order, availableLanes = [], laneResolver, now = Date.now(), cachedEvidence = false} = {}) {
+  if (!order || typeof order !== "object") throw new Error("work-order route planning requires an order");
+  const lanes = typeof laneResolver === "function" ? (laneResolver(order) || []) : (Array.isArray(order.routingLanes) ? order.routingLanes : availableLanes);
+  const route = selectFreeFirstRoute({root, task: routeCapabilityTask(order), availableLanes: lanes, now, cachedEvidence});
+  return {schemaVersion: 1, workOrderId: order.id || null, task: routeCapabilityTask(order), route, authorityMinted: false};
+}
+
+export function planReadyWorkOrderRoutes({root = process.cwd(), orders = [], availableLanes = [], laneResolver, now = Date.now()} = {}) {
+  return orders.map(order => planWorkOrderRoute({root, order, availableLanes, laneResolver, now}));
 }
 function transition({root, episode, jobId, id, owner, next, mutate} = {}) {
   return withStoreLock(root, episode, jobId, store => {
@@ -226,6 +318,9 @@ function transition({root, episode, jobId, id, owner, next, mutate} = {}) {
     mutate(order, store);
     order.updatedAt = now();
     store.history.push({at: order.updatedAt, event: next.event, orderId: id, status: order.status, owner: owner || null});
+    // Re-evaluate dependents after the transition itself. Reconciliation before mutation cannot
+    // release the next DAG unit until a second supervisor boundary, which strands valid resumes.
+    reconcileRows(root, store);
     return store;
   });
 }
@@ -236,19 +331,19 @@ export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner 
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== WorkOrderState.READY) throw new Error(`work order ${id} is not ready`);
     if (order.attempts >= Number(order.attemptPolicy.maxAttempts || 1)) throw new Error(`work order ${id} attempt ceiling reached`);
-    order.status = WorkOrderState.CLAIMED; order.attempts += 1; order.claimedBy = owner; order.claimedAt = now(); order.updatedAt = now();
+    order.status = WorkOrderState.CLAIMED; order.attempts += 1; order.claimedBy = owner; order.claimedPid = process.pid; order.claimedAt = now(); order.updatedAt = now();
     store.history.push({at: order.updatedAt, event: "claimed", orderId: id, attempt: order.attempts, owner});
     return store;
   });
 }
 export function completeWorkOrder({root = process.cwd(), episode, jobId, id, owner, result = {}, evidence = []} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "completed"}, mutate: (order) => { order.status = WorkOrderState.COMPLETED; order.result = {value: redact(result), evidence: evidenceProof(root, evidence)}; order.claimedBy = null; order.claimedAt = null; }});
+  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "completed"}, mutate: (order) => { order.status = WorkOrderState.COMPLETED; order.result = {value: redact(result), evidence: evidenceProof(root, evidence)}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
 export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner, nextEligibleAt, reason} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "deferred"}, mutate: (order) => { if (!Number.isFinite(Date.parse(nextEligibleAt || ""))) throw new Error("deferred work order requires nextEligibleAt"); order.status = WorkOrderState.DEFERRED; order.nextEligibleAt = nextEligibleAt; order.failure = {classification: "deferred", message: redact(String(reason || "worker deferred"))}; order.claimedBy = null; order.claimedAt = null; }});
+  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "deferred"}, mutate: (order) => { if (!Number.isFinite(Date.parse(nextEligibleAt || ""))) throw new Error("deferred work order requires nextEligibleAt"); order.status = WorkOrderState.DEFERRED; order.nextEligibleAt = nextEligibleAt; order.failure = {classification: "deferred", message: redact(String(reason || "worker deferred"))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
 export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, classification = "worker-failure", message = "work order failed"} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedAt = null; }});
+  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
 export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = []} = {}) {
   const orders = [], materializations = new Map();
@@ -280,7 +375,7 @@ export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPai
   return orders;
 }
 export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows} = {}) {
-  return ensureWorkOrders({root, episode, jobId, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
+  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
 }
 export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {}) {
   const orders = [];
@@ -299,18 +394,24 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow} = {}) {
-  return ensureWorkOrders({root, episode, jobId, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow})});
 }
-export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker} = {}) {
+export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");
-  const ready = readyWorkOrders({root, episode, jobId});
+  const ready = readyWorkOrders({root, episode, jobId, activeBatchHash});
   if (!ready.length) return {tasks: [], orders: [], deferred: [], status: "idle"};
   const result = await runWorkerDag({policy, resourceClass, tasks: ready.map(order => ({taskId: order.id, dependencies: []})), runTask: async task => {
     claimWorkOrder({root, episode, jobId, id: task.taskId, owner});
-    const order = loadWorkOrderStore({root, episode, jobId}).orders[task.taskId];
-    try {
-      const outcome = await worker(order);
+      const order = loadWorkOrderStore({root, episode, jobId}).orders[task.taskId];
+      try {
+        const routePlan = planWorkOrderRoute({root, order, availableLanes, laneResolver, now: routeNow()});
+        if (!routePlan.route?.ok) {
+          const nextEligibleAt = new Date(routeNow() + 5 * 60 * 1000).toISOString();
+          deferWorkOrder({root, episode, jobId, id: order.id, owner, nextEligibleAt, reason: routePlan.route?.reasonCode || "no qualified capable route"});
+          return {status: "deferred", classification: "route-unavailable", reason: routePlan.route?.reasonCode || "NO_QUALIFIED_CAPABLE_AVAILABLE_LANE", nextEligibleAt, routePlan};
+        }
+        const outcome = await worker({...order, routePlan}, routePlan);
       if (outcome?.status === "deferred") { deferWorkOrder({root, episode, jobId, id: order.id, owner, nextEligibleAt: outcome.nextEligibleAt, reason: outcome.reason}); return outcome; }
       if (!outcome || outcome.ok === false) { failWorkOrder({root, episode, jobId, id: order.id, owner, classification: outcome?.classification || "worker-failure", message: outcome?.error || "worker returned an unusable result"}); throw new Error(outcome?.error || "work order failed"); }
       completeWorkOrder({root, episode, jobId, id: order.id, owner, result: outcome, evidence: outcome.evidence || []});
