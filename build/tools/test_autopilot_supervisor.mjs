@@ -628,6 +628,15 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(operation?.recoveryId, initial.recoveryId, "exact fifteen-candidate initial receipt wins over a foreign continuation receipt");
   assert.equal(operation?.recoveryFile, TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE, "resolver selects the receipt whose persisted pairs match the active frontier");
   assert.equal(operation?.relation, "frontier-rebound", "older receipt is accepted only as an exact current-frontier rebound");
+  const typedJob = {jobId: "typed-frontier-job", episode: "EP002", state: {status: "claimed", lastProgressStage: "S15", terminalRecovery: {reason: "bounded S15 targeted source replenishment"}, qualityGapRecovery: {typedRecovery: {status: "frontier-materialized", assignmentMaterialization: {requested: 15, preservedCurrentFrontierPairs: 15, readyPairs: initialPairs.map(row => ({name: row.gapId, candidateId: row.candidateId}))}}}}};
+  write("production/jobs/typed-frontier-job/job.json", typedJob);
+  const typedMarker = {...marker, reviewScope: "typed-frontier"}; delete typedMarker.candidateIdsByName;
+  write("assets/history/_review/typed_frontier_review.json", typedMarker);
+  fs.rmSync(path.join(root, "assets/history/_review/frontier_expansion.json"), {force: true});
+  const durableProjection = resolveActiveTargetedSourceReviewOperation({root, episode: "EP002", currentBatchHash: currentBatch});
+  assert.equal(durableProjection?.recoveryId, initial.recoveryId, "post-materialization typed frontier resumes from durable job state after transient frontier consumption");
+  write("assets/history/_review/typed_frontier_review.json", marker);
+  write("assets/history/_review/frontier_expansion.json", frontier);
   const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
   const job = {episode: "EP002", state: {lastProgressStage: "S14", terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority"}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}, targetedSourceReplenishmentContinuation: {status: "completed"}}}};
   assert.equal(targetedSourceReviewContinuationEligibility({root, job, failure})?.recoveryId, initial.recoveryId, "review eligibility uses the same canonical active operation");

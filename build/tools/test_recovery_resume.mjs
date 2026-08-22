@@ -7,6 +7,7 @@ import path from "node:path";
 import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
 import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,createOrResumeTargetedSourceReplenishmentRecovery,updateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 const ROOT=process.cwd();
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-")),ep="EP742",journal={active:{},history:[]};
@@ -184,4 +185,47 @@ assert.match(fs.readFileSync(path.join(ROOT,"build","tools","validate_media_plan
 assert.deepEqual(s23.outerSupervisor.workflow[0],{id:"generate-composition",kind:"producer",packageScript:"gen",args:[],env:{EPISODE_ID:"EP###"}},"S23 uses the guarded gen package with explicit EPISODE_ID transport");
 assert.deepEqual(s24.outerSupervisor.workflow.map(step=>[step.packageScript,step.args]),[["slice",["EP###"]],["audit",["videos/EP###/chapters"]]],"S24 always slices before auditing the canonical episode chapters");
 for(const stage of productionMap.stages.filter(stage=>!stage.recoveryExcluded))assert(stage.unattended?.safe===true||stage.recoveryAuthoritativeCheckpoint===true||stage.persistentSupervisor?.workflow||stage.outerSupervisor?.workflow,`${stage.id} has explicit autonomous production ownership`);
+{
+  const targetedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "recovery-targeted-frontier-projection-")), targetedEpisode = "EP742", currentBatch = "c".repeat(64), originBatch = "a".repeat(64), names = ["gap-a", "gap-b", "gap-c"], pairs = names.flatMap(name => Array.from({length: 5}, (_, index) => ({gapId: name, candidateId: `${name}:fresh-${index + 1}`})));
+  const put = (relative, value) => { const file = path.join(targetedRoot, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); };
+  put("assets/history/_review/candidates.json", {schemaVersion: 2, episode: targetedEpisode, batchHash: currentBatch, items: Object.fromEntries(names.map(name => [name, {outcome: "selected", candidates: pairs.filter(row => row.gapId === name).map(row => ({id: row.candidateId}))}]))});
+  put("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, mode: "frontier", episode: targetedEpisode, batchHash: currentBatch, names, reviewScope: "typed-frontier", hydrateLedger: false});
+  const scope = {batchHash: originBatch, fingerprint: "b".repeat(64), names, attempt: 1, maxAttempts: 1, recoveryContract: "s15-targeted-source-replenishment-v1", rows: names.map(name => ({name, provider: "pexels", query: `${name} exact source`, queryPass: 4, queryRole: "targeted-source-replenishment", queryHash: crypto.createHash("sha256").update(name).digest("hex")}))};
+  const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root: targetedRoot, episode: targetedEpisode, scope, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE});
+  updateTargetedSourceReplenishmentRecovery({root: targetedRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE, patch: {currentPhase: "completed", completedWork: {sourceQueries: [], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: pairs.map(row => row.candidateId), terminalResult: {status: "completed", resultingBatchHash: originBatch, freshNames: names, freshCandidateCount: pairs.length}}});
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, recordedAt: "2027-01-03T00:00:00.000Z", gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {
+    jobId: "targeted-frontier",
+    episode: targetedEpisode,
+    failure: {classification: "invalid-manifest", message: "stale intake envelope"},
+    state: {
+      status: "claimed",
+      lastProgressStage: "S15",
+      failure: null,
+      failureHistory: [failure],
+      terminalRecovery: {stage: "S15", reason: "bounded S15 targeted source replenishment", authorityCommit: "new-contract", attemptedAt: "2027-01-03T00:01:00.000Z"},
+      qualityGapRecovery: {
+        typedRecovery: {
+          status: "frontier-materialized",
+          assignmentMaterialization: {requested: pairs.length, preservedCurrentFrontierPairs: pairs.length, readyPairs: pairs.map(row => ({name: row.gapId, candidateId: row.candidateId}))},
+        },
+      },
+    },
+  };
+  put("production/jobs/targeted-frontier/job.json", job);
+  put("s14.json", "current-s14");
+  const s14Hash = crypto.createHash("sha256").update("current-s14").digest("hex");
+  const targetedMap = {stages: [stage("S12", "history-candidates", []), stage("S14", "review-artifacts", ["s14.json"]), stage("S15", "media-review", [])]};
+  const targetedJournal = {active: {}, history: [
+    {stage: "review-artifacts", event: "completed", episode: targetedEpisode, updatedAt: "2027-01-02T00:00:00.000Z", evidence: [{path: "s14.json", exists: true, sha256: s14Hash}]},
+    {stage: "history-candidates", event: "interrupted", episode: targetedEpisode, updatedAt: "2027-01-04T00:00:00.000Z", error: "received SIGINT"},
+  ]};
+  const before = fs.readFileSync(path.join(targetedRoot, "production/jobs/targeted-frontier/job.json"), "utf8");
+  const projected = resolveRecovery({root: targetedRoot, episode: targetedEpisode, map: targetedMap, journal: targetedJournal, gateState: {ok: true}});
+  assert.equal(projected.firstRequired.id, "S15", "durable typed frontier projects the authoritative S15 boundary over stale upstream state");
+  assert.equal(projected.firstRequired.event.projectionSource, "active-supervisor-targeted-review-frontier", "typed frontier projection remains auditable");
+  assert.equal(projected.lastValidCompleted.id, "S14", "typed frontier preserves the S14 boundary");
+  assert.equal(fs.readFileSync(path.join(targetedRoot, "production/jobs/targeted-frontier/job.json"), "utf8"), before, "cursor projection does not mutate durable job evidence");
+  fs.rmSync(targetedRoot, {recursive: true, force: true});
+}
 console.log("test_recovery_resume: PASS");

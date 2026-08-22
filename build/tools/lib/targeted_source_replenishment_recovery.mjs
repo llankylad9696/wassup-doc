@@ -66,6 +66,17 @@ function readOptionalJson(root, relative) {
   try { return readJson(path.join(root, relative)); } catch { return null; }
 }
 
+function readUniqueEpisodeJob(root, episode) {
+  try {
+    const jobsRoot = path.join(root, "production", "jobs");
+    const matches = fs.readdirSync(jobsRoot, {withFileTypes: true})
+      .filter(entry => entry.isDirectory())
+      .map(entry => readOptionalJson(root, path.join("production", "jobs", entry.name, "job.json")))
+      .filter(job => job?.episode === episode);
+    return matches.length === 1 ? matches[0] : null;
+  } catch { return null; }
+}
+
 // Resolve the one durable targeted-source review operation represented by the current
 // candidate projection. The marker and frontier are the live pair projection; a recovery
 // receipt is eligible only when its completed persistence is exactly that projection. A
@@ -77,23 +88,37 @@ export function resolveActiveTargetedSourceReviewOperation({root = process.cwd()
     const candidates = readOptionalJson(root, "assets/history/_review/candidates.json");
     const marker = readOptionalJson(root, "assets/history/_review/typed_frontier_review.json");
     const frontier = readOptionalJson(root, "assets/history/_review/frontier_expansion.json");
+    const job = marker?.reviewScope === "typed-frontier" ? readUniqueEpisodeJob(root, episode) : null;
     const batchHash = String(currentBatchHash || candidates?.batchHash || "");
     if (candidates?.episode !== episode || candidates.batchHash !== batchHash ||
         !/^[a-f0-9]{64}$/i.test(batchHash) ||
         marker?.schemaVersion !== 1 || marker.mode !== "frontier" || marker.episode !== episode ||
-        marker.batchHash !== batchHash || marker.reviewScope !== "targeted-source-replenishment" ||
-        marker.hydrateLedger !== false || !Array.isArray(marker.names) ||
-        !marker.candidateIdsByName || typeof marker.candidateIdsByName !== "object" ||
-        frontier?.schemaVersion !== 1 || frontier.episode !== episode || frontier.batchHash !== batchHash ||
-        !Array.isArray(frontier.pairs) || !frontier.pairs.length) return null;
+        marker.batchHash !== batchHash || marker.hydrateLedger !== false || !Array.isArray(marker.names) ||
+        !["targeted-source-replenishment", "typed-frontier"].includes(marker.reviewScope)) return null;
 
-    const frontierPairs = normalizePairs(frontier.pairs);
+    const typedRecovery = job?.state?.qualityGapRecovery?.typedRecovery;
+    const typedReadyPairs = typedRecovery?.status === "frontier-materialized" &&
+      ["claimed", "repair-required"].includes(job?.state?.status) && job?.state?.lastProgressStage === "S15" &&
+      ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job?.state?.terminalRecovery?.reason) &&
+      Array.isArray(typedRecovery.assignmentMaterialization?.readyPairs) &&
+      Number(typedRecovery.assignmentMaterialization.preservedCurrentFrontierPairs || 0) === typedRecovery.assignmentMaterialization.readyPairs.length &&
+      Number(typedRecovery.assignmentMaterialization.requested || 0) === typedRecovery.assignmentMaterialization.readyPairs.length
+      ? typedRecovery.assignmentMaterialization.readyPairs
+      : null;
+    const frontierPairs = marker.reviewScope === "typed-frontier"
+      ? normalizePairs(typedReadyPairs)
+      : frontier?.schemaVersion === 1 && frontier.episode === episode && frontier.batchHash === batchHash
+        ? normalizePairs(frontier.pairs)
+        : null;
     if (!frontierPairs) return null;
     const frontierNames = [...new Set(frontierPairs.map(pair => pair.name))].sort();
     const markerNames = [...new Set(marker.names.map(String).filter(Boolean))].sort();
-    const markerPairs = Object.entries(marker.candidateIdsByName).flatMap(([name, ids]) =>
-      Array.isArray(ids) ? ids.map(candidateId => ({name, candidateId})) : [{name, candidateId: ""}]);
-    if (JSON.stringify(markerNames) !== JSON.stringify(frontierNames) || !samePairs(markerPairs, frontierPairs)) return null;
+    const markerPairs = marker.candidateIdsByName && typeof marker.candidateIdsByName === "object"
+      ? Object.entries(marker.candidateIdsByName).flatMap(([name, ids]) =>
+        Array.isArray(ids) ? ids.map(candidateId => ({name, candidateId})) : [{name, candidateId: ""}])
+      : null;
+    if (JSON.stringify(markerNames) !== JSON.stringify(frontierNames) ||
+        marker.reviewScope === "targeted-source-replenishment" && (!markerPairs || !samePairs(markerPairs, frontierPairs))) return null;
     if (frontierPairs.some(pair => !candidates.items?.[pair.name]?.candidates?.some(candidate => candidate?.id === pair.candidateId))) return null;
 
     const receiptFiles = [

@@ -5,6 +5,7 @@ import { verifyCensusFresh } from "./census_integrity.mjs";
 import { computeBatchHash } from "./batch_hash.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
+import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -74,11 +75,24 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         const job = json(path.join(dir, "job.json")), state = job.state || {};
         const stateFailure = state.failure && typeof state.failure === "object" ? state.failure : null;
         const recoveryFailure = terminalRecoveryFailure(state);
+        const activeReviewOperation = state.lastProgressStage === "S15" &&
+          state.terminalRecovery?.stage === "S15" &&
+          state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized"
+          ? resolveActiveTargetedSourceReviewOperation({root, episode})
+          : null;
+        const activeReviewFailure = activeReviewOperation
+          ? [...(state.failureHistory || [])].reverse().find(entry =>
+            entry?.stage === "S15" &&
+            entry?.classification === "review-resourcing-exhausted" &&
+            entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+            entry?.batchHash === activeReviewOperation.batchHash
+          ) || null
+          : null;
         // A bounded terminal-recovery route may clear the transient failure while it is making
         // deterministic progress. Prefer the exact fingerprinted history entry over the stale
         // intake envelope, and otherwise keep the normal state.failure-first legacy fallback.
-        const failure = stateFailure || recoveryFailure || job.failure;
-        return { dir, job, failure, recoveryFailure };
+        const failure = stateFailure || activeReviewFailure || recoveryFailure || job.failure;
+        return { dir, job, failure, recoveryFailure, activeReviewFailure };
       }
       catch { return null; }
     })
@@ -102,7 +116,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         !state.terminalRecoveryProgress?.failedStage;
     });
   if (matches.length !== 1) return null;
-  const { dir, job, failure, recoveryFailure } = matches[0], status = String(job.state?.status || ""),
+  const { dir, job, failure, recoveryFailure, activeReviewFailure } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
@@ -148,7 +162,9 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     updatedAt,
     nonretryable: status === "failed-nonretryable" || terminalRecoveryProjection,
     error: failure.message || failure.classification || "authoritative supervisor job failure",
-    projectionSource: recoveryFailure ? "active-supervisor-terminal-recovery-history" : "active-supervisor-job",
+    projectionSource: activeReviewFailure
+      ? "active-supervisor-targeted-review-frontier"
+      : recoveryFailure ? "active-supervisor-terminal-recovery-history" : "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
     lastProgressStage: job.state?.lastProgressStage || null,
     terminalRecoveryStage: job.state?.terminalRecovery?.stage || null,
@@ -659,7 +675,7 @@ export function resolveRecovery({
   // stage as the current completed boundary.  Ambiguous/malformed/non-terminal jobs never enter
   // authoritativeJobFailureEvent, so the ordinary ordered resolver remains fail-closed there.
   const projectedFailureIndex = rows.findIndex(row =>
-    ["active-supervisor-job", "active-supervisor-terminal-recovery-history"].includes(row.event?.projectionSource) &&
+    ["active-supervisor-job", "active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(row.event?.projectionSource) &&
     (row.state === RecoveryState.FAILED_NONRETRYABLE || row.state === RecoveryState.FAILED_RETRYABLE));
   if (projectedFailureIndex >= 0) {
     const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
@@ -669,7 +685,7 @@ export function resolveRecovery({
       // fingerprinted terminal-recovery history as the authoritative projection anchor. Keep
       // this compatibility path narrower than ordinary same-stage terminal failures.
       currentStageProgress = projectedFailure.id === "S15" &&
-        projectedFailure.event?.projectionSource === "active-supervisor-terminal-recovery-history" &&
+        ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(projectedFailure.event?.projectionSource) &&
         priorId === projectedFailure.id;
     const targetedSourceRefreshArtifactFollowup = projectedFailure.id === "S14" &&
       ["active-supervisor-terminal-recovery-history", "active-supervisor-job"].includes(projectedFailure.event?.projectionSource) &&
