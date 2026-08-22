@@ -205,6 +205,8 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, failure: {...job.state.failure, batchHash: "d".repeat(64)}}}, root}), null, "foreign wrapper batch is rejected");
   assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 targeted source review continuation"}}}, root}), null, "foreign wrapper recovery reason is rejected");
   assert.match(supervisorSource, /\) && !exactReviewContinuation && before\.id === "S15"/, "exact review continuation suppresses the source-replenishment branch");
+  assert.match(supervisorSource, /const priorTypedReviewFailure = terminalRecovery\?\.reason === "bounded S15 targeted source review continuation"/, "restart-shaped S15 continuation restores the preserved typed review failure");
+  assert.match(supervisorSource, /const repairFailure = priorTypedReviewFailure \|\| currentRepairFailure/, "preserved typed S15 failure wins over a stale workflow-order wrapper");
   assert.match(supervisorSource, /readTargetedSourceReplenishmentRecovery\(this\.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE\)/, "S15 review binds to the continuation recovery receipt");
   fs.rmSync(root, {recursive: true, force: true});
 }

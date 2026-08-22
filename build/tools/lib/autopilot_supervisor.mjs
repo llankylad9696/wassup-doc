@@ -5708,7 +5708,18 @@ export class AutopilotSupervisor {
       const targetedSourceReplenishmentRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment";
       const targetedSourceReplenishmentContinuationRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation";
       const boundedSourceReplenishmentRecovery = targetedSourceReplenishmentRecovery || targetedSourceReplenishmentContinuationRecovery;
-      const repairFailure = reconstructTargetedSourceReplenishmentFailure({job, root: this.root}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery?.failureRecordedAt) || null;
+      const currentRepairFailure = reconstructTargetedSourceReplenishmentFailure({job, root: this.root}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery?.failureRecordedAt) || null;
+      // A failed work-order claim can replace the active receipt after the exact S15
+      // continuation was selected. Preserve the immutable typed review boundary for this
+      // named recovery reason so a restart cannot fall through into generic S12-S14 replay.
+      const priorTypedReviewFailure = terminalRecovery?.reason === "bounded S15 targeted source review continuation"
+        ? [...(job.state?.failureHistory || [])].reverse().find(entry =>
+            entry?.stage === "S15" &&
+            entry?.classification === "review-resourcing-exhausted" &&
+            entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+            (!currentRepairFailure?.batchHash || !entry.batchHash || entry.batchHash === currentRepairFailure.batchHash))
+        : null;
+      const repairFailure = priorTypedReviewFailure || currentRepairFailure;
       const exactReviewContinuation = targetedSourceReviewContinuationEligibility({root: this.root, job, failure: repairFailure});
       if (!dryRun && (terminalRecovery?.reason === "bounded S15 targeted source refresh" || boundedSourceReplenishmentRecovery) && !exactReviewContinuation && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
         const scope = targetedSourceReplenishmentRecovery
