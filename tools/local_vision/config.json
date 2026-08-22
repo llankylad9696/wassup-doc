@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "local-vision-v1",
+  "providerId": "local-video-review",
+  "qualificationOnly": true,
+  "productionEvidence": false,
+  "storage": {
+    "preferredRoot": "D:\\WassupDoc",
+    "models": "Models",
+    "scratch": "Scratch",
+    "cache": "Cache",
+    "pythonEnvironment": "local-vision\\venv"
+  },
+  "processEnvironment": {
+    "HF_HOME": "Models\\huggingface",
+    "TORCH_HOME": "Models\\torch",
+    "TEMP": "Scratch\\temp",
+    "TMP": "Scratch\\temp"
+  },
+  "hardwarePolicy": {
+    "primaryBackends": ["openvino-cpu", "openvino-intel-gpu", "cpu"],
+    "autoBackendOrder": ["openvino-intel-gpu", "openvino-cpu", "cpu"],
+    "cudaAllowed": false,
+    "maxConcurrentGenerativeInferences": 1,
+    "minFreeScratchGb": 10,
+    "maxModelDownloadGbWithoutExplicitOverride": 5
+  },
+  "models": {
+    "siglip": {
+      "id": "google/siglip-base-patch16-224",
+      "tier": 1,
+      "purpose": ["semantic-ranking", "action-window-proposal", "near-duplicate-assistance"]
+    },
+    "florence": {
+      "id": "microsoft/Florence-2-base",
+      "tier": 2,
+      "purpose": ["caption", "ocr", "objects", "grounding"],
+      "selectedFramesOnly": true
+    },
+    "smolvlm500": {
+      "id": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+      "tier": 3,
+      "purpose": ["temporal-review"],
+      "maxConcurrent": 1
+    },
+    "smolvlm256": {
+      "id": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+      "tier": 3,
+      "purpose": ["temporal-review-fallback"],
+      "maxConcurrent": 1
+    }
+  },
+  "qualification": {
+    "fixtureMode": true,
+    "requiresIndependentReviewer": true,
+    "requiredChecks": [
+      "semantic-accuracy",
+      "action-window-validity",
+      "json-parse-success",
+      "exact-schema-success",
+      "admissibility",
+      "candidate-identity-binding"
+    ],
+    "promotionDecision": "pending-sol"
+  }
+}
