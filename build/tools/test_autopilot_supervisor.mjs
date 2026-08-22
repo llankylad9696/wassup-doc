@@ -289,6 +289,9 @@ assert.match(sourcingSource, /targetedSourceReplenishmentContinuationDoc/, "sour
 assert.match(sourcingSource, /targeted-source-replenishment-continuation/, "source producer accepts the continuation query role");
 assert.match(sourcingSource, /explicitTargetedSourceNames\.has\(item\.name\)/, "explicit continuation scope takes precedence over stale overlapping repair projections");
 assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.size \|\| targetedSourceReplenishmentContinuationByName\.size \|\| targetedSourceReplenishmentByName\.size\)/, "targeted source scopes take precedence over the broader historical gap hint");
+assert.match(supervisorSource, /interruptedContinuationAcquisition/, "a published continuation batch can be reconciled from its durable receipt after a supervisor handoff");
+assert.match(supervisorSource, /existingManifest\.requestBatchHash !== scope\.batchHash/, "post-acquisition reconciliation remains bound to the exact continuation request batch");
+assert.match(supervisorSource, /priorIds\.has\(candidate\.id\) && providers\.has\(candidate\.provider\)/, "post-acquisition reconciliation derives fresh candidates only from receipt prior ids and approved providers");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
   const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };

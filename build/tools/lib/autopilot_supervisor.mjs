@@ -5589,7 +5589,44 @@ export class AutopilotSupervisor {
         const recoveryFile = targetedSourceReplenishmentContinuationRecovery ? TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE : undefined;
         const sourceLabel = targetedSourceReplenishmentRecovery ? "targeted source replenishment" : targetedSourceReplenishmentContinuationRecovery ? "targeted source replenishment continuation" : "targeted source refresh";
         const sourceTag = targetedSourceReplenishmentRecovery ? "targeted-source-replenishment" : targetedSourceReplenishmentContinuationRecovery ? "targeted-source-replenishment-continuation" : "targeted-source-refresh";
-        const candidatesBefore = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
+        const observedCandidates = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
+        const existingManifest = (() => { try { return readJson(sourceManifest); } catch { return null; } })();
+        // A crash or supervisor handoff can leave the exact continuation receipt in
+        // source-acquisition while S12 has already published its new candidate batch.
+        // Reconcile that one immutable receipt instead of treating the newer batch as
+        // an unrelated scope. The prior ids in the receipt are the proof boundary; no
+        // other candidate or source request can enter this recovery.
+        const interruptedContinuationAcquisition = (() => {
+          const recovery = targetedSourceReplenishmentContinuationRecovery
+            ? readTargetedSourceReplenishmentRecovery(this.root, recoveryFile)
+            : null;
+          if (!targetedSourceReplenishmentContinuationRecovery || !scope || !existingManifest || !observedCandidates ||
+              !["source-acquisition", "artifact-materialization"].includes(recovery?.currentPhase) ||
+              existingManifest.schemaVersion !== 1 || existingManifest.episode !== job.episode ||
+              existingManifest.requestBatchHash !== scope.batchHash || existingManifest.scopeFingerprint !== scope.fingerprint ||
+              existingManifest.refreshState !== "pending" || JSON.stringify(existingManifest.rows) !== JSON.stringify(scope.rows) ||
+              observedCandidates.episode !== job.episode || observedCandidates.batchHash === scope.batchHash) return false;
+          const generatedAt = Date.parse(observedCandidates.generatedAt || 0);
+          const claimedAt = Date.parse(recovery.claimedAt || 0);
+          if (!Number.isFinite(generatedAt) || !Number.isFinite(claimedAt) || generatedAt < claimedAt) return false;
+          return scope.names.every(name => {
+            const priorIds = new Set(scope.rows.filter(row => row.name === name).flatMap(row => row.priorCandidateIds || []));
+            const providers = new Set(scope.rows.filter(row => row.name === name).map(row => row.provider));
+            return (observedCandidates.items?.[name]?.candidates || []).some(candidate =>
+              candidate?.id && !priorIds.has(candidate.id) && providers.has(candidate.provider));
+          });
+        })();
+        const candidatesBefore = interruptedContinuationAcquisition
+          ? {
+              episode: job.episode,
+              batchHash: scope.batchHash,
+              items: Object.fromEntries(scope.names.map(name => {
+                const priorIds = new Set(scope.rows.filter(row => row.name === name).flatMap(row => row.priorCandidateIds || []));
+                const observed = observedCandidates.items?.[name] || {};
+                return [name, {...observed, candidates: (observed.candidates || []).filter(candidate => priorIds.has(candidate?.id))}];
+              })),
+            }
+          : observedCandidates;
         if (!scope || !candidatesBefore?.batchHash || candidatesBefore.batchHash !== scope.batchHash || candidatesBefore.episode !== job.episode) {
           this.persist(dir, job, {
             status: "failed-nonretryable",
@@ -5604,7 +5641,6 @@ export class AutopilotSupervisor {
           });
           return {status: "failed-nonretryable", stage: "S15", reason: `${sourceTag}-not-current`};
         }
-        const existingManifest = (() => { try { return readJson(sourceManifest); } catch { return null; } })();
         if (boundedSourceReplenishmentRecovery && existingManifest &&
             (existingManifest.requestBatchHash !== scope.batchHash || existingManifest.scopeFingerprint !== scope.fingerprint)) {
           const archiveDir = path.join(this.root, "assets/history/_review/targeted_source_replenishment_history");
@@ -5615,7 +5651,9 @@ export class AutopilotSupervisor {
             fs.copyFileSync(sourceManifest, archiveFile);
           }
         }
-        const manifest = existingManifest?.schemaVersion === 1 && existingManifest.episode === job.episode &&
+        const manifest = interruptedContinuationAcquisition
+          ? {...existingManifest, refreshState: "completed", completedAt: existingManifest.completedAt || this.timestamp(), resultingBatchHash: observedCandidates.batchHash}
+          : existingManifest?.schemaVersion === 1 && existingManifest.episode === job.episode &&
           existingManifest.requestBatchHash === scope.batchHash && existingManifest.scopeFingerprint === scope.fingerprint &&
           existingManifest.attempt === 1 && existingManifest.maxAttempts === 1 &&
           ["pending", "completed"].includes(existingManifest.refreshState) && Array.isArray(existingManifest.rows) &&
@@ -5634,7 +5672,7 @@ export class AutopilotSupervisor {
               names: scope.names,
               rows: scope.rows,
             };
-        if (manifest.refreshState !== "completed") atomicJson(sourceManifest, manifest);
+        if (interruptedContinuationAcquisition || manifest.refreshState !== "completed") atomicJson(sourceManifest, manifest);
         const sourceOrders = syncS15WorkOrders({
           root: this.root,
           episode: job.episode,
