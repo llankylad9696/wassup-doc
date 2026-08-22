@@ -20,6 +20,32 @@ assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecovery
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
 assert.match(supervisorSource, /names: sparseNames, hydrateLedger: false, narrowedAt:/, "narrowing a hydrated marker back to the exact frontier re-enables provider review for ledger misses");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier" && !marker\.hydrateLedger && !sparseNames\.length/, "an exact current frontier prevents broad ledger-hydration expansion");
+assert.match(supervisorSource, /bounded S15 exact frontier scope recovery/, "exact current frontier recovery has an explicit bounded reason");
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "exact-frontier-scope-recovery-"));
+  const batchHash = "d".repeat(64), name = "frontier-beat", candidateId = "pexels:frontier";
+  const writeFixture = (relative, value) => {
+    const file = path.join(fixtureRoot, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, JSON.stringify(value, null, 2));
+  };
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {
+    [name]: {outcome: "selected", candidates: [{id: candidateId, mediaType: "image", provider: "pexels"}]},
+  }});
+  writeFixture("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  writeFixture("assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash, pairs: [{name, candidateId}], assignmentPairs: [{name, candidateId}], semanticPairs: []});
+  writeFixture("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, episode: "EP002", batchHash, mode: "frontier", names: [name], reviewScope: "typed-frontier", hydrateLedger: false});
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, recordedAt: "2026-08-22T01:00:00.000Z", gapTaxonomy: {reviewNotCompleted: 0, rawKinds: {review_failed: 190}, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S15", failure, qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash, coverageIncomplete: true, typedQueues: {actionWindow: []}, typedRecovery: {status: "exhausted"}}}};
+  const authority = {ok: true, commit: "new-exact-frontier-contract", pinnedAt: Date.parse("2026-08-22T01:05:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  const eligible = terminalRepairEligibility(job, authority, {root: fixtureRoot});
+  assert.equal(eligible.reason, "bounded S15 exact frontier scope recovery", "exact current frontier recovers under an explicit newer production-recovery contract");
+  assert.deepEqual(eligible.exactFrontierScope.names, [name], "exact frontier recovery preserves only the durable marker name");
+  assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot, qualityGapRecovery: {batchHash: "e".repeat(64)}}).eligible, true, "unrelated context does not override the job-bound current batch");
+  const foreignJob = {...job, state: {...job.state, failure: {...failure, batchHash: "e".repeat(64)}, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: "e".repeat(64)}}};
+  assert.equal(terminalRepairEligibility(foreignJob, authority, {root: fixtureRoot}).eligible, false, "foreign batch cannot activate the exact frontier");
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-checkpoint-phase-handoff-"));
   const batchHash = "c".repeat(64);

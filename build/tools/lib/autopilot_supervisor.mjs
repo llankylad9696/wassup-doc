@@ -40,6 +40,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 checkpoint-rebuild recovery",
   "bounded S15 checkpoint-marker correction",
   "bounded S15 checkpoint-marker replay",
+  "bounded S15 exact frontier scope recovery",
   "bounded S15 action-window frontier activation",
   "bounded S15 action-intent correction",
   "bounded S15 interrupted action-window recovery",
@@ -1829,6 +1830,46 @@ export function actionSourceRepairEligibility({root, job, failure = job?.state?.
   } catch { return null; }
 }
 
+// A prior reviewer revision widened a hydrated marker before the exact-frontier guard was
+// committed. Its broad review_failed projection must not be mistaken for a new semantic frontier:
+// the durable frontier request and non-hydrated marker remain the authoritative, current pair set.
+// Reopen only that exact current-batch scope under a newer commit-bound recovery authority.
+function exactFrontierScopeRecovery({root, job, failure} = {}) {
+  const state = job?.state || {};
+  const quality = state.qualityGapRecovery || {};
+  const taxonomy = failure?.gapTaxonomy || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S15" || state.deferredWorker || quality.transportDeferred ||
+      failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
+      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) || quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+      quality.batchHash !== failure.batchHash || quality.coverageIncomplete !== true || quality.typedRecovery?.status !== "exhausted" ||
+      Number(taxonomy.reviewNotCompleted || 0) !== 0 || Number(taxonomy.rawKinds?.review_failed || 0) < 100 ||
+      Number(taxonomy.videoActionWindowMissing || 0) !== 0 || Number(taxonomy.providerCoverageIncomplete || 0) !== 0 ||
+      Number(taxonomy.providerDeferred || 0) !== 0 || (quality.typedQueues?.actionWindow || []).length > 0) return null;
+  try {
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const frontier = readJson(path.join(root, "assets/history/_review/frontier_expansion.json"));
+    const marker = readJson(path.join(root, "assets/history/_review/typed_frontier_review.json"));
+    const selections = readJson(path.join(root, "assets/history/_review/selections.json"));
+    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
+        selections?.batchHash !== failure.batchHash || frontier?.episode !== job.episode ||
+        frontier.batchHash !== failure.batchHash || marker?.episode !== job.episode || marker.batchHash !== failure.batchHash ||
+        marker.mode !== "frontier" || marker.reviewScope !== "typed-frontier" || marker.hydrateLedger !== false ||
+        !Array.isArray(marker.names) || !Array.isArray(frontier.pairs) || !frontier.pairs.length) return null;
+    const validPairs = frontier.pairs.filter(row => {
+      const name = String(row?.name || ""), candidateId = String(row?.candidateId || "");
+      return name && candidateId && candidates.items?.[name]?.outcome === "selected" &&
+        Array.isArray(candidates.items[name].candidates) && candidates.items[name].candidates.some(candidate => candidate?.id === candidateId);
+    });
+    if (validPairs.length !== frontier.pairs.length) return null;
+    const names = [...new Set(validPairs.map(row => String(row.name)))].sort();
+    const markerNames = [...new Set(marker.names.map(name => String(name || "")).filter(Boolean))].sort();
+    if (!names.length || JSON.stringify(names) !== JSON.stringify(markerNames)) return null;
+    if (validPairs.some(row => (selections.candidateVerdicts?.[row.name] || []).some(verdict => verdict?.id === row.candidateId))) return null;
+    return {names, pairs: validPairs};
+  } catch { return null; }
+}
+
 // One-shot current-batch source replenishment is distinct from incomplete provider coverage:
 // the prior run has already proved a small set of named constraints cannot be satisfied by its
 // current pool, while durable recovery metadata identifies the exact six source gaps that still
@@ -2287,6 +2328,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       } catch { return false; }
     })()
   );
+  const exactFrontierScope = exactFrontierScopeRecovery({root: context.root, job, failure});
   const typedFrontierExhaustionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) < 1;
@@ -2994,6 +3036,12 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "distinct assignment continuation requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 distinct assignment continuation", failureFingerprint};
+  }
+  if (exactFrontierScope && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "exact frontier scope recovery requires a newer engine commit"};
+    return {eligible: true, reason: "bounded S15 exact frontier scope recovery", failureFingerprint, exactFrontierScope};
   }
   if ((typedFrontierMaterializationContinuation || typedFrontierMaterializationFollowup) && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -5107,7 +5155,7 @@ export class AutopilotSupervisor {
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
         }
         const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction"].includes(terminalRecovery?.reason);
-        const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation"].includes(terminalRecovery?.reason);
+        const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation", "bounded S15 exact frontier scope recovery"].includes(terminalRecovery?.reason);
         const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery", "bounded S15 action-window admissibility repair"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
         const baseRequests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
