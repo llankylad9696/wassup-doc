@@ -105,14 +105,37 @@ export function resolveActiveTargetedSourceReviewOperation({root = process.cwd()
       Number(typedRecovery.assignmentMaterialization.requested || 0) === typedRecovery.assignmentMaterialization.readyPairs.length
       ? typedRecovery.assignmentMaterialization.readyPairs
       : null;
-    const frontierPairs = marker.reviewScope === "typed-frontier"
+    const receiptFiles = [
+      TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,
+      TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,
+    ];
+    const markerNames = [...new Set(marker.names.map(String).filter(Boolean))].sort();
+    let frontierPairs = marker.reviewScope === "typed-frontier"
       ? normalizePairs(typedReadyPairs)
       : frontier?.schemaVersion === 1 && frontier.episode === episode && frontier.batchHash === batchHash
         ? normalizePairs(frontier.pairs)
         : null;
+    // The reviewer may consume the transient frontier request after persisting a typed
+    // defer. If the marker, candidate batch, and completed recovery receipt still bind the
+    // same newly-acquired IDs, reconstruct only that exact pair set; never infer a broader
+    // frontier from the unresolved gap document.
+    if (!frontierPairs && marker.reviewScope === "targeted-source-replenishment") {
+      for (const recoveryFile of receiptFiles) {
+        const recovery = readTargetedSourceReplenishmentRecovery(root, recoveryFile);
+        const pairs = normalizePairs(recovery?.completedWork?.candidatePersistence);
+        const freshNames = Array.isArray(recovery?.terminalResult?.freshNames)
+          ? [...new Set(recovery.terminalResult.freshNames.map(String))].sort()
+          : null;
+        if (!recovery || recovery.episode !== episode || recovery.currentPhase !== "completed" ||
+            recovery.terminalResult?.status !== "completed" || recovery.terminalResult?.resultingBatchHash !== batchHash ||
+            !pairs || (freshNames && JSON.stringify(freshNames) !== JSON.stringify([...new Set(pairs.map(pair => pair.name))].sort())) ||
+            JSON.stringify([...new Set(pairs.map(pair => pair.name))].sort()) !== JSON.stringify(markerNames)) continue;
+        frontierPairs = pairs;
+        break;
+      }
+    }
     if (!frontierPairs) return null;
     const frontierNames = [...new Set(frontierPairs.map(pair => pair.name))].sort();
-    const markerNames = [...new Set(marker.names.map(String).filter(Boolean))].sort();
     const markerPairs = marker.candidateIdsByName && typeof marker.candidateIdsByName === "object"
       ? Object.entries(marker.candidateIdsByName).flatMap(([name, ids]) =>
         Array.isArray(ids) ? ids.map(candidateId => ({name, candidateId})) : [{name, candidateId: ""}])
@@ -121,10 +144,6 @@ export function resolveActiveTargetedSourceReviewOperation({root = process.cwd()
         marker.reviewScope === "targeted-source-replenishment" && (!markerPairs || !samePairs(markerPairs, frontierPairs))) return null;
     if (frontierPairs.some(pair => !candidates.items?.[pair.name]?.candidates?.some(candidate => candidate?.id === pair.candidateId))) return null;
 
-    const receiptFiles = [
-      TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,
-      TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,
-    ];
     const matches = [];
     for (const recoveryFile of receiptFiles) {
       const recovery = readTargetedSourceReplenishmentRecovery(root, recoveryFile);

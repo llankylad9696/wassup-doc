@@ -5097,8 +5097,8 @@ export class AutopilotSupervisor {
           failure: null,
         });
       }
-      const map = json(path.join(this.root, "production/EXECUTION_MAP.json")),
-        before = this.executor.resolve({
+      const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
+      let before = this.executor.resolve({
           root: this.root,
           episode: job.episode,
           map,
@@ -5112,9 +5112,47 @@ export class AutopilotSupervisor {
       // protected recovery contract may authorize one final deterministic shortlist/materialization
       // refresh before the single S15 retry. This never edits job state by hand: the terminal claim
       // above records the authority, and the map declares exactly which downstream stages may run.
-      const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
       const terminalRecovery = job.state?.terminalRecovery;
       const terminalRecoveryProgress = job.state?.terminalRecoveryProgress || {};
+      // A SIGINT during an earlier broad diagnostic can leave the derived cursor at S12
+      // even though the durable terminal receipt now names an exact S15 continuation. Once
+      // its provider cooldown is due, clear only that typed defer and rebind the cursor through
+      // the canonical executor; never replay S12-S14 from a stale projection.
+      if (!dryRun && terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
+          before.id !== "S15" && terminalRecoveryProgress?.completedAt == null &&
+          job.state?.deferredWorker?.status === "deferred-rate-limit" &&
+          (!job.state.deferredWorker.nextEligibleAt || Date.parse(job.state.deferredWorker.nextEligibleAt) <= this.now())) {
+        const currentRepairFailure = reconstructTargetedSourceReplenishmentFailure({job, root: this.root}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
+        const priorTypedReviewFailure = [...(job.state?.failureHistory || [])].reverse().find(entry =>
+          entry?.stage === "S15" &&
+          entry?.classification === "review-resourcing-exhausted" &&
+          entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+          (!currentRepairFailure?.batchHash || !entry.batchHash || entry.batchHash === currentRepairFailure.batchHash));
+        const exactReviewContinuation = targetedSourceReviewContinuationEligibility({root: this.root, job: {...job, state: {...job.state, deferredWorker: null}}, failure: priorTypedReviewFailure || currentRepairFailure});
+        if (!exactReviewContinuation) {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S15", message: "exact S15 review continuation cannot reconstruct the current frontier after cursor defer", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-frontier-not-current"};
+        }
+        const s15Boundary = map.stages?.find(candidate => candidate.id === "S15");
+        if (!s15Boundary || typeof this.executor.refreshCursor !== "function") {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S15", message: "canonical S15 cursor rebinding is unavailable", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-unavailable"};
+        }
+        const previousDefer = job.state.deferredWorker;
+        this.persist(dir, job, {status: "claimed", deferredWorker: null, deferredWorkerRecovery: {kind: "exact-s15-review-continuation-cursor-rebind", previousNextEligibleAt: previousDefer.nextEligibleAt || null, previousRecordedAt: previousDefer.recordedAt || null, clearedAt: this.timestamp()}, failure: null});
+        job = json(path.join(dir, "job.json"));
+        const cursorAfterRebind = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: s15Boundary});
+        if (!cursorAfterRebind?.ok) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRebind?.classification || "engine-not-ready", stage: "S15", message: cursorAfterRebind?.error || "exact S15 continuation cursor rebind failed", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-failed"};
+        }
+        before = this.executor.resolve({root: this.root, episode: job.episode, map});
+        if (!before || before.id !== "S15") {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "exact S15 continuation cursor rebind did not resolve S15", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-mismatch"};
+        }
+      }
+      const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
       const recoveryProgressIsCurrent = terminalRecoveryProgress.completedAt && terminalRecovery?.attemptedAt &&
         Date.parse(terminalRecoveryProgress.completedAt) >= Date.parse(terminalRecovery.attemptedAt);
       // Reconcile a deterministic frontier that was materialized before the supervisor could

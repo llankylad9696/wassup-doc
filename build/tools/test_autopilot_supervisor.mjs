@@ -175,6 +175,10 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   fs.writeFileSync(path.join(durableRoot, "assets/history/_review/typed_frontier_review.json"), markerBefore);
   const evidenceBefore = JSON.stringify({recovery: readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), candidates: readAt(durableRoot, "assets/history/_review/candidates.json"), marker: readAt(durableRoot, "assets/history/_review/typed_frontier_review.json")});
   assert.ok(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), "restored exact durable frontier remains eligible");
+  const frontierBytes = fs.readFileSync(path.join(durableRoot, "assets/history/_review/frontier_expansion.json"), "utf8");
+  fs.rmSync(path.join(durableRoot, "assets/history/_review/frontier_expansion.json"));
+  assert.deepEqual(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure})?.pairs, withoutProjection.pairs, "completed recovery receipt restores a consumed exact frontier request");
+  fs.writeFileSync(path.join(durableRoot, "assets/history/_review/frontier_expansion.json"), frontierBytes);
   assert.equal(JSON.stringify({recovery: readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), candidates: readAt(durableRoot, "assets/history/_review/candidates.json"), marker: readAt(durableRoot, "assets/history/_review/typed_frontier_review.json")}), evidenceBefore, "eligibility is read-only and does not mutate runtime evidence");
   fs.rmSync(durableRoot, {recursive: true, force: true});
 }
@@ -207,6 +211,8 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.match(supervisorSource, /\) && !exactReviewContinuation && before\.id === "S15"/, "exact review continuation suppresses the source-replenishment branch");
   assert.match(supervisorSource, /const priorTypedReviewFailure = terminalRecovery\?\.reason === "bounded S15 targeted source review continuation"/, "restart-shaped S15 continuation restores the preserved typed review failure");
   assert.match(supervisorSource, /const repairFailure = priorTypedReviewFailure \|\| currentRepairFailure/, "preserved typed S15 failure wins over a stale workflow-order wrapper");
+  assert.match(supervisorSource, /exact-s15-review-continuation-cursor-rebind/, "stale S12 cursor has a named exact S15 continuation rebind");
+  assert.match(supervisorSource, /previousNextEligibleAt: previousDefer\.nextEligibleAt/, "cursor rebind preserves the typed defer receipt before clearing it");
   assert.match(supervisorSource, /readTargetedSourceReplenishmentRecovery\(this\.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE\)/, "S15 review binds to the continuation recovery receipt");
   fs.rmSync(root, {recursive: true, force: true});
 }
