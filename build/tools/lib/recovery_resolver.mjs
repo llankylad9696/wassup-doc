@@ -685,8 +685,15 @@ export function resolveRecovery({
       // fingerprinted terminal-recovery history as the authoritative projection anchor. Keep
       // this compatibility path narrower than ordinary same-stage terminal failures.
       currentStageProgress = projectedFailure.id === "S15" &&
-        ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(projectedFailure.event?.projectionSource) &&
-        priorId === projectedFailure.id;
+        priorId === projectedFailure.id &&
+        (
+          ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(projectedFailure.event?.projectionSource) ||
+          (
+            projectedFailure.event?.projectionSource === "active-supervisor-job" &&
+            projectedFailure.state === RecoveryState.FAILED_NONRETRYABLE &&
+            projectedFailure.event?.terminalRecoveryStage === "S15"
+          )
+        );
     const targetedSourceRefreshArtifactFollowup = projectedFailure.id === "S14" &&
       ["active-supervisor-terminal-recovery-history", "active-supervisor-job"].includes(projectedFailure.event?.projectionSource) &&
       projectedFailure.event?.terminalRecoveryStage === "S14" &&
