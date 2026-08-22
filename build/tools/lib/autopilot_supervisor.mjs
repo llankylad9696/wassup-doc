@@ -2048,17 +2048,19 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
   const quality = state.qualityGapRecovery || {};
   const typed = quality.typedRecovery || {};
   const priorRefresh = quality.targetedSourceRefresh || {};
+  const artifactRetryReceipt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+    .reverse()
+    .find(receipt => receipt?.reason === "bounded S15 targeted source replenishment artifact retry" &&
+      receipt?.authorityCommit && failure?.engineContract?.commit === receipt.authorityCommit &&
+      priorRefresh.resultingBatchHash === quality.batchHash);
   // The bounded replenishment can be followed by an exact S14 artifact retry. That retry
   // legitimately republishes the current candidate batch, but older runtimes left
   // quality.batchHash bound to the pre-retry source-refresh receipt. Accept only this exact
   // lineage transition; arbitrary hash disagreement remains ineligible.
-  const artifactRetryRebound = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment artifact retry" &&
-    state.terminalRecovery?.authorityCommit &&
-    failure?.engineContract?.commit === state.terminalRecovery.authorityCommit &&
-    priorRefresh.resultingBatchHash === quality.batchHash &&
-    Number.isFinite(Date.parse(state.terminalRecovery.attemptedAt || 0)) &&
+  const artifactRetryRebound = Boolean(artifactRetryReceipt) &&
+    Number.isFinite(Date.parse(artifactRetryReceipt.attemptedAt || 0)) &&
     Number.isFinite(Date.parse(failure?.recordedAt || 0)) &&
-    Date.parse(failure.recordedAt) >= Date.parse(state.terminalRecovery.attemptedAt);
+    Date.parse(failure.recordedAt) >= Date.parse(artifactRetryReceipt.attemptedAt);
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
       failure?.classification !== "review-resourcing-exhausted" ||
       failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
@@ -2075,7 +2077,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
     const candidates = readJson(candidatesFile), gapsDoc = readJson(gapFile);
     const reboundBatchRepublished = artifactRetryRebound &&
       Number.isFinite(Date.parse(candidates?.generatedAt || 0)) &&
-      Date.parse(candidates.generatedAt) >= Date.parse(state.terminalRecovery.attemptedAt) &&
+      Date.parse(candidates.generatedAt) >= Date.parse(artifactRetryReceipt.attemptedAt) &&
       Date.parse(failure.recordedAt) >= Date.parse(candidates.generatedAt);
     if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
         gapsDoc?.episode !== job.episode || gapsDoc.batchHash !== failure.batchHash ||

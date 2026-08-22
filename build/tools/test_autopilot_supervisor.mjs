@@ -297,6 +297,11 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: {...reboundJob, state: {...reboundJob.state, terminalRecovery: {...reboundJob.state.terminalRecovery, authorityCommit: "other-engine"}}}, failure: reboundFailure}), null, "arbitrary stale quality lineage cannot authorize replenishment");
   const restartReboundJob = {...reboundJob, state: {...reboundJob.state, terminalRecoveryProgress: null}};
   assert.deepEqual(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: restartReboundJob, failure: reboundFailure})?.names, ["assignment-one", "semantic-two"], "cleared progress after the exact retry remains restartable from the durable receipt");
+  const claimedReboundJob = {...reboundJob, state: {...reboundJob.state,
+    terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "new-source-replenishment-engine", attemptedAt: "2026-08-22T03:20:30.000Z"},
+    terminalRecoveryHistory: [{...reboundJob.state.terminalRecovery}],
+  }};
+  assert.deepEqual(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: claimedReboundJob, failure: reboundFailure})?.names, ["assignment-one", "semantic-two"], "claimed replenishment reads the prior artifact-retry receipt from immutable recovery history");
   assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 targeted source replenishment"), true, "replenishment is wired through the typed recovery manifest boundary");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
