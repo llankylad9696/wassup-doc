@@ -571,6 +571,16 @@ export function alibabaContentRequiresStreaming(content = []) {
   return Array.isArray(content) && content.some((item) => item?.type === "input_audio" || item?.type === "video_url");
 }
 
+/** Build Alibaba's OpenAI-compatible structured-output request format.  A concrete schema
+ * takes the native strict path; legacy JSON callers retain the provider's object-mode fallback. */
+export function alibabaResponseFormat({jsonMode = false, responseJsonSchema = null} = {}) {
+  if (!jsonMode) return null;
+  if (responseJsonSchema && typeof responseJsonSchema === "object" && !Array.isArray(responseJsonSchema)) {
+    return {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}};
+  }
+  return {type: "json_object"};
+}
+
 /** Build Gemini's native generation configuration without letting a caller silently request
  * structured output through prompt wording alone.  responseJsonSchema is optional because some
  * legacy JSON callers only need the provider's object-mode guarantee; S15 passes its exact
@@ -631,7 +641,7 @@ async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
   }
 }
 
-async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, maxTokens, thinking, limits }) {
+async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, responseJsonSchema, maxTokens, thinking, limits }) {
   const key = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY");
   if (!key) throw new Error("llm_client: ALIBABA_KEY or ALIBABA_DASHSCOPE_API_KEY is missing or PENDING in .env");
   const freeQuotaOnly = String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() === "true";
@@ -648,7 +658,7 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   const body = { model, messages, max_tokens: maxTokens || 2000 };
   // Qwen3.5-Omni-Plus must run in non-thinking mode per the current Model Studio contract.
   body.enable_thinking = thinking === undefined ? false : !!thinking;
-  if (jsonMode) body.response_format = { type: "json_object" };
+  if (jsonMode) body.response_format = alibabaResponseFormat({jsonMode, responseJsonSchema});
   // Model Studio requires streamed responses for Omni video as well as audio. A non-streaming
   // video request is rejected even though the input content shape is otherwise valid.
   if (requiresStreaming) {
@@ -1336,7 +1346,8 @@ export async function runLlmTask(root, taskName, input = {}) {
       result = await callAlibaba({
         root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
         systemText: input.systemText, userText: input.userText,
-        media: input.media, jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
+        media: input.media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema,
+        maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list

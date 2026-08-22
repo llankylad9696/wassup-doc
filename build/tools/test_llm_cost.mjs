@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, alibabaResponseFormat, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { matchesRequiredJsonShape } from "./lib/review_schema.mjs";
@@ -83,6 +83,21 @@ check("Gemini JSON-mode requests carry the native S15 response schema without ch
   });
   assert.deepEqual(geminiGenerationConfig({jsonMode: false, maxTokens: 1200, responseJsonSchema: schema}), {maxOutputTokens: 1200},
     "a schema must not silently change a text-mode request");
+});
+
+check("Alibaba forwards the exact schema through native json_schema and preserves the json_object fallback without network calls", () => {
+  const schema = {type: "object", required: ["actionVisibleFrom", "actionVisibleUntil"], additionalProperties: false};
+  assert.deepEqual(alibabaResponseFormat({jsonMode: true, responseJsonSchema: schema}), {
+    type: "json_schema",
+    json_schema: {name: "s15_media_review", strict: true, schema},
+  });
+  assert.deepEqual(alibabaResponseFormat({jsonMode: true}), {type: "json_object"});
+  assert.equal(alibabaResponseFormat({jsonMode: false, responseJsonSchema: schema}), null);
+  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "llm_client.mjs"), "utf8");
+  assert.match(source, /async function callAlibaba\(\{[^}]*responseJsonSchema/,
+    "Alibaba adapter must accept the caller's schema");
+  assert.match(source, /responseJsonSchema: input\.responseJsonSchema/,
+    "callLlm must forward the caller's schema into Alibaba");
 });
 
 check("Qwen image/audio/video attachments use the documented OpenAI-compatible blocks", () => {
