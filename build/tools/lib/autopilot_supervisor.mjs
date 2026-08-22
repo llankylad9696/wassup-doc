@@ -1835,13 +1835,12 @@ function hasProtectedApprovalAuthority(authority) {
 }
 
 // A control-plane cursor projection repair is intentionally not S15 recovery authority.
-// The gate pin proves that the projection fix is committed and reviewed, but it does not
-// create a new review/provider contract or authorize another bounded provider cycle.
+// Capability semantics are structured and commit-bound; the audit reason is deliberately
+// ignored here so harmless wording changes cannot grant or veto terminal recovery.
 function isCursorProjectionOnlyAuthority(authority) {
-  const reason = String(authority?.reason || "");
-  const cursor = /\bcursor\b/i.test(reason);
-  return cursor && (/projection/i.test(reason) ||
-    (/reconcil/i.test(reason) && /control-plane-only/i.test(reason)));
+  if (authority?.authorityClass === "control-plane-repair" || authority?.productionRecovery === false)
+    return true;
+  return false;
 }
 
 export function readTerminalRepairAuthority(root, {gitHead} = {}) {

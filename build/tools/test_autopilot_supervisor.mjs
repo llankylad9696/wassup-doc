@@ -600,6 +600,10 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(eligibility.targetedSourceReviewContinuation.pairs.length, 15, "terminal review continuation carries only the exact fresh-candidate pairs");
   assert.equal(eligibility.targetedSourceReplenishmentContinuation, undefined, "review precedence does not grant a source-replenishment continuation");
   assert.equal(eligibility.recoveryCapabilities, undefined, "terminal review selection does not mint production-recovery authority");
+  assert.equal(terminalRepairEligibility(job, {...authority, reason: "cursor projection precedence repair"}, {root: fixtureRoot}).reason, "bounded S15 targeted source review continuation", "structured production-recovery capability reaches the exact continuation despite cursor/projection wording");
+  assert.equal(terminalRepairEligibility(job, {...authority, recoveryCapabilities: []}, {root: fixtureRoot}).eligible, false, "cursor/control-plane authority without production recovery remains closed");
+  assert.equal(terminalRepairEligibility(job, {...authority, reason: "ordinary maintenance"}, {root: fixtureRoot}).reason, "bounded S15 targeted source review continuation", "changing audit prose does not change structured recovery semantics");
+  assert.equal(terminalRepairEligibility(job, {...authority, authorityClass: "control-plane-repair"}, {root: fixtureRoot}).eligible, false, "explicit control-plane authority remains closed even if a recovery capability is present");
   assert.match(supervisorSource, /args = args\.filter\(value => value !== "--all"\)/, "exact targeted review strips the generic --all fallback");
   assert.match(supervisorSource, /if \(!args\.includes\("--frontier"\)\) args\.push\("--frontier"\)/, "exact targeted review dispatches only the frontier route");
   assert.match(reviewSource, /targeted source replenishment marker is stale or foreign; refusing broad review fallback/, "stale or foreign targeted-source markers remain fail-closed");
@@ -1423,10 +1427,10 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   delete contemporary.state.terminalRecovery;
   assert.equal(legacyS15FailureProvenanceEligibility({root: r, job: contemporary, authority}).eligible, false, "contemporary missing provenance without legacy lineage remains ineligible");
   assert.equal(terminalRepairEligibility(contemporary, authority, {root: r}).eligible, false, "generic terminal replay remains prohibited when the legacy proof is absent");
-  const cursorProjectionAuthority = {...authority, reason: "Refresh the canonical cursor after durable terminal supervisor failures while preserving primary S15 failure provenance as a secondary projection condition."};
+  const cursorProjectionAuthority = {...authority, authorityClass: "control-plane-repair", recoveryCapabilities: [], reason: "Refresh the canonical cursor after durable terminal supervisor failures while preserving primary S15 failure provenance as a secondary projection condition."};
   assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).eligible, false, "cursor projection repair cannot reopen an unchanged S15 terminal failure");
   assert.equal(terminalRepairEligibility(job, cursorProjectionAuthority, {root: r}).reason, "cursor projection repair does not authorize terminal recovery", "cursor-only authority reports a typed non-recovery boundary");
-  const cursorReconciliationAuthority = {...authority, reason: "State.failure-first terminal cursor reconciliation remains control-plane-only and grants no S15 recovery capability."};
+  const cursorReconciliationAuthority = {...authority, authorityClass: "control-plane-repair", recoveryCapabilities: [], reason: "State.failure-first terminal cursor reconciliation remains control-plane-only and grants no S15 recovery capability."};
   assert.equal(terminalRepairEligibility(job, cursorReconciliationAuthority, {root: r}).eligible, false, "explicit control-plane cursor reconciliation cannot reopen an unchanged S15 terminal failure");
   const nonS15 = JSON.parse(JSON.stringify(job));
   nonS15.state.failure.stage = "S14";
