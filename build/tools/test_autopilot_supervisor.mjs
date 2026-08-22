@@ -105,6 +105,11 @@ assert.match(supervisorSource, /!marker\.hydrateLedger && sparseNames\.length/, 
   assert.deepEqual(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job, failure})?.missingNames, [...names.slice(1)].sort(), "legacy selection projections may omit episode when batch binding is exact");
   fs.writeFileSync(path.join(fixtureRoot, "assets/history/_review/selections.json"), `${JSON.stringify({...legacySelectionShape, episode: "EP999"})}\n`);
   assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job, failure}), null, "explicit cross-episode selection projections remain ineligible");
+  fs.writeFileSync(path.join(fixtureRoot, "assets/history/_review/selections.json"), `${JSON.stringify(legacySelectionShape)}\n`);
+  writeFixture("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash, names: [...names], reviewScope: "typed-frontier", hydrateLedger: true});
+  assert.deepEqual(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job, failure})?.missingNames, [...names.slice(1)].sort(), "a pre-fix hydration marker may retry when its durable one-shot receipt is absent");
+  const markedConsumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {status: "exhausted", ledgerHydrationReconciliationAttempts: 1}}}};
+  assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job: markedConsumed, failure}), null, "a hydration marker with a durable receipt remains consumed");
   const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {status: "exhausted", ledgerHydrationReconciliationAttempts: 1}}}};
   assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job: consumed, failure}), null, "hydration cannot repeat after its one-shot receipt");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});

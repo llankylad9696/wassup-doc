@@ -2091,7 +2091,11 @@ export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job
     const markerPath = path.join(root, "assets/history/_review/typed_frontier_review.json");
     if (fs.existsSync(markerPath)) {
       const marker = readJson(markerPath);
-      if (marker?.batchHash === batchHash && marker?.hydrateLedger === true) return null;
+      // A pre-fix hydration marker may survive without the durable one-shot counter because
+      // the old path spent provider calls before persisting its reconciliation receipt. Permit
+      // one repaired retry while that counter is still zero; once recorded, the marker remains
+      // consumed and cannot reopen the frontier.
+      if (marker?.batchHash === batchHash && marker?.hydrateLedger === true && Number(typed.ledgerHydrationReconciliationAttempts || 0) >= 1) return null;
     }
     return {batchHash, names: selectedNames, missingNames, priorVerdictNameCount: verdictNames.size, selectedNameCount: selectedNames.length, frontierPairCount: frontier.pairs.length};
   } catch { return null; }
