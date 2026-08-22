@@ -2054,6 +2054,11 @@ export function currentTargetedSourceRefreshLedgerMissScope({root, job} = {}) {
 // and refuses to run when the marker or source-refresh lineage is not exact.
 export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+  // A zero-new-candidate refresh can satisfy the older hydration shape while its gap
+  // projection is still stamped with the request batch.  That is a projection repair,
+  // not hydration: keep the older branch inert so it cannot consume the recovery with
+  // a stale gap hash and leave the current frontier unreviewable.
+  if (sourceRefreshGapProjectionRepairEligibility({root, job, failure})) return null;
   const recoveryReasons = new Set([
     "bounded S15 targeted source-refresh ledger-miss continuation",
     "bounded S15 source-refresh ledger hydration reconciliation",

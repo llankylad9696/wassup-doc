@@ -1416,6 +1416,7 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(eligible?.newBatchHash, newBatch, "stale projection repair is bound to the resulting candidate batch");
   assert.deepEqual(eligible?.names, [name], "stale projection repair keeps only current gap names");
   const authority = {ok: true, commit: "new-source-refresh-engine", pinnedAt: Date.parse("2026-08-22T04:02:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: projectionRoot, job, failure}), null, "stale gap projection cannot be consumed by the older hydration recovery path");
   assert.equal(terminalRepairEligibility(job, authority, {root: projectionRoot}).reason, "bounded S15 source-refresh gap projection repair", "projection repair requires a distinct newer recovery contract");
   const beforeFailure = JSON.stringify(job.state.failure);
   const repaired = reconcileSourceRefreshGapProjection({root: projectionRoot, job, failure, now: () => "2026-08-22T04:01:00.000Z"});
