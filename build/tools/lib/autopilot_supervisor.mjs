@@ -5114,14 +5114,17 @@ export class AutopilotSupervisor {
       // above records the authority, and the map declares exactly which downstream stages may run.
       const terminalRecovery = job.state?.terminalRecovery;
       const terminalRecoveryProgress = job.state?.terminalRecoveryProgress || {};
+      let exactReviewContinuationRebound = false;
       // A SIGINT during an earlier broad diagnostic can leave the derived cursor at S12
       // even though the durable terminal receipt now names an exact S15 continuation. Once
       // its provider cooldown is due, clear only that typed defer and rebind the cursor through
       // the canonical executor; never replay S12-S14 from a stale projection.
       if (!dryRun && terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
           before.id !== "S15" && terminalRecoveryProgress?.completedAt == null &&
-          job.state?.deferredWorker?.status === "deferred-rate-limit" &&
-          (!job.state.deferredWorker.nextEligibleAt || Date.parse(job.state.deferredWorker.nextEligibleAt) <= this.now())) {
+          ((job.state?.deferredWorker?.status === "deferred-rate-limit" &&
+            (!job.state.deferredWorker.nextEligibleAt || Date.parse(job.state.deferredWorker.nextEligibleAt) <= this.now())) ||
+           (job.state?.failure?.stage === "S15" && job.state.failure.classification === "engine-not-ready" &&
+            job.state.failure.message === "exact S15 continuation cursor rebind did not resolve S15"))) {
         const currentRepairFailure = reconstructTargetedSourceReplenishmentFailure({job, root: this.root}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
         const priorTypedReviewFailure = [...(job.state?.failureHistory || [])].reverse().find(entry =>
           entry?.stage === "S15" &&
@@ -5139,18 +5142,15 @@ export class AutopilotSupervisor {
           return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-unavailable"};
         }
         const previousDefer = job.state.deferredWorker;
-        this.persist(dir, job, {status: "claimed", deferredWorker: null, deferredWorkerRecovery: {kind: "exact-s15-review-continuation-cursor-rebind", previousNextEligibleAt: previousDefer.nextEligibleAt || null, previousRecordedAt: previousDefer.recordedAt || null, clearedAt: this.timestamp()}, failure: null});
+        const previousFailure = job.state.failure;
+        this.persist(dir, job, {status: "claimed", deferredWorker: null, deferredWorkerRecovery: {kind: "exact-s15-review-continuation-cursor-rebind", previousNextEligibleAt: previousDefer?.nextEligibleAt || null, previousRecordedAt: previousDefer?.recordedAt || null, previousFailure: previousFailure?.message || null, clearedAt: this.timestamp()}, failure: null});
         job = json(path.join(dir, "job.json"));
-        const cursorAfterRebind = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: s15Boundary});
-        if (!cursorAfterRebind?.ok) {
-          this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRebind?.classification || "engine-not-ready", stage: "S15", message: cursorAfterRebind?.error || "exact S15 continuation cursor rebind failed", recordedAt: this.timestamp()}});
-          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-failed"};
-        }
-        before = this.executor.resolve({root: this.root, episode: job.episode, map});
-        if (!before || before.id !== "S15") {
-          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "exact S15 continuation cursor rebind did not resolve S15", recordedAt: this.timestamp()}});
-          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-mismatch"};
-        }
+        // The cursor refresh command is intentionally derived from the stage journal and
+        // cannot be forced to S15 before that stage runs. Use the already-validated map
+        // boundary for this one execution and let the canonical stage journal advance the
+        // cursor after the review result is durable.
+        before = s15Boundary;
+        exactReviewContinuationRebound = true;
       }
       const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
       const recoveryProgressIsCurrent = terminalRecoveryProgress.completedAt && terminalRecovery?.attemptedAt &&
@@ -5310,7 +5310,7 @@ export class AutopilotSupervisor {
       // Synchronize it on both sides of every executable boundary so an interrupted live run
       // cannot continue advertising an unrelated episode's stage. The package route keeps this write
       // under the canonical stage-runner authority; injected test executors may omit the hook.
-      if (!dryRun && typeof this.executor.refreshCursor === "function") {
+      if (!dryRun && !exactReviewContinuationRebound && typeof this.executor.refreshCursor === "function") {
         const cursorBefore = this.executor.refreshCursor({
           root: this.root,
           episode: job.episode,

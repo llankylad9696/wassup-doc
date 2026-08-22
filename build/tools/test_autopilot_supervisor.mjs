@@ -212,7 +212,8 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.match(supervisorSource, /const priorTypedReviewFailure = terminalRecovery\?\.reason === "bounded S15 targeted source review continuation"/, "restart-shaped S15 continuation restores the preserved typed review failure");
   assert.match(supervisorSource, /const repairFailure = priorTypedReviewFailure \|\| currentRepairFailure/, "preserved typed S15 failure wins over a stale workflow-order wrapper");
   assert.match(supervisorSource, /exact-s15-review-continuation-cursor-rebind/, "stale S12 cursor has a named exact S15 continuation rebind");
-  assert.match(supervisorSource, /previousNextEligibleAt: previousDefer\.nextEligibleAt/, "cursor rebind preserves the typed defer receipt before clearing it");
+  assert.match(supervisorSource, /previousNextEligibleAt: previousDefer\?\.nextEligibleAt/, "cursor rebind preserves the typed defer receipt before clearing it");
+  assert.match(supervisorSource, /exactReviewContinuationRebound = true/, "exact S15 continuation executes from the validated map boundary");
   assert.match(supervisorSource, /readTargetedSourceReplenishmentRecovery\(this\.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE\)/, "S15 review binds to the continuation recovery receipt");
   fs.rmSync(root, {recursive: true, force: true});
 }
