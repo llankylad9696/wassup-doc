@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {GEMINI_LIVE_MODEL, GEMINI_LIVE_CAPABILITY_FILE, geminiLiveLaneState, loadGeminiLiveQualification, runGeminiLiveTemporalReview} from "./lib/gemini_live_client.mjs";
 import {GEMINI_LIVE_TEMPORAL_CONTRACT} from "./lib/gemini_live_temporal.mjs";
+import {qualifyGeminiLive} from "./qualify_gemini_live.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-client-"));
 fs.mkdirSync(path.join(root, path.dirname(GEMINI_LIVE_CAPABILITY_FILE)), {recursive: true});
@@ -27,4 +28,51 @@ const deferred = await runGeminiLiveTemporalReview({root, episode: "fixture-epis
 assert.equal(deferred.fallback, true);
 assert.equal(deferred.contract, GEMINI_LIVE_TEMPORAL_CONTRACT);
 fs.rmSync(root, {recursive: true, force: true});
+
+const qualificationRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-qualification-"));
+try {
+  const delegationDir = path.join(qualificationRoot, "build", "runtime");
+  fs.mkdirSync(path.join(qualificationRoot, "node_modules", "@google", "genai"), {recursive: true});
+  fs.writeFileSync(path.join(qualificationRoot, "node_modules", "@google", "genai", "package.json"), JSON.stringify({version: "test-sdk"}));
+  fs.mkdirSync(delegationDir, {recursive: true});
+  fs.writeFileSync(path.join(delegationDir, "build_delegation.json"), JSON.stringify({
+    schemaVersion: 1,
+    delegationId: "test-delegation",
+    authorizedBy: "user",
+    authority: "delegated-by-user",
+    status: "active",
+    approvals: [],
+    mediaReviewTransmission: {
+      enabled: true,
+      delegationId: "test-delegation",
+      authority: "delegated-by-user",
+      episodeScope: ["FIXTURE-EPISODE"],
+      allowedPurposes: ["candidate-review"],
+      allowedProviders: ["gemini"],
+      authorizedAt: new Date().toISOString(),
+    },
+  }));
+  const fixture = path.join(process.cwd(), "assets", "fixtures", "corpus", "a-glass-filling-with.mp4");
+  const probe = await qualifyGeminiLive({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    videoPath: fixture,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => ({
+          sendClientContent: () => callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
+            semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null,
+          }}]}}),
+          sendToolResponse: () => {},
+          close: () => {},
+        }),
+      },
+    }),
+  });
+  assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
+  assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);
+  assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
+} finally {
+  fs.rmSync(qualificationRoot, {recursive: true, force: true});
+}
 console.log("gemini live client tests: ok");

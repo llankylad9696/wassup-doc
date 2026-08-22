@@ -89,8 +89,20 @@ export async function runGeminiLiveTemporalReview({
   systemText = "",
   timeoutMs = 45_000,
   aiFactory = null,
+  qualificationProbe = false,
 } = {}) {
-  const lane = geminiLiveLaneState(root, {episode, purpose});
+  const lane = qualificationProbe
+    ? (() => {
+        const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
+        return {
+          ...geminiLiveLaneState(root, {episode, purpose}),
+          qualified: Boolean(authority),
+          transmissionAuthorized: Boolean(authority),
+          transmissionAuthority: authority,
+          reason: authority ? null : "transmission-authorization-required",
+        };
+      })()
+    : geminiLiveLaneState(root, {episode, purpose});
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-live-unavailable", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const request = buildGeminiLiveTemporalRequest({frames, semanticRequirement, systemText});
   const apiKey = firstGeminiApiKey(root);

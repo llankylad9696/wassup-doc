@@ -45,6 +45,8 @@ import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
 import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
+import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
+import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_client.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -662,6 +664,7 @@ async function runMediaReviewTask(input) {
   reviewMetrics.logicalReviewTasks += 1;
   if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
   const media = Array.isArray(input.media) ? input.media : [];
+  const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
   const baseTaskNames = !QWEN_MEDIA_ENABLED
@@ -690,7 +693,7 @@ async function runMediaReviewTask(input) {
   // transmission authority; catalog presence, credentials, or a prior HTTP success cannot open it.
   // Each candidate work order receives one lane, while the outer review pool runs independent
   // candidates concurrently. A lane cooldown or repeated invalid JSON removes only that lane.
-  const gatewayLanes = visualOnly ? eligibleReviewGatewayLanes(ROOT, {
+  const gatewayLanes = visualOnly && !freeFirstOnly ? eligibleReviewGatewayLanes(ROOT, {
     episode: EP,
     purpose: "candidate-review",
     media,
@@ -700,7 +703,7 @@ async function runMediaReviewTask(input) {
   // cooldown, which made the free-first planner advisory and silently kept Qwen primary.
   const poolTaskNames = [
     ...(visualOnly && FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []),
-    ...(QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
+    ...(!freeFirstOnly && QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
   ];
   const poolLanes = [
     ...gatewayLanes,
@@ -727,12 +730,16 @@ async function runMediaReviewTask(input) {
     const taskName = String(lane.taskName || "");
     const spec = ROUTING.tasks?.[taskName] || {};
     const isGemini = String(spec.provider || "").toLowerCase() === "gemini";
+    const gemmaVisualModel = Array.isArray(ROUTING.gemmaModelFallback) && ROUTING.gemmaModelFallback.length
+      ? ROUTING.gemmaModelFallback[0]
+      : spec.model;
+    const visualGeminiLane = isGemini && visualOnly && !nativeMedia;
     return {
       laneId: lane.laneId,
       routeId: lane.laneId,
-      tierId: isGemini ? "gemini-flash-lite" : "optional-external",
+      tierId: visualGeminiLane ? "gemma-4-31b" : (isGemini ? "gemini-flash-lite" : "optional-external"),
       provider: spec.provider,
-      model: spec.model,
+      model: visualGeminiLane ? gemmaVisualModel : spec.model,
       capabilities: nativeMedia ? [] : ["image-semantic"],
       qualificationStatus: isGemini ? "qualified" : "unqualified",
       healthy: true,
@@ -748,7 +755,7 @@ async function runMediaReviewTask(input) {
     availableLanes: routeLanes,
   }) : {ok: false, reasonCode: "TEMPORAL_REVIEW_REQUIRES_DEDICATED_LIVE_CAPABILITY"};
   reviewMetrics.freeFirstRoutes.push({
-    modality: nativeMedia ? "temporal" : "image",
+    modality: nativeMedia ? "temporal" : (freeFirstOnly ? "temporal-frame" : "image"),
     decision: freeFirstDecision.ok ? {tierId: freeFirstDecision.tierId, provider: freeFirstDecision.provider, model: freeFirstDecision.model, laneId: freeFirstDecision.laneId} : {reasonCode: freeFirstDecision.reasonCode},
   });
   const preferredLaneId = freeFirstDecision.ok ? freeFirstDecision.laneId : null;
@@ -777,6 +784,14 @@ async function runMediaReviewTask(input) {
     }
     if (last) return last;
   }
+  if (freeFirstOnly) {
+    return {
+      fallback: true,
+      retryable: true,
+      errorClass: "temporal-free-lane-unavailable",
+      error: "qualified free Gemini image/frame lane did not produce a usable temporal companion verdict; optional external lanes are disabled for this temporal pass",
+    };
+  }
   // A scoped authorization for one paid gateway must never fall through to Gemini merely because
   // that gateway is temporarily ineligible for this media shape or lane health. The exact
   // Gemini transmission authority is what enables FREE_GEMINI_MEDIA_FALLBACK; without it, return
@@ -797,7 +812,7 @@ async function runMediaReviewTask(input) {
   // deterministic capability mismatch to the approved default reviewer; do not truncate or
   // replace the evidence with a weaker strip. This is not a rate-limit fallback: the Qwen route
   // remains free-quota-only for every request that fits its transport contract.
-  const qwenPayloadTooLarge = QWEN_MEDIA_ENABLED && media.some((item) => {
+  const qwenPayloadTooLarge = !freeFirstOnly && QWEN_MEDIA_ENABLED && media.some((item) => {
     const base64 = String(item?.base64 || "");
     return base64 && Buffer.byteLength(base64, "base64") >= ALIBABA_MAX_INLINE_MEDIA_BYTES;
   });
@@ -811,7 +826,7 @@ async function runMediaReviewTask(input) {
     error: "all authorized Qwen media lanes are cooling down; no duplicate probe issued",
     nextEligibleAt: qwenNextEligibleAt,
   } : null;
-  const dispatchTaskNames = QWEN_MEDIA_ENABLED
+  const dispatchTaskNames = !freeFirstOnly && QWEN_MEDIA_ENABLED
     ? (visualOnly ? rotateQwenTasksForInput(qwenRunnableTaskNames, input) : qwenRunnableTaskNames)
     : taskNames;
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
@@ -1307,14 +1322,62 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
   }
 
-  const b64 = fs.readFileSync(resolvedArtifact).toString("base64");
+  let temporalPacket = null;
+  let temporalReview = null;
+  if (isVideo && actionRequiredFor(record)) {
+    // Action-required video has a distinct temporal contract. The Live lane must be qualified and
+    // authorized before any frame extraction or optional external dispatch; otherwise this beat is
+    // typed-deferred rather than silently downgraded to a single-frame/ordinary Qwen verdict.
+    const liveLane = geminiLiveLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
+    if (!liveLane.qualified) {
+      return {
+        ok: false,
+        candidate,
+        fallback: true,
+        retryable: true,
+        errorClass: liveLane.reason || "temporal-live-unavailable",
+        error: `action-required video needs the qualified Gemini Live temporal lane (${liveLane.reason || "unavailable"})`,
+      };
+    }
+    temporalPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
+    if (!temporalPacket.ok) {
+      return {ok: false, candidate, fallback: true, retryable: true, errorClass: temporalPacket.errorClass, error: temporalPacket.error};
+    }
+    temporalReview = await runGeminiLiveTemporalReview({
+      root: ROOT,
+      episode: EP,
+      purpose: "candidate-review",
+      frames: temporalPacket.frames,
+      semanticRequirement: `Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}\nMust show: ${(record.mustShow || []).join("; ") || "the declared subject"}\nThe narration requires this visible action: ${record.actionRequirement?.description || "the typed action requirement"}`,
+      systemText: "Judge the declared subject and required action across the ordered frames. Return only the required typed tool call.",
+    });
+    if (temporalReview.fallback || !temporalReview.reduced?.ok) {
+      return {
+        ok: false,
+        candidate,
+        fallback: true,
+        retryable: temporalReview.retryable !== false,
+        errorClass: temporalReview.errorClass || temporalReview.reduced?.reasonCode || "temporal-review-rejected",
+        error: temporalReview.error || "Gemini Live did not produce a valid action window",
+      };
+    }
+  }
+  const b64 = temporalPacket
+    ? null
+    : fs.readFileSync(resolvedArtifact).toString("base64");
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
   const responseJsonSchema = reviewResponseJsonSchema({record, candidate, isVideo, isAudio});
+  const temporalPrompt = temporalReview
+    ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified Gemini Live temporal contract ${GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the Live action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
+    : prompt;
+  const reviewMedia = temporalPacket
+    ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
+    : [{mimeType, base64: b64}];
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: prompt + retryNote, media: [{ mimeType, base64: b64 }], jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record) }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket) }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1389,6 +1452,12 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // usable at all, not just imprecise.
   if (isVideo) {
     let from = Number(parsed.actionVisibleFrom), until = Number(parsed.actionVisibleUntil);
+    if (temporalReview?.reduced?.ok) {
+      // The temporal contract owns the action window. The Gemma frame pass supplies the remaining
+      // S15 scorecard, but its free-form interval cannot override the repository reducer.
+      from = Number(temporalReview.reduced.actionVisibleFrom);
+      until = Number(temporalReview.reduced.actionVisibleUntil);
+    }
     const duration = Number(candidate.duration);
     if (Number.isFinite(duration) && duration > 0) {
       from = Math.max(0, Math.min(from, duration));
