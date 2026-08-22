@@ -65,6 +65,13 @@ claimWorkOrder({root,episode,jobId,id:deferred.id,owner:"worker-c"});
 deferWorkOrder({root,episode,jobId,id:deferred.id,owner:"worker-c",nextEligibleAt:"2999-01-01T00:00:00.000Z",reason:"provider cooldown"});
 assert.equal(loadWorkOrderStore({root,episode,jobId}).orders[deferred.id].status,WorkOrderState.DEFERRED,"provider cooldown is durable and typed");
 assert.equal(readyWorkOrders({root,episode,jobId}).some(order=>order.id===deferred.id),false,"deferred work is not scheduled before eligibility");
+const expiredDeferred=makeWorkOrder({root,episode,jobId,stage:"S15",type:"REVIEW_CANDIDATE",inputs:{beat:"expired-defer"},dependencies:[],allowedCapabilities:["multimodal-review"],completionContract:{validation:"media-review-v4"},attemptPolicy:{maxAttempts:1}});
+ensureWorkOrders({root,episode,jobId,orders:[expiredDeferred]});
+claimWorkOrder({root,episode,jobId,id:expiredDeferred.id,owner:"worker-expired"});
+deferWorkOrder({root,episode,jobId,id:expiredDeferred.id,owner:"worker-expired",nextEligibleAt:"2000-01-01T00:00:00.000Z",reason:"provider cooldown"});
+assert.equal(readyWorkOrders({root,episode,jobId}).some(order=>order.id===expiredDeferred.id),false,"an expired exhausted defer never re-enters the ready queue");
+assert.equal(loadWorkOrderStore({root,episode,jobId}).orders[expiredDeferred.id].status,WorkOrderState.FAILED,"an expired exhausted defer terminalizes before it can re-enter the ready queue");
+assert.equal(loadWorkOrderStore({root,episode,jobId}).orders[expiredDeferred.id].failure.classification,"attempt-exhausted","expired deferred attempt exhaustion remains typed");
 
 const failed=makeWorkOrder({root,episode,jobId,stage:"S15",type:"RESOLVE_ASSIGNMENT_CONFLICT",inputs:{beat:"conflict"},dependencies:[],allowedCapabilities:["global-assignment-solver"],completionContract:{validation:"assignment-solver-v2"},attemptPolicy:{maxAttempts:1}});
 ensureWorkOrders({root,episode,jobId,orders:[failed]});

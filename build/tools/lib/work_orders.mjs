@@ -236,7 +236,28 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, cl
         store.history.push({at: now(), event: "superseded-batch", orderId: order.id, priorStatus, batchHash: orderBatchHash, activeBatchHash});
       }
     }
-    if (order.status === WorkOrderState.DEFERRED && (!order.nextEligibleAt || Date.parse(order.nextEligibleAt) <= at)) {
+    // A deferred order is not a free retry.  Once its bounded attempt budget is consumed,
+    // reconciliation must terminalize it before the dependency pass can expose it as ready.
+    // The old ordering promoted an exhausted defer to pending/ready and let the later claim
+    // throw, which stranded the supervisor with a terminal job and a runnable-looking order.
+    const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+    const deferExpired = order.status !== WorkOrderState.DEFERRED || !order.nextEligibleAt || Date.parse(order.nextEligibleAt) <= at;
+    if ([WorkOrderState.DEFERRED, WorkOrderState.PENDING, WorkOrderState.READY].includes(order.status) &&
+        deferExpired && Number(order.attempts || 0) >= maxAttempts) {
+      const priorStatus = order.status;
+      order.status = WorkOrderState.FAILED;
+      order.claimedBy = null;
+      order.claimedAt = null;
+      order.claimedPid = null;
+      order.nextEligibleAt = null;
+      order.failure = {
+        classification: "attempt-exhausted",
+        message: `work order ${order.id} attempt ceiling reached`,
+        attempts: Number(order.attempts || 0),
+        maxAttempts,
+      };
+      store.history.push({at: now(), event: "attempt-exhausted", orderId: order.id, priorStatus, attempts: order.attempts, maxAttempts});
+    } else if (order.status === WorkOrderState.DEFERRED && (!order.nextEligibleAt || Date.parse(order.nextEligibleAt) <= at)) {
       order.status = WorkOrderState.PENDING;
       order.nextEligibleAt = null;
     }

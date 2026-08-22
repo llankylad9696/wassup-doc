@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -1300,7 +1300,80 @@ assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthori
 assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
 assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 workflow order is reconstructed only through the typed continuation boundary");
 assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identities carry an explicit recovery token");
-fs.rmSync(r, {recursive: true, force: true});
+  fs.rmSync(r, {recursive: true, force: true});
+}
+// A legacy S15 claim-ceiling failure may be bridged only when the exact current
+// tokenized workflow order, preserved typed lineage, and completed source-review
+// receipt all bind the same 14-pair-style frontier. The bridge still stops at the
+// transmission preflight when no media authority exists.
+{
+  const r = proofRoot();
+  const episode = "EP002", jobId = "claim-compat", batchHash = "a".repeat(64);
+  const oldAuthority = "b".repeat(40), failureFingerprint = "c".repeat(64);
+  const orderId = "WO-EP002-S15-RUN_STAGE_WORKFLOW-compat";
+  const recoveryToken = `s15-recovery-${oldAuthority.slice(0, 16)}-${failureFingerprint.slice(0, 32)}`;
+  const names = ["gap-a", "gap-b"], pairs = names.map((name, index) => ({name, candidateId: `fresh:${index + 1}`}));
+  const put = (relative, value) => writeAt(r, relative, value);
+  put("assets/history/_review/candidates.json", {
+    schemaVersion: 2, episode, batchHash,
+    items: Object.fromEntries(pairs.map(pair => [pair.name, {outcome: "selected", candidates: [{id: pair.candidateId, provider: "fixture", mediaType: "image"}]}])),
+  });
+  put("assets/history/_review/typed_frontier_review.json", {
+    schemaVersion: 1, mode: "frontier", episode, batchHash, names,
+    candidateIdsByName: Object.fromEntries(pairs.map(pair => [pair.name, [pair.candidateId]])),
+    reviewScope: "targeted-source-replenishment", hydrateLedger: false,
+  });
+  put("assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode, batchHash, pairs, assignmentPairs: [], semanticPairs: pairs});
+  const sourceQueries = pairs.map((pair, index) => ({
+    gapId: pair.name, provider: "fixture", query: `fixture query ${index + 1}`, queryPass: 1,
+    queryRole: "targeted-source-refresh", queryHash: `query-${index + 1}`, priorCandidateIds: [],
+  }));
+  put("assets/history/_review/targeted_source_replenishment_recovery.json", {
+    schemaVersion: 1, recoveryId: `s15-tsr-${"d".repeat(64)}`, episode,
+    originatingS15BatchHash: "e".repeat(64), originatingS15Fingerprint: "d".repeat(64),
+    gapIds: names, sourceQueries, attempt: 1, maxAttempts: 1, createdAt: "2026-08-23T00:00:00.000Z",
+    currentPhase: "completed", recoveryContract: "s15-targeted-source-replenishment-v1",
+    immutablePredecessorReceiptRefs: [], newlyAcquiredCandidateIds: pairs.map(pair => pair.candidateId),
+    completedWork: {candidatePersistence: pairs.map(pair => ({gapId: pair.name, candidateId: pair.candidateId}))},
+    terminalResult: {status: "completed", resultingBatchHash: batchHash, freshNames: names},
+  });
+  put(`production/jobs/${jobId}/work_orders.json`, {
+    schemaVersion: 1, episode, jobId, orders: {
+      [orderId]: {id: orderId, episode, stage: "S15", type: "RUN_STAGE_WORKFLOW", status: "ready", attempts: 2,
+        attemptPolicy: {maxAttempts: 2}, inputs: {packageScript: "media:review:llm", stepId: "draft-independent-media-review", recoveryToken}},
+    }, history: [],
+  });
+  const typedFailure = {
+    classification: "review-resourcing-exhausted", stage: "S15",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    batchHash, recordedAt: "2026-08-22T21:00:00.000Z", gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0},
+  };
+  const claimFailure = {classification: "workflow-order-claim-failed", stage: "S15", lastProgressStage: "S14",
+    message: `work order ${orderId} attempt ceiling reached`, recordedAt: "2026-08-22T22:15:15.602Z", engineContract: {commit: "old-engine"}};
+  const job = {jobId, episode, state: {
+    status: "failed-nonretryable", lastProgressStage: "S14", failure: claimFailure, failureHistory: [typedFailure],
+    terminalRecovery: {reason: "bounded S15 targeted source review continuation", recoveryContract: "s15-targeted-source-replenishment-v1", authorityCommit: oldAuthority, failureFingerprint, attemptedAt: "2026-08-22T21:49:00.000Z"},
+    qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash, typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}},
+  }};
+  const compatibility = workflowOrderClaimFailureEligibility({root: r, job});
+  assert.equal(compatibility?.order?.id, orderId, "claim-ceiling compatibility finds only the exact current S15 workflow order");
+  assert.deepEqual(compatibility?.frontierPairs, pairs, "claim-ceiling compatibility preserves the exact current frontier pairs");
+  const authority = {ok: true, commit: "f".repeat(40), pinnedAt: Date.parse("2026-08-23T01:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, {...authority, commit: oldAuthority}, {root: r}).eligible, false, "the same recovery authority cannot reopen the claim-ceiling failure");
+  const terminal = terminalRepairEligibility(job, authority, {root: r});
+  assert.equal(terminal.reason, "bounded S15 targeted source review continuation", "a newer recovery authority reopens only the exact review continuation");
+  assert.equal(terminal.workflowClaimFailureCompatibility.order.id, orderId, "terminal eligibility retains compatibility provenance");
+  assert.deepEqual(terminal.targetedSourceReviewContinuation.pairs.map(({name, candidateId}) => ({name, candidateId})), pairs, "terminal eligibility binds the same completed source-review frontier");
+  const wrongTokenJob = {...job, state: {...job.state, failure: claimFailure, failureHistory: [typedFailure]}};
+  put(`production/jobs/${jobId}/work_orders.json`, {schemaVersion: 1, episode, jobId, orders: {[orderId]: {id: orderId, episode, stage: "S15", type: "RUN_STAGE_WORKFLOW", status: "ready", attempts: 2, attemptPolicy: {maxAttempts: 2}, inputs: {packageScript: "media:review:llm", stepId: "draft-independent-media-review", recoveryToken: "wrong-token"}}}, history: []});
+  assert.equal(workflowOrderClaimFailureEligibility({root: r, job: wrongTokenJob}), null, "wrong recovery token remains ineligible");
+  put(`production/jobs/${jobId}/work_orders.json`, {schemaVersion: 1, episode, jobId, orders: {[orderId]: {id: orderId, episode, stage: "S15", type: "RUN_STAGE_WORKFLOW", status: "ready", attempts: 2, attemptPolicy: {maxAttempts: 2}, inputs: {packageScript: "media:review:llm", stepId: "draft-independent-media-review", recoveryToken}}}, history: []});
+  assert.equal(workflowOrderClaimFailureEligibility({root: r, job: {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: "9".repeat(64)}}}}), null, "wrong current batch remains ineligible");
+  assert.equal(workflowOrderClaimFailureEligibility({root: r, job: {...job, state: {...job.state, failureHistory: []}}}), null, "missing preserved typed lineage remains ineligible");
+  assert.equal(s15CandidateReviewTransmissionEligibility({root: r, episode})?.eligible, false, "missing media transmission authority keeps the exact continuation unclaimed");
+  assert.match(supervisorSource, /deferred-transmission-authorization/, "missing media authority records a typed defer");
+  assert.match(supervisorSource, /workerCalls: 0/, "missing media authority records zero worker calls");
+  fs.rmSync(r, {recursive: true, force: true});
 }
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
 

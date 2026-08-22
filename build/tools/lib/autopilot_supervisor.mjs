@@ -2142,6 +2142,52 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   } catch { return null; }
 }
 
+// A recovery workflow can fail at the claim boundary after the exact S15 frontier has already
+// been materialized.  Reconstruct only the current, tokenized workflow order at its attempt
+// ceiling and only when the preserved typed frontier proves the same batch.  This compatibility
+// bridge never authorizes transmission; the caller still performs the normal exact authority
+// preflight before claiming the replacement workflow order.
+export function workflowOrderClaimFailureEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {};
+  const message = String(failure?.message || "");
+  const match = message.match(/^work order (WO-[A-Za-z0-9._:-]+) attempt ceiling reached$/);
+  if (!root || !job?.jobId || !job?.episode || state.status !== "failed-nonretryable" ||
+      state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
+      failure?.classification !== "workflow-order-claim-failed" || !match ||
+      state.terminalRecovery?.reason !== "bounded S15 targeted source review continuation" ||
+      ![S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract)) return null;
+  const receipt = state.terminalRecovery;
+  const fingerprint = String(receipt.failureFingerprint || "");
+  const authorityCommit = String(receipt.authorityCommit || "");
+  const expectedToken = authorityCommit && /^[a-f0-9]{16,64}$/i.test(authorityCommit) && /^[a-f0-9]{64}$/i.test(fingerprint)
+    ? `s15-recovery-${authorityCommit.slice(0, 16)}-${fingerprint.slice(0, 32)}`
+    : null;
+  if (!expectedToken) return null;
+  try {
+    const workOrderFile = path.join(root, "production", "jobs", job.jobId, "work_orders.json");
+    const store = readJson(workOrderFile);
+    const order = store?.orders?.[match[1]];
+    const maxAttempts = Math.max(1, Number(order?.attemptPolicy?.maxAttempts || 1));
+    if (!order || order.episode !== job.episode || order.stage !== "S15" || order.type !== "RUN_STAGE_WORKFLOW" ||
+        order.inputs?.packageScript !== "media:review:llm" || order.inputs?.stepId !== "draft-independent-media-review" ||
+        order.inputs?.recoveryToken !== expectedToken || !["ready", "pending", "deferred", "failed"].includes(order.status) ||
+        Number(order.attempts || 0) < maxAttempts) return null;
+    const batchHash = String(state.qualityGapRecovery?.batchHash || "");
+    const typedFailure = [...(Array.isArray(state.failureHistory) ? state.failureHistory : [])].reverse().find(entry =>
+      entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+      entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+      entry?.batchHash === batchHash && /^[a-f0-9]{64}$/i.test(String(entry.batchHash || "")));
+    if (!typedFailure || state.qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+        state.qualityGapRecovery?.typedRecovery?.status !== "exhausted") return null;
+    const candidates = readJson(path.join(root, "assets", "history", "_review", "candidates.json"));
+    const frontier = readJson(path.join(root, "assets", "history", "_review", "frontier_expansion.json"));
+    if (candidates?.episode !== job.episode || candidates.batchHash !== batchHash ||
+        frontier?.episode !== job.episode || frontier.batchHash !== batchHash ||
+        !Array.isArray(frontier.pairs) || frontier.pairs.length < 1 || frontier.pairs.length > 32) return null;
+    return {failure: typedFailure, order, batchHash, recoveryToken: expectedToken, frontierPairs: frontier.pairs};
+  } catch { return null; }
+}
+
 // One-shot current-batch source replenishment is distinct from incomplete provider coverage:
 // the prior run has already proved a small set of named constraints cannot be satisfied by its
 // current pool, while durable recovery metadata identifies the exact six source gaps that still
@@ -2884,6 +2930,7 @@ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?
 export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {};
   let failure = state.failure || job?.failure;
+  let workflowClaimFailureCompatibility = null;
   const reconstructedTargetedSourceReplenishmentFailure = reconstructTargetedSourceReplenishmentFailure({job, root: context.root});
   if (reconstructedTargetedSourceReplenishmentFailure) failure = reconstructedTargetedSourceReplenishmentFailure;
   if (state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up") {
@@ -2916,6 +2963,10 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       (!failure.batchHash || entry.batchHash === failure.batchHash));
     if (prior) failure = prior;
   }
+  if (failure?.classification === "workflow-order-claim-failed" && failure?.stage === "S15") {
+    workflowClaimFailureCompatibility = workflowOrderClaimFailureEligibility({root: context.root, job, failure});
+    if (workflowClaimFailureCompatibility) failure = workflowClaimFailureCompatibility.failure;
+  }
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
@@ -2932,6 +2983,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       reason: "bounded S15 targeted source review continuation",
       failureFingerprint,
       targetedSourceReviewContinuation,
+      workflowClaimFailureCompatibility,
       recoveryContract: state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation"
         ? S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT
         : (targetedSourceReviewContinuation.recoveryContract || S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT),
@@ -4956,6 +5008,36 @@ export class AutopilotSupervisor {
           this.releaseLease(dir, "terminal-repair-ineligible");
           return {status: "failed-nonretryable", reason: eligibility.reason};
         }
+        let workflowClaimFailureSeal = null;
+        if (eligibility.workflowClaimFailureCompatibility) {
+          const compatibility = eligibility.workflowClaimFailureCompatibility;
+          const frontierToken = `s15-frontier-compat-${crypto.createHash("sha256").update(JSON.stringify({
+            episode: job.episode,
+            batchHash: compatibility.batchHash,
+            orderId: compatibility.order.id,
+            recoveryToken: compatibility.recoveryToken,
+            frontierPairs: compatibility.frontierPairs,
+            reason: "workflow-order-claim-failure-compatibility-v1",
+          })).digest("hex").slice(0, 48)}`;
+          const sealed = sealS15Frontier({
+            root: this.root,
+            episode: job.episode,
+            jobId: job.jobId,
+            batchHash: compatibility.batchHash,
+            frontierToken,
+            reason: "workflow-order-claim-failure-compatibility-v1",
+            at: this.now(),
+          });
+          workflowClaimFailureSeal = {
+            kind: "legacy-s15-workflow-claim-ceiling",
+            orderId: compatibility.order.id,
+            batchHash: compatibility.batchHash,
+            recoveryToken: compatibility.recoveryToken,
+            frontierToken,
+            blockedCount: sealed.frontierSeals?.at(-1)?.blockedCount || 0,
+            sealedAt: sealed.frontierSeals?.at(-1)?.sealedAt || this.timestamp(),
+          };
+        }
         const previous = job.state.failure || job.failure;
         this.persist(dir, job, {
           status: "claimed",
@@ -4982,6 +5064,7 @@ export class AutopilotSupervisor {
             // to infer the scope again from a changed terminal record.
             recoveryContract: eligibility.recoveryContract || null,
             postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
+            workflowClaimFailureCompatibility: workflowClaimFailureSeal,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
           // Clear its progress when this newer terminal authority is claimed; otherwise the
@@ -5155,6 +5238,47 @@ export class AutopilotSupervisor {
       const terminalRecoveryMeta = before.persistentSupervisor?.terminalRecovery;
       const recoveryProgressIsCurrent = terminalRecoveryProgress.completedAt && terminalRecovery?.attemptedAt &&
         Date.parse(terminalRecoveryProgress.completedAt) >= Date.parse(terminalRecovery.attemptedAt);
+      // The legacy claim-ceiling bridge above may have selected an exact current-batch
+      // continuation, but the replacement workflow order must remain unclaimed until the
+      // episode/purpose/provider transmission scope is live. This mirrors the typed-frontier
+      // preflight below and guarantees zero worker/provider calls while the lane is unauthorized.
+      const exactContinuationFailure = terminalRecovery?.reason === "bounded S15 targeted source review continuation"
+        ? [...(job.state?.failureHistory || [])].reverse().find(entry =>
+            entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+            entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+            entry?.batchHash === job.state?.qualityGapRecovery?.batchHash)
+        : null;
+      const exactContinuation = before.id === "S15" && terminalRecovery?.reason === "bounded S15 targeted source review continuation"
+        ? targetedSourceReviewContinuationEligibility({root: this.root, job: {...job, state: {...job.state, deferredWorker: null}}, failure: exactContinuationFailure || job.state?.failure || job.failure})
+        : null;
+      if (!dryRun && exactContinuation && !recoveryProgressIsCurrent && job.state?.qualityGapRecovery?.typedRecovery?.status === "exhausted") {
+        const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
+        if (!transmission.eligible) {
+          const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || {};
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: null,
+            deferredWorker: {
+              status: "deferred-transmission-authorization",
+              nextEligibleAt: null,
+              provider: null,
+              reason: "exact episode/purpose/provider candidate-review transmission authorization is required before consuming the S15 continuation",
+              authorizedProviders: transmission.authorizedProviders,
+              recordedAt: this.timestamp(),
+            },
+            qualityGapRecovery: {
+              ...(job.state?.qualityGapRecovery || {}),
+              typedRecovery: {
+                ...priorTyped,
+                status: "frontier-materialized",
+                transmissionAuthorizationDefers: Number(priorTyped.transmissionAuthorizationDefers || 0) + 1,
+                recordedAt: this.timestamp(),
+              },
+            },
+          });
+          return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
+        }
+      }
       // Reconcile a deterministic frontier that was materialized before the supervisor could
       // record its S14 receipt.  The receipt stores the exact request scope; the helper rechecks
       // every candidate artifact/hash and refuses any changed, reviewed, foreign, or missing row.
