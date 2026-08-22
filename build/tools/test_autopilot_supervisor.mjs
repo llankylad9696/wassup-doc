@@ -10,7 +10,7 @@ import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
-import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
+import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,resolveActiveTargetedSourceReviewOperation,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -138,6 +138,7 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
     reviewScope: "targeted-source-replenishment", hydrateLedger: false, ...overrides,
   }));
   writeMarker();
+  fs.writeFileSync(path.join(durableRoot, "assets/history/_review/frontier_expansion.json"), JSON.stringify({schemaVersion: 1, episode: "EP002", batchHash: currentBatch, pairs: pairs.map(row => ({name: row.gapId, candidateId: row.candidateId, reason: "targeted-source-replenishment"}))}));
   const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
   const baseState = {
     lastProgressStage: "S14",
@@ -186,6 +187,7 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   updateTargetedSourceReplenishmentRecovery({root, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {currentPhase: "completed", completedWork: {sourceQueries: [], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: pairs.map(row => row.candidateId), terminalResult: {status: "completed", resultingBatchHash: currentBatch}}});
   write("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: currentBatch, items: Object.fromEntries(names.map(name => [name, {outcome: "selected", candidates: pairs.filter(row => row.gapId === name).map(row => ({id: row.candidateId}))}]))});
   write("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash: currentBatch, names, candidateIdsByName: Object.fromEntries(names.map(name => [name, pairs.filter(row => row.gapId === name).map(row => row.candidateId)])), reviewScope: "targeted-source-replenishment", hydrateLedger: false});
+  write("assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash: currentBatch, pairs: pairs.map(row => ({name: row.gapId, candidateId: row.candidateId, reason: "targeted-source-replenishment"}))});
   const original = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, recordedAt: "2026-08-22T12:00:00.000Z", gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
   const job = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S14", failure: {...original, message: "bounded targeted source replenishment continuation is no longer current", recordedAt: "2026-08-22T12:01:00.000Z"}, failureHistory: [original], terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority", failureRecordedAt: original.recordedAt}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishmentContinuation: {status: "completed"}}}};
   assert.deepEqual(reconstructTargetedSourceReplenishmentFailure({job, root}), original, "continuation wrapper reconstructs the preserved typed S15 failure for the exact current batch");
@@ -598,6 +600,46 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.match(reviewSource, /targeted source replenishment marker is malformed; refusing broad review fallback/, "malformed or missing targeted-source marker evidence remains fail-closed");
   assert.match(reviewSource, /current frontier marker has no valid current-batch beats; refusing a broad fallback review/, "a missing or empty exact frontier cannot fall through to generic review");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
+// The active review operation is selected from the exact current marker/frontier pair set,
+// never from which of two completed receipts happens to be named by terminal state. A current
+// batch rebound is valid only when frontier_expansion proves the same persisted pair identity.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-review-operation-resolver-"));
+  const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
+  const currentBatch = "c".repeat(64), initialOriginBatch = "a".repeat(64), continuationOriginBatch = "b".repeat(64);
+  const initialNames = ["initial-a", "initial-b", "initial-c"], continuationNames = ["foreign-a", "foreign-b", "foreign-c"];
+  const pairsFor = names => names.flatMap(name => Array.from({length: 5}, (_, index) => ({gapId: name, candidateId: `${name}:fresh-${index + 1}`})));
+  const initialPairs = pairsFor(initialNames), continuationPairs = pairsFor(continuationNames);
+  const allPairs = [...initialPairs, ...continuationPairs];
+  write("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: currentBatch, items: Object.fromEntries([...initialNames, ...continuationNames].map(name => [name, {outcome: "selected", candidates: allPairs.filter(row => row.gapId === name).map(row => ({id: row.candidateId}))}]))});
+  const createCompleted = (recoveryFile, originBatch, fingerprint, names, pairs, resultingBatchHash) => {
+    const scope = {batchHash: originBatch, fingerprint, names, attempt: 1, maxAttempts: 1, recoveryContract: recoveryFile === TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE ? "s15-targeted-source-replenishment-continuation-v1" : "s15-targeted-source-replenishment-v1", rows: names.map(name => ({name, provider: "pexels", query: `${name} exact source`, queryPass: 4, queryRole: "targeted-source-replenishment", queryHash: crypto.createHash("sha256").update(`${fingerprint}:${name}`).digest("hex")}))};
+    const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root, episode: "EP002", scope, recoveryFile});
+    return updateTargetedSourceReplenishmentRecovery({root, recoveryId: recovery.recoveryId, recoveryFile, patch: {currentPhase: "completed", completedWork: {sourceQueries: [], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: pairs.map(row => row.candidateId), terminalResult: {status: "completed", resultingBatchHash, freshNames: names, freshCandidateCount: pairs.length}}});
+  };
+  const initial = createCompleted(TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE, initialOriginBatch, "1".repeat(64), initialNames, initialPairs, initialOriginBatch);
+  const continuation = createCompleted(TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, continuationOriginBatch, "2".repeat(64), continuationNames, continuationPairs, currentBatch);
+  const marker = {schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash: currentBatch, names: initialNames, candidateIdsByName: Object.fromEntries(initialNames.map(name => [name, initialPairs.filter(row => row.gapId === name).map(row => row.candidateId)])), reviewScope: "targeted-source-replenishment", hydrateLedger: false};
+  const frontier = {schemaVersion: 1, episode: "EP002", batchHash: currentBatch, pairs: initialPairs.map(row => ({name: row.gapId, candidateId: row.candidateId, reason: "targeted-source-replenishment"}))};
+  write("assets/history/_review/typed_frontier_review.json", marker);
+  write("assets/history/_review/frontier_expansion.json", frontier);
+  const operation = resolveActiveTargetedSourceReviewOperation({root, episode: "EP002", currentBatchHash: currentBatch});
+  assert.equal(operation?.recoveryId, initial.recoveryId, "exact fifteen-candidate initial receipt wins over a foreign continuation receipt");
+  assert.equal(operation?.recoveryFile, TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE, "resolver selects the receipt whose persisted pairs match the active frontier");
+  assert.equal(operation?.relation, "frontier-rebound", "older receipt is accepted only as an exact current-frontier rebound");
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {lastProgressStage: "S14", terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority"}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}, targetedSourceReplenishmentContinuation: {status: "completed"}}}};
+  assert.equal(targetedSourceReviewContinuationEligibility({root, job, failure})?.recoveryId, initial.recoveryId, "review eligibility uses the same canonical active operation");
+  const staleMarker = {...marker, batchHash: "d".repeat(64)};
+  write("assets/history/_review/typed_frontier_review.json", staleMarker);
+  assert.equal(resolveActiveTargetedSourceReviewOperation({root, episode: "EP002", currentBatchHash: currentBatch}), null, "stale marker fails closed");
+  assert.equal(targetedSourceReviewContinuationEligibility({root, job, failure}), null, "stale marker cannot trigger review continuation or broad fallback");
+  write("assets/history/_review/typed_frontier_review.json", marker);
+  write("assets/history/_review/frontier_expansion.json", {...frontier, pairs: continuationPairs.map(row => ({name: row.gapId, candidateId: row.candidateId}))});
+  assert.equal(resolveActiveTargetedSourceReviewOperation({root, episode: "EP002", currentBatchHash: currentBatch}), null, "mismatched frontier pairs fail closed");
+  assert.equal(targetedSourceReviewContinuationEligibility({root, job, failure}), null, "foreign frontier cannot fall back to generic review");
+  fs.rmSync(root, {recursive: true, force: true});
 }
 // A consumed assignment/action pass must not strand an independent, current-batch
 // review-not-completed checkpoint frontier. The checkpoint route remains bounded and must

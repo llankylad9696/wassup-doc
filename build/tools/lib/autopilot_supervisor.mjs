@@ -16,7 +16,9 @@ import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore } from "./work_orders.mjs";
 import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
-import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
+import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
+
+export {resolveActiveTargetedSourceReviewOperation};
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -2079,22 +2081,14 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   const state = job?.state || {};
   const progress = state.terminalRecoveryProgress || {};
   const quality = state.qualityGapRecovery || {};
-  const continuationRecovery = readTargetedSourceReplenishmentRecovery(root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE);
-  const recovery = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation" ||
-    state.terminalRecovery?.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT ||
-    quality.targetedSourceReplenishmentContinuation?.status === "completed"
-    ? continuationRecovery
-    : readTargetedSourceReplenishmentRecovery(root);
   const completedSourceReplenishment = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
-    progress.targetedSourceReplenishment && progress.completedAt;
+    ((progress.targetedSourceReplenishment && progress.completedAt) || quality.targetedSourceReplenishment?.status === "completed");
   const completedSourceReplenishmentContinuation = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation"].includes(state.terminalRecovery?.reason) &&
     ((progress.targetedSourceReplenishmentContinuation && progress.completedAt) ||
-      (quality.targetedSourceReplenishmentContinuation?.status === "completed" &&
-        recovery?.currentPhase === "completed" && recovery?.terminalResult?.status === "completed"));
+      quality.targetedSourceReplenishmentContinuation?.status === "completed");
   const completedReviewContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
     [S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract) &&
-    (quality.targetedSourceReplenishment?.status === "completed" || quality.targetedSourceReplenishmentContinuation?.status === "completed") &&
-    recovery?.currentPhase === "completed";
+    (quality.targetedSourceReplenishment?.status === "completed" || quality.targetedSourceReplenishmentContinuation?.status === "completed");
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || state.deferredWorker || quality.transportDeferred ||
       (!completedSourceReplenishment && !completedSourceReplenishmentContinuation && !completedReviewContinuation) ||
       failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
@@ -2103,45 +2097,21 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
       Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
       quality.typedRecovery?.status !== "exhausted") return null;
-  const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
-  if (!recovery || recovery.episode !== job.episode || recovery.currentPhase !== "completed" ||
-      recovery.terminalResult?.status !== "completed" || !scope) return null;
+  const operation = resolveActiveTargetedSourceReviewOperation({root, episode: job.episode, currentBatchHash: failure?.batchHash || null});
+  if (!operation) return null;
   try {
-    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
-    if (candidates?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || "")) ||
-        failure?.batchHash && failure.batchHash !== candidates.batchHash ||
-        recovery.terminalResult.resultingBatchHash !== candidates.batchHash) return null;
-    const persisted = Array.isArray(recovery.completedWork?.candidatePersistence) ? recovery.completedWork.candidatePersistence : [];
-    const pairs = persisted.map(row => ({name: String(row?.gapId || ""), candidateId: String(row?.candidateId || ""), reason: "targeted-source-replenishment"}))
-      .filter(row => row.name && row.candidateId && candidates.items?.[row.name]?.candidates?.some(candidate => candidate?.id === row.candidateId));
-    const pairKeys = new Set(pairs.map(row => `${row.name}\u0000${row.candidateId}`));
-    const acquiredIds = Array.isArray(recovery.newlyAcquiredCandidateIds) ? recovery.newlyAcquiredCandidateIds.map(String) : [];
-    if (!pairs.length || pairs.length !== persisted.length || pairKeys.size !== pairs.length ||
-        acquiredIds.length !== pairs.length || new Set(acquiredIds).size !== acquiredIds.length ||
-        pairs.some(row => !acquiredIds.includes(row.candidateId))) return null;
-    const marker = readJson(path.join(root, "assets/history/_review/typed_frontier_review.json"));
-    const expectedNames = [...new Set(pairs.map(pair => pair.name))].sort();
-    const expectedIdsByName = Object.fromEntries(expectedNames.map(name => [name, pairs.filter(pair => pair.name === name).map(pair => pair.candidateId).sort()]));
-    const markerNames = Array.isArray(marker?.names) ? [...new Set(marker.names.map(String))].sort() : [];
-    const markerIdsByName = marker?.candidateIdsByName && typeof marker.candidateIdsByName === "object"
-      ? Object.fromEntries(Object.keys(marker.candidateIdsByName).sort().map(name => [name, Array.isArray(marker.candidateIdsByName[name]) ? [...new Set(marker.candidateIdsByName[name].map(String))].sort() : null]))
-      : null;
-    if (marker?.schemaVersion !== 1 || marker.mode !== "frontier" || marker.episode !== job.episode ||
-        marker.batchHash !== candidates.batchHash || marker.reviewScope !== "targeted-source-replenishment" ||
-        marker.hydrateLedger !== false || JSON.stringify(markerNames) !== JSON.stringify(expectedNames) ||
-        JSON.stringify(markerIdsByName) !== JSON.stringify(expectedIdsByName)) return null;
     // A verifier can retain unrelated pre-replenishment allocation gaps while the exact fresh
     // frontier is still the only review work authorized by this recovery. Permit those rows,
     // but fail closed if any review-not-completed row names a fresh replenishment beat.
-    const freshNames = new Set(pairs.map(pair => pair.name));
+    const freshNames = new Set(operation.pairs.map(pair => pair.name));
     if (Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) > 0) {
       const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
       const gaps = readJson(gapFile);
-      if (gaps?.episode !== job.episode || gaps?.batchHash !== candidates.batchHash || !Array.isArray(gaps.gaps)) return null;
+      if (gaps?.episode !== job.episode || gaps?.batchHash !== operation.batchHash || !Array.isArray(gaps.gaps)) return null;
       const incomplete = gaps.gaps.filter(gap => gap?.classification === "review_not_completed");
       if (incomplete.length !== Number(failure.gapTaxonomy.reviewNotCompleted) || incomplete.some(gap => freshNames.has(gap.name))) return null;
     }
-    return {recoveryId: recovery.recoveryId, batchHash: candidates.batchHash, names: [...new Set(pairs.map(pair => pair.name))].sort(), pairs};
+    return {recoveryId: operation.recoveryId, batchHash: operation.batchHash, names: operation.names, pairs: operation.pairs, relation: operation.relation, recoveryFile: operation.recoveryFile};
   } catch { return null; }
 }
 
@@ -2416,9 +2386,7 @@ export function reconstructTargetedSourceReplenishmentFailure({job, root = null}
       (continuationWrapper && state.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status !== "completed") ||
       !/^[a-f0-9]{64}$/i.test(String(current?.batchHash || ""))) return null;
   if (continuationWrapper && root) {
-    const recovery = readTargetedSourceReplenishmentRecovery(root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE);
-    if (!recovery || recovery.episode !== job?.episode || recovery.currentPhase !== "completed" ||
-        recovery.terminalResult?.status !== "completed" || recovery.terminalResult?.resultingBatchHash !== current.batchHash) return null;
+    if (!resolveActiveTargetedSourceReviewOperation({root, episode: job?.episode, currentBatchHash: current.batchHash})) return null;
   }
   return [...(state.failureHistory || [])].reverse().find(entry =>
     entry?.stage === "S15" &&

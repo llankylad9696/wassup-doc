@@ -37,6 +37,92 @@ function identityOf(record) {
   };
 }
 
+function pairKey(pair) {
+  return `${String(pair?.name || "")}\u0000${String(pair?.candidateId || "")}`;
+}
+
+function normalizePairs(rows) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const pairs = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const name = String(row?.name ?? row?.gapId ?? "");
+    const candidateId = String(row?.candidateId || "");
+    if (!name || !candidateId) return null;
+    const key = `${name}\u0000${candidateId}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    pairs.push({name, candidateId, reason: "targeted-source-replenishment"});
+  }
+  return pairs.sort((left, right) => pairKey(left).localeCompare(pairKey(right)));
+}
+
+function samePairs(left, right) {
+  const a = normalizePairs(left), b = normalizePairs(right);
+  return !!a && !!b && JSON.stringify(a.map(pairKey)) === JSON.stringify(b.map(pairKey));
+}
+
+function readOptionalJson(root, relative) {
+  try { return readJson(path.join(root, relative)); } catch { return null; }
+}
+
+// Resolve the one durable targeted-source review operation represented by the current
+// candidate projection. The marker and frontier are the live pair projection; a recovery
+// receipt is eligible only when its completed persistence is exactly that projection. A
+// changed candidate batch is accepted only as a rebound when the current frontier proves the
+// same pair identity. No terminal-state hint or generic review fallback participates here.
+export function resolveActiveTargetedSourceReviewOperation({root = process.cwd(), episode, currentBatchHash = null} = {}) {
+  if (!root || !episode) return null;
+  try {
+    const candidates = readOptionalJson(root, "assets/history/_review/candidates.json");
+    const marker = readOptionalJson(root, "assets/history/_review/typed_frontier_review.json");
+    const frontier = readOptionalJson(root, "assets/history/_review/frontier_expansion.json");
+    const batchHash = String(currentBatchHash || candidates?.batchHash || "");
+    if (candidates?.episode !== episode || candidates.batchHash !== batchHash ||
+        !/^[a-f0-9]{64}$/i.test(batchHash) ||
+        marker?.schemaVersion !== 1 || marker.mode !== "frontier" || marker.episode !== episode ||
+        marker.batchHash !== batchHash || marker.reviewScope !== "targeted-source-replenishment" ||
+        marker.hydrateLedger !== false || !Array.isArray(marker.names) ||
+        !marker.candidateIdsByName || typeof marker.candidateIdsByName !== "object" ||
+        frontier?.schemaVersion !== 1 || frontier.episode !== episode || frontier.batchHash !== batchHash ||
+        !Array.isArray(frontier.pairs) || !frontier.pairs.length) return null;
+
+    const frontierPairs = normalizePairs(frontier.pairs);
+    if (!frontierPairs) return null;
+    const frontierNames = [...new Set(frontierPairs.map(pair => pair.name))].sort();
+    const markerNames = [...new Set(marker.names.map(String).filter(Boolean))].sort();
+    const markerPairs = Object.entries(marker.candidateIdsByName).flatMap(([name, ids]) =>
+      Array.isArray(ids) ? ids.map(candidateId => ({name, candidateId})) : [{name, candidateId: ""}]);
+    if (JSON.stringify(markerNames) !== JSON.stringify(frontierNames) || !samePairs(markerPairs, frontierPairs)) return null;
+    if (frontierPairs.some(pair => !candidates.items?.[pair.name]?.candidates?.some(candidate => candidate?.id === pair.candidateId))) return null;
+
+    const receiptFiles = [
+      TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,
+      TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,
+    ];
+    const matches = [];
+    for (const recoveryFile of receiptFiles) {
+      const recovery = readTargetedSourceReplenishmentRecovery(root, recoveryFile);
+      const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
+      if (!recovery || !scope || recovery.episode !== episode || recovery.currentPhase !== "completed" ||
+          recovery.terminalResult?.status !== "completed") continue;
+      const persisted = normalizePairs(recovery.completedWork?.candidatePersistence);
+      const acquiredIds = Array.isArray(recovery.newlyAcquiredCandidateIds) ? recovery.newlyAcquiredCandidateIds.map(String) : [];
+      if (!persisted || !samePairs(persisted, frontierPairs) || acquiredIds.length !== persisted.length ||
+          new Set(acquiredIds).size !== acquiredIds.length || persisted.some(pair => !acquiredIds.includes(pair.candidateId))) continue;
+      const freshNames = recovery.terminalResult.freshNames;
+      if (freshNames !== undefined && JSON.stringify([...new Set(freshNames.map(String))].sort()) !== JSON.stringify(frontierNames)) continue;
+      const resultingBatchHash = String(recovery.terminalResult.resultingBatchHash || "");
+      if (!/^[a-f0-9]{64}$/i.test(resultingBatchHash)) continue;
+      const relation = resultingBatchHash === batchHash ? "exact-current-batch" : "frontier-rebound";
+      matches.push({recoveryId: recovery.recoveryId, recoveryFile, recovery, batchHash, names: frontierNames, pairs: frontierPairs, relation});
+    }
+    matches.sort((left, right) => Number(right.relation === "exact-current-batch") - Number(left.relation === "exact-current-batch") ||
+      receiptFiles.indexOf(left.recoveryFile) - receiptFiles.indexOf(right.recoveryFile));
+    return matches[0] || null;
+  } catch { return null; }
+}
+
 export function targetedSourceReplenishmentRecoveryPath(root = process.cwd(), recoveryFile = TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE) {
   return path.join(root, recoveryFile);
 }
