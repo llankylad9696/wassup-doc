@@ -29,6 +29,11 @@ const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
+// This contract is intentionally narrower than generic S15 recovery: it only authorizes
+// the current hash-distinct, already-materialized frontier to reach the provider pool. The
+// transmission authority is still checked by every adapter immediately before dispatch.
+export const S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT = "s15-qualified-provider-frontier-v1";
+
 export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 mixed-gap reclassification",
   "bounded S15 typed residual queue boundary",
@@ -1881,7 +1886,15 @@ export function postFrontierMaterializationEligibility({root, job, failure = job
     const plan = assignmentRecoveryMaterializationPlan({root, batchHash: candidates.batchHash, pairs, candidateItems: candidates.items || {}});
     if (plan.needsMaterialization || plan.readyPairs.length !== pairs.length) return null;
     const names = [...new Set(pairs.map(row => row.name))].sort();
-    return {batchHash: candidates.batchHash, requestSha256, pairs, names, readyPairs: plan.readyPairs};
+    return {
+      batchHash: candidates.batchHash,
+      requestSha256,
+      pairs,
+      names,
+      readyPairs: plan.readyPairs,
+      recoveryContract: S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,
+      requiresTransmissionAuthorization: true,
+    };
   } catch { return null; }
 }
 
@@ -3428,7 +3441,13 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       return {eligible: false, reason: "post-frontier materialization continuation requires a newer engine commit"};
     if (!failure.engineContract?.commit || failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "post-frontier materialization continuation requires a distinct recovery contract"};
-    return {eligible: true, reason: "bounded S15 post-frontier materialization continuation", failureFingerprint, postFrontierMaterialization};
+    return {
+      eligible: true,
+      reason: "bounded S15 post-frontier materialization continuation",
+      failureFingerprint,
+      recoveryContract: postFrontierMaterialization.recoveryContract,
+      postFrontierMaterialization,
+    };
   }
   if ((typedFrontierMaterializationContinuation || typedFrontierMaterializationFollowup) && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -4396,6 +4415,7 @@ export class AutopilotSupervisor {
             // A deterministic post-frontier continuation carries its exact request scope
             // forward so the next supervisor pass can reconcile work orders without trying
             // to infer the scope again from a changed terminal record.
+            recoveryContract: eligibility.recoveryContract || null,
             postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
