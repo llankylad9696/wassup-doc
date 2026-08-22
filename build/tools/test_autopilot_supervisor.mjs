@@ -10,11 +10,46 @@ import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
 const reviewSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
 const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_history_media.mjs"), "utf8");
+{
+  const recoveryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-replenishment-recovery-"));
+  const names = ["gap-a", "gap-b", "gap-c", "gap-d", "gap-e"];
+  const batchHash = "a".repeat(64), fingerprint = "b".repeat(64);
+  const scope = {
+    batchHash,
+    fingerprint,
+    names,
+    attempt: 1,
+    maxAttempts: 1,
+    recoveryContract: "s15-targeted-source-replenishment-v1",
+    rows: names.flatMap(name => ["pexels", "pixabay"].map(provider => ({name, provider, query: `${name} alternate source`, queryPass: 4, queryRole: "targeted-source-replenishment", queryHash: crypto.createHash("sha256").update(`${name}:${provider}`).digest("hex"), priorCandidateIds: [`old:${name}`]}))),
+  };
+  const first = createOrResumeTargetedSourceReplenishmentRecovery({root: recoveryRoot, episode: "EP002", scope, authorityCommit: "c".repeat(40), authorityPinnedAt: "2026-08-22T00:00:00.000Z", predecessorRefs: [{kind: "s15-failure", fingerprint: "d".repeat(64)}]});
+  assert.equal(validateTargetedSourceReplenishmentRecovery(first), true, "durable targeted replenishment record validates before claim");
+  const recoveryId = first.recoveryId;
+  const beforeClaim = readTargetedSourceReplenishmentRecovery(recoveryRoot);
+  assert.equal(beforeClaim.recoveryId, recoveryId, "same recovery id survives the pre-claim restart boundary");
+  claimTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, claimedAt: "2026-08-22T00:01:00.000Z"});
+  updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {currentPhase: "source-acquisition", sourceWorkOrderIds: names.map((name, index) => `WO-${index + 1}`)}});
+  const afterQuery = readTargetedSourceReplenishmentRecovery(recoveryRoot);
+  assert.equal(afterQuery.recoveryId, recoveryId, "same recovery id survives the first source-query boundary");
+  updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {currentPhase: "artifact-materialization", newlyAcquiredCandidateIds: ["pexels:new-a", "pixabay:new-b"], completedWork: {sourceQueries: ["WO-1"], candidatePersistence: ["pexels:new-a"], artifactMaterialization: []}}});
+  const afterCandidate = readTargetedSourceReplenishmentRecovery(recoveryRoot);
+  assert.deepEqual(afterCandidate.newlyAcquiredCandidateIds, ["pexels:new-a", "pixabay:new-b"], "candidate persistence is checkpointed without changing identity");
+  updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {currentPhase: "artifact-materialization", completedWork: {...afterCandidate.completedWork, artifactMaterialization: ["S12", "S13"]}}});
+  const afterS14 = readTargetedSourceReplenishmentRecovery(recoveryRoot);
+  assert.equal(afterS14.recoveryId, recoveryId, "same recovery id survives the S14 materialization boundary");
+  updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {authorityCommit: "e".repeat(40), authorityPinnedAt: "2026-08-22T00:02:00.000Z", currentPhase: "claimed"}});
+  const afterRepin = readTargetedSourceReplenishmentRecovery(recoveryRoot);
+  assert.equal(afterRepin.recoveryId, recoveryId, "gate repin/restart changes authority metadata only, never recovery identity");
+  assert.deepEqual(targetedSourceReplenishmentScopeFromRecovery(afterRepin).names, names, "restart reconstructs the exact five-gap scope");
+  assert.throws(() => updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {episode: "EP003"}}), /immutable/);
+}
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");

@@ -16,6 +16,7 @@ import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore } from "./work_orders.mjs";
 import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
+import { claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -1973,6 +1974,38 @@ function exactFrontierScopeRecovery({root, job, failure} = {}) {
   } catch { return null; }
 }
 
+function targetedSourceReplenishmentPredecessor({root, job} = {}) {
+  const receipt = job?.state?.terminalRecovery;
+  const fingerprint = String(receipt?.failureFingerprint || "");
+  if (receipt?.reason !== "bounded S15 targeted source replenishment" || !/^[a-f0-9]{64}$/i.test(fingerprint)) return null;
+  return [...(job?.state?.failureHistory || [])].reverse().find(entry =>
+    entry?.stage === "S15" &&
+    entry?.classification === "review-resourcing-exhausted" &&
+    /^[a-f0-9]{64}$/i.test(String(entry.batchHash || "")) &&
+    sha256Object(entry) === fingerprint
+  ) || null;
+}
+
+function sha256Object(value) {
+  return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+// A previously claimed targeted replenishment is a durable operation in its own right.
+// Migrate the exact active receipt once into that record; later resumes use its identity and
+// scope instead of relying on where a wrapped predecessor failure happens to be stored.
+export function targetedSourceReplenishmentRecoveryMigrationScope({root, job} = {}) {
+  const existing = readTargetedSourceReplenishmentRecovery(root);
+  if (existing) {
+    const scope = targetedSourceReplenishmentScopeFromRecovery(existing);
+    try {
+      const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+      return scope && existing.episode === job?.episode && candidates?.episode === job?.episode && candidates.batchHash === scope.batchHash ? scope : null;
+    } catch { return null; }
+  }
+  const predecessor = targetedSourceReplenishmentPredecessor({root, job});
+  return predecessor ? targetedSourceReplenishmentEligibility({root, job, failure: predecessor}) : null;
+}
+
 // One-shot current-batch source replenishment is distinct from incomplete provider coverage:
 // the prior run has already proved a small set of named constraints cannot be satisfied by its
 // current pool, while durable recovery metadata identifies the exact six source gaps that still
@@ -2047,6 +2080,17 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
   const state = job?.state || {};
   const quality = state.qualityGapRecovery || {};
   const typed = quality.typedRecovery || {};
+  const durableRecovery = readTargetedSourceReplenishmentRecovery(root);
+  if (durableRecovery && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+      state.lastProgressStage === "S14" && !["completed", "failed", "terminal"].includes(durableRecovery.currentPhase)) {
+    try {
+      const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+      const scope = targetedSourceReplenishmentScopeFromRecovery(durableRecovery);
+      if (scope && durableRecovery.episode === job.episode && candidates?.episode === job.episode && candidates.batchHash === scope.batchHash &&
+          (!failure?.batchHash || failure.batchHash === scope.batchHash) &&
+          durableRecovery.authorityCommit && durableRecovery.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT) return scope;
+    } catch { /* retain the fail-closed legacy path below */ }
+  }
   const priorRefresh = quality.targetedSourceRefresh || {};
   const artifactRetryReceipt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
     .reverse()
@@ -2614,6 +2658,17 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
   if (isCursorProjectionOnlyAuthority(authority))
     return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
+  const activeTargetedSourceReplenishment = targetedSourceReplenishmentRecoveryMigrationScope({root: context.root, job});
+  if (activeTargetedSourceReplenishment && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+      state.terminalRecovery.authorityCommit && hasProtectedApprovalAuthority(authority)) {
+    return {
+      eligible: true,
+      reason: "bounded S15 targeted source replenishment",
+      failureFingerprint: state.terminalRecovery.failureFingerprint || activeTargetedSourceReplenishment.fingerprint,
+      targetedSourceReplenishment: activeTargetedSourceReplenishment,
+      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
+    };
+  }
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
@@ -4568,6 +4623,29 @@ export class AutopilotSupervisor {
           // the current terminal-recovery attempt.
           terminalRecoveryProgress: null,
         });
+        if (eligibility.reason === "bounded S15 targeted source replenishment" && eligibility.targetedSourceReplenishment) {
+          const priorReceipt = job.state?.terminalRecovery || null;
+          const predecessor = targetedSourceReplenishmentPredecessor({root: this.root, job});
+          const predecessorRefs = [
+            priorReceipt && {kind: "terminal-recovery", fingerprint: priorReceipt.failureFingerprint || null, reason: priorReceipt.reason || null, attemptedAt: priorReceipt.attemptedAt || null},
+            predecessor && {kind: "s15-failure", fingerprint: sha256Object(predecessor), batchHash: predecessor.batchHash || null, recordedAt: predecessor.recordedAt || null},
+          ].filter(Boolean);
+          try {
+            const recovery = createOrResumeTargetedSourceReplenishmentRecovery({
+              root: this.root,
+              episode: job.episode,
+              scope: eligibility.targetedSourceReplenishment,
+              authorityCommit: authority.commit,
+              authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
+              predecessorRefs,
+            });
+            claimTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: recovery.recoveryId, claimedAt: this.timestamp()});
+          } catch (error) {
+            this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: `targeted source replenishment recovery record could not be established: ${error.message}`, recordedAt: this.timestamp()}});
+            this.releaseLease(dir, "targeted-source-replenishment-recovery-record-failed");
+            return {status: "repair-required", stage: "S15", reason: "targeted-source-replenishment-recovery-record-failed"};
+          }
+        }
       }
       job = validateManifest(this.root, dir);
     } catch (error) {
@@ -5280,6 +5358,16 @@ export class AutopilotSupervisor {
           return {status: "failed-nonretryable", stage: "S15", reason: `${sourceTag}-not-current`};
         }
         const existingManifest = (() => { try { return readJson(sourceManifest); } catch { return null; } })();
+        if (targetedSourceReplenishmentRecovery && existingManifest &&
+            (existingManifest.requestBatchHash !== scope.batchHash || existingManifest.scopeFingerprint !== scope.fingerprint)) {
+          const archiveDir = path.join(this.root, "assets/history/_review/targeted_source_replenishment_history");
+          const archiveKey = String(existingManifest.scopeFingerprint || sha(sourceManifest));
+          const archiveFile = path.join(archiveDir, `${archiveKey}.json`);
+          if (!fs.existsSync(archiveFile)) {
+            fs.mkdirSync(archiveDir, {recursive: true});
+            fs.copyFileSync(sourceManifest, archiveFile);
+          }
+        }
         const manifest = existingManifest?.schemaVersion === 1 && existingManifest.episode === job.episode &&
           existingManifest.requestBatchHash === scope.batchHash && existingManifest.scopeFingerprint === scope.fingerprint &&
           existingManifest.attempt === 1 && existingManifest.maxAttempts === 1 &&
@@ -5309,6 +5397,22 @@ export class AutopilotSupervisor {
           queues: {semantic: [], assignmentConflict: []},
           sourceRefreshRows: manifest.rows,
         });
+        if (targetedSourceReplenishmentRecovery && scope.recoveryId) {
+          const sourceWorkOrderIds = Object.values(sourceOrders.orders || {})
+            .filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES" && order.inputs?.batchHash === scope.batchHash)
+            .map(order => order.id)
+            .sort();
+          const currentRecovery = readTargetedSourceReplenishmentRecovery(this.root);
+          if (!currentRecovery || currentRecovery.recoveryId !== scope.recoveryId) {
+            this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "targeted source replenishment recovery identity changed before acquisition", recordedAt: this.timestamp()}});
+            return {status: "repair-required", stage: "S15", reason: "targeted-source-replenishment-recovery-identity-changed"};
+          }
+          updateTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: scope.recoveryId, patch: {
+            currentPhase: "source-acquisition",
+            sourceWorkOrderIds,
+            completedWork: {...(currentRecovery.completedWork || {}), sourceQueries: [...(currentRecovery.completedWork?.sourceQueries || [])]},
+          }});
+        }
         const completed = new Set(terminalRecoveryProgress.completedStageIds || []);
         // If the manifest was durably marked completed before a process interruption, its
         // producer stages are already consumed. Do not let a restart turn that receipt into a
@@ -5339,6 +5443,13 @@ export class AutopilotSupervisor {
              return {status: statusForFailure(classification), stage: stageId, reason: `${sourceTag}-failed`};
           }
           completed.add(stageId);
+          if (targetedSourceReplenishmentRecovery && scope.recoveryId) {
+            const currentRecovery = readTargetedSourceReplenishmentRecovery(this.root);
+            if (currentRecovery) updateTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: scope.recoveryId, patch: {
+              currentPhase: stageId === "S14" ? "artifact-materialization" : "source-acquisition",
+              completedWork: {...(currentRecovery.completedWork || {}), producerStages: [...completed].sort()},
+            }});
+          }
           this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: stageId, terminalRecoveryProgress: {completedStageIds: [...completed]}});
           if (typeof this.executor.refreshCursor === "function") {
             const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
@@ -5368,6 +5479,14 @@ export class AutopilotSupervisor {
         }
         const freshPairs = [...freshByName.entries()].flatMap(([name, candidates]) => candidates.map(candidate => ({name, candidateId: candidate.id, reason: sourceTag})));
         const freshNames = [...freshByName.keys()].sort();
+        if (targetedSourceReplenishmentRecovery && scope.recoveryId) {
+          const currentRecovery = readTargetedSourceReplenishmentRecovery(this.root);
+          if (currentRecovery) updateTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: scope.recoveryId, patch: {
+            currentPhase: "artifact-materialization",
+            newlyAcquiredCandidateIds: freshPairs.map(pair => pair.candidateId).sort(),
+            completedWork: {...(currentRecovery.completedWork || {}), candidatePersistence: freshPairs.map(pair => ({gapId: pair.name, candidateId: pair.candidateId}))},
+          }});
+        }
         const sourceCompletion = {
           ...manifest,
           refreshState: "completed",
@@ -5494,6 +5613,9 @@ export class AutopilotSupervisor {
           };
           const recoveryKey = targetedSourceReplenishmentRecovery ? "targetedSourceReplenishment" : "targetedSourceRefresh";
           const recoveryState = {status: "completed-no-new-candidates", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, completedAt: this.timestamp(), recoveryContract: scope.recoveryContract || null, requiresTransmissionAuthorization: scope.requiresTransmissionAuthorization !== false};
+          if (targetedSourceReplenishmentRecovery && scope.recoveryId) {
+            updateTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: scope.recoveryId, patch: {currentPhase: "failed", terminalResult: {status: "completed-no-new-candidates", resultingBatchHash: candidatesAfter.batchHash, completedAt: recoveryState.completedAt}}});
+          }
           this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: failureRecord, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), [recoveryKey]: true, sourceNames: scope.names}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, [recoveryKey]: recoveryState}});
           const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: `${sourceLabel} produced no new candidates`});
           if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: `${sourceTag}-no-new-candidates`};
@@ -5501,6 +5623,9 @@ export class AutopilotSupervisor {
         }
         const recoveryKey = targetedSourceReplenishmentRecovery ? "targetedSourceReplenishment" : "targetedSourceRefresh";
         const recoveryState = {status: "completed", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, freshNames, freshCandidateCount: freshPairs.length, completedAt: this.timestamp(), recoveryContract: scope.recoveryContract || null, requiresTransmissionAuthorization: scope.requiresTransmissionAuthorization !== false};
+        if (targetedSourceReplenishmentRecovery && scope.recoveryId) {
+          updateTargetedSourceReplenishmentRecovery({root: this.root, recoveryId: scope.recoveryId, patch: {currentPhase: "completed", terminalResult: {status: "completed", resultingBatchHash: candidatesAfter.batchHash, freshNames, freshCandidateCount: freshPairs.length, completedAt: recoveryState.completedAt}, completedWork: {sourceQueries: scope.rows.map(row => ({gapId: row.name, provider: row.provider, queryHash: row.queryHash})), candidatePersistence: freshPairs.map(pair => ({gapId: pair.name, candidateId: pair.candidateId})), artifactMaterialization: [...completed].sort()}}});
+        }
         this.persist(dir, job, {status: "claimed", deferredWorker: null, failure: null, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), [recoveryKey]: true, sourceNames: scope.names, freshNames}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, [recoveryKey]: recoveryState}});
         return {status: "progressed", stage: "S14", nextStage: "S15", [recoveryKey]: true, sourceNames: scope.names, freshNames, freshCandidateCount: freshPairs.length, candidateBatchHash: candidatesAfter.batchHash};
       }
