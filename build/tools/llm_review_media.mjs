@@ -1414,7 +1414,9 @@ async function scoreBeatInternal(name, onlyIds = null) {
   let totalCostUsd = 0;
   // Comparative batching is attempted once per beat, before the bounded per-candidate loop. A
   // null result is not an error: it means the conservative single-candidate path should run.
-  const comparative = await comparativeAttempts(name, record, reviewable);
+  // Provider-free ledger hydration must not enter the comparative optimization: that helper
+  // dispatches a real multimodal request before reviewCandidate can enforce ledgerOnly.
+  const comparative = LEDGER_RECOVERY_ONLY ? null : await comparativeAttempts(name, record, reviewable);
   for (const candidate of reviewable) {
     // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
     // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing
