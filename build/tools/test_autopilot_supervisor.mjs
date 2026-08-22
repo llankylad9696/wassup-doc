@@ -19,6 +19,17 @@ assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
 assert.match(supervisorSource, /names: sparseNames, hydrateLedger: false, narrowedAt:/, "narrowing a hydrated marker back to the exact frontier re-enables provider review for ledger misses");
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-checkpoint-phase-handoff-"));
+  const batchHash = "c".repeat(64);
+  fs.mkdirSync(path.join(fixtureRoot, "assets", "history", "_review"), {recursive: true});
+  fs.writeFileSync(path.join(fixtureRoot, "assets", "history", "_review", "candidates.json"), JSON.stringify({episode: "EP002", batchHash, items: {}}));
+  const failure = {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapTaxonomy: {reviewNotCompleted: 189, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {status: "failed-nonretryable", failure, lastProgressStage: "S14", qualityGapRecovery: {batchHash, aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", gapFile: "assets/history/_review/shortlist_gaps.json", typedRecovery: {status: "exhausted", repairAttempts: 1, frontierOnlyAttempts: 1, ledgerHydrationAttempts: 1, checkpointRebuildAttempts: 1, checkpointMarkerAttempts: 0, checkpointMarkerReplayAttempts: 0, assignmentActionAttempts: 1, actionWindowAttempts: 1}}}};
+  const authority = {ok: true, commit: "checkpoint-marker-authority", pinnedAt: Date.parse("2026-08-22T00:10:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 checkpoint-marker correction", "checkpoint rebuild hands off to marker correction after independent assignment/action work");
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
 assert.match(supervisorSource, /assignmentMaterialization\?\.readyPairs/, "an overwritten assignment/action request is restored from its protected job checkpoint");
 assert.match(supervisorSource, /prior\.requestSha256 === materializationRequestBeforeSha/, "legacy materialization follow-up scope is restored only from the exact completed request");
 assert.match(supervisorSource, /reviewScope: "materialization-follow-up"/, "materialization review follow-ups use a distinct one-use sparse scope");

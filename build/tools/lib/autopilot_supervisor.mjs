@@ -2273,9 +2273,6 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.ledgerHydrationAttempts || 0) === 1 &&
-    Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) < 1 &&
-    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) < 1 &&
-    Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) < 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.assignmentActionAttempts || 0) <= 1 &&
     Number(state.qualityGapRecovery?.typedRecovery?.actionWindowAttempts || 0) <= 1 &&
     (!Array.isArray(state.qualityGapRecovery?.typedQueues?.actionWindow) || state.qualityGapRecovery.typedQueues.actionWindow.length === 0) &&
