@@ -14,6 +14,7 @@ import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+import {selectFreeFirstRoute} from "./free_first_router.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -81,6 +82,13 @@ export function cacheFile(root, task, model, promptText, schemaVersion, maxToken
     ? path.resolve(configured || path.join(localBase, "WassupDoc"), "llm-cache")
     : path.join(root, "build", "task_cache", "llm");
   return path.join(base, `${task}-${hash}.json`);
+}
+
+// Capability planning is deliberately separate from provider dispatch. A caller may ask for a
+// free-first route, but this helper never mints recovery/transmission authority and never bypasses
+// the task allowlist or the canonical evidence validator.
+export function freeFirstRouteForTask(root, task = {}, availableLanes = [], options = {}) {
+  return selectFreeFirstRoute({root, task, availableLanes, ...options});
 }
 
 function readCache(file) {

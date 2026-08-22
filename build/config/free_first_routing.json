@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "policyId": "deterministic-free-first-v1",
+  "requiredBaseline": {
+    "providers": ["local-deterministic", "gemini-embedding-2", "gemma-4-26b", "gemini-3-flash-live"],
+    "mustNotRequire": ["agentrouter", "orcarouter", "alibaba", "bluesminds", "paid-external"],
+    "proof": "baseline correctness must remain possible without paid or prepaid provider capacity"
+  },
+  "tiers": [
+    {
+      "id": "local-deterministic",
+      "rank": 0,
+      "provider": "local",
+      "model": "repository-deterministic",
+      "capabilities": ["preprocess", "scene-detection", "frame-extraction", "hash", "dedupe", "motion", "ocr", "temporal-reducer", "cached-derivative"],
+      "authoritative": true,
+      "contracts": ["deterministic-evidence-v1"]
+    },
+    {
+      "id": "gemini-embedding-2",
+      "rank": 10,
+      "provider": "gemini",
+      "model": "gemini-embedding-2",
+      "capabilities": ["ranking", "filtering", "near-duplicate-assistance", "candidate-triage"],
+      "authoritative": false,
+      "contracts": ["embedding-ranking-v1"],
+      "qualificationRequired": true
+    },
+    {
+      "id": "gemma-4-26b",
+      "rank": 20,
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "capabilities": ["image-semantic", "frame-semantic", "generated-image-qa", "storyboard-frame-qa"],
+      "authoritative": true,
+      "contracts": ["s15-image-semantic-v1"],
+      "qualificationRequired": true
+    },
+    {
+      "id": "gemini-3-flash-live",
+      "rank": 30,
+      "provider": "gemini",
+      "model": "gemini-3-flash-live",
+      "capabilities": ["temporal-video-review"],
+      "authoritative": true,
+      "contracts": ["gemini-live-temporal-review-v1"],
+      "qualificationRequired": true
+    },
+    {
+      "id": "gemma-4-31b",
+      "rank": 40,
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "capabilities": ["image-semantic", "frame-semantic", "difficult-visual-review", "generated-image-qa"],
+      "authoritative": true,
+      "contracts": ["s15-image-semantic-v1", "s15-difficult-visual-v1"],
+      "qualificationRequired": true
+    },
+    {
+      "id": "gemini-flash-lite",
+      "rank": 45,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "capabilities": ["image-semantic", "frame-semantic", "audio-review", "difficult-visual-review"],
+      "authoritative": true,
+      "contracts": ["s15-image-semantic-v1", "s15-temporal-fallback-v1"],
+      "qualificationRequired": true
+    },
+    {
+      "id": "optional-external",
+      "rank": 100,
+      "provider": "external",
+      "model": "qualified-provider-model",
+      "capabilities": ["image-semantic", "frame-semantic", "temporal-video-review"],
+      "authoritative": true,
+      "contracts": ["provider-specific-qualified-contract"],
+      "qualificationRequired": true,
+      "transmissionRequired": true
+    }
+  ],
+  "deprecatedOptionalProviders": {
+    "alibaba": "OPTIONAL_DEPRECATED_BASELINE_DEPENDENCY",
+    "agentrouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
+    "orcarouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
+    "bluesminds": "OPTIONAL_EXTERNAL_ACCELERATOR"
+  },
+  "routing": {
+    "deterministicFirst": true,
+    "requireExactCapability": true,
+    "requireQualification": true,
+    "requireTransmissionAuthorityForNetwork": true,
+    "embeddingMayAcceptEvidence": false,
+    "paidProvidersOptional": true,
+    "laneLocalCooldown": true,
+    "routeBy": ["capability", "qualification", "health", "cooldown", "admissiblePerMinute", "costUsd", "latencyMs"],
+    "cacheIdentity": ["inputHash", "provider", "model", "contract", "schemaVersion", "reducerVersion"],
+    "fallback": {
+      "hardConstraints": ["factual-identity", "provenance", "required-action", "safety", "evidence-validity"],
+      "softConstraints": ["editorial-preference", "ranking-score"],
+      "noInfiniteSearch": true
+    }
+  },
+  "temporalContract": {
+    "id": "gemini-live-temporal-review-v1",
+    "tool": "submitTemporalObservation",
+    "repositoryOwns": ["candidateId", "frameId", "timestamp", "frameHash", "actionWindow", "reducer"],
+    "modelMayReturn": ["semanticMatch", "actionPresent", "positiveFrameIndices", "confidence", "rejectReason"],
+    "modelMayNotReturn": ["candidateId", "frameId", "timestamp", "actionVisibleFrom", "actionVisibleUntil"],
+    "naturalLanguageOutput": "contract-failure",
+    "reducerVersion": "temporal-reducer-v1"
+  }
+}

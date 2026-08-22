@@ -44,6 +44,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
+import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -444,6 +445,7 @@ const reviewMetrics = {
   gatewayPoolDispatches: 0,
   gatewaySchemaAdmitted: 0,
   gatewaySchemaRejected: 0,
+  freeFirstRoutes: [],
   qwenRunCircuits: [],
   authorizationRequired: false,
   allocations: [],
@@ -591,6 +593,7 @@ function writeReviewMetrics(status = "exit") {
       gatewayPoolDispatches: reviewMetrics.gatewayPoolDispatches,
       gatewaySchemaAdmitted: reviewMetrics.gatewaySchemaAdmitted,
       gatewaySchemaRejected: reviewMetrics.gatewaySchemaRejected,
+      freeFirstRoutes: reviewMetrics.freeFirstRoutes,
       authorizationRequired: reviewMetrics.authorizationRequired,
       qwenRunCircuits: reviewMetrics.qwenRunCircuits,
       batchHash: sheet?.batchHash || null,
@@ -699,9 +702,61 @@ async function runMediaReviewTask(input) {
     ...gatewayLanes,
     ...poolTaskNames.map(taskName => ({kind: "llm-task", laneId: `task/${taskName}`, taskName})),
   ];
+  // The free-first planner is advisory until a lane has explicit qualification and scoped
+  // transmission authority. It only changes the order of already-eligible lanes; it never
+  // creates authority, promotes a catalog entry, or replaces the canonical S15 validator.
+  const routeLanes = poolLanes.map((lane) => {
+    if (lane.kind === "review-gateway") return {
+      laneId: lane.laneId,
+      routeId: lane.laneId,
+      tierId: "optional-external",
+      provider: lane.gatewayId,
+      model: lane.actualModel || lane.model,
+      capabilities: ["image-semantic"],
+      qualificationStatus: "qualified",
+      healthy: true,
+      transmissionAuthorized: true,
+      admissiblePerMinute: 0,
+      costUsd: 1,
+      latencyMs: 0,
+    };
+    const taskName = String(lane.taskName || "");
+    const spec = ROUTING.tasks?.[taskName] || {};
+    const isGemini = String(spec.provider || "").toLowerCase() === "gemini";
+    return {
+      laneId: lane.laneId,
+      routeId: lane.laneId,
+      tierId: isGemini ? "gemini-flash-lite" : "optional-external",
+      provider: spec.provider,
+      model: spec.model,
+      capabilities: nativeMedia ? [] : ["image-semantic"],
+      qualificationStatus: isGemini ? "qualified" : "unqualified",
+      healthy: true,
+      transmissionAuthorized: isGemini ? Boolean(standingGeminiTransmissionAuthority) : Boolean(standingQwenTransmissionAuthority),
+      admissiblePerMinute: isGemini ? 10 : 0,
+      costUsd: 0,
+      latencyMs: 0,
+    };
+  });
+  const freeFirstDecision = visualOnly ? selectFreeFirstRoute({
+    root: ROOT,
+    task: {modality: "image", authoritativeRequired: true},
+    availableLanes: routeLanes,
+  }) : {ok: false, reasonCode: "TEMPORAL_REVIEW_REQUIRES_DEDICATED_LIVE_CAPABILITY"};
+  reviewMetrics.freeFirstRoutes.push({
+    modality: nativeMedia ? "temporal" : "image",
+    decision: freeFirstDecision.ok ? {tierId: freeFirstDecision.tierId, provider: freeFirstDecision.provider, model: freeFirstDecision.model, laneId: freeFirstDecision.laneId} : {reasonCode: freeFirstDecision.reasonCode},
+  });
+  const preferredLaneId = freeFirstDecision.ok ? freeFirstDecision.laneId : null;
+  const orderPoolLanes = (lanes) => {
+    const ordered = workConservingLaneOrder(lanes, `${EP}:candidate-review`);
+    if (!preferredLaneId) return ordered;
+    const index = ordered.findIndex(lane => lane.laneId === preferredLaneId);
+    return index <= 0 ? ordered : [ordered[index], ...ordered.slice(0, index), ...ordered.slice(index + 1)];
+  };
   if (visualOnly && gatewayLanes.length > 0) {
     let last = null;
-    const ordered = workConservingLaneOrder(poolLanes, `${EP}:candidate-review`);
+    const ordered = orderPoolLanes(poolLanes);
     for (const lane of ordered) {
       reviewMetrics.reviewTaskCalls += 1;
       reviewMetrics.providerDispatches += 1;
