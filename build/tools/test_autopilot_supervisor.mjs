@@ -292,6 +292,8 @@ assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.si
 assert.match(supervisorSource, /interruptedContinuationAcquisition/, "a published continuation batch can be reconciled from its durable receipt after a supervisor handoff");
 assert.match(supervisorSource, /existingManifest\.requestBatchHash !== scope\.batchHash/, "post-acquisition reconciliation remains bound to the exact continuation request batch");
 assert.match(supervisorSource, /priorIds\.has\(candidate\.id\) && providers\.has\(candidate\.provider\)/, "post-acquisition reconciliation derives fresh candidates only from receipt prior ids and approved providers");
+assert.match(supervisorSource, /progressedRequestBatch/, "continuation eligibility can resume after the exact producer has published a newer batch");
+assert.match(supervisorSource, /Date\.parse\(candidates\?\.generatedAt \|\| 0\) >= Date\.parse\(recovery\.claimedAt \|\| 0\)/, "new-batch continuation eligibility remains timestamp-bound to the claimed recovery");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
   const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };

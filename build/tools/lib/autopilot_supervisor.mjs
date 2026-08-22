@@ -2305,13 +2305,20 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, typed = quality.typedRecovery || {};
   const prior = quality.targetedSourceReplenishment || {}, priorRefresh = quality.targetedSourceRefresh || {};
   const recovery = readTargetedSourceReplenishmentRecovery(root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE);
-  if (recovery && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation" &&
-      state.lastProgressStage === "S14" && !["completed", "failed", "terminal"].includes(recovery.currentPhase)) {
+  const continuationRecovery = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation";
+  if (recovery && continuationRecovery &&
+      ["S13", "S14"].includes(state.lastProgressStage) && !["completed", "failed", "terminal"].includes(recovery.currentPhase)) {
     try {
       const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
       const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
-      if (scope && recovery.episode === job.episode && candidates?.episode === job.episode && candidates.batchHash === scope.batchHash &&
-          (!failure?.batchHash || failure.batchHash === scope.batchHash) &&
+      const currentBatch = candidates?.batchHash;
+      const sameRequestBatch = currentBatch === scope?.batchHash && (!failure?.batchHash || failure.batchHash === scope.batchHash);
+      const progressedRequestBatch = scope && currentBatch && currentBatch !== scope.batchHash &&
+        ["source-acquisition", "artifact-materialization"].includes(recovery.currentPhase) &&
+        Date.parse(candidates?.generatedAt || 0) >= Date.parse(recovery.claimedAt || 0) &&
+        (!failure?.batchHash || failure.batchHash === currentBatch);
+      if (scope && recovery.episode === job.episode && candidates?.episode === job.episode &&
+          (sameRequestBatch || progressedRequestBatch) &&
           recovery.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT) return scope;
     } catch { /* remain fail-closed */ }
   }
