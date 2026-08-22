@@ -14,11 +14,35 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
-import { PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
+import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
+
+// S15 frontier work may only consume provider review capacity when the exact episode,
+// candidate-review purpose, and provider are currently authorized. Reading this boundary before
+// invoking the package is what makes an unauthorized resume a typed defer with zero worker calls;
+// the package-level guard remains the second independent check immediately before egress.
+export function s15CandidateReviewTransmissionEligibility({root = process.cwd(), episode} = {}) {
+  const providers = new Set(["alibaba", "gemini"]);
+  try {
+    const routing = readJson(path.join(root, "build", "config", "llm_routing.json"));
+    for (const spec of Object.values(routing?.tasks || {})) {
+      if (spec?.requiresVision || spec?.requiresAudio) {
+        const provider = String(spec?.provider || "").trim().toLowerCase();
+        if (provider) providers.add(provider);
+      }
+    }
+  } catch { /* the package gate will fail closed if routing is unavailable */ }
+  const authorizedProviders = [...providers].filter(provider => Boolean(mediaReviewTransmissionAuthority(root, {episode, purpose: "candidate-review", provider})));
+  return {
+    eligible: authorizedProviders.length > 0,
+    providers: [...providers].sort(),
+    authorizedProviders: authorizedProviders.sort(),
+    reasonCode: authorizedProviders.length ? null : "TRANSMISSION_AUTHORIZATION_REQUIRED",
+  };
+}
 
 const iso = () => new Date().toISOString();
 // Control-plane JSON may originate in Windows PowerShell, which commonly writes a
@@ -6580,6 +6604,34 @@ export class AutopilotSupervisor {
           }
         } catch { /* a malformed marker remains fail-closed in the reviewer */ }
       }
+      if (!dryRun && typedFrontierConsumed) {
+        const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
+        if (!transmission.eligible) {
+          const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || typedRecoveryState || {};
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: null,
+            deferredWorker: {
+              status: "deferred-transmission-authorization",
+              nextEligibleAt: null,
+              provider: null,
+              reason: "exact episode/purpose/provider candidate-review transmission authorization is required before consuming the S15 frontier",
+              authorizedProviders: transmission.authorizedProviders,
+              recordedAt: this.timestamp(),
+            },
+            qualityGapRecovery: {
+              ...(job.state?.qualityGapRecovery || {}),
+              typedRecovery: {
+                ...priorTyped,
+                status: "frontier-materialized",
+                transmissionAuthorizationDefers: Number(priorTyped.transmissionAuthorizationDefers || 0) + 1,
+                recordedAt: this.timestamp(),
+              },
+            },
+          });
+          return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
+        }
+      }
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
         staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
           fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
@@ -6804,26 +6856,35 @@ export class AutopilotSupervisor {
             return frontier?.episode === job.episode && frontier?.batchHash === (currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash) && Array.isArray(frontier.pairs) ? frontier.pairs : [];
           } catch { return []; }
         })();
-        const workOrderStore = syncS15WorkOrders({
+        const activeBatchHash = currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
+        syncS15WorkOrders({
           root: this.root,
           episode: job.episode,
           jobId: job.jobId,
-          batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+          batchHash: activeBatchHash,
           frontierPairs,
           queues: typedQueues,
         });
+        if (!activeBatchHash) {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap frontier exhaustion has no current batch hash", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "typed-review-frontier-missing-batch"};
+        }
+        const frontierToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
+        const sealedWorkOrderStore = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
         atomicJson(recoveryPath, {
           schemaVersion: 1,
           episode: job.episode,
-          batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+          batchHash: activeBatchHash,
           gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(),
           source: "supervisor-issued-typed-review-boundary",
           exhaustedAt: this.timestamp(),
           queues: typedQueues,
           workOrders: {
             path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
-            orderCount: Object.keys(workOrderStore.orders || {}).length,
-            readyCount: Object.values(workOrderStore.orders || {}).filter(order => order.status === "ready").length,
+            orderCount: Object.keys(sealedWorkOrderStore.orders || {}).length,
+            readyCount: Object.values(sealedWorkOrderStore.orders || {}).filter(order => order.status === "ready").length,
+            frontierToken,
+            seal: sealedWorkOrderStore.frontierSeals?.at(-1) || null,
           },
         });
         this.persist(dir, job, {

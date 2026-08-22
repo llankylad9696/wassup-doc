@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -1259,6 +1259,38 @@ const writeAt=(r,relative,value="{}")=>{const file=path.join(r,relative);fs.mkdi
 const addAt=(r,id="proof-job",episode="EP777")=>{writeAt(r,`production/inbox/${id}/n.mp3`,`audio-${id}`);writeAt(r,`production/inbox/${id}/s.md`,"x".repeat(600));writeAt(r,`production/inbox/${id}/job.json`,{jobId:id,episode,inputs:{audio:"n.mp3",script:"s.md"}});};
 const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
+{
+  const r = proofRoot();
+  const delegation = {
+    schemaVersion: 1,
+    status: "active",
+    authority: "delegated-by-user",
+    authorizedBy: "user",
+    delegationId: "build-s15-transmission-fixture",
+    capabilities: [],
+    approvals: [],
+    mediaReviewTransmission: {
+      schemaVersion: 1,
+      enabled: true,
+      authority: "delegated-by-user",
+      authorizedBy: "user",
+      delegationId: "build-s15-transmission-fixture",
+      episodeScope: ["EP002"],
+      allowedPurposes: ["candidate-review"],
+      allowedProviders: ["alibaba"],
+    },
+  };
+  writeAt(r, "build/runtime/build_delegation.json", delegation);
+  const authorized = s15CandidateReviewTransmissionEligibility({root: r, episode: "EP002"});
+  assert.equal(authorized.eligible, true, "S15 transmission preflight recognizes exact active episode/purpose/provider scope");
+  assert.deepEqual(authorized.authorizedProviders, ["alibaba"], "S15 transmission preflight reports only the authorized provider");
+  writeAt(r, "build/runtime/build_delegation.json", {...delegation, mediaReviewTransmission: {...delegation.mediaReviewTransmission, enabled: false}});
+  const denied = s15CandidateReviewTransmissionEligibility({root: r, episode: "EP002"});
+  assert.equal(denied.eligible, false, "S15 transmission preflight denies a revoked scope before any worker can run");
+  assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthorized S15 frontier resumes use a typed transmission defer");
+  assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
+  fs.rmSync(r, {recursive: true, force: true});
+}
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
 
 // A terminal supervisor result must refresh the derived cursor after the job failure is durable.
@@ -1275,6 +1307,7 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   writeAt(r, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", gaps: [{name: "beat_one", source: "review-quality", reason: "semantic residual"}]});
   writeAt(r, "assets/history/_review/typed_review_gap_recovery.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", queues: {semantic: [{name: "beat_one"}]}});
   writeAt(r, "assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash: "terminal-batch", pairs: []});
+  writeAt(r, "build/runtime/build_delegation.json", {schemaVersion: 1, status: "active", authority: "delegated-by-user", authorizedBy: "user", delegationId: "terminal-frontier-fixture", capabilities: [], approvals: [], mediaReviewTransmission: {schemaVersion: 1, enabled: true, authority: "delegated-by-user", authorizedBy: "user", delegationId: "terminal-frontier-fixture", episodeScope: ["EP002"], allowedPurposes: ["candidate-review"], allowedProviders: ["alibaba"]}});
   const job = jobAt(r, "terminal-cursor-projection");
   job.state = {
     status: "claimed",
@@ -1306,6 +1339,9 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   assert.deepEqual(cursorStatuses, ["claimed", "failed-nonretryable"], "post-failure cursor refresh observes the durable terminal job state");
   assert.equal(after.state.status, "failed-nonretryable", "terminal job status remains durable");
   assert.equal(after.state.failure.message, "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", "terminal failure evidence remains unchanged");
+  const terminalWorkOrders = loadWorkOrderStore({root: r, episode: "EP002", jobId: "terminal-cursor-projection"});
+  assert.equal(Object.values(terminalWorkOrders.orders || {}).filter(order => order.status === WorkOrderState.READY).length, 0, "typed S15 exhaustion leaves no ready work orders");
+  assert.equal(terminalWorkOrders.frontierSeals?.length, 1, "typed S15 exhaustion records one immutable frontier seal");
   fs.rmSync(r, {recursive: true, force: true});
 
   const projectionFailureRoot = proofRoot();

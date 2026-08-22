@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,runReadyWorkOrders,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
+import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,runReadyWorkOrders,sealS15Frontier,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-")),episode="EP742",jobId="fixture-job";
 fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -127,6 +127,14 @@ const sourceOrder=Object.values(s15Plan.orders).find(order=>order.type==="ACQUIR
 assert(sourceOrder,"targeted source replenishment is represented as a durable acquisition order");
 assert.deepEqual(sourceOrder.allowedCapabilities,["source-acquisition"],"source acquisition does not imply media transmission authority");
 assert.equal(sourceOrder.transmissionAuthority,undefined,"source work orders never carry provider egress permission");
+const frontierToken="s15-frontier-fixture-token";
+const sealed=sealS15Frontier({root:s15Root,episode,jobId:"s15-job",batchHash:"b".repeat(64),frontierToken,reason:"typed-review-frontier-exhausted-v1"});
+assert.equal(Object.values(sealed.orders).filter(order=>order.status===WorkOrderState.BLOCKED).length,5,"typed S15 exhaustion blocks every nonterminal order in the active batch");
+assert.equal(readyWorkOrders({root:s15Root,episode,jobId:"s15-job",activeBatchHash:"b".repeat(64)}).length,0,"sealed S15 exhaustion leaves no ready work orders");
+assert.equal(loadWorkOrderStore({root:s15Root,episode,jobId:"s15-job"}).frontierSeals.at(-1).token,frontierToken,"frontier seal records the explicit recovery token");
+syncS15WorkOrders({root:s15Root,episode,jobId:"s15-job",batchHash:"b".repeat(64),frontierPairs:[{name:"beat_one",candidateId:"provider:item"}],queues:{semantic:[{name:"semantic_one"}],assignmentConflict:[{name:"conflict_one"}]}});
+assert.equal(readyWorkOrders({root:s15Root,episode,jobId:"s15-job",activeBatchHash:"b".repeat(64)}).length,0,"syncing the same sealed batch cannot reactivate work without a new recovery token");
+assert.throws(()=>syncS15WorkOrders({root:s15Root,episode,jobId:"s15-job",batchHash:"b".repeat(64),recoveryToken:frontierToken,queues:{semantic:[{name:"same-token"}]}}),/new recovery token/,"reusing the exhausted token cannot reactivate a sealed batch");
 const workflowRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-workflow-"));
 const workflowPlan=syncWorkflowWorkOrders({root:workflowRoot,episode,jobId:"workflow-job",stage:"S19",workflow:[{id:"music",kind:"audio-worker",packageScript:"run:music"},{id:"sfx",kind:"audio-worker",packageScript:"run:sfx"}]});
 const workflowOrders=Object.values(workflowPlan.orders);

@@ -257,8 +257,18 @@ export function workOrderPath(root, jobId) { return workOrderFile(root, jobId); 
 export function loadWorkOrderStore({root = process.cwd(), episode, jobId} = {}) { return loadUnlocked(root, episode, jobId); }
 export function workOrderId(order) { return `WO-${assertEpisode(order.episode)}-${safe(order.stage)}-${safe(order.type)}-${digest(orderCore({...order, episode: assertEpisode(order.episode)})).slice(0, 16)}`; }
 export function makeWorkOrder({root = process.cwd(), ...order} = {}) { return normalizeOrder(root, {...order, id: order.id || workOrderId(order)}); }
-export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, at = Date.now()} = {}) {
+export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, at = Date.now()} = {}) {
   return withStoreLock(root, episode, jobId, store => {
+    const sealed = activeBatchHash && Array.isArray(store.frontierSeals)
+      ? store.frontierSeals.find(row => row?.episode === assertEpisode(episode) && row?.batchHash === activeBatchHash)
+      : null;
+    if (sealed && !recoveryToken) {
+      store.history.push({at: now(), event: "s15-frontier-reactivation-denied", batchHash: activeBatchHash, frontierToken: sealed.token});
+      reconcileRows(root, store, at, {activeBatchHash});
+      return store;
+    }
+    if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
+    if (sealed && recoveryToken && String(recoveryToken) === sealed.token) throw new Error("S15 reactivation requires a new recovery token");
     for (const raw of orders) {
       const next = normalizeOrder(root, raw), prior = store.orders[next.id];
       if (prior) {
@@ -374,8 +384,57 @@ export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPai
   for (const row of queues.assignmentConflict || []) if (row?.name) orders.push(makeWorkOrder({episode, stage, type: "RESOLVE_ASSIGNMENT_CONFLICT", inputs: {beat: row.name, candidateIds: row.shortlistCandidateIds || [], batchHash}, dependencies: [], allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "assignment-solver-v2", finalSelectionRequired: true}, attemptPolicy: {maxAttempts: 1}}));
   return orders;
 }
-export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows} = {}) {
-  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
+export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryToken = null} = {}) {
+  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, recoveryToken, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
+}
+
+// A typed S15 frontier exhaustion is a terminal control-plane boundary, not a hint to leave
+// the rest of the batch runnable. Seal the exact immutable batch atomically so a supervisor
+// restart cannot rediscover broad semantic/materialization work after the bounded frontier has
+// been consumed. Re-opening a sealed batch is deliberately not implicit: a future recovery must
+// publish a new token (and therefore a new recovery identity) before any new work is claimable.
+export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash, frontierToken, reason = "typed-review-frontier-exhausted", at = Date.now()} = {}) {
+  const normalizedEpisode = assertEpisode(episode);
+  const normalizedBatch = String(batchHash || "").trim();
+  const token = String(frontierToken || "").trim();
+  if (!normalizedBatch) throw new Error("S15 frontier seal requires the current batch hash");
+  if (!/^[A-Za-z0-9._:-]{8,200}$/.test(token)) throw new Error("S15 frontier seal requires a durable recovery token");
+  return withStoreLock(root, normalizedEpisode, jobId, store => {
+    store.frontierSeals = Array.isArray(store.frontierSeals) ? store.frontierSeals : [];
+    const existing = store.frontierSeals.find(row => row?.episode === normalizedEpisode && row?.batchHash === normalizedBatch && row?.token === token);
+    if (existing) return store;
+    reconcileRows(root, store, at, {activeBatchHash: normalizedBatch});
+    const active = Object.values(store.orders).filter(order => order.stage === "S15" && order.inputs?.batchHash === normalizedBatch);
+    const before = {
+      total: active.length,
+      ready: active.filter(order => order.status === WorkOrderState.READY).length,
+      nonterminal: active.filter(order => ![WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)).length,
+    };
+    let blocked = 0;
+    for (const order of active) {
+      if ([WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) continue;
+      const priorStatus = order.status;
+      order.status = WorkOrderState.BLOCKED;
+      order.claimedBy = null;
+      order.claimedPid = null;
+      order.claimedAt = null;
+      order.nextEligibleAt = null;
+      order.failure = {
+        classification: "frontier-exhausted",
+        message: `S15 bounded frontier exhausted (${reason}); explicit recovery token required before reactivation`,
+        frontierToken: token,
+        batchHash: normalizedBatch,
+      };
+      order.updatedAt = now();
+      store.history.push({at: order.updatedAt, event: "s15-frontier-sealed", orderId: order.id, priorStatus, batchHash: normalizedBatch, frontierToken: token});
+      blocked += 1;
+    }
+    const sealedAt = new Date(at).toISOString();
+    store.frontierSeals.push({schemaVersion: 1, episode: normalizedEpisode, batchHash: normalizedBatch, token, reason: String(reason), sealedAt, blockedCount: blocked, readyCountBefore: before.ready});
+    store.history.push({at: sealedAt, event: "s15-frontier-seal", episode: normalizedEpisode, batchHash: normalizedBatch, frontierToken: token, blockedCount: blocked, readyCountBefore: before.ready});
+    reconcileRows(root, store, at);
+    return store;
+  });
 }
 export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {}) {
   const orders = [];
