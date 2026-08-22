@@ -33,6 +33,7 @@ const sha = (file) =>
 // the current hash-distinct, already-materialized frontier to reach the provider pool. The
 // transmission authority is still checked by every adapter immediately before dispatch.
 export const S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT = "s15-qualified-provider-frontier-v1";
+export const S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT = "s15-targeted-source-replenishment-v1";
 
 export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 mixed-gap reclassification",
@@ -61,6 +62,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 distinct assignment continuation",
   "bounded S15 post-frontier materialization continuation",
   "bounded S15 post-frontier materialization follow-up",
+  "bounded S15 targeted source replenishment",
 ]);
 
 /** A failed S15 review may have produced a current conflict-directed frontier request whose
@@ -2037,6 +2039,85 @@ export function targetedSourceRefreshEligibility({root, job, failure = job?.stat
   } catch { return null; }
 }
 
+// A consumed targeted source-refresh allowance may leave a smaller current-batch set whose
+// candidate pool is still provably insufficient. Reopen only those named non-action gaps once
+// through a distinct contract and manifest. This never includes action-window rows, never
+// reuses the prior refresh manifest, and never grants media-review transmission authority.
+export function targetedSourceReplenishmentEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {};
+  const quality = state.qualityGapRecovery || {};
+  const typed = quality.typedRecovery || {};
+  const priorRefresh = quality.targetedSourceRefresh || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
+      failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
+      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+      quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
+      quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
+      typed.status !== "exhausted" || priorRefresh.status !== "completed-no-new-candidates" ||
+      Number(typed.sourceReplenishmentAttempts || 0) >= 1 || state.deferredWorker || quality.transportDeferred ||
+      quality.terminalMissRecovery?.status === "completed" ||
+      Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
+  try {
+    const candidatesFile = path.join(root, "assets/history/_review/candidates.json");
+    const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
+    const candidates = readJson(candidatesFile), gapsDoc = readJson(gapFile);
+    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
+        gapsDoc?.episode !== job.episode || gapsDoc.batchHash !== failure.batchHash ||
+        quality.batchHash !== candidates.batchHash || !Array.isArray(quality.coverageRecovery?.gaps)) return null;
+    const stateGaps = new Map((Array.isArray(quality.gaps) ? quality.gaps : []).map(gap => [gap?.name, gap]));
+    const currentGaps = new Map((Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : []).map(gap => [gap?.name, gap]));
+    const sourceNames = [...new Set(quality.coverageRecovery.gaps)].filter(name => {
+      const stateGap = stateGaps.get(name), currentGap = currentGaps.get(name);
+      const sourceKind = stateGap?.classification?.kind || stateGap?.class?.kind || currentGap?.kind || currentGap?.classification;
+      const reason = String(currentGap?.reason || stateGap?.reason || "");
+      const actionWindow = currentGap?.classification === "video_action_window_missing" ||
+        /actionVisibleFrom|actionVisibleUntil|visible action|action window/i.test(reason);
+      const eligibleKind = ["provider-coverage-incomplete", "semantic_exhausted", "global_assignment_conflict"].includes(sourceKind) ||
+        (currentGap?.classification === "review_not_completed" && /no final assignment|different media/i.test(reason));
+      return typeof name === "string" && name && candidates.items?.[name] && currentGap && !actionWindow && eligibleKind &&
+        (priorRefresh.names || []).includes(name);
+    }).sort();
+    if (!sourceNames.length || sourceNames.length > 6) return null;
+    const registry = readJson(path.join(root, "build/config/provider_registry.json"));
+    const registryById = new Map((registry.providers || []).map(provider => [provider.id, provider]));
+    const providerPriority = mediaType => mediaType === "video" ? ["pexels", "pixabay", "youtube"] : ["pexels", "pixabay", "unsplash"];
+    const clean = value => String(value || "").replace(/\s+/g, " ").replace(/[\u0000-\u001f]/g, " ").trim();
+    const rows = [];
+    for (const name of sourceNames) {
+      const record = candidates.items[name], expected = new Set(Array.isArray(record.expectedProviders) ? record.expectedProviders : []);
+      const providers = providerPriority(record.mediaType).filter(id => {
+        const provider = registryById.get(id);
+        return expected.has(id) && provider?.enabled !== false && (provider.capabilities || []).includes(record.mediaType);
+      }).slice(0, 2);
+      if (!providers.length) continue;
+      const subject = clean([...(record.mustShow || []), record.visualIntent || record.intendedUse, record.narrativeContext].join(" "));
+      const suffix = record.mediaType === "video" ? "documentary b-roll footage replenishment source" : "editorial documentary still replenishment source";
+      const query = clean(`${subject} ${suffix}`).slice(0, 220);
+      if (query.length < 12) continue;
+      for (const provider of providers) {
+        const queryRole = "targeted-source-replenishment";
+        const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider, query, queryRole})).digest("hex");
+        rows.push({name, provider, query, queryPass: 4, queryRole, queryHash,
+          priorCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)});
+      }
+    }
+    if (!rows.length) return null;
+    const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: rows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
+    return {
+      batchHash: candidates.batchHash,
+      gapFile: path.relative(root, gapFile).replaceAll("\\", "/"),
+      names: sourceNames,
+      rows,
+      attempt: 1,
+      maxAttempts: 1,
+      fingerprint,
+      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
+      requiresTransmissionAuthorization: false,
+    };
+  } catch { return null; }
+}
+
 // A source-refresh batch can legitimately contain no new canonical ids while still exposing a
 // tiny, exact ledger-miss frontier in the refreshed shortlist. Preserve that frontier for the
 // existing ledger-miss reviewer route; never turn it into generic replay or semantic widening.
@@ -2665,6 +2746,15 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "targeted source refresh requires a distinct recovery contract"};
     return {eligible: true, reason: "bounded S15 targeted source refresh", failureFingerprint, targetedSourceRefresh};
+  }
+  const targetedSourceReplenishment = targetedSourceReplenishmentEligibility({root: context.root, job, failure});
+  if (targetedSourceReplenishment && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "targeted source replenishment requires a newer engine commit"};
+    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "targeted source replenishment requires a distinct recovery contract"};
+    return {eligible: true, reason: "bounded S15 targeted source replenishment", failureFingerprint, targetedSourceReplenishment};
   }
   const actionSourceRepair = actionSourceRepairEligibility({root: context.root, job, failure});
   if (actionSourceRepair && hasProtectedApprovalAuthority(authority)) {
@@ -5111,11 +5201,16 @@ export class AutopilotSupervisor {
       // candidate pool. This is a one-shot production-recovery contract, not a second generic
       // S15 widening cycle: accepted candidates/evidence remain in the batch, source orders are
       // durable, and the next review marker names only candidates introduced by this refresh.
-      if (!dryRun && terminalRecovery?.reason === "bounded S15 targeted source refresh" && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
+      const targetedSourceReplenishmentRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment";
+      if (!dryRun && (terminalRecovery?.reason === "bounded S15 targeted source refresh" || targetedSourceReplenishmentRecovery) && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
         const repairFailure = job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
-        const scope = targetedSourceRefreshEligibility({root: this.root, job, failure: repairFailure});
+        const scope = targetedSourceReplenishmentRecovery
+          ? targetedSourceReplenishmentEligibility({root: this.root, job, failure: repairFailure})
+          : targetedSourceRefreshEligibility({root: this.root, job, failure: repairFailure});
         const candidatesFile = path.join(this.root, "assets/history/_review/candidates.json");
-        const sourceManifest = path.join(this.root, "assets/history/_review/targeted_source_refresh.json");
+        const sourceManifest = path.join(this.root, "assets/history/_review", targetedSourceReplenishmentRecovery ? "targeted_source_replenishment.json" : "targeted_source_refresh.json");
+        const sourceLabel = targetedSourceReplenishmentRecovery ? "targeted source replenishment" : "targeted source refresh";
+        const sourceTag = targetedSourceReplenishmentRecovery ? "targeted-source-replenishment" : "targeted-source-refresh";
         const candidatesBefore = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
         if (!scope || !candidatesBefore?.batchHash || candidatesBefore.batchHash !== scope.batchHash || candidatesBefore.episode !== job.episode) {
           this.persist(dir, job, {
@@ -5124,12 +5219,12 @@ export class AutopilotSupervisor {
             failure: {
               classification: "review-resourcing-exhausted",
               stage: "S15",
-              message: "bounded targeted source refresh is no longer current",
+              message: `bounded ${sourceLabel} is no longer current`,
               batchHash: candidatesBefore?.batchHash || repairFailure?.batchHash || null,
               recordedAt: this.timestamp(),
             },
           });
-          return {status: "failed-nonretryable", stage: "S15", reason: "targeted-source-refresh-not-current"};
+          return {status: "failed-nonretryable", stage: "S15", reason: `${sourceTag}-not-current`};
         }
         const existingManifest = (() => { try { return readJson(sourceManifest); } catch { return null; } })();
         const manifest = existingManifest?.schemaVersion === 1 && existingManifest.episode === job.episode &&
@@ -5146,7 +5241,7 @@ export class AutopilotSupervisor {
               refreshState: "pending",
               attempt: 1,
               maxAttempts: 1,
-              source: "supervisor-issued-bounded-targeted-source-refresh",
+               source: `supervisor-issued-bounded-${sourceTag}`,
               createdAt: this.timestamp(),
               names: scope.names,
               rows: scope.rows,
@@ -5171,7 +5266,7 @@ export class AutopilotSupervisor {
           const recoveryStage = map.stages?.find(candidate => candidate.id === stageId);
           if (!recoveryStage) {
             this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: `targeted source refresh stage ${stageId} is missing from EXECUTION_MAP`, recordedAt: this.timestamp()}});
-            return {status: "repair-required", reason: "targeted-source-refresh-map-missing"};
+             return {status: "repair-required", reason: `${sourceTag}-map-missing`};
           }
           const refreshed = this.executeWorkflow(recoveryStage, job, dir, policy);
           const deferred = refreshed?.status === "deferred-rate-limit" || refreshed?.providerDeferred === true || refreshed?.result?.status === 75 || refreshed?.classification === "provider-retryable";
@@ -5179,31 +5274,31 @@ export class AutopilotSupervisor {
             const deferredAt = refreshed.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: refreshed.nextEligibleAt, provider: refreshed.provider, nowMs: this.now()});
             this.persist(dir, job, {
               status: "claimed",
-              deferredWorker: {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: refreshed.provider || null, reason: refreshed.reason || "provider cooldown during targeted source refresh", recordedAt: this.timestamp()},
+               deferredWorker: {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: refreshed.provider || null, reason: refreshed.reason || `provider cooldown during ${sourceLabel}`, recordedAt: this.timestamp()},
               failure: null,
               terminalRecoveryProgress: {completedStageIds: [...completed], deferredStage: stageId},
             });
-            return {status: "deferred-rate-limit", stage: stageId, nextEligibleAt: deferredAt || null, provider: refreshed.provider || null, reason: "targeted-source-refresh-deferred"};
+             return {status: "deferred-rate-limit", stage: stageId, nextEligibleAt: deferredAt || null, provider: refreshed.provider || null, reason: `${sourceTag}-deferred`};
           }
           if (!refreshed?.ok) {
             const classification = refreshed?.classification || "nonretryable";
             this.persist(dir, job, {status: statusForFailure(classification), deferredWorker: null, failure: {classification, stage: stageId, message: refreshed?.error || "bounded targeted source refresh failed", recordedAt: this.timestamp()}, terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: stageId}});
-            return {status: statusForFailure(classification), stage: stageId, reason: "targeted-source-refresh-failed"};
+             return {status: statusForFailure(classification), stage: stageId, reason: `${sourceTag}-failed`};
           }
           completed.add(stageId);
           this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: stageId, terminalRecoveryProgress: {completedStageIds: [...completed]}});
           if (typeof this.executor.refreshCursor === "function") {
             const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
             if (!cursorAfterRecovery?.ok) {
-              this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: stageId, message: cursorAfterRecovery?.error || "cursor refresh failed after targeted source refresh", recordedAt: this.timestamp()}});
-              return {status: "repair-required", reason: "targeted-source-refresh-cursor-failed"};
+               this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: stageId, message: cursorAfterRecovery?.error || `cursor refresh failed after ${sourceLabel}`, recordedAt: this.timestamp()}});
+               return {status: "repair-required", reason: `${sourceTag}-cursor-failed`};
             }
           }
         }
         const candidatesAfter = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
         if (!candidatesAfter?.batchHash || candidatesAfter.episode !== job.episode) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S12", message: "targeted source refresh did not produce a current candidate batch", recordedAt: this.timestamp()}});
-          return {status: "repair-required", reason: "targeted-source-refresh-batch-missing"};
+           return {status: "repair-required", reason: `${sourceTag}-batch-missing`};
         }
         const canonicalCandidateIdentity = candidate => String(candidate?.downloadUrl || candidate?.recordUrl || candidate?.id || "").trim();
         const freshByName = new Map();
@@ -5218,7 +5313,7 @@ export class AutopilotSupervisor {
           }).slice(0, 5);
           if (fresh.length) freshByName.set(name, fresh);
         }
-        const freshPairs = [...freshByName.entries()].flatMap(([name, candidates]) => candidates.map(candidate => ({name, candidateId: candidate.id, reason: "targeted-source-refresh"})));
+        const freshPairs = [...freshByName.entries()].flatMap(([name, candidates]) => candidates.map(candidate => ({name, candidateId: candidate.id, reason: sourceTag})));
         const freshNames = [...freshByName.keys()].sort();
         const sourceCompletion = {
           ...manifest,
@@ -5245,19 +5340,19 @@ export class AutopilotSupervisor {
               failure: {
                 classification: "engine-not-ready",
                 stage: "S14",
-                message: "targeted source refresh cannot extend a foreign or malformed current shortlist",
+                message: `${sourceLabel} cannot extend a foreign or malformed current shortlist`,
                 recordedAt: this.timestamp(),
               },
-              terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: "targeted-source-refresh-shortlist"},
+              terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: `${sourceTag}-shortlist`},
             });
-            return {status: "repair-required", stage: "S14", reason: "targeted-source-refresh-shortlist-invalid"};
+            return {status: "repair-required", stage: "S14", reason: `${sourceTag}-shortlist-invalid`};
           }
           atomicJson(shortlistFile, mergedShortlist);
           const materialized = this.executeWorkflow({
-            id: "S14-targeted-source-refresh-artifacts",
+            id: `S14-${sourceTag}-artifacts`,
             persistentSupervisor: {
               workflow: [{
-                id: "targeted-source-refresh-artifacts",
+                id: `${sourceTag}-artifacts`,
                 kind: "media-review-artifacts",
                 packageScript: "history:strips",
                 args: [],
@@ -5270,30 +5365,36 @@ export class AutopilotSupervisor {
             const deferredAt = deferred ? (materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: materialized.nextEligibleAt, provider: materialized.provider, nowMs: this.now()})) : null;
             this.persist(dir, job, {
               status: deferred ? "claimed" : statusForFailure(classification),
-              deferredWorker: deferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: materialized.provider || null, reason: materialized.reason || "provider cooldown during targeted source refresh artifact materialization", recordedAt: this.timestamp()} : null,
-              failure: deferred ? null : {classification, stage: "S14", message: materialized?.error || "targeted source refresh artifact materialization failed", recordedAt: this.timestamp()},
-              terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: "targeted-source-refresh-artifacts"},
+              deferredWorker: deferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: materialized.provider || null, reason: materialized.reason || `provider cooldown during ${sourceLabel} artifact materialization`, recordedAt: this.timestamp()} : null,
+              failure: deferred ? null : {classification, stage: "S14", message: materialized?.error || `${sourceLabel} artifact materialization failed`, recordedAt: this.timestamp()},
+              terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: `${sourceTag}-artifacts`},
             });
-            return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: "targeted-source-refresh-artifacts-failed", nextEligibleAt: deferredAt || null};
+            return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: `${sourceTag}-artifacts-failed`, nextEligibleAt: deferredAt || null};
           }
         }
         const sourceOrderOwner = "autopilot-supervisor";
         const sourceOrderIds = new Set(manifest.rows.map(row => `${row.name}\u0000${row.provider}\u0000${row.queryHash}`));
         for (const order of readyWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId}).filter(candidate => candidate.type === "ACQUIRE_SOURCE_CANDIDATES" && candidate.inputs?.batchHash === scope.batchHash && sourceOrderIds.has(`${candidate.inputs?.beat}\u0000${candidate.inputs?.provider}\u0000${candidate.inputs?.queryHash}`))) {
           claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOrderOwner});
-          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOrderOwner, result: {status: "materialized", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash}, evidence: ["assets/history/_review/targeted_source_refresh.json", "assets/history/_review/candidates.json"]});
+          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOrderOwner, result: {status: "materialized", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash}, evidence: [path.relative(this.root, sourceManifest).replaceAll("\\", "/"), "assets/history/_review/candidates.json"]});
         }
         const frontierFile = path.join(this.root, "assets/history/_review/frontier_expansion.json");
-        atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: candidatesAfter.batchHash, requestedBy: "supervisor bounded targeted source refresh", requestedAt: this.timestamp(), pairs: freshPairs, assignmentPairs: [], semanticPairs: freshPairs});
+        atomicJson(frontierFile, {schemaVersion: 1, episode: job.episode, batchHash: candidatesAfter.batchHash, requestedBy: `supervisor bounded ${sourceLabel}`, requestedAt: this.timestamp(), pairs: freshPairs, assignmentPairs: [], semanticPairs: freshPairs});
         const sparseReviewFile = path.join(this.root, "assets/history/_review/typed_frontier_review.json");
-        if (freshNames.length) atomicJson(sparseReviewFile, {schemaVersion: 1, mode: "frontier", episode: job.episode, batchHash: candidatesAfter.batchHash, names: freshNames, requestedAt: this.timestamp(), reviewScope: "targeted-source-refresh", hydrateLedger: false, source: "bounded-targeted-source-refresh"});
+        if (freshNames.length) atomicJson(sparseReviewFile, {schemaVersion: 1, mode: "frontier", episode: job.episode, batchHash: candidatesAfter.batchHash, names: freshNames, requestedAt: this.timestamp(), reviewScope: sourceTag, hydrateLedger: false, source: `bounded-${sourceTag}`});
         const freshWorkOrderStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: candidatesAfter.batchHash, frontierPairs: freshPairs, queues: {semantic: [], assignmentConflict: []}});
         const nextTyped = {
           ...(job.state?.qualityGapRecovery?.typedRecovery || {}),
-          status: freshNames.length ? "frontier-materialized" : "source-refresh-exhausted",
-          sourceRefreshAttempts: Number(job.state?.qualityGapRecovery?.typedRecovery?.sourceRefreshAttempts || 0) + 1,
-          sourceRefreshFingerprint: scope.fingerprint,
-          sourceRefreshNames: scope.names,
+          status: freshNames.length ? "frontier-materialized" : (targetedSourceReplenishmentRecovery ? "source-replenishment-exhausted" : "source-refresh-exhausted"),
+          ...(targetedSourceReplenishmentRecovery ? {
+            sourceReplenishmentAttempts: Number(job.state?.qualityGapRecovery?.typedRecovery?.sourceReplenishmentAttempts || 0) + 1,
+            sourceReplenishmentFingerprint: scope.fingerprint,
+            sourceReplenishmentNames: scope.names,
+          } : {
+            sourceRefreshAttempts: Number(job.state?.qualityGapRecovery?.typedRecovery?.sourceRefreshAttempts || 0) + 1,
+            sourceRefreshFingerprint: scope.fingerprint,
+            sourceRefreshNames: scope.names,
+          }),
           freshNames,
           freshCandidateCount: freshPairs.length,
           sourceRefreshFile: path.relative(this.root, sourceManifest).replaceAll("\\", "/"),
@@ -5306,18 +5407,22 @@ export class AutopilotSupervisor {
           const failureRecord = {
             classification: "review-resourcing-exhausted",
             stage: "S15",
-            message: "bounded targeted source refresh produced no new canonical candidates",
+            message: `bounded ${sourceLabel} produced no new canonical candidates`,
             batchHash: candidatesAfter.batchHash,
             gapFile: repairFailure?.gapFile || "assets/history/_review/shortlist_gaps.json",
             recordedAt: this.timestamp(),
           };
-          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: failureRecord, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), targetedSourceRefresh: true, sourceNames: scope.names}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, targetedSourceRefresh: {status: "completed-no-new-candidates", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, completedAt: this.timestamp()}}});
-          const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "targeted source refresh produced no new candidates"});
-          if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: "targeted-source-refresh-no-new-candidates"};
-          return {status: "failed-nonretryable", stage: "S15", reason: "targeted-source-refresh-no-new-candidates", sourceNames: scope.names};
+          const recoveryKey = targetedSourceReplenishmentRecovery ? "targetedSourceReplenishment" : "targetedSourceRefresh";
+          const recoveryState = {status: "completed-no-new-candidates", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, completedAt: this.timestamp(), recoveryContract: scope.recoveryContract || null, requiresTransmissionAuthorization: scope.requiresTransmissionAuthorization !== false};
+          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: failureRecord, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), [recoveryKey]: true, sourceNames: scope.names}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, [recoveryKey]: recoveryState}});
+          const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: `${sourceLabel} produced no new candidates`});
+          if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: `${sourceTag}-no-new-candidates`};
+          return {status: "failed-nonretryable", stage: "S15", reason: `${sourceTag}-no-new-candidates`, sourceNames: scope.names};
         }
-        this.persist(dir, job, {status: "claimed", deferredWorker: null, failure: null, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), targetedSourceRefresh: true, sourceNames: scope.names, freshNames}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, targetedSourceRefresh: {status: "completed", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, freshNames, freshCandidateCount: freshPairs.length, completedAt: this.timestamp()}}});
-        return {status: "progressed", stage: "S14", nextStage: "S15", targetedSourceRefresh: true, sourceNames: scope.names, freshNames, freshCandidateCount: freshPairs.length, candidateBatchHash: candidatesAfter.batchHash};
+        const recoveryKey = targetedSourceReplenishmentRecovery ? "targetedSourceReplenishment" : "targetedSourceRefresh";
+        const recoveryState = {status: "completed", requestBatchHash: scope.batchHash, resultingBatchHash: candidatesAfter.batchHash, names: scope.names, freshNames, freshCandidateCount: freshPairs.length, completedAt: this.timestamp(), recoveryContract: scope.recoveryContract || null, requiresTransmissionAuthorization: scope.requiresTransmissionAuthorization !== false};
+        this.persist(dir, job, {status: "claimed", deferredWorker: null, failure: null, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: [...completed], completedAt: this.timestamp(), [recoveryKey]: true, sourceNames: scope.names, freshNames}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: candidatesAfter.batchHash, typedRecovery: nextTyped, [recoveryKey]: recoveryState}});
+        return {status: "progressed", stage: "S14", nextStage: "S15", [recoveryKey]: true, sourceNames: scope.names, freshNames, freshCandidateCount: freshPairs.length, candidateBatchHash: candidatesAfter.batchHash};
       }
       // One named physical-action residual may require a genuinely new source after the local
       // current-batch pool is exhausted. Issue at most one exact provider/query manifest, run the

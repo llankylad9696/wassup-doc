@@ -491,17 +491,17 @@ const actionSourceRepairByName = actionSourceRepairDoc?.byName || new Map();
 // names only the exact beat/provider/query rows authorized by the supervisor, preserves the
 // prior candidate pool, and is inert unless it is bound to the immutable current batch.
 const targetedSourceRefreshFile = path.join(REVIEW, "targeted_source_refresh.json");
-const targetedSourceRefreshDoc = (() => {
-  if (!fs.existsSync(targetedSourceRefreshFile) || !priorCandidates?.batchHash) return null;
+const readTargetedSourceManifest = (file, acceptedRole) => {
+  if (!fs.existsSync(file) || !priorCandidates?.batchHash) return null;
   try {
-    const value = readJson(targetedSourceRefreshFile);
+    const value = readJson(file);
     if (value?.schemaVersion !== 1 || value.episode !== plan.episode ||
         value.requestBatchHash !== priorCandidates.batchHash || value.refreshState !== "pending" ||
         Number(value.attempt) !== 1 || Number(value.maxAttempts) !== 1 ||
         !Array.isArray(value.rows) || !value.rows.length || value.rows.length > 24) return null;
     const rows = value.rows.filter(row => row && typeof row.name === "string" && row.name &&
       typeof row.provider === "string" && row.provider && typeof row.query === "string" &&
-      row.query.trim().length >= 12 && Number(row.queryPass) === 4 && row.queryRole === "targeted-source-refresh");
+      row.query.trim().length >= 12 && Number(row.queryPass) === 4 && row.queryRole === acceptedRole);
     if (!rows.length || rows.length !== value.rows.length) return null;
     const byName = new Map();
     for (const row of rows) {
@@ -513,8 +513,13 @@ const targetedSourceRefreshDoc = (() => {
     }
     return byName.size ? {...value, rows, byName} : null;
   } catch { return null; }
-})();
+};
+const targetedSourceRefreshDoc = readTargetedSourceManifest(targetedSourceRefreshFile, "targeted-source-refresh");
+const targetedSourceReplenishmentFile = path.join(REVIEW, "targeted_source_replenishment.json");
+const targetedSourceReplenishmentDoc = readTargetedSourceManifest(targetedSourceReplenishmentFile, "targeted-source-replenishment");
 const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map();
+const targetedSourceReplenishmentByName = targetedSourceReplenishmentDoc?.byName || new Map();
+const targetedSourceRequestByName = targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentByName;
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
   if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
@@ -701,8 +706,8 @@ async function buildCandidates() {
   // A valid sparse coverage manifest supersedes the broader review-gap hint for this pass.  The
   // other semantic/assignment gaps remain untouched and are reused verbatim; only the manifest's
   // named beats are allowed to invalidate reuse and enter the S12 repair route.
-const gapNames = targetedSourceRefreshByName.size
-  ? new Set(targetedSourceRefreshByName.keys())
+const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmentByName.size)
+  ? new Set((targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentByName).keys())
   : coverageRepairByName.size
     ? new Set(coverageRepairByName.keys())
     : actionSourceRepairByName.size
@@ -912,12 +917,13 @@ const gapNames = targetedSourceRefreshByName.size
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
     const coverageRepair = coverageRepairByName.get(item.name);
     const actionSourceRepair = actionSourceRepairByName.get(item.name);
-    const targetedSourceRefresh = targetedSourceRefreshByName.get(item.name);
+    const targetedSourceRefresh = targetedSourceRequestByName.get(item.name);
     if ([coverageRepair, actionSourceRepair, targetedSourceRefresh].filter(Boolean).length > 1)
       throw new Error(`${item.name}: source repair scopes cannot overlap`);
     const repairBatchBound = Boolean(coverageRepair && coverageRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const actionSourceBatchBound = Boolean(actionSourceRepair && actionSourceRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
-    const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh && targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
+    const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh &&
+      (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
     const retryKeys = new Set([
       ...(coverageRepair?.missingAttempts || []),
       ...(actionSourceRepair || []),

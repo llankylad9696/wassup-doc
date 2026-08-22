@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -174,9 +174,11 @@ assert.match(supervisorSource, /bounded S15 action-window transmission recovery/
 assert.match(supervisorSource, /bounded S15 action-window admissibility repair/, "native action-window schema repair has an explicit bounded route");
 assert.match(supervisorSource, /targetedSourceRefreshEligibility/, "current-batch source replenishment has a typed eligibility boundary");
 assert.match(supervisorSource, /bounded S15 targeted source refresh/, "targeted source replenishment is distinct from generic S15 replay");
+assert.match(supervisorSource, /bounded S15 targeted source replenishment/, "consumed source coverage gets a distinct one-shot replenishment contract");
 assert.match(supervisorSource, /ACQUIRE_SOURCE_CANDIDATES/, "targeted source replenishment is represented as a durable source-acquisition work order");
 assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows carry a distinct non-replay query role");
-assert.match(sourcingSource, /const gapNames = targetedSourceRefreshByName\.size/, "targeted source refresh takes precedence over the broader historical gap hint");
+assert.match(sourcingSource, /targeted-source-replenishment/, "source replenishment rows use a distinct query role and manifest");
+assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.size \|\| targetedSourceReplenishmentByName\.size\)/, "targeted source scopes take precedence over the broader historical gap hint");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
   const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
@@ -224,6 +226,51 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   const legacyArtifactTerminalJob={...artifactFailureJob,state:{...artifactFailureJob.state,status:"failed-nonretryable",failure:{stage:"S14",classification:"nonretryable",message:"history:strips exit: exit 1",recordedAt:"2026-08-20T00:00:00.000Z",gapTaxonomy:{videoActionWindowMissing:0,reviewNotCompleted:0}}}};
   assert.equal(terminalRepairEligibility(legacyArtifactTerminalJob,targetedAuthority,{root:fixtureRoot}).reason,"bounded S15 targeted source-refresh artifact follow-up","artifact follow-up derives its batch from the immutable refresh receipt when the child failure predates batch propagation");
   fs.rmSync(fixtureRoot, {recursive:true, force:true});
+}
+// A consumed source-refresh allowance may reopen only the current non-action source gaps under
+// the distinct replenishment contract. The action-window row, accepted candidate identities and
+// transmission authority remain outside that scope.
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-replenishment-"));
+  const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
+  const batchHash = "a".repeat(64);
+  const names = ["assignment-one", "semantic-two", "action-three"];
+  const items = Object.fromEntries(names.map(name => [name, {
+    mediaType: "image", expectedProviders: ["pexels", "pixabay"], mustShow: ["truthful package context"],
+    visualIntent: "Show the exact package context without invented branding", intendedUse: "A truthful package context image",
+    narrativeContext: "The narrator explains the current product evidence and its source context.",
+    candidates: [{id: `${name}:old`, provider: "pexels", downloadUrl: `https://example.invalid/${name}/old.jpg`}],
+  }]));
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items});
+  writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash, gaps: [
+    {name: "assignment-one", classification: "review_not_completed", reason: "no final assignment was proven for this allocation"},
+    {name: "semantic-two", classification: "review_not_completed", reason: "different media is required for this allocation"},
+    {name: "action-three", classification: "video_action_window_missing", reason: "model reported an unusable actionVisibleFrom/actionVisibleUntil window"},
+  ]});
+  writeFixture("build/config/provider_registry.json", {providers: [{id: "pexels", enabled: true, capabilities: ["image"]}, {id: "pixabay", enabled: true, capabilities: ["image"]}]});
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T03:00:00.000Z", engineContract: {commit: "prior-source-engine"}, gapTaxonomy: {videoActionWindowMissing: 1, providerDeferred: 0, reviewNotCompleted: 2}};
+  const job = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S14", failure, qualityGapRecovery: {
+    aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash, coverageIncomplete: true,
+    coverageRecovery: {attempts: 1, maxAttempts: 1, gaps: names},
+    targetedSourceRefresh: {status: "completed-no-new-candidates", names, resultingBatchHash: batchHash, freshCandidateCount: 0},
+    gaps: names.map(name => ({name, classification: {kind: "provider-coverage-incomplete"}})),
+    typedRecovery: {status: "exhausted", sourceReplenishmentAttempts: 0},
+  }}};
+  const before = fs.readFileSync(path.join(fixtureRoot, "assets/history/_review/candidates.json"), "utf8");
+  const scope = targetedSourceReplenishmentEligibility({root: fixtureRoot, job, failure});
+  assert.deepEqual(scope?.names, ["assignment-one", "semantic-two"], "replenishment excludes the action-window row");
+  assert.equal(scope?.rows.length, 4, "replenishment creates two bounded source lanes per exact non-action gap");
+  assert(scope.rows.every(row => row.queryRole === "targeted-source-replenishment" && row.queryPass === 4 && row.priorCandidateIds.length === 1), "replenishment rows carry a distinct role and preserve old candidate ids");
+  assert.equal(scope?.requiresTransmissionAuthorization, false, "source replenishment does not grant media transmission");
+  assert.equal(fs.readFileSync(path.join(fixtureRoot, "assets/history/_review/candidates.json"), "utf8"), before, "eligibility does not mutate historical candidates");
+  const authority = {ok: true, commit: "new-source-replenishment-engine", pinnedAt: Date.parse("2026-08-22T03:05:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 targeted source replenishment", "new source replenishment has a distinct production-recovery reason");
+  assert.equal(terminalRepairEligibility(job, {...authority, recoveryCapabilities: []}, {root: fixtureRoot}).eligible, false, "build-only authority cannot reopen replenishment");
+  assert.equal(terminalRepairEligibility(job, {...authority, commit: "prior-source-engine"}, {root: fixtureRoot}).reason, "targeted source replenishment requires a distinct recovery contract", "the same source engine cannot self-reopen the boundary");
+  const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, sourceReplenishmentAttempts: 1}}}};
+  assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: consumed, failure}), null, "replenishment is one-shot");
+  assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 targeted source replenishment"), true, "replenishment is wired through the typed recovery manifest boundary");
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
 // A consumed assignment/action pass must not strand an independent, current-batch
 // review-not-completed checkpoint frontier. The checkpoint route remains bounded and must
