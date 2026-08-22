@@ -21,6 +21,7 @@ assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only
 assert.match(supervisorSource, /names: sparseNames, hydrateLedger: false, narrowedAt:/, "narrowing a hydrated marker back to the exact frontier re-enables provider review for ledger misses");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier" && !marker\.hydrateLedger && !sparseNames\.length/, "an exact current frontier prevents broad ledger-hydration expansion");
 assert.match(supervisorSource, /bounded S15 exact frontier scope recovery/, "exact current frontier recovery has an explicit bounded reason");
+assert.match(supervisorSource, /sourceRefreshLedgerContinuation/, "stale source-gap projections are rebound to the refreshed candidate batch only for the exact ledger-miss continuation");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "exact-frontier-scope-recovery-"));
   const batchHash = "d".repeat(64), name = "frontier-beat", candidateId = "pexels:frontier";

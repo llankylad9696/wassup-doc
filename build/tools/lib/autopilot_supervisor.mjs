@@ -5083,10 +5083,13 @@ export class AutopilotSupervisor {
       let typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || null;
       if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
-        const candidateItems = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; } catch { return {}; } })();
+        const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json")); } catch { return null; } })();
+        const candidateItems = candidateSheet?.items || {};
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
         const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
-        const batchHash = currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
+        const sourceRefreshLedgerContinuation = terminalRecovery?.reason === "bounded S15 targeted source-refresh ledger-miss continuation" &&
+          candidateSheet?.batchHash === job.state?.qualityGapRecovery?.targetedSourceRefresh?.resultingBatchHash;
+        const batchHash = sourceRefreshLedgerContinuation ? candidateSheet.batchHash : (currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null);
         const recoveryFile = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         atomicJson(recoveryFile, {
           schemaVersion: 1,
