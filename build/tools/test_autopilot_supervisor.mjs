@@ -69,6 +69,14 @@ assert.match(supervisorSource, /sourceRefreshLedgerContinuation/, "stale source-
   assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 targeted source-refresh ledger-miss continuation", "a newer recovery contract reopens only the no-new source-refresh ledger frontier");
   writeFixture("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {[name]: [{id: candidateId, selection: {status: "PASS"}}]}});
   assert.equal(targetedSourceRefreshLedgerMissEligibility({root: fixtureRoot, job, failure}), null, "an admitted verdict closes the source-refresh ledger-miss continuation");
+  writeFixture("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  writeFixture("assets/history/_review/typed_review_gap_recovery.json", {schemaVersion: 1, episode: "EP002", batchHash: "e".repeat(64), queues: {semantic: [{name, candidateId}]}});
+  const manifestRepairFailure = {...failure, message: "typed review-gap recovery manifest is missing or not current"};
+  const manifestRepairJob = {...job, state: {...job.state, failure: manifestRepairFailure, terminalRecovery: {reason: "bounded S15 targeted source-refresh ledger-miss continuation", authorityCommit: "older-contract"}}};
+  assert.deepEqual(targetedSourceRefreshLedgerMissEligibility({root: fixtureRoot, job: manifestRepairJob, failure: manifestRepairFailure})?.pairs, [{name, candidateId, reason: "typed-semantic-ledger-miss"}], "stale recovery manifest may be rebuilt for the exact current-batch ledger miss");
+  assert.equal(terminalRepairEligibility(manifestRepairJob, authority, {root: fixtureRoot}).reason, "bounded S15 targeted source-refresh ledger-miss continuation", "manifest repair remains bounded to the current source-refresh ledger frontier");
+  writeFixture("assets/history/_review/typed_review_gap_recovery.json", {schemaVersion: 1, episode: "EP002", batchHash, queues: {semantic: [{name, candidateId}]}});
+  assert.equal(targetedSourceRefreshLedgerMissEligibility({root: fixtureRoot, job: manifestRepairJob, failure: manifestRepairFailure}), null, "a current recovery manifest cannot be rebuilt repeatedly under the same state");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
 {

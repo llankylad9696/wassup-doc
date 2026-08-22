@@ -1942,14 +1942,18 @@ export function targetedSourceRefreshEligibility({root, job, failure = job?.stat
 // existing ledger-miss reviewer route; never turn it into generic replay or semantic widening.
 export function targetedSourceRefreshLedgerMissEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+  const isNoNewFailure = failure?.message === "bounded targeted source refresh produced no new canonical candidates";
+  const isManifestRepairFailure = failure?.message === "typed review-gap recovery manifest is missing or not current";
+  const expectedBatchHash = isNoNewFailure ? failure?.batchHash : targeted.resultingBatchHash;
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
       failure?.classification !== "review-resourcing-exhausted" ||
-      failure?.message !== "bounded targeted source refresh produced no new canonical candidates" ||
-      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+      !isNoNewFailure && !isManifestRepairFailure ||
+      !/^[a-f0-9]{64}$/i.test(String(expectedBatchHash || "")) ||
       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
-      targeted.status !== "completed-no-new-candidates" || targeted.resultingBatchHash !== failure.batchHash ||
-      Number(targeted.freshCandidateCount || 0) !== 0 || typed.status !== "source-refresh-exhausted" ||
-      state.terminalRecovery?.reason === "bounded S15 targeted source-refresh ledger-miss continuation" ||
+      targeted.status !== "completed-no-new-candidates" || targeted.resultingBatchHash !== expectedBatchHash ||
+      Number(targeted.freshCandidateCount || 0) !== 0 || !["source-refresh-exhausted", "manifested"].includes(typed.status) ||
+      isNoNewFailure && state.terminalRecovery?.reason === "bounded S15 targeted source-refresh ledger-miss continuation" ||
+      isManifestRepairFailure && state.terminalRecovery?.reason !== "bounded S15 targeted source-refresh ledger-miss continuation" ||
       Number(targeted.ledgerMissContinuationAttempts || 0) >= 1 || state.deferredWorker || quality.transportDeferred ||
       Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
       Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
@@ -1958,13 +1962,18 @@ export function targetedSourceRefreshLedgerMissEligibility({root, job, failure =
     const shortlist = readJson(path.join(root, "assets/history/_review/shortlist.json"));
     const gaps = readJson(path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/")));
     const sourceManifest = readJson(path.join(root, "assets/history/_review/targeted_source_refresh.json"));
+    const recoveryManifestPath = path.join(root, "assets/history/_review/typed_review_gap_recovery.json");
+    const recoveryManifest = isManifestRepairFailure && fs.existsSync(recoveryManifestPath)
+      ? readJson(recoveryManifestPath)
+      : null;
     const selectionsPath = path.join(root, "assets/history/_review/selections.json");
     const selections = fs.existsSync(selectionsPath) ? readJson(selectionsPath) : null;
-    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
-        shortlist?.episode !== job.episode || shortlist.batchHash !== failure.batchHash ||
+    if (candidates?.episode !== job.episode || candidates.batchHash !== expectedBatchHash ||
+        shortlist?.episode !== job.episode || shortlist.batchHash !== expectedBatchHash ||
         gaps?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(gaps.batchHash || "")) ||
         sourceManifest?.episode !== job.episode || sourceManifest.requestBatchHash !== gaps.batchHash ||
-        sourceManifest.resultingBatchHash !== failure.batchHash || sourceManifest.refreshState !== "completed" ||
+        sourceManifest.resultingBatchHash !== expectedBatchHash || sourceManifest.refreshState !== "completed" ||
+        isManifestRepairFailure && recoveryManifest?.batchHash === expectedBatchHash ||
         !Array.isArray(gaps.gaps)) return null;
     const allowedNames = new Set(Array.isArray(targeted.names) ? targeted.names : []);
     const pairs = [];
@@ -1981,7 +1990,7 @@ export function targetedSourceRefreshLedgerMissEligibility({root, job, failure =
     }
     const unique = [...new Map(pairs.map(pair => [`${pair.name}\u0000${pair.candidateId}`, pair])).values()];
     if (!unique.length) return null;
-    return {batchHash: failure.batchHash, names: [...new Set(unique.map(pair => pair.name))].sort(), pairs: unique};
+    return {batchHash: expectedBatchHash, names: [...new Set(unique.map(pair => pair.name))].sort(), pairs: unique};
   } catch { return null; }
 }
 
@@ -2317,6 +2326,11 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   }
   const targetedSourceRefreshLedgerMiss = targetedSourceRefreshLedgerMissEligibility({root: context.root, job, failure});
   if (targetedSourceRefreshLedgerMiss && hasProtectedApprovalAuthority(authority)) {
+    if (failure.message === "typed review-gap recovery manifest is missing or not current") {
+      if (state.terminalRecovery?.authorityCommit === authority.commit)
+        return {eligible: false, reason: "targeted source-refresh ledger-miss manifest repair already attempted under this authority"};
+      return {eligible: true, reason: "bounded S15 targeted source-refresh ledger-miss continuation", failureFingerprint, targetedSourceRefreshLedgerMiss};
+    }
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "targeted source-refresh ledger-miss continuation requires a newer engine commit"};
@@ -5081,7 +5095,14 @@ export class AutopilotSupervisor {
       // surface the aggregate boundary directly; each child queue can then be
       // reopened by its own bounded recovery contract.
       let typedRecoveryState = job.state?.qualityGapRecovery?.typedRecovery || null;
-      if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (!["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
+      const sourceRefreshLedgerManifestNeedsRebuild = !dryRun && terminalRecovery?.reason === "bounded S15 targeted source-refresh ledger-miss continuation" && typedRecoveryState?.status === "manifested" && (() => {
+        try {
+          const currentCandidates = readJson(path.join(this.root, "assets/history/_review/candidates.json"));
+          const currentManifest = readJson(path.join(this.root, "assets/history/_review/typed_review_gap_recovery.json"));
+          return currentManifest?.batchHash !== currentCandidates?.batchHash;
+        } catch { return true; }
+      })();
+      if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (sourceRefreshLedgerManifestNeedsRebuild || !["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json")); } catch { return null; } })();
         const candidateItems = candidateSheet?.items || {};
