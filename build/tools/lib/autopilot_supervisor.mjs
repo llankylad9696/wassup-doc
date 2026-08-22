@@ -2087,7 +2087,7 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
     : readTargetedSourceReplenishmentRecovery(root);
   const completedSourceReplenishment = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
     progress.targetedSourceReplenishment && progress.completedAt;
-  const completedSourceReplenishmentContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation" &&
+  const completedSourceReplenishmentContinuation = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation"].includes(state.terminalRecovery?.reason) &&
     ((progress.targetedSourceReplenishmentContinuation && progress.completedAt) ||
       (quality.targetedSourceReplenishmentContinuation?.status === "completed" &&
         recovery?.currentPhase === "completed" && recovery?.terminalResult?.status === "completed"));
@@ -2404,12 +2404,22 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
 // recovery claim has already replaced the active receipt. Reconstruct only the immutable
 // original S15 boundary for that exact message, batch and recovery reason; arbitrary failures
 // remain ineligible and no runtime evidence is rewritten.
-export function reconstructTargetedSourceReplenishmentFailure({job} = {}) {
+export function reconstructTargetedSourceReplenishmentFailure({job, root = null} = {}) {
   const state = job?.state || {};
   const current = state.failure || job?.failure;
   if (current?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld") return current;
-  if (current?.message !== "bounded targeted source replenishment is no longer current" ||
-      state.terminalRecovery?.reason !== "bounded S15 targeted source replenishment") return null;
+  const baseWrapper = current?.message === "bounded targeted source replenishment is no longer current";
+  const continuationWrapper = current?.message === "bounded targeted source replenishment continuation is no longer current";
+  if ((!baseWrapper && !continuationWrapper) ||
+      (baseWrapper && state.terminalRecovery?.reason !== "bounded S15 targeted source replenishment") ||
+      (continuationWrapper && !["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation"].includes(state.terminalRecovery?.reason)) ||
+      (continuationWrapper && state.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status !== "completed") ||
+      !/^[a-f0-9]{64}$/i.test(String(current?.batchHash || ""))) return null;
+  if (continuationWrapper && root) {
+    const recovery = readTargetedSourceReplenishmentRecovery(root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE);
+    if (!recovery || recovery.episode !== job?.episode || recovery.currentPhase !== "completed" ||
+        recovery.terminalResult?.status !== "completed" || recovery.terminalResult?.resultingBatchHash !== current.batchHash) return null;
+  }
   return [...(state.failureHistory || [])].reverse().find(entry =>
     entry?.stage === "S15" &&
     entry?.classification === "review-resourcing-exhausted" &&
@@ -2854,7 +2864,7 @@ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?
 export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {};
   let failure = state.failure || job?.failure;
-  const reconstructedTargetedSourceReplenishmentFailure = reconstructTargetedSourceReplenishmentFailure({job});
+  const reconstructedTargetedSourceReplenishmentFailure = reconstructTargetedSourceReplenishmentFailure({job, root: context.root});
   if (reconstructedTargetedSourceReplenishmentFailure) failure = reconstructedTargetedSourceReplenishmentFailure;
   if (state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up") {
     const reconstructedFollowupFailure = targetedSourceRefreshFollowupFailure({job});
@@ -2880,20 +2890,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (isCursorProjectionOnlyAuthority(authority))
     return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
-  const activeTargetedSourceReplenishment = targetedSourceReplenishmentRecoveryMigrationScope({root: context.root, job});
-  if (activeTargetedSourceReplenishment && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
-      state.terminalRecovery.authorityCommit && hasProtectedApprovalAuthority(authority)) {
-    return {
-      eligible: true,
-      reason: "bounded S15 targeted source replenishment",
-      failureFingerprint: state.terminalRecovery.failureFingerprint || activeTargetedSourceReplenishment.fingerprint,
-      targetedSourceReplenishment: activeTargetedSourceReplenishment,
-      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
-    };
-  }
-  // A completed source continuation publishes an exact fresh-candidate review frontier. Once
-  // that frontier is current, its review-only continuation must win over any source-replenishment
-  // projection that can still be reconstructed from the same failure state.
+  // A completed source continuation publishes an exact fresh-candidate review frontier. Check it
+  // before any source-replenishment projection so the same terminal failure cannot reopen S12-S14.
   const targetedSourceReviewContinuation = targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
   if (targetedSourceReviewContinuation && ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
       state.terminalRecovery.authorityCommit && state.terminalRecovery.authorityCommit !== authority.commit && hasProtectedApprovalAuthority(authority)) {
@@ -2905,6 +2903,17 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       recoveryContract: state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation"
         ? S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT
         : (targetedSourceReviewContinuation.recoveryContract || S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT),
+    };
+  }
+  const activeTargetedSourceReplenishment = targetedSourceReplenishmentRecoveryMigrationScope({root: context.root, job});
+  if (activeTargetedSourceReplenishment && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+      state.terminalRecovery.authorityCommit && hasProtectedApprovalAuthority(authority)) {
+    return {
+      eligible: true,
+      reason: "bounded S15 targeted source replenishment",
+      failureFingerprint: state.terminalRecovery.failureFingerprint || activeTargetedSourceReplenishment.fingerprint,
+      targetedSourceReplenishment: activeTargetedSourceReplenishment,
+      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
     };
   }
   const targetedSourceReplenishmentContinuation = targetedSourceReplenishmentContinuationEligibility({root: context.root, job, failure});
@@ -4643,7 +4652,11 @@ export class AutopilotSupervisor {
       }
       if (step.packageScript) {
         if (step.packageScript === "media:review:llm") {
-          const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode});
+          const continuationRecovery = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job.state?.terminalRecovery?.reason) ||
+            job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed"
+            ? readTargetedSourceReplenishmentRecovery(this.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE)
+            : null;
+          const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode, recovery: continuationRecovery || undefined});
           if (exactTargetedFrontier?.blocked) {
             return {ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason};
           }
@@ -5607,8 +5620,9 @@ export class AutopilotSupervisor {
       const targetedSourceReplenishmentRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment";
       const targetedSourceReplenishmentContinuationRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation";
       const boundedSourceReplenishmentRecovery = targetedSourceReplenishmentRecovery || targetedSourceReplenishmentContinuationRecovery;
-      if (!dryRun && (terminalRecovery?.reason === "bounded S15 targeted source refresh" || boundedSourceReplenishmentRecovery) && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
-        const repairFailure = reconstructTargetedSourceReplenishmentFailure({job}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
+      const repairFailure = reconstructTargetedSourceReplenishmentFailure({job, root: this.root}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery?.failureRecordedAt) || null;
+      const exactReviewContinuation = targetedSourceReviewContinuationEligibility({root: this.root, job, failure: repairFailure});
+      if (!dryRun && (terminalRecovery?.reason === "bounded S15 targeted source refresh" || boundedSourceReplenishmentRecovery) && !exactReviewContinuation && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
         const scope = targetedSourceReplenishmentRecovery
           ? targetedSourceReplenishmentEligibility({root: this.root, job, failure: repairFailure})
           : targetedSourceReplenishmentContinuationRecovery

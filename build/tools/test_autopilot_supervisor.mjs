@@ -173,6 +173,32 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(JSON.stringify({recovery: readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), candidates: readAt(durableRoot, "assets/history/_review/candidates.json"), marker: readAt(durableRoot, "assets/history/_review/typed_frontier_review.json")}), evidenceBefore, "eligibility is read-only and does not mutate runtime evidence");
   fs.rmSync(durableRoot, {recursive: true, force: true});
 }
+// A continuation acquisition can leave a "no longer current" wrapper while the job receipt
+// still names the original replenishment. Reconstruct only the preserved typed S15 failure for
+// the exact completed continuation batch, then prefer review-only continuation over acquisition.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-continuation-wrapper-"));
+  const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
+  const names = ["frontier-a", "frontier-b", "frontier-c"], originBatch = "a".repeat(64), currentBatch = "b".repeat(64), fingerprint = "c".repeat(64);
+  const pairs = names.flatMap(name => Array.from({length: 5}, (_, index) => ({gapId: name, candidateId: `${name}:fresh-${index + 1}`})));
+  const scope = {batchHash: originBatch, fingerprint, names, attempt: 1, maxAttempts: 1, recoveryContract: "s15-targeted-source-replenishment-continuation-v1", rows: names.map(name => ({name, provider: "pexels", query: `${name} exact continuation source`, queryPass: 4, queryRole: "targeted-source-replenishment-continuation", queryHash: crypto.createHash("sha256").update(name).digest("hex")}))};
+  const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root, episode: "EP002", scope, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE});
+  updateTargetedSourceReplenishmentRecovery({root, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {currentPhase: "completed", completedWork: {sourceQueries: [], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: pairs.map(row => row.candidateId), terminalResult: {status: "completed", resultingBatchHash: currentBatch}}});
+  write("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: currentBatch, items: Object.fromEntries(names.map(name => [name, {outcome: "selected", candidates: pairs.filter(row => row.gapId === name).map(row => ({id: row.candidateId}))}]))});
+  write("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash: currentBatch, names, candidateIdsByName: Object.fromEntries(names.map(name => [name, pairs.filter(row => row.gapId === name).map(row => row.candidateId)])), reviewScope: "targeted-source-replenishment", hydrateLedger: false});
+  const original = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, recordedAt: "2026-08-22T12:00:00.000Z", gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S14", failure: {...original, message: "bounded targeted source replenishment continuation is no longer current", recordedAt: "2026-08-22T12:01:00.000Z"}, failureHistory: [original], terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority", failureRecordedAt: original.recordedAt}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishmentContinuation: {status: "completed"}}}};
+  assert.deepEqual(reconstructTargetedSourceReplenishmentFailure({job, root}), original, "continuation wrapper reconstructs the preserved typed S15 failure for the exact current batch");
+  const review = targetedSourceReviewContinuationEligibility({root, job, failure: reconstructTargetedSourceReplenishmentFailure({job, root})});
+  assert.equal(review?.pairs.length, 15, "exact current continuation batch exposes all fifteen named fresh candidates");
+  const authority = {ok: true, commit: "new-review-authority", pinnedAt: Date.parse("2026-08-22T12:05:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "test-delegation", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root}).reason, "bounded S15 targeted source review continuation", "wrapper recovery selects bounded review continuation");
+  assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, failure: {...job.state.failure, batchHash: "d".repeat(64)}}}, root}), null, "foreign wrapper batch is rejected");
+  assert.equal(reconstructTargetedSourceReplenishmentFailure({job: {...job, state: {...job.state, terminalRecovery: {...job.state.terminalRecovery, reason: "bounded S15 targeted source review continuation"}}}, root}), null, "foreign wrapper recovery reason is rejected");
+  assert.match(supervisorSource, /\) && !exactReviewContinuation && before\.id === "S15"/, "exact review continuation suppresses the source-replenishment branch");
+  assert.match(supervisorSource, /readTargetedSourceReplenishmentRecovery\(this\.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE\)/, "S15 review binds to the continuation recovery receipt");
+  fs.rmSync(root, {recursive: true, force: true});
+}
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
