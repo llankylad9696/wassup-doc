@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -24,6 +24,8 @@ assert.match(supervisorSource, /bounded S15 exact frontier scope recovery/, "exa
 assert.match(supervisorSource, /sourceRefreshLedgerContinuation/, "stale source-gap projections are rebound to the refreshed candidate batch only for the exact ledger-miss continuation");
 assert.match(supervisorSource, /sourceRefreshLedgerHydrationReconciliationEligibility/, "partial source-refresh selection projections have a provider-free hydration boundary");
 assert.match(supervisorSource, /ledgerHydrationReconciliationAttempts/, "source-refresh ledger hydration is one-shot and durably counted");
+assert.match(supervisorSource, /sourceRefreshGapProjectionRepairEligibility/, "zero-new-candidate source refreshes have an exact stale-gap projection repair boundary");
+assert.match(supervisorSource, /source-refresh gap projection repair/, "stale source-refresh gap projections use a distinct bounded recovery contract");
 assert.match(supervisorSource, /!marker\.hydrateLedger && sparseNames\.length/, "ledger hydration markers are not narrowed to the exact provider frontier");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "exact-frontier-scope-recovery-"));
@@ -1390,6 +1392,39 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   })}\n`);
   assert.equal(terminalRepairEligibility(admissibilityJob, admissibilityAuthority, {root: admissibilityRoot}).eligible, false, "transport-only evidence cannot authorize an admissibility repair");
   fs.rmSync(admissibilityRoot, {recursive: true, force: true});
+}
+// A zero-new-candidate targeted refresh may leave shortlist_gaps.json on the request hash
+// while candidates/shortlist/selections have advanced to the resulting hash. Reconcile only
+// that projection, preserve every gap row, and require a newer production-recovery contract.
+{
+  const projectionRoot = proofRoot();
+  const oldBatch = "a".repeat(64), newBatch = "b".repeat(64), name = "projection-beat", candidateId = "pixabay:projection";
+  writeAt(projectionRoot, "assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: newBatch, items: {
+    [name]: {outcome: "selected", mediaType: "image", candidates: [{id: candidateId, provider: "pixabay", mediaType: "image"}]},
+  }});
+  const gapRows = [{name, source: "review-quality", reason: `no current ledger verdict for ${candidateId}`, classification: "review_failed"}];
+  writeAt(projectionRoot, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash: oldBatch, gaps: gapRows});
+  writeAt(projectionRoot, "assets/history/_review/targeted_source_refresh.json", {schemaVersion: 1, episode: "EP002", requestBatchHash: oldBatch, resultingBatchHash: newBatch, refreshState: "completed", freshCandidateCount: 0, freshNames: []});
+  const failure = {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: oldBatch, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T04:00:00.000Z", engineContract: {commit: "old-source-refresh-engine"}, gapTaxonomy: {videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0, reviewNotCompleted: 0, semantic: 1}};
+  const job = {episode: "EP002", state: {
+    status: "failed-nonretryable", lastProgressStage: "S14", failure,
+    terminalRecovery: {reason: "bounded S15 source-refresh ledger hydration reconciliation", authorityCommit: "old-source-refresh-engine", attemptedAt: "2026-08-22T03:55:00.000Z"},
+    qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash: newBatch, coverageIncomplete: true, targetedSourceRefresh: {status: "completed-no-new-candidates", requestBatchHash: oldBatch, resultingBatchHash: newBatch, freshCandidateCount: 0}, typedRecovery: {status: "exhausted", ledgerHydrationReconciliationAttempts: 1}},
+  }};
+  const eligible = sourceRefreshGapProjectionRepairEligibility({root: projectionRoot, job, failure});
+  assert.equal(eligible?.oldBatchHash, oldBatch, "stale projection repair is bound to the recorded request batch");
+  assert.equal(eligible?.newBatchHash, newBatch, "stale projection repair is bound to the resulting candidate batch");
+  assert.deepEqual(eligible?.names, [name], "stale projection repair keeps only current gap names");
+  const authority = {ok: true, commit: "new-source-refresh-engine", pinnedAt: Date.parse("2026-08-22T04:02:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root: projectionRoot}).reason, "bounded S15 source-refresh gap projection repair", "projection repair requires a distinct newer recovery contract");
+  const beforeFailure = JSON.stringify(job.state.failure);
+  const repaired = reconcileSourceRefreshGapProjection({root: projectionRoot, job, failure, now: () => "2026-08-22T04:01:00.000Z"});
+  assert.equal(repaired.ok, true, "exact stale source-refresh projection is repaired");
+  assert.equal(readAt(projectionRoot, "assets/history/_review/shortlist_gaps.json").batchHash, newBatch, "gap projection is rebound to the current candidate batch");
+  assert.deepEqual(readAt(projectionRoot, "assets/history/_review/shortlist_gaps.json").gaps, gapRows, "gap rows are preserved byte-for-byte semantically");
+  assert.equal(JSON.stringify(job.state.failure), beforeFailure, "historical terminal failure is not mutated by projection repair");
+  assert.equal(sourceRefreshGapProjectionRepairEligibility({root: projectionRoot, job, failure}), null, "the applied projection no longer presents as a stale repair candidate");
+  fs.rmSync(projectionRoot, {recursive: true, force: true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

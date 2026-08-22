@@ -39,6 +39,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 targeted ledger-miss scope correction",
   "bounded S15 targeted source-refresh ledger-miss continuation",
   "bounded S15 source-refresh ledger hydration reconciliation",
+  "bounded S15 source-refresh gap projection repair",
   "bounded S15 checkpoint-rebuild recovery",
   "bounded S15 checkpoint-marker correction",
   "bounded S15 checkpoint-marker replay",
@@ -2104,6 +2105,95 @@ export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job
   } catch { return null; }
 }
 
+// A zero-new-candidate targeted refresh may advance candidates.json while leaving the
+// review-gap projection stamped with the request batch. Reconcile only that exact
+// source-refresh projection before rebuilding the typed manifest. This changes no gap rows,
+// candidate identities, verdicts, or provider evidence; it only restores the current batch
+// binding and records an auditable receipt. It grants no provider-transmission authority.
+export function sourceRefreshGapProjectionRepairEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+  const message = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" ||
+      failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== message ||
+      quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || typed.status !== "exhausted" ||
+      targeted.status !== "completed-no-new-candidates" || Number(targeted.freshCandidateCount || 0) !== 0 ||
+      quality.sourceRefreshGapProjection?.status === "applied" || state.deferredWorker || quality.transportDeferred ||
+      Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
+      Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+      Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0 || Number(failure.gapTaxonomy?.reviewNotCompleted || 0) !== 0) return null;
+  try {
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
+    const gaps = readJson(gapFile);
+    const sourceManifestFile = path.join(root, "assets/history/_review/targeted_source_refresh.json");
+    const sourceManifest = readJson(sourceManifestFile);
+    const oldBatchHash = String(gaps?.batchHash || "");
+    const newBatchHash = String(candidates?.batchHash || "");
+    if (candidates?.episode !== job.episode || gaps?.episode !== job.episode ||
+        !/^[a-f0-9]{64}$/i.test(oldBatchHash) || !/^[a-f0-9]{64}$/i.test(newBatchHash) || oldBatchHash === newBatchHash ||
+        failure.batchHash !== oldBatchHash || quality.batchHash !== newBatchHash ||
+        targeted.requestBatchHash !== oldBatchHash || targeted.resultingBatchHash !== newBatchHash ||
+        sourceManifest?.episode !== job.episode || sourceManifest.requestBatchHash !== oldBatchHash ||
+        sourceManifest.resultingBatchHash !== newBatchHash || sourceManifest.refreshState !== "completed" ||
+        Number(sourceManifest.freshCandidateCount || 0) !== 0 || !Array.isArray(gaps.gaps) || !gaps.gaps.length) return null;
+    const itemNames = new Set(Object.keys(candidates.items || {}));
+    for (const gap of gaps.gaps) {
+      if (!gap || gap.source !== "review-quality" || typeof gap.name !== "string" || !itemNames.has(gap.name)) return null;
+      const match = /^no current ledger verdict for\s+([^\s]+)$/i.exec(String(gap.reason || ""));
+      if (match && (!Array.isArray(candidates.items[gap.name]?.candidates) || !candidates.items[gap.name].candidates.some(candidate => candidate?.id === match[1]))) return null;
+    }
+    return {
+      gapFile,
+      sourceManifestFile,
+      oldBatchHash,
+      newBatchHash,
+      gapSha256: sha(gapFile),
+      sourceManifestSha256: sha(sourceManifestFile),
+      gapCount: gaps.gaps.length,
+      names: [...new Set(gaps.gaps.map(gap => gap.name))].sort(),
+    };
+  } catch { return null; }
+}
+
+// Apply the exact source-refresh projection repair. The old gap document is preserved in the
+// receipt by hash and the rows are copied byte-for-byte apart from the current batch binding.
+export function reconcileSourceRefreshGapProjection({root, job, failure = job?.state?.failure, now = iso} = {}) {
+  const eligibility = sourceRefreshGapProjectionRepairEligibility({root, job, failure});
+  if (!eligibility) return {ok: false, error: "source-refresh gap projection is not an exact current-batch repair"};
+  const receiptFile = path.join(root, "assets/history/_review/source_refresh_gap_projection.json");
+  try {
+    if (fs.existsSync(receiptFile)) {
+      const prior = readJson(receiptFile);
+      if (prior?.status === "applied" && prior.newBatchHash === eligibility.newBatchHash && prior.oldBatchHash === eligibility.oldBatchHash)
+        return {...eligibility, ok: true, changed: false, alreadyApplied: true, receiptFile};
+    }
+    const gaps = readJson(eligibility.gapFile);
+    const base = {
+      schemaVersion: 1,
+      kind: "source-refresh-gap-projection",
+      status: "applying",
+      episode: job.episode,
+      oldBatchHash: eligibility.oldBatchHash,
+      newBatchHash: eligibility.newBatchHash,
+      gapFile: path.relative(root, eligibility.gapFile).replaceAll("\\", "/"),
+      oldGapSha256: eligibility.gapSha256,
+      sourceManifest: path.relative(root, eligibility.sourceManifestFile).replaceAll("\\", "/"),
+      sourceManifestSha256: eligibility.sourceManifestSha256,
+      gapCount: eligibility.gapCount,
+      names: eligibility.names,
+      providerQueries: 0,
+      freshCandidateCount: 0,
+      startedAt: now(),
+    };
+    atomicJson(receiptFile, base);
+    atomicJson(eligibility.gapFile, {...gaps, batchHash: eligibility.newBatchHash});
+    atomicJson(receiptFile, {...base, status: "applied", appliedAt: now()});
+    return {...eligibility, ok: true, changed: true, receiptFile};
+  } catch (error) {
+    return {...eligibility, ok: false, error: `source-refresh gap projection repair failed: ${error.message}`, receiptFile};
+  }
+}
+
 // The targeted source-refresh producer publishes fresh candidates after the ordinary S14
 // shortlist/strip pass has already run. Merge only those new canonical ids into the current
 // shortlist so the existing strip producer can materialize them; accepted shortlist ids and
@@ -2454,6 +2544,15 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
       return {eligible: false, reason: "source-refresh ledger hydration reconciliation requires a newer engine commit"};
     return {eligible: true, reason: "bounded S15 source-refresh ledger hydration reconciliation", failureFingerprint, sourceRefreshLedgerHydrationReconciliation};
+  }
+  const sourceRefreshGapProjectionRepair = sourceRefreshGapProjectionRepairEligibility({root: context.root, job, failure});
+  if (sourceRefreshGapProjectionRepair && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "source-refresh gap projection repair requires a newer engine commit"};
+    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "source-refresh gap projection repair requires a distinct recovery contract"};
+    return {eligible: true, reason: "bounded S15 source-refresh gap projection repair", failureFingerprint, sourceRefreshGapProjectionRepair};
   }
   const targetedSourceRefresh = targetedSourceRefreshEligibility({root: context.root, job, failure});
   if (targetedSourceRefresh && hasProtectedApprovalAuthority(authority)) {
@@ -5206,6 +5305,41 @@ export class AutopilotSupervisor {
           });
           return {status: "progressed", stage: "S15", nextStage: "S15", candidateOutcomeRebind: true, names: rebind.names || [], providerQueries: 0};
         }
+      }
+      // A targeted source refresh with zero new canonical IDs can advance the immutable
+      // candidate batch while leaving shortlist_gaps.json bound to the request batch. Repair
+      // that exact projection before rebuilding the typed manifest; never pass the stale hash
+      // into a new terminal failure or use the repair as provider/recovery authority.
+      if (!dryRun && before.id === "S15" && terminalRecovery?.reason === "bounded S15 source-refresh gap projection repair" &&
+          !job.state?.qualityGapRecovery?.sourceRefreshGapProjection?.status) {
+        const projection = reconcileSourceRefreshGapProjection({root: this.root, job, failure: job.state?.failure, now: () => this.timestamp()});
+        if (!projection.ok) {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S15", message: projection.error || "source-refresh gap projection repair was not safe to apply", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "source-refresh-gap-projection-invalid", error: projection.error};
+        }
+        const gapSha = (() => { try { return sha(projection.gapFile); } catch { return null; } })();
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          deferredWorker: null,
+          lastProgressStage: "S14",
+          qualityGapRecovery: {
+            ...(job.state?.qualityGapRecovery || {}),
+            batchHash: projection.newBatchHash,
+            gapSha256: gapSha,
+            sourceRefreshGapProjection: {
+              status: "applied",
+              oldBatchHash: projection.oldBatchHash,
+              newBatchHash: projection.newBatchHash,
+              receiptFile: path.relative(this.root, projection.receiptFile).replaceAll("\\", "/"),
+              providerQueries: 0,
+              freshCandidateCount: 0,
+              gapCount: projection.gapCount,
+              names: projection.names,
+              appliedAt: this.timestamp(),
+            },
+          },
+        });
       }
       // A corrective authority that only reclassifies an already-attempted mixed
       // terminal bridge must not replay S15. Preserve the typed gap evidence and
