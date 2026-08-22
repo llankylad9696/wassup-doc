@@ -25,7 +25,7 @@ assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",G
 assert.equal(mediaReviewConcurrency({keyCount:1}),12,"small credential pools retain a safe media lane floor");
 assert.equal(mediaReviewConcurrency({keyCount:19}),38,"media lanes must scale with an independent credential pool");
 assert.equal(mediaReviewConcurrency({keyCount:100}),48,"media lanes must retain a hard multimodal burst ceiling");
-assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemma-4-31b-it"],{callHasAudio:false}),["gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemma-4-31b-it"],"bulk media review must prefer high-TPM Lite before Gemma");
+assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemma-4-31b-it"],{callHasAudio:false}),["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"image-only media review must prefer the qualified free Gemma lane before Flash");
 assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite"],["gemma-4-31b-it"],{callHasAudio:true}),["gemini-3.5-flash-lite"],"audio-bearing review must exclude Gemma");
 assert(conservativeGeminiInputTokens("short prompt",[{mimeType:"image/jpeg",base64:Buffer.from("image").toString("base64")}])>1_500,"multimodal fallback accounting must include text and media");
 const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/deepseek-v4-flash","opencode-go/mimo-v2.5","opencode-go/deepseek-v4-pro","opencode-go/gpt-5.6-luna"]);

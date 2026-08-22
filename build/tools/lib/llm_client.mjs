@@ -820,13 +820,21 @@ export function conservativeGeminiInputTokens(userText = "", media = []) {
   return textTokens + mediaTokens;
 }
 
-/** Deterministic media-review order: high-TPM Lite first, Gemma only as an image fallback. */
+/**
+ * Deterministic media-review order.
+ *
+ * Image/frame evidence is the free Gemma lane's job; only payloads that actually
+ * contain audio (including native video, which may carry an audio track) must use
+ * Flash.  Keep Lite before the low-RPM flagship Flash models, but do not demote
+ * Gemma to a last-resort fallback for the image-only majority of S15 traffic.
+ */
 export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAudio = false } = {}) {
   const available = Array.isArray(models) ? models : [];
   if (callHasAudio) return available.filter((model) => /gemini-.*flash-lite$/i.test(model));
   return [
-    ...available.filter((model) => /gemini-.*flash-lite$/i.test(model)),
     ...available.filter((model) => Array.isArray(gemmaOrder) && gemmaOrder.includes(model)),
+    ...available.filter((model) => /gemini-.*flash-lite$/i.test(model) && !(Array.isArray(gemmaOrder) && gemmaOrder.includes(model))),
+    ...available.filter((model) => !/gemini-.*flash-lite$/i.test(model) && !(Array.isArray(gemmaOrder) && gemmaOrder.includes(model))),
   ];
 }
 
@@ -1394,11 +1402,11 @@ export async function runLlmTask(root, taskName, input = {}) {
       const models = callHasAudio
         ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
         : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
-      // MEDIA REVIEW IS A FLASH-LITE-FIRST CONTRACT (2026-08-18). Lite has the materially larger
-      // TPM/RPM budget for the 1.6K-5.2K-token multimodal calls seen in S15. Gemma's 30 RPM is
-      // misleading for this workload because its 16K TPM ceiling becomes the bottleneck almost
-      // immediately. Use Lite for bulk image/video review; retain Gemma only as a bounded image
-      // fallback when Lite is unavailable. Regular Flash remains reserved for explicit tasks.
+      // MEDIA REVIEW IS MODALITY-FIRST (2026-08-23). Image/frame evidence starts on the qualified
+      // free Gemma lane; native audio and video go to Flash because Gemma rejects audio-bearing
+      // payloads. Lite remains ahead of low-RPM flagship Flash in the audio/video chain. The
+      // provider's quota ledger and per-call model order still circuit on observed capacity; this
+      // route does not silently turn a cooldown into a different semantic authority.
       const mediaReviewModels = taskName === "media-review"
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;

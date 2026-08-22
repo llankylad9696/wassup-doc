@@ -11,7 +11,7 @@ fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "free_first_routing.json"), path.join(root, "build", "config", "free_first_routing.json"));
 const lane = (tierId, extra = {}) => ({tierId, laneId: `${tierId}-lane`, qualificationStatus: "qualified", healthy: true, transmissionAuthorized: true, admissiblePerMinute: 10, costUsd: 0, latencyMs: 100, ...extra});
 
-let route = selectFreeFirstRoute({root, task: {operation: "preprocess", modality: "video", authoritativeRequired: true}, availableLanes: [lane("gemini-3-flash-live"), lane("local-deterministic", {transmissionAuthorized: false})]});
+let route = selectFreeFirstRoute({root, task: {operation: "preprocess", modality: "video", authoritativeRequired: true}, availableLanes: [lane("gemini-3.1-flash-live-preview"), lane("local-deterministic", {transmissionAuthorized: false})]});
 assert.equal(route.tierId, "local-deterministic", "local deterministic work must win before network review");
 route = selectFreeFirstRoute({root, task: {operation: "rank", modality: "image", authoritativeRequired: false}, availableLanes: [lane("gemini-embedding-2"), lane("gemma-4-26b")]});
 assert.equal(route.tierId, "gemini-embedding-2", "embedding tier should handle non-authoritative ranking");
@@ -19,9 +19,9 @@ route = selectFreeFirstRoute({root, task: {operation: "rank", modality: "image",
 assert.equal(route.ok, false); assert.equal(route.reasonCode, "NO_QUALIFIED_CAPABLE_AVAILABLE_LANE", "embedding must never be evidence");
 route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequired: true}, availableLanes: [lane("gemma-4-26b"), lane("gemma-4-31b", {costUsd: 1})]});
 assert.equal(route.tierId, "gemma-4-26b", "qualified Gemma 26B must precede escalation");
-route = selectFreeFirstRoute({root, task: {modality: "video", temporalRequired: true, authoritativeRequired: true}, availableLanes: [lane("gemma-4-26b"), lane("gemini-3-flash-live")]});
-assert.equal(route.tierId, "gemini-3-flash-live", "temporal work must use a temporal-capable lane");
-route = selectFreeFirstRoute({root, task: {modality: "video", temporalRequired: true, authoritativeRequired: true}, availableLanes: [lane("gemini-3-flash-live", {qualificationStatus: "unqualified"})]});
+route = selectFreeFirstRoute({root, task: {modality: "video", temporalRequired: true, authoritativeRequired: true}, availableLanes: [lane("gemma-4-26b"), lane("gemini-3.1-flash-live-preview")]});
+assert.equal(route.tierId, "gemini-3.1-flash-live-preview", "temporal work must use a temporal-capable lane");
+route = selectFreeFirstRoute({root, task: {modality: "video", temporalRequired: true, authoritativeRequired: true}, availableLanes: [lane("gemini-3.1-flash-live-preview", {qualificationStatus: "unqualified"})]});
 assert.equal(route.ok, false); assert.equal(route.reasonCode, "NO_QUALIFIED_CAPABLE_AVAILABLE_LANE");
 route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequired: true}, availableLanes: [lane("optional-external", {transmissionAuthorized: false})]});
 assert.equal(route.ok, false, "paid/external lanes require explicit transmission authority");

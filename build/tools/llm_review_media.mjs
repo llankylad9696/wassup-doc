@@ -161,10 +161,10 @@ const attachTransmissionAuthority = (result) => {
     : result.authoredBy.transmissionAuthority;
   return authority ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: authority}} : result;
 };
-// Gemini/Gemma bridge is free-tier-only.  The normal route remains Qwen; this is only useful when
-// every authorized Qwen lane is in a persisted cooldown.  The
-// `media-review` consumer further narrows Gemini to the configured Gemma + Flash-Lite models, so
-// enabling this flag cannot silently spend a flagship/paid route.
+// Gemini/Gemma is the qualified free-first image lane.  Qwen remains an optional external sibling
+// only when it is separately authorized, and is ordered after this lane by selectFreeFirstRoute.
+// The `media-review` consumer narrows Gemini to the configured Gemma + Flash-Lite models, so this
+// flag cannot silently spend a flagship/paid route.
 const FREE_GEMINI_MEDIA_FALLBACK = (() => {
   if (!standingGeminiTransmissionAuthority) return false;
   const env = loadEnv(ROOT);
@@ -695,9 +695,13 @@ async function runMediaReviewTask(input) {
     purpose: "candidate-review",
     media,
   }) : [];
-  const poolTaskNames = QWEN_MEDIA_ENABLED
-    ? [...qwenRunnableTaskNames, ...(FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : [])]
-    : (FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []);
+  // For image/frame evidence, put the free Gemini/Gemma lane in the same bounded pool even when
+  // Alibaba authorization is present. The old code only added `media-review` after a Qwen
+  // cooldown, which made the free-first planner advisory and silently kept Qwen primary.
+  const poolTaskNames = [
+    ...(visualOnly && FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []),
+    ...(QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
+  ];
   const poolLanes = [
     ...gatewayLanes,
     ...poolTaskNames.map(taskName => ({kind: "llm-task", laneId: `task/${taskName}`, taskName})),
@@ -754,7 +758,7 @@ async function runMediaReviewTask(input) {
     const index = ordered.findIndex(lane => lane.laneId === preferredLaneId);
     return index <= 0 ? ordered : [ordered[index], ...ordered.slice(0, index), ...ordered.slice(index + 1)];
   };
-  if (visualOnly && gatewayLanes.length > 0) {
+  if (visualOnly && poolLanes.length > 0) {
     let last = null;
     const ordered = orderPoolLanes(poolLanes);
     for (const lane of ordered) {
