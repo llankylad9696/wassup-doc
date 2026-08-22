@@ -53,6 +53,12 @@ export const FRONTIER_STATUS = {
 
 export const EXPANSION_REQUEST_STATE = Object.freeze({STALE:"STALE",CURRENT:"CURRENT",INVALID_CURRENT:"INVALID_CURRENT"});
 
+// Exact sparse review runs must not turn untouched beats into semantic failures. They remain
+// eligible for a later bounded work order outside the current review frontier.
+export function sparseReviewScopeContains(name, {frontierOnly = false, reviewNames = []} = {}) {
+  return !frontierOnly || new Set(reviewNames).has(name);
+}
+
 // Batch identity is checked first because a request for a superseded batch is inert: none of its
 // pairs can be materialized. Episode/schema identity remains mandatory for an exact-current request,
 // where accepting a blank or foreign episode could actually cross the production boundary.

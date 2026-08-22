@@ -15,7 +15,7 @@ import {
   contentIdentityContested,
   CANDIDATE_STATE, FRONTIER_STATUS,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
-  classifyExpansionRequest, EXPANSION_REQUEST_STATE,
+  classifyExpansionRequest, EXPANSION_REQUEST_STATE, sparseReviewScopeContains,
 } from "./lib/review_frontier.mjs";
 
 let failures = 0;
@@ -39,6 +39,11 @@ check("an exact-current expansion still requires current episode and schema iden
   assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:"",pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.INVALID_CURRENT);
   assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:foreignEpisode,pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.INVALID_CURRENT);
   assert.equal(classifyExpansionRequest({request:{schemaVersion:1,batchHash:"current",episode:fixtureEpisode,pairs:[]},batchHash:"current",episode:fixtureEpisode}).state,EXPANSION_REQUEST_STATE.CURRENT);
+});
+check("an exact sparse review scope never classifies an untouched beat as semantic exhaustion",()=>{
+  assert.equal(sparseReviewScopeContains("fresh", {frontierOnly:true, reviewNames:["fresh"]}), true);
+  assert.equal(sparseReviewScopeContains("untouched", {frontierOnly:true, reviewNames:["fresh"]}), false);
+  assert.equal(sparseReviewScopeContains("untouched", {frontierOnly:false, reviewNames:["fresh"]}), true);
 });
 
 // A miniature episode. Each beat carries its full candidate pool and whichever verdicts already

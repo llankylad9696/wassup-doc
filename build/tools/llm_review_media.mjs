@@ -30,7 +30,7 @@ import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { matchesRequiredJsonShape, parseVerdictWithRetry } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
-import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
+import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
@@ -2299,6 +2299,10 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     // Beats that failed in phase 1 now stay in the graph so expansion can reach them, and they
     // already reported themselves there -- reporting again would double-count one gap as two.
     if (failures.some((f) => f.name === beat.name)) continue;
+    // Sparse runs are deliberately incomplete. An untouched beat has no new review result in this
+    // invocation, so preserve it as review_not_completed through unresolvedDetails instead of
+    // manufacturing a semantic_exhausted gap outside the active frontier.
+    if (!sparseReviewScopeContains(beat.name, {frontierOnly: FRONTIER_ONLY, reviewNames})) continue;
     failures.push({ ok: false, name: beat.name, needsResourcing: true, error: `no candidate for "${beat.name}" cleared the semantic floors among the ${beat.reviewed} reviewed -- this beat needs different media, not a different schedule` });
     if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
   }
