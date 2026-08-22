@@ -109,6 +109,10 @@ assert.match(supervisorSource, /ledgerHydrationReconciliationAttempts/, "source-
 assert.match(supervisorSource, /sourceRefreshGapProjectionRepairEligibility/, "zero-new-candidate source refreshes have an exact stale-gap projection repair boundary");
 assert.match(supervisorSource, /source-refresh gap projection repair/, "stale source-refresh gap projections use a distinct bounded recovery contract");
 assert.match(supervisorSource, /!marker\.hydrateLedger && sparseNames\.length/, "ledger hydration markers are not narrowed to the exact provider frontier");
+assert.match(reviewSource, /const ledgerHydrationNames = TARGETED_SOURCE_REPLENISHMENT_ONLY \? names : reviewNames/, "targeted replenishment hydrates the full current selected plan provider-free before reviewing only fresh ids");
+assert.match(reviewSource, /!TARGETED_SOURCE_REPLENISHMENT_ONLY && marker\?\.hydrateLedger !== true/, "ordinary sparse frontiers still require explicit ledger hydration while targeted replenishment has its own exact marker");
+assert.match(reviewSource, /if \(!FRONTIER_ONLY\)/, "sparse frontier verdict persistence has a separate merge path");
+assert.match(reviewSource, /wholeGraphAssignment\.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE"/, "exact frontier completion cannot ignore unresolved graph rows outside the fresh review scope");
 assert.match(supervisorSource, /reconcileTargetedSourceReviewFrontier/, "targeted source review is rebound to the current candidate projection");
 assert.match(supervisorSource, /targetedSourceReviewContinuationEligibility/, "completed targeted sourcing has a direct review-only continuation boundary");
 assert.match(reviewSource, /TARGETED_SOURCE_REPLENISHMENT_ONLY/, "targeted source review has an explicit exact-scope mode");

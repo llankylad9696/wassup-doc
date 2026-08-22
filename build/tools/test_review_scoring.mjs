@@ -21,7 +21,7 @@ import {intentSignature, ledgerPath, ledgerStats, lookupLedgerVerdict, lookupLed
 import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
-  licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection,
+  licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection, dedupeRejectedEvidence,
   requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH, REVIEW_FLOORS,
 } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
@@ -302,6 +302,18 @@ check("the pick cannot also be listed as rejected, and duplicates are caught", (
     { id: "c2", failedDimension: "quality", note: "another substantive note" },
   ] });
   assert.ok(validateSelection(dupes, { mediaType: "image" }, candidates).some((e) => /duplicate candidate IDs/.test(e)));
+});
+
+check("deterministic rejection assembly removes duplicate source ids without weakening validation", () => {
+  const rejected = dedupeRejectedEvidence([
+    {id: "c2", failedDimension: "semantic", note: "first substantive rejection"},
+    {id: "c2", failedDimension: "quality", note: "duplicate source occurrence"},
+    {id: "c3", failedDimension: "tone", note: "another substantive rejection"},
+  ]);
+  assert.deepEqual(rejected.map(row => row.id), ["c2", "c3"]);
+  assert.deepEqual(dedupeRejectedEvidence(rejected), rejected, "normalization is idempotent");
+  assert.equal(validateSelection(goodSelection({rejected}), {mediaType: "image"}, [{id: "c1"}, {id: "c2"}, {id: "c3"}], {mediaType: "image", semanticallyReviewedCount: 3}).length, 0,
+    "the verifier still sees the same truthful unique comparison rows");
 });
 
 check("a single-candidate batch requires no rejections", () => {

@@ -310,3 +310,19 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (new Set(rejectionIds).size !== rejectionIds.length) errors.push("rejected[] contains duplicate candidate IDs");
   return errors;
 }
+
+// Candidate reservoirs can contain the same source id more than once when several query passes
+// surface it.  Rejected evidence is keyed by candidate identity, so preserve the first truthful
+// rejection and discard only later duplicate rows.  This is normalization of deterministic
+// producer output; the independent verifier remains the authority for minimum counts, provenance,
+// and all other admissibility rules.
+export function dedupeRejectedEvidence(rejected = []) {
+  if (!Array.isArray(rejected)) return rejected;
+  const seen = new Set();
+  return rejected.filter((row) => {
+    const id = String(row?.id || "");
+    if (!id || seen.has(id)) return !id;
+    seen.add(id);
+    return true;
+  });
+}

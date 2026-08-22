@@ -32,7 +32,7 @@ import { matchesRequiredJsonShape, parseVerdictWithRetry } from "./lib/review_sc
 import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
-import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
@@ -1756,7 +1756,14 @@ function assembleSelection(beat, winnerId, reviewTier) {
       rejectionStage: "shortlist",
       note: `not shortlisted for this beat: relevance ${c.relevanceScore ?? 0} ranked below the candidates carried forward, so it was excluded deterministically before review and never judged by a reviewer.`,
     }));
-  winner.selection.rejected = [...scoredRejections, ...preclaimedRejections, ...skippedRejections, ...ineligibleRejections, ...failedReviewRejections, ...shortlistRejections];
+  winner.selection.rejected = dedupeRejectedEvidence([
+    ...scoredRejections,
+    ...preclaimedRejections,
+    ...skippedRejections,
+    ...ineligibleRejections,
+    ...failedReviewRejections,
+    ...shortlistRejections,
+  ]);
 
   return { ok: true, name, pickId: winner.candidate.id, selection: winner.selection };
 }
@@ -1928,7 +1935,7 @@ async function hydrateLedgerFrontier(names) {
   let marker;
   try { marker = read(TRANSPORT_ONLY ? TRANSPORT_FRONTIER_MARKER : SPARSE_FRONTIER_MARKER); } catch { return 0; }
   if (marker?.batchHash !== sheet.batchHash || marker.episode !== EP) return 0;
-  if (FRONTIER_ONLY && marker?.hydrateLedger !== true) return 0;
+  if (FRONTIER_ONLY && !TARGETED_SOURCE_REPLENISHMENT_ONLY && marker?.hydrateLedger !== true) return 0;
   if (TRANSPORT_ONLY && (marker?.schemaVersion !== 1 || marker?.mode !== "transport" || marker?.retryOnly !== true)) return 0;
   let restored = 0;
   await runWithConcurrency(names, async (name) => {
@@ -2017,7 +2024,13 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // Hydration follows the same sparse work frontier as provider review. Passing the full episode
   // list here turned a three-beat assignment/action retry into hundreds of ledger lookups and made
   // stale marker metadata appear to reopen broad work even though no provider call was required.
-  await hydrateLedgerFrontier(reviewNames);
+  // A targeted source-replenishment batch changes the candidate-sheet hash, but it does not
+  // invalidate already-admitted verdicts for untouched candidates.  Hydrate those exact ledger
+  // hits provider-free across the current selected plan before scoring only the newly acquired
+  // candidate IDs.  The marker remains the authorization boundary; a missing/stale marker never
+  // reaches this path.
+  const ledgerHydrationNames = TARGETED_SOURCE_REPLENISHMENT_ONLY ? names : reviewNames;
+  await hydrateLedgerFrontier(ledgerHydrationNames);
   // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
   // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
   // what a reuse-cap failure IS. Writing verdicts only alongside a winning pick threw away the
@@ -2026,7 +2039,13 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const recordVerdicts = (name, result) => {
     if (!result.candidateVerdicts?.length) return;
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
-    selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
+    if (!FRONTIER_ONLY) {
+      selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
+      return;
+    }
+    const prior = new Map((selectionDoc.candidateVerdicts[name] || []).map((row) => [row?.id, row]));
+    for (const row of result.candidateVerdicts) if (row?.id) prior.set(row.id, row);
+    selectionDoc.candidateVerdicts[name] = [...prior.values()];
   };
   // PHASE 1 -- SCORE. Judge every shortlisted candidate for every beat. No beat picks a winner here,
   // because a winner is only meaningful relative to the rest of the video.
@@ -2098,8 +2117,8 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     // `review_not_completed` gaps and can discard a previously feasible partial assignment.
     const preservedVerdict = (name) => Array.isArray(selectionDoc.candidateVerdicts?.[name]) &&
       selectionDoc.candidateVerdicts[name].length > 0;
-    const orderedNames = TRANSPORT_ONLY || FRONTIER_ONLY
-      ? names.filter((n) => !FRONTIER_ONLY || scoredBeats.has(n) || beatState.has(n) || preservedVerdict(n))
+    const orderedNames = FRONTIER_ONLY
+      ? names
       : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
@@ -2270,6 +2289,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
   // assignment over the beats that genuinely have something to schedule.
   const { graph, schedulable, frontier } = resolved;
+  const wholeGraphAssignment = resolved.assignment;
   const assignment = resolved.assignmentOverSchedulable || resolved.assignment;
   console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
   if (resolved.rounds) console.log(`adaptive frontier: ${resolved.rounds} round(s), ${resolved.judgments} new judgement(s), ${resolved.beatsExpanded.size} beat(s) expanded, ${names.length - resolved.beatsExpanded.size} left at the initial budget`);
@@ -2304,7 +2324,8 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     console.error(`  recorded in ${path.relative(ROOT, requestFile)}; run npm run history:strips to materialize exactly these pairs, then re-run this stage.`);
   }
 
-  if (assignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE" || transportRetryNames.size > 0) {
+  const unresolvedGraphRows = graph.filter((beat) => !beat.eligible.length);
+  if (wholeGraphAssignment.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE" || unresolvedGraphRows.length || failures.length || transportRetryNames.size > 0) {
     // Fail closed and name the conflict. Never fall back to per-beat picking: that is the greedy
     // behaviour this stage exists to replace, and it would write an edit that violates the cap.
     for (const o of assignment.oversubscribedBeats || []) console.error(`  OVERSUBSCRIBED ${o.beat}: ${o.contestedBy.join("; ")}`);
