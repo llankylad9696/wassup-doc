@@ -267,6 +267,16 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 targeted source replenishment", "new source replenishment has a distinct production-recovery reason");
   assert.equal(terminalRepairEligibility(job, {...authority, recoveryCapabilities: []}, {root: fixtureRoot}).eligible, false, "build-only authority cannot reopen replenishment");
   assert.equal(terminalRepairEligibility(job, {...authority, commit: "prior-source-engine"}, {root: fixtureRoot}).reason, "targeted source replenishment requires a distinct recovery contract", "the same source engine cannot self-reopen the boundary");
+  const artifactFailureJob = {...job, state: {...job.state,
+    failure: {stage: "S14", classification: "nonretryable", message: "history:strips exit: exit 1", recordedAt: "2026-08-22T03:10:00.000Z"},
+    lastProgressStage: "S14",
+    terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "prior-source-engine"},
+    terminalRecoveryProgress: {completedStageIds: ["S12", "S13", "S14"], failedStage: "targeted-source-replenishment-artifacts"},
+  }};
+  const artifactAuthority = {...authority, pinnedAt: Date.parse("2026-08-22T03:15:00.000Z")};
+  assert.equal(terminalRepairEligibility(artifactFailureJob, artifactAuthority, {root: fixtureRoot}).reason, "bounded S15 targeted source replenishment artifact retry", "the exact replenishment artifact failure resumes under newer authority");
+  assert.equal(terminalRepairEligibility(artifactFailureJob, {...artifactAuthority, pinnedAt: Date.parse("2026-08-22T03:09:00.000Z")}, {root: fixtureRoot}).eligible, false, "replenishment artifact retry rejects older authority");
+  assert.equal(terminalRepairEligibility(artifactFailureJob, {...artifactAuthority, commit: "prior-source-engine"}, {root: fixtureRoot}).eligible, false, "replenishment artifact retry cannot repeat under its original authority");
   const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, sourceReplenishmentAttempts: 1}}}};
   assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: consumed, failure}), null, "replenishment is one-shot");
   assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 targeted source replenishment"), true, "replenishment is wired through the typed recovery manifest boundary");

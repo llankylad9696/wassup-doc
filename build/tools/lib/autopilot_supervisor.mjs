@@ -2583,6 +2583,21 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   const legacyS15 = legacyS15FailureProvenanceEligibility({root: context.root, job, failure, authority});
   if (legacyS15.eligible)
     return legacyS15;
+  const targetedSourceReplenishmentArtifactFailure = failure.stage === "S14" &&
+    failure.message === "history:strips exit: exit 1" &&
+    state.lastProgressStage === "S14" &&
+    state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+    state.terminalRecoveryProgress?.failedStage === "targeted-source-replenishment-artifacts" &&
+    Array.isArray(state.terminalRecoveryProgress?.completedStageIds) &&
+    ["S12", "S13", "S14"].every(stageId => state.terminalRecoveryProgress.completedStageIds.includes(stageId));
+  if (targetedSourceReplenishmentArtifactFailure && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates targeted source replenishment artifact failure"};
+    if (state.terminalRecovery.authorityCommit === authority.commit)
+      return {eligible: false, reason: "targeted source replenishment artifact retry already attempted under this authority"};
+    return {eligible: true, reason: "bounded S15 targeted source replenishment artifact retry", failureFingerprint};
+  }
   const knownS05TranscriptionFailure = failure.stage === "S05" &&
     failure.classification === "nonretryable" &&
     failure.message === "transcribe exit: exit 1";
@@ -5348,6 +5363,33 @@ export class AutopilotSupervisor {
             return {status: "repair-required", stage: "S14", reason: `${sourceTag}-shortlist-invalid`};
           }
           atomicJson(shortlistFile, mergedShortlist);
+          const refreshedPreflight = this.executeWorkflow({
+            id: `S14-${sourceTag}-preflight`,
+            persistentSupervisor: {
+              workflow: [{
+                id: `${sourceTag}-preflight`,
+                kind: "provider-preflight",
+                packageScript: "media:preflight:s14-refresh",
+                args: [],
+              }],
+            },
+          }, job, dir, policy);
+          const preflightDeferred = refreshedPreflight?.status === "deferred-rate-limit" ||
+            refreshedPreflight?.providerDeferred === true || refreshedPreflight?.result?.status === 75 ||
+            refreshedPreflight?.classification === "provider-retryable";
+          if (preflightDeferred || !refreshedPreflight?.ok) {
+            const classification = preflightDeferred ? "provider-retryable" : (refreshedPreflight?.classification || "nonretryable");
+            const deferredAt = preflightDeferred
+              ? (refreshedPreflight.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: refreshedPreflight.nextEligibleAt, provider: refreshedPreflight.provider, nowMs: this.now()}))
+              : null;
+            this.persist(dir, job, {
+              status: preflightDeferred ? "claimed" : statusForFailure(classification),
+              deferredWorker: preflightDeferred ? {status: "deferred-rate-limit", nextEligibleAt: deferredAt || null, provider: refreshedPreflight.provider || null, reason: refreshedPreflight.reason || `provider preflight before ${sourceLabel} artifact materialization`, recordedAt: this.timestamp()} : null,
+              failure: preflightDeferred ? null : {classification, stage: "S14", message: refreshedPreflight?.error || `${sourceLabel} artifact preflight failed`, recordedAt: this.timestamp()},
+              terminalRecoveryProgress: {completedStageIds: [...completed], failedStage: `${sourceTag}-preflight`},
+            });
+            return {status: preflightDeferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: `${sourceTag}-preflight-failed`, nextEligibleAt: deferredAt || null};
+          }
           const materialized = this.executeWorkflow({
             id: `S14-${sourceTag}-artifacts`,
             persistentSupervisor: {
