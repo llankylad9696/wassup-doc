@@ -37,6 +37,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 ledger-hydration frontier activation",
   "bounded S15 targeted ledger-miss review",
   "bounded S15 targeted ledger-miss scope correction",
+  "bounded S15 targeted source-refresh ledger-miss continuation",
   "bounded S15 checkpoint-rebuild recovery",
   "bounded S15 checkpoint-marker correction",
   "bounded S15 checkpoint-marker replay",
@@ -1936,6 +1937,50 @@ export function targetedSourceRefreshEligibility({root, job, failure = job?.stat
   } catch { return null; }
 }
 
+// A source-refresh batch can legitimately contain no new canonical ids while still exposing a
+// tiny, exact ledger-miss frontier in the refreshed shortlist. Preserve that frontier for the
+// existing ledger-miss reviewer route; never turn it into generic replay or semantic widening.
+export function targetedSourceRefreshLedgerMissEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
+      failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== "bounded targeted source refresh produced no new canonical candidates" ||
+      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+      quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
+      targeted.status !== "completed-no-new-candidates" || targeted.resultingBatchHash !== failure.batchHash ||
+      Number(targeted.freshCandidateCount || 0) !== 0 || typed.status !== "source-refresh-exhausted" ||
+      state.terminalRecovery?.reason === "bounded S15 targeted source-refresh ledger-miss continuation" ||
+      Number(targeted.ledgerMissContinuationAttempts || 0) >= 1 || state.deferredWorker || quality.transportDeferred ||
+      Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
+      Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
+  try {
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const shortlist = readJson(path.join(root, "assets/history/_review/shortlist.json"));
+    const gaps = readJson(path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/")));
+    const selectionsPath = path.join(root, "assets/history/_review/selections.json");
+    const selections = fs.existsSync(selectionsPath) ? readJson(selectionsPath) : null;
+    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
+        shortlist?.episode !== job.episode || shortlist.batchHash !== failure.batchHash ||
+        gaps?.episode !== job.episode || gaps.batchHash !== failure.batchHash || !Array.isArray(gaps.gaps)) return null;
+    const allowedNames = new Set(Array.isArray(targeted.names) ? targeted.names : []);
+    const pairs = [];
+    for (const gap of gaps.gaps) {
+      const name = String(gap?.name || "");
+      const candidateId = String(String(gap?.reason || "").match(/^no current ledger verdict for\s+([^\s]+)$/i)?.[1] || "");
+      if (!name || !allowedNames.has(name) || gap?.classification !== "review_failed" || !candidateId) continue;
+      const record = candidates.items?.[name];
+      const shortlisted = Array.isArray(shortlist.items?.[name]) && shortlist.items[name].includes(candidateId);
+      const candidateExists = Array.isArray(record?.candidates) && record.candidates.some(candidate => candidate?.id === candidateId);
+      const alreadyAdmitted = (selections?.candidateVerdicts?.[name] || []).some(verdict => verdict?.id === candidateId);
+      if (!record || record.outcome !== "selected" || !shortlisted || !candidateExists || alreadyAdmitted) continue;
+      pairs.push({name, candidateId, reason: "typed-semantic-ledger-miss"});
+    }
+    const unique = [...new Map(pairs.map(pair => [`${pair.name}\u0000${pair.candidateId}`, pair])).values()];
+    if (!unique.length) return null;
+    return {batchHash: failure.batchHash, names: [...new Set(unique.map(pair => pair.name))].sort(), pairs: unique};
+  } catch { return null; }
+}
+
 // The targeted source-refresh producer publishes fresh candidates after the ordinary S14
 // shortlist/strip pass has already run. Merge only those new canonical ids into the current
 // shortlist so the existing strip producer can materialize them; accepted shortlist ids and
@@ -2265,6 +2310,15 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
       return {eligible: false, reason: "targeted source-refresh artifact follow-up requires a distinct recovery contract"};
     return {eligible: true, reason: "bounded S15 targeted source-refresh artifact follow-up", failureFingerprint, targetedSourceRefreshFollowup};
+  }
+  const targetedSourceRefreshLedgerMiss = targetedSourceRefreshLedgerMissEligibility({root: context.root, job, failure});
+  if (targetedSourceRefreshLedgerMiss && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "targeted source-refresh ledger-miss continuation requires a newer engine commit"};
+    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "targeted source-refresh ledger-miss continuation requires a distinct recovery contract"};
+    return {eligible: true, reason: "bounded S15 targeted source-refresh ledger-miss continuation", failureFingerprint, targetedSourceRefreshLedgerMiss};
   }
   const targetedSourceRefresh = targetedSourceRefreshEligibility({root: context.root, job, failure});
   if (targetedSourceRefresh && hasProtectedApprovalAuthority(authority)) {
@@ -5154,7 +5208,7 @@ export class AutopilotSupervisor {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap recovery manifest is missing or not current", recordedAt: this.timestamp()}});
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
         }
-        const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction"].includes(terminalRecovery?.reason);
+        const ledgerMissOnly = ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction", "bounded S15 targeted source-refresh ledger-miss continuation"].includes(terminalRecovery?.reason);
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation", "bounded S15 exact frontier scope recovery"].includes(terminalRecovery?.reason);
         const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery", "bounded S15 action-window admissibility repair"].includes(terminalRecovery?.reason);
         const builtRequests = buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});

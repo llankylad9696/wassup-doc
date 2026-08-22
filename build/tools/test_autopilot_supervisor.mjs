@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -44,6 +44,30 @@ assert.match(supervisorSource, /bounded S15 exact frontier scope recovery/, "exa
   assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot, qualityGapRecovery: {batchHash: "e".repeat(64)}}).eligible, true, "unrelated context does not override the job-bound current batch");
   const foreignJob = {...job, state: {...job.state, failure: {...failure, batchHash: "e".repeat(64)}, qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash: "e".repeat(64)}}};
   assert.equal(terminalRepairEligibility(foreignJob, authority, {root: fixtureRoot}).eligible, false, "foreign batch cannot activate the exact frontier");
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "source-refresh-ledger-miss-"));
+  const batchHash = "f".repeat(64), name = "ledger-miss-beat", candidateId = "pexels:unjudged";
+  const writeFixture = (relative, value) => {
+    const file = path.join(fixtureRoot, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, JSON.stringify(value, null, 2));
+  };
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {
+    [name]: {outcome: "selected", mediaType: "image", candidates: [{id: candidateId, mediaType: "image"}]},
+  }});
+  writeFixture("assets/history/_review/shortlist.json", {schemaVersion: 1, episode: "EP002", batchHash, items: {[name]: [candidateId]}});
+  writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash, gaps: [{name, classification: "review_failed", reason: `no current ledger verdict for ${candidateId}`}]});
+  writeFixture("assets/history/_review/targeted_source_refresh.json", {schemaVersion: 1, episode: "EP002", requestBatchHash: "e".repeat(64), resultingBatchHash: batchHash, refreshState: "completed", freshNames: [], freshCandidateCount: 0, rows: [{name, provider: "pexels", priorCandidateIds: [candidateId]}]});
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "bounded targeted source refresh produced no new canonical candidates", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T02:00:00.000Z", engineContract: {commit: "prior-source-refresh"}, gapTaxonomy: {videoActionWindowMissing: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S14", failure, terminalRecovery: {reason: "bounded S15 targeted source refresh"}, qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", coverageIncomplete: true, batchHash, targetedSourceRefresh: {status: "completed-no-new-candidates", resultingBatchHash: batchHash, names: [name], freshCandidateCount: 0}, typedRecovery: {status: "source-refresh-exhausted"}}}};
+  const frontier = targetedSourceRefreshLedgerMissEligibility({root: fixtureRoot, job, failure});
+  assert.deepEqual(frontier?.pairs, [{name, candidateId, reason: "typed-semantic-ledger-miss"}], "no-new source refresh preserves only the exact unadmitted ledger-miss candidate");
+  const authority = {ok: true, commit: "new-source-refresh-ledger-contract", pinnedAt: Date.parse("2026-08-22T02:05:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 targeted source-refresh ledger-miss continuation", "a newer recovery contract reopens only the no-new source-refresh ledger frontier");
+  writeFixture("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {[name]: [{id: candidateId, selection: {status: "PASS"}}]}});
+  assert.equal(targetedSourceRefreshLedgerMissEligibility({root: fixtureRoot, job, failure}), null, "an admitted verdict closes the source-refresh ledger-miss continuation");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
 {
