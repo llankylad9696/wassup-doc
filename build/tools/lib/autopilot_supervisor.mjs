@@ -5246,7 +5246,7 @@ export class AutopilotSupervisor {
             ...(actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash && (!actionDoc.episode || actionDoc.episode === job.episode) && Array.isArray(actionDoc.rows) ? actionDoc.rows.map(row => row?.name) : []),
           ].filter(name => typeof name === "string" && name))].sort();
           if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === candidates?.batchHash && sparseNames.length && (marker.names || []).length > sparseNames.length)
-            atomicJson(markerPath, {...marker, names: sparseNames, ...(assignmentActionOnly ? {hydrateLedger: false} : {}), narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
+            atomicJson(markerPath, {...marker, names: sparseNames, hydrateLedger: false, narrowedAt: this.timestamp(), narrowing: "exact activated frontier pairs"});
           const selections = readJson(path.join(this.root, "assets", "history", "_review", "selections.json"));
           const selectedNames = Object.entries(candidates?.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name).sort();
           const verdictNames = Object.keys(selections?.candidateVerdicts || {});
