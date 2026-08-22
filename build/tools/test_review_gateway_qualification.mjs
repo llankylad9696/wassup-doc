@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   benchmarkEvidenceIsCurrent,
   loadQualificationManifest,
+  reviewGatewayPolicyFingerprint,
   runGatewayQualificationBenchmark,
   scoreQualificationResults,
   validateQualificationResponse,
@@ -107,6 +108,30 @@ assert.equal(passing.benchmark.metrics.weightedAccuracy, 1);
 assert.equal(passing.qualificationPassed, true);
 assert.equal(passing.cases.length, 20);
 assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), true);
+assert.match(passing.gatewayPolicySha256, /^[a-f0-9]{64}$/);
+assert.equal(passing.qualificationTtlSeconds, 7 * 24 * 60 * 60);
+assert.equal(benchmarkEvidenceIsCurrent({...passing, expiresAt:"2000-01-01T00:00:00.000Z"}, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), false, "expired qualification evidence must be rejected");
+
+// Technical qualification is gateway-scoped. A sibling gateway endpoint/catalog change must not
+// evict an otherwise-current BluesMinds benchmark, while a BluesMinds configuration change must.
+const originalPolicy = fs.readFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), "utf8");
+const siblingChanged = JSON.parse(originalPolicy);
+siblingChanged.gateways.agentrouter.baseUrl = "https://agentrouter.example/v1";
+fs.writeFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), `${JSON.stringify(siblingChanged, null, 2)}\n`);
+assert.equal(reviewGatewayPolicyFingerprint(root, "bluesminds"), passing.gatewayPolicySha256);
+assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), true, "unrelated gateway policy changes must not stale BluesMinds qualification");
+fs.writeFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), originalPolicy);
+const gatewayChanged = JSON.parse(originalPolicy);
+gatewayChanged.gateways.bluesminds.baseUrl = "https://bluesminds.example/v1";
+fs.writeFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), `${JSON.stringify(gatewayChanged, null, 2)}\n`);
+assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), false, "the qualified gateway configuration must invalidate evidence");
+fs.writeFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), originalPolicy);
+
+const legacy = {...passing};
+delete legacy.gatewayPolicySha256;
+delete legacy.expiresAt;
+delete legacy.qualificationTtlSeconds;
+assert.equal(benchmarkEvidenceIsCurrent(legacy, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), true, "legacy evidence remains supported while its full policy is unchanged");
 
 const syntheticResults = loaded.cases.map((row, index) => {
   const parsed = replyFor(row, index < 2 ? {subjectId:"decoy"} : index === 2 ? {claimIds:["supported","hallucinated"]} : {});

@@ -4,11 +4,11 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const EVIDENCE_SCHEMA_VERSION = 1;
+const DEFAULT_QUALIFICATION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const CONTRACT_FILES = [
   path.join("build", "tools", "llm_review_media.mjs"),
   path.join("build", "tools", "lib", "review.mjs"),
   path.join("build", "tools", "lib", "review_schema.mjs"),
-  path.join("build", "config", "review_gateway_policy.json"),
 ];
 const IMAGE_SCORECARD_KEYS = ["audienceFit", "editability", "quality", "semantic", "tone"];
 const TOP_LEVEL_KEYS = ["mustAvoidEvidence", "mustShowEvidence", "qualificationPanel", "reason", "scorecard", "verifiedContent"];
@@ -80,6 +80,19 @@ export function qualificationContractSha256(root = process.cwd()) {
 
 export function reviewGatewayPolicySha256(root = process.cwd()) {
   return sha256File(path.join(root, "build", "config", "review_gateway_policy.json"));
+}
+
+// Qualification belongs to one gateway/model contract, not to the mutable catalog or to
+// unrelated gateway rows in the shared policy.  Keep the shared review limits/routing rules and
+// the exact gateway configuration in the fingerprint, but deliberately exclude sibling gateways.
+// Production episode/batch identity is enforced separately by transmission authority and S15
+// evidence binding; it is not part of technical qualification.
+export function reviewGatewayPolicyFingerprint(root = process.cwd(), gatewayId) {
+  const policy = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "review_gateway_policy.json"), "utf8"));
+  const id = String(gatewayId || "").trim().toLowerCase();
+  if (!id || !policy?.gateways?.[id]) throw new Error(`review gateway policy is missing gateway ${id || "(empty)"}`);
+  const {gateways: _unboundGateways, ...sharedPolicy} = policy;
+  return sha256(JSON.stringify({gatewayId: id, gateway: policy.gateways[id], sharedPolicy}));
 }
 
 export function loadQualificationManifest(root, manifestFile, benchmarkPolicy = {}) {
@@ -268,12 +281,21 @@ export function scoreQualificationResults(results, benchmarkPolicy = {}) {
   return {metrics, thresholds, pass};
 }
 
-export function benchmarkEvidenceIsCurrent(evidence, {root = process.cwd(), gatewayId, model} = {}) {
+export function benchmarkEvidenceIsCurrent(evidence, {root = process.cwd(), gatewayId, model, nowMs = Date.now()} = {}) {
   if (!evidence || evidence.schemaVersion !== EVIDENCE_SCHEMA_VERSION || evidence.qualificationPassed !== true) return false;
   if (String(evidence.gatewayId || "") !== String(gatewayId || "") || String(evidence.requestedModel || "") !== String(model || "")) return false;
   if (!evidence.actualModelStable || !String(evidence.actualModel || "")) return false;
+  const generatedAtMs = Date.parse(String(evidence.generatedAt || ""));
+  if (!Number.isFinite(generatedAtMs)) return false;
+  const ttlSeconds = Number(evidence.qualificationTtlSeconds ?? DEFAULT_QUALIFICATION_TTL_SECONDS);
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) return false;
+  const expiresAtMs = evidence.expiresAt ? Date.parse(String(evidence.expiresAt)) : generatedAtMs + ttlSeconds * 1000;
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Number(nowMs)) return false;
   try {
-    return evidence.policySha256 === reviewGatewayPolicySha256(root)
+    const policyCurrent = evidence.gatewayPolicySha256
+      ? evidence.gatewayPolicySha256 === reviewGatewayPolicyFingerprint(root, gatewayId)
+      : evidence.policySha256 === reviewGatewayPolicySha256(root);
+    return policyCurrent
       && evidence.reviewContractSha256 === qualificationContractSha256(root);
   } catch {
     return false;
@@ -347,9 +369,13 @@ export async function runGatewayQualificationBenchmark({
   const actualModel = actualModelStable ? [...actualModels][0] : null;
   const qualificationPassed = strictReviewSchema && actualModelStable && scored.pass;
   const toolSha256 = sha256File(fileURLToPath(import.meta.url));
+  const generatedAt = new Date().toISOString();
+  const qualificationTtlSeconds = Math.max(1, Number(benchmarkPolicy.qualificationTtlSeconds || DEFAULT_QUALIFICATION_TTL_SECONDS));
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    expiresAt: new Date(Date.parse(generatedAt) + qualificationTtlSeconds * 1000).toISOString(),
+    qualificationTtlSeconds,
     gatewayId: String(gatewayId),
     requestedModel: String(model),
     actualModel,
@@ -361,6 +387,7 @@ export async function runGatewayQualificationBenchmark({
     adjudicationFile: path.relative(root, manifest.adjudicationFile).replaceAll("\\", "/"),
     adjudicationSha256: manifest.adjudicationSha256,
     policySha256: reviewGatewayPolicySha256(root),
+    gatewayPolicySha256: reviewGatewayPolicyFingerprint(root, gatewayId),
     reviewContractSha256: qualificationContractSha256(root),
     qualificationToolSha256: toolSha256,
     strictReviewSchema,
