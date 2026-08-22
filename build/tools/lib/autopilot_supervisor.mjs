@@ -2070,6 +2070,37 @@ export function targetedSourceReplenishmentRecoveryMigrationScope({root, job} = 
   return predecessor ? targetedSourceReplenishmentEligibility({root, job, failure: predecessor}) : null;
 }
 
+// Once targeted source replenishment has completed, a reviewer-boundary failure must resume
+// the exact new-candidate frontier directly. It must not re-enter S12-S14, mint another recovery
+// receipt, or interpret the completed acquisition as generic S15 replay authority.
+export function targetedSourceReviewContinuationEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {};
+  const progress = state.terminalRecoveryProgress || {};
+  const quality = state.qualityGapRecovery || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" || state.deferredWorker || quality.transportDeferred ||
+      state.terminalRecovery?.reason !== "bounded S15 targeted source replenishment" ||
+      !progress.targetedSourceReplenishment || !progress.completedAt ||
+      failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
+      Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) !== 0 ||
+      Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
+      Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+      Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
+      quality.typedRecovery?.status !== "exhausted") return null;
+  const recovery = readTargetedSourceReplenishmentRecovery(root);
+  const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
+  if (!recovery || recovery.currentPhase !== "completed" || recovery.terminalResult?.status !== "completed" || !scope) return null;
+  try {
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    if (candidates?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || ""))) return null;
+    const persisted = Array.isArray(recovery.completedWork?.candidatePersistence) ? recovery.completedWork.candidatePersistence : [];
+    const pairs = persisted.map(row => ({name: String(row?.gapId || ""), candidateId: String(row?.candidateId || ""), reason: "targeted-source-replenishment"}))
+      .filter(row => row.name && row.candidateId && candidates.items?.[row.name]?.candidates?.some(candidate => candidate?.id === row.candidateId));
+    if (!pairs.length || pairs.length !== persisted.length) return null;
+    return {recoveryId: recovery.recoveryId, batchHash: candidates.batchHash, names: [...new Set(pairs.map(pair => pair.name))].sort(), pairs};
+  } catch { return null; }
+}
+
 // One-shot current-batch source replenishment is distinct from incomplete provider coverage:
 // the prior run has already proved a small set of named constraints cannot be satisfied by its
 // current pool, while durable recovery metadata identifies the exact six source gaps that still
@@ -2722,6 +2753,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
   if (isCursorProjectionOnlyAuthority(authority))
     return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
+  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   const activeTargetedSourceReplenishment = targetedSourceReplenishmentRecoveryMigrationScope({root: context.root, job});
   if (activeTargetedSourceReplenishment && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
       state.terminalRecovery.authorityCommit && hasProtectedApprovalAuthority(authority)) {
@@ -2733,7 +2765,17 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
     };
   }
-  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+  const targetedSourceReviewContinuation = targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
+  if (targetedSourceReviewContinuation && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+      state.terminalRecovery.authorityCommit && state.terminalRecovery.authorityCommit !== authority.commit && hasProtectedApprovalAuthority(authority)) {
+    return {
+      eligible: true,
+      reason: "bounded S15 targeted source review continuation",
+      failureFingerprint,
+      targetedSourceReviewContinuation,
+      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
+    };
+  }
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
     return {eligible: false, reason: "terminal recovery already attempted for this failure/authority pair"};
