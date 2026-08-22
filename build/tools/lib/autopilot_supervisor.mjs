@@ -2077,17 +2077,21 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   const state = job?.state || {};
   const progress = state.terminalRecoveryProgress || {};
   const quality = state.qualityGapRecovery || {};
+  const recovery = readTargetedSourceReplenishmentRecovery(root);
+  const completedSourceReplenishment = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+    progress.targetedSourceReplenishment && progress.completedAt;
+  const completedReviewContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
+    state.terminalRecovery?.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT &&
+    quality.targetedSourceReplenishment?.status === "completed" &&
+    recovery?.currentPhase === "completed";
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || state.deferredWorker || quality.transportDeferred ||
-      state.terminalRecovery?.reason !== "bounded S15 targeted source replenishment" ||
-      !progress.targetedSourceReplenishment || !progress.completedAt ||
+      (!completedSourceReplenishment && !completedReviewContinuation) ||
       failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
       failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
-      Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
       Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
       quality.typedRecovery?.status !== "exhausted") return null;
-  const recovery = readTargetedSourceReplenishmentRecovery(root);
   const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
   if (!recovery || recovery.currentPhase !== "completed" || recovery.terminalResult?.status !== "completed" || !scope) return null;
   try {
@@ -2097,6 +2101,17 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
     const pairs = persisted.map(row => ({name: String(row?.gapId || ""), candidateId: String(row?.candidateId || ""), reason: "targeted-source-replenishment"}))
       .filter(row => row.name && row.candidateId && candidates.items?.[row.name]?.candidates?.some(candidate => candidate?.id === row.candidateId));
     if (!pairs.length || pairs.length !== persisted.length) return null;
+    // A verifier can retain unrelated pre-replenishment allocation gaps while the exact fresh
+    // frontier is still the only review work authorized by this recovery. Permit those rows,
+    // but fail closed if any review-not-completed row names a fresh replenishment beat.
+    const freshNames = new Set(pairs.map(pair => pair.name));
+    if (Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) > 0) {
+      const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
+      const gaps = readJson(gapFile);
+      if (gaps?.episode !== job.episode || gaps?.batchHash !== candidates.batchHash || !Array.isArray(gaps.gaps)) return null;
+      const incomplete = gaps.gaps.filter(gap => gap?.classification === "review_not_completed");
+      if (incomplete.length !== Number(failure.gapTaxonomy.reviewNotCompleted) || incomplete.some(gap => freshNames.has(gap.name))) return null;
+    }
     return {recoveryId: recovery.recoveryId, batchHash: candidates.batchHash, names: [...new Set(pairs.map(pair => pair.name))].sort(), pairs};
   } catch { return null; }
 }
@@ -2766,7 +2781,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     };
   }
   const targetedSourceReviewContinuation = targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
-  if (targetedSourceReviewContinuation && state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
+  if (targetedSourceReviewContinuation && ["bounded S15 targeted source replenishment", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
       state.terminalRecovery.authorityCommit && state.terminalRecovery.authorityCommit !== authority.commit && hasProtectedApprovalAuthority(authority)) {
     return {
       eligible: true,

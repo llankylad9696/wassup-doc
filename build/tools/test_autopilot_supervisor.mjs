@@ -95,6 +95,18 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
     },
   }, failure: {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}}});
   assert.deepEqual(continuation.names, names, "completed source recovery exposes only the exact new-candidate review continuation");
+  fs.writeFileSync(path.join(frontierRoot, "assets/history/_review/shortlist_gaps.json"), JSON.stringify({episode: "EP002", batchHash: currentBatch, gaps: [{name: "unrelated", classification: "review_not_completed", reason: "no final assignment was proven for this allocation"}]}));
+  const retry = targetedSourceReviewContinuationEligibility({root: frontierRoot, job: {
+    episode: "EP002",
+    state: {
+      lastProgressStage: "S14",
+      terminalRecovery: {reason: "bounded S15 targeted source review continuation", authorityCommit: "old-review-authority", recoveryContract: "s15-targeted-source-replenishment-v1"},
+      qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}},
+    },
+  }, failure: {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", gapFile: "assets/history/_review/shortlist_gaps.json", gapTaxonomy: {reviewNotCompleted: 1, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}}});
+  assert.deepEqual(retry.names, names, "unrelated verifier residuals do not block the exact fresh-candidate retry");
+  const retryTerminal = terminalRepairEligibility({episode: "EP002", state: {status: "failed-nonretryable", lastProgressStage: "S14", failure: {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T09:30:00.000Z", gapTaxonomy: {reviewNotCompleted: 1, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}}, terminalRecovery: {reason: "bounded S15 targeted source review continuation", authorityCommit: "old-review-authority", recoveryContract: "s15-targeted-source-replenishment-v1"}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}}}}, {ok: true, commit: "new-review-contract", pinnedAt: Date.parse("2026-08-22T10:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "test-delegation", recoveryCapabilities: ["production-recovery"]}, {root: frontierRoot});
+  assert.equal(retryTerminal.reason, "bounded S15 targeted source review continuation", "terminal recovery reopens only the exact fresh-candidate continuation");
   fs.rmSync(frontierRoot, {recursive: true, force: true});
 }
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
