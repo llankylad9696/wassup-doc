@@ -2904,6 +2904,18 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       }
     } catch { /* retain the real engine-not-ready failure */ }
   }
+  // A recovery workflow can fail before the reviewer package runs when an older supervisor
+  // left its durable S15 workflow order in FAILED. Reconstruct only the preserved typed review
+  // boundary for the exact continuation receipt; the new recovery-tokenized workflow order will
+  // then be a distinct, restart-safe unit under the next committed engine.
+  if (failure?.classification === "workflow-order-not-ready" && failure?.stage === "S15" &&
+      state.terminalRecovery?.reason === "bounded S15 targeted source review continuation") {
+    const prior = [...(state.failureHistory || [])].reverse().find(entry =>
+      entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+      entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+      (!failure.batchHash || entry.batchHash === failure.batchHash));
+    if (prior) failure = prior;
+  }
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
@@ -4636,12 +4648,16 @@ export class AutopilotSupervisor {
     // Persist the declared execution units before any child work starts.  The stage state machine
     // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
     // units restart-reconstructible and auditable instead of leaving them in a transient queue.
+    const recoveryToken = stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+      ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
+      : null;
     const workflowStore = syncWorkflowWorkOrders({
       root: this.root,
       episode: job.episode,
       jobId: job.jobId,
       stage: stage.id || stage.stageRunnerName || "workflow",
       workflow: contract.workflow,
+      recoveryToken,
       at: this.now(),
     });
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";

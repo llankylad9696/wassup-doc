@@ -436,7 +436,7 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
     return store;
   });
 }
-export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {}) {
+export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null} = {}) {
   const orders = [];
   for (const [index, step] of workflow.entries()) {
     const prior = orders.at(-1)?.id;
@@ -444,7 +444,7 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {
       episode,
       stage,
       type: "RUN_STAGE_WORKFLOW",
-      inputs: {jobId, stepId: step.id || `step-${index + 1}`, packageScript: step.packageScript || null, args: step.args || []},
+      inputs: {jobId, ...(recoveryToken ? {recoveryToken} : {}), stepId: step.id || `step-${index + 1}`, packageScript: step.packageScript || null, args: step.args || []},
       dependencies: prior ? [prior] : [],
       allowedCapabilities: [step.kind || "stage-worker"],
       completionContract: {validation: "declared-stage-workflow-v1", stepId: step.id || `step-${index + 1}`},
@@ -453,8 +453,8 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = []} = {
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken})});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

@@ -1287,9 +1287,11 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   writeAt(r, "build/runtime/build_delegation.json", {...delegation, mediaReviewTransmission: {...delegation.mediaReviewTransmission, enabled: false}});
   const denied = s15CandidateReviewTransmissionEligibility({root: r, episode: "EP002"});
   assert.equal(denied.eligible, false, "S15 transmission preflight denies a revoked scope before any worker can run");
-  assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthorized S15 frontier resumes use a typed transmission defer");
-  assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
-  fs.rmSync(r, {recursive: true, force: true});
+assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthorized S15 frontier resumes use a typed transmission defer");
+assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
+assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 workflow order is reconstructed only through the typed continuation boundary");
+assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identities carry an explicit recovery token");
+fs.rmSync(r, {recursive: true, force: true});
 }
   const makeProgressSupervisor=(r,stages,{failure=null,providerDeferred=false,noProgress=false,now=()=>Date.now()}={})=>{let pos=0,calls=0;const executor={startup:()=>({ok:true}),resolve:()=>stages[pos]||null,runRecoveryStep:()=>{calls++;if(failure)return {ok:false,classification:failure,providerDeferred:providerDeferred||stages[pos]?.id==="RETRY",error:failure};if(!noProgress)pos++;return {ok:true};}};return {supervisor:new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now}),calls:()=>calls};};
 

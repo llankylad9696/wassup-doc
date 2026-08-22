@@ -141,6 +141,8 @@ const workflowOrders=Object.values(workflowPlan.orders);
 assert.equal(workflowOrders.length,2,"cross-stage workflow units are persisted as typed orders");
 assert.equal(workflowOrders[0].type,"RUN_STAGE_WORKFLOW","workflow order uses the generic execution type");
 assert.deepEqual(workflowOrders[1].dependencies,[workflowOrders[0].id],"workflow order dependencies preserve declared sequence");
+const recoveryWorkflow=syncWorkflowWorkOrders({root:workflowRoot,episode,jobId:"workflow-job",stage:"S19",recoveryToken:"s15-recovery-new-token",workflow:[{id:"music",kind:"audio-worker",packageScript:"run:music"},{id:"sfx",kind:"audio-worker",packageScript:"run:sfx"}]});
+assert.notEqual(Object.values(recoveryWorkflow.orders).find(order=>order.inputs?.stepId==="music"&&order.inputs?.recoveryToken==="s15-recovery-new-token")?.id,workflowOrders[0].id,"a new explicit recovery token creates a distinct workflow identity");
 const newerPlan=syncS15WorkOrders({root:workflowRoot,episode,jobId:"workflow-job",batchHash:"a".repeat(64),queues:{semantic:[{name:"old"}]}});
 const oldId=Object.values(newerPlan.orders).find(order=>order.inputs?.beat==="old").id;
 syncS15WorkOrders({root:workflowRoot,episode,jobId:"workflow-job",batchHash:"b".repeat(64),queues:{semantic:[{name:"new"}]}});
