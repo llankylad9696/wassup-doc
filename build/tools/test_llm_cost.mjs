@@ -18,7 +18,7 @@ import path from "node:path";
 import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, alibabaResponseFormat, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { matchesRequiredJsonShape, runJsonShapeEscalation } from "./lib/review_schema.mjs";
+import { matchesRequiredJsonSchema, matchesRequiredJsonShape, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 
 const ROOT = process.cwd();
 let failures = 0;
@@ -39,20 +39,29 @@ console.log("LLM COST TELEMETRY");
   });
   assert.equal(escalation.escalated, false, "valid primary JSON shape must not invoke the stronger lane");
   assert.equal(strongerCalls, 0);
+  assert.equal(matchesRequiredJsonSchema(JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "y"}), bridgeSchema), true);
+  assert.equal(matchesRequiredJsonSchema(JSON.stringify({verifiedContent: "x", scorecard: "wrong", reason: "y"}), {...bridgeSchema, properties: {scorecard: {type: "object"}}}), false, "nested schema violations must be ineligible");
+  escalation = await runJsonShapeEscalation({
+    primary: async () => ({text: JSON.stringify({verifiedContent: "x", scorecard: "wrong", reason: "strong"})}),
+    stronger: async () => { strongerCalls += 1; return {text: JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "strong"})}; },
+    schema: {...bridgeSchema, properties: {scorecard: {type: "object"}}},
+  });
+  assert.equal(escalation.escalated, true, "schema-invalid primary JSON must invoke the stronger lane once");
+  assert.equal(strongerCalls, 1);
   escalation = await runJsonShapeEscalation({
     primary: async () => ({text: "not-json"}),
     stronger: async () => { strongerCalls += 1; return {text: JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "strong"})}; },
     schema: bridgeSchema,
   });
-  assert.equal(escalation.escalated, true, "invalid primary JSON shape must invoke the stronger lane once");
-  assert.equal(strongerCalls, 1);
+  assert.equal(escalation.escalated, true, "malformed primary JSON must invoke the stronger lane once");
+  assert.equal(strongerCalls, 2);
   escalation = await runJsonShapeEscalation({
     primary: async () => ({fallback: true, errorClass: "rate-limit"}),
     stronger: async () => { strongerCalls += 1; return {text: "must not run"}; },
     schema: bridgeSchema,
   });
   assert.equal(escalation.escalated, false, "primary transport failure must not trigger shape escalation");
-  assert.equal(strongerCalls, 1);
+  assert.equal(strongerCalls, 2);
 }
 
 check("media review keeps Lite primary but has a bounded stronger Gemini contract route", () => {
@@ -67,7 +76,7 @@ check("media review keeps Lite primary but has a bounded stronger Gemini contrac
   assert.equal(matchesRequiredJsonShape("not-json", required), false);
   assert.equal(matchesRequiredJsonShape(JSON.stringify([{}]), required), false);
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
-  assert.match(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "invalid or wrong-shaped JSON must escalate once to the stronger route");
+  assert.match(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "the existing Qwen path retains its bounded stronger route");
   assert.match(source, /runGeminiMediaReviewWithShapeEscalation/, "direct Gemini bridge must use the shape-aware helper");
 });
 

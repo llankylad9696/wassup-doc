@@ -12,6 +12,8 @@
 // a malformed verdict invents agreement the model never expressed, and the only thing this reviewer
 // is for is that its answer is genuinely its own. Fail loudly instead.
 //
+import { validate as validateJsonSchema } from "./schema_check.mjs";
+
 // This lives in lib/ with the caller injected so the behaviour is testable against malformed output
 // without a network call -- the retry path is precisely the one that must not first be observed in
 // production.
@@ -42,15 +44,31 @@ export function matchesRequiredJsonShape(text, schema) {
 }
 
 /**
+ * Check the complete provider response contract before deciding whether a stronger lane should
+ * be tried. Native provider structured-output controls are useful but not authoritative: a
+ * provider can return an object with the right top-level keys while violating nested types,
+ * array cardinality, additionalProperties, or action-window fields. The downstream reviewer
+ * remains the admission authority; this predicate only decides whether to spend one bounded
+ * stronger-model attempt.
+ */
+export function matchesRequiredJsonSchema(text, schema) {
+  let value;
+  try { value = JSON.parse(String(text || "")); }
+  catch { return false; }
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return false;
+  return validateJsonSchema(value, schema).length === 0;
+}
+
+/**
  * Give a configured stronger JSON-capable lane one bounded chance after a primary lane
- * transport-successfully returns the wrong shape. Transport failures remain the primary
- * lane's typed result and do not trigger an unrelated escalation.
+ * transport-successfully returns output that violates the configured JSON schema. Transport
+ * failures remain the primary lane's typed result and do not trigger an unrelated escalation.
  */
 export async function runJsonShapeEscalation({primary, stronger, schema} = {}) {
   if (typeof primary !== "function" || typeof stronger !== "function")
     throw new Error("runJsonShapeEscalation requires primary and stronger attempt functions");
   const first = await primary();
-  if (first?.fallback || matchesRequiredJsonShape(first?.text, schema))
+  if (first?.fallback || matchesRequiredJsonSchema(first?.text, schema))
     return {result: first, escalated: false};
   return {result: await stronger(), escalated: true, primary: first};
 }
