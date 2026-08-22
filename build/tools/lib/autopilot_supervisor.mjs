@@ -1994,6 +1994,57 @@ export function targetedSourceRefreshLedgerMissEligibility({root, job, failure =
   } catch { return null; }
 }
 
+// A source-refresh ledger-miss frontier can survive a supervisor restart after its
+// terminal receipt has already been consumed. Reconcile only the exact current-batch
+// ledger-miss pair from durable source-refresh/gap evidence before the reviewer sees the
+// marker. This is a scope correction for an already-authorized work frontier: it grants no
+// recovery authority, creates no provider work, and never widens a marker.
+export function currentTargetedSourceRefreshLedgerMissScope({root, job} = {}) {
+  const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+  const recoveryReason = "bounded S15 targeted source-refresh ledger-miss continuation";
+  if (!root || !job?.episode || state.lastProgressStage !== "S15" ||
+      state.terminalRecovery?.reason !== recoveryReason || typed.status !== "frontier-materialized" ||
+      targeted.status !== "completed-no-new-candidates" || Number(targeted.freshCandidateCount || 0) !== 0 ||
+      state.deferredWorker || quality.transportDeferred) return null;
+  try {
+    const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const shortlist = readJson(path.join(root, "assets/history/_review/shortlist.json"));
+    const marker = readJson(path.join(root, "assets/history/_review/typed_frontier_review.json"));
+    const frontier = readJson(path.join(root, "assets/history/_review/frontier_expansion.json"));
+    const gapReference = String(quality.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/");
+    const gaps = readJson(path.isAbsolute(gapReference) ? gapReference : path.join(root, gapReference));
+    const sourceManifest = readJson(path.join(root, "assets/history/_review/targeted_source_refresh.json"));
+    const selectionsPath = path.join(root, "assets/history/_review/selections.json");
+    const selections = fs.existsSync(selectionsPath) ? readJson(selectionsPath) : null;
+    const batchHash = candidates?.batchHash;
+    if (candidates?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(batchHash || "")) ||
+        shortlist?.episode !== job.episode || shortlist.batchHash !== batchHash ||
+        marker?.schemaVersion !== 1 || marker.mode !== "frontier" || marker.episode !== job.episode ||
+        marker.batchHash !== batchHash || marker.reviewScope !== "ledger-miss-only" ||
+        frontier?.schemaVersion !== 1 || frontier.episode !== job.episode || frontier.batchHash !== batchHash ||
+        !Array.isArray(frontier.pairs) || frontier.pairs.length === 0 ||
+        gaps?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(gaps.batchHash || "")) ||
+        sourceManifest?.episode !== job.episode || sourceManifest.requestBatchHash !== gaps.batchHash ||
+        sourceManifest.resultingBatchHash !== batchHash || sourceManifest.refreshState !== "completed") return null;
+    const allowedNames = new Set(Array.isArray(targeted.names) ? targeted.names : []);
+    const pairs = [];
+    for (const gap of gaps.gaps || []) {
+      const name = String(gap?.name || "");
+      const candidateId = String(String(gap?.reason || "").match(/^no current ledger verdict for\s+([^\s]+)$/i)?.[1] || "");
+      if (!name || !allowedNames.has(name) || gap?.classification !== "review_failed" || !candidateId) continue;
+      const record = candidates.items?.[name];
+      const shortlisted = Array.isArray(shortlist.items?.[name]) && shortlist.items[name].includes(candidateId);
+      const candidateExists = Array.isArray(record?.candidates) && record.candidates.some(candidate => candidate?.id === candidateId);
+      const alreadyAdmitted = (selections?.candidateVerdicts?.[name] || []).some(verdict => verdict?.id === candidateId);
+      if (!record || record.outcome !== "selected" || !shortlisted || !candidateExists || alreadyAdmitted) continue;
+      pairs.push({name, candidateId, reason: "typed-semantic-ledger-miss"});
+    }
+    const unique = [...new Map(pairs.map(pair => [`${pair.name}\u0000${pair.candidateId}`, pair])).values()];
+    if (!unique.length) return null;
+    return {batchHash, names: [...new Set(unique.map(pair => pair.name))].sort(), pairs: unique, previousPairCount: frontier.pairs.length};
+  } catch { return null; }
+}
+
 // The targeted source-refresh producer publishes fresh candidates after the ordinary S14
 // shortlist/strip pass has already run. Merge only those new canonical ids into the current
 // shortlist so the existing strip producer can materialize them; accepted shortlist ids and
@@ -5364,10 +5415,15 @@ export class AutopilotSupervisor {
                 relevance: Number(candidates?.items?.[row?.name]?.candidates?.find(candidate => candidate?.id === row?.candidateId)?.relevanceScore || 0),
               })).filter(row => row.name && row.candidateId)
             : null;
-          const currentFrontierPairs = checkpointPairs?.length ? checkpointPairs :
+          const exactLedgerMissScope = marker?.reviewScope === "ledger-miss-only"
+            ? currentTargetedSourceRefreshLedgerMissScope({root: this.root, job})
+            : null;
+          const currentFrontierPairs = checkpointPairs?.length ? checkpointPairs : exactLedgerMissScope?.pairs?.length ? exactLedgerMissScope.pairs :
             (frontierDoc?.schemaVersion === 1 && frontierDoc.batchHash === candidates?.batchHash && (!frontierDoc.episode || frontierDoc.episode === job.episode) && Array.isArray(frontierDoc.pairs) ? frontierDoc.pairs : []);
           if (assignmentActionOnly && checkpointPairs?.length)
             atomicJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"), {...frontierDoc, schemaVersion: 1, episode: job.episode, batchHash: candidates.batchHash, pairs: checkpointPairs, assignmentPairs: checkpointPairs, semanticPairs: [], restoredAt: this.timestamp(), restoration: "exact assignment/action checkpoint"});
+          if (exactLedgerMissScope?.pairs?.length && exactLedgerMissScope.previousPairCount > exactLedgerMissScope.pairs.length)
+            atomicJson(path.join(this.root, "assets", "history", "_review", "frontier_expansion.json"), {...frontierDoc, schemaVersion: 1, episode: job.episode, batchHash: candidates.batchHash, pairs: exactLedgerMissScope.pairs, assignmentPairs: [], semanticPairs: exactLedgerMissScope.pairs, narrowedAt: this.timestamp(), narrowing: "exact source-refresh ledger-miss scope"});
           const sparseNames = [...new Set([
             ...currentFrontierPairs.map(row => row?.name),
             ...(actionDoc?.schemaVersion === 1 && actionDoc.batchHash === candidates?.batchHash && (!actionDoc.episode || actionDoc.episode === job.episode) && Array.isArray(actionDoc.rows) ? actionDoc.rows.map(row => row?.name) : []),
