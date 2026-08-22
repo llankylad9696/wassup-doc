@@ -7,6 +7,7 @@ const PROVIDER_BOUND_RESOURCES = new Set([
   "image-generation",
   "premium-model",
 ]);
+const LOCAL_VISION_RESOURCES = new Set(["local-cpu-vision", "local-intel-gpu-vision", "local-vlm"]);
 
 /**
  * Local CPU count is a useful safety ceiling for work that actually burns local CPU. It is not a
@@ -16,6 +17,8 @@ const PROVIDER_BOUND_RESOURCES = new Set([
  */
 export function machineConcurrencyLimit(resourceClass = "cpu-light") {
   if (PROVIDER_BOUND_RESOURCES.has(resourceClass)) return Infinity;
+  if (resourceClass === "local-vlm") return 1;
+  if (LOCAL_VISION_RESOURCES.has(resourceClass)) return Math.max(1, Math.min(2, os.availableParallelism?.() || os.cpus()?.length || 1));
   const cpus = Math.max(1, os.availableParallelism?.() || os.cpus()?.length || 1);
   if (resourceClass === "heavy-ffmpeg-render") return Math.max(1, Math.floor(cpus / 2));
   return cpus;

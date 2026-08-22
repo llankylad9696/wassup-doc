@@ -6,16 +6,16 @@
   "productionEvidence": false,
   "storage": {
     "preferredRoot": "D:\\WassupDoc",
-    "models": "Models",
-    "scratch": "Scratch",
-    "cache": "Cache",
+    "models": "local-vision\\models",
+    "scratch": "local-vision\\scratch",
+    "cache": "local-vision\\cache",
     "pythonEnvironment": "local-vision\\venv"
   },
   "processEnvironment": {
-    "HF_HOME": "Models\\huggingface",
-    "TORCH_HOME": "Models\\torch",
-    "TEMP": "Scratch\\temp",
-    "TMP": "Scratch\\temp"
+    "HF_HOME": "local-vision\\models\\huggingface",
+    "TORCH_HOME": "local-vision\\models\\torch",
+    "TEMP": "local-vision\\scratch\\temp",
+    "TMP": "local-vision\\scratch\\temp"
   },
   "hardwarePolicy": {
     "primaryBackends": ["openvino-cpu", "openvino-intel-gpu", "cpu"],

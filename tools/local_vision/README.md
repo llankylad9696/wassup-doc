@@ -5,10 +5,15 @@ outside the production stage runner and provider registry: local output cannot b
 until the same adjudicated fixtures pass the existing validator and a separate promotion decision
 is recorded.
 
-The lane prefers `D:\WassupDoc\Models`, `D:\WassupDoc\Scratch`, and `D:\WassupDoc\Cache`. The
+The lane prefers `D:\WassupDoc\local-vision\models`, `D:\WassupDoc\local-vision\scratch`, and `D:\WassupDoc\local-vision\cache`. The
 resolver sets `HF_HOME`, `TORCH_HOME`, `TEMP`, and `TMP` only on child processes. It never changes
 the Windows-wide TEMP setting. If D: is unavailable, heavyweight model work is reported as
 unavailable instead of downloading multi-gigabyte files to C:.
+
+Production stages consume the capability boundary in
+`build/tools/lib/local_vision.mjs`; they do not import the Python/model adapters directly. The
+adapter remains non-authoritative until an independent qualification record explicitly promotes
+`local-video-review`, and it never writes the S15 ledger itself.
 
 ## Setup and benchmark
 
