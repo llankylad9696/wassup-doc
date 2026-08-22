@@ -263,6 +263,9 @@ assert.match(supervisorSource, /bounded S15 action-window admissibility repair/,
 assert.match(supervisorSource, /targetedSourceRefreshEligibility/, "current-batch source replenishment has a typed eligibility boundary");
 assert.match(supervisorSource, /bounded S15 targeted source refresh/, "targeted source replenishment is distinct from generic S15 replay");
 assert.match(supervisorSource, /bounded S15 targeted source replenishment/, "consumed source coverage gets a distinct one-shot replenishment contract");
+assert.match(supervisorSource, /let exactTargetedFrontierActive = false/, "exact targeted frontier state survives through the post-review boundary");
+assert.match(supervisorSource, /targetedSourceFrontierActive: exactTargetedFrontierActive/, "exact targeted frontier state is carried across the workflow boundary");
+assert.match(supervisorSource, /const boundedTargetedFrontierConsumed = typedFrontierConsumed \|\| result\?\.targetedSourceFrontierActive === true/, "exact targeted frontier failure cannot fall through to generic S12-S14 widening");
 assert.match(supervisorSource, /ACQUIRE_SOURCE_CANDIDATES/, "targeted source replenishment is represented as a durable source-acquisition work order");
 assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows carry a distinct non-replay query role");
 assert.match(sourcingSource, /targeted-source-replenishment/, "source replenishment rows use a distinct query role and manifest");

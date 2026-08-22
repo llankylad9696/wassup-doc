@@ -4452,6 +4452,10 @@ export class AutopilotSupervisor {
         ? json(profileFile)?.audience?.language
         : null;
     let lastArtifactAuthor = null;
+    // Keep the exact targeted-source scope visible through the post-review boundary. A completed
+    // source recovery may resume with legacy typed-recovery counters, but an active exact marker
+    // still means this invocation is bounded and must not fall through to generic S12-S14 widening.
+    let exactTargetedFrontierActive = false;
     if (!contract?.workflow)
       return {
         ok: false,
@@ -4502,6 +4506,7 @@ export class AutopilotSupervisor {
             return {ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason};
           }
           if (exactTargetedFrontier?.active) {
+            exactTargetedFrontierActive = true;
             // The execution map's normal --all route is safe only when no exact targeted
             // replenishment frontier is active. Force the canonical reviewer onto the
             // re-bound marker; the reviewer separately enforces the candidate IDs.
@@ -4557,7 +4562,7 @@ export class AutopilotSupervisor {
           runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
           continue;
         }
-        if (!result?.ok) return { ok: false, ...result };
+        if (!result?.ok) return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
         runs.push({
           kind: "package",
           step: step.id,
@@ -6528,7 +6533,8 @@ export class AutopilotSupervisor {
       // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
       // quality gaps, freeze the refreshed typed queues as bounded exhaustion; never widen back
       // into the generic S12/S13/S14 recovery loop or silently convert unresolved beats to S17.
-      if (!result?.ok && !initialProviderDeferred && typedFrontierConsumed && qualityGapMeta && qualityGapFile) {
+      const boundedTargetedFrontierConsumed = typedFrontierConsumed || result?.targetedSourceFrontierActive === true;
+      if (!result?.ok && !initialProviderDeferred && boundedTargetedFrontierConsumed && qualityGapMeta && qualityGapFile) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
