@@ -2053,9 +2053,12 @@ export function currentTargetedSourceRefreshLedgerMissScope({root, job} = {}) {
 // and refuses to run when the marker or source-refresh lineage is not exact.
 export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
-  const recoveryReason = "bounded S15 targeted source-refresh ledger-miss continuation";
+  const recoveryReasons = new Set([
+    "bounded S15 targeted source-refresh ledger-miss continuation",
+    "bounded S15 source-refresh ledger hydration reconciliation",
+  ]);
   const message = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
-  if (!root || !job?.episode || state.lastProgressStage !== "S14" || state.terminalRecovery?.reason !== recoveryReason ||
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" || !recoveryReasons.has(state.terminalRecovery?.reason) ||
       failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== message ||
       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || targeted.status !== "completed-no-new-candidates" ||
       Number(targeted.freshCandidateCount || 0) !== 0 || typed.status !== "exhausted" ||
