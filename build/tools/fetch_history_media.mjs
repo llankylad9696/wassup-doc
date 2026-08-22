@@ -523,6 +523,7 @@ const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map(
 const targetedSourceReplenishmentByName = targetedSourceReplenishmentDoc?.byName || new Map();
 const targetedSourceReplenishmentContinuationByName = targetedSourceReplenishmentContinuationDoc?.byName || new Map();
 const targetedSourceRequestByName = targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
+const explicitTargetedSourceNames = new Set(targetedSourceRequestByName.keys());
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
   if (!row || typeof row.provider !== "string" || typeof row.query !== "string" || typeof row.queryRole !== "string") return false;
@@ -918,8 +919,11 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
-    const coverageRepair = coverageRepairByName.get(item.name);
-    const actionSourceRepair = actionSourceRepairByName.get(item.name);
+    // An explicit current targeted-source recovery is the canonical scope for its named beats.
+    // Stale generic coverage/action projections may coexist after a terminal restart; they
+    // must not turn the exact continuation into an overlap failure or broaden its producer.
+    const coverageRepair = explicitTargetedSourceNames.has(item.name) ? null : coverageRepairByName.get(item.name);
+    const actionSourceRepair = explicitTargetedSourceNames.has(item.name) ? null : actionSourceRepairByName.get(item.name);
     const targetedSourceRefresh = targetedSourceRequestByName.get(item.name);
     if ([coverageRepair, actionSourceRepair, targetedSourceRefresh].filter(Boolean).length > 1)
       throw new Error(`${item.name}: source repair scopes cannot overlap`);

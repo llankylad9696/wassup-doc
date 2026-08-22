@@ -287,6 +287,7 @@ assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows ca
 assert.match(sourcingSource, /targeted-source-replenishment/, "source replenishment rows use a distinct query role and manifest");
 assert.match(sourcingSource, /targetedSourceReplenishmentContinuationDoc/, "source producer recognizes the continuation manifest");
 assert.match(sourcingSource, /targeted-source-replenishment-continuation/, "source producer accepts the continuation query role");
+assert.match(sourcingSource, /explicitTargetedSourceNames\.has\(item\.name\)/, "explicit continuation scope takes precedence over stale overlapping repair projections");
 assert.match(sourcingSource, /const gapNames = \(targetedSourceRefreshByName\.size \|\| targetedSourceReplenishmentContinuationByName\.size \|\| targetedSourceReplenishmentByName\.size\)/, "targeted source scopes take precedence over the broader historical gap hint");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-refresh-"));
