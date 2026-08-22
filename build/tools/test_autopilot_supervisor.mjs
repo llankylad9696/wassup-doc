@@ -427,7 +427,7 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   const job = {episode: "EP002", state: {
     status: "failed-nonretryable", lastProgressStage: "S14", failure,
     terminalRecovery: {reason: "bounded S15 source-refresh gap projection repair", authorityCommit: "old-engine", attemptedAt: "2026-08-22T04:23:04.000Z"},
-    materializationRecovery: {stage: "S14", batchHash, requestSha256: "old-request", completedAt: "2026-08-22T04:00:00.000Z", reviewPending: false},
+    materializationRecovery: {stage: "S14", batchHash, requestSha256: "old-request", completedAt: "2026-08-22T04:00:00.000Z", reviewPending: true},
     qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: {status: "pending"}, typedRecovery: {status: "exhausted"}},
   }};
   const authority = {ok: true, commit: "new-engine", pinnedAt: Date.parse("2026-08-22T05:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};

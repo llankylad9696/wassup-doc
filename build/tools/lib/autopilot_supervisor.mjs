@@ -1858,9 +1858,17 @@ export function postFrontierMaterializationEligibility({root, job, failure = job
     if (claimed) {
       if (claimed.batchHash !== candidates.batchHash || claimed.requestSha256 !== requestSha256 ||
           !Array.isArray(claimed.pairs) || claimed.pairs.length !== request.pairs.length) return null;
-    } else if (!priorMaterialization?.completedAt || priorMaterialization.batchHash !== candidates.batchHash ||
-        priorMaterialization.reviewPending === true || priorRequestSha === requestSha256 ||
-        !Number.isFinite(priorAttemptAt) || requestAt <= priorAttemptAt || requestAt > failureAt) return null;
+    } else {
+      const priorCompletedAt = Date.parse(priorMaterialization?.completedAt || 0);
+      // A prior receipt can remain reviewPending after its exact frontier was consumed.
+      // Accept only a newer, hash-distinct current request whose artifacts are now complete;
+      // the old receipt itself never authorizes replay of its original pairs.
+      const changedRequestAfterPendingReceipt = priorMaterialization?.reviewPending === true &&
+        Number.isFinite(priorCompletedAt) && requestAt > priorCompletedAt && priorRequestSha && priorRequestSha !== requestSha256;
+      if (!priorMaterialization?.completedAt || priorMaterialization.batchHash !== candidates.batchHash ||
+          (priorMaterialization.reviewPending === true && !changedRequestAfterPendingReceipt) || priorRequestSha === requestSha256 ||
+          !Number.isFinite(priorAttemptAt) || requestAt <= priorAttemptAt || requestAt > failureAt) return null;
+    }
     const seen = new Set();
     const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
     for (const row of pairs) {
