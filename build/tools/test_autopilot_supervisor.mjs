@@ -99,6 +99,12 @@ assert.match(supervisorSource, /!marker\.hydrateLedger && sparseNames\.length/, 
   assert.deepEqual(reconciliation?.missingNames, [...names.slice(1)].sort(), "hydration scope excludes already projected verdict names");
   const authority = {ok: true, commit: "new-ledger-hydration-contract", pinnedAt: Date.parse("2026-08-22T02:25:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
   assert.equal(terminalRepairEligibility(job, authority, {root: fixtureRoot}).reason, "bounded S15 source-refresh ledger hydration reconciliation", "partial source-refresh projection gets only the explicit provider-free hydration recovery");
+  const legacySelectionShape = JSON.parse(fs.readFileSync(path.join(fixtureRoot, "assets/history/_review/selections.json"), "utf8"));
+  delete legacySelectionShape.episode;
+  fs.writeFileSync(path.join(fixtureRoot, "assets/history/_review/selections.json"), `${JSON.stringify(legacySelectionShape)}\n`);
+  assert.deepEqual(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job, failure})?.missingNames, [...names.slice(1)].sort(), "legacy selection projections may omit episode when batch binding is exact");
+  fs.writeFileSync(path.join(fixtureRoot, "assets/history/_review/selections.json"), `${JSON.stringify({...legacySelectionShape, episode: "EP999"})}\n`);
+  assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job, failure}), null, "explicit cross-episode selection projections remain ineligible");
   const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {status: "exhausted", ledgerHydrationReconciliationAttempts: 1}}}};
   assert.equal(sourceRefreshLedgerHydrationReconciliationEligibility({root: fixtureRoot, job: consumed, failure}), null, "hydration cannot repeat after its one-shot receipt");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});

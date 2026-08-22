@@ -2078,7 +2078,10 @@ export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job
         !Array.isArray(frontier.pairs) || frontier.pairs.length === 0 ||
         sourceManifest?.episode !== job.episode || sourceManifest.resultingBatchHash !== batchHash ||
         sourceManifest.refreshState !== "completed") return null;
-    if (!selections || selections.episode !== job.episode || selections.batchHash !== batchHash) return null;
+    // Legacy selection projections can omit episode while remaining bound to the exact
+    // current batch. Preserve that shape for provider-free hydration, but reject any
+    // explicit cross-episode value so compatibility cannot widen recovery scope.
+    if (!selections || (selections.episode && selections.episode !== job.episode) || selections.batchHash !== batchHash) return null;
     const selectedNames = Object.entries(candidates.items || {})
       .filter(([, record]) => record?.outcome === "selected")
       .map(([name]) => name).sort();
