@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
@@ -50,6 +50,43 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.deepEqual(targetedSourceReplenishmentScopeFromRecovery(afterRepin).names, names, "restart reconstructs the exact five-gap scope");
   assert.throws(() => updateTargetedSourceReplenishmentRecovery({root: recoveryRoot, recoveryId, patch: {episode: "EP003"}}), /immutable/);
 }
+{
+  const frontierRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-frontier-rebind-"));
+  const names = ["gap-a", "gap-b"], originBatch = "a".repeat(64), fingerprint = "b".repeat(64), currentBatch = "c".repeat(64);
+  const scope = {
+    batchHash: originBatch,
+    fingerprint,
+    names,
+    attempt: 1,
+    maxAttempts: 1,
+    recoveryContract: "s15-targeted-source-replenishment-v1",
+    rows: names.map(name => ({name, provider: "pexels", query: `${name} new`, queryPass: 4, queryRole: "targeted-source-replenishment", queryHash: crypto.createHash("sha256").update(name).digest("hex")})),
+  };
+  const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root: frontierRoot, episode: "EP002", scope});
+  updateTargetedSourceReplenishmentRecovery({root: frontierRoot, recoveryId: recovery.recoveryId, patch: {
+    currentPhase: "completed",
+    completedWork: {sourceQueries: [], candidatePersistence: [{gapId: "gap-a", candidateId: "pexels:new-a"}, {gapId: "gap-b", candidateId: "pexels:new-b"}], artifactMaterialization: ["S12", "S13", "S14"]},
+    newlyAcquiredCandidateIds: ["pexels:new-a", "pexels:new-b"],
+    terminalResult: {status: "completed", resultingBatchHash: currentBatch},
+  }});
+  const candidateDoc = {schemaVersion: 2, episode: "EP002", batchHash: currentBatch, items: {
+    "gap-a": {outcome: "selected", candidates: [{id: "pexels:new-a"}, {id: "old:a"}]},
+    "gap-b": {outcome: "selected", candidates: [{id: "pexels:new-b"}, {id: "old:b"}]},
+    unrelated: {outcome: "selected", candidates: [{id: "pexels:unrelated"}]},
+  }};
+  fs.mkdirSync(path.join(frontierRoot, "assets/history/_review"), {recursive: true});
+  fs.writeFileSync(path.join(frontierRoot, "assets/history/_review/candidates.json"), JSON.stringify(candidateDoc));
+  fs.writeFileSync(path.join(frontierRoot, "assets/history/_review/typed_frontier_review.json"), JSON.stringify({schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash: originBatch, names: ["unrelated"], reviewScope: "targeted-source-replenishment"}));
+  const rebound = reconcileTargetedSourceReviewFrontier({root: frontierRoot, episode: "EP002", requestedAt: "2026-08-22T09:00:00.000Z"});
+  assert.equal(rebound.active, true, "completed targeted recovery rebinds the exact frontier");
+  assert.equal(rebound.batchHash, currentBatch, "frontier marker binds to the current projected candidate batch");
+  assert.deepEqual(rebound.names, names, "frontier marker retains only the recovered gap names");
+  assert.deepEqual(readAt(frontierRoot, "assets/history/_review/typed_frontier_review.json").candidateIdsByName, {"gap-a": ["pexels:new-a"], "gap-b": ["pexels:new-b"]}, "frontier marker carries exact new candidate IDs");
+  assert.deepEqual(readAt(frontierRoot, "assets/history/_review/frontier_expansion.json").pairs.map(pair => pair.candidateId), ["pexels:new-a", "pexels:new-b"], "frontier request carries no unrelated candidate IDs");
+  const blocked = reconcileTargetedSourceReviewFrontier({root: frontierRoot, episode: "EP002", candidates: {...candidateDoc, items: {...candidateDoc.items, "gap-b": {outcome: "selected", candidates: []}}}});
+  assert.equal(blocked.blocked, true, "missing recovered candidate fails closed instead of widening review");
+  fs.rmSync(frontierRoot, {recursive: true, force: true});
+}
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
@@ -62,6 +99,10 @@ assert.match(supervisorSource, /ledgerHydrationReconciliationAttempts/, "source-
 assert.match(supervisorSource, /sourceRefreshGapProjectionRepairEligibility/, "zero-new-candidate source refreshes have an exact stale-gap projection repair boundary");
 assert.match(supervisorSource, /source-refresh gap projection repair/, "stale source-refresh gap projections use a distinct bounded recovery contract");
 assert.match(supervisorSource, /!marker\.hydrateLedger && sparseNames\.length/, "ledger hydration markers are not narrowed to the exact provider frontier");
+assert.match(supervisorSource, /reconcileTargetedSourceReviewFrontier/, "targeted source review is rebound to the current candidate projection");
+assert.match(reviewSource, /TARGETED_SOURCE_REPLENISHMENT_ONLY/, "targeted source review has an explicit exact-scope mode");
+assert.match(reviewSource, /candidateIdsByName/, "targeted source review is bound to newly acquired candidate IDs");
+assert.match(reviewSource, /refusing broad review fallback/, "stale targeted source markers fail closed instead of widening review");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "exact-frontier-scope-recovery-"));
   const batchHash = "d".repeat(64), name = "frontier-beat", candidateId = "pexels:frontier";

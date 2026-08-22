@@ -918,6 +918,70 @@ const atomicJson = (file, value) => {
   fs.renameSync(temp, file);
 };
 
+// Rebind the exact targeted-source review frontier to the current projected candidate batch.
+// S12-S14 may republish an equivalent batch after the source recovery has completed; the durable
+// recovery record remains the authority for which new candidates may be reviewed, while this
+// marker must name the batch that the reviewer will actually load. A missing recorded candidate
+// is a control-plane defect, not permission to fall back to --all.
+export function reconcileTargetedSourceReviewFrontier({root = process.cwd(), episode, candidates = null, recovery = null, requestedAt = iso()} = {}) {
+  const candidateFile = path.join(root, "assets/history/_review/candidates.json");
+  const markerFile = path.join(root, "assets/history/_review/typed_frontier_review.json");
+  const requestFile = path.join(root, "assets/history/_review/frontier_expansion.json");
+  let currentCandidates = candidates;
+  try { currentCandidates ||= readJson(candidateFile); } catch { return {active: false, blocked: true, reason: "current candidate batch is unavailable"}; }
+  const currentRecovery = recovery || readTargetedSourceReplenishmentRecovery(root);
+  if (!currentRecovery || currentRecovery.currentPhase !== "completed" || currentRecovery.terminalResult?.status !== "completed" ||
+      currentRecovery.episode !== episode || currentCandidates?.episode !== episode || !/^[a-f0-9]{64}$/i.test(String(currentCandidates?.batchHash || "")))
+    return {active: false};
+  const persisted = Array.isArray(currentRecovery.completedWork?.candidatePersistence)
+    ? currentRecovery.completedWork.candidatePersistence
+    : [];
+  const candidateIdsByName = {};
+  for (const row of persisted) {
+    const name = String(row?.gapId || ""), candidateId = String(row?.candidateId || "");
+    if (!name || !candidateId) continue;
+    const record = currentCandidates.items?.[name];
+    if (!record?.candidates?.some(candidate => candidate?.id === candidateId))
+      return {active: false, blocked: true, reason: `recorded targeted candidate is absent from current batch: ${name}/${candidateId}`};
+    const ids = candidateIdsByName[name] || [];
+    if (!ids.includes(candidateId)) ids.push(candidateId);
+    candidateIdsByName[name] = ids;
+  }
+  const names = Object.keys(candidateIdsByName).filter(name => candidateIdsByName[name].length).sort();
+  if (!names.length) return {active: false, blocked: true, reason: "completed targeted recovery has no current candidate IDs"};
+  const pairs = names.flatMap(name => candidateIdsByName[name].map(candidateId => ({name, candidateId, reason: "targeted-source-replenishment"})));
+  const marker = {
+    schemaVersion: 1,
+    mode: "frontier",
+    episode,
+    batchHash: currentCandidates.batchHash,
+    names,
+    candidateIdsByName,
+    requestedAt,
+    reviewScope: "targeted-source-replenishment",
+    hydrateLedger: false,
+    source: "bounded-targeted-source-replenishment",
+  };
+  const frontier = {
+    schemaVersion: 1,
+    episode,
+    batchHash: currentCandidates.batchHash,
+    requestedBy: "supervisor bounded targeted source replenishment",
+    requestedAt,
+    pairs,
+    assignmentPairs: [],
+    semanticPairs: pairs,
+  };
+  const currentMarker = (() => { try { return readJson(markerFile); } catch { return null; } })();
+  const currentFrontier = (() => { try { return readJson(requestFile); } catch { return null; } })();
+  const changed = !isDeepStrictEqual(currentMarker, marker) || !isDeepStrictEqual(currentFrontier, frontier);
+  if (changed) {
+    atomicJson(markerFile, marker);
+    atomicJson(requestFile, frontier);
+  }
+  return {active: true, changed, batchHash: currentCandidates.batchHash, names, candidateIdsByName, pairs, marker};
+}
+
 // A provider-coverage repair can finish with a mixed S15 result: the source-search
 // frontier remains incomplete, but the reviewer itself reached its providers and flushed
 // current-batch verdicts before the global solve stopped.  The old recovery projection
@@ -4390,6 +4454,19 @@ export class AutopilotSupervisor {
         };
       }
       if (step.packageScript) {
+        if (step.packageScript === "media:review:llm") {
+          const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode});
+          if (exactTargetedFrontier?.blocked) {
+            return {ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason};
+          }
+          if (exactTargetedFrontier?.active) {
+            // The execution map's normal --all route is safe only when no exact targeted
+            // replenishment frontier is active. Force the canonical reviewer onto the
+            // re-bound marker; the reviewer separately enforces the candidate IDs.
+            args = args.filter(value => value !== "--all");
+            if (!args.includes("--frontier")) args.push("--frontier");
+          }
+        }
         if (step.packageScript === "media:review:llm" && job.state?.deferredWorker?.status === "deferred-rate-limit") {
           // Restore a marker lost at an interrupted package boundary before launching S15 again;
           // otherwise an eligible provider defer would fall back to an ordinary --all review.

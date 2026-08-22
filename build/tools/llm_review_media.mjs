@@ -114,6 +114,8 @@ let ASSIGNMENT_ACTION_ONLY = false;
 let ACTION_ONLY = false;
 let MATERIALIZATION_FOLLOWUP_ONLY = false;
 let RECONCILIATION_ONLY = false;
+let TARGETED_SOURCE_REPLENISHMENT_ONLY = false;
+let targetedSourceMarker = null;
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
@@ -288,6 +290,32 @@ if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     sparseMarkerNamesForPrecedence = FRONTIER_ONLY && Array.isArray(marker?.names) ? new Set(marker.names) : null;
   } catch { /* malformed marker remains inert */ }
 }
+// Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
+// before any provider call; it must never degrade to the execution map's ordinary --all route.
+if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+  try {
+    const marker = read(SPARSE_FRONTIER_MARKER);
+    if (marker?.schemaVersion === 1 && marker.reviewScope === "targeted-source-replenishment") {
+      targetedSourceMarker = marker;
+      if (marker.episode !== EP || marker.batchHash !== sheet.batchHash) {
+        console.error("llm_review_media: targeted source replenishment marker is stale or foreign; refusing broad review fallback");
+        process.exit(3);
+      }
+      FRONTIER_ONLY = true;
+      TARGETED_SOURCE_REPLENISHMENT_ONLY = true;
+      LEDGER_RECOVERY_ONLY = false;
+      LEDGER_MISS_ONLY = false;
+      ASSIGNMENT_ACTION_ONLY = false;
+      ACTION_ONLY = false;
+      MATERIALIZATION_FOLLOWUP_ONLY = false;
+      RECONCILIATION_ONLY = false;
+      sparseMarkerNamesForPrecedence = Array.isArray(marker.names) ? new Set(marker.names) : new Set();
+    }
+  } catch {
+    console.error("llm_review_media: targeted source replenishment marker is malformed; refusing broad review fallback");
+    process.exit(3);
+  }
+}
 // A transport retry has strict precedence over any older semantic-frontier marker. The prior
 // marker remains on disk for audit/recovery history, but it must not activate ledger hydration or
 // widen candidate work while provider evidence is the only missing input.
@@ -328,7 +356,24 @@ if (FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     }
   } catch { /* malformed marker remains inert */ }
 }
-if (fs.existsSync(FRONTIER_REQUEST)) {
+if (TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
+  for (const name of sparseFrontierNames) {
+    const record = sheet.items?.[name];
+    const ids = Array.isArray(targetedSourceMarker.candidateIdsByName?.[name])
+      ? targetedSourceMarker.candidateIdsByName[name].filter(candidateId => record?.candidates?.some(candidate => candidate?.id === candidateId))
+      : [];
+    if (!ids.length) {
+      console.error(`llm_review_media: targeted source replenishment marker has no current candidate IDs for ${name}; refusing broad fallback`);
+      process.exit(3);
+    }
+    sparseFrontierIdsByName.set(name, [...new Set(ids)]);
+  }
+  if (!sparseFrontierNames.size) {
+    console.error("llm_review_media: targeted source replenishment marker has no selected current names; refusing broad fallback");
+    process.exit(3);
+  }
+}
+if (!TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
   try {
     const frontier = read(FRONTIER_REQUEST);
     if (frontier.schemaVersion === 1 && frontier.batchHash === sheet.batchHash && (!frontier.episode || frontier.episode === EP) && Array.isArray(frontier.pairs)) {
@@ -2203,7 +2248,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
         };
       })()
-    : (LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY || MATERIALIZATION_FOLLOWUP_ONLY || RECONCILIATION_ONLY)
+    : (TARGETED_SOURCE_REPLENISHMENT_ONLY || LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY || MATERIALIZATION_FOLLOWUP_ONLY || RECONCILIATION_ONLY)
       ? (() => {
           const current = solve();
           return {
@@ -2211,7 +2256,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
             rounds: 0,
             judgments: 0,
             beatsExpanded: new Set(),
-            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: MATERIALIZATION_FOLLOWUP_ONLY ? "materialization follow-up: review only the exact newly materialized pairs" : RECONCILIATION_ONLY ? "interrupted current-batch reconciliation: semantic widening is frozen" : ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
+            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: TARGETED_SOURCE_REPLENISHMENT_ONLY ? "targeted source replenishment: review only newly acquired candidate IDs" : MATERIALIZATION_FOLLOWUP_ONLY ? "materialization follow-up: review only the exact newly materialized pairs" : RECONCILIATION_ONLY ? "interrupted current-batch reconciliation: semantic widening is frozen" : ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
           };
         })()
     : await resolveByExpansion({
