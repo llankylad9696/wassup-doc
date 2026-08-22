@@ -1958,7 +1958,7 @@ async function hydrateLedgerFrontier(names) {
 }
 
 const run = async () => {
-  if (!ALL) {
+  if (!ALL && !FRONTIER_ONLY) {
     // The single-item diagnostic route must use the same scorer as --all.  The old
     // reviewItem() helper was removed when scoring and global assignment were split, but this
     // branch kept calling it; every --name invocation therefore failed before touching the ledger.

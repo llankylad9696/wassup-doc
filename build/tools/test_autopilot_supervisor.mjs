@@ -103,6 +103,7 @@ assert.match(supervisorSource, /reconcileTargetedSourceReviewFrontier/, "targete
 assert.match(reviewSource, /TARGETED_SOURCE_REPLENISHMENT_ONLY/, "targeted source review has an explicit exact-scope mode");
 assert.match(reviewSource, /candidateIdsByName/, "targeted source review is bound to newly acquired candidate IDs");
 assert.match(reviewSource, /refusing broad review fallback/, "stale targeted source markers fail closed instead of widening review");
+assert.match(reviewSource, /if \(!ALL && !FRONTIER_ONLY\)/, "frontier mode uses the batch reducer instead of the single-name diagnostic branch");
 {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "exact-frontier-scope-recovery-"));
   const batchHash = "d".repeat(64), name = "frontier-beat", candidateId = "pexels:frontier";
