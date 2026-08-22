@@ -2048,6 +2048,20 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
   const quality = state.qualityGapRecovery || {};
   const typed = quality.typedRecovery || {};
   const priorRefresh = quality.targetedSourceRefresh || {};
+  // The bounded replenishment can be followed by an exact S14 artifact retry. That retry
+  // legitimately republishes the current candidate batch, but older runtimes left
+  // quality.batchHash bound to the pre-retry source-refresh receipt. Accept only this exact
+  // lineage transition; arbitrary hash disagreement remains ineligible.
+  const artifactRetryRebound = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment artifact retry" &&
+    Array.isArray(state.terminalRecoveryProgress?.completedStageIds) &&
+    ["S12", "S13", "S14"].every(stageId => state.terminalRecoveryProgress.completedStageIds.includes(stageId)) &&
+    state.terminalRecoveryProgress?.failedStage == null &&
+    state.terminalRecovery?.authorityCommit &&
+    failure?.engineContract?.commit === state.terminalRecovery.authorityCommit &&
+    priorRefresh.resultingBatchHash === quality.batchHash &&
+    Number.isFinite(Date.parse(state.terminalRecoveryProgress?.completedAt || 0)) &&
+    Number.isFinite(Date.parse(failure?.recordedAt || 0)) &&
+    Date.parse(failure.recordedAt) >= Date.parse(state.terminalRecoveryProgress.completedAt);
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
       failure?.classification !== "review-resourcing-exhausted" ||
       failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
@@ -2064,7 +2078,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
     const candidates = readJson(candidatesFile), gapsDoc = readJson(gapFile);
     if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
         gapsDoc?.episode !== job.episode || gapsDoc.batchHash !== failure.batchHash ||
-        quality.batchHash !== candidates.batchHash || !Array.isArray(quality.coverageRecovery?.gaps)) return null;
+        (!artifactRetryRebound && quality.batchHash !== candidates.batchHash) || !Array.isArray(quality.coverageRecovery?.gaps)) return null;
     const stateGaps = new Map((Array.isArray(quality.gaps) ? quality.gaps : []).map(gap => [gap?.name, gap]));
     const currentGaps = new Map((Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : []).map(gap => [gap?.name, gap]));
     const sourceNames = [...new Set(quality.coverageRecovery.gaps)].filter(name => {

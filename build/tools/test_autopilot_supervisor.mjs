@@ -279,6 +279,22 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(terminalRepairEligibility(artifactFailureJob, {...artifactAuthority, commit: "prior-source-engine"}, {root: fixtureRoot}).eligible, false, "replenishment artifact retry cannot repeat under its original authority");
   const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, sourceReplenishmentAttempts: 1}}}};
   assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: consumed, failure}), null, "replenishment is one-shot");
+  const reboundBatch = "c".repeat(64);
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: reboundBatch, items});
+  writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash: reboundBatch, gaps: [
+    {name: "assignment-one", classification: "review_not_completed", reason: "no final assignment was proven for this allocation"},
+    {name: "semantic-two", classification: "review_not_completed", reason: "different media is required for this allocation"},
+  ]});
+  const reboundFailure = {...failure, batchHash: reboundBatch, recordedAt: "2026-08-22T03:20:00.000Z", engineContract: {commit: "artifact-retry-engine"}, gapTaxonomy: {videoActionWindowMissing: 0, providerDeferred: 0, reviewNotCompleted: 0}};
+  const reboundJob = {...job, state: {...job.state,
+    failure: reboundFailure,
+    terminalRecovery: {reason: "bounded S15 targeted source replenishment artifact retry", authorityCommit: "artifact-retry-engine"},
+    terminalRecoveryProgress: {completedStageIds: ["S12", "S13", "S14"], completedAt: "2026-08-22T03:15:00.000Z"},
+    qualityGapRecovery: {...job.state.qualityGapRecovery, batchHash, targetedSourceRefresh: {status: "completed-no-new-candidates", names: ["assignment-one", "semantic-two"], resultingBatchHash: batchHash}, typedRecovery: {status: "exhausted", sourceReplenishmentAttempts: 0}},
+  }};
+  const reboundScope = targetedSourceReplenishmentEligibility({root: fixtureRoot, job: reboundJob, failure: reboundFailure});
+  assert.deepEqual(reboundScope?.names, ["assignment-one", "semantic-two"], "artifact retry may rebind the exact current batch for replenishment");
+  assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: {...reboundJob, state: {...reboundJob.state, terminalRecovery: {...reboundJob.state.terminalRecovery, authorityCommit: "other-engine"}}}, failure: reboundFailure}), null, "arbitrary stale quality lineage cannot authorize replenishment");
   assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 targeted source replenishment"), true, "replenishment is wired through the typed recovery manifest boundary");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
