@@ -2377,6 +2377,26 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
 export function reconstructTargetedSourceReplenishmentFailure({job, root = null} = {}) {
   const state = job?.state || {};
   const current = state.failure || job?.failure;
+  // A supervisor can persist an engine-not-ready wrapper after it has already selected a
+  // completed targeted review operation. Resolve that operation from the current marker and
+  // frontier, then recover only its preserved typed S15 predecessor. This is deliberately
+  // operation-shaped rather than message-shaped: an unrelated engine error has no exact
+  // current operation and remains ineligible.
+  const activeReviewOperation = root && current?.stage === "S15" && current?.classification === "engine-not-ready" &&
+    state.lastProgressStage === "S14" &&
+    ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted"
+    ? resolveActiveTargetedSourceReviewOperation({root, episode: job?.episode})
+    : null;
+  if (activeReviewOperation) {
+    const preserved = [...(state.failureHistory || [])].reverse().find(entry =>
+      entry?.stage === "S15" &&
+      entry?.classification === "review-resourcing-exhausted" &&
+      entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+      entry?.batchHash === activeReviewOperation.batchHash
+    );
+    if (preserved) return preserved;
+  }
   if (current?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld") return current;
   const baseWrapper = current?.message === "bounded targeted source replenishment is no longer current";
   const continuationWrapper = current?.message === "bounded targeted source replenishment continuation is no longer current";

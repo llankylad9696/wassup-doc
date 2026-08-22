@@ -631,6 +631,8 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
   const job = {episode: "EP002", state: {lastProgressStage: "S14", terminalRecovery: {reason: "bounded S15 targeted source replenishment", authorityCommit: "old-authority"}, qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishment: {status: "completed"}, targetedSourceReplenishmentContinuation: {status: "completed"}}}};
   assert.equal(targetedSourceReviewContinuationEligibility({root, job, failure})?.recoveryId, initial.recoveryId, "review eligibility uses the same canonical active operation");
+  const wrappedJob = {episode: "EP002", state: {...job.state, status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "targeted source replenishment recovery record could not be established", recordedAt: "2026-08-22T16:00:00.000Z"}, failureHistory: [failure]}};
+  assert.deepEqual(reconstructTargetedSourceReplenishmentFailure({job: wrappedJob, root}), failure, "engine wrapper reconstructs only the preserved failure for the exact active review operation");
   const staleMarker = {...marker, batchHash: "d".repeat(64)};
   write("assets/history/_review/typed_frontier_review.json", staleMarker);
   assert.equal(resolveActiveTargetedSourceReviewOperation({root, episode: "EP002", currentBatchHash: currentBatch}), null, "stale marker fails closed");
