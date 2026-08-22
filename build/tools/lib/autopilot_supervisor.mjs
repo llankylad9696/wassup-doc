@@ -2871,17 +2871,9 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
     };
   }
-  const targetedSourceReplenishmentContinuation = targetedSourceReplenishmentContinuationEligibility({root: context.root, job, failure});
-  if (targetedSourceReplenishmentContinuation && hasProtectedApprovalAuthority(authority)) {
-    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
-    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
-      return {eligible: false, reason: "targeted source replenishment continuation requires a newer engine commit"};
-    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
-      return {eligible: false, reason: "targeted source replenishment continuation requires a distinct recovery contract"};
-    if (state.terminalRecovery?.authorityCommit === authority.commit)
-      return {eligible: false, reason: "targeted source replenishment continuation already attempted under this authority"};
-    return {eligible: true, reason: "bounded S15 targeted source replenishment continuation", failureFingerprint, targetedSourceReplenishmentContinuation, recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT};
-  }
+  // A completed source continuation publishes an exact fresh-candidate review frontier. Once
+  // that frontier is current, its review-only continuation must win over any source-replenishment
+  // projection that can still be reconstructed from the same failure state.
   const targetedSourceReviewContinuation = targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
   if (targetedSourceReviewContinuation && ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(state.terminalRecovery?.reason) &&
       state.terminalRecovery.authorityCommit && state.terminalRecovery.authorityCommit !== authority.commit && hasProtectedApprovalAuthority(authority)) {
@@ -2894,6 +2886,17 @@ export function terminalRepairEligibility(job, authority, context = {}) {
         ? S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT
         : (targetedSourceReviewContinuation.recoveryContract || S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT),
     };
+  }
+  const targetedSourceReplenishmentContinuation = targetedSourceReplenishmentContinuationEligibility({root: context.root, job, failure});
+  if (targetedSourceReplenishmentContinuation && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "targeted source replenishment continuation requires a newer engine commit"};
+    if (failure.engineContract?.commit && failure.engineContract.commit === authority.commit)
+      return {eligible: false, reason: "targeted source replenishment continuation requires a distinct recovery contract"};
+    if (state.terminalRecovery?.authorityCommit === authority.commit)
+      return {eligible: false, reason: "targeted source replenishment continuation already attempted under this authority"};
+    return {eligible: true, reason: "bounded S15 targeted source replenishment continuation", failureFingerprint, targetedSourceReplenishmentContinuation, recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT};
   }
   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))

@@ -455,6 +455,59 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(readTargetedSourceReplenishmentRecovery(fixtureRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE).recoveryId, recoveryId, "continuation record resumes with the same identity after claim");
   fs.rmSync(fixtureRoot, {recursive: true, force: true});
 }
+// A completed source continuation and a current exact fresh-candidate frontier can coexist in
+// the same terminal failure. Review continuation must take precedence over the source producer;
+// the downstream reviewer still owns stale/foreign/missing-marker fail-closed behavior.
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-review-precedence-"));
+  const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
+  const batchHash = "9".repeat(64), names = ["fresh-a", "fresh-b", "fresh-c"];
+  const candidateIdsByName = Object.fromEntries(names.map(name => [name, Array.from({length: 5}, (_, index) => `${name}:fresh-${index + 1}`)]));
+  const items = Object.fromEntries(names.map(name => [name, {
+    outcome: "selected", mediaType: "image", expectedProviders: ["pexels", "pixabay"], mustShow: ["current truthful context"],
+    visualIntent: "Show the current truthful context", intendedUse: "A current reviewed source", narrativeContext: "The current evidence needs exact fresh candidates.",
+    candidates: [{id: `${name}:old`, provider: "pexels"}, ...candidateIdsByName[name].map(id => ({id, provider: "pexels"}))],
+  }]));
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items});
+  writeFixture("assets/history/_review/selections.json", {schemaVersion: 2, episode: "EP002", batchHash, candidateVerdicts: {}});
+  writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash, gaps: names.map(name => ({name, classification: "semantic_exhausted", reason: "different source media is required"}))});
+  writeFixture("build/config/provider_registry.json", {providers: [{id: "pexels", enabled: true, capabilities: ["image"]}, {id: "pixabay", enabled: true, capabilities: ["image"]}]});
+  writeFixture("assets/history/_review/typed_frontier_review.json", {schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash, names, candidateIdsByName, reviewScope: "targeted-source-replenishment", hydrateLedger: false});
+  writeFixture("assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP002", batchHash, pairs: names.flatMap(name => candidateIdsByName[name].map(candidateId => ({name, candidateId, reason: "targeted-source-replenishment"}))) });
+  const scope = {
+    batchHash, fingerprint: "8".repeat(64), names, attempt: 1, maxAttempts: 1,
+    recoveryContract: "s15-targeted-source-replenishment-continuation-v1",
+    rows: names.flatMap(name => ["pexels", "pixabay"].map(provider => ({name, provider, query: `${name} current source`, queryPass: 4, queryRole: "targeted-source-replenishment-continuation", queryHash: crypto.createHash("sha256").update(`${name}:${provider}`).digest("hex"), priorCandidateIds: [`${name}:old`]}))),
+  };
+  const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root: fixtureRoot, episode: "EP002", scope, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE});
+  updateTargetedSourceReplenishmentRecovery({root: fixtureRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {
+    currentPhase: "completed",
+    completedWork: {sourceQueries: [], candidatePersistence: names.flatMap(name => candidateIdsByName[name].map(candidateId => ({gapId: name, candidateId}))), artifactMaterialization: ["S12", "S13", "S14"]},
+    terminalResult: {status: "completed", resultingBatchHash: batchHash, freshNames: names, freshCandidateCount: 15},
+  }});
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T05:00:00.000Z", engineContract: {commit: "prior-review-engine"}, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const job = {episode: "EP002", state: {
+    status: "failed-nonretryable", lastProgressStage: "S14", failure,
+    terminalRecovery: {reason: "bounded S15 targeted source review continuation", authorityCommit: "prior-review-engine", recoveryContract: "s15-targeted-source-replenishment-continuation-v1"},
+    qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash, coverageIncomplete: true, coverageRecovery: {attempts: 1, maxAttempts: 1, gaps: names},
+      targetedSourceReplenishment: {status: "completed", names, freshCandidateCount: 15}, targetedSourceReplenishmentContinuation: {status: "completed", names, freshCandidateCount: 15},
+      gaps: names.map(name => ({name, classification: {kind: "provider-coverage-incomplete"}})), typedRecovery: {status: "exhausted"}},
+  }};
+  const authority = {ok: true, commit: "new-review-contract", pinnedAt: Date.parse("2026-08-22T04:55:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  const review = targetedSourceReviewContinuationEligibility({root: fixtureRoot, job, failure});
+  assert.equal(review?.pairs.length, 15, "current marker and completed continuation expose the exact fifteen fresh candidates");
+  const eligibility = terminalRepairEligibility(job, authority, {root: fixtureRoot});
+  assert.equal(eligibility.reason, "bounded S15 targeted source review continuation", "current exact fresh-candidate review takes precedence over source replenishment continuation");
+  assert.equal(eligibility.targetedSourceReviewContinuation.pairs.length, 15, "terminal review continuation carries only the exact fresh-candidate pairs");
+  assert.equal(eligibility.targetedSourceReplenishmentContinuation, undefined, "review precedence does not grant a source-replenishment continuation");
+  assert.equal(eligibility.recoveryCapabilities, undefined, "terminal review selection does not mint production-recovery authority");
+  assert.match(supervisorSource, /args = args\.filter\(value => value !== "--all"\)/, "exact targeted review strips the generic --all fallback");
+  assert.match(supervisorSource, /if \(!args\.includes\("--frontier"\)\) args\.push\("--frontier"\)/, "exact targeted review dispatches only the frontier route");
+  assert.match(reviewSource, /targeted source replenishment marker is stale or foreign; refusing broad review fallback/, "stale or foreign targeted-source markers remain fail-closed");
+  assert.match(reviewSource, /targeted source replenishment marker is malformed; refusing broad review fallback/, "malformed or missing targeted-source marker evidence remains fail-closed");
+  assert.match(reviewSource, /current frontier marker has no valid current-batch beats; refusing a broad fallback review/, "a missing or empty exact frontier cannot fall through to generic review");
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
 // A consumed assignment/action pass must not strand an independent, current-batch
 // review-not-completed checkpoint frontier. The checkpoint route remains bounded and must
 // refuse active action rows, over-consumed counters, or a foreign candidate batch.
