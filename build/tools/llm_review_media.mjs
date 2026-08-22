@@ -660,6 +660,18 @@ async function runMediaReviewTask(input) {
     }
     if (last) return last;
   }
+  // A scoped authorization for one paid gateway must never fall through to Gemini merely because
+  // that gateway is temporarily ineligible for this media shape or lane health. The exact
+  // Gemini transmission authority is what enables FREE_GEMINI_MEDIA_FALLBACK; without it, return
+  // a typed lane-unavailable result and leave the durable work order open for an authorized lane.
+  if (!QWEN_MEDIA_ENABLED && !FREE_GEMINI_MEDIA_FALLBACK && gatewayLanes.length === 0) {
+    return {
+      fallback: true,
+      retryable: true,
+      errorClass: "provider-unavailable",
+      error: "no authorized eligible candidate-review provider lane is available for this media payload; Gemini fallback is not authorized",
+    };
+  }
   const qwenNextEligibleAt = qwenPoolDeferred
     ? (qwenBackoff("*").nextEligibleAt || new Date(Date.now() + 90_000).toISOString())
     : null;
