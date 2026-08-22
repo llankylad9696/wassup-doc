@@ -2135,6 +2135,25 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
   } catch { return null; }
 }
 
+// A failed recovery attempt can leave a typed "no longer current" wrapper after the
+// recovery claim has already replaced the active receipt. Reconstruct only the immutable
+// original S15 boundary for that exact message, batch and recovery reason; arbitrary failures
+// remain ineligible and no runtime evidence is rewritten.
+export function reconstructTargetedSourceReplenishmentFailure({job} = {}) {
+  const state = job?.state || {};
+  const current = state.failure || job?.failure;
+  if (current?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld") return current;
+  if (current?.message !== "bounded targeted source replenishment is no longer current" ||
+      state.terminalRecovery?.reason !== "bounded S15 targeted source replenishment") return null;
+  return [...(state.failureHistory || [])].reverse().find(entry =>
+    entry?.stage === "S15" &&
+    entry?.classification === "review-resourcing-exhausted" &&
+    entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+    entry?.batchHash === current.batchHash &&
+    (!state.terminalRecovery.failureRecordedAt || entry.recordedAt === state.terminalRecovery.failureRecordedAt)
+  ) || null;
+}
+
 // A source-refresh batch can legitimately contain no new canonical ids while still exposing a
 // tiny, exact ledger-miss frontier in the refreshed shortlist. Preserve that frontier for the
 // existing ledger-miss reviewer route; never turn it into generic replay or semantic widening.
@@ -2570,6 +2589,8 @@ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?
 export function terminalRepairEligibility(job, authority, context = {}) {
   const state = job?.state || {};
   let failure = state.failure || job?.failure;
+  const reconstructedTargetedSourceReplenishmentFailure = reconstructTargetedSourceReplenishmentFailure({job});
+  if (reconstructedTargetedSourceReplenishmentFailure) failure = reconstructedTargetedSourceReplenishmentFailure;
   if (state.terminalRecovery?.reason === "bounded S15 targeted source-refresh artifact follow-up") {
     const reconstructedFollowupFailure = targetedSourceRefreshFollowupFailure({job});
     if (reconstructedFollowupFailure?.batchHash || reconstructedFollowupFailure?.stage === "S14") failure = reconstructedFollowupFailure;
@@ -5235,7 +5256,7 @@ export class AutopilotSupervisor {
       // durable, and the next review marker names only candidates introduced by this refresh.
       const targetedSourceReplenishmentRecovery = terminalRecovery?.reason === "bounded S15 targeted source replenishment";
       if (!dryRun && (terminalRecovery?.reason === "bounded S15 targeted source refresh" || targetedSourceReplenishmentRecovery) && before.id === "S15" && terminalRecoveryProgress?.completedAt == null) {
-        const repairFailure = job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
+        const repairFailure = reconstructTargetedSourceReplenishmentFailure({job}) || job.state?.failure || job.failure || [...(job.state?.failureHistory || [])].reverse().find(entry => entry?.recordedAt === terminalRecovery.failureRecordedAt) || null;
         const scope = targetedSourceReplenishmentRecovery
           ? targetedSourceReplenishmentEligibility({root: this.root, job, failure: repairFailure})
           : targetedSourceRefreshEligibility({root: this.root, job, failure: repairFailure});
