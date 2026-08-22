@@ -109,6 +109,70 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(retryTerminal.reason, "bounded S15 targeted source review continuation", "terminal recovery reopens only the exact fresh-candidate continuation");
   fs.rmSync(frontierRoot, {recursive: true, force: true});
 }
+{
+  const durableRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-review-durable-completion-"));
+  const names = ["gap-a", "gap-b"], originBatch = "a".repeat(64), currentBatch = "c".repeat(64), fingerprint = "b".repeat(64);
+  const pairs = names.flatMap((name, index) => [{gapId: name, candidateId: `pexels:new-${index + 1}`}]);
+  const scope = {
+    batchHash: originBatch,
+    fingerprint,
+    names,
+    attempt: 1,
+    maxAttempts: 1,
+    recoveryContract: "s15-targeted-source-replenishment-continuation-v1",
+    rows: names.map(name => ({name, provider: "pexels", query: `${name} second source`, queryPass: 4, queryRole: "targeted-source-replenishment-continuation", queryHash: crypto.createHash("sha256").update(name).digest("hex")})),
+  };
+  const recovery = createOrResumeTargetedSourceReplenishmentRecovery({root: durableRoot, episode: "EP002", scope, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE});
+  updateTargetedSourceReplenishmentRecovery({root: durableRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {
+    currentPhase: "completed",
+    completedWork: {sourceQueries: ["WO-1", "WO-2"], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]},
+    newlyAcquiredCandidateIds: pairs.map(row => row.candidateId),
+    terminalResult: {status: "completed", resultingBatchHash: currentBatch},
+  }});
+  const candidateDoc = {schemaVersion: 2, episode: "EP002", batchHash: currentBatch, items: Object.fromEntries(pairs.map(row => [row.gapId, {outcome: "selected", candidates: [{id: row.candidateId}]}]))};
+  fs.mkdirSync(path.join(durableRoot, "assets/history/_review"), {recursive: true});
+  fs.writeFileSync(path.join(durableRoot, "assets/history/_review/candidates.json"), JSON.stringify(candidateDoc));
+  const writeMarker = (overrides = {}) => fs.writeFileSync(path.join(durableRoot, "assets/history/_review/typed_frontier_review.json"), JSON.stringify({
+    schemaVersion: 1, mode: "frontier", episode: "EP002", batchHash: currentBatch, names,
+    candidateIdsByName: Object.fromEntries(pairs.map(row => [row.gapId, [row.candidateId]])),
+    reviewScope: "targeted-source-replenishment", hydrateLedger: false, ...overrides,
+  }));
+  writeMarker();
+  const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: currentBatch, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};
+  const baseState = {
+    lastProgressStage: "S14",
+    terminalRecovery: {reason: "bounded S15 targeted source replenishment continuation", recoveryContract: "s15-targeted-source-replenishment-continuation-v1", authorityCommit: "old-authority"},
+    qualityGapRecovery: {typedRecovery: {status: "exhausted"}, targetedSourceReplenishmentContinuation: {status: "completed"}},
+  };
+  const withoutProjection = targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure});
+  assert.deepEqual(withoutProjection.pairs.map(row => row.candidateId), pairs.map(row => row.candidateId), "valid durable completion selects exact review continuation without progress projection");
+  assert.equal(targetedSourceReplenishmentContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), null, "completed durable source work does not reopen source continuation");
+  assert.equal(withoutProjection.requiresTransmissionAuthorization, undefined, "review continuation does not grant transmission authority");
+  const authority = {ok: true, commit: "new-authority", pinnedAt: Date.parse("2026-08-22T11:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "build-delegation-test", recoveryCapabilities: ["production-recovery"]};
+  const terminal = terminalRepairEligibility({episode: "EP002", state: {...baseState, status: "failed-nonretryable", failure}}, authority, {root: durableRoot});
+  assert.equal(terminal.reason, "bounded S15 targeted source review continuation", "terminal repair selects review continuation without progress projection");
+  const withProjection = targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: {...baseState, terminalRecoveryProgress: {targetedSourceReplenishmentContinuation: true, completedAt: "2026-08-22T10:00:00.000Z"}}}, failure});
+  assert.deepEqual(withProjection.pairs, withoutProjection.pairs, "existing progress projection remains supported");
+  const markerBefore = fs.readFileSync(path.join(durableRoot, "assets/history/_review/typed_frontier_review.json"), "utf8");
+  const reject = (label, mutate) => {
+    mutate();
+    assert.equal(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), null, label);
+    fs.writeFileSync(path.join(durableRoot, "assets/history/_review/typed_frontier_review.json"), markerBefore);
+  };
+  reject("incomplete candidate persistence remains ineligible", () => updateTargetedSourceReplenishmentRecovery({root: durableRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {completedWork: {sourceQueries: ["WO-1"], candidatePersistence: pairs.slice(0, 1), artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: [pairs[0].candidateId]}}));
+  updateTargetedSourceReplenishmentRecovery({root: durableRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {completedWork: {sourceQueries: ["WO-1", "WO-2"], candidatePersistence: pairs, artifactMaterialization: ["S12", "S13", "S14"]}, newlyAcquiredCandidateIds: pairs.map(row => row.candidateId)}});
+  const validRecovery = readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE);
+  fs.writeFileSync(path.join(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), JSON.stringify({...validRecovery, episode: "EP003"}));
+  assert.equal(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), null, "foreign durable record remains ineligible");
+  fs.writeFileSync(path.join(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), JSON.stringify(validRecovery));
+  writeMarker({names: ["gap-a", "foreign-gap"]});
+  assert.equal(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), null, "frontier name mismatch remains ineligible");
+  fs.writeFileSync(path.join(durableRoot, "assets/history/_review/typed_frontier_review.json"), markerBefore);
+  const evidenceBefore = JSON.stringify({recovery: readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), candidates: readAt(durableRoot, "assets/history/_review/candidates.json"), marker: readAt(durableRoot, "assets/history/_review/typed_frontier_review.json")});
+  assert.ok(targetedSourceReviewContinuationEligibility({root: durableRoot, job: {episode: "EP002", state: baseState}, failure}), "restored exact durable frontier remains eligible");
+  assert.equal(JSON.stringify({recovery: readTargetedSourceReplenishmentRecovery(durableRoot, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE), candidates: readAt(durableRoot, "assets/history/_review/candidates.json"), marker: readAt(durableRoot, "assets/history/_review/typed_frontier_review.json")}), evidenceBefore, "eligibility is read-only and does not mutate runtime evidence");
+  fs.rmSync(durableRoot, {recursive: true, force: true});
+}
 assert.match(supervisorSource, /terminalRecoveryProgress:\s*null/, "new terminal recovery clears progress from an older failure fingerprint");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
@@ -483,6 +547,7 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   updateTargetedSourceReplenishmentRecovery({root: fixtureRoot, recoveryId: recovery.recoveryId, recoveryFile: TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, patch: {
     currentPhase: "completed",
     completedWork: {sourceQueries: [], candidatePersistence: names.flatMap(name => candidateIdsByName[name].map(candidateId => ({gapId: name, candidateId}))), artifactMaterialization: ["S12", "S13", "S14"]},
+    newlyAcquiredCandidateIds: names.flatMap(name => candidateIdsByName[name]),
     terminalResult: {status: "completed", resultingBatchHash: batchHash, freshNames: names, freshCandidateCount: 15},
   }});
   const failure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", recordedAt: "2026-08-22T05:00:00.000Z", engineContract: {commit: "prior-review-engine"}, gapTaxonomy: {reviewNotCompleted: 0, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0}};

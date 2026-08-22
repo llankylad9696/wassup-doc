@@ -2088,7 +2088,9 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   const completedSourceReplenishment = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment" &&
     progress.targetedSourceReplenishment && progress.completedAt;
   const completedSourceReplenishmentContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source replenishment continuation" &&
-    progress.targetedSourceReplenishmentContinuation && progress.completedAt;
+    ((progress.targetedSourceReplenishmentContinuation && progress.completedAt) ||
+      (quality.targetedSourceReplenishmentContinuation?.status === "completed" &&
+        recovery?.currentPhase === "completed" && recovery?.terminalResult?.status === "completed"));
   const completedReviewContinuation = state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
     [S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract) &&
     (quality.targetedSourceReplenishment?.status === "completed" || quality.targetedSourceReplenishmentContinuation?.status === "completed") &&
@@ -2102,14 +2104,32 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
       Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
       quality.typedRecovery?.status !== "exhausted") return null;
   const scope = targetedSourceReplenishmentScopeFromRecovery(recovery);
-  if (!recovery || recovery.currentPhase !== "completed" || recovery.terminalResult?.status !== "completed" || !scope) return null;
+  if (!recovery || recovery.episode !== job.episode || recovery.currentPhase !== "completed" ||
+      recovery.terminalResult?.status !== "completed" || !scope) return null;
   try {
     const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
-    if (candidates?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || ""))) return null;
+    if (candidates?.episode !== job.episode || !/^[a-f0-9]{64}$/i.test(String(candidates.batchHash || "")) ||
+        failure?.batchHash && failure.batchHash !== candidates.batchHash ||
+        recovery.terminalResult.resultingBatchHash !== candidates.batchHash) return null;
     const persisted = Array.isArray(recovery.completedWork?.candidatePersistence) ? recovery.completedWork.candidatePersistence : [];
     const pairs = persisted.map(row => ({name: String(row?.gapId || ""), candidateId: String(row?.candidateId || ""), reason: "targeted-source-replenishment"}))
       .filter(row => row.name && row.candidateId && candidates.items?.[row.name]?.candidates?.some(candidate => candidate?.id === row.candidateId));
-    if (!pairs.length || pairs.length !== persisted.length) return null;
+    const pairKeys = new Set(pairs.map(row => `${row.name}\u0000${row.candidateId}`));
+    const acquiredIds = Array.isArray(recovery.newlyAcquiredCandidateIds) ? recovery.newlyAcquiredCandidateIds.map(String) : [];
+    if (!pairs.length || pairs.length !== persisted.length || pairKeys.size !== pairs.length ||
+        acquiredIds.length !== pairs.length || new Set(acquiredIds).size !== acquiredIds.length ||
+        pairs.some(row => !acquiredIds.includes(row.candidateId))) return null;
+    const marker = readJson(path.join(root, "assets/history/_review/typed_frontier_review.json"));
+    const expectedNames = [...new Set(pairs.map(pair => pair.name))].sort();
+    const expectedIdsByName = Object.fromEntries(expectedNames.map(name => [name, pairs.filter(pair => pair.name === name).map(pair => pair.candidateId).sort()]));
+    const markerNames = Array.isArray(marker?.names) ? [...new Set(marker.names.map(String))].sort() : [];
+    const markerIdsByName = marker?.candidateIdsByName && typeof marker.candidateIdsByName === "object"
+      ? Object.fromEntries(Object.keys(marker.candidateIdsByName).sort().map(name => [name, Array.isArray(marker.candidateIdsByName[name]) ? [...new Set(marker.candidateIdsByName[name].map(String))].sort() : null]))
+      : null;
+    if (marker?.schemaVersion !== 1 || marker.mode !== "frontier" || marker.episode !== job.episode ||
+        marker.batchHash !== candidates.batchHash || marker.reviewScope !== "targeted-source-replenishment" ||
+        marker.hydrateLedger !== false || JSON.stringify(markerNames) !== JSON.stringify(expectedNames) ||
+        JSON.stringify(markerIdsByName) !== JSON.stringify(expectedIdsByName)) return null;
     // A verifier can retain unrelated pre-replenishment allocation gaps while the exact fresh
     // frontier is still the only review work authorized by this recovery. Permit those rows,
     // but fail closed if any review-not-completed row names a fresh replenishment beat.
