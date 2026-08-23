@@ -30,5 +30,6 @@ installs only the measured CPU/OpenVINO stack. It does not install CUDA packages
 remain sequential and are cached on D:.
 
 The benchmark writes a diagnostic report under the resolved cache and prints its path. A report is
-not a qualification attestation, and `promotionDecision` remains `pending-sol` until the canonical
-engineering review approves a measured capability.
+not a qualification attestation. The current canonical engineering decision is
+`promotionDecision=deferred-unqualified`: local VLM remains non-authoritative until a measured,
+independently adjudicated capability canary supplies the missing S15-quality evidence.

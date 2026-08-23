@@ -51,7 +51,15 @@
     "agentrouter-review-route": {"state": "IMPLEMENTED", "activation": "UNQUALIFIED", "productionProven": false},
     "orcarouter-review-route": {"state": "IMPLEMENTED", "activation": "UNQUALIFIED", "productionProven": false},
     "local-faiss-shot-catalog": {"state": "DECLARED", "activation": "ADOPTION_GATED", "productionProven": false},
-    "local-vlm-reviewer": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
+    "local-vlm-reviewer": {
+      "state": "DECLARED",
+      "activation": "HARDWARE_AND_ADOPTION_GATED",
+      "productionProven": false,
+      "promotionDecision": "deferred-unqualified",
+      "promotionDecisionAt": "2026-08-23T06:34:00Z",
+      "promotionDecisionBy": "sol",
+      "note": "Smoke/performance and synthetic plumbing evidence do not satisfy the independent model/backend/hash-bound S15 qualification contract."
+    },
     "local-clap-audio-search": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
     "local-face-zone-stack": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
     "adaptive-creative-director": {"state": "DECLARED", "activation": "POST_V1_MEASURED_CANARY_GATED", "productionProven": false, "note": "The current resolved creative-contract/style-profile foundation is implemented and tested separately above. This row refers to the later analytics/competitor/performance-learning adaptive director described in AFTER_AUTONOMY_V1.md."},

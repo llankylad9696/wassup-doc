@@ -61,6 +61,9 @@
       "admissibility",
       "candidate-identity-binding"
     ],
-    "promotionDecision": "pending-sol"
+    "promotionDecision": "deferred-unqualified",
+    "promotionDecisionAt": "2026-08-23T06:34:00Z",
+    "promotionDecisionBy": "sol",
+    "promotionDecisionReason": "Measured smoke/performance runs and synthetic plumbing tests do not provide independent adjudicated S15-quality evidence; local VLM remains qualification-only until a model/backend/hash-bound canary covers semantic accuracy, action windows, strict schema, admissibility, and candidate identity."
   }
 }
