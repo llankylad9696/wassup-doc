@@ -41,6 +41,44 @@ const terminalRecoveryFailure = (state) => {
     })())
   ) || null;
 };
+// One legacy S15 receipt was written after its workflow order hit the claim ceiling.
+// Its fingerprint intentionally points at the preserved current-batch typed review
+// failure, while its recordedAt/engine fields point at the later workflow wrapper. Keep
+// this compatibility projection narrow and read-only: every runtime identity must agree,
+// the failed order must be at its attempt ceiling, and the receipt fingerprint must match
+// the exact preserved typed row. Any mismatch falls back to the ordinary resolver.
+const workflowClaimCompatibilityFailure = ({root, dir, job, state}) => {
+  const receipt = state?.terminalRecovery || {}, compatibility = receipt.workflowClaimFailureCompatibility || {};
+  if (state?.status !== "claimed" || state?.lastProgressStage !== "S14" ||
+      receipt.stage !== "S15" || receipt.reason !== "bounded S15 targeted source review continuation" ||
+      compatibility.kind !== "legacy-s15-workflow-claim-ceiling" ||
+      state?.deferredWorker?.status !== "deferred-transmission-authorization" ||
+      state?.qualityGapRecovery?.typedRecovery?.status !== "frontier-materialized" ||
+      !/^[a-f0-9]{64}$/i.test(String(compatibility.batchHash || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(receipt.failureFingerprint || "")) ||
+      !compatibility.orderId || !compatibility.recoveryToken) return null;
+  try {
+    const orderFile = path.join(dir, "work_orders.json");
+    const store = json(orderFile), order = store?.orders?.[compatibility.orderId];
+    const maxAttempts = Math.max(1, Number(order?.attemptPolicy?.maxAttempts || 1));
+    if (!order || order.episode !== job?.episode || order.stage !== "S15" ||
+        order.type !== "RUN_STAGE_WORKFLOW" || order.status !== "failed" ||
+        order.inputs?.packageScript !== "media:review:llm" ||
+        order.inputs?.stepId !== "draft-independent-media-review" ||
+        order.inputs?.recoveryToken !== compatibility.recoveryToken ||
+        Number(order.attempts || 0) < maxAttempts ||
+        order.failure?.classification !== "attempt-exhausted" ||
+        order.failure?.message !== `work order ${compatibility.orderId} attempt ceiling reached`) return null;
+    const batchHash = String(compatibility.batchHash);
+    const preserved = [...(state.failureHistory || [])].reverse().find(entry =>
+      entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+      entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" &&
+      entry?.batchHash === batchHash && Object.prototype.hasOwnProperty.call(entry, "preservedAt") &&
+      failureFingerprint(entry) === receipt.failureFingerprint
+    );
+    return preserved || null;
+  } catch { return null; }
+};
 const evidenceFor = (stage, episode) =>
   (stage.evidence || []).map((x) => normal(x).replaceAll("EP###", episode));
 const namesFor = (stage) => [stage.stageRunnerName, stage.name].filter(Boolean);
@@ -75,6 +113,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         const job = json(path.join(dir, "job.json")), state = job.state || {};
         const stateFailure = state.failure && typeof state.failure === "object" ? state.failure : null;
         const recoveryFailure = terminalRecoveryFailure(state);
+        const workflowClaimCompatibilityFailureValue = workflowClaimCompatibilityFailure({root, dir, job, state});
         const activeReviewOperation = state.lastProgressStage === "S15" &&
           state.terminalRecovery?.stage === "S15" &&
           state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized"
@@ -91,8 +130,8 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         // A bounded terminal-recovery route may clear the transient failure while it is making
         // deterministic progress. Prefer the exact fingerprinted history entry over the stale
         // intake envelope, and otherwise keep the normal state.failure-first legacy fallback.
-        const failure = stateFailure || activeReviewFailure || recoveryFailure || job.failure;
-        return { dir, job, failure, recoveryFailure, activeReviewFailure };
+        const failure = stateFailure || activeReviewFailure || recoveryFailure || workflowClaimCompatibilityFailureValue || job.failure;
+        return { dir, job, failure, recoveryFailure, activeReviewFailure, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue };
       }
       catch { return null; }
     })
@@ -116,7 +155,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         !state.terminalRecoveryProgress?.failedStage;
     });
   if (matches.length !== 1) return null;
-  const { dir, job, failure, recoveryFailure, activeReviewFailure } = matches[0], status = String(job.state?.status || ""),
+  const { dir, job, failure, recoveryFailure, activeReviewFailure, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
@@ -136,6 +175,8 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
   if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection && !targetedSourceRefreshProgress) return null;
   const updatedAt = targetedSourceRefreshProgress
     ? (job.state?.updatedAt || job.state?.heartbeatAt || targeted.completedAt)
+    : workflowClaimCompatibilityFailureValue
+      ? (job.state?.terminalRecovery?.attemptedAt || workflowClaimCompatibilityFailureValue.recordedAt)
     : (failure.recordedAt || job.state?.updatedAt || job.state?.heartbeatAt);
   if (!Number.isFinite(Date.parse(updatedAt || ""))) return null;
   if (targetedSourceRefreshProgress) {
@@ -164,6 +205,8 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     error: failure.message || failure.classification || "authoritative supervisor job failure",
     projectionSource: activeReviewFailure
       ? "active-supervisor-targeted-review-frontier"
+      : workflowClaimCompatibilityFailureValue
+        ? "active-supervisor-workflow-claim-compatibility"
       : recoveryFailure ? "active-supervisor-terminal-recovery-history" : "active-supervisor-job",
     jobId: job.jobId || path.basename(dir),
     lastProgressStage: job.state?.lastProgressStage || null,
@@ -675,7 +718,7 @@ export function resolveRecovery({
   // stage as the current completed boundary.  Ambiguous/malformed/non-terminal jobs never enter
   // authoritativeJobFailureEvent, so the ordinary ordered resolver remains fail-closed there.
   const projectedFailureIndex = rows.findIndex(row =>
-    ["active-supervisor-job", "active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(row.event?.projectionSource) &&
+    ["active-supervisor-job", "active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(row.event?.projectionSource) &&
     (row.state === RecoveryState.FAILED_NONRETRYABLE || row.state === RecoveryState.FAILED_RETRYABLE));
   if (projectedFailureIndex >= 0) {
     const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
@@ -687,7 +730,7 @@ export function resolveRecovery({
       currentStageProgress = projectedFailure.id === "S15" &&
         priorId === projectedFailure.id &&
         (
-          ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier"].includes(projectedFailure.event?.projectionSource) ||
+          ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(projectedFailure.event?.projectionSource) ||
           (
             projectedFailure.event?.projectionSource === "active-supervisor-job" &&
             projectedFailure.state === RecoveryState.FAILED_NONRETRYABLE &&

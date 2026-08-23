@@ -5039,21 +5039,27 @@ export class AutopilotSupervisor {
           };
         }
         const previous = job.state.failure || job.failure;
+        // The workflow-claim compatibility path reconstructs the preserved typed S15
+        // boundary before writing the new receipt. Bind the receipt's lineage fields to
+        // that reconstructed row, while retaining the actual workflow failure in history.
+        // Without this anchor, restart cannot match the receipt fingerprint to its
+        // preserved current-batch failure and resume falls back to an old S12 interruption.
+        const recoveryAnchor = eligibility.workflowClaimFailureCompatibility?.failure || previous;
         this.persist(dir, job, {
           status: "claimed",
           failureHistory: [...(job.state.failureHistory || []), { ...previous, preservedAt: this.timestamp() }],
           terminalRecoveryHistory: [...(job.state.terminalRecoveryHistory || []), ...(job.state.terminalRecovery ? [job.state.terminalRecovery] : [])],
           terminalRecovery: {
             attemptedAt: this.timestamp(),
-            stage: previous.stage,
+            stage: recoveryAnchor.stage,
             reason: eligibility.reason,
             authorityCommit: authority.commit,
             authorityPinnedAt: new Date(authority.pinnedAt).toISOString(),
-            failureRecordedAt: previous.recordedAt,
+            failureRecordedAt: recoveryAnchor.recordedAt,
             // The first legacy S12 terminal record predates durable engine-contract
             // provenance. Preserve that absence explicitly instead of dereferencing
             // a missing object while creating the one-shot recovery receipt.
-            failureEngineCommit: previous.engineContract?.commit || null,
+            failureEngineCommit: recoveryAnchor.engineContract?.commit || null,
             failureFingerprint: eligibility.failureFingerprint,
             // Legacy S15 recovery is authorized by a new committed supervisor contract.
             // Keep its proof on the new receipt; never add provenance to the preserved

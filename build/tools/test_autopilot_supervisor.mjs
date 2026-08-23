@@ -1363,6 +1363,7 @@ assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identitie
   const terminal = terminalRepairEligibility(job, authority, {root: r});
   assert.equal(terminal.reason, "bounded S15 targeted source review continuation", "a newer recovery authority reopens only the exact review continuation");
   assert.equal(terminal.workflowClaimFailureCompatibility.order.id, orderId, "terminal eligibility retains compatibility provenance");
+  assert.match(supervisorSource, /const recoveryAnchor = eligibility\.workflowClaimFailureCompatibility\?\.failure \|\| previous/, "claim-ceiling receipts bind their lineage to the preserved typed S15 failure");
   assert.deepEqual(terminal.targetedSourceReviewContinuation.pairs.map(({name, candidateId}) => ({name, candidateId})), pairs, "terminal eligibility binds the same completed source-review frontier");
   const wrongTokenJob = {...job, state: {...job.state, failure: claimFailure, failureHistory: [typedFailure]}};
   put(`production/jobs/${jobId}/work_orders.json`, {schemaVersion: 1, episode, jobId, orders: {[orderId]: {id: orderId, episode, stage: "S15", type: "RUN_STAGE_WORKFLOW", status: "ready", attempts: 2, attemptPolicy: {maxAttempts: 2}, inputs: {packageScript: "media:review:llm", stepId: "draft-independent-media-review", recoveryToken: "wrong-token"}}}, history: []});
