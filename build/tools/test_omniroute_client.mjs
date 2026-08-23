@@ -5,6 +5,8 @@ import path from "node:path";
 import {
   OMNIROUTE_LUNA_MODEL,
   OMNIROUTE_SOL_MODEL,
+  OMNIROUTE_SOL_RESOLVED_MODEL,
+  OMNIROUTE_SOL_RESOLVED_PROVIDER,
   authoritativeReviewRouteAllowed,
   discoverOmniRouteModels,
   omniRouteMayAuthorMediaReview,
@@ -23,7 +25,11 @@ try {
     calls.push({url, options});
     if (url.endsWith("/models")) return catalog;
     assert.equal(JSON.parse(options.body).model, OMNIROUTE_SOL_MODEL);
-    return {model: OMNIROUTE_SOL_MODEL, choices: [{message: {content: "SOL_HEALTH_OK"}}]};
+    return {
+      model: OMNIROUTE_SOL_RESOLVED_MODEL,
+      provider: OMNIROUTE_SOL_RESOLVED_PROVIDER,
+      choices: [{message: {content: "SOL_HEALTH_OK"}}],
+    };
   };
   const discovery = await discoverOmniRouteModels({root, request});
   assert.equal(discovery.ok, true);
@@ -33,13 +39,19 @@ try {
   const probe = await probeExactSolRoute({root, request});
   assert.equal(probe.ok, true);
   assert.equal(probe.identityVerified, true);
+  assert.equal(probe.requestedModel, "bluesminds/gpt-5.6-sol");
+  assert.equal(probe.actualProvider, "bm");
+  assert.equal(probe.actualModel, "gpt-5.6-sol");
   const qualified = await qualifyExactSolRoute({root, request});
   assert.equal(qualified.status, "qualified");
   const route = await resolveEngineeringRoute({root, request});
   assert.equal(route.model, OMNIROUTE_SOL_MODEL);
+  assert.equal(route.route, "bluesminds/gpt-5.6-sol");
+  assert.equal(route.resolvedProvider, "bm");
+  assert.equal(route.resolvedModel, "gpt-5.6-sol");
   assert.equal(route.authoritative, true);
-  const parsed = parseOmniRouteSse(`data: ${JSON.stringify({id:"sse-1",model:OMNIROUTE_SOL_MODEL,choices:[{delta:{content:"SOL_HEALTH_OK"},finish_reason:"stop"}],usage:{total_tokens:2}})}\n\ndata: [DONE]\n`);
-  assert.equal(parsed.model, OMNIROUTE_SOL_MODEL);
+  const parsed = parseOmniRouteSse(`data: ${JSON.stringify({id:"sse-1",model:OMNIROUTE_SOL_RESOLVED_MODEL,choices:[{delta:{content:"SOL_HEALTH_OK"},finish_reason:"stop"}],usage:{total_tokens:2}})}\n\ndata: [DONE]\n`);
+  assert.equal(parsed.model, OMNIROUTE_SOL_RESOLVED_MODEL);
   assert.equal(parsed.choices[0].message.content, "SOL_HEALTH_OK");
 
   const unavailable = await resolveEngineeringRoute({root, qualify: async () => ({ok: false, status: "unavailable", reason: "provider-unavailable"})});
@@ -48,9 +60,12 @@ try {
   assert.equal(unavailable.fallback.model, OMNIROUTE_LUNA_MODEL);
   assert.equal(await resolveEngineeringRoute({root, fallbackModel: "auto/best-coding", qualify: async () => ({ok: false})}).then(value => value.ok), false, "opaque auto aliases cannot become fallbacks");
 
-  const wrongIdentity = await probeExactSolRoute({root, request: async () => ({model: "auto/best-coding", choices: [{message: {content: "SOL_HEALTH_OK"}}]})});
+  const wrongIdentity = await probeExactSolRoute({root, request: async () => ({model: "gpt-5.6-sol", provider: "unknown-provider", choices: [{message: {content: "SOL_HEALTH_OK"}}]})});
   assert.equal(wrongIdentity.ok, false);
-  assert.equal(wrongIdentity.errorClass, "model-identity-mismatch");
+  assert.equal(wrongIdentity.errorClass, "resolved-provider-mismatch");
+  const missingIdentity = await probeExactSolRoute({root, request: async () => ({model: "gpt-5.6-sol", choices: [{message: {content: "SOL_HEALTH_OK"}}]})});
+  assert.equal(missingIdentity.ok, false);
+  assert.equal(missingIdentity.errorClass, "resolved-provider-missing");
   assert.equal(authoritativeReviewRouteAllowed({provider: "omniroute", model: OMNIROUTE_SOL_MODEL}), false);
   assert.equal(authoritativeReviewRouteAllowed({provider: "omniroute", model: OMNIROUTE_LUNA_MODEL}), false);
   assert.equal(authoritativeReviewRouteAllowed({provider: "omniroute", model: "auto/best-coding"}), false);

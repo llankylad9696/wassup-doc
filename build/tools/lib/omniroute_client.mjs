@@ -9,7 +9,13 @@ import {request as requestResponse, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 
 export const OMNIROUTE_DEFAULT_BASE_URL = "http://localhost:20128/v1";
-export const OMNIROUTE_SOL_MODEL = "aug/gpt5.6-sol";
+// OmniRoute's engineering route is a requested combo id.  The proxy deliberately resolves
+// that combo to the BluesMinds provider/model below; these are separate identities and both
+// must remain in the qualification result.  Never collapse them to an opaque auto alias.
+export const OMNIROUTE_SOL_ROUTE = "bluesminds/gpt-5.6-sol";
+export const OMNIROUTE_SOL_MODEL = OMNIROUTE_SOL_ROUTE;
+export const OMNIROUTE_SOL_RESOLVED_PROVIDER = "bm";
+export const OMNIROUTE_SOL_RESOLVED_MODEL = "gpt-5.6-sol";
 export const OMNIROUTE_LUNA_MODEL = "aug/gpt5.6-luna";
 export const OMNIROUTE_CONTRACT = "omniroute-exact-sol-qualification-v1";
 export const OMNIROUTE_SOL_PURPOSE = "architecture-escalation";
@@ -81,7 +87,15 @@ export function parseOmniRouteSse(raw) {
 }
 
 async function requestOmniRouteCompletion(endpoint, options, timeoutMs, request) {
-  if (request !== requestJson) return request(endpoint, options, timeoutMs, 1);
+  if (request !== requestJson) {
+    const result = await request(endpoint, options, timeoutMs, 1);
+    // Test/injected seams may return response metadata next to the decoded payload.  Keep this
+    // seam explicit so identity tests exercise the same requested-vs-resolved checks as live SSE.
+    if (result && result.payload && typeof result.payload === "object") {
+      return {payload: result.payload, headers: result.headers || result.responseHeaders || {}};
+    }
+    return {payload: result, headers: result?.headers || result?.responseHeaders || {}};
+  }
   const body = JSON.parse(String(options.body || "{}"));
   body.stream = true;
   const response = await requestResponse(endpoint, {
@@ -91,7 +105,23 @@ async function requestOmniRouteCompletion(endpoint, options, timeoutMs, request)
   }, timeoutMs);
   const parsed = parseOmniRouteSse(await response.text());
   if (!parsed) throw new Error("OmniRoute returned an empty or malformed SSE response");
-  return parsed;
+  return {payload: parsed, headers: response.headers};
+}
+
+function headerValue(headers, name) {
+  if (!headers) return "";
+  if (typeof headers.get === "function") return text(headers.get(name) || headers.get(name.toLowerCase()));
+  const wanted = String(name).toLowerCase();
+  const entry = Object.entries(headers).find(([key]) => String(key).toLowerCase() === wanted);
+  return text(entry?.[1]);
+}
+
+function resolvedIdentity(payload, headers) {
+  const metadata = payload?.metadata || payload?.meta || {};
+  return {
+    provider: headerValue(headers, "x-omniroute-provider") || text(payload?.provider || metadata.provider),
+    model: headerValue(headers, "x-omniroute-model") || text(payload?.resolvedModel || metadata.model || payload?.model),
+  };
 }
 
 function missingKey() {
@@ -134,18 +164,40 @@ export async function probeExactSolRoute({root = process.cwd(), base = null, req
   if (!exactSol(model)) return {ok: false, status: "rejected", endpoint, model, errorClass: "opaque-model-rejected", identityVerified: false, health: false};
   const started = Date.now();
   try {
-    const payload = await requestOmniRouteCompletion(endpoint, {
+    const completion = await requestOmniRouteCompletion(endpoint, {
       method: "POST",
       headers: requestHeaders(key),
       body: JSON.stringify({model: OMNIROUTE_SOL_MODEL, messages: [{role: "system", content: "Reply with exactly SOL_HEALTH_OK."}, {role: "user", content: "health"}], temperature: 0, max_tokens: 8, stream: true}),
     }, timeoutMs, request);
-    const actualModel = text(payload?.model);
+    const payload = completion.payload || {};
+    const resolved = resolvedIdentity(payload, completion.headers);
+    const actualProvider = resolved.provider || null;
+    const actualModel = resolved.model || null;
     const content = text(payload?.choices?.[0]?.message?.content);
-    const identityVerified = actualModel === OMNIROUTE_SOL_MODEL;
+    const identityMissing = !actualProvider || !actualModel;
+    const identityVerified = !identityMissing
+      && actualProvider === OMNIROUTE_SOL_RESOLVED_PROVIDER
+      && actualModel === OMNIROUTE_SOL_RESOLVED_MODEL;
+    const identityError = identityMissing ? "resolved-provider-missing" : (identityVerified ? null : "resolved-provider-mismatch");
     const health = content === "SOL_HEALTH_OK";
-    return {ok: identityVerified && health, status: identityVerified && health ? "qualified" : "rejected", endpoint, model: OMNIROUTE_SOL_MODEL, actualModel, identityVerified, health, latencyMs: Date.now() - started, errorClass: identityVerified ? (health ? null : "health-response-invalid") : "model-identity-mismatch"};
+    return {
+      ok: identityVerified && health,
+      status: identityVerified && health ? "qualified" : "rejected",
+      endpoint,
+      route: OMNIROUTE_SOL_ROUTE,
+      model: OMNIROUTE_SOL_MODEL,
+      requestedModel: OMNIROUTE_SOL_MODEL,
+      actualProvider,
+      actualModel,
+      resolvedProvider: actualProvider,
+      resolvedModel: actualModel,
+      identityVerified,
+      health,
+      latencyMs: Date.now() - started,
+      errorClass: identityError || (health ? null : "health-response-invalid"),
+    };
   } catch (error) {
-    return {ok: false, status: "unavailable", endpoint, model: OMNIROUTE_SOL_MODEL, identityVerified: false, health: false, latencyMs: Date.now() - started, errorClass: classifyOmniRouteError(error), error: text(error.message)};
+    return {ok: false, status: "unavailable", endpoint, route: OMNIROUTE_SOL_ROUTE, model: OMNIROUTE_SOL_MODEL, requestedModel: OMNIROUTE_SOL_MODEL, actualProvider: null, actualModel: null, resolvedProvider: null, resolvedModel: null, identityVerified: false, health: false, latencyMs: Date.now() - started, errorClass: classifyOmniRouteError(error), error: text(error.message)};
   }
 }
 
@@ -160,10 +212,24 @@ export async function qualifyExactSolRoute({root = process.cwd(), base = null, r
 /** Resolve an architectural engineering route.  Never returns an opaque auto alias. */
 export async function resolveEngineeringRoute({root = process.cwd(), base = null, request = requestJson, authoritative = true, qualify = qualifyExactSolRoute, fallbackModel = OMNIROUTE_LUNA_MODEL} = {}) {
   const qualification = await qualify({root, base, request});
-  if (qualification.ok) return {ok: true, provider: "omniroute", model: OMNIROUTE_SOL_MODEL, authoritative: Boolean(authoritative), qualification, fallback: null};
+  if (qualification.ok) {
+    const probe = qualification.probe || {};
+    return {
+      ok: true,
+      provider: "omniroute",
+      model: OMNIROUTE_SOL_MODEL,
+      route: OMNIROUTE_SOL_ROUTE,
+      requestedModel: OMNIROUTE_SOL_MODEL,
+      resolvedProvider: probe.resolvedProvider || probe.actualProvider || null,
+      resolvedModel: probe.resolvedModel || probe.actualModel || null,
+      authoritative: Boolean(authoritative),
+      qualification,
+      fallback: null,
+    };
+  }
   const fallbackAllowed = !aliasRoute(fallbackModel) && routeId(fallbackModel) === OMNIROUTE_LUNA_MODEL;
   if (!fallbackAllowed) return {ok: false, provider: "omniroute", model: null, authoritative: false, reason: "no-qualified-lane", qualification, fallback: null};
-  return {ok: true, provider: "omniroute", model: OMNIROUTE_LUNA_MODEL, authoritative: false, reason: "exact-sol-unavailable", qualification, fallback: {model: OMNIROUTE_LUNA_MODEL, lane: "engineering", authoritative: false}};
+  return {ok: true, provider: "omniroute", model: OMNIROUTE_LUNA_MODEL, route: OMNIROUTE_LUNA_MODEL, requestedModel: OMNIROUTE_LUNA_MODEL, resolvedProvider: null, resolvedModel: null, authoritative: false, reason: "exact-sol-unavailable", qualification, fallback: {model: OMNIROUTE_LUNA_MODEL, lane: "engineering", authoritative: false}};
 }
 
 export function authoritativeReviewRouteAllowed({provider, model} = {}) {

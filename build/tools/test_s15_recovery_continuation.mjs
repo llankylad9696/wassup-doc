@@ -68,7 +68,7 @@ assert.equal(preview.manifest.purpose, "candidate-review");
 assert.equal(preview.manifest.frontier.allocationCount, 2);
 assert.equal(preview.manifest.frontier.pairCount, 2);
 assert.equal(preview.manifest.provisionalResults.length, 2, "preserved provisional results remain explicit successor inputs");
-assert.equal(preview.manifest.omniRoute.requestedModel, "aug/gpt5.6-sol");
+assert.equal(preview.manifest.omniRoute.requestedModel, "bluesminds/gpt-5.6-sol");
 assert.equal(preview.manifest.omniRoute.fallbackModel, "aug/gpt5.6-luna");
 assert.equal(preview.manifest.omniRoute.mediaReviewAllowed, false);
 assert.equal(preview.manifest.queues.ambiguousReview[0].candidateIds[0], "img:one");
