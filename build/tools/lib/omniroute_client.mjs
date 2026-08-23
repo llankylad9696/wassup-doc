@@ -66,9 +66,19 @@ export function parseOmniRouteSse(raw) {
   if (!source) return null;
   try { return JSON.parse(source); } catch { /* OmniRoute's normal stream form follows. */ }
   const chunks = [];
+  const metadata = {};
   for (const line of source.split(/\r?\n/)) {
     const value = line.replace(/^data:\s?/, "").trim();
-    if (!value || value === "[DONE]" || value.startsWith(":")) continue;
+    if (!value) continue;
+    // OmniRoute emits the resolved provider/model as SSE comment metadata, e.g.
+    // `: x-omniroute-provider=bm`.  These comments are intentionally parsed only for
+    // the two exact identity keys; no free-form comment can influence route qualification.
+    if (value.startsWith(":")) {
+      const match = value.slice(1).trim().match(/^x-omniroute-(provider|model)\s*=\s*(.+)$/i);
+      if (match) metadata[match[1].toLowerCase()] = text(match[2]);
+      continue;
+    }
+    if (value === "[DONE]") continue;
     try { chunks.push(JSON.parse(value)); } catch { /* malformed lines are ignored; no chunks means failure */ }
   }
   if (!chunks.length) return null;
@@ -83,7 +93,13 @@ export function parseOmniRouteSse(raw) {
     finishReason ||= chunk?.choices?.[0]?.finish_reason || null;
     if (chunk?.usage && typeof chunk.usage === "object") usage = chunk.usage;
   }
-  return {id, model, choices: [{index: 0, message: {role: "assistant", content}, finish_reason: finishReason || "stop"}], ...(usage ? {usage} : {})};
+  return {
+    id,
+    model,
+    choices: [{index: 0, message: {role: "assistant", content}, finish_reason: finishReason || "stop"}],
+    ...(usage ? {usage} : {}),
+    ...(Object.keys(metadata).length ? {metadata: {provider: metadata.provider || null, model: metadata.model || null}} : {}),
+  };
 }
 
 async function requestOmniRouteCompletion(endpoint, options, timeoutMs, request) {

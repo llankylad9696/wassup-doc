@@ -50,9 +50,14 @@ try {
   assert.equal(route.resolvedProvider, "bm");
   assert.equal(route.resolvedModel, "gpt-5.6-sol");
   assert.equal(route.authoritative, true);
-  const parsed = parseOmniRouteSse(`data: ${JSON.stringify({id:"sse-1",model:OMNIROUTE_SOL_RESOLVED_MODEL,choices:[{delta:{content:"SOL_HEALTH_OK"},finish_reason:"stop"}],usage:{total_tokens:2}})}\n\ndata: [DONE]\n`);
-  assert.equal(parsed.model, OMNIROUTE_SOL_RESOLVED_MODEL);
+  const parsed = parseOmniRouteSse(`: x-omniroute-provider=bm\n: x-omniroute-model=gpt-5.6-sol\ndata: ${JSON.stringify({id:"sse-1",model:"omniroute",choices:[{delta:{content:"SOL_HEALTH_OK"},finish_reason:"stop"}],usage:{total_tokens:2}})}\n\ndata: [DONE]\n`);
+  assert.equal(parsed.model, "omniroute");
+  assert.deepEqual(parsed.metadata, {provider: OMNIROUTE_SOL_RESOLVED_PROVIDER, model: OMNIROUTE_SOL_RESOLVED_MODEL});
   assert.equal(parsed.choices[0].message.content, "SOL_HEALTH_OK");
+  const commentProbe = await probeExactSolRoute({root, request: async () => parsed});
+  assert.equal(commentProbe.ok, true, "SSE comment identity metadata qualifies the exact Sol route");
+  assert.equal(commentProbe.actualProvider, OMNIROUTE_SOL_RESOLVED_PROVIDER);
+  assert.equal(commentProbe.actualModel, OMNIROUTE_SOL_RESOLVED_MODEL);
 
   const unavailable = await resolveEngineeringRoute({root, qualify: async () => ({ok: false, status: "unavailable", reason: "provider-unavailable"})});
   assert.equal(unavailable.model, OMNIROUTE_LUNA_MODEL);
