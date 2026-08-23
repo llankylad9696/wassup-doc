@@ -95,6 +95,60 @@ const journalEventEligible=(stage,event)=>{
   const command=Array.isArray(event?.command)?event.command.map(String):[];
   return !excluded.some(value=>command.includes(String(value)));
 };
+const S15_EXACT_CONTINUATION_REASON = "bounded S15 exact recovery continuation";
+const validDigest = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
+const normalizedIdentityPath = value => normal(value).replace(/^\.\//, "");
+// Exact continuation state is an identity-bound recovery contract, not merely a stage marker.
+// The resolver does not activate or mutate that contract, but it must refuse to project a
+// terminal S15 boundary when the durable receipt, successor DAG, and manifest describe
+// different token/hash generations. Otherwise a stale terminal receipt could hide the live
+// recovery generation (or a later journal row could make the cursor look runnable again).
+const exactS15ContinuationIdentity = ({root, state, failure}) => {
+  const receipt = state?.terminalRecovery;
+  if (receipt?.reason !== S15_EXACT_CONTINUATION_REASON || receipt?.stage !== "S15") return {checked: false, ok: true};
+  const successor = failure?.successorDAG && typeof failure.successorDAG === "object"
+    ? failure.successorDAG
+    : state?.successorDAG && typeof state.successorDAG === "object" ? state.successorDAG : null;
+  const manifestPath = receipt.manifestPath || successor?.manifest;
+  const drift = reason => ({checked: true, ok: false, reason: `exact S15 continuation identity drift: ${reason}`});
+  if (!manifestPath) return drift("manifest path is missing");
+  try {
+    const base = path.resolve(root), target = path.resolve(root, String(manifestPath));
+    if (target !== base && !target.startsWith(`${base}${path.sep}`)) return drift("manifest path escapes repository");
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return drift("manifest is missing");
+    const manifest = json(target), actualSha = hashPath(target);
+    const compare = (owner, field, expected, actual) => {
+      if (expected === undefined || expected === null || String(expected) === "") return drift(`${owner}.${field} is missing`);
+      if (String(expected) !== String(actual ?? "")) return drift(`${owner}.${field} does not match manifest`);
+      return null;
+    };
+    const receiptPath = normalizedIdentityPath(receipt.manifestPath || manifestPath);
+    const manifestRelative = normalizedIdentityPath(path.relative(root, target));
+    if (receiptPath !== manifestRelative) return drift("terminalRecovery.manifestPath does not match manifest");
+    for (const field of ["recoveryId", "recoveryToken", "frontierDigest", "batchHash"]) {
+      const mismatch = compare("terminalRecovery", field, receipt[field], manifest[field]);
+      if (mismatch) return mismatch;
+    }
+    const receiptHash = compare("terminalRecovery", "manifestSha256", receipt.manifestSha256, actualSha);
+    if (receiptHash) return receiptHash;
+    if (successor) {
+      if (normalizedIdentityPath(successor.manifest || manifestPath) !== manifestRelative) return drift("successorDAG.manifest does not match manifest");
+      const successorHash = compare("successorDAG", "manifestSha256", successor.manifestSha256, actualSha);
+      if (successorHash) return successorHash;
+      for (const field of ["recoveryId", "recoveryToken", "frontierDigest", "batchHash"]) {
+        const mismatch = compare("successorDAG", field, successor[field], manifest[field]);
+        if (mismatch) return mismatch;
+      }
+    }
+    // Keep malformed identity values fail-closed even if a coincidentally matching manifest
+    // happens to exist. Tokens are intentionally less restrictive than the continuation
+    // validator's lexical policy here; this is only a projection guard.
+    if (!validDigest(receipt.frontierDigest) || !validDigest(receipt.batchHash) || !validDigest(actualSha)) return drift("digest is malformed");
+    return {checked: true, ok: true, manifestSha256: actualSha, recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, batchHash: manifest.batchHash};
+  } catch (error) {
+    return drift(error.message || "manifest is unreadable");
+  }
+};
 // The active supervisor job is authoritative for the current terminal state, while the stage
 // journal remains the source of historical producer events.  A supervisor-owned stage can fail
 // after its child workflow has written only a substage event; in that case the old stage-runner
@@ -131,7 +185,8 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         // deterministic progress. Prefer the exact fingerprinted history entry over the stale
         // intake envelope, and otherwise keep the normal state.failure-first legacy fallback.
         const failure = stateFailure || activeReviewFailure || recoveryFailure || workflowClaimCompatibilityFailureValue || job.failure;
-        return { dir, job, failure, recoveryFailure, activeReviewFailure, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue };
+        const exactIdentity = exactS15ContinuationIdentity({root, state, failure});
+        return { dir, job, failure, recoveryFailure, activeReviewFailure, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue };
       }
       catch { return null; }
     })
@@ -155,7 +210,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         !state.terminalRecoveryProgress?.failedStage;
     });
   if (matches.length !== 1) return null;
-  const { dir, job, failure, recoveryFailure, activeReviewFailure, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue } = matches[0], status = String(job.state?.status || ""),
+  const { dir, job, failure, recoveryFailure, activeReviewFailure, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
@@ -195,15 +250,22 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
       terminalRecoveryReason: "bounded S15 targeted source-refresh artifact follow-up",
     };
   }
+  // Timestamp-independent precedence is reserved for the exact S15 continuation contract.
+  // Ordinary failed S15 job projections remain derived diagnostics and may still be superseded
+  // by a later hash-bound aggregate completion under the legacy resolver rules.
+  const s15TerminalProjection = stage.id === "S15" && status === "failed-nonretryable" && failure?.stage === "S15" && exactIdentity?.checked === true;
+  const identityDrift = exactIdentity?.checked && exactIdentity.ok === false;
   return {
     stage: stage.stageRunnerName || stage.name,
     event: "failed",
     status: "failed",
     episode,
     updatedAt,
-    nonretryable: status === "failed-nonretryable" || terminalRecoveryProjection,
-    error: failure.message || failure.classification || "authoritative supervisor job failure",
-    projectionSource: activeReviewFailure
+    nonretryable: status === "failed-nonretryable" || terminalRecoveryProjection || identityDrift,
+    error: identityDrift ? exactIdentity.reason : failure.message || failure.classification || "authoritative supervisor job failure",
+    projectionSource: identityDrift
+      ? "active-supervisor-terminal-recovery-identity-drift"
+      : activeReviewFailure
       ? "active-supervisor-targeted-review-frontier"
       : workflowClaimCompatibilityFailureValue
         ? "active-supervisor-workflow-claim-compatibility"
@@ -212,10 +274,16 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     lastProgressStage: job.state?.lastProgressStage || null,
     terminalRecoveryStage: job.state?.terminalRecovery?.stage || null,
     terminalRecoveryReason: job.state?.terminalRecovery?.reason || null,
+    projectionAuthority: s15TerminalProjection ? "active-supervisor-terminal-s15" : null,
+    exactContinuationIdentity: exactIdentity?.checked ? {ok: exactIdentity.ok, reason: exactIdentity.reason || null} : null,
   };
 };
 const eventFor = (stage, journal, episode, jobEvent = null) => {
   const names=journalNames(stage), indexed=names.map(name=>indexedTerminalEvent(journal,episode,name)).filter(event=>event&&journalEventEligible(stage,event));
+  // A terminal S15 supervisor projection is an authority boundary, not another timestamped
+  // producer event. Child/aggregate journal rows can be emitted after the supervisor records
+  // the terminal decision; sorting those rows by updatedAt would incorrectly rewind recovery.
+  if (jobEvent?.projectionAuthority === "active-supervisor-terminal-s15") return jobEvent;
   return [...(journal.history || []).filter((x) => x.episode === episode && names.includes(x.stage)&&journalEventEligible(stage,x)),...indexed, ...(jobEvent ? [jobEvent] : [])]
     .sort((a, b) => String(a.updatedAt).localeCompare(String(b.updatedAt)))
     .at(-1) || null;
@@ -718,7 +786,7 @@ export function resolveRecovery({
   // stage as the current completed boundary.  Ambiguous/malformed/non-terminal jobs never enter
   // authoritativeJobFailureEvent, so the ordinary ordered resolver remains fail-closed there.
   const projectedFailureIndex = rows.findIndex(row =>
-    ["active-supervisor-job", "active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(row.event?.projectionSource) &&
+    ["active-supervisor-job", "active-supervisor-terminal-recovery-history", "active-supervisor-terminal-recovery-identity-drift", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(row.event?.projectionSource) &&
     (row.state === RecoveryState.FAILED_NONRETRYABLE || row.state === RecoveryState.FAILED_RETRYABLE));
   if (projectedFailureIndex >= 0) {
     const projectedFailure = rows[projectedFailureIndex], prior = rows[projectedFailureIndex - 1],
@@ -730,7 +798,7 @@ export function resolveRecovery({
       currentStageProgress = projectedFailure.id === "S15" &&
         priorId === projectedFailure.id &&
         (
-          ["active-supervisor-terminal-recovery-history", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(projectedFailure.event?.projectionSource) ||
+          ["active-supervisor-terminal-recovery-history", "active-supervisor-terminal-recovery-identity-drift", "active-supervisor-targeted-review-frontier", "active-supervisor-workflow-claim-compatibility"].includes(projectedFailure.event?.projectionSource) ||
           (
             projectedFailure.event?.projectionSource === "active-supervisor-job" &&
             projectedFailure.state === RecoveryState.FAILED_NONRETRYABLE &&
