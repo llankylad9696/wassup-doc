@@ -1399,9 +1399,11 @@ export async function runLlmTask(root, taskName, input = {}) {
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
       const gemmaOrder = Array.isArray(routing.gemmaModelFallback) ? routing.gemmaModelFallback : [];
       const flashChain = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
-      const models = callHasAudio
-        ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
-        : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
+      const models = spec.allowModelFallback === false
+        ? [spec.model]
+        : callHasAudio
+          ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
+          : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
       // MEDIA REVIEW IS MODALITY-FIRST (2026-08-23). Image/frame evidence starts on the qualified
       // free Gemma lane; native audio and video go to Flash because Gemma rejects audio-bearing
       // payloads. Lite remains ahead of low-RPM flagship Flash in the audio/video chain. The

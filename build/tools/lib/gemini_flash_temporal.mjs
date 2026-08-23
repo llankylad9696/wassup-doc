@@ -1,0 +1,132 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {runLlmTask} from "./llm_client.mjs";
+import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+import {
+  buildTemporalFrameVerdictSchema,
+  parseTemporalFrameVerdict,
+  reduceTemporalFrameVerdicts,
+  TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
+  TEMPORAL_FRAME_VERDICT_REDUCER_CONTRACT,
+} from "./temporal_frame_verdict.mjs";
+
+export const GEMINI_FLASH_TEMPORAL_MODEL = "gemini-3.5-flash-lite";
+export const GEMINI_FLASH_TEMPORAL_CONTRACT = "s15-temporal-fallback-v1";
+export const GEMINI_FLASH_TEMPORAL_TASK = "temporal-frame-verdict-review";
+export const GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_flash_temporal_capabilities.json");
+
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+}
+
+export function loadGeminiFlashTemporalQualification(root = process.cwd()) {
+  const doc = readJson(path.join(root, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE));
+  const model = doc?.models?.[GEMINI_FLASH_TEMPORAL_MODEL] || doc?.model;
+  if (!doc || !model || model.status !== "qualified" || model.model !== GEMINI_FLASH_TEMPORAL_MODEL || model.contract !== GEMINI_FLASH_TEMPORAL_CONTRACT) return null;
+  if (model.reducerVersion !== TEMPORAL_FRAME_VERDICT_REDUCER_VERSION) return null;
+  return model;
+}
+
+export function geminiFlashTemporalLaneState(root = process.cwd(), {episode, purpose = "candidate-review", now = Date.now()} = {}) {
+  const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
+  const qualification = loadGeminiFlashTemporalQualification(root);
+  const checkedAt = qualification?.checkedAt ? Date.parse(qualification.checkedAt) : NaN;
+  const fresh = Number.isFinite(checkedAt) && checkedAt <= now && now - checkedAt <= 30 * 24 * 60 * 60 * 1000;
+  return {
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
+    contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+    reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
+    qualified: Boolean(authority && qualification && fresh),
+    qualification,
+    transmissionAuthorized: Boolean(authority),
+    transmissionAuthority: authority,
+    reason: !authority ? "transmission-authorization-required" : !qualification ? "flash-temporal-qualification-required" : !fresh ? "flash-temporal-qualification-stale" : null,
+  };
+}
+
+function frameBindingDigest(frames) {
+  return crypto.createHash("sha256").update(JSON.stringify((frames || []).map(frame => ({
+    frameIndex: frame.frameIndex,
+    timestampSec: frame.timestampSec,
+    frameHash: frame.frameHash,
+  })))).digest("hex");
+}
+
+function buildPrompt({frames, semanticRequirement = "", systemText = ""} = {}) {
+  const manifest = (frames || []).map(frame => ({
+    frameIndex: Number(frame.frameIndex),
+    timestampSec: Number(frame.timestampSec),
+    frameHash: String(frame.frameHash || ""),
+  }));
+  return {
+    systemText: `${systemText}\nThis is the bounded ${GEMINI_FLASH_TEMPORAL_CONTRACT} fallback. Judge each supplied frame independently. Return strict JSON matching the supplied schema. Return one row for every repository frameIndex. Never return timestamps, hashes, candidate ids, or action-window boundaries.`.trim(),
+    userText: `${semanticRequirement}\nRepository-owned ordered frame manifest:\n${JSON.stringify(manifest)}`,
+  };
+}
+
+/**
+ * Run the exact Flash-Lite temporal fallback. This lane is never selected unless a current,
+ * repeated qualification record and scoped Gemini transmission authority are both present.
+ */
+export async function runGeminiFlashTemporalReview({
+  root = process.cwd(),
+  episode,
+  purpose = "candidate-review",
+  frames = [],
+  semanticRequirement = "",
+  systemText = "",
+} = {}) {
+  const lane = geminiFlashTemporalLaneState(root, {episode, purpose});
+  if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-flash-unavailable", contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
+  if (!Array.isArray(frames) || frames.length === 0) return {fallback: true, retryable: false, errorClass: "temporal-frame-packet-invalid", error: "Flash temporal review requires an ordered frame packet", contract: GEMINI_FLASH_TEMPORAL_CONTRACT};
+
+  const prompt = buildPrompt({frames, semanticRequirement, systemText});
+  const media = frames.map(frame => ({mimeType: String(frame.mimeType || "image/jpeg"), base64: String(frame.base64 || "")}));
+  const result = await runLlmTask(root, GEMINI_FLASH_TEMPORAL_TASK, {
+    systemText: prompt.systemText,
+    userText: prompt.userText,
+    media,
+    jsonMode: true,
+    responseJsonSchema: buildTemporalFrameVerdictSchema({frameCount: frames.length}),
+    episode,
+    transmissionPurpose: purpose,
+    disableCache: true,
+  });
+  if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
+
+  let judgments;
+  try {
+    judgments = parseTemporalFrameVerdict(result.text, {frameCount: frames.length});
+  } catch (error) {
+    return {fallback: true, retryable: false, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
+  }
+  let reduced;
+  try {
+    reduced = reduceTemporalFrameVerdicts({frames, judgments, contract: TEMPORAL_FRAME_VERDICT_REDUCER_CONTRACT});
+  } catch (error) {
+    return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
+  }
+  const actionWindow = reduced.actionWindow;
+  if (!actionWindow) return {ok: false, reduced, observation: judgments, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION, frameBindingDigest: frameBindingDigest(frames), authoredBy: result.authoredBy, transmissionAuthority: lane.transmissionAuthority};
+  return {
+    ok: true,
+    reduced: {
+      ...reduced,
+      actionVisibleFrom: actionWindow.from,
+      actionVisibleUntil: actionWindow.until,
+      positiveFrameIndices: actionWindow.frameIndices,
+      frameHashes: actionWindow.frameIndices.map(index => frames.find(frame => frame.frameIndex === index)?.frameHash).filter(Boolean),
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
+    },
+    observation: judgments,
+    contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
+    reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
+    frameBindingDigest: frameBindingDigest(frames),
+    authoredBy: result.authoredBy,
+    transmissionAuthority: lane.transmissionAuthority,
+  };
+}
+

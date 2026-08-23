@@ -65,6 +65,7 @@
     "storyboard-revision-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 6000, "mayAccept": false},
     "storyboard-review-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 6000, "mayAccept": false},
     "semantic-frame-review": {"provider": "gemini", "model": "gemma-4-31b-it", "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
+    "temporal-frame-verdict-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "requiresVision": true, "maxTokens": 1200, "mayAccept": false, "allowModelFallback": false},
     "snapshot-smoke-review": {"provider": "gemini", "model": "gemma-4-31b-it", "requiresVision": true, "maxTokens": 800, "mayAccept": false},
     "script-section-draft": {"provider": "deepseek", "model": "deepseek-v4-pro", "thinking": true, "maxTokens": 4000, "mayAccept": false},
     "youtube-metadata-draft": {"provider": "alibaba", "model": "qwen3.7-plus", "thinking": false, "maxTokens": 2000, "mayAccept": false},

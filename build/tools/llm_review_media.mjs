@@ -47,6 +47,7 @@ import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLa
 import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
 import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
 import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_client.mjs";
+import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT } from "./lib/gemini_flash_temporal.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -1325,32 +1326,45 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   let temporalPacket = null;
   let temporalReview = null;
   if (isVideo && actionRequiredFor(record)) {
-    // Action-required video has a distinct temporal contract. The Live lane must be qualified and
-    // authorized before any frame extraction or optional external dispatch; otherwise this beat is
-    // typed-deferred rather than silently downgraded to a single-frame/ordinary Qwen verdict.
+    // Action-required video has a distinct temporal contract. Live is the first qualified lane;
+    // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
+    // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
     const liveLane = geminiLiveLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
-    if (!liveLane.qualified) {
-      return {
-        ok: false,
-        candidate,
-        fallback: true,
-        retryable: true,
-        errorClass: liveLane.reason || "temporal-live-unavailable",
-        error: `action-required video needs the qualified Gemini Live temporal lane (${liveLane.reason || "unavailable"})`,
-      };
-    }
     temporalPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
     if (!temporalPacket.ok) {
       return {ok: false, candidate, fallback: true, retryable: true, errorClass: temporalPacket.errorClass, error: temporalPacket.error};
     }
-    temporalReview = await runGeminiLiveTemporalReview({
+    const temporalInput = {
       root: ROOT,
       episode: EP,
       purpose: "candidate-review",
       frames: temporalPacket.frames,
       semanticRequirement: `Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}\nMust show: ${(record.mustShow || []).join("; ") || "the declared subject"}\nThe narration requires this visible action: ${record.actionRequirement?.description || "the typed action requirement"}`,
-      systemText: "Judge the declared subject and required action across the ordered frames. Return only the required typed tool call.",
-    });
+      systemText: "Judge the declared subject and required action across the ordered frames.",
+    };
+    if (liveLane.qualified) {
+      temporalReview = await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`});
+      if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
+    }
+    // Flash-Lite is a separate, exact frame-verdict contract. It may cover a missing/unqualified
+    // Live lane or a typed Live transport defer, but never a Live semantic/schema rejection.
+    const liveTransportDeferred = temporalReview?.fallback === true && temporalReview?.retryable !== false;
+    if (!liveLane.qualified || liveTransportDeferred) {
+      const flashLane = geminiFlashTemporalLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
+      if (!flashLane.qualified) {
+        const liveReason = liveLane.reason || (temporalReview?.errorClass || "live-transport-deferred");
+        return {
+          ok: false,
+          candidate,
+          fallback: true,
+          retryable: true,
+          errorClass: flashLane.reason || liveReason || "temporal-review-unavailable",
+          error: `action-required video has no qualified temporal lane (Live: ${liveReason}; Flash-Lite: ${flashLane.reason || "unavailable"})`,
+        };
+      }
+      temporalReview = await runGeminiFlashTemporalReview(temporalInput);
+      if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
+    }
     if (temporalReview.fallback || !temporalReview.reduced?.ok) {
       return {
         ok: false,
@@ -1371,7 +1385,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
   const responseJsonSchema = reviewResponseJsonSchema({record, candidate, isVideo, isAudio});
   const temporalPrompt = temporalReview
-    ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified Gemini Live temporal contract ${GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the Live action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
+    ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified temporal contract ${temporalReview.contract || GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the temporal action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
     : prompt;
   const reviewMedia = temporalPacket
     ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))

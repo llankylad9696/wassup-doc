@@ -61,7 +61,7 @@
       "rank": 45,
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "capabilities": ["image-semantic", "frame-semantic", "audio-review", "difficult-visual-review"],
+      "capabilities": ["image-semantic", "frame-semantic", "audio-review", "temporal-video-review", "difficult-visual-review"],
       "authoritative": true,
       "contracts": ["s15-image-semantic-v1", "s15-temporal-fallback-v1"],
       "qualificationRequired": true
