@@ -191,6 +191,26 @@ try {
   assert.equal(typeof connectQuota.nextEligibleAt, "string");
   const liveCooldown = JSON.parse(fs.readFileSync(path.join(qualificationRoot, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
   assert(Object.values(liveCooldown.observations || {}).some(row => row.provider === "gemini" && row.model === GEMINI_LIVE_MODEL && row.classification === "quota-window-exhausted" && row.status === 1011), "Live quota setup failures must persist a typed model cooldown");
+
+  const preSetupQuotaClose = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    timeoutMs: 200,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          queueMicrotask(() => callbacks.onclose({code: 1011, reason: "You exceeded your current quota"}));
+          return new Promise(() => {});
+        },
+      },
+    }),
+    sleep: async () => {},
+  });
+  assert.equal(preSetupQuotaClose.fallback, true, "a pre-setup Live quota close must not escape while SDK connect is pending");
+  assert.equal(preSetupQuotaClose.errorClass, "quota-window-exhausted");
+  assert.equal(preSetupQuotaClose.status, 1011);
 } finally {
   fs.rmSync(qualificationRoot, {recursive: true, force: true});
 }

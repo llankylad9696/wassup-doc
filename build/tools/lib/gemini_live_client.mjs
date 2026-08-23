@@ -163,6 +163,9 @@ async function runGeminiLiveTemporalReviewWithKey({
   let rejectSetup;
   let setupSettled = false;
   const setupPromise = new Promise((resolve, reject) => { resolveSetup = resolve; rejectSetup = reject; });
+  // The SDK's connect() promise waits forever if the server closes before setupComplete. Keep the
+  // deliberate close/timeout rejection observed even while that SDK promise is still pending.
+  void setupPromise.catch(() => {});
   const timer = setTimeout(() => rejectMessage(new Error("Gemini Live temporal review timed out")), timeoutMs);
   const setupTimer = setTimeout(() => {
     if (!setupSettled) {
@@ -182,7 +185,7 @@ async function runGeminiLiveTemporalReviewWithKey({
     // the socket. An auth/quota failure here must reach the exact Flash-Lite fallback, not escape
     // as an uncaught rejection before the Live result reducer can classify it.
     ai = aiFactory ? await aiFactory({root, model: GEMINI_LIVE_MODEL, keyIndex: keyRecord?.index ?? null, keyName: keyRecord?.name ?? null}) : new GoogleGenAI({apiKey});
-    session = await ai.live.connect({
+    const connectPromise = ai.live.connect({
       model: GEMINI_LIVE_MODEL,
       config: {
         // Gemini 3.1 Flash Live Preview rejects TEXT-only responses. The temporal contract still
@@ -215,6 +218,9 @@ async function runGeminiLiveTemporalReviewWithKey({
         },
       },
     });
+    // A pre-setup websocket close must win over the SDK's never-settling connect promise. Once the
+    // SDK resolves, the repository callback still confirms the setup boundary before sending media.
+    session = await Promise.race([connectPromise, setupPromise]);
     await setupPromise;
     // Gemini 3.1 Live uses sendRealtimeInput for text/video updates. This lane is video-only:
     // activityStart/activityEnd are VAD turn markers and sending them without audio causes the
