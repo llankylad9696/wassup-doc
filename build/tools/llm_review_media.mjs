@@ -49,6 +49,7 @@ import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
 import { runGeminiLiveTemporalReview, geminiLiveLaneState } from "./lib/gemini_live_client.mjs";
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT } from "./lib/gemini_flash_temporal.mjs";
+import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -100,6 +101,7 @@ const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
   fileURLToPath(import.meta.url),
   path.join(ROOT,"build","tools","lib","review.mjs"),
   path.join(ROOT,"build","tools","lib","review_schema.mjs"),
+  path.join(ROOT,"build","tools","lib","review_frontier_scope.mjs"),
   path.join(ROOT,"build","config","llm_routing.json"),
 ].map(file=>[path.relative(ROOT,file),sha256File(file)]))).digest("hex");
 const FRAMING = channelFraming(ROOT);
@@ -282,18 +284,26 @@ if (!NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.exis
     }
   } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
 }
-if (!FRONTIER_ONLY_ARG && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
-    const marker = read(SPARSE_FRONTIER_MARKER);
-    FRONTIER_ONLY = marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === EP && marker.batchHash === sheet.batchHash;
-    LEDGER_RECOVERY_ONLY = FRONTIER_ONLY && marker?.hydrateLedger === true;
-    LEDGER_MISS_ONLY = FRONTIER_ONLY && marker?.reviewScope === "ledger-miss-only";
-    ASSIGNMENT_ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "assignment-action-only";
-    ACTION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "action-only";
-    MATERIALIZATION_FOLLOWUP_ONLY = FRONTIER_ONLY && marker?.reviewScope === "materialization-follow-up";
-    RECONCILIATION_ONLY = FRONTIER_ONLY && marker?.reviewScope === "reconciliation-only";
-    sparseMarkerNamesForPrecedence = FRONTIER_ONLY && Array.isArray(marker?.names) ? new Set(marker.names) : null;
-  } catch { /* malformed marker remains inert */ }
+    // The pure decoder preserves the exact legacy scopes that this consumer has always
+    // recognized: marker?.reviewScope === "action-only" and
+    // marker?.reviewScope === "materialization-follow-up" and
+    // marker?.reviewScope === "reconciliation-only" remain typed, bounded routes.
+    const scope = decodeFrontierMarkerScope(read(SPARSE_FRONTIER_MARKER), {
+      episode: EP,
+      batchHash: sheet.batchHash,
+      explicitFrontier: FRONTIER_ONLY_ARG,
+    });
+    FRONTIER_ONLY = scope.frontierOnly;
+    LEDGER_RECOVERY_ONLY = scope.ledgerRecoveryOnly;
+    LEDGER_MISS_ONLY = scope.ledgerMissOnly;
+    ASSIGNMENT_ACTION_ONLY = scope.assignmentActionOnly;
+    ACTION_ONLY = scope.actionOnly;
+    MATERIALIZATION_FOLLOWUP_ONLY = scope.materializationFollowupOnly;
+    RECONCILIATION_ONLY = scope.reconciliationOnly;
+    sparseMarkerNamesForPrecedence = scope.names;
+  } catch { /* malformed marker remains inert; explicit --frontier remains bounded */ }
 }
 // Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
 // before any provider call; it must never degrade to the execution map's ordinary --all route.
@@ -2089,7 +2099,7 @@ async function hydrateLedgerFrontier(names) {
     const record = sheet.items?.[name];
     if (!record) return;
     const byId = new Map();
-    const sourceIds = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
+    const sourceIds = ledgerHydrationCandidateIds(record, shortlistByName[name]);
     for (const candidate of (record.candidates || []).filter(row => sourceIds.includes(row.id))) {
       if (!hasArtifact(candidate) || !candidate.reviewEvidence?.artifactSha256) continue;
       if (!byId.has(candidate.id) || (!hasArtifact(byId.get(candidate.id)) && hasArtifact(candidate))) byId.set(candidate.id, candidate);
