@@ -54,7 +54,7 @@ try {
   }));
   const testFrames = [{frameIndex: 0, timestampSec: 0, frameHash: "a".repeat(64), mimeType: "image/jpeg", base64: "aGVsbG8="}];
   const fixture = path.join(process.cwd(), "assets", "fixtures", "corpus", "a-glass-filling-with.mp4");
-  const inputSequence = [];
+  const contentSequence = [];
   const probe = await qualifyGeminiLive({
     root: qualificationRoot,
     episode: "fixture-episode",
@@ -64,9 +64,9 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendRealtimeInput: (input) => {
-            inputSequence.push(input);
-            if (input.activityEnd) callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
+          sendClientContent: (input) => {
+            contentSequence.push(input);
+            callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
             semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null,
           }}]}});
           },
@@ -81,10 +81,12 @@ try {
   assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
   assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
-  assert.equal(inputSequence[0].activityStart !== undefined, true);
-  assert.equal(inputSequence[1].text !== undefined, true);
-  assert.equal(inputSequence.at(-1).activityEnd !== undefined, true);
-  assert.equal(inputSequence.slice(2, -1).every(input => input.video), true);
+  assert.equal(contentSequence.length, 1);
+  assert.equal(contentSequence[0].turnComplete, true);
+  assert.equal(contentSequence[0].turns.length, 1);
+  assert.equal(contentSequence[0].turns[0].role, "user");
+  assert.equal(contentSequence[0].turns[0].parts[0].text.includes("Synthetic qualification fixture"), true);
+  assert.equal(contentSequence[0].turns[0].parts.slice(1).every(part => part.inlineData?.mimeType === "image/jpeg"), true);
 
   const serverError = await runGeminiLiveTemporalReview({
     root: qualificationRoot,
@@ -96,7 +98,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onmessage({error: {message: "permission denied"}}); },
+          sendClientContent: () => { callbacks.onmessage({error: {message: "permission denied"}}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -117,7 +119,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1008, reason: "policy violation"}); },
+          sendClientContent: () => { callbacks.onclose({code: 1008, reason: "policy violation"}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -138,7 +140,7 @@ try {
     aiFactory: async () => ({
       live: {
         connect: async () => ({
-          sendRealtimeInput: (input) => preSetupInputs.push(input),
+          sendClientContent: (input) => preSetupInputs.push(input),
           sendToolResponse: () => {},
           close: () => {},
         }),

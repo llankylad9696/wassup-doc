@@ -178,17 +178,15 @@ export async function runGeminiLiveTemporalReview({
       },
     });
     await setupPromise;
-    session.sendRealtimeInput({activityStart: {}});
-    session.sendRealtimeInput({text: request.userText});
-    for (let index = 0; index < request.parts.length; index++) {
-      if (index > 0) {
-        const previous = request.frameManifest[index - 1]?.timestampSec || 0;
-        const current = request.frameManifest[index]?.timestampSec || previous;
-        await sleep(Math.max(0, (current - previous) * 1000));
-      }
-      session.sendRealtimeInput({video: request.parts[index].inlineData});
+    // This contract sends ordered video frames and text, but no audio input. The Live SDK
+    // explicitly reserves activityStart/activityEnd for VAD-controlled realtime audio; using
+    // those markers for a video-only turn caused the server to close the socket with code 1007
+    // before it could emit the typed observation. sendClientContent preserves ordering and
+    // provides the explicit turn boundary required when audio/VAD is not in use.
+    if (typeof session.sendClientContent !== "function") {
+      throw new Error("Gemini Live session lacks sendClientContent for the video-only temporal contract");
     }
-    session.sendRealtimeInput({activityEnd: {}});
+    session.sendClientContent({turns: [liveContent(request)], turnComplete: true});
     const found = await messagePromise;
     const unknown = found.calls.filter(item => item?.name !== TEMPORAL_TOOL_NAME);
     if (unknown.length) throw new Error("Gemini Live returned an unknown tool call");
