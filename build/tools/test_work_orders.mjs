@@ -33,11 +33,18 @@ assert.equal(store.orders[second.id].status,WorkOrderState.READY,"reconciliation
 
 // Stale claims are reclaimed only when the owner is provably dead. Fresh claims and old
 // claims owned by a live process remain claimed, while an exhausted attempt becomes terminal.
-const claimFixture=makeWorkOrder({root,episode,jobId,stage:"S15",type:"LOCAL_VISION_PERCEPTION",inputs:{beat:"claim-recovery"},dependencies:[],allowedCapabilities:["localVision"],completionContract:{validation:"local-vision-v1"},attemptPolicy:{maxAttempts:2}});
+const claimFixture=makeWorkOrder({root,episode,jobId,stage:"S15",type:"LOCAL_VISION_PERCEPTION",inputs:{beat:"claim-recovery"},dependencies:[],allowedCapabilities:["localVision"],completionContract:{validation:"local-vision-v1"},attemptPolicy:{maxAttempts:3}});
 ensureWorkOrders({root,episode,jobId,orders:[claimFixture]});
 claimWorkOrder({root,episode,jobId,id:claimFixture.id,owner:`worker-${process.pid}`});
 assert.equal(reconcileWorkOrders({root,episode,jobId,claimTtlMs:60_000}).orders[claimFixture.id].status,WorkOrderState.CLAIMED,"fresh claim remains owned");
 let claimStore=loadWorkOrderStore({root,episode,jobId});
+claimStore.orders[claimFixture.id].claimedAt=new Date().toISOString();
+claimStore.orders[claimFixture.id].claimedPid=999999;
+fs.writeFileSync(workOrderPath(root,jobId),JSON.stringify(claimStore));
+claimStore=reconcileWorkOrders({root,episode,jobId,claimTtlMs:60_000});
+assert.equal(claimStore.orders[claimFixture.id].status,WorkOrderState.READY,"a definitively dead owner is reclaimed without waiting for the claim TTL");
+claimWorkOrder({root,episode,jobId,id:claimFixture.id,owner:`worker-${process.pid}`});
+claimStore=loadWorkOrderStore({root,episode,jobId});
 claimStore.orders[claimFixture.id].claimedAt="2000-01-01T00:00:00.000Z";
 claimStore.orders[claimFixture.id].claimedPid=process.pid;
 fs.writeFileSync(workOrderPath(root,jobId),JSON.stringify(claimStore));

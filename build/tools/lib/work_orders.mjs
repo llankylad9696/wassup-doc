@@ -298,8 +298,12 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, cl
     }
     if (order.status === WorkOrderState.CLAIMED) {
       const claimedAt = Date.parse(order.claimedAt || "");
-      const stale = Number.isFinite(claimedAt) && at - claimedAt >= Math.max(1, Number(claimTtlMs || WORK_ORDER_CLAIM_TTL_MS));
-      const alive = stale ? ownerLiveness(order) : null;
+      const aliveNow = ownerLiveness(order);
+      // A definitively dead owner cannot resume the claim. Reclaim it immediately even when
+      // its heartbeat age is below the normal TTL; the TTL remains the protection for live or
+      // unprobeable owners, so a slow healthy worker is never stolen.
+      const stale = aliveNow === false || (Number.isFinite(claimedAt) && at - claimedAt >= Math.max(1, Number(claimTtlMs || WORK_ORDER_CLAIM_TTL_MS)));
+      const alive = stale ? aliveNow : null;
       if (stale && alive === false) {
         const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
         const priorOwner = order.claimedBy || null;
