@@ -1434,6 +1434,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       at: new Date().toISOString(), task: taskName, episode: episode || null,
       provider: spec.provider, model: spec.model,
       promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0,
+      finishReason: null, thoughtsTokens: 0,
       priced: false, rateSource: "none",
       attempts: Number(error?.attempts || 1),
       durationMs: Date.now() - dispatchStartedAt,
@@ -1467,6 +1468,8 @@ export async function runLlmTask(root, taskName, input = {}) {
     provider: spec.provider, model: modelUsed,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
+    finishReason: result.finishReason || null,
+    thoughtsTokens: Number(result.usage.thoughtsTokens || 0),
     inputTokenSource: result.usage.inputTokenSource || null,
     // priced/rateSource: see resolveModelRate. attempts: how many model/key combos were actually
     // tried before one answered -- a run that keeps succeeding on its 6th key is one quota change
