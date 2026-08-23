@@ -1363,14 +1363,17 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     if (!liveLane.qualified || liveTransportDeferred) {
       const flashLane = geminiFlashTemporalLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
       if (!flashLane.qualified) {
-        const liveReason = liveLane.reason || (temporalReview?.errorClass || "live-transport-deferred");
+        const liveReason = temporalReview?.errorClass || liveLane.reason || "live-transport-deferred";
         return {
           ok: false,
           candidate,
           fallback: true,
           retryable: true,
-          errorClass: flashLane.reason || liveReason || "temporal-review-unavailable",
+          errorClass: temporalReview?.errorClass || flashLane.reason || liveReason || "temporal-review-unavailable",
           error: `action-required video has no qualified temporal lane (Live: ${liveReason}; Flash-Lite: ${flashLane.reason || "unavailable"})`,
+          nextEligibleAt: temporalReview?.nextEligibleAt || null,
+          provider: temporalReview?.provider || null,
+          model: temporalReview?.model || null,
         };
       }
       temporalReview = await runGeminiFlashTemporalReview(temporalInput);
@@ -1384,6 +1387,9 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
         retryable: temporalReview.retryable !== false,
         errorClass: temporalReview.errorClass || temporalReview.reduced?.reasonCode || "temporal-review-rejected",
         error: temporalReview.error || "Gemini Live did not produce a valid action window",
+        nextEligibleAt: temporalReview.nextEligibleAt || null,
+        provider: temporalReview.provider || null,
+        model: temporalReview.model || null,
       };
     }
   }

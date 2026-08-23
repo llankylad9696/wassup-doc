@@ -54,7 +54,7 @@ try {
   }));
   const testFrames = [{frameIndex: 0, timestampSec: 0, frameHash: "a".repeat(64), mimeType: "image/jpeg", base64: "aGVsbG8="}];
   const fixture = path.join(process.cwd(), "assets", "fixtures", "corpus", "a-glass-filling-with.mp4");
-  const contentSequence = [];
+  const realtimeSequence = [];
   const probe = await qualifyGeminiLive({
     root: qualificationRoot,
     episode: "fixture-episode",
@@ -64,9 +64,9 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendClientContent: (input) => {
-            contentSequence.push(input);
-            callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
+          sendRealtimeInput: (input) => {
+            realtimeSequence.push(input);
+            if (input.activityEnd) callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
             semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null,
           }}]}});
           },
@@ -81,12 +81,10 @@ try {
   assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
   assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
-  assert.equal(contentSequence.length, 1);
-  assert.equal(contentSequence[0].turnComplete, true);
-  assert.equal(contentSequence[0].turns.length, 1);
-  assert.equal(contentSequence[0].turns[0].role, "user");
-  assert.equal(contentSequence[0].turns[0].parts[0].text.includes("Synthetic qualification fixture"), true);
-  assert.equal(contentSequence[0].turns[0].parts.slice(1).every(part => part.inlineData?.mimeType === "image/jpeg"), true);
+  assert.equal(realtimeSequence[0].activityStart !== undefined, true);
+  assert.equal(realtimeSequence.at(-1).activityEnd !== undefined, true);
+  assert.equal(realtimeSequence.find(input => input.text)?.text.includes("Synthetic qualification fixture"), true);
+  assert.equal(realtimeSequence.filter(input => input.video?.mimeType === "image/jpeg").length, probe.capability.models[GEMINI_LIVE_MODEL].probe.frameCount);
 
   const serverError = await runGeminiLiveTemporalReview({
     root: qualificationRoot,
@@ -98,7 +96,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendClientContent: () => { callbacks.onmessage({error: {message: "permission denied"}}); },
+          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onmessage({error: {message: "permission denied"}}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -119,7 +117,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendClientContent: () => { callbacks.onclose({code: 1008, reason: "policy violation"}); },
+          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1008, reason: "policy violation"}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -140,7 +138,7 @@ try {
     aiFactory: async () => ({
       live: {
         connect: async () => ({
-          sendClientContent: (input) => preSetupInputs.push(input),
+          sendRealtimeInput: (input) => preSetupInputs.push(input),
           sendToolResponse: () => {},
           close: () => {},
         }),
@@ -150,6 +148,30 @@ try {
   assert.equal(setupTimeout.errorClass, "provider-error");
   assert.match(setupTimeout.error, /setup did not complete before timeout/);
   assert.deepEqual(preSetupInputs, []);
+
+  const quotaClose = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+            sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1011, reason: "You exceeded your current quota, please check your plan and billing details."}); },
+            sendToolResponse: () => {},
+            close: () => {},
+          };
+        },
+      },
+    }),
+    sleep: async () => {},
+  });
+  assert.equal(quotaClose.errorClass, "quota-window-exhausted");
+  assert.equal(quotaClose.provider, "gemini");
+  assert.equal(quotaClose.retryable, true);
+  assert.equal(typeof quotaClose.nextEligibleAt, "string");
 } finally {
   fs.rmSync(qualificationRoot, {recursive: true, force: true});
 }

@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {GoogleGenAI, Modality} from "@google/genai";
 import {loadEnv, credential} from "./env.mjs";
+import {quotaBucketId} from "./llm_rate_tracker.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+import {recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {
   buildGeminiLiveTemporalRequest,
   validateTemporalObservation,
@@ -13,6 +15,8 @@ import {
 
 export const GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview";
 export const GEMINI_LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
+export const GEMINI_LIVE_ENDPOINT = "live";
+export const GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
@@ -46,26 +50,28 @@ export function geminiLiveLaneState(root = process.cwd(), {episode, purpose = "c
   };
 }
 
-function firstGeminiApiKey(root) {
+function geminiLiveCredentials(root) {
   const env = {...loadEnv(root), ...process.env};
   const names = Object.keys(env)
     .filter(name => /^GEMINI_API_KEY(?:_\d+)?$/.test(name))
     .sort((a, b) => (a === "GEMINI_API_KEY" ? 0 : Number(a.slice(15) || 0)) - (b === "GEMINI_API_KEY" ? 0 : Number(b.slice(15) || 0)));
-  for (const name of names) {
+  return names.map((name, index) => {
     const value = credential(env, name);
-    if (value) return value;
-  }
-  return "";
+    if (!value) return null;
+    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+    const explicit = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
+    return {index, name, key: value, bucketId: quotaBucketId(explicit || value)};
+  }).filter(Boolean);
 }
 
-function liveContent(request) {
-  return {
-    role: "user",
-    parts: [
-      {text: request.userText},
-      ...request.parts.map(part => ({inlineData: part.inlineData})),
-    ],
-  };
+function liveCredentialCooling(root, credentialRecord, now = Date.now()) {
+  try {
+    const state = readJson(path.join(root, "build", "runtime", "provider_rate_limit_state.json"));
+    return Object.values(state?.observations || {}).some(row =>
+      row?.provider === "gemini" && row?.scopeIdHash === credentialRecord.bucketId &&
+      (row?.model === GEMINI_LIVE_MODEL || row?.model === "*") &&
+      Number.isFinite(Date.parse(row?.eligibleAt || "")) && Date.parse(row.eligibleAt) > now);
+  } catch { return false; }
 }
 
 function toolCallObservation(message) {
@@ -89,12 +95,25 @@ function liveCloseMessage(event) {
   return `Gemini Live socket closed before typed observation${code}${reason}`;
 }
 
+export function classifyGeminiLiveError(error) {
+  const message = String(error?.message || error || "");
+  const status = Number(error?.status || error?.statusCode || error?.liveCloseCode || 0) || null;
+  const quota = /\b429\b|quota|resource exhausted|rate[ -]?limit|too many requests|exceeded your current/i.test(message);
+  return {
+    errorClass: quota ? "quota-window-exhausted" : "provider-error",
+    retryable: true,
+    status,
+    quota,
+    message,
+  };
+}
+
 /**
  * Submit an ordered, repository-bound frame set to Gemini Live. The model can only return the
  * typed tool payload; timestamps, hashes and the final action window stay repository-owned.
  * This function is not reachable from production review until geminiLiveLaneState() is qualified.
  */
-export async function runGeminiLiveTemporalReview({
+async function runGeminiLiveTemporalReviewWithKey({
   root = process.cwd(),
   episode,
   purpose = "candidate-review",
@@ -103,6 +122,8 @@ export async function runGeminiLiveTemporalReview({
   systemText = "",
   timeoutMs = 45_000,
   aiFactory = null,
+  apiKey = "",
+  keyRecord = null,
   qualificationProbe = false,
   sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
@@ -120,9 +141,8 @@ export async function runGeminiLiveTemporalReview({
     : geminiLiveLaneState(root, {episode, purpose});
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-live-unavailable", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const request = buildGeminiLiveTemporalRequest({frames, semanticRequirement, systemText});
-  const apiKey = firstGeminiApiKey(root);
   if (!apiKey && !aiFactory) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
-  const ai = aiFactory ? await aiFactory({root, model: GEMINI_LIVE_MODEL}) : new GoogleGenAI({apiKey});
+  const ai = aiFactory ? await aiFactory({root, model: GEMINI_LIVE_MODEL, keyIndex: keyRecord?.index ?? null, keyName: keyRecord?.name ?? null}) : new GoogleGenAI({apiKey});
   let session;
   let settled = false;
   let resolveMessage;
@@ -156,6 +176,7 @@ export async function runGeminiLiveTemporalReview({
         // Gemini 3.1 Flash Live Preview rejects TEXT-only responses. The temporal contract still
         // consumes the typed function call; AUDIO is the model-supported response modality.
         responseModalities: [Modality.AUDIO],
+        thinkingConfig: {thinkingLevel: "minimal"},
         systemInstruction: {parts: [{text: request.systemText}]},
         tools: request.tools,
         realtimeInputConfig: {automaticActivityDetection: {disabled: true}},
@@ -174,19 +195,38 @@ export async function runGeminiLiveTemporalReview({
           if (found && !settled) { settled = true; resolveMessage(found); }
         },
         onerror: (error) => fail(new Error(`Gemini Live socket error: ${liveErrorMessage(error)}`)),
-        onclose: (event) => fail(new Error(liveCloseMessage(event))),
+        onclose: (event) => {
+          const close = new Error(liveCloseMessage(event));
+          close.liveCloseCode = Number(event?.code || 0) || null;
+          fail(close);
+        },
       },
     });
     await setupPromise;
-    // This contract sends ordered video frames and text, but no audio input. The Live SDK
-    // explicitly reserves activityStart/activityEnd for VAD-controlled realtime audio; using
-    // those markers for a video-only turn caused the server to close the socket with code 1007
-    // before it could emit the typed observation. sendClientContent preserves ordering and
-    // provides the explicit turn boundary required when audio/VAD is not in use.
-    if (typeof session.sendClientContent !== "function") {
-      throw new Error("Gemini Live session lacks sendClientContent for the video-only temporal contract");
+    // Gemini 3.1 Live reserves sendClientContent for initial history seeding.  Live text and
+    // video must use sendRealtimeInput; with automatic VAD disabled, explicit activity markers
+    // provide the one turn boundary around this ordered video packet.
+    if (typeof session.sendRealtimeInput !== "function") {
+      throw new Error("Gemini Live session lacks sendRealtimeInput for the temporal contract");
     }
-    session.sendClientContent({turns: [liveContent(request)], turnComplete: true});
+    await Promise.resolve(session.sendRealtimeInput({activityStart: {}}));
+    if (request.userText) await Promise.resolve(session.sendRealtimeInput({text: request.userText}));
+    const orderedFrames = [...frames].sort((a, b) => Number(a.frameIndex) - Number(b.frameIndex));
+    for (let index = 0; index < orderedFrames.length; index += 1) {
+      const previous = index ? Number(orderedFrames[index - 1].timestampSec) : null;
+      const current = Number(orderedFrames[index].timestampSec);
+      // Google documents a maximum of one video frame per second.  Preserve the repository
+      // timestamp order while pacing the socket, even if the packet was extracted faster.
+      if (index && Number.isFinite(previous) && Number.isFinite(current)) {
+        const deltaMs = Math.max(1000, Math.ceil(Math.max(0, current - previous) * 1000));
+        await sleep(deltaMs);
+      }
+      await Promise.resolve(session.sendRealtimeInput({video: {
+        data: orderedFrames[index].base64,
+        mimeType: orderedFrames[index].mimeType,
+      }}));
+    }
+    await Promise.resolve(session.sendRealtimeInput({activityEnd: {}}));
     const found = await messagePromise;
     const unknown = found.calls.filter(item => item?.name !== TEMPORAL_TOOL_NAME);
     if (unknown.length) throw new Error("Gemini Live returned an unknown tool call");
@@ -195,10 +235,71 @@ export async function runGeminiLiveTemporalReview({
     const reduced = reduceTemporalObservation({frames, observation});
     return {ok: reduced.ok, observation, reduced, contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL, transmissionAuthority: lane.transmissionAuthority};
   } catch (error) {
-    return {fallback: true, retryable: true, errorClass: "provider-error", error: String(error?.message || error), contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+    const classified = classifyGeminiLiveError(error);
+    let nextEligibleAt = null;
+    if (classified.quota) {
+      try {
+        const observed = recordProviderBackoff(root, {
+          provider: "gemini",
+          model: GEMINI_LIVE_MODEL,
+          endpoint: GEMINI_LIVE_ENDPOINT,
+          scope: "project-model-endpoint",
+          scopeIdHash: keyRecord?.bucketId || null,
+          classification: "quota-window-exhausted",
+          retryAfterMs: GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS,
+          status: classified.status,
+          source: "gemini-live-websocket",
+        });
+        nextEligibleAt = observed?.modelEligibleAt || null;
+      } catch {
+        // The provider classification is still returned.  The review frontier remains bounded
+        // and the supervisor will retain the exact failed allocation if the shared ledger is busy.
+      }
+    }
+    return {
+      fallback: true,
+      retryable: classified.retryable,
+      errorClass: classified.errorClass,
+      error: classified.message,
+      provider: "gemini",
+      model: GEMINI_LIVE_MODEL,
+      keyIndex: keyRecord?.index ?? null,
+      keyName: keyRecord?.name ?? null,
+      status: classified.status,
+      nextEligibleAt,
+      contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+    };
   } finally {
     clearTimeout(timer);
     clearTimeout(setupTimer);
     try { session?.close?.(); } catch { /* best effort */ }
   }
+}
+
+/**
+ * Use the operator's per-project Gemini key pool. A key is not treated as a quota multiplier unless
+ * it is a distinct configured credential/project; explicit *_QUOTA_GROUP declarations merge keys
+ * that the operator has confirmed share a project. Quota failures rotate to the next healthy
+ * project, and each failed project receives its own durable Live cooldown.
+ */
+export async function runGeminiLiveTemporalReview(options = {}) {
+  const {root = process.cwd(), aiFactory = null} = options;
+  const candidates = aiFactory ? [{index: null, name: null, key: "", bucketId: null}] : geminiLiveCredentials(root);
+  if (!candidates.length) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  let last = null;
+  for (const keyRecord of candidates) {
+    if (!aiFactory && liveCredentialCooling(root, keyRecord)) continue;
+    const result = await runGeminiLiveTemporalReviewWithKey({...options, root, aiFactory, apiKey: keyRecord.key, keyRecord});
+    last = result;
+    if (!result?.fallback || result.errorClass !== "quota-window-exhausted") return result;
+  }
+  return last || {
+    fallback: true,
+    retryable: true,
+    errorClass: "quota-window-exhausted",
+    error: "all configured Gemini Live project buckets are cooling after quota responses",
+    provider: "gemini",
+    model: GEMINI_LIVE_MODEL,
+    contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+  };
 }
