@@ -26,6 +26,14 @@ assert.equal(scope.ledgerRecoveryOnly, true);
 assert.equal(scope.ledgerMissOnly, true);
 assert.deepEqual([...scope.names], ["beat-a", "beat-b"]);
 
+const exactContinuation = decodeFrontierMarkerScope({...current, reviewScope: "exact-recovery-continuation", hydrateLedger: false}, {
+  episode: ["EP", "002"].join(""),
+  batchHash: "batch-current",
+  explicitFrontier: true,
+});
+assert.equal(exactContinuation.frontierOnly, true);
+assert.equal(exactContinuation.reconciliationOnly, true, "exact S15 recovery must freeze adaptive widening");
+
 const stale = decodeFrontierMarkerScope({...current, batchHash: "batch-old"}, {
   episode: ["EP", "002"].join(""),
   batchHash: "batch-current",

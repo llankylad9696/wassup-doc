@@ -22,7 +22,11 @@ export function decodeFrontierMarkerScope(marker, {episode = "", batchHash = "",
     assignmentActionOnly: current && marker?.reviewScope === "assignment-action-only",
     actionOnly: current && marker?.reviewScope === "action-only",
     materializationFollowupOnly: current && marker?.reviewScope === "materialization-follow-up",
-    reconciliationOnly: current && marker?.reviewScope === "reconciliation-only",
+    // The exact S15 continuation is a stronger, manifest-bound form of the interrupted
+    // reconciliation scope. It must freeze adaptive widening just as the legacy scope does;
+    // otherwise `--frontier` reopens the same candidates in three semantic rounds after the
+    // exact recovery work has already been bounded and dispatched.
+    reconciliationOnly: current && ["reconciliation-only", "exact-recovery-continuation"].includes(marker?.reviewScope),
     names: current && Array.isArray(marker?.names) ? new Set(marker.names) : null,
   };
 }
