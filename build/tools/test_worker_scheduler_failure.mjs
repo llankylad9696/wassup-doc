@@ -120,6 +120,30 @@ assert.equal(deferred.reducerCalled, false);
 assert.deepEqual(deferred.tasks.map(task => [task.taskId, task.status]), [["quota-root","deferred"],["quota-child","deferred"]]);
 assert.equal(deferred.deferred[1].nextEligibleAt, nextEligibleAt, "dependency defer inherits the controlling eligibility time");
 
+// An unauthoritative or malformed zero-capacity result must fail closed instead of leaving the
+// same ready task pending forever. This protects the supervisor from a synchronous scheduler spin
+// when a quota signal is absent, stale, or malformed.
+caught = null;
+let zeroCapacityRuns = 0;
+try {
+  await runWorkerDag({
+    policy,
+    resourceClass: "cheap-llm-text",
+    tasks: [{taskId: "zero-capacity", dependencies: []}],
+    quota: () => ({providerConcurrency: 0}),
+    runTask: async () => { zeroCapacityRuns += 1; },
+  });
+} catch (error) { caught = error; }
+assert(caught instanceof AggregateError, "unauthoritative zero capacity must reject as a bounded quota failure");
+assert.deepEqual(caught.workerFailures?.[0], {
+  taskId: "zero-capacity",
+  phase: "quota",
+  name: "Error",
+  message: "quota capacity is zero without authoritative deferral",
+  code: "E_QUOTA_CAPACITY_ZERO",
+});
+assert.equal(zeroCapacityRuns, 0, "a zero-capacity task must never launch");
+
 // A cooling-down branch must never park unrelated ready work. The scheduler immediately spends
 // that time on independent tasks, then returns only the blocked dependency chain as deferred. This
 // is the no-arbitrary-sleep/work-stealing invariant for provider waits.

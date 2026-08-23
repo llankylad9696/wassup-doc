@@ -249,6 +249,15 @@ export async function runWorkerDag({
           ready.shift();
           continue;
         }
+        if (cap === 0) {
+          // A non-authoritative or malformed zero-capacity result cannot safely remain pending:
+          // leaving it in `ready` makes the outer loop synchronously revisit the same task forever.
+          // Fail closed and retain a typed quota failure so the caller can diagnose the missing
+          // capacity signal instead of accidentally treating it as provider progress.
+          const error = new Error("quota capacity is zero without authoritative deferral");
+          error.code = "E_QUOTA_CAPACITY_ZERO";
+          markFailure(task, error, "quota");
+        }
         break;
       }
 
