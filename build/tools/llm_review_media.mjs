@@ -50,6 +50,7 @@ import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } f
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
+import { sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -397,9 +398,16 @@ if (fs.existsSync(SHORTLIST)) {
 const FRONTIER_REQUEST = path.join(REVIEW_DIR, "frontier_expansion.json");
 const sparseFrontierNames = new Set();
 const sparseFrontierIdsByName = new Map();
+let exactFrontierMarker = null;
+// The exact continuation has two durable pair sources: semantic/assignment pairs in
+// frontier_expansion.json and the separate action-window recovery rows. Keep both immutable
+// inputs so the sealed dispatch scope can account for all 1,068 units (not only the 1,060 image
+// pairs) before any candidate reaches a provider adapter.
+const exactFrontierPairs = [];
 if (FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
+    exactFrontierMarker = marker;
     if (marker.schemaVersion === 1 && marker.mode === "frontier" && marker.batchHash === sheet.batchHash && marker.episode === EP && Array.isArray(marker.names)) {
       for (const name of marker.names) if (sheet.items?.[name]?.outcome === "selected") sparseFrontierNames.add(name);
     }
@@ -432,6 +440,7 @@ if (!TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
         if ((ASSIGNMENT_ACTION_ONLY || RECONCILIATION_ONLY) && !sparseFrontierNames.has(name)) continue;
         const record = byName.get(name);
         if (!record || !candidateId || !Array.isArray(record.candidates) || !record.candidates.some(candidate => candidate?.id === candidateId)) continue;
+        exactFrontierPairs.push({name, allocationId: name, candidateId, source: "frontier_expansion"});
         sparseFrontierNames.add(name);
         const ids = sparseFrontierIdsByName.get(name) || [];
         if (!ids.includes(candidateId)) ids.push(candidateId);
@@ -453,7 +462,10 @@ if (FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery
         const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
         const valid = row.candidateIds.filter(id => record.candidates?.some(candidate => candidate?.id === id));
         const ids = sparseFrontierIdsByName.get(name) || [];
-        for (const id of valid) if (!ids.includes(id)) ids.push(id);
+        for (const id of valid) {
+          exactFrontierPairs.push({name, allocationId: name, candidateId: id, source: "action_window_recovery"});
+          if (!ids.includes(id)) ids.push(id);
+        }
         sparseFrontierIdsByName.set(name, ids);
         shortlistByName[name] = [...new Set([...current, ...valid])];
       }
@@ -991,6 +1003,49 @@ if (ALL && !resumableFrontier) {
   selectionDoc.items = {};
   selectionDoc.assignmentState = {status: "UNKNOWN", candidateBatchHash: sheet.batchHash, finalSelections: 0, provisionalSelections: {}, unresolved: [], unresolvedDetails: {}};
 }
+
+// EXACT S15 DISPATCH SEAL (2026-08-23).  A typed continuation's pair request is only an
+// activation hint; the read-only dispatch summary is the authority on the deduplicated
+// (allocation, candidate, contract, artifact) units that actually remain missing.  Subtract
+// every unit carrying admissible hash-bound evidence before scoring.  A missing/foreign/ambiguous
+// seal fails closed here; in particular, an empty active set is never converted into `null` (the
+// broad candidate reservoir) by the scoring path below.
+let exactReviewScope = null;
+if (FRONTIER_ONLY) {
+  const summary = readS15DispatchSummary();
+  const marker = exactFrontierMarker;
+  exactReviewScope = sealS15MissingReviewScope({
+    summary,
+    episode: EP,
+    stage: "S15",
+    batchHash: sheet.batchHash,
+    recoveryId: marker?.recoveryId,
+    frontierDigest: marker?.frontierDigest,
+    pairs: exactFrontierPairs,
+  });
+  if (!exactReviewScope.ok) {
+    console.error(`llm_review_media: refusing unsealed exact S15 frontier (${exactReviewScope.reason || exactReviewScope.errorClass})`);
+    process.exit(3);
+  }
+  const missingSummaryUnits = (summary.units || []).filter(unit => !Array.isArray(unit?.evidenceSources) || unit.evidenceSources.length === 0).length;
+  if (!exactFrontierPairs.length && missingSummaryUnits > 0) {
+    console.error(`llm_review_media: sealed S15 frontier has no pair rows for ${missingSummaryUnits} missing review unit(s); refusing broad fallback`);
+    process.exit(3);
+  }
+  console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing unit(s) provider-free`);
+}
+const exactDispatchSeal = exactReviewScope ? {
+  episode: exactReviewScope.episode,
+  stage: exactReviewScope.stage,
+  batchHash: exactReviewScope.batchHash,
+  recoveryId: exactReviewScope.recoveryId,
+  frontierDigest: exactReviewScope.frontierDigest,
+} : null;
+const exactDispatchUnitFor = (name, candidate) => {
+  if (!exactReviewScope) return null;
+  const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+  return exactReviewScope.activePairs.find(pair => pair.name === name && pair.candidateId === String(candidate?.id || "") && pair.artifactHash === artifactHash) || null;
+};
 // A resumable frontier already contains exact, batch-bound verdicts. Preserve the model identity
 // from that checkpoint even when this pass makes zero network calls; otherwise a fast replay would
 // overwrite reviewerModels with an empty array and the independent verifier would correctly reject
@@ -1123,7 +1178,10 @@ function reviewableCandidates(name, onlyIds = null) {
   const byId = new Map();
   for (const c of record.candidates || []) { if (!byId.has(c.id) || (!hasArtifact(byId.get(c.id)) && hasArtifact(c))) byId.set(c.id, c); }
   const source = Array.isArray(onlyIds) ? onlyIds : shortlistIds;
-  const shortlisted = Array.isArray(source) && source.length
+  // An explicitly supplied frontier list is authoritative even when it is empty.  Empty means
+  // there is no active pair for this beat; it must never fall through to the entire candidate
+  // reservoir (which would turn evidence-bearing/foreign units back into provider work).
+  const shortlisted = Array.isArray(source)
     ? source.map((id) => byId.get(id)).filter(Boolean)
     : [...(record.candidates || [])].sort((a, b) => (a.reviewIndex ?? 99) - (b.reviewIndex ?? 99));
   // MEDIA-TYPE FILTER (2026-07-31): fetch_history_media.mjs's applySelections() hard-refuses any
@@ -1324,6 +1382,10 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // reviewed payload. This is what makes exact reuse portable across projects without replaying one
   // channel's tone/audience judgement into another.
   const contentSha256=sha256File(resolvedArtifact);
+  const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
+  if (exactReviewScope && !exactDispatchUnit) {
+    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
+  }
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
@@ -1408,7 +1470,13 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     const liveMatchesPlan = temporalRouteAllowsLive(temporalRoute);
     if (liveLane.qualified && liveMatchesPlan) {
       temporalReview = normalizeTemporalReviewResult(
-        await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`}),
+        await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`, routeProvenance: {
+          ...temporalRoute,
+          candidateId: candidate.id,
+          artifactHash: contentSha256,
+          dispatchSeal: exactDispatchSeal,
+          reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
+        }}),
         {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL},
       );
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
@@ -1436,7 +1504,13 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
         return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: `exact temporal route ${temporalRoute.requestedProvider}/${temporalRoute.requestedModel} has no faithful native adapter`};
       }
       temporalReview = normalizeTemporalReviewResult(
-        await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {...temporalRoute, candidateId: candidate.id, artifactHash: contentSha256}}),
+        await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {
+          ...temporalRoute,
+          candidateId: candidate.id,
+          artifactHash: contentSha256,
+          dispatchSeal: exactDispatchSeal,
+          reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
+        }}),
         {contract: GEMINI_FLASH_TEMPORAL_CONTRACT},
       );
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
@@ -1490,7 +1564,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
     : [{mimeType, base64: b64}];
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1638,6 +1712,8 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
 // unchanged one-candidate path, so this helper can never weaken independent review evidence.
 async function comparativeAttempts(name, record, candidates) {
   if (!Array.isArray(candidates) || candidates.length < 2 || candidates.length > comparativeMediaReviewLimits.maxCandidates) return null;
+  const exactUnits = candidates.map(candidate => exactDispatchUnitFor(name, candidate));
+  if (exactReviewScope && exactUnits.some(unit => !unit)) return null;
   const prepared = [];
   for (const candidate of candidates) {
     const built = buildReview(record, candidate);
@@ -1656,7 +1732,7 @@ async function comparativeAttempts(name, record, candidates) {
   if (!batch) return null;
   reviewMetrics.comparativeBatches += 1;
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP, routeProvenance: {reviewContractSha256: REVIEW_CONTRACT_SHA256} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP, routeProvenance: {reviewContractSha256: REVIEW_CONTRACT_SHA256, dispatchSeal: exactDispatchSeal, reviewUnits: exactUnits} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -2174,7 +2250,7 @@ function verdictRowFromResult(result) {
   };
 }
 
-async function hydrateLedgerFrontier(names) {
+async function hydrateLedgerFrontier(names, exactCandidateIdsByName = null) {
   const recoveryMode = FRONTIER_ONLY || TRANSPORT_ONLY;
   if (!recoveryMode) return 0;
   let marker;
@@ -2187,7 +2263,9 @@ async function hydrateLedgerFrontier(names) {
     const record = sheet.items?.[name];
     if (!record) return;
     const byId = new Map();
-    const sourceIds = ledgerHydrationCandidateIds(record, shortlistByName[name]);
+    const sourceIds = exactCandidateIdsByName?.has(name)
+      ? [...new Set(exactCandidateIdsByName.get(name) || [])]
+      : ledgerHydrationCandidateIds(record, shortlistByName[name]);
     for (const candidate of (record.candidates || []).filter(row => sourceIds.includes(row.id))) {
       if (!hasArtifact(candidate) || !candidate.reviewEvidence?.artifactSha256) continue;
       if (!byId.has(candidate.id) || (!hasArtifact(byId.get(candidate.id)) && hasArtifact(candidate))) byId.set(candidate.id, candidate);
@@ -2252,9 +2330,11 @@ const run = async () => {
   }
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
-const reviewNames = TRANSPORT_ONLY
+  const reviewNames = TRANSPORT_ONLY
   ? names.filter(name => transportRetryNames.has(name))
-  : (FRONTIER_ONLY ? names.filter(name => sparseFrontierNames.has(name)) : names);
+  : (FRONTIER_ONLY
+    ? names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name))
+    : names);
 if (TRANSPORT_ONLY && !reviewNames.length) {
   console.error("llm_review_media: current transport retry marker has no valid current-batch beats; refusing a broad fallback review");
   process.exit(3);
@@ -2275,7 +2355,8 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // candidate IDs.  The marker remains the authorization boundary; a missing/stale marker never
   // reaches this path.
   const ledgerHydrationNames = TARGETED_SOURCE_REPLENISHMENT_ONLY ? names : reviewNames;
-  await hydrateLedgerFrontier(ledgerHydrationNames);
+  if (!exactReviewScope) await hydrateLedgerFrontier(ledgerHydrationNames);
+  else await hydrateLedgerFrontier([...exactReviewScope.hydrationIdsByName.keys()], exactReviewScope.hydrationIdsByName);
   // A SELECTION IS A PICK; A VERDICT IS EVIDENCE. Kept apart deliberately: a beat can fail to yield
   // a pick and still have produced real, reviewed, semantically valid verdicts -- that is exactly
   // what a reuse-cap failure IS. Writing verdicts only alongside a winning pick threw away the
@@ -2312,8 +2393,11 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
   // the aggregate breaker can observe the first rate-limit responses.
   await runWithConcurrency(reviewNames, async (name) => {
-    const targetedIds = FRONTIER_ONLY ? sparseFrontierIdsByName.get(name) || null : null;
-    const result = await scoreBeat(name, targetedIds?.length ? targetedIds : null);
+    const targetedIds = FRONTIER_ONLY
+      ? (exactReviewScope ? (exactReviewScope.idsByName.get(name) || []) : (sparseFrontierIdsByName.get(name) || null))
+      : null;
+    // An empty exact list is an explicit no-work state, not permission to score the broad pool.
+    const result = await scoreBeat(name, FRONTIER_ONLY && exactReviewScope ? targetedIds : (targetedIds?.length ? targetedIds : null));
     totalCostUsd += result.costUsd || 0;
     if (result.results?.length) beatState.set(name, result);
     if (result.ok) scoredBeats.set(name, result);

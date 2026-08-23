@@ -1,0 +1,167 @@
+// Exact S15 continuation scope.  This module is deliberately pure: the caller supplies the
+// read-only dispatch summary and the durable frontier rows, and the result is only a sealed set of
+// hash-bound review units.  It never discovers candidates, widens a frontier, or contacts a
+// provider.  Keeping this boundary side-effect free makes the provider-dispatch guard testable.
+
+const SHA256 = /^[a-f0-9]{64}$/i;
+
+const text = (value) => String(value ?? "").trim();
+
+export function s15ReviewUnitKey({allocationId, candidateId, reviewContract, artifactHash} = {}) {
+  const allocation = text(allocationId);
+  const candidate = text(candidateId);
+  const contract = text(reviewContract);
+  const artifact = text(artifactHash).toLowerCase();
+  if (!allocation || !candidate || !contract || !SHA256.test(artifact)) return null;
+  return `${allocation}\0${candidate}\0${contract}\0${artifact}`;
+}
+
+function invalidScope(reason, details = {}) {
+  return {ok: false, errorClass: "s15-review-scope-invalid", reason, ...details};
+}
+
+function normalizePair(pair) {
+  return {
+    name: text(pair?.name || pair?.allocationId),
+    allocationId: text(pair?.allocationId || pair?.name),
+    candidateId: text(pair?.candidateId),
+  };
+}
+
+function normalizeUnit(unit) {
+  const allocationIds = Array.isArray(unit?.allocationIds)
+    ? [...new Set(unit.allocationIds.map(text).filter(Boolean))]
+    : [];
+  const normalized = {
+    candidateId: text(unit?.candidateId),
+    reviewContract: text(unit?.reviewContract),
+    artifactHash: text(unit?.artifactHash).toLowerCase(),
+    allocationIds,
+    evidenceSources: [...new Set((Array.isArray(unit?.evidenceSources) ? unit.evidenceSources : []).map(text).filter(Boolean))],
+    capability: text(unit?.capability),
+    modality: text(unit?.modality),
+  };
+  normalized.key = s15ReviewUnitKey({allocationId: allocationIds[0], ...normalized});
+  return normalized;
+}
+
+/**
+ * Seal a current exact continuation against the read-only dispatch summary.
+ *
+ * Every frontier pair must resolve to exactly one summary unit for the same allocation/name,
+ * candidate, review contract and artifact hash.  The legacy pair shape only carries name and
+ * candidateId, so the contract/hash are recovered from the summary; ambiguity is a hard failure.
+ * Units carrying any admissible evidence source are returned as provider-free hydration/skips and
+ * never enter active provider work.  An empty active set is valid and remains empty: callers must
+ * not turn it into a broad candidate selection.
+ */
+export function sealS15MissingReviewScope({summary, episode, stage = "S15", batchHash, recoveryId, frontierDigest, pairs = []} = {}) {
+  if (!summary || summary.status !== "read-only-plan" || text(summary.episode) !== text(episode) || text(summary.stage) !== text(stage)) {
+    return invalidScope("dispatch summary is absent, foreign, or not a read-only plan");
+  }
+  if (text(summary.batchHash) !== text(batchHash) || text(summary.recoveryId) !== text(recoveryId) || text(summary.frontierDigest) !== text(frontierDigest)) {
+    return invalidScope("dispatch summary does not match the sealed continuation identity", {
+      expected: {episode, stage, batchHash, recoveryId, frontierDigest},
+      observed: {episode: summary.episode, stage: summary.stage, batchHash: summary.batchHash, recoveryId: summary.recoveryId, frontierDigest: summary.frontierDigest},
+    });
+  }
+  if (!Array.isArray(summary.units) || !Array.isArray(pairs)) return invalidScope("summary units/frontier pairs are not arrays");
+
+  const byPair = new Map();
+  for (const raw of summary.units) {
+    const unit = normalizeUnit(raw);
+    // A unit is unusable if it is not fully hash-bound.  Do not silently drop it and then widen
+    // around the malformed row; the continuation must stop with a typed scope failure.
+    if (!unit.key || unit.allocationIds.length !== 1 || !unit.capability || !unit.modality) {
+      return invalidScope("summary contains an unbound review unit", {unit: raw});
+    }
+    for (const allocationId of unit.allocationIds) {
+      const key = `${allocationId}\0${unit.candidateId}`;
+      const rows = byPair.get(key) || [];
+      rows.push(unit);
+      byPair.set(key, rows);
+    }
+  }
+
+  const activePairs = [];
+  const evidencePairs = [];
+  const skippedPairs = [];
+  const seen = new Set();
+  const idsByName = new Map();
+  const hydrationIdsByName = new Map();
+  for (const rawPair of pairs) {
+    const pair = normalizePair(rawPair);
+    if (!pair.name || !pair.allocationId || pair.name !== pair.allocationId || !pair.candidateId) {
+      return invalidScope("frontier pair is not bound to an exact allocation/name", {pair: rawPair});
+    }
+    const matches = byPair.get(`${pair.allocationId}\0${pair.candidateId}`) || [];
+    if (matches.length !== 1) {
+      return invalidScope(matches.length ? "frontier pair maps to ambiguous review units" : "frontier pair is absent from the sealed summary", {pair: rawPair, matches: matches.length});
+    }
+    const unit = matches[0];
+    const sealed = {...pair, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+    if (!sealed.unitKey || seen.has(sealed.unitKey)) continue;
+    seen.add(sealed.unitKey);
+    if (unit.evidenceSources.length > 0) {
+      evidencePairs.push(sealed);
+      const hydration = unit.evidenceSources.includes("shared-ledger");
+      if (hydration) {
+        const ids = hydrationIdsByName.get(pair.name) || [];
+        if (!ids.includes(pair.candidateId)) ids.push(pair.candidateId);
+        hydrationIdsByName.set(pair.name, ids);
+      }
+      skippedPairs.push(sealed);
+      continue;
+    }
+    activePairs.push(sealed);
+    const ids = idsByName.get(pair.name) || [];
+    if (!ids.includes(pair.candidateId)) ids.push(pair.candidateId);
+    idsByName.set(pair.name, ids);
+  }
+
+  return {
+    ok: true,
+    episode: text(episode),
+    stage: text(stage),
+    batchHash: text(batchHash),
+    recoveryId: text(recoveryId),
+    frontierDigest: text(frontierDigest),
+    pairs: [...activePairs],
+    activePairs,
+    evidencePairs,
+    skippedPairs,
+    idsByName,
+    hydrationIdsByName,
+    missingUnitKeys: new Set(activePairs.map(pair => pair.unitKey)),
+    counts: {
+      sealedPairs: seen.size,
+      activeMissingUnits: activePairs.length,
+      evidenceBearingUnits: evidencePairs.length,
+      imageMissingUnits: activePairs.filter(pair => pair.capability === "image-semantic").length,
+      temporalMissingUnits: activePairs.filter(pair => pair.capability === "temporal-video-review").length,
+    },
+  };
+}
+
+/** Re-check one exact unit immediately before a provider adapter is invoked. */
+export function dispatchUnitIsSealedMissing({scope, unit} = {}) {
+  const key = s15ReviewUnitKey(unit);
+  if (!scope?.ok || !key || !scope.missingUnitKeys?.has(key)) return invalidScope("provider dispatch unit is not an active missing sealed unit", {unit});
+  return {ok: true, key};
+}
+
+/**
+ * Provider-boundary check against a freshly read summary.  The caller must provide the exact
+ * continuation seal and the full unit identity; a candidate id alone is intentionally insufficient.
+ */
+export function dispatchUnitMatchesSummary({summary, seal, unit} = {}) {
+  if (!summary || summary.status !== "read-only-plan" || !seal || text(summary.episode) !== text(seal.episode) || text(summary.stage) !== text(seal.stage || "S15") || text(summary.batchHash) !== text(seal.batchHash) || text(summary.recoveryId) !== text(seal.recoveryId) || text(summary.frontierDigest) !== text(seal.frontierDigest)) {
+    return invalidScope("provider dispatch seal does not match the current read-only summary", {unit});
+  }
+  const allocationId = text(unit?.allocationId || unit?.name);
+  const candidates = (Array.isArray(summary.units) ? summary.units : []).filter(row =>
+    text(row?.candidateId) === text(unit?.candidateId) && Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId) && text(row?.reviewContract) === text(unit?.reviewContract) && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
+  if (candidates.length !== 1) return invalidScope(candidates.length ? "provider dispatch unit is ambiguous in the current summary" : "provider dispatch unit is absent from the current summary", {unit, matches: candidates.length});
+  if (Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
+  return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+}

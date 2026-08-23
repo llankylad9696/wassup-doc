@@ -12,6 +12,7 @@ import {
   GEMINI_LIVE_TEMPORAL_CONTRACT,
   TEMPORAL_TOOL_NAME,
 } from "./gemini_live_temporal.mjs";
+import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 
 export const GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview";
 export const GEMINI_LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
@@ -159,8 +160,19 @@ async function runGeminiLiveTemporalReviewWithKey({
   apiKey = "",
   keyRecord = null,
   qualificationProbe = false,
+  routeProvenance = null,
   sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
+  if (routeProvenance?.dispatchSeal) {
+    let summary = null;
+    try { summary = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json"), "utf8")); } catch { /* typed below */ }
+    const units = Array.isArray(routeProvenance.reviewUnits) ? routeProvenance.reviewUnits : [];
+    if (!units.length) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact S15 Live dispatch seal carries no review units", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+    for (const unit of units) {
+      const check = dispatchUnitMatchesSummary({summary, seal: routeProvenance.dispatchSeal, unit});
+      if (!check.ok) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+    }
+  }
   const lane = qualificationProbe
     ? (() => {
         const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});

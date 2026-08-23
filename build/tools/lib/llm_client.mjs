@@ -15,6 +15,7 @@ import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, rese
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
+import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -66,6 +67,10 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
     candidateId: supplied?.candidateId == null ? null : String(supplied.candidateId),
     artifactHash: supplied?.artifactHash == null ? null : String(supplied.artifactHash),
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
+    dispatchSeal: supplied?.dispatchSeal || null,
+    reviewUnits: Array.isArray(supplied?.reviewUnits)
+      ? supplied.reviewUnits.map(unit => ({...unit}))
+      : (supplied?.reviewUnit ? [{...supplied.reviewUnit}] : []),
   };
   if (!provider || !model) {
     return {ok: false, errorClass: "resolved-provider-mismatch", reason: "concrete provider/model is missing", explicit, route};
@@ -1362,6 +1367,24 @@ export async function runLlmTask(root, taskName, input = {}) {
   const dispatch = resolveDispatchRoute({taskName, spec, routing, input});
   if (!dispatch.ok) return resolvedProviderMismatch({expected: dispatch.route, actual: {provider: spec.provider, model: spec.model}, reason: dispatch.reason});
   const resolvedRoute = dispatch.route;
+  // S15 exact continuations carry a read-only seal and one or more hash-bound review units.  Re-read
+  // the summary immediately before any adapter/cache/provider boundary so a stale or evidence-bearing
+  // unit cannot be smuggled through by a caller that only supplies candidateId.  Qualification and
+  // ordinary text tasks omit dispatchSeal and retain their existing routing behavior.
+  if (resolvedRoute.dispatchSeal) {
+    let summary = null;
+    try { summary = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json"), "utf8")); } catch { /* typed below */ }
+    const units = Array.isArray(resolvedRoute.reviewUnits) ? resolvedRoute.reviewUnits : [];
+    if (!units.length) {
+      return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch seal carries no review units", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};
+    }
+    for (const unit of units) {
+      const check = dispatchUnitMatchesSummary({summary, seal: resolvedRoute.dispatchSeal, unit});
+      if (!check.ok) {
+        return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: check.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: check.reason}};
+      }
+    }
+  }
   // Keep transport latency in the append-only spend receipt. This is diagnostic only: it does
   // not participate in routing, budgets, or acceptance. Recording it beside attempts/usage lets
   // the review postmortem separate provider time from local queue/cooldown time without retaining
