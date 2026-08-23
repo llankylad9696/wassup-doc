@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "omniroute-free-lane-inventory",
-  "generatedAt": "2026-08-23T21:27:59.052Z",
+  "generatedAt": "2026-08-23T21:29:42.711Z",
   "endpoint": "http://localhost:20128",
   "transmissionOpened": false,
   "routingMutation": false,
@@ -1797,10 +1797,10 @@
           "https://openrouter.ai/docs/guides/routing/provider-selection",
           "https://openrouter.ai/docs/guides/routing/model-fallbacks"
         ],
-        "freeTier": "Free variants are zero-cost but availability and limits vary. The free plan documents 50 requests/day; accounts with at least 10 USD of purchased credits may receive 1,000 free-model requests/day. No universal free RPM/TPM is published.",
+        "freeTier": "Free variants are zero-cost but availability and limits vary. The current Free plan documents 50 requests/day; higher limits depend on account/credit status and are not assumed by this project. No universal free RPM/TPM is published.",
         "limits": {
           "scope": "account-and-model-variant",
-          "rpd": "50 default; 1000 after documented credit threshold",
+          "rpd": "50 on the current Free plan; higher limits account-specific",
           "rpm": "not-published",
           "tpm": "not-published"
         },
@@ -1879,5 +1879,5 @@
   },
   "quotaPolicy": "Documented limits are advisory until live provider/project telemetry confirms the exact bucket. Never infer quota from a key, catalog row, or free suffix.",
   "defaultRouteState": "DISABLED_UNQUALIFIED",
-  "evidenceHash": "2fad331f8a155b7a106663579918285c172fcfbe73db07e9a2e287c02c18c935"
+  "evidenceHash": "987f71eb0f44d36aa6c07180ad2059e80965ac958b37dfb3f693f2766c3b8a9a"
 }

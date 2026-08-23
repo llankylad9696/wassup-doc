@@ -26,10 +26,10 @@
         "https://openrouter.ai/docs/guides/routing/provider-selection",
         "https://openrouter.ai/docs/guides/routing/model-fallbacks"
       ],
-      "freeTier": "Free variants are zero-cost but availability and limits vary. The free plan documents 50 requests/day; accounts with at least 10 USD of purchased credits may receive 1,000 free-model requests/day. No universal free RPM/TPM is published.",
+      "freeTier": "Free variants are zero-cost but availability and limits vary. The current Free plan documents 50 requests/day; higher limits depend on account/credit status and are not assumed by this project. No universal free RPM/TPM is published.",
       "limits": {
         "scope": "account-and-model-variant",
-        "rpd": "50 default; 1000 after documented credit threshold",
+        "rpd": "50 on the current Free plan; higher limits account-specific",
         "rpm": "not-published",
         "tpm": "not-published"
       },
