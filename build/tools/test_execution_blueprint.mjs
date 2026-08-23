@@ -217,7 +217,12 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
-"build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
+  "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
+  "build/tools/lib/autopilot_supervisor.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
+  "build/tools/lib/s15_recovery_activation.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
+  "build/tools/lib/s15_recovery_continuation.mjs", // bounded, Sol-authorized EP002 S15 recovery producer; exact incident identity is fail-closed and not the normal episode route
+  "build/tools/test_s15_recovery_activation.mjs", // isolated regression fixture for the bounded EP002 recovery adapter
+  "build/tools/test_s15_recovery_continuation.mjs", // isolated regression fixture for the bounded EP002 recovery producer
   "build/tools/phase35_closure_audit.mjs", // source-level assertion that the reserved EP900 canary is refused before execution
   "build/tools/test_architecture_regressions.mjs", // source-level assertion for the same mandatory EP900 refusal
   "build/tools/test_wassupdoc_autonomous.mjs", // temporary-directory EP002 fixture plus negative EP900 no-side-effect checks
