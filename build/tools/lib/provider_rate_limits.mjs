@@ -52,10 +52,15 @@ const isBackoffObservation = row => BACKOFF_CLASSES.has(String(row?.classificati
 const contributesToProviderCluster = row => isBackoffObservation(row) &&
   String(row?.classification || "").toLowerCase() !== "quota-window-exhausted";
 
-function backoffRows(state, {provider, endpoint = "*"} = {}) {
+function backoffRows(state, {provider, endpoint = "*", scopeIdHash: requestedScopeIdHash = null} = {}) {
   return Object.values(state?.observations || {}).filter(row =>
     String(row?.provider || "").toLowerCase() === String(provider || "").toLowerCase() &&
-    (endpoint === "*" || !row?.endpoint || row.endpoint === endpoint) && isBackoffObservation(row));
+    (endpoint === "*" || !row?.endpoint || row.endpoint === endpoint) &&
+    // A model cooldown is project/credential scoped whenever the observation carries a scope
+    // hash. A sibling project using the same model+endpoint must remain eligible. Unscoped rows
+    // are intentionally retained as account/provider-wide observations.
+    (!row?.scopeIdHash || (Boolean(requestedScopeIdHash) && row.scopeIdHash === requestedScopeIdHash)) &&
+    isBackoffObservation(row));
 }
 
 function effectiveBackoffMs(row, policy) {
@@ -72,7 +77,7 @@ export function providerBackoffSnapshot(root, options = {}) {
   const endpoint = options.endpoint || "*";
   const modelPrefix = String(options.modelPrefix || "");
   const state = options.state || loadLimitState(root, options.file || "build/runtime/provider_rate_limit_state.json");
-  const rows = backoffRows(state, {provider, endpoint});
+  const rows = backoffRows(state, {provider, endpoint, scopeIdHash: options.scopeIdHash || scopeIdHash(options.scopeId)});
   const modelRows = rows.filter(row => row.model === model || row.model === "*");
   const modelEligible = modelRows.map(row => Math.max(backoffDate(row.eligibleAt), backoffDate(row.observedAt) + effectiveBackoffMs(row, policy)))
     .filter(at => at > nowMs);

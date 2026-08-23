@@ -39,6 +39,16 @@ assert.equal(exhausted.modelCooling,true,"free-quota exhaustion remains quaranti
 assert.equal(exhausted.providerCooling,false,"one exhausted model must not suppress healthy Qwen siblings");
 assert.equal(providerBackoffSnapshot(qwenExhaustedRoot,{provider:"alibaba",model:"qwen3-vl-live",endpoint:"chat-completions",modelPrefix:"qwen3",nowMs:qwenT0+16*60_000,policy:qwenPolicy}).modelCooling,false,"healthy sibling remains eligible after a model-specific exhaustion");
 fs.rmSync(qwenExhaustedRoot,{recursive:true,force:true});
+
+// Cooldowns for one Gemini project must not suppress a sibling project using the same model and
+// endpoint. providerBackoffSnapshot() is queried with the exact hashed bucket by the embedding
+// lane, so this regression protects per-project isolation while preserving unscoped observations.
+const scopedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-scoped-backoff-"));
+const scopedPolicy={baseMs:90_000,maxMs:15*60_000,observationWindowMs:90_000,strikeWindowMs:30*60_000,providerStrikeThreshold:2};
+recordProviderBackoff(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scope:"project-model-endpoint",scopeIdHash:"bucket-one",status:429,retryAfterMs:1_000,nowMs:qwenT0,policy:scopedPolicy});
+assert.equal(providerBackoffSnapshot(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scopeIdHash:"bucket-one",nowMs:qwenT0+10_000,policy:scopedPolicy}).modelCooling,true,"the failed project remains cooled");
+assert.equal(providerBackoffSnapshot(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scopeIdHash:"bucket-two",nowMs:qwenT0+10_000,policy:scopedPolicy}).modelCooling,false,"a sibling project remains eligible");
+fs.rmSync(scopedRoot,{recursive:true,force:true});
 fs.rmSync(qwenBackoffRoot,{recursive:true,force:true});
 await refreshProviderLimits({root,fetchCatalog:async p=>({...p,documented:{...p.documented,"test":{}}}),now:new Date(now)}); assert.equal(providerLimitsStatus({root,now:new Date(now)}).stale,false);
 for(const status of [401,403,400]) assert.equal(observeProviderResponse({status}).retryable,false); assert.equal(observeProviderResponse({status:503}).source,"response"); assert.equal(observeProviderResponse({status:429,headers:{}}).eligibleAt,null); console.log("test_provider_rate_limits: PASS (normalized adapters, shared scopes, clocks, fallback, persistence, reservations, refresh) ");

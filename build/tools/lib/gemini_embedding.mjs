@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
+import {quotaBucketId} from "./llm_rate_tracker.mjs";
+import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {analysisIdentity, runAnalysis} from "./analysis_envelope.mjs";
 
@@ -42,11 +44,22 @@ export function deterministicEmbeddingRank(query, candidates = []) {
   return rows.map((row, index) => ({...row, rank: index + 1}));
 }
 
-function geminiKeys(root) {
+function geminiKeyRecords(root) {
   const env = loadEnv(root);
   const names = Object.keys(env).filter(name => /^GEMINI_API_KEY(_\d+)?$/.test(name))
     .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1));
-  return names.map(name => credential(env, name)).filter(Boolean).slice(0, 2);
+  // Every configured key is a separate project bucket unless the operator explicitly declares a
+  // shared quota group.  Do not silently cap this advisory lane at the first two credentials: a
+  // quota/auth failure on those projects must be able to rotate through the same complete project
+  // pool that the authoritative Gemini client uses.  The embedding path remains ranking-only and
+  // its deterministic fallback still protects S15 when no embedding project is eligible.
+  return names.map((name, index) => {
+    const key = credential(env, name);
+    if (!key) return null;
+    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+    const explicitGroup = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
+    return {index, name, key, bucketId: quotaBucketId(explicitGroup || key)};
+  }).filter(Boolean);
 }
 
 function authorityFor(root, episode, purpose, provider) {
@@ -54,17 +67,31 @@ function authorityFor(root, episode, purpose, provider) {
   catch { return null; }
 }
 
-async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUMENT", timeoutMs = 20_000, request = requestJson} = {}) {
-  const keys = geminiKeys(root);
-  if (!keys.length) throw Object.assign(new Error("GEMINI_API_KEY is missing or PENDING"), {code: "EMBEDDING_CREDENTIAL_MISSING"});
+export async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUMENT", timeoutMs = 20_000, request = requestJson} = {}) {
+  const keyRecords = geminiKeyRecords(root);
+  if (!keyRecords.length) throw Object.assign(new Error("GEMINI_API_KEY is missing or PENDING"), {code: "EMBEDDING_CREDENTIAL_MISSING"});
   const env = loadEnv(root);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   let lastError;
-  for (const key of keys) {
+  for (const keyRecord of keyRecords) {
+    // Embedding is ranking-only, but a quota response still consumes the project's window. Keep
+    // the cooldown lane-local so a blocked project does not suppress healthy sibling projects.
+    let cooling = false;
+    try {
+      const snapshot = providerBackoffSnapshot(root, {
+        provider: "gemini",
+        model: GEMINI_EMBEDDING_MODEL,
+        endpoint: "embedContent",
+        scope: "project-model-endpoint",
+        scopeIdHash: keyRecord.bucketId,
+      });
+      cooling = snapshot.modelCooling || snapshot.providerCooling;
+    } catch { /* a diagnostic cooldown ledger cannot grant or deny ranking authority */ }
+    if (cooling) continue;
     try {
       const response = await request(`${base}/v1beta/models/${GEMINI_EMBEDDING_MODEL}:embedContent`, {
         method: "POST",
-        headers: {"x-goog-api-key": key, "content-type": "application/json"},
+        headers: {"x-goog-api-key": keyRecord.key, "content-type": "application/json"},
         body: JSON.stringify({
           model: `models/${GEMINI_EMBEDDING_MODEL}`,
           content: {parts: [{text: String(text || "")}]},
@@ -76,6 +103,22 @@ async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUMENT", ti
       return values;
     } catch (error) {
       lastError = error;
+      const status = Number(error?.status || 0);
+      if ([403, 429, 500, 502, 503, 504].includes(status)) {
+        try {
+          recordProviderBackoff(root, {
+            provider: "gemini",
+            model: GEMINI_EMBEDDING_MODEL,
+            endpoint: "embedContent",
+            scope: "project-model-endpoint",
+            scopeIdHash: keyRecord.bucketId,
+            classification: status === 429 ? "rate-limited" : "provider-unavailable",
+            retryAfterMs: Number(error?.retryAfterMs || 0) || undefined,
+            status,
+            source: "gemini-embedding-rest",
+          });
+        } catch { /* cooldown telemetry never changes the deterministic fallback contract */ }
+      }
       if (![401, 403, 429, 500, 502, 503, 504].includes(Number(error?.status || 0))) break;
     }
   }
