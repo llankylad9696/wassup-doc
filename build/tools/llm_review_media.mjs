@@ -1379,6 +1379,26 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       temporalReview = await runGeminiFlashTemporalReview(temporalInput);
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
+    // A qualified temporal lane can complete transport/schema successfully and still reject the
+    // candidate deterministically (for example, no contiguous action window). That is a review
+    // finding, not a provider defer: retrying it as if quota/transport failed only burns the same
+    // bounded frontier again. Preserve the reducer's typed reason and counts for S15 recovery.
+    if (temporalReview?.fallback !== true && temporalReview?.reduced && temporalReview.reduced.ok === false) {
+      const reduced = temporalReview.reduced;
+      const reasonCode = String(reduced.reasonCode || "TEMPORAL_REVIEW_REJECTED");
+      const errorClass = reasonCode === "NO_VALID_ACTION_WINDOW" ? "action-window-missing" : "temporal-verdict-rejected";
+      return {
+        ok: false,
+        candidate,
+        fallback: false,
+        retryable: false,
+        errorClass,
+        error: `qualified temporal review rejected candidate (${reasonCode}; semanticFrames=${Number(reduced.semanticCount || 0)}, actionFrames=${Number(reduced.actionCount || 0)}, positiveFrames=${Number(reduced.positiveCount || 0)})`,
+        nextEligibleAt: null,
+        provider: temporalReview.provider || null,
+        model: temporalReview.model || null,
+      };
+    }
     if (temporalReview.fallback || !temporalReview.reduced?.ok) {
       return {
         ok: false,
