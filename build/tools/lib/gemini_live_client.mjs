@@ -152,7 +152,9 @@ export async function runGeminiLiveTemporalReview({
     session = await ai.live.connect({
       model: GEMINI_LIVE_MODEL,
       config: {
-        responseModalities: [Modality.TEXT],
+        // Gemini 3.1 Flash Live Preview rejects TEXT-only responses. The temporal contract still
+        // consumes the typed function call; AUDIO is the model-supported response modality.
+        responseModalities: [Modality.AUDIO],
         systemInstruction: {parts: [{text: request.systemText}]},
         tools: request.tools,
         realtimeInputConfig: {automaticActivityDetection: {disabled: true}},
