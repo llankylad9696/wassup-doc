@@ -381,6 +381,7 @@ assert.match(supervisorSource, /reviewScope: "materialization-follow-up"/, "mate
 assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignment continuation"),true,"every accepted distinct-assignment claim is wired through manifest construction and consumption");
 assert.match(reviewSource, /RECONCILIATION_ONLY/, "the interrupted current-batch scope has a dedicated reviewer mode");
 assert.match(reviewSource, /reviewScope === "reconciliation-only"/, "reconciliation-only review scope is explicit and distinct from adaptive typed frontiers");
+assert.match(supervisorSource, /terminalRecovery\?\.reason === S15_EXACT_CONTINUATION_REASON/, "exact S15 continuation rebinds the derived cursor to the canonical S15 boundary");
 assert.match(supervisorSource, /marker\.batchHash === currentCandidates\.batchHash/, "legacy interrupted marker migration is bound to the live candidate batch");
 assert.match(supervisorSource, /job\.state\?\.lastProgressStage === "S14"/, "legacy interrupted marker migration is bound to the S14 boundary");
 assert.match(supervisorSource, /actionWindowPoolMaterializationAttempts/, "existing-pool action recovery has its own bounded counter");

@@ -5587,6 +5587,19 @@ export class AutopilotSupervisor {
           return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
         }
       }
+      // The exact successor continuation is activated from a sealed S15 receipt while the
+      // derived cursor may still truthfully point at S14. Rebind only this manifest-bound route
+      // to the canonical S15 map boundary; never force a generic failed cursor forward.
+      if (!dryRun && before.id !== "S15" && terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON &&
+          terminalRecoveryProgress?.activatedAt && !recoveryProgressIsCurrent) {
+        const s15Boundary = map.stages?.find(candidate => candidate.id === "S15");
+        if (!s15Boundary) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "canonical S15 cursor rebinding is unavailable", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-unavailable"};
+        }
+        before = s15Boundary;
+        exactReviewContinuationRebound = true;
+      }
       // Reconcile a deterministic frontier that was materialized before the supervisor could
       // record its S14 receipt.  The receipt stores the exact request scope; the helper rechecks
       // every candidate artifact/hash and refuses any changed, reviewed, foreign, or missing row.
