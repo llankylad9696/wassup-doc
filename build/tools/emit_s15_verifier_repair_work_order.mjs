@@ -42,7 +42,16 @@ for (const [allocationId, selection] of Object.entries(selected)) {
   rows.push({...classified, unit});
 }
 if (rows.length === 0) throw new Error("no current selected-winner verifier defects found; refusing to emit an empty repair plan");
-const repairUnitRows = rows.map(row => row.unit);
+// The parent allocation summary is intentionally semantic/image-first for materialized strips,
+// including video candidates. A selected winner whose verifier defect is specifically a missing
+// action window is a temporal contract, however: route it through the qualified temporal lane and
+// never let the image lane silently answer an action question. Keep candidate/artifact/allocation
+// identity unchanged while upgrading only the capability contract for this repair.
+const normalizeRepairUnit = row => row.classification === "TEMPORAL_ACTION_WINDOW_MISSING"
+  ? {...row.unit, reviewContract: "s15-temporal-fallback-v1", capability: "temporal-video-review", modality: "video", mediaType: "video"}
+  : row.unit;
+const repairRows = rows.map(row => ({...row, unit: normalizeRepairUnit(row)}));
+const repairUnitRows = repairRows.map(row => row.unit);
 const repairIdentity = sha256(JSON.stringify({episode: EP, batchHash: summary.batchHash, parentRecoveryId: summary.recoveryId, units: repairUnitRows.map(row => [row.allocationIds?.[0], row.candidateId, row.reviewContract, row.artifactHash])}));
 const repairRecoveryId = `S15R-VR-${EP}-${repairIdentity.slice(0, 16)}`;
 const repairFrontierDigest = sha256(JSON.stringify(repairUnitRows.map(row => ({allocationIds: row.allocationIds, candidateId: row.candidateId, reviewContract: row.reviewContract, artifactHash: row.artifactHash, capability: row.capability, modality: row.modality}))));
@@ -66,7 +75,7 @@ const plan = buildS15VerifierRepairWorkOrder({
   recoveryId: repairRecoveryId,
   frontierDigest: repairFrontierDigest,
   generatedAt: new Date().toISOString(),
-  units: rows,
+  units: repairRows,
 });
 plan.dispatchSummaryPath = path.relative(ROOT, REPAIR_SUMMARY).replaceAll("\\", "/");
 writeAtomic(REPAIR_SUMMARY, repairSummary);

@@ -56,6 +56,7 @@ assert.equal(plan.units.some(row => row.classification === "RAW_OBSERVATION_INCO
 // boundary against a future refactor that accidentally merges the 44-unit frontier or the full
 // 1,060-pair expansion back into verifier repair.
 const reviewerSource = fs.readFileSync(new URL("./llm_review_media.mjs", import.meta.url), "utf8");
+const repairProducerSource = fs.readFileSync(new URL("./emit_s15_verifier_repair_work_order.mjs", import.meta.url), "utf8");
 assert.match(reviewerSource, /VERIFIER_REPAIR_ONLY_ARG/);
 assert.match(reviewerSource, /!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs\.existsSync\(FRONTIER_REQUEST\)/);
 assert.match(reviewerSource, /!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs\.existsSync\(path\.join\(REVIEW_DIR, "action_window_recovery\.json"\)\)/);
@@ -65,4 +66,7 @@ assert.match(reviewerSource, /VERIFIER_REPAIR_ONLY_ARG \? S15_VERIFIER_REPAIR_SU
 assert.match(reviewerSource, /const exactMediaRoute = Boolean\(input\?\.routeProvenance\?\.dispatchSeal\)/);
 assert.match(reviewerSource, /!exactMediaRoute && !freeFirstOnly && QWEN_MEDIA_ENABLED/);
 assert.match(reviewerSource, /exact S15 route has no eligible adapter lane; refusing optional-provider substitution/);
+assert.match(repairProducerSource, /TEMPORAL_ACTION_WINDOW_MISSING/);
+assert.match(repairProducerSource, /capability: "temporal-video-review"/);
+assert.match(repairProducerSource, /reviewContract: "s15-temporal-fallback-v1"/);
 console.log("test_s15_evidence_repair: PASS");
