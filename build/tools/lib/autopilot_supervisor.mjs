@@ -3012,7 +3012,26 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   // before any legacy S15 branch so a sealed frontier cannot fall through to generic replay.
   // Transmission is deliberately checked later, immediately before the reviewer package;
   // this boundary only proves the delegated recovery authority and immutable local DAG.
-  const exactContinuation = validateExactS15Continuation({root: context.root, job: {...job, state: {...state, failure}}, authority, transmissionEligible: false});
+  // A bounded frontier run may publish a successor DAG in the contemporary failure record
+  // before the outer supervisor gets a chance to promote that manifest into terminalRecovery.
+  // Validate that successor directly here so the next lease claim can atomically promote the
+  // new token/hash-bound continuation instead of replaying the already-consumed receipt.
+  const successorDAG = failure?.successorDAG && typeof failure.successorDAG === "object" ? failure.successorDAG : null;
+  const successorManifestPath = successorDAG?.manifest || null;
+  const exactContinuation = validateExactS15Continuation({
+    root: context.root,
+    job: {...job, state: {...state, failure}},
+    authority,
+    ...(successorManifestPath ? {manifestPath: successorManifestPath} : {}),
+    transmissionEligible: false,
+  });
+  if (exactContinuation.eligible && successorDAG) {
+    const successorMatchesManifest = successorDAG.manifestSha256 === exactContinuation.manifestSha256 &&
+      successorDAG.recoveryId === exactContinuation.manifest.recoveryId &&
+      successorDAG.recoveryToken === exactContinuation.manifest.recoveryToken &&
+      successorDAG.frontierDigest === exactContinuation.manifest.frontierDigest;
+    if (!successorMatchesManifest) return {eligible: false, reason: "exact S15 successor DAG does not match its continuation manifest"};
+  }
   if (exactContinuation.eligible) {
     const priorAttempt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
       .find(entry => entry?.reason === S15_EXACT_CONTINUATION_REASON && entry?.authorityCommit === authority.commit && entry?.manifestSha256 === exactContinuation.manifestSha256);
