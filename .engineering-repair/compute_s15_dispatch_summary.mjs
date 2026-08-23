@@ -40,9 +40,10 @@ const temporalCircuitState = (() => {
   try {
     const state = read("build/runtime/provider_rate_limit_state.json");
     const key = "gemini/project-model-endpoint/*/gemini-3.5-flash-lite/s15-temporal-frame-contract";
+    const observations = Array.isArray(state.observations) ? state.observations : Object.values(state.observations || {});
     return state.dispatches?.[key]
       || state.reservations?.[key]
-      || [...(state.observations || [])].reverse().find(row => row?.provider === "gemini" && row?.model === "gemini-3.5-flash-lite" && row?.endpoint === "s15-temporal-frame-contract")
+      || observations.reverse().find(row => row?.provider === "gemini" && row?.model === "gemini-3.5-flash-lite" && row?.endpoint === "s15-temporal-frame-contract")
       || null;
   } catch { return null; }
 })();
