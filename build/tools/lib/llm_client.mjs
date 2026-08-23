@@ -1439,9 +1439,14 @@ export async function runLlmTask(root, taskName, input = {}) {
   if (cached) {
     const cachedAuthored = cached.authoredBy || {};
     if (dispatch.explicit && (String(cachedAuthored.provider || "").toLowerCase() !== resolvedRoute.requestedProvider || String(cachedAuthored.model || "") !== resolvedRoute.requestedModel)) {
-      return resolvedProviderMismatch({expected: resolvedRoute, actual: {provider: cachedAuthored.provider, model: cachedAuthored.model, providerProjectKeyBucket: cachedAuthored.providerProjectKeyBucket}, reason: "cached response identity differs from the exact dispatch route"});
+      // A stale cache entry is not an authoritative inference and must never be admitted under
+      // the exact route.  Ignore it and continue to the qualified adapter so this sealed missing
+      // unit can obtain fresh evidence; the provider boundary below still verifies the actual
+      // resolved identity and fails closed on any real substitution.
+      console.error(`llm_client: ignoring stale exact-route cache identity ${cachedAuthored.provider || "unknown"}/${cachedAuthored.model || "unknown"}; requesting fresh ${resolvedRoute.requestedProvider}/${resolvedRoute.requestedModel}`);
+    } else {
+      return { ...cached, cacheHit: true };
     }
-    return { ...cached, cacheHit: true };
   }
 
   const transmission = mediaTransmissionDecision({
