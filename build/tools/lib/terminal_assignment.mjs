@@ -7,6 +7,13 @@
 import {assignGlobally, semanticPassGraph} from "./selection_graph.mjs";
 import {dedupeRejectedEvidence} from "./review.mjs";
 
+// A sparse frontier can return a beat-level scored result that contains only newly activated
+// candidates. The global solver still sees the complete stored verdict graph and may choose an
+// untouched prior winner, so assembly is safe only when this exact chosen id was scored now.
+export function partialSelectionNeedsStoredHydration(scored, assetId) {
+  return !scored || !Array.isArray(scored.scored) || !scored.scored.some(row => row?.candidate?.id === assetId);
+}
+
 // Reassemble a previously scored selection without reopening media or asking a provider. Older
 // partial checkpoints persisted the winner payload and candidateVerdicts separately, before the
 // comparative rejected[]/reviewTier fields were attached by assembleSelection().  The verdict rows

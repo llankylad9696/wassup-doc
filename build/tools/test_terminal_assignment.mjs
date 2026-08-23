@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {hydrateStoredSelectionEvidence, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
+import {hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
 
 const verdict = (id, hash, score, selection = {}) => ({
   id,
@@ -8,6 +8,13 @@ const verdict = (id, hash, score, selection = {}) => ({
   passesFloor: true,
   selection: {pick: id, candidateId: id, verifiedContent: "verified evidence payload", ...selection},
 });
+
+{
+  const targetedResult = {scored: [{candidate: {id: "new-frontier"}}]};
+  assert.equal(partialSelectionNeedsStoredHydration(targetedResult, "new-frontier"), false, "a winner scored in the current subset uses normal assembly");
+  assert.equal(partialSelectionNeedsStoredHydration(targetedResult, "stored-winner"), true, "a stored winner absent from the targeted subset hydrates provider-free");
+  assert.equal(partialSelectionNeedsStoredHydration(null, "stored-winner"), true, "an untouched beat hydrates provider-free");
+}
 
 {
   const result = reconcileTerminalAssignment({

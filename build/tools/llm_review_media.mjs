@@ -51,7 +51,7 @@ import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 import { sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
-import { hydrateStoredSelectionEvidence } from "./lib/terminal_assignment.mjs";
+import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -2713,12 +2713,12 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // Transport-only retries deliberately do not rescore untouched beats. Reuse the prior
       // hash-bound provisional selection for those rows; a newly reviewed row still goes through
       // the normal assembler below.
-      if (!scored) {
+      if (partialSelectionNeedsStoredHydration(scored, chosen.assetId)) {
         const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
         // A sparse retry may preserve an old provisional row, or may select an exact current-batch
-        // verdict for a beat that was unresolved in the previous checkpoint. In either case,
-        // reassemble only from the stored hash-bound winner/loser verdicts; never infer rejected[]
-        // or reviewTier from the provisional summary and never reopen media here.
+        // verdict for a beat whose newly targeted scored subset did not contain the global winner.
+        // In either case, reassemble only from stored hash-bound winner/loser verdicts; never infer
+        // rejected[] or reviewTier from the provisional summary and never reopen media here.
         const storedVerdicts = selectionDoc.candidateVerdicts?.[chosen.name] || [];
         const hydrated = hydrateStoredSelectionEvidence({
           name: chosen.name,
