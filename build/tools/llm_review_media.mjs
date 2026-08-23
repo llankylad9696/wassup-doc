@@ -2030,6 +2030,14 @@ async function scoreBeat(name, onlyIds = null) {
     return result;
   } finally {
     const gap = result?.error || result?.assignment?.status || "";
+    // Exact verifier repairs are intentionally tiny and fail closed. Preserve the typed
+    // adapter reason at the allocation boundary so a provider defer cannot be mistaken for a
+    // semantic miss (or trigger an unnecessary replay). This is diagnostic-only: it does not
+    // alter retry, frontier, or evidence semantics.
+    if (VERIFIER_REPAIR_ONLY_ARG && result && !result.ok) {
+      const reason = String(result.error || result.fallback || result.errorClass || "no reason recorded").replace(/\s+/g, " ").slice(0, 500);
+      console.error(`llm_review_media: verifier-repair ${name}: ${reason}`);
+    }
     reviewMetrics.allocations.push({
       name,
       wallMs: Date.now() - startedAt,
