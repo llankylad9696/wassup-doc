@@ -2003,7 +2003,12 @@ async function scoreBeatInternal(name, onlyIds = null) {
   // null result is not an error: it means the conservative single-candidate path should run.
   // Provider-free ledger hydration must not enter the comparative optimization: that helper
   // dispatches a real multimodal request before reviewCandidate can enforce ledgerOnly.
-  const comparative = LEDGER_RECOVERY_ONLY ? null : await comparativeAttempts(name, record, reviewable);
+  // Exact S15 continuations are already sealed to concrete allocation/candidate/
+  // contract/artifact units.  Comparative batching uses a different multi-candidate
+  // response contract and, when allowed into this path, can spend transport quota on
+  // output that cannot become hash-bound S15 evidence.  Keep it disabled for exact
+  // recovery; the bounded single-candidate path below is the only admissible producer.
+  const comparative = LEDGER_RECOVERY_ONLY || exactReviewScope ? null : await comparativeAttempts(name, record, reviewable);
   for (const candidate of reviewable) {
     // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
     // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing

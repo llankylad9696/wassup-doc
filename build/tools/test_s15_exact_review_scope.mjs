@@ -162,6 +162,7 @@ const clientSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", 
 const liveSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "gemini_live_client.mjs"), "utf8");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
+assert.match(reviewerSource, /const comparative = LEDGER_RECOVERY_ONLY\s*\|\|\s*exactReviewScope\s*\?\s*null\s*:/, "exact recovery must not enter the unqualified comparative contract");
 assert.match(reviewerSource, /const exactActionRequired\s*=\s*exactReviewScope[\s\S]*temporal-video-review/, "sealed capability must own temporal eligibility");
 assert.match(reviewerSource, /temporalReviewRequired\(\{isVideo, actionRequired: exactReviewScope \? exactActionRequired/, "image-semantic video units must not enter the temporal lane");
 assert.match(reviewerSource, /buildReview\(record, candidate, \{actionRequiredOverride: exactReviewScope/, "image-semantic video units must use strip semantics at the artifact boundary");
